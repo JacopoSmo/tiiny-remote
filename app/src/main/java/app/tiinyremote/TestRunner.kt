@@ -484,13 +484,24 @@ class Tests(
                     try {
                     Tools.makeRoom(c, judge.id, Progress({ m, _ -> _fresh.value = "Writing: $m" }, { false }))
                     _fresh.value = "Writing: ${judge.name} writes ${QualityMath.TASKS.size} new tasks (a few minutes)…"
-                    val body = JSONObject().put("model", judge.id).put("stream", false).put("max_tokens", 16000)
+                    // Streamed: thinking it over takes longer than the Tiiny's gateway waits for a silent request
+                    // (about 10 minutes, then "Upstream model server timed out"); the pieces keep it going.
+                    val body = JSONObject().put("model", judge.id).put("stream", true).put("max_tokens", 16000)
                         .put("messages", JSONArray()
                             .put(JSONObject().put("role", "system").put("content", QualityMath.FRESH_SYSTEM))
                             .put(JSONObject().put("role", "user").put("content", prompt)))
-                    val r = c.request("POST", "/v1/chat/completions", body, 1800)
-                    if (!r.ok) throw MediaException(r.error())
-                    r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+                    var written = 0
+                    var shown = 0L
+                    val done = c.streamChat(body, { content, reasoning ->
+                        written += content.length + reasoning.length
+                        val now = System.currentTimeMillis()
+                        if (now - shown > 1500) {
+                            shown = now
+                            _fresh.value = "Writing: ${judge.name} is writing the tasks (${written / 1000}k characters)…"
+                        }
+                    }, { false })
+                    if (!done.ended) throw MediaException("the answer stopped before its end; try again")
+                    done.content
                     } finally {
                         // What was loaded before comes back, as after a test (best effort).
                         try {
