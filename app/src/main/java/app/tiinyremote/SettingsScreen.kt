@@ -722,7 +722,9 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         LaunchedEffect(focus) {
             if (focus == "night") {
                 kotlinx.coroutines.delay(350)
-                nightAt.bringIntoView()
+                // A rect taller than the screen, starting at the heading: the page scrolls until the heading is at the top
+                // (as far as the page goes), so the queue under it shows too.
+                nightAt.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 100_000f))
                 Nav.focus.value = null
             }
         }
