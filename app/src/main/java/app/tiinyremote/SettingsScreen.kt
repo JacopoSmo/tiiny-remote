@@ -187,6 +187,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🎬" to "A video",
         "↓" to "Jump to the newest message",
         "✨" to "Start: what you can do, as tasks",
+        "✦" to "The Tiiny's AI writes it anew: improve a prompt, review the recommendations, a fresh set of quality tasks",
         "🔎" to "Find (Settings: the Tiiny on your Wi-Fi)",
         "📦" to "Back up now (Settings → Privacy and backup)",
         "🔐" to "Forget the NAS agent's certificate (Connectors)",

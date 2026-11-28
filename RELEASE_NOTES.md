@@ -22,7 +22,7 @@ Update the NAS agent too (Automate → Connectors → Set up NAS, step 5): the t
 
 **Tests and recommendations**
 - **Quality test task sets:** the reference set (fixed, comparable over months) or a fresh, harder set the strongest model
-  writes (✨ Make a fresh set, 🌙 Tonight, or once a month by itself with the night shift). It says when a set has become
+  writes (✦ Make a fresh set, 🌙 Tonight, or once a month by itself with the night shift). It says when a set has become
   too easy (most models at 9 or more). Grades are kept per set, with who graded.
 - **ⓘ shows every prompt word for word:** the quality tasks and the grader's instruction, the speed test's texts, and what
   the Tiiny's AI is asked when it reviews the recommendations.

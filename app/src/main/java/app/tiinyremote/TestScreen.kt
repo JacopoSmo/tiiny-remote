@@ -512,7 +512,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         color = MaterialTheme.colorScheme.error,
     )
     if (judge != null) Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { t.makeFreshSet(judge, night = false) }, enabled = !writing && !testing) { BtnLabel("Make a fresh set", symbol = "✨") }
+        TextButton(onClick = { t.makeFreshSet(judge, night = false) }, enabled = !writing && !testing) { BtnLabel("Make a fresh set", symbol = "✦") }
         if (tonight) TextButton(onClick = { t.makeFreshSet(judge, night = true) }, enabled = !writing) { BtnLabel("Tonight", symbol = "🌙") }
     }
     fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) QueueLink() }
