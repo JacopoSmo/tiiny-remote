@@ -21,6 +21,18 @@ object NightShift {
     /** Things can wait for the night: the night shift is on and the NAS agent set up. */
     fun tonight(ctx: Context, s: AppSettings) = s.nightShift && ready(ctx)
 
+    /** The night shift's hours include this hour: a job for tonight starts as soon as the Tiiny is free. */
+    fun openNow(s: AppSettings): Boolean {
+        val h = java.time.LocalTime.now().hour
+        return s.nightShift && if (s.nightFrom <= s.nightTo) h >= s.nightFrom && h < s.nightTo else h >= s.nightFrom || h < s.nightTo
+    }
+
+    /** What to say after something went into tonight's queue: when it comes, and that the night shift may be on now. */
+    fun queuedText(ctx: Context, what: String, comes: String): String =
+        "🌙 Added to tonight's queue on the NAS: $what. " + if (openNow(Store(ctx).load()))
+            "The night shift is on right now, so it starts as soon as the Tiiny is free (not while you use it)."
+        else comes
+
     /** Sends a job; blocking. */
     fun submit(ctx: Context, kind: String, whenToRun: String, title: String, spec: JSONObject): NasAgent.NasJob =
         NasAgent.addJob(connectors(ctx), kind, whenToRun, title, spec).also {

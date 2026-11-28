@@ -968,6 +968,19 @@ object NasAgent {
     }
 
     /**
+     * The phone is using the Tiiny for [seconds] (agent 2.2.2+): no NAS job or load ahead starts meanwhile, so a job
+     * never takes the NPU room from under a chat answer or a test. Quietly ignored by older agents.
+     */
+    fun hold(c: Connectors, seconds: Int, why: String) {
+        runCatching { call(c, "POST", "/hold", JSONObject().put("seconds", seconds).put("why", why), log = false) }
+    }
+
+    /** The phone is done with the Tiiny: NAS jobs may start again. */
+    fun release(c: Connectors) {
+        runCatching { call(c, "DELETE", "/hold", log = false) }
+    }
+
+    /**
      * The Tiiny's temperatures as the agent last read them (agent 2.1+), with what's needed to set that up: [NasTemps].
      * An older agent: null.
      */

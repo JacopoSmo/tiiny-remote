@@ -1,5 +1,13 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.1.4 (NAS agent 2.2.2)
+- **The NAS waits while you use the Tiiny:** during a chat answer, something made in Create or a test on the phone, the
+  app tells the NAS agent to hold its jobs, so a night job never takes the NPU room from under it (that broke a fresh
+  set of quality tasks). The NAS also waits while the NPU is busy for something else (Tiiny Studio, say). Update the
+  NAS agent.
+- **Tonight, when the night shift is on right now:** the message says it starts as soon as the Tiiny is free.
+- A fresh set that fails is noted in the log too.
+
 ## What's new in 5.1.3 (NAS agent 2.2.1)
 - **A fresh set of quality tasks works now:** the strongest model's answer comes streamed. Sent in one piece, its long
   thinking outlasted the Tiiny's 10-minute wait ("Upstream model server timed out"). The same for answers the NAS writes

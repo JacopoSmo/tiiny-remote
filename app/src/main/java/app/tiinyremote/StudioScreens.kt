@@ -453,12 +453,13 @@ internal fun RunPanel(
                 onClick = {
                     scope.launch {
                         sent = try {
-                            withContext(Dispatchers.IO) {
+                            val title = withContext(Dispatchers.IO) {
                                 val j = tonight(st.client())
                                 NightShift.submit(ctx, j.kind, "night", j.title, j.spec)
+                                j.title
                             }
                             st.syncNas()
-                            "🌙 Added to tonight's queue on the NAS: it's in the Gallery in the morning."
+                            NightShift.queuedText(ctx, "\"$title\"", "It's in the Gallery in the morning.")
                         } catch (e: Exception) {
                             "Couldn't send it to the NAS: ${e.message}"
                         }
