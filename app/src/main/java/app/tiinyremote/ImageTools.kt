@@ -216,7 +216,10 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     val transparentOk = !edit && makesTransparent(model)
     val (verified, shapes) = remember(mid) { shapesFor(model) }
 
-    var prompt by rememberSaveable(edit, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
+    // The prompt stays (also after the app closes) until you clear it with ✕.
+    val draftKey = if (edit) "draft.edit" else "draft.image"
+    var prompt by rememberSaveable(edit, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(st.setting(draftKey, ""))) }
+    LaunchedEffect(prompt.text) { st.setSetting(draftKey, prompt.text) }
     var before by remember(edit) { mutableStateOf<String?>(null) } // the prompt before "Improve", for Undo
     var images by remember { mutableStateOf<List<PickedImage>>(emptyList()) }
     var aspect by rememberSaveable(edit) { mutableStateOf(st.setting(if (edit) "img.aspect.edit" else "img.aspect", if (edit) "src" else "1:1")) }
@@ -258,15 +261,18 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     }
 
     LabelRow(if (edit) "Describe the change" else "Describe the image", "${prompt.text.length}")
-    OutlinedTextField(
-        value = prompt,
-        onValueChange = { prompt = it; before = null },
-        placeholder = {
-            Text(if (edit) "e.g. Make it winter: snow on the roofs and trees, keep everything else exactly the same" else "e.g. A red tram crossing an old stone bridge in the rain, evening lights reflecting on the wet street")
-        },
-        minLines = 3,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    Box {
+        OutlinedTextField(
+            value = prompt,
+            onValueChange = { prompt = it; before = null },
+            placeholder = {
+                Text(if (edit) "e.g. Make it winter: snow on the roofs and trees, keep everything else exactly the same" else "e.g. A red tram crossing an old stone bridge in the rain, evening lights reflecting on the wet street")
+            },
+            minLines = 3,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        ClearX(prompt.text.isNotEmpty(), { prompt = TextFieldValue(""); before = null }, Modifier.align(Alignment.BottomEnd))
+    }
     // Qwen-Image has its own prompt enhancer (PE-T2I for creating, PE-I2I for editing): recommended with it, used
     // when it's on the Tiiny, and offered for download when it isn't.
     val peTask = if (edit) "pe_i2i" else "pe_t2i"
@@ -462,11 +468,12 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
 
     val stp = if (stepsAuto) null else steps.toInt()
     val est = imageEstimate(mid, w, h, stp, n, edit)
-    val why = notReady ?: when {
+    val asked = when {
         prompt.text.isBlank() -> if (edit) "Describe the change." else "Describe the image."
         edit && images.isEmpty() -> "Choose an image to edit."
         else -> null
     }
+    val why = notReady ?: asked
     val tool = if (edit) "edit" else "image"
     // The prompt as sent (transparency and the chosen characters added) and the seed: the same for now and tonight.
     fun prepared(): Pair<String, Long> {
@@ -485,6 +492,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     }
     RunPanel(
         tool, (if (edit) "Apply edit" else "Generate") + "  ·  ~" + Tools.fmtDuration(Math.round(est).coerceAtLeast(1L)), why == null, why, st,
+        tonightReady = model != null && asked == null,
         tonight = { _ ->
             val (pr, sd) = prepared()
             val body = Tools.imageBody(mid, pr, negative.trim(), "${w}x$h", stp, if (cfgAuto) null else cfg.toDouble(), if (edit) images.map { it.dataUri } else emptyList())

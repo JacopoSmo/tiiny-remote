@@ -941,7 +941,7 @@ object NasAgent {
             // The phone's time zone: "every day at 07:00" means 07:00 where you are, wherever the NAS's clock is set.
             .put("time_zone", java.time.ZoneId.systemDefault().id)
             .put("automations", JSONArray(store.automations().filter { it.where == "nas" }.map { it.json() }))
-            // The night shift's hours, and the models to load ahead (Settings → Background efficiency tools).
+            // The night shift's hours, and the models to load ahead (Settings → Night shift, and In the background).
             .put("night", JSONObject().put("on", s.nightShift).put("from", s.nightFrom).put("to", s.nightTo))
             .put("preload", JSONObject().put("on", s.loadAhead == "auto").put("plan", LoadAhead.plan(ctx)))
         call(c, "PUT", "/config", cfg, 20)

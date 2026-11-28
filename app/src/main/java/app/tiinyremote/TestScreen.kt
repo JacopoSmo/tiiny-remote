@@ -138,8 +138,8 @@ import android.content.Intent
 import java.util.Locale
 
 /*
- * The Test page (sidebar, between Automate and Translate): the fast helper model, the speed test and the quality
- * test, and the NPU faults seen per pair of models. Tests run on the NAS agent when it's set up (so the phone can
+ * The Test page (sidebar, between Automate and Translate): the speed test (with the fast helper model it's about),
+ * the quality test, and the NPU faults seen per pair of models. Tests run on the NAS agent when it's set up (so the phone can
  * sleep), else on the phone.
  */
 
@@ -151,7 +151,9 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Fast helper model", style = MaterialTheme.typography.titleMedium)
+        // The speed test is about the helper beside the main model: the helper is chosen here, under the test's heading.
+        Text("Speed test", style = MaterialTheme.typography.titleMedium)
+        Text("Fast helper model", style = MaterialTheme.typography.bodyLarge)
         val chatModels = s.models.filter { it.isChat }
         // 👍 the recommended helpers (Settings → Display → Recommended models), a missing one offered below.
         val helperRecs = if (s.settings.showRecs) Recs.forTasks(listOf("helper")) else emptyList()
@@ -278,16 +280,11 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                SettingDropdown(
-                    "Test runs",
-                    listOf(1, 3, 4, 5).map { n -> n.toString() to if (n == 1) "1 (quick, no statistics)" else "$n, averaged" },
-                    cur.speedRuns.toString(),
-                ) { vm.setDisplay(cur.copy(speedRuns = it.toInt())) }
-            }
-            TextButton(onClick = { history = true }) { BtnLabel("Statistics", symbol = "📊") }
-        }
+        SettingDropdown(
+            "Test runs",
+            listOf(1, 3, 4, 5).map { n -> n.toString() to if (n == 1) "1 (quick, no statistics)" else "$n, averaged" },
+            cur.speedRuns.toString(),
+        ) { vm.setDisplay(cur.copy(speedRuns = it.toInt())) }
         if (history) SpeedHistoryDialog(st) { history = false }
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The red Stop asks: after this step, or now.
@@ -318,6 +315,8 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 enabled = big != null && small != null && !testing,
                 modifier = Modifier.weight(1f),
             ) { Text("Speed test: one at a time or both at once?") }
+            // As in the quality test: start, 📊 Statistics, ⓘ.
+            TextButton(onClick = { history = true }) { BtnLabel("Statistics", symbol = "📊") }
             IconButton(onClick = { speedInfo = true }) {
                 Icon(Icons.Filled.Info, contentDescription = "Which models to use, and why", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -347,7 +346,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        speed?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        speed?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) QueueLink() }
 
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         QualitySection(s, st)
@@ -435,7 +434,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
 /** Four values in one, for a list of rows. */
 internal data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
-/** The quality test: which models, who grades, start or stop, the latest result and 📊 Quality results. */
+/** The quality test: which models, who grades, start or stop, the latest result and 📊 Quality statistics. */
 @Composable
 internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val t = st.tests
@@ -487,7 +486,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             enabled = chosen.isNotEmpty() && judge != null,
             modifier = Modifier.weight(1f),
         ) { Text("Quality test: ${chosen.size} model${if (chosen.size != 1) "s" else ""}") }
-        TextButton(onClick = { results = true }) { BtnLabel("Results", symbol = "📊") }
+        TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊") }
         IconButton(onClick = { info = true }) {
             Icon(Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -507,12 +506,12 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         onClick = { t.qualityOnNas(chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }, judge, night = true) },
         enabled = chosen.isNotEmpty(),
     ) { BtnLabel("Tonight", symbol = "🌙") }
-    quality?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    quality?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) QueueLink() }
     if (results) QualityResultsDialog(st) { results = false }
     if (info) QualityTasksInfo { info = false }
 }
 
-/** 📊 Quality results: each model's latest grades, per task, and every test. */
+/** 📊 Quality statistics: each model's latest grades, per task, and every test. */
 @Composable
 internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val all by st.tests.qualityHistory.collectAsState()
@@ -521,7 +520,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
-        title = { ClosableTitle(onClose) { Text("Quality results") } },
+        title = { ClosableTitle(onClose) { Text("Quality statistics") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (all.isEmpty()) Text("No quality test yet.", style = MaterialTheme.typography.bodyMedium)
@@ -594,18 +593,27 @@ private fun QualityTasksInfo(onClose: () -> Unit) {
     )
 }
 
-/** Settings → Background efficiency tools: the night shift (the NAS agent works the night queue) and loading ahead. */
+/** Marks a message about something put in tonight's queue: [QueueLink] goes with it. */
+internal const val QUEUED = "tonight's queue"
+
+/** "Open the queue →": to Settings → Night shift, where the queue is listed. */
 @Composable
-internal fun BackgroundTools(s: UiState, vm: MainViewModel, st: StudioViewModel) {
+internal fun QueueLink() {
+    TextButton(onClick = { Nav.request.value = "nightqueue" }) { Text("Open the queue →") }
+}
+
+/** Settings → Night shift: the NAS agent works the night queue in the hours set here; the queue itself. */
+@Composable
+internal fun NightShiftSettings(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val cur = s.settings
     val ctx = LocalContext.current
     val nas = remember(cur) { NightShift.ready(ctx) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Night shift", style = MaterialTheme.typography.bodyLarge)
+            Text("Use the night shift", style = MaterialTheme.typography.bodyLarge)
             Text(
-                "The NAS agent works through the night queue (🌙 Tonight under a start button in Create, and on the Test page) in these hours, " +
-                    "loading the models each job needs; in the morning the results are in the app and a report comes as a notice.",
+                "In these hours the NAS agent works through the night queue (🌙 Tonight beside a start button in Create, and on the Test page). " +
+                    "It loads the models each job needs and puts yours back after. In the morning the results are in the app and a report comes as a notice.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -625,17 +633,30 @@ internal fun BackgroundTools(s: UiState, vm: MainViewModel, st: StudioViewModel)
         }
         if (nas) NightQueue(st)
     }
-    SettingDropdown(
-        "Load ahead",
-        listOf("off" to "Off", "suggest" to "Suggest (a line offers to load)", "auto" to "Automatic (never unloads a model in use)"),
-        cur.loadAhead,
-    ) { vm.setDisplay(cur.copy(loadAhead = it)) }
+}
+
+/** Settings → In the background → Load ahead: Off, Suggest or Automatic, and 📊 what it has learned. */
+@Composable
+internal fun LoadAheadSettings(s: UiState, vm: MainViewModel) {
+    val cur = s.settings
+    var stats by remember { mutableStateOf(false) }
+    Text("Load ahead", style = MaterialTheme.typography.bodyLarge)
     Text(
-        "Learns when you use which model and loads it shortly before, so you don't wait for loading. It needs one to " +
-            "two weeks of use to guess well; Test → 📊 Statistics shows what it has learned.",
+        "Learns when you use which model and loads it shortly before, so you don't wait for loading. It needs one to two " +
+            "weeks of use to guess well. Suggest: a line offers to load. Automatic: loads by itself, into free room only (it never unloads a model).",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    val options = listOf("off" to "Off", "suggest" to "Suggest (a line offers to load)", "auto" to "Automatic (never unloads a model in use)")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            SettingDropdown("", options, cur.loadAhead, shown = { v -> options.firstOrNull { it.first == v }?.second?.substringBefore(" (") ?: v }) {
+                vm.setDisplay(cur.copy(loadAhead = it))
+            }
+        }
+        TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊") }
+    }
+    if (stats) LoadAheadDialog { stats = false }
 }
 
 /**
@@ -707,7 +728,7 @@ internal fun FaultSection() {
 
 /** The NAS agent's queue: what waits for the night (or runs), each with ✕ to take it out. */
 @Composable
-private fun NightQueue(st: StudioViewModel) {
+internal fun NightQueue(st: StudioViewModel) {
     val queue by st.nasQueue.collectAsState()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()

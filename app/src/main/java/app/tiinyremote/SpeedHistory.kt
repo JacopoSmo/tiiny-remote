@@ -106,17 +106,6 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                     )
                     HorizontalDivider()
                 }
-                // What load ahead has learned (Settings → Background efficiency tools).
-                val ctx = androidx.compose.ui.platform.LocalContext.current
-                val learned = remember { LoadAheadMath.describe(LoadAhead.slots(ctx)) }
-                Text("Load ahead has learned", style = MaterialTheme.typography.titleMedium)
-                if (learned.isEmpty()) Text(
-                    "Nothing yet: a model counts for a weekday and hour once you've used it then on two different days in the last four weeks.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                for (line in learned) Text(line, style = MaterialTheme.typography.bodyMedium)
-                HorizontalDivider()
                 if (all.isEmpty()) {
                     Text("No speed tests yet. Run one in Test → Speed test.")
                     return@Column
@@ -213,3 +202,26 @@ private fun Cell(text: String, width: Dp, bold: Boolean = false) = Text(
     maxLines = 1,
     overflow = TextOverflow.Ellipsis,
 )
+
+/** Settings → In the background → Load ahead → 📊 Statistics: which model it expects when. */
+@Composable
+fun LoadAheadDialog(onClose: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val learned = remember { LoadAheadMath.describe(LoadAhead.slots(ctx)) }
+    ScaledAlertDialog(
+        onDismissRequest = onClose,
+        title = { ClosableTitle(onClose) { Text("Load ahead statistics") } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("What it has learned", style = MaterialTheme.typography.titleMedium)
+                if (learned.isEmpty()) Text(
+                    "Nothing yet: a model counts for a weekday and hour once you've used it then on two different days in the last four weeks.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                for (line in learned) Text(line, style = MaterialTheme.typography.bodyMedium)
+            }
+        },
+        confirmButton = {},
+    )
+}

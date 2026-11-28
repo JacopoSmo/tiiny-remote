@@ -208,7 +208,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
     }
     val saved = voices.firstOrNull { "saved:${it.id}" == cur }
 
-    var text by rememberSaveable { mutableStateOf("") }
+    var text by rememberDraft(st, "speech")
     var design by rememberSaveable { mutableStateOf("") }
     var instruct by rememberSaveable { mutableStateOf("") }
     var language by rememberSaveable { mutableStateOf("") }
@@ -547,9 +547,10 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     val sm = info ?: Tools.SongInfo(false, model?.id?.startsWith("ACE-Step/") == true, model?.id?.startsWith("ACE-Step/") == true,
         model?.id?.contains("YuE", true) == true, null, null, null, null, null, 270, null)
 
-    var caption by rememberSaveable { mutableStateOf("") }
+    var caption by rememberDraft(st, "song")
     var type by rememberSaveable { mutableStateOf("mixed") }
-    var lyrics by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(LYRICS_TEMPLATE)) }
+    var lyrics by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(st.setting("draft.lyrics", LYRICS_TEMPLATE))) }
+    LaunchedEffect(lyrics.text) { st.setSetting("draft.lyrics", lyrics.text) }
     var seconds by rememberSaveable { mutableStateOf(60) }
     var styleRef by remember { mutableStateOf<PickedAudio?>(null) }
     var preview by rememberSaveable { mutableStateOf(false) }
@@ -610,13 +611,16 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
             }
             TextButton(onClick = { lyrics = TextFieldValue(LYRICS_TEMPLATE) }) { Text("Example") }
         }
-        OutlinedTextField(
-            value = lyrics,
-            onValueChange = { lyrics = it },
-            placeholder = { Text("[verse]\nThe first lines…\n\n[chorus]\nThe part everyone sings…") },
-            minLines = 8,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Box {
+            OutlinedTextField(
+                value = lyrics,
+                onValueChange = { lyrics = it },
+                placeholder = { Text("[verse]\nThe first lines…\n\n[chorus]\nThe part everyone sings…") },
+                minLines = 8,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ClearX(lyrics.text.isNotEmpty(), { lyrics = TextFieldValue("") }, Modifier.align(Alignment.BottomEnd))
+        }
         if (models.any { it.isChat }) {
             OutlinedButton(
                 enabled = caption.isNotBlank() && helper == null,
@@ -700,7 +704,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     }
     val bpmN = bpm.toIntOrNull()
     val refSecs = styleRef?.seconds
-    val why = notReady ?: when {
+    val asked = when {
         caption.isBlank() -> "Describe the style."
         // The Tiiny takes a WAV clip only: 10 s at least for SongGeneration, 5 s for AceStep (Tiiny Studio's check).
         sm.styleRef && styleRef != null && !(styleRef!!.bytes.size > 12 && String(styleRef!!.bytes, 0, 4) == "RIFF") ->
@@ -713,6 +717,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         sm.ace && bpm.isNotBlank() && (bpmN == null || bpmN !in 30..300) -> "Tempo is a number of beats per minute (30–300)."
         else -> null
     }
+    val why = notReady ?: asked
     // The song's settings as sent: the same for now and tonight.
     fun config(): JSONObject {
         val cfg = JSONObject().put("caption", caption.trim()).put("generation_type", t).put("seed", seedOf(seed))
@@ -735,6 +740,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     }
     RunPanel(
         "song", (if (usePreview) "Compose preview" else "Compose") + "  ·  ${about(est)}", why == null, why, st,
+        tonightReady = model != null && asked == null,
         // Tonight: the whole song (a preview isn't worth a night); separate tracks need the model's own port, so one mix.
         tonight = if (usePreview) null else { c ->
             val cfg = config()
