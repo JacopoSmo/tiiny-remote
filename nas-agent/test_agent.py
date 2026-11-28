@@ -355,6 +355,18 @@ class Endpoints(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read() or b"{}")
 
+    def test_hold(self):
+        setup_app()
+        j = job("chat", {"model": "Q/Big", "prompt": "hi"})
+        self.assertEqual(self.req("POST", "/hold", {"seconds": 99999, "why": "chat"})[0], 200)
+        self.assertLessEqual(agent.HOLD["until"], time.time() + agent.HOLD_MAX_S + 1)  # capped
+        self.assertIsNone(agent.next_job())                                           # the phone has the Tiiny
+        self.assertEqual(self.req("POST", "/hold", {"seconds": "x"})[0], 400)
+        self.assertEqual(self.req("DELETE", "/hold")[0], 200)
+        self.assertEqual(agent.next_job()["id"], j["id"])
+        self.assertEqual(self.req("POST", "/hold", {"seconds": 5}, token=False)[0], 401)
+        agent.delete_job(j["id"])
+
     def test_jobs_over_http(self):
         setup_app()
         code, j = self.req("POST", "/jobs", {"kind": "chat", "when": "night", "spec": {"model": "Q/Big", "prompt": "hi"}, "title": "Hello"})

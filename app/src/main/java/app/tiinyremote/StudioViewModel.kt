@@ -1500,6 +1500,23 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        // While the phone uses the Tiiny (a chat answer, something in Create, a test on the phone), the NAS agent is
+        // told every 15 s to hold its jobs (for 90 s, so a closed app frees it soon); when it's done, at once.
+        // Not for a test running on the NAS itself: that would hold its own job.
+        viewModelScope.launch(Dispatchers.IO) {
+            var held = false
+            while (true) {
+                kotlinx.coroutines.delay(15_000) // first, so everything this view model holds is set up
+                val busy = (deviceBusy.get() && tests.followedJob == null) || _job.value?.running == true || _busyChats.value.isNotEmpty()
+                if (busy || held) {
+                    val c = NightShift.connectors(getApplication())
+                    if (c.nasReady) {
+                        if (busy) NasAgent.hold(c, 90, "the phone is using the Tiiny") else NasAgent.release(c)
+                    }
+                    held = busy
+                }
+            }
+        }
         // Now and then while the app is open (and when it opens): the NAS agent's finished jobs come in.
         viewModelScope.launch {
             while (true) {

@@ -49,7 +49,7 @@ class Tests(
             scope.launch {
                 flow.value = try {
                     withContext(Dispatchers.IO) { NightShift.submit(app, kind, "night", title, spec) }
-                    "🌙 Added to tonight's queue on the NAS: $title. The results come into the app in the morning."
+                    NightShift.queuedText(app, title, "The results come into the app in the morning.")
                 } catch (e: Exception) {
                     "Couldn't send it to the NAS: ${e.message}"
                 }
@@ -463,7 +463,7 @@ class Tests(
                 _fresh.value = try {
                     withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", "$FRESH_TITLE (by ${judge.name})", NightShift.freshSpec(judge, prompt)) }
                     prefs.edit().putLong("fresh_queued", System.currentTimeMillis()).apply()
-                    "🌙 Added to tonight's queue on the NAS: ${judge.name} writes a fresh set of tasks."
+                    NightShift.queuedText(app, "${judge.name} writes a fresh set of tasks", "It's chosen for the quality test in the morning.")
                 } catch (e: Exception) {
                     "Couldn't send it to the NAS: ${e.message}"
                 }
@@ -515,6 +515,7 @@ class Tests(
                 }
                 _fresh.value = keepFresh(text, judge.name)
             } catch (e: Exception) {
+                ApiLog.add("Fresh quality tasks: none (${e.message})", "Chat", isProblem = true)
                 _fresh.value = "No fresh set: ${e.message}"
             } finally {
                 deviceBusy.set(false)

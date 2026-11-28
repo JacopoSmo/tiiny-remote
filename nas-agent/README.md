@@ -13,6 +13,8 @@ Works for Tiiny Remote around the clock, also when your phone is off or away:
   result notes the hottest reading; in the morning the app brings the results in (made files into the
   Gallery) and a report comes as a notice and under Automate → Results.
 - **Load ahead** (Automatic): loads the model you usually use shortly before the hour, into free NPU room only.
+- **It doesn't get in your way** (agent 2.2.2): while the phone uses the Tiiny (a chat answer, Create, a test on the
+  phone) the app asks it to hold its jobs; it also waits while the NPU is busy for something else.
 - **The Tiiny's temperatures** (agent 2.1): every minute, shown in the app's status panel, noted with NPU faults and
   with each job (agent 2.2).
 - **Backups**, encrypted on the phone before they arrive.

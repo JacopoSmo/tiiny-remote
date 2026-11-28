@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.2.1"
+VERSION = "2.2.2"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -770,9 +770,45 @@ def night_open(cfg):
     return in_window(now.hour, now.minute, int(n.get("from", 1)), int(n.get("to", 6)))
 
 
+# The phone is using the Tiiny (a chat answer, something made in Create, a test on the phone): it says so every half
+# minute (POST /hold), and no job starts meanwhile, so a job never takes the NPU room out from under it.
+HOLD = {"until": 0.0, "why": ""}
+HOLD_MAX_S = 600
+BUSY_UTIL = 30  # NPU busy at least this much (%), twice 3 s apart: someone else uses the Tiiny (Tiiny Studio, say)
+BUSY_SEEN = {"at": 0.0}
+
+
+def held():
+    return time.time() < HOLD["until"]
+
+
+def tiiny_busy():
+    """The NPU is working for someone else right now (two readings, 3 s apart, both busy)."""
+    def util():
+        st = tiiny("/api/v1/npu/status", timeout=10)
+        return max([float(d.get("util_percent") or 0) for d in st.get("devices") or []] or [0])
+    try:
+        if util() < BUSY_UTIL:
+            return False
+        time.sleep(3)
+        return util() >= BUSY_UTIL
+    except Exception:
+        return False
+
+
 def next_job():
-    """The next job to run: "now" jobs first (oldest first), then night jobs of an app whose night shift is open."""
+    """The next job to run: "now" jobs first (oldest first), then night jobs of an app whose night shift is open.
+    None while the phone holds the Tiiny, or while the NPU works for someone else."""
     lst = [j for j in jobs_all() if j.get("status") == "queued"]
+    if not lst:
+        return None
+    if held():
+        return None
+    if tiiny_busy():
+        if time.time() - BUSY_SEEN["at"] > 600:
+            log("A job waits: the Tiiny's NPU is busy with something else")
+        BUSY_SEEN["at"] = time.time()
+        return None
     for j in sorted(lst, key=lambda j: j.get("created", 0)):
         if j.get("when") == "now":
             return j
@@ -1558,6 +1594,8 @@ def remove_job_files(jid):
 PRELOADED = set()  # "app model YYYY-MM-DD HH" already tried, so each is tried once
 
 def preload_tick():
+    if held():
+        return  # the phone is using the Tiiny: no loading beside it now
     for app, cfg in configs().items():
         CTX.app = app
         p = cfg.get("preload") or {}
@@ -2132,6 +2170,10 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})", path)
         if m:
             return self.reply(200 if delete_job(m.group(1)) else 404, {"ok": True})
+        if path == "/hold":
+            HOLD.update(until=0.0, why="")
+            JOB_WAKE.set()
+            return self.reply(200, {"ok": True})
         if path == "/runs":
             # Results the app deleted: gone here too (only this app's).
             ids = set((urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("id") or [""])[0].split(","))
@@ -2157,6 +2199,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"ok": True})
             except Exception as e:
                 return self.reply(200, {"ok": False, "error": str(e)})
+        if path == "/hold":
+            # The phone uses the Tiiny for a while: no job or load ahead starts until it ends or the time runs out.
+            try:
+                b = self.body(limit=10_000)
+                secs = max(0, min(HOLD_MAX_S, int(b.get("seconds", 120))))
+            except (ValueError, TypeError, AttributeError):
+                return self.reply(400, {"error": "bad hold"})
+            HOLD.update(until=time.time() + secs, why=str(b.get("why", ""))[:80])
+            return self.reply(200, {"ok": True, "until": int(HOLD["until"])})
         if path == "/jobs":
             try:
                 j = new_job(self.body(limit=40_000_000))
