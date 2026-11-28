@@ -266,6 +266,11 @@ fun AppRoot(vm: MainViewModel) {
         }
         Nav.request.value = null
     }
+    // Once a month (with the night shift on): a fresh set of quality tasks in tonight's queue (Tests.autoFresh decides).
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(s.models.size, s.settings.nightShift) {
+        if (s.models.any { it.isChat }) st.tests.autoFresh(s.models, NightShift.tonight(appCtx, s.settings))
+    }
     val openTool by st.openTool.collectAsState()
     LaunchedEffect(openTool) {
         if (openTool != null) goTab(1) // "Edit this" from the chat or results goes to the Create tab

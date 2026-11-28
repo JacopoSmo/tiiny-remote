@@ -1102,4 +1102,8 @@ object NasTempsCache {
     fun forget() {
         at = 0L
     }
+
+    /** The hottest sensor in the last reading, if it's at most 5 minutes old; NaN otherwise. */
+    fun hottest(): Double = last?.takeIf { it.state == "ready" && System.currentTimeMillis() / 1000 - it.at < 300 }
+        ?.temps?.firstOrNull()?.second ?: Double.NaN
 }

@@ -867,7 +867,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // An NPU fault seen in the status: remembered with the models on the NPU then (Test → NPU faults).
         val app = getApplication<Application>()
-        Stats.faultSeen = { at, models -> FaultLog.record(app, at, models) }
+        Stats.faultSeen = { at, models -> FaultLog.record(app, at, models, NasTempsCache.hottest()) }
     }
 
     init {

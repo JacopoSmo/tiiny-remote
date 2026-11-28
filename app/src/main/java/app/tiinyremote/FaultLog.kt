@@ -4,8 +4,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** One NPU fault: when, and the models on the NPU then (names). */
-data class NpuFault(val at: Long, val models: List<String>)
+/** One NPU fault: when, the models on the NPU then (names), and the hottest sensor then (°C; NaN: not known). */
+data class NpuFault(val at: Long, val models: List<String>, val temp: Double = Double.NaN)
 
 /**
  * Which pairs of models were on the NPU when it faulted (a pair counts each fault it was part of). Only models with
@@ -32,6 +32,11 @@ object FaultMath {
         return out
     }
 
+    /** The hottest sensor at any of [pair]'s faults (key as [key]), when known. */
+    fun hottestFor(faults: List<NpuFault>, pair: String): Double? = faults
+        .filter { f -> !f.temp.isNaN() && f.models.distinct().sorted().let { m -> m.indices.any { i -> (i + 1 until m.size).any { j -> key(m[i], m[j]) == pair } } } }
+        .maxOfOrNull { it.temp }
+
     /**
      * The pair to warn about when [loading] joins [loaded] (names of models big enough to count): the one with the
      * most faults, from two on, that isn't silenced. Null: no warning.
@@ -52,18 +57,20 @@ object FaultLog {
     fun all(ctx: Context): List<NpuFault> = try {
         val a = JSONArray(prefs(ctx).getString("faults", "[]"))
         (0 until a.length()).mapNotNull { i ->
-            a.optJSONObject(i)?.let { o -> NpuFault(o.optLong("at"), o.optJSONArray("models")?.let { m -> (0 until m.length()).map { m.optString(it) } } ?: emptyList()) }
+            a.optJSONObject(i)?.let { o -> NpuFault(o.optLong("at"), o.optJSONArray("models")?.let { m -> (0 until m.length()).map { m.optString(it) } } ?: emptyList(), o.optDouble("temp")) }
         }
     } catch (e: Exception) {
         emptyList()
     }
 
     /** Records a fault once (the same time again is the same fault, seen twice). [models]: those that count. */
-    fun record(ctx: Context, at: Long, models: List<String>) {
+    fun record(ctx: Context, at: Long, models: List<String>, temp: Double = Double.NaN) {
         val list = all(ctx)
         if (list.any { kotlin.math.abs(it.at - at) < 60_000 }) return
-        val next = (listOf(NpuFault(at, models)) + list).take(200)
-        prefs(ctx).edit().putString("faults", JSONArray(next.map { JSONObject().put("at", it.at).put("models", JSONArray(it.models)) }).toString()).apply()
+        val next = (listOf(NpuFault(at, models, temp)) + list).take(200)
+        prefs(ctx).edit().putString("faults", JSONArray(next.map {
+            JSONObject().put("at", it.at).put("models", JSONArray(it.models)).apply { if (!it.temp.isNaN()) put("temp", it.temp) }
+        }).toString()).apply()
     }
 
     fun silenced(ctx: Context): Set<String> = prefs(ctx).getStringSet("silenced", emptySet()) ?: emptySet()

@@ -188,6 +188,9 @@ class DeviceClient(url: String, private val key: String) {
         val firstAfter: Double = 0.0,
         /** Seconds from sending until the first piece of the answer itself (after any thinking); 0 if none came. */
         val answerAfter: Double = 0.0,
+        /** The prompt's tokens, and how many of them the Tiiny reused from before (its own count); 0: not reported. */
+        val promptTokens: Int = 0,
+        val cachedTokens: Int = 0,
     )
 
     /**
@@ -274,6 +277,8 @@ class DeviceClient(url: String, private val key: String) {
         var last = 0L
         var pieces = 0
         var usage = 0
+        var prompt = 0
+        var cached = 0
         var alone = true
         val content = StringBuilder()
         val reasoning = StringBuilder()
@@ -308,7 +313,11 @@ class DeviceClient(url: String, private val key: String) {
                     } catch (e: Exception) {
                         continue
                     }
-                    o.optJSONObject("usage")?.optInt("completion_tokens", 0)?.takeIf { it > 0 }?.let { usage = it }
+                    o.optJSONObject("usage")?.let { u ->
+                        u.optInt("completion_tokens", 0).takeIf { it > 0 }?.let { usage = it }
+                        u.optInt("prompt_tokens", 0).takeIf { it > 0 }?.let { prompt = it }
+                        u.optJSONObject("prompt_tokens_details")?.optInt("cached_tokens", 0)?.takeIf { it > 0 }?.let { cached = it }
+                    }
                     val choice = o.optJSONArray("choices")?.optJSONObject(0) ?: continue
                     val fr = choice.optString("finish_reason")
                     if (fr.isNotBlank() && fr != "null") finish = fr
@@ -362,7 +371,7 @@ class DeviceClient(url: String, private val key: String) {
         fun after(t: Long) = if (t == 0L) 0.0 else (t - sent) / 1e9
         return Completion(
             content.toString(), reasoning.toString(), calls.values.toList(), finish, tokens.coerceAtLeast(0), (last - first) / 1e9, alone,
-            sawDone || finish.isNotBlank() || stop(), after(first), after(firstAnswer),
+            sawDone || finish.isNotBlank() || stop(), after(first), after(firstAnswer), prompt, cached.coerceAtMost(prompt),
         )
     }
 }

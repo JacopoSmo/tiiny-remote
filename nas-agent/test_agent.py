@@ -26,6 +26,7 @@ class FakeTiiny(BaseHTTPRequestHandler):
               {"id": "openai/gpt-oss-20b", "thinking": {"supported": True, "toggleable": False}},
               {"id": "Q/Judge", "thinking": {"supported": True, "toggleable": True}}]
     chat_bodies = []
+    crowded = False     # unload_candidate says Q/Small must go
     fail_next = 0       # how many chat requests answer 500
     slow = 0.0          # seconds each chat answer takes
     verdict = '{"A": {"score": 7, "why": "fine"}, "B": {"score": 4, "why": "weak"}}'
@@ -48,6 +49,10 @@ class FakeTiiny(BaseHTTPRequestHandler):
             return self.send(200, {"instances": {"running": [{"model_id": m} for m in sorted(self.running)]}})
         if self.path == "/api/v1/npu/status":
             return self.send(200, {"npu": {"status": "ready", "reason": None}})
+        if self.path.endswith("/unload_candidate"):
+            # Room for everything except when the fake is told otherwise: then Q/Small must go.
+            need = FakeTiiny.crowded and "Q/Small" in FakeTiiny.running
+            return self.send(200, {"unload_required": need, "model_id": ["Q/Small"] if need else []})
         self.send(404, {"error": "nope"})
 
     def do_POST(self):
@@ -277,6 +282,20 @@ class NightShift(unittest.TestCase):
         self.assertEqual(FakeTiiny.running, {"Q/Embed"})
 
 
+class MakeRoom(unittest.TestCase):
+    def test_keeps_what_fits(self):
+        agent.CTX.app = "normal"
+        FakeTiiny.running = {"Q/Small"}
+        FakeTiiny.crowded = False
+        agent.make_room("r1", "Q/Big", lambda m: None)
+        self.assertEqual(FakeTiiny.running, {"Q/Small", "Q/Big"})
+        FakeTiiny.running = {"Q/Small"}
+        FakeTiiny.crowded = True
+        agent.make_room("r2", "Q/Big", lambda m: None)
+        self.assertEqual(FakeTiiny.running, {"Q/Big"})
+        FakeTiiny.crowded = False
+
+
 class Temperatures(unittest.TestCase):
     def test_parse(self):
         out = agent.parse_temps("scmi_sensors scmi CPU_B0 44000\nscmi_sensors scmi PCB_SOC 0\n"
@@ -291,6 +310,25 @@ class Temperatures(unittest.TestCase):
         self.assertIn('",restrict ssh-ed25519 ', line)
         self.assertNotIn('"', line[len('command="'):line.index('",restrict')].replace('\\"', ""))
         self.assertTrue(line.endswith("tiiny-remote-nas-temperatures"))
+
+    def test_cool_down(self):
+        agent.TEMPS.update(state="ready", now={"CPU": 70.0}, at=int(time.time()))
+        self.assertEqual(agent.hottest(), 70.0)
+        self.assertEqual(agent.cool_down("x", lambda m: None), 0)  # not hot: no wait
+        agent.TEMPS.update(now={"CPU": 85.0})
+        agent.COOL_POLL_S = 0.05
+        said = []
+
+        def cool():
+            time.sleep(0.2)
+            agent.TEMPS.update(now={"CPU": 60.0})
+        threading.Thread(target=cool).start()
+        t0 = time.time()
+        agent.cool_down("x", said.append)
+        self.assertLess(time.time() - t0, 5)
+        self.assertTrue(any("85" in m for m in said))
+        agent.TEMPS.update(at=int(time.time()) - 3600)
+        self.assertIsNone(agent.hottest())  # an old reading doesn't count
 
     def test_endpoint(self):
         agent.TEMPS.update(state="ready", why="", now={"NPU": 43.0}, at=int(time.time()), hist=[[1, 43.0]])

@@ -60,6 +60,9 @@ data class ChatMsg(
     val fileSummary: String? = null,
 )
 
+/** From about this size (characters sent, ~4,000 tokens) a chat counts as long: re-reading it costs real time. */
+internal const val LONG_CHAT_CHARS = 16_000
+
 private const val SYSTEM_PROMPT = "You are the assistant in Tiiny Remote, an Android app for the user's own Tiiny AI device. " +
     "Be direct and helpful. Use Markdown when it helps."
 
@@ -1536,9 +1539,14 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     data class ChatSpeed(
         val at: Long, val model: String, val rate: Double, val alone: Boolean,
         val wait: Double = 0.0, val answerWait: Double = 0.0, val chars: Int = 0,
+        /** The prompt's tokens and how many the Tiiny reused (0: not reported). */
+        val prompt: Int = 0, val cached: Int = 0,
     )
 
     private val _chatSpeeds = MutableStateFlow(loadChatSpeeds())
+
+    /** The thinking effort each chat last used with a model that always thinks: kept in long chats (see the chat's send). */
+    private val keptEffort = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private fun clearChatSpeeds() {
         prefs.edit().remove("chat_speeds").apply()
@@ -1549,7 +1557,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadChatSpeeds(): List<ChatSpeed> = try {
         val a = JSONArray(prefs.getString("chat_speeds", "[]"))
-        (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> ChatSpeed(o.optLong("at"), o.optString("model"), o.optDouble("rate"), o.optBoolean("alone"), o.optDouble("wait", 0.0), o.optDouble("answer", 0.0), o.optInt("chars", 0)) } }
+        (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> ChatSpeed(o.optLong("at"), o.optString("model"), o.optDouble("rate"), o.optBoolean("alone"), o.optDouble("wait", 0.0), o.optDouble("answer", 0.0), o.optInt("chars", 0), o.optInt("prompt", 0), o.optInt("cached", 0)) } }
     } catch (e: Exception) {
         emptyList()
     }
@@ -1558,14 +1566,14 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private fun recordChatSpeed(model: String, done: DeviceClient.Completion, chars: Int) {
         val rate = if (done.tokens < 50 || done.seconds < 1.0) Double.NaN else done.tokens / done.seconds
         if (rate.isNaN() && done.firstAfter <= 0.0) return
-        val r = ChatSpeed(System.currentTimeMillis(), model, rate, done.alone, done.firstAfter, done.answerAfter, chars)
+        val r = ChatSpeed(System.currentTimeMillis(), model, rate, done.alone, done.firstAfter, done.answerAfter, chars, done.promptTokens, done.cachedTokens)
         val list = synchronized(this) {
             (listOf(r) + _chatSpeeds.value).take(300).also { _chatSpeeds.value = it }
         }
         prefs.edit().putString("chat_speeds", JSONArray(list.map {
             JSONObject().put("at", it.at).put("model", it.model).put("alone", it.alone)
                 .apply { if (!it.rate.isNaN()) put("rate", it.rate) }
-                .put("wait", it.wait).put("answer", it.answerWait).put("chars", it.chars)
+                .put("wait", it.wait).put("answer", it.answerWait).put("chars", it.chars).put("prompt", it.prompt).put("cached", it.cached)
         }).toString()).apply()
     }
 
@@ -1794,14 +1802,24 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     val p = Progress({ m, _ -> setStatus(id, m) }, { chatStop.get() })
                     // Pages are read (and condensed) up to 3 at a time; the media tools one after the other.
                     val pages = Semaphore(3)
+                    // Models that always think (gpt-oss) take the effort into the very start of the prompt ("Reasoning:
+                    // high" in its system part), so a new effort makes the Tiiny read the whole chat again. In a long
+                    // chat (about 4,000 tokens on) the effort of the turn before is kept; short chats cost little to re-read.
+                    val wanted = when (level) {
+                        "off", "low" -> "low"
+                        "medium" -> "medium"
+                        else -> "high"
+                    }
+                    val effort = if (mode == "always" && convo.toString().length > LONG_CHAT_CHARS) {
+                        val kept = keptEffort[id]
+                        if (kept != null && kept != wanted) ApiLog.add("Long chat: thinking stays at $kept (a new depth would make the Tiiny read the whole chat again)", "Chat")
+                        kept ?: wanted
+                    } else wanted
+                    if (mode == "always") keptEffort[id] = effort
                     for (round in 0..maxRounds) {
                         fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", maxTokens).also { b ->
                             when (mode) {
-                                "always" -> b.put("reasoning_effort", when (level) {
-                                    "off", "low" -> "low"
-                                    "medium" -> "medium"
-                                    else -> "high"
-                                })
+                                "always" -> b.put("reasoning_effort", effort)
                                 "switch" -> b.put("chat_template_kwargs", JSONObject().put("enable_thinking", level != "off"))
                             }
                             if (tools.length() > 0 && round < maxRounds) b.put("tools", tools)
