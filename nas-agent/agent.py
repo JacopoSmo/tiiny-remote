@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.2.0"
+VERSION = "2.2.1"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1371,14 +1371,51 @@ def run_music(j, say):
     return {"files": [save_file(jid, "song." + audio_ext(data), data)]}, "a song"
 
 
+def chat_streamed(jid, model, body, say, timeout=1800):
+    """A long answer, streamed: the Tiiny's gateway cuts a request that sends nothing for about 10 minutes (a long
+    think, a long text), so the pieces keep the line busy. Returns (the answer without its thinking, seconds)."""
+    body = dict(body, stream=True)
+    t0 = time.monotonic()
+    code, r = call("POST", "/v1/chat/completions", body, timeout, stream=True)
+    text, thought, last = [], 0, 0.0
+    try:
+        if code >= 300:
+            raise RuntimeError(f"{model.split('/')[-1]}: HTTP {code}: {r.read(500).decode('utf-8', 'replace')}")
+        for raw in r:
+            check_stop(jid, step_ok=False)
+            line = raw.decode("utf-8", "replace").strip()
+            if not line.startswith("data:"):
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            try:
+                d = ((json.loads(data).get("choices") or [{}])[0]).get("delta") or {}
+            except ValueError:
+                continue
+            if d.get("content"):
+                text.append(d["content"])
+            thought += len(d.get("reasoning_content") or d.get("reasoning") or "") + len(d.get("content") or "")
+            if time.monotonic() - last > 5:
+                last = time.monotonic()
+                say(f"writing ({thought // 1000}k characters)")
+    except OSError as e:
+        raise Lost(f"Lost the connection to the Tiiny ({e}).")
+    finally:
+        r.close()
+        r.tr_conn.close()
+        with LOCK:
+            JOB_CONNS.discard(r.tr_conn)
+    return clean("".join(text)), time.monotonic() - t0
+
+
 def run_chat(j, say):
     s, jid = j["spec"], j["id"]
     ensure(jid, s["model"], say)
     say("writing")
-    body = {"model": s["model"], "stream": False, "max_tokens": int(s.get("max_tokens", 4000)),
+    body = {"model": s["model"], "max_tokens": int(s.get("max_tokens", 4000)),
             "messages": [{"role": "system", "content": s.get("system") or system()}, {"role": "user", "content": s["prompt"]}]}
-    o, secs = chat_timed(s["model"], body, 1800, jid)
-    text = clean((((o.get("choices") or [{}])[0]).get("message") or {}).get("content") or "")
+    text, secs = chat_streamed(jid, s["model"], body, say)
     if not text:
         raise RuntimeError("The model sent an empty answer.")
     return {"text": text, "secs": secs}, "an answer"
