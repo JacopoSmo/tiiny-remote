@@ -1070,11 +1070,12 @@ data class NasTemps(
 
         /**
          * The one command that adds the agent's key to the Tiiny, sent with Tiiny support's log kit (whose certificate the
-         * Tiiny accepts). The key line travels as base64 so no quoting can break it; run twice, it's added once.
+         * Tiiny accepts). The key line travels as base64 so no quoting can break it, on a line of its own (also after a last line
+         * without its line break); run twice, it's added once.
          * [windows]: backslashes in the kit's paths.
          */
         fun addCommand(line: String, host: String, port: Int, windows: Boolean): String {
-            val b64 = android.util.Base64.encodeToString(line.toByteArray(), android.util.Base64.NO_WRAP)
+            val b64 = android.util.Base64.encodeToString("\n$line\n".toByteArray(), android.util.Base64.NO_WRAP)
             val blob = line.substringAfter("ssh-ed25519 ").substringBefore(' ')
             val k = if (windows) "keys\\" else "keys/"
             val remote = "mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && " +
