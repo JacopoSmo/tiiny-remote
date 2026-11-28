@@ -1004,6 +1004,11 @@ object NasAgent {
 
     fun jobResult(c: Connectors, id: String): JSONObject = JSONObject(call(c, "GET", "/jobs/$id/result", timeoutSec = 60).second)
 
+    /** A failed or stopped job queued again on the NAS, as it was (agent 2.2.2). */
+    fun retryJob(c: Connectors, id: String) {
+        call(c, "POST", "/jobs/$id/retry", JSONObject())
+    }
+
     fun stopJob(c: Connectors, id: String, now: Boolean) {
         call(c, "POST", "/jobs/$id/stop", JSONObject().put("now", now))
     }

@@ -476,7 +476,11 @@ internal fun RunPanel(
     }
     mine?.error?.let {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
-            Text(it, Modifier.padding(14.dp))
+            Column(Modifier.padding(14.dp)) {
+                Text(it)
+                // The same again, with what's still filled in above.
+                if (mine.running != true && ready && !busyElsewhere && it != "Stopped") TextButton(onClick = onRun) { BtnLabel("Try again", symbol = SIGN_REFRESH) }
+            }
         }
     }
     mine?.result?.let { ResultCard(it, st, expanded = true) }

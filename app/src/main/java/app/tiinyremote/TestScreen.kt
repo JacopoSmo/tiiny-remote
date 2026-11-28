@@ -354,6 +354,34 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         speed?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) QueueLink() }
+        // The pairs that didn't finish: again on their own, now or tonight.
+        val failedPairs by st.tests.speedFailed.collectAsState()
+        val again = failedPairs.mapNotNull { f ->
+            val b = chatModels.firstOrNull { it.id == f.bigId }
+            val h = chatModels.firstOrNull { it.id == f.smallId }
+            if (b != null && h != null) b to h else null
+        }
+        if (failedPairs.isNotEmpty() && !testing) {
+            Text(
+                "Didn't finish: " + failedPairs.joinToString(", ") { "${it.bigName} + ${it.smallName}" } +
+                    if (again.size < failedPairs.size) " (some of these models aren't on the Tiiny any more)" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = {
+                    if (nas) st.tests.speedOnNas(again, cur.speedRuns, night = false)
+                    else if (again.size == 1) st.tests.speedTest(again[0].first, again[0].second, cur.speedRuns)
+                    else st.tests.speedTestPairs(again, cur.speedRuns)
+                }, enabled = again.isNotEmpty()) { BtnLabel("Test only these again", symbol = SIGN_REFRESH) }
+                if (tonight) TextButton(onClick = { st.tests.speedOnNas(again, cur.speedRuns, night = true) }, enabled = again.isNotEmpty()) {
+                    BtnLabel("Tonight", symbol = "🌙")
+                }
+                IconButton(onClick = { st.tests.forgetSpeedFailed() }) {
+                    Icon(Icons.Filled.Close, contentDescription = "Forget them", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
 
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         QualitySection(s, st)
@@ -552,6 +580,30 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         enabled = chosen.isNotEmpty(),
     ) { BtnLabel("Tonight", symbol = "🌙") }
     quality?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) QueueLink() }
+    // The last test's missing answers and grades: asked again on their own, the rest kept.
+    val last by t.lastQuality.collectAsState()
+    last?.let { lq ->
+        val (answers, grades) = remember(lq) { QualityMath.missing(lq.raw, t.taskSet(lq.raw.set).tasks) }
+        if ((answers.isNotEmpty() || grades.isNotEmpty()) && !testing) {
+            val (models, grader) = t.modelsOf(lq, s.models.filter { it.isChat })
+            Text(
+                "The last quality test is missing " + listOfNotNull(
+                    answers.takeIf { it.isNotEmpty() }?.let { "${it.size} answer${if (it.size != 1) "s" else ""} (" + it.map { a -> a.first }.distinct().joinToString() + ")" },
+                    grades.takeIf { it.isNotEmpty() }?.let { "${it.size} grade${if (it.size != 1) "s" else ""}" },
+                ).joinToString(" and ") + ". Those count as 1 until they're asked again.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = {
+                    if (grader != null) { if (nas) t.qualityOnNas(models, grader, night = false, again = lq) else t.qualityTest(models, grader, lq) }
+                }, enabled = grader != null && models.isNotEmpty()) { BtnLabel("Ask only these again", symbol = SIGN_REFRESH) }
+                if (tonight && grader != null) TextButton(onClick = { t.qualityOnNas(models, grader, night = true, again = lq) }, enabled = models.isNotEmpty()) {
+                    BtnLabel("Tonight", symbol = "🌙")
+                }
+            }
+        }
+    }
     if (results) QualityResultsDialog(st) { results = false }
     if (info) QualityTasksInfo(set) { info = false }
 }
@@ -819,17 +871,35 @@ internal fun NightQueue(st: StudioViewModel) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { st.syncNas() }
-    Text(
-        if (queue.isEmpty()) "Queue on the NAS: empty." else "Queue on the NAS: ${queue.size} job${if (queue.size != 1) "s" else ""}",
+    SignText(
+        if (queue.isEmpty()) "Queue on the NAS: empty." else "Queue on the NAS: ${queue.size} job${if (queue.size != 1) "s" else ""}" +
+            queue.count { it.status == "failed" }.let { n -> if (n > 0) " ($n failed: $SIGN_REFRESH tries one again)" else "" },
         style = MaterialTheme.typography.bodyMedium,
     )
     for (j in queue) Row(verticalAlignment = Alignment.CenterVertically) {
         SignText(
-            (if (j.whenToRun == "night") "🌙 " else "") + j.title +
-                if (j.status == "running") " · running${j.progress.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""}" else "",
+            (if (j.status == "failed") "✗ " else if (j.whenToRun == "night") "🌙 " else "") + j.title +
+                when (j.status) {
+                    "running" -> " · running${j.progress.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""}"
+                    "failed" -> " · failed: ${j.summary.take(120)}"
+                    else -> ""
+                },
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
+            color = if (j.status == "failed") MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified,
         )
+        // A failed one: queued again as it was (now or tonight, as first sent).
+        if (j.status == "failed") IconButton(onClick = {
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    NasAgent.retryJob(NightShift.connectors(ctx), j.id)
+                    ctx.getSharedPreferences("nas_failed", android.content.Context.MODE_PRIVATE).edit().remove(j.id).apply()
+                } catch (e: Exception) {
+                    ApiLog.add("Couldn't queue \"${j.title}\" again: ${e.message}", "Automate", isProblem = true)
+                }
+                st.syncNas()
+            }
+        }) { SignText(SIGN_REFRESH, color = MaterialTheme.colorScheme.primary) }
         IconButton(onClick = {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 try {

@@ -44,11 +44,16 @@ class Tests(
      * in [flow] like a phone test (and Stop reaches it); the models stay untouched by the phone meanwhile. When the
      * NAS can't take it (unreachable, older than 2.0), [fallback] runs it on the phone.
      */
-    private fun onNas(flow: MutableStateFlow<String?>, kind: String, title: String, spec: JSONObject, night: Boolean, fallback: () -> Unit) {
+    private fun onNas(
+        flow: MutableStateFlow<String?>, kind: String, title: String, spec: JSONObject, night: Boolean,
+        /** Told the NAS job's id once it's sent (to know later what it was asked). */
+        onSent: (String) -> Unit = {},
+        fallback: () -> Unit,
+    ) {
         if (night) {
             scope.launch {
                 flow.value = try {
-                    withContext(Dispatchers.IO) { NightShift.submit(app, kind, "night", title, spec) }
+                    withContext(Dispatchers.IO) { NightShift.submit(app, kind, "night", title, spec) }.also { onSent(it.id) }
                     NightShift.queuedText(app, title, "The results come into the app in the morning.")
                 } catch (e: Exception) {
                     "Couldn't send it to the NAS: ${e.message}"
@@ -68,6 +73,7 @@ class Tests(
             var sent = false
             try {
                 val job = withContext(Dispatchers.IO) { NightShift.submit(app, kind, "now", title, spec) }
+                onSent(job.id)
                 sent = true
                 followedJob = job.id
                 var misses = 0
@@ -129,17 +135,93 @@ class Tests(
     fun speedOnNas(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int, night: Boolean) {
         if (pairs.isEmpty()) return
         val title = if (pairs.size == 1) "Speed test ${pairs[0].first.name} + ${pairs[0].second.name}" else "Speed test of ${pairs.size} pairs"
-        onNas(_speed, "speed", title, NightShift.speedSpec(pairs, runs), night) {
+        onNas(_speed, "speed", title, NightShift.speedSpec(pairs, runs), night, onSent = { id -> rememberRequested(id, pairs) }) {
             if (pairs.size == 1) speedTest(pairs[0].first, pairs[0].second, runs)
-            else speedTestAll(pairs.map { it.first }.distinct(), pairs.map { it.second }.distinct(), runs)
+            else speedTestPairs(pairs, runs)
         }
     }
 
-    fun qualityOnNas(models: List<ModelInfo>, judge: ModelInfo, night: Boolean) {
+    fun qualityOnNas(models: List<ModelInfo>, judge: ModelInfo, night: Boolean, again: LastQuality? = null) {
         if (models.isEmpty()) return
-        onNas(_quality, "quality", "Quality test of ${models.size} model${if (models.size != 1) "s" else ""}", NightShift.qualitySpec(models, judge, chosenTaskSet()), night) {
-            qualityTest(models, judge)
+        rememberIds(models + judge)
+        val set = again?.let { taskSet(it.raw.set) } ?: chosenTaskSet()
+        val title = (if (again != null) "Quality test, only what failed: " else "Quality test of ") + "${models.size} model${if (models.size != 1) "s" else ""}"
+        onNas(_quality, "quality", title, NightShift.qualitySpec(models, judge, set, again?.raw), night,
+            onSent = { id -> if (again != null) prefs.edit().putLong("quality_again_$id", again.at).apply() }) {
+            qualityTest(models, judge, again)
         }
+    }
+
+    // ---------- only what failed, again ----------
+
+    /** A pair of a speed test that didn't finish (a failure, a lost Tiiny), to test again on its own. */
+    data class FailedPair(val bigId: String, val bigName: String, val smallId: String, val smallName: String)
+
+    private fun pairsJson(l: List<FailedPair>) = JSONArray(l.map {
+        JSONObject().put("big", it.bigId).put("big_name", it.bigName).put("small", it.smallId).put("small_name", it.smallName)
+    }).toString()
+
+    private fun pairsFrom(raw: String?): List<FailedPair> = try {
+        val a = JSONArray(raw ?: "[]")
+        (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { FailedPair(it.optString("big"), it.optString("big_name"), it.optString("small"), it.optString("small_name")) }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    private val _speedFailed = MutableStateFlow(pairsFrom(prefs.getString("speed_failed", null)))
+    /** The pairs of the last speed test that didn't finish; empty: none. */
+    val speedFailed: StateFlow<List<FailedPair>> = _speedFailed.asStateFlow()
+
+    private fun setSpeedFailed(l: List<FailedPair>) {
+        _speedFailed.value = l
+        prefs.edit().putString("speed_failed", pairsJson(l)).apply()
+    }
+
+    fun forgetSpeedFailed() = setSpeedFailed(emptyList())
+
+    private fun failedOf(pairs: List<Pair<ModelInfo, ModelInfo>>) = pairs.map { (b, s) -> FailedPair(b.id, b.name, s.id, s.name) }
+
+    /** What a speed test on the NAS was asked, so the pairs that don't come back can be offered again. */
+    private fun rememberRequested(jobId: String, pairs: List<Pair<ModelInfo, ModelInfo>>) {
+        prefs.edit().putString("speed_req_$jobId", pairsJson(failedOf(pairs))).apply()
+    }
+
+    /** A NAS speed test came in: the asked pairs it has no result for become the ones to test again. */
+    fun speedImported(jobId: String, measured: Set<Pair<String, String>>) {
+        val raw = prefs.getString("speed_req_$jobId", null) ?: return
+        prefs.edit().remove("speed_req_$jobId").apply()
+        setSpeedFailed(pairsFrom(raw).filter { (it.bigId to it.smallId) !in measured })
+    }
+
+    /** The last quality test as it came back, to ask only what failed again: its raw results and when it was kept. */
+    data class LastQuality(val raw: QualityRaw, val at: Long, val by: String)
+
+    private val _lastQuality = MutableStateFlow(loadLastQuality())
+    val lastQuality: StateFlow<LastQuality?> = _lastQuality.asStateFlow()
+
+    private fun loadLastQuality(): LastQuality? = try {
+        prefs.getString("quality_last", null)?.let { JSONObject(it) }?.let { o ->
+            LastQuality(QualityMath.raw(o.getJSONObject("raw")), o.optLong("at"), o.optString("by", "phone"))
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    /** When a NAS job asked only what failed of an earlier test: that test's time (its grades make way); 0 otherwise. */
+    fun againOf(jobId: String): Long = prefs.getLong("quality_again_$jobId", 0L).also { if (it > 0) prefs.edit().remove("quality_again_$jobId").apply() }
+
+    /** Model names → ids, for asking a past test's models again (the results name them, the Tiiny wants ids). */
+    private fun rememberIds(models: List<ModelInfo>) {
+        val o = try { JSONObject(prefs.getString("quality_ids", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        for (m in models) o.put(m.name, m.id)
+        prefs.edit().putString("quality_ids", o.toString()).apply()
+    }
+
+    /** The models of [last] (and its grader) among [chatModels], by the names its results use. */
+    fun modelsOf(last: LastQuality, chatModels: List<ModelInfo>): Pair<List<ModelInfo>, ModelInfo?> {
+        val ids = try { JSONObject(prefs.getString("quality_ids", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        fun find(name: String) = chatModels.firstOrNull { it.id == ids.optString(name) } ?: chatModels.firstOrNull { it.name == name }
+        return last.raw.answers.map { it.model }.distinct().mapNotNull { find(it) } to find(last.raw.judgeName)
     }
 
     // ---------- speed test: one model at a time, or two at once ----------
@@ -205,12 +287,14 @@ class Tests(
         scope.launch {
             try {
                 val out = withContext(Dispatchers.IO) { measurePair(client().also { speedClient = it }, big, small, n, "") }
+                setSpeedFailed(_speedFailed.value.filter { !(it.bigId == big.id && it.smallId == small.id) })
                 _speed.value = out
                 ApiLog.add("Speed test: " + out.replace("\n", " "), "Chat")
                 Notifier.done(app, "Speed test finished", out)
             } catch (e: Exception) {
                 _speed.value = if (speedStop) "Speed test stopped." else "Speed test failed: ${e.message}"
                 ApiLog.add(if (speedStop) "Speed test stopped" else "Speed test failed: ${e.message}", "Chat")
+                if (!speedStop) setSpeedFailed(failedOf(listOf(big to small)))
             } finally {
                 speedStop = false
                 _speedStopping.value = false
@@ -251,9 +335,12 @@ class Tests(
      * other, loading each pair by itself (other models are unloaded for it) so you needn't change models. Each pair is
      * saved to 📊 Statistics as it finishes. Afterwards the models loaded before are loaded again.
      */
-    fun speedTestAll(mains: List<ModelInfo>, helpers: List<ModelInfo>, runs: Int) {
+    fun speedTestAll(mains: List<ModelInfo>, helpers: List<ModelInfo>, runs: Int) =
+        speedTestPairs(mains.flatMap { m -> helpers.filter { it.id != m.id }.map { m to it } }, runs)
+
+    /** The speed test of these pairs (main model, helper) one after the other on the phone. */
+    fun speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
         if (_speed.value?.startsWith("Testing") == true) return
-        val pairs = mains.flatMap { m -> helpers.filter { it.id != m.id }.map { m to it } }
         if (pairs.isEmpty()) return
         if (!deviceBusy.compareAndSet(false, true)) {
             note("The Tiiny is busy with a job: run the test when it's done.")
@@ -267,6 +354,7 @@ class Tests(
         Background.set(app, "speed", "Speed test of ${pairs.size} pairs")
         scope.launch {
             val lines = ArrayList<String>()
+            val failed = ArrayList<Pair<ModelInfo, ModelInfo>>()
             var done = 0
             try {
                 withContext(Dispatchers.IO) {
@@ -319,6 +407,7 @@ class Tests(
                                     val lost = e.message?.startsWith("Lost the connection") == true
                                     if (lost && !awaitBack()) {
                                         lines += "${big.name} + ${small.name}: failed, the Tiiny didn't answer for 3 minutes; the test ended here"
+                                        failed += pairs.drop(i) // this pair and the ones not reached
                                         gone = true
                                         break
                                     }
@@ -327,6 +416,7 @@ class Tests(
                                         continue
                                     }
                                     lines += "${big.name} + ${small.name}: failed (${e.message})"
+                                    failed += pair
                                     break
                                 }
                             }
@@ -351,6 +441,8 @@ class Tests(
                 }
                 val head = (if (speedStop) "Stopped after $done of ${pairs.size} pairs" else "$done of ${pairs.size} pairs tested") +
                     (if (n > 1) ", $n runs each" else "") + ". Results in 📊 Statistics."
+                // The pairs that didn't finish can be tested again on their own (a stop isn't a failure).
+                setSpeedFailed(failedOf(failed.distinct()))
                 _speed.value = head + "\n" + lines.joinToString("\n")
                 ApiLog.add("Speed test of several pairs: $head " + lines.joinToString(" | "), "Chat")
                 Notifier.done(app, "Speed test finished", head)
@@ -561,10 +653,15 @@ class Tests(
     }
 
     /** A quality test's raw results (from the phone or the NAS) graded, kept for History; the text. */
-    fun keepQuality(raw: QualityRaw, by: String, note: String = ""): String {
+    fun keepQuality(raw: QualityRaw, by: String, note: String = "", replaces: Long = 0L): String {
         val tasks = taskSet(raw.set).tasks
-        val recs = QualityMath.records(raw, System.currentTimeMillis(), by, tasks).map { it.copy(note = note) }
-        val list = (recs + _qualityHistory.value).take(200)
+        val at = System.currentTimeMillis()
+        val recs = QualityMath.records(raw, at, by, tasks).map { it.copy(note = note) }
+        // Asked again: the grades of the earlier, incomplete run make way for the completed ones.
+        val earlier = if (replaces > 0) _qualityHistory.value.filter { it.at != replaces } else _qualityHistory.value
+        val list = (recs + earlier).take(200)
+        prefs.edit().putString("quality_last", JSONObject().put("raw", QualityMath.rawJson(raw)).put("at", at).put("by", by).toString()).apply()
+        _lastQuality.value = LastQuality(raw, at, by)
         prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
         _qualityHistory.value = list
         return QualityMath.summary(raw, tasks) + if (note.isNotBlank()) "\n⚠ $note during the test: the answer times may be longer than usual." else ""
@@ -623,8 +720,9 @@ class Tests(
      * The quality test on the phone: each of [models] alone on the Tiiny answers every task, then [judge] alone
      * grades each task's answers blind. The models loaded before are loaded back at the end.
      */
-    fun qualityTest(models: List<ModelInfo>, judge: ModelInfo) {
+    fun qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQuality? = null) {
         if (_quality.value?.startsWith("Testing") == true || models.isEmpty()) return
+        rememberIds(models + judge)
         if (!deviceBusy.compareAndSet(false, true)) {
             note("The Tiiny is busy with a job: run the test when it's done.")
             return
@@ -640,14 +738,21 @@ class Tests(
                     val before = Tools.runningIds(c)
                     fun show(msg: String) { _quality.value = "Testing: $msg…" }
                     val p = Progress({ msg, _ -> show(msg) }, { qualityStop })
-                    val answers = ArrayList<QualityAnswer>()
-                    val set = chosenTaskSet()
+                    // Asked again: the answers that came are kept, only the missing ones are asked (and graded).
+                    val given = again?.raw?.answers?.filter { it.text.isNotBlank() }.orEmpty()
+                    val answers = ArrayList<QualityAnswer>(given)
+                    val set = again?.let { taskSet(it.raw.set) } ?: chosenTaskSet()
                     val tasks = set.tasks
+                    val asked = HashSet<String>()
                     try {
                         for ((i, m) in models.withIndex()) {
                             if (qualityStop) break
+                            val todo = tasks.filter { t -> given.none { it.task == t.id && it.model == m.name } }
+                            if (todo.isEmpty()) continue
                             onlyLoaded(c, listOf(m), ::show, p)
                             for ((k, task) in tasks.withIndex()) {
+                                if (task !in todo) continue
+                                asked += task.id
                                 if (qualityStop) break
                                 show("${m.name} (${i + 1} of ${models.size}), task ${k + 1} of ${tasks.size}: ${task.title}")
                                 answers += try {
@@ -660,15 +765,24 @@ class Tests(
                             }
                         }
                         if (qualityStop) throw MediaException("Stopped")
-                        onlyLoaded(c, listOf(judge), ::show, p)
                         val seed = System.currentTimeMillis()
                         val names = models.map { it.name }
                         val order = HashMap<String, List<String>>()
                         val verdicts = HashMap<String, String>()
+                        // A task keeps its grade when nothing in it was asked again and it was graded.
+                        val keep = tasks.filter { t ->
+                            t.id !in asked && again?.raw?.verdicts?.get(t.id).orEmpty().isNotBlank() && again?.raw?.order?.get(t.id) != null
+                        }
+                        for (t in keep) {
+                            order[t.id] = again!!.raw.order.getValue(t.id)
+                            verdicts[t.id] = again.raw.verdicts.getValue(t.id)
+                        }
+                        if (keep.size < tasks.size) onlyLoaded(c, listOf(judge), ::show, p)
                         for ((k, task) in tasks.withIndex()) {
+                            if (task in keep) continue
                             if (qualityStop) break
                             show("${judge.name} grades task ${k + 1} of ${tasks.size}: ${task.title}")
-                            val shown = QualityMath.order(names, task.id, seed)
+                            val shown = again?.raw?.order?.get(task.id) ?: QualityMath.order(names, task.id, seed)
                             val labels = QualityMath.labels(shown.size)
                             val prompt = QualityMath.gradePrompt(task, shown.mapIndexed { j, m ->
                                 labels[j] to (answers.firstOrNull { it.task == task.id && it.model == m }?.text ?: "")
@@ -696,7 +810,7 @@ class Tests(
                         }
                     }
                 }
-                val out = keepQuality(raw, "phone")
+                val out = keepQuality(raw, "phone", replaces = again?.at ?: 0L)
                 _quality.value = out
                 ApiLog.add("Quality test: " + out.replace("\n", " | "), "Chat")
                 Notifier.done(app, "Quality test finished", out)

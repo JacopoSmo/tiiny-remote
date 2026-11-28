@@ -117,4 +117,15 @@ class QualityMathTest {
         val raw = QualityRaw("J", emptyList(), emptyMap(), emptyMap(), "fresh1")
         assertEquals("fresh1", QualityMath.raw(QualityMath.rawJson(raw)).set)
     }
+
+    @Test fun whatIsMissing() {
+        val tasks = listOf(QualityTask("t1", "T1", "p", "r"), QualityTask("t2", "T2", "p", "r"))
+        val raw = QualityRaw("J", listOf(
+            QualityAnswer("t1", "A", "yes", 1.0), QualityAnswer("t2", "A", "", 0.0),
+            QualityAnswer("t1", "B", "yes", 1.0), QualityAnswer("t2", "B", "yes", 1.0),
+        ), mapOf("t1" to listOf("A", "B"), "t2" to listOf("B", "A")), mapOf("t1" to "{}", "t2" to ""))
+        val (answers, grades) = QualityMath.missing(raw, tasks)
+        assertEquals(listOf("A" to "t2"), answers)
+        assertEquals(listOf("t2"), grades)
+    }
 }
