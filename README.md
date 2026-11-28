@@ -3,6 +3,10 @@
 An Android app to run a Tiiny AI Pocket Lab from your phone, at home or over WireGuard. It talks to the Tiiny
 the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 
+   ◦ Description: Tiiny Remote 5.1: an Android app for the Tiiny AI Pocket Lab (chat, create, translate, code, automate, test models), with a NAS agent for the night shift
+   
+   ◦ Topics: android, kotlin, jetpack-compose, local-ai, llm, tiiny, nas, self-hosted
+
 - **Models:** installed models with filters (Chat, Makes things, Sees images, Thinks, Mixture of experts), types,
   sorting, favourites, your own short names and "About this model". Mixture-of-experts models (…-A3B, gpt-oss)
   are tagged "MoE". Load and unload, with a swap offer when the NPU is full.
