@@ -1,6 +1,6 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
-## What's new in 5.1.1
+## What's new in 5.1.2 (5.1.1 was the same app as 5.1.0, built for a README change)
 - **Open the queue →** now scrolls Settings so the Night shift heading is at the top of the screen, with the queue under it.
 
 ## What's new in 5.1.0 (NAS agent 2.2.0)
