@@ -1,4 +1,37 @@
-Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 4.0.x (and 3.2) and keeps your settings and chats.
+Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
+
+## What's new in 5.1.0 (NAS agent 2.2.0)
+Update the NAS agent too (Automate → Connectors → Set up NAS, step 5): the temperature checks and the gentler loading need 2.2.
+
+**Easier to find your way**
+- **→ Next** beside ← Back: after going back, forward again.
+- **Test page:** Speed test is a heading like Quality test; the fast helper model sits under it, as the test is about it.
+  Start, 📊 Statistics and ⓘ in the same row for both tests.
+- **Settings:** a **Night shift** section (with the queue), and **Load ahead** under In the background, its button showing
+  just Off, Suggest or Automatic, with 📊 Statistics beside it.
+- **"Open the queue →"** after anything added to tonight's queue.
+- **Prompts stay:** what you write in Create stays while you're on other pages (the main prompts even after the app
+  closes). **✕** in a text's lower right corner clears it: red on the first tap, cleared on the second.
+
+**Night shift**
+- **Plan tonight any time:** 🌙 Tonight works without the model loaded and while the Tiiny is busy; the NAS loads it at night.
+- **Temperature-aware:** when the Tiiny is at 80 °C or more, a job waits for it to cool; each result notes the hottest
+  reading, and tests run hot or with an NPU fault are marked ⚠ in 📊 Statistics. NPU faults note the temperature too.
+- **Gentler loading:** for the quality test and things made at night, the NAS unloads only what must make room; small
+  models kept ready stay (the speed test still has the Tiiny to itself).
+
+**Tests and recommendations**
+- **Quality test task sets:** the reference set (fixed, comparable over months) or a fresh, harder set the strongest model
+  writes (✦ Make a fresh set, 🌙 Tonight, or once a month by itself with the night shift). It says when a set has become
+  too easy (most models at 9 or more). Grades are kept per set, with who graded.
+- **ⓘ shows every prompt word for word:** the quality tasks and the grader's instruction, the speed test's texts, and what
+  the Tiiny's AI is asked when it reviews the recommendations.
+- **Measured reuse:** 📊 Statistics shows how much of a chat the Tiiny reused for each model (its own count).
+- **Long chats stay quick with gpt-oss:** in a long chat its thinking depth stays as before, as a new depth makes the
+  Tiiny read the whole chat again.
+- The helper warns when it's also your chat model (it only helps beside a different one).
+
+**Leaner:** the NAS backup list is fetched once per visit to Settings (at most every 5 minutes), not each time you scroll by.
 
 ## What's new in 5.1.0 (NAS agent 2.2.0)
 Update the NAS agent too (Automate → Connectors → Set up NAS, step 5): the temperature checks and the gentler loading need 2.2.

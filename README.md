@@ -39,7 +39,9 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Translate:** typed text, a photo or speech.
 - **Create:** 3D · Audio · Image · Text · Video, each with its choices: (create, edit, read text), voice (built-in, described or cloned), transcription, loops and
   songs, video, 3D models, text embedding, reranking and classification. Results are kept in the Gallery (search,
-  filters, grouped by day, month or year) and can be saved to the phone or shared.
+  filters, grouped by day, month or year) and can be saved to the phone or shared. What you write stays while you're on
+  other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift
+  without loading the model.
 - **NPU care:** no model is loaded while another one is writing; the log notes which models share the NPU, and a
   new NPU fault makes the status strip pulse red. Settings → Always ready keeps speech-to-text and OCR loaded.
 - **Unlock:** after a restart the app unlocks the Tiiny with its password (or through the NAS over SSH).
@@ -52,7 +54,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Activity:** one colour-coded log with filters and Share (secrets and the phone's own address removed).
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
 - **Help:** a welcome tour at the first start and a ? beside every page's title.
-- **Sidebar:** your own order and start screen (⚙), and ⏻ to shut the app down completely.
+- **Sidebar and navigation:** your own order and start screen (⚙), ⏻ to shut the app down completely, ← Back and
+  → Next (forward again after going back).
 - **Display:** a compact layout for square screens (e.g. Unihertz Titan 2), sizes (menus and dialogs included),
   labels as words, pictograms or both (with a legend), and Enter-to-send for hardware keyboards.
 - **In the background (optional):** keeps working while a job, chat answer, speed test or download runs with the
@@ -61,7 +64,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 ## Install
 
 Each build first runs the automated checks (the app's calculations and the NAS agent, end to end against a stand-in
-Tiiny); a failing check stops the release.
+Tiiny); a failing check stops the release. Work in progress is checked on the `wip` branch (checks and a compile,
+nothing released).
 
 Every push to `main` builds the app on GitHub. Open this repository's **Releases** on the phone, download the
 newest `TiinyRemote-5.1.x.apk` (the one marked Latest) and open it. Newer builds install over the old one and keep your settings.
