@@ -90,6 +90,14 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                                 (answers.takeIf { it.isNotEmpty() }?.let { " · answer starts ${n1(median(it))} s" } ?: "") + " (${l.size})",
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                        // Measured, not guessed: how much of the chat the Tiiny reused (it says so in every answer).
+                        ChatWaits.reuse(l.map { it.prompt to it.cached })?.let { (pc, n) ->
+                            Text(
+                                "Reused from before: ${Math.round(pc)}% of the chat ($n answer${if (n != 1) "s" else ""} in chats of ${ChatWaits.REUSE_FROM}+ tokens)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         // How the wait grows with the chat: short, medium and long chats (what was sent).
                         val bands = ChatWaits.bands(l.map { it.chars to it.wait })
                         if (bands.size > 1) Text(
@@ -100,23 +108,13 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                     }
                     Text(
                         "First word: until anything appears, thinking included. Answer starts: until the answer itself, after any thinking. " +
-                            "Long chats wait longer because the Tiiny reads everything again; when the long-chat wait is much higher, a fresh chat is quicker.",
+                            "Long chats wait longer when the Tiiny reads everything again. Reused: how much of the chat it kept from the answer before (its own count); " +
+                            "high is good. Qwen3.5, 3.6 and 3.8 keep a chat only from about 4,000 tokens on. When the long-chat wait is much higher, a fresh chat is quicker.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     HorizontalDivider()
                 }
-                // What load ahead has learned (Settings → Background efficiency tools).
-                val ctx = androidx.compose.ui.platform.LocalContext.current
-                val learned = remember { LoadAheadMath.describe(LoadAhead.slots(ctx)) }
-                Text("Load ahead has learned", style = MaterialTheme.typography.titleMedium)
-                if (learned.isEmpty()) Text(
-                    "Nothing yet: a model counts for a weekday and hour once you've used it then on two different days in the last four weeks.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                for (line in learned) Text(line, style = MaterialTheme.typography.bodyMedium)
-                HorizontalDivider()
                 if (all.isEmpty()) {
                     Text("No speed tests yet. Run one in Test → Speed test.")
                     return@Column
@@ -181,13 +179,15 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                         Cell(pc(r.helperGain), cols[6].second)
                         Cell(if (r.smallJob.isNaN()) "—" else "${n1(r.smallJob)} s", cols[7].second)
                         Cell(if (r.bigJob.isNaN()) "—" else "${n1(r.bigJob)} s", cols[8].second)
-                        Cell(r.runs.toString() + if (r.outliers > 0) "*" else "", cols[9].second)
+                        Cell(r.runs.toString() + (if (r.outliers > 0) "*" else "") + if (r.note.isNotBlank()) " ⚠" else "", cols[9].second)
                     }
                 }
                 Text(
                     "Together: how much sooner both models finished at once than one after the other. Helper ×2: the same for " +
                         "the helper twice (usually 0%: the Tiiny takes one model's requests in turn). Helper job / Main job: seconds until " +
-                        "each condenses the same chat, as the app asks (with any thinking): the real wait for a side job. * outliers were left out.",
+                        "each condenses the same chat, as the app asks (with any thinking): the real wait for a side job. * outliers were left out. " +
+                        "⚠ an NPU fault or a hot Tiiny (80 °C or more) during the test: its numbers may be low." +
+                        rows.firstOrNull { it.note.isNotBlank() }?.let { " Latest: ${it.note}." }.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -213,3 +213,26 @@ private fun Cell(text: String, width: Dp, bold: Boolean = false) = Text(
     maxLines = 1,
     overflow = TextOverflow.Ellipsis,
 )
+
+/** Settings → In the background → Load ahead → 📊 Statistics: which model it expects when. */
+@Composable
+fun LoadAheadDialog(onClose: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val learned = remember { LoadAheadMath.describe(LoadAhead.slots(ctx)) }
+    ScaledAlertDialog(
+        onDismissRequest = onClose,
+        title = { ClosableTitle(onClose) { Text("Load ahead statistics") } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("What it has learned", style = MaterialTheme.typography.titleMedium)
+                if (learned.isEmpty()) Text(
+                    "Nothing yet: a model counts for a weekday and hour once you've used it then on two different days in the last four weeks.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                for (line in learned) Text(line, style = MaterialTheme.typography.bodyMedium)
+            }
+        },
+        confirmButton = {},
+    )
+}

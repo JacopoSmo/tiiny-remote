@@ -136,4 +136,11 @@ class SpeedMathTest {
         val b = ChatWaits.bands(listOf(1000 to 1.0, 2000 to 3.0, 10_000 to 5.0, 40_000 to 12.0, 0 to 99.0))
         assertEquals(listOf(Triple("short chats", 2.0, 2), Triple("medium", 5.0, 1), Triple("long", 12.0, 1)), b)
     }
+
+    @Test fun chatReuse() {
+        assertEquals(null, ChatWaits.reuse(listOf(500 to 400, 0 to 0)))
+        val (pc, n) = ChatWaits.reuse(listOf(1000 to 900, 3000 to 3000, 999 to 0, 2000 to 5000))!!
+        assertEquals(3, n)
+        assertEquals(100.0 * (900 + 3000 + 2000) / 6000, pc, 1e-9)
+    }
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.runtime.mutableStateListOf
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.ButtonDefaults
@@ -80,6 +81,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Home
@@ -146,13 +148,14 @@ internal fun PictogramLegend(onClose: () -> Unit) {
     val signs = listOf<Pair<Any, String>>(
         Icons.Filled.Menu to "Sidebar: all pages",
         Icons.AutoMirrored.Filled.ArrowBack to "Back to where you were",
+        Icons.AutoMirrored.Filled.ArrowForward to "Next: forward again, after going back",
         "?" to "Help for this page",
         Icons.Filled.PlayArrow to "Load a model, resume a download",
         "■" to "Unload a model; Stop (it asks first)",
         "⤓" to "Download, save to the phone",
         "⟳" to "Update a model",
         "⏸" to "Pause a download",
-        Icons.Filled.Close to "Cancel, remove, close",
+        Icons.Filled.Close to "Cancel, remove, close; in a prompt's corner: clear the text (tap twice, red the first time)",
         Icons.Filled.Edit to "Edit, rename; in the chat: improve your message",
         Icons.Filled.Check to "Save",
         Icons.Filled.Share to "Share",
@@ -168,10 +171,10 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "▶" to "Run an automation now; Code: preview a web page",
         "🔌" to "Test a connection (email, NAS agent)",
         Icons.Filled.Delete to "Delete",
-        "📊" to "Statistics: the Tiiny's own request counts (Activity), speed and quality tests, chat speeds and waits (Test)",
+        "📊" to "Statistics: speed tests with chat speeds and waits, quality tests (Test), load ahead (Settings), the Tiiny's own request counts (Activity)",
         "🎓" to "Test: the quality test (and Student mode in Chat)",
         "⚡" to "The fast helper model (Test), switched on or off in the chat's options",
-        "🌙" to "Tonight: into the NAS's night queue (Settings → Background efficiency tools)",
+        "🌙" to "Tonight: into the NAS's night queue (Settings → Night shift)",
         "🕘" to "Load ahead: the model you usually use around now",
         "⚠" to "A problem, or an NPU fault (Test → NPU faults)",
         HistoryIcon to "History: earlier chats, past speed tests",
@@ -184,6 +187,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🎬" to "A video",
         "↓" to "Jump to the newest message",
         "✨" to "Start: what you can do, as tasks",
+        "✦" to "The Tiiny's AI writes it anew: improve a prompt, review the recommendations, a fresh set of quality tasks",
         "🔎" to "Find (Settings: the Tiiny on your Wi-Fi)",
         "📦" to "Back up now (Settings → Privacy and backup)",
         "🔐" to "Forget the NAS agent's certificate (Connectors)",
@@ -664,6 +668,12 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 if (it) askIfNeeded()
             })
         }
+        LoadAheadSettings(s, vm)
+        Text(
+            "The log (with Share) is in the Activity tab.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         Text("Always ready", style = MaterialTheme.typography.titleMedium)
@@ -706,14 +716,18 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         }
 
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Text("Background efficiency tools", style = MaterialTheme.typography.titleMedium)
-        BackgroundTools(s, vm, st)
-
-        Text(
-            "The log (with Share) is in the Activity tab.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // "Open the queue →" (after 🌙 Tonight) scrolls here.
+        val nightAt = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        val focus by Nav.focus.collectAsState()
+        LaunchedEffect(focus) {
+            if (focus == "night") {
+                kotlinx.coroutines.delay(350)
+                nightAt.bringIntoView()
+                Nav.focus.value = null
+            }
+        }
+        Text("Night shift", style = MaterialTheme.typography.titleMedium, modifier = Modifier.bringIntoViewRequester(nightAt))
+        NightShiftSettings(s, vm, st)
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         PrivacySection(vm, cur)
 

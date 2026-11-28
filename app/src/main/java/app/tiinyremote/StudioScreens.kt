@@ -146,7 +146,9 @@ fun CreateScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toolId: Str
         }
     }
     val current = toolId?.takeIf { id -> TOOLS.any { it.id == id } } ?: "image"
-    ToolScreen(TOOLS.first { it.id == current }, s, vm, st, setTool, openGallery)
+    // Each tool keeps its prompt and choices while another one is open.
+    val tools = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    tools.SaveableStateProvider(current) { ToolScreen(TOOLS.first { it.id == current }, s, vm, st, setTool, openGallery) }
 }
 
 internal fun toolTitle(id: String) = TOOLS.firstOrNull { it.id == id }?.title ?: "Create"
@@ -349,15 +351,27 @@ internal fun Chips(options: List<Pair<String, String>>, selected: String, onSele
 
 @Composable
 internal fun Field(value: String, onChange: (String) -> Unit, label: String, lines: Int = 1, placeholder: String = "") {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = if (label.isBlank()) null else { { Text(label) } },
-        placeholder = { if (placeholder.isNotEmpty()) Text(placeholder) },
-        singleLine = lines == 1,
-        minLines = lines,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    Box {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            label = if (label.isBlank()) null else { { Text(label) } },
+            placeholder = { if (placeholder.isNotEmpty()) Text(placeholder) },
+            singleLine = lines == 1,
+            minLines = lines,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // ✕ for the longer fields (prompts, texts): tap twice to clear.
+        ClearX(lines > 1 && value.isNotEmpty(), { onChange("") }, Modifier.align(Alignment.BottomEnd))
+    }
+}
+
+/** A Create prompt that stays (also after the app closes) until it's cleared with ✕: kept in the tool's settings as [key]. */
+@Composable
+internal fun rememberDraft(st: StudioViewModel, key: String): androidx.compose.runtime.MutableState<String> {
+    val state = rememberSaveable(key) { mutableStateOf(st.setting("draft.$key", "")) }
+    LaunchedEffect(state.value) { st.setSetting("draft.$key", state.value) }
+    return state
 }
 
 /** Progress, error and result of the tool's last job, plus the Run button. */
@@ -365,6 +379,8 @@ internal fun Field(value: String, onChange: (String) -> Unit, label: String, lin
 internal fun RunPanel(
     tool: String, label: String, ready: Boolean, whyNot: String?, st: StudioViewModel,
     tonight: ((DeviceClient) -> NightJob)? = null,
+    /** 🌙 Tonight can be planned without the model loaded or the Tiiny free (the NAS loads it at night): only what's asked must be complete. */
+    tonightReady: Boolean = ready,
     onRun: () -> Unit,
 ) {
     val job by st.job.collectAsState()
@@ -422,12 +438,17 @@ internal fun RunPanel(
             enabled = ready && !busyElsewhere,
             modifier = Modifier.fillMaxWidth(),
         ) { Text(if (busyElsewhere) "Busy with another tool…" else label) }
-        // 🌙 Tonight: the same, made by the NAS agent in the night shift (Settings → Background efficiency tools).
+        // 🌙 Tonight: the same, made by the NAS agent in the night shift (Settings → Night shift).
         if (tonight != null) {
             val ctx = LocalContext.current
             val night = remember { NightShift.tonight(ctx, Store(ctx).load()) }
             val scope = rememberCoroutineScope()
             var sent by remember { mutableStateOf<String?>(null) }
+            if (night && tonightReady && !ready && mine?.running != true) Text(
+                "Or plan it for tonight: the NAS loads the model then.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             if (night) OutlinedButton(
                 onClick = {
                     scope.launch {
@@ -437,16 +458,19 @@ internal fun RunPanel(
                                 NightShift.submit(ctx, j.kind, "night", j.title, j.spec)
                             }
                             st.syncNas()
-                            "🌙 In tonight's queue on the NAS: it's in the Gallery in the morning."
+                            "🌙 Added to tonight's queue on the NAS: it's in the Gallery in the morning."
                         } catch (e: Exception) {
                             "Couldn't send it to the NAS: ${e.message}"
                         }
                     }
                 },
-                enabled = ready,
+                enabled = tonightReady,
                 modifier = Modifier.fillMaxWidth(),
             ) { BtnLabel("Tonight", symbol = "🌙") }
-            sent?.let { SignText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            sent?.let {
+                SignText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (QUEUED in it) QueueLink()
+            }
         }
     }
     mine?.error?.let {
@@ -766,7 +790,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     val fps = info?.fps ?: 24
     val audio = info?.audio ?: true
 
-    var prompt by rememberSaveable { mutableStateOf("") }
+    var prompt by rememberDraft(st, "video")
     var size by remember { mutableStateOf(st.setting("video.size", "832x480")) }
     var seconds by remember { mutableStateOf(st.setting("video.seconds", "2")) }
     var steps by remember { mutableStateOf(st.setting("video.steps", "4")) } // "0" = the model's default
@@ -866,9 +890,11 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         }
     }
 
-    val why = notReady ?: if (prompt.isBlank() && images.isEmpty()) "Describe the clip, or give it an image to start from." else null
+    val asked = if (prompt.isBlank() && images.isEmpty()) "Describe the clip, or give it an image to start from." else null
+    val why = notReady ?: asked
     RunPanel(
         "video", "Make video  (~${Tools.fmtDuration(est.toLong())})", why == null, why, st,
+        tonightReady = model != null && asked == null,
         tonight = { _ ->
             NightJob("video", "Video: ${prompt.trim().take(50)}", JSONObject().put("model", model!!.id).put("body",
                 Tools.videoBody(model.id, prompt.trim(), sz, secs, stp.toInt().takeIf { it > 0 }, seed.toLongOrNull(), images.firstOrNull()?.dataUri)))

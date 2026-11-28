@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.runtime.mutableStateListOf
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.ButtonDefaults
@@ -200,23 +201,29 @@ fun AppRoot(vm: MainViewModel) {
     var galleryStart by rememberSaveable { mutableStateOf<String?>(null) }
     // Where you came from: ← and Android's back gesture go back through it; with nothing left, back closes the app.
     val history = remember { mutableStateListOf<Pair<Int, String?>>() }
+    // Where Back came from: → (Next) goes there again; going somewhere new clears it, as in a browser.
+    val ahead = remember { mutableStateListOf<Pair<Int, String?>>() }
+    val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     fun goTab(i: Int) {
         if (i == tab) {
             if (i == 5) av.openFresh() // Automate chosen again while open: back to its list, at the top
             return
         }
+        ahead.clear()
         history.add(tab to toolId)
         if (history.size > 30) history.removeAt(0)
         tab = i
     }
     fun openToolNav(id: String?) {
         if (id == toolId || (id == "image" && toolId == null)) return // no tool open = Image → Create
+        ahead.clear()
         history.add(tab to toolId)
         if (history.size > 30) history.removeAt(0)
         toolId = id
     }
     /** Straight to a Create tool from another page (Start, the Gallery): one step back returns there. */
     fun openCreate(id: String) {
+        ahead.clear()
         history.add(tab to toolId)
         if (history.size > 30) history.removeAt(0)
         tab = 1
@@ -224,12 +231,25 @@ fun AppRoot(vm: MainViewModel) {
     }
     val canGoBack = history.isNotEmpty() || (tab == 1 && toolId != null && toolId != "image")
     fun back() {
+        if (history.isNotEmpty() || (tab == 1 && toolId != null)) {
+            ahead.add(tab to toolId)
+            if (ahead.size > 30) ahead.removeAt(0)
+        }
         if (history.isNotEmpty()) {
             val (t, tool) = history.removeAt(history.size - 1)
             if (t == 5) av.cameBack = true // back to Automate: the section and place you left (the side menu starts on its list)
             tab = t
             toolId = tool
         } else if (tab == 1 && toolId != null) toolId = null
+    }
+    fun next() {
+        if (ahead.isEmpty()) return
+        val (t, tool) = ahead.removeAt(ahead.size - 1)
+        history.add(tab to toolId)
+        if (history.size > 30) history.removeAt(0)
+        if (t == 5) av.cameBack = true
+        tab = t
+        toolId = tool
     }
     BackHandler(enabled = canGoBack) { back() }
     // A notification can ask for a screen (an automation's result opens Automate).
@@ -242,8 +262,14 @@ fun AppRoot(vm: MainViewModel) {
             "dictate" -> { goTab(2); Nav.dictate.value = true }
             "gallery" -> goTab(6)
             "translate_clip" -> { goTab(7); Nav.translateClip.value = true }
+            "nightqueue" -> { goTab(4); Nav.focus.value = "night" }
         }
         Nav.request.value = null
+    }
+    // Once a month (with the night shift on): a fresh set of quality tasks in tonight's queue (Tests.autoFresh decides).
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(s.models.size, s.settings.nightShift) {
+        if (s.models.any { it.isChat }) st.tests.autoFresh(s.models, NightShift.tonight(appCtx, s.settings))
     }
     val openTool by st.openTool.collectAsState()
     LaunchedEffect(openTool) {
@@ -369,6 +395,7 @@ fun AppRoot(vm: MainViewModel) {
                             Row {
                                 IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Filled.Menu, contentDescription = "Menu") }
                                 if (canGoBack) IconButton(onClick = { back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                                if (ahead.isNotEmpty()) IconButton(onClick = { next() }) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next") }
                             }
                         },
                         title = {
@@ -472,7 +499,8 @@ fun AppRoot(vm: MainViewModel) {
                 ) {
                     if (s.settings.tiinyConfigured) StatsStrip(s, vm, st)
                     if (tab == 2 || tab == 9) LoadAheadLine(s, vm)
-                    Box(Modifier.weight(1f).fillMaxWidth()) { when (tab) {
+                    // Each page keeps what you typed and chose while you're on another one (prompts, settings, scroll).
+                    Box(Modifier.weight(1f).fillMaxWidth()) { pages.SaveableStateProvider("tab$tab") { when (tab) {
                         0 -> ModelsScreen(s, vm, st, onOpenSettings = { goTab(4) })
                         1 -> CreateScreen(s, vm, st, toolId, { openToolNav(it) }, openGallery = { galleryStart = it; goTab(6) })
                         6 -> CreationsScreen(st, galleryStart) { t -> openCreate(t) }
@@ -489,7 +517,7 @@ fun AppRoot(vm: MainViewModel) {
                         9 -> StartScreen(st, { goTab(it) }, { openCreate(it) })
                         10 -> TestScreen(s, vm, st)
                         else -> SettingsScreen(s, vm, st)
-                    } }
+                    } } }
                 }
             }
         }
@@ -692,11 +720,17 @@ internal fun SecretField(value: String, onChange: (String) -> Unit, label: Strin
 }
 
 @Composable
-internal fun SettingDropdown(label: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+internal fun SettingDropdown(
+    label: String, options: List<Pair<String, String>>, selected: String,
+    /** The button's text for the chosen option, when the menu's own (with its explanation) is too long; null: the menu's. */
+    shown: ((String) -> String)? = null,
+    onSelect: (String) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("$label: ${options.firstOrNull { it.first == selected }?.second ?: selected}  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val text = shown?.invoke(selected) ?: options.firstOrNull { it.first == selected }?.second ?: selected
+            Text((if (label.isBlank()) "" else "$label: ") + "$text  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for ((v, l) in options) DropdownMenuItem(text = { Text(l) }, onClick = { onSelect(v); open = false })

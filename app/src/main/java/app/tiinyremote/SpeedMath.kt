@@ -46,11 +46,14 @@ data class SpeedRecord(
     val prefixCold: Double = Double.NaN, val prefixSame: Double = Double.NaN,
     /** Where it was measured: "phone" or "nas". */
     val by: String = "phone",
+    /** What may have skewed it ("NPU fault", "hot: 83 °C"); blank: nothing seen. */
+    val note: String = "",
 ) {
     fun json(): JSONObject = JSONObject().put("at", at).put("big", big).put("small", small).put("runs", runs)
         .put("big_rate", bigRate).put("small_rate", smallRate).put("both", bothGain).put("helper", helperGain).put("outliers", outliers)
         .put("by", by)
         .apply {
+            if (note.isNotBlank()) put("note", note)
             if (!smallJob.isNaN()) put("small_job", smallJob)
             if (!bigJob.isNaN()) put("big_job", bigJob)
             if (!prefixCold.isNaN()) put("prefix_cold", prefixCold)
@@ -62,8 +65,20 @@ data class SpeedRecord(
             o.optLong("at"), o.optString("big"), o.optString("small"), o.optInt("runs", 1),
             o.optDouble("big_rate"), o.optDouble("small_rate"), o.optDouble("both"), o.optDouble("helper"), o.optInt("outliers"),
             o.optDouble("small_job"), o.optDouble("big_job"), o.optDouble("prefix_cold"), o.optDouble("prefix_same"),
-            o.optString("by", "phone").ifBlank { "phone" },
+            o.optString("by", "phone").ifBlank { "phone" }, o.optString("note"),
         )
+
+        /**
+         * What may have skewed a test, from the NAS's job result: an NPU fault during it, or a hot Tiiny (the hottest
+         * sensor at [HOT_C] or more, when the Tiiny slows itself down). Blank: nothing.
+         */
+        fun noteOf(fault: Boolean, tempMax: Double): String = listOfNotNull(
+            if (fault) "NPU fault" else null,
+            if (!tempMax.isNaN() && tempMax >= HOT_C) "hot: ${Math.round(tempMax)} °C" else null,
+        ).joinToString(" · ")
+
+        /** From this hottest sensor reading on, a test counts as run hot (the agent waits before a job from here too). */
+        const val HOT_C = 80.0
     }
 }
 
@@ -245,5 +260,20 @@ object ChatWaits {
             val w = known.filter { it.first in from until to }.map { it.second }
             if (w.isEmpty()) null else Triple(label, SpeedMath.median(w), w.size)
         }
+    }
+
+    /** From this many prompt tokens on, the share reused says something (shorter ones are re-read in a moment anyway). */
+    const val REUSE_FROM = 1000
+
+    /**
+     * How much of the prompt the Tiiny reused (its own count, in every answer), over the answers with prompts of
+     * [REUSE_FROM] tokens or more: (percent of all their prompt tokens, how many answers); null when none reported it.
+     * [l]: (prompt tokens, reused tokens).
+     */
+    fun reuse(l: List<Pair<Int, Int>>): Pair<Double, Int>? {
+        val long = l.filter { it.first >= REUSE_FROM }
+        if (long.isEmpty()) return null
+        val total = long.sumOf { it.first.toLong() }
+        return 100.0 * long.sumOf { it.second.coerceIn(0, it.first).toLong() } / total to long.size
     }
 }

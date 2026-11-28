@@ -647,6 +647,29 @@ fun StopAsking(
     if (ask) StopAsk(what, detail, onStop, onClose = { ask = false }, stopText = stopText, extra = extra)
 }
 
+/**
+ * ✕ in a prompt's lower right corner: the first tap turns it red, a second within 3 s clears the text (no tap: it
+ * goes back to grey). Shown only when there's something to clear. Put it in a Box over the field, BottomEnd.
+ */
+@Composable
+fun ClearX(visible: Boolean, onClear: () -> Unit, modifier: Modifier = Modifier) {
+    if (!visible) return
+    var armed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(armed) {
+        if (armed) { kotlinx.coroutines.delay(3000); armed = false }
+    }
+    androidx.compose.material3.IconButton(
+        onClick = { if (armed) { armed = false; onClear() } else armed = true },
+        modifier = modifier,
+    ) {
+        androidx.compose.material3.Icon(
+            androidx.compose.material.icons.Icons.Filled.Close,
+            contentDescription = if (armed) "Tap again to clear the text" else "Clear the text",
+            tint = if (armed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** A Material-style icon from SVG path data (24×24), for pictograms the core icon set doesn't have. */
 private fun pathIcon(name: String, path: String): androidx.compose.ui.graphics.vector.ImageVector =
     androidx.compose.ui.graphics.vector.ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)

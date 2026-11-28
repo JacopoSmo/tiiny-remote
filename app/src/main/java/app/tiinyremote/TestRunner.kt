@@ -18,6 +18,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * sends back the raw values; SpeedMath and QualityMath turn them into results either way). Owned by the
  * StudioViewModel, sharing its guard on the Tiiny's models ([deviceBusy]) so a test never swaps models under a job.
  */
+/** The title of a NAS job that writes a fresh set of quality tasks: its answer becomes the set (NightShift.import). */
+internal const val FRESH_TITLE = "Quality test: a fresh set of tasks"
+
 class Tests(
     private val app: Application,
     private val scope: CoroutineScope,
@@ -134,7 +137,7 @@ class Tests(
 
     fun qualityOnNas(models: List<ModelInfo>, judge: ModelInfo, night: Boolean) {
         if (models.isEmpty()) return
-        onNas(_quality, "quality", "Quality test of ${models.size} model${if (models.size != 1) "s" else ""}", NightShift.qualitySpec(models, judge), night) {
+        onNas(_quality, "quality", "Quality test of ${models.size} model${if (models.size != 1) "s" else ""}", NightShift.qualitySpec(models, judge, chosenTaskSet()), night) {
             qualityTest(models, judge)
         }
     }
@@ -377,12 +380,12 @@ class Tests(
     }
 
     /** A pair's raw measurements (from the phone or the NAS) analysed, remembered and kept for History; the text. */
-    fun keepSpeed(raw: SpeedRaw, by: String): String {
-        val res = SpeedMath.analyze(raw, System.currentTimeMillis(), by)
+    fun keepSpeed(raw: SpeedRaw, by: String, note: String = ""): String {
+        val res = SpeedMath.analyze(raw, System.currentTimeMillis(), by).let { r -> if (note.isBlank()) r else r.copy(record = r.record.copy(note = note)) }
         // Remembered per model (the average): the chat uses them to decide whether the helper condenses pages.
         prefs.edit().putFloat("speed_${raw.bigId}", res.bigRate.toFloat()).putFloat("speed_${raw.smallId}", res.smallRate.toFloat()).apply()
         addSpeedHistory(res.record)
-        return res.text
+        return res.text + if (note.isNotBlank()) "\n⚠ $note during the test: the numbers may be lower than usual." else ""
     }
 
 
@@ -413,6 +416,127 @@ class Tests(
         _qualityHistory.value = emptyList()
     }
 
+    // ---------- the task sets: the reference built in, and fresh ones the strongest model writes ----------
+
+    private val _sets = MutableStateFlow(loadSets())
+    /** The fresh sets made so far (the newest three), newest first. */
+    val freshSets: StateFlow<List<QualitySet>> = _sets.asStateFlow()
+
+    private fun loadSets(): List<QualitySet> = try {
+        val a = JSONArray(prefs.getString("quality_sets", "[]"))
+        (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> QualityMath.setFrom(o) } }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    /** Every set to choose from: the reference first, then the fresh ones. */
+    fun taskSets(): List<QualitySet> = listOf(QualityMath.REFERENCE_SET) + _sets.value
+
+    fun taskSet(id: String): QualitySet = taskSets().firstOrNull { it.id == id } ?: QualityMath.REFERENCE_SET
+
+    fun chosenTaskSet(): QualitySet = taskSet(prefs.getString("quality_set", QualityMath.REFERENCE) ?: QualityMath.REFERENCE)
+
+    fun chooseTaskSet(id: String) = prefs.edit().putString("quality_set", id).apply()
+
+    /** Keeps a fresh set (the newest three) and chooses it. */
+    fun addFreshSet(tasks: List<QualityTask>, by: String): QualitySet {
+        val made = System.currentTimeMillis()
+        val day = java.time.Instant.ofEpochMilli(made).atZone(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH))
+        val set = QualitySet("fresh$made", "Fresh, $day", made, by, tasks)
+        val list = (listOf(set) + _sets.value).take(3)
+        prefs.edit().putString("quality_sets", JSONArray(list.map { QualityMath.setJson(it) }).toString())
+            .putString("quality_set", set.id).remove("fresh_queued").apply()
+        _sets.value = list
+        return set
+    }
+
+    private val _fresh = MutableStateFlow<String?>(null)
+    /** Making a fresh set on the phone: its progress, then what came of it. */
+    val fresh: StateFlow<String?> = _fresh.asStateFlow()
+
+    /** A fresh set of tasks written by [judge] (the strongest chat model): now on the phone, or [night] on the NAS. */
+    fun makeFreshSet(judge: ModelInfo, night: Boolean) {
+        val prompt = QualityMath.freshPrompt(chosenTaskSet().tasks)
+        if (night) {
+            scope.launch {
+                _fresh.value = try {
+                    withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", "$FRESH_TITLE (by ${judge.name})", NightShift.freshSpec(judge, prompt)) }
+                    prefs.edit().putLong("fresh_queued", System.currentTimeMillis()).apply()
+                    "🌙 Added to tonight's queue on the NAS: ${judge.name} writes a fresh set of tasks."
+                } catch (e: Exception) {
+                    "Couldn't send it to the NAS: ${e.message}"
+                }
+            }
+            return
+        }
+        if (_fresh.value?.startsWith("Writing") == true) return
+        if (!deviceBusy.compareAndSet(false, true)) {
+            note("The Tiiny is busy with a job: make the set when it's done.")
+            return
+        }
+        _fresh.value = "Writing: ${judge.name} is loading…"
+        scope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    val c = client()
+                    val before = Tools.runningIds(c)
+                    try {
+                    Tools.makeRoom(c, judge.id, Progress({ m, _ -> _fresh.value = "Writing: $m" }, { false }))
+                    _fresh.value = "Writing: ${judge.name} writes ${QualityMath.TASKS.size} new tasks (a few minutes)…"
+                    val body = JSONObject().put("model", judge.id).put("stream", false).put("max_tokens", 16000)
+                        .put("messages", JSONArray()
+                            .put(JSONObject().put("role", "system").put("content", QualityMath.FRESH_SYSTEM))
+                            .put(JSONObject().put("role", "user").put("content", prompt)))
+                    val r = c.request("POST", "/v1/chat/completions", body, 1800)
+                    if (!r.ok) throw MediaException(r.error())
+                    r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+                    } finally {
+                        // What was loaded before comes back, as after a test (best effort).
+                        try {
+                            val now = Tools.runningIds(c, log = false)
+                            if (judge.id !in before) for (id in now - before) Tools.stop(c, id)
+                            for (id in before - now) Tools.launch(c, id, Progress({ _, _ -> }, { false }), wait = false)
+                        } catch (e: Exception) {
+                            ApiLog.add("Fresh quality tasks: couldn't load the earlier models back: ${e.message}", "Chat", isProblem = true)
+                        }
+                    }
+                }
+                _fresh.value = keepFresh(text, judge.name)
+            } catch (e: Exception) {
+                _fresh.value = "No fresh set: ${e.message}"
+            } finally {
+                deviceBusy.set(false)
+            }
+        }
+    }
+
+    /** A fresh set from a model's reply (phone or NAS): kept and chosen; the text to show. */
+    fun keepFresh(reply: String, by: String): String {
+        val tasks = QualityMath.parseFresh(reply)
+            ?: return "$by's reply had no usable set of tasks (it should be a JSON list). Try again, or with another model."
+        val set = addFreshSet(tasks, by)
+        ApiLog.add("Quality test: a fresh set of ${tasks.size} tasks by $by (${set.title})", "Chat")
+        return "A fresh set of ${tasks.size} tasks by $by: chosen for the next quality tests. The reference set stays for comparing over time."
+    }
+
+    /**
+     * Once a month by itself: with the night shift on, a fresh set is put in tonight's queue when the newest one is
+     * older than 30 days (or there is none yet but the reference set has become too easy). Asked at most every two days.
+     */
+    fun autoFresh(models: List<ModelInfo>, nightOn: Boolean) {
+        if (!nightOn) return
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("fresh_queued", 0L) < 2 * 86_400_000L) return
+        val newest = _sets.value.maxOfOrNull { it.made }
+        val ref = _qualityHistory.value.filter { it.set == QualityMath.REFERENCE }.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.toList()
+        val due = if (newest == null) QualityMath.tooEasy(ref) else now - newest > 30 * 86_400_000L
+        if (!due) return
+        val judge = Recs.reviewer(models) ?: return
+        prefs.edit().putLong("fresh_queued", now).apply()
+        makeFreshSet(judge, night = true)
+    }
+
     /** The models chosen for the quality test (ids, in order). */
     fun qualitySet(): List<String> = prefs.getString("set_quality.models", null).orEmpty().split('\n').filter { it.isNotBlank() }
     fun setQualitySet(ids: List<String>) = prefs.edit().putString("set_quality.models", ids.joinToString("\n")).apply()
@@ -425,12 +549,13 @@ class Tests(
     }
 
     /** A quality test's raw results (from the phone or the NAS) graded, kept for History; the text. */
-    fun keepQuality(raw: QualityRaw, by: String): String {
-        val recs = QualityMath.records(raw, System.currentTimeMillis(), by)
+    fun keepQuality(raw: QualityRaw, by: String, note: String = ""): String {
+        val tasks = taskSet(raw.set).tasks
+        val recs = QualityMath.records(raw, System.currentTimeMillis(), by, tasks).map { it.copy(note = note) }
         val list = (recs + _qualityHistory.value).take(200)
         prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
         _qualityHistory.value = list
-        return QualityMath.summary(raw)
+        return QualityMath.summary(raw, tasks) + if (note.isNotBlank()) "\n⚠ $note during the test: the answer times may be longer than usual." else ""
     }
 
     /** Only [keep] loaded on the Tiiny: the others unloaded, the missing ones loaded (and waited for). */
@@ -504,13 +629,15 @@ class Tests(
                     fun show(msg: String) { _quality.value = "Testing: $msg…" }
                     val p = Progress({ msg, _ -> show(msg) }, { qualityStop })
                     val answers = ArrayList<QualityAnswer>()
+                    val set = chosenTaskSet()
+                    val tasks = set.tasks
                     try {
                         for ((i, m) in models.withIndex()) {
                             if (qualityStop) break
                             onlyLoaded(c, listOf(m), ::show, p)
-                            for ((k, task) in QualityMath.TASKS.withIndex()) {
+                            for ((k, task) in tasks.withIndex()) {
                                 if (qualityStop) break
-                                show("${m.name} (${i + 1} of ${models.size}), task ${k + 1} of ${QualityMath.TASKS.size}: ${task.title}")
+                                show("${m.name} (${i + 1} of ${models.size}), task ${k + 1} of ${tasks.size}: ${task.title}")
                                 answers += try {
                                     answer(c, m.id, task).copy(model = m.name)
                                 } catch (e: Exception) {
@@ -526,9 +653,9 @@ class Tests(
                         val names = models.map { it.name }
                         val order = HashMap<String, List<String>>()
                         val verdicts = HashMap<String, String>()
-                        for ((k, task) in QualityMath.TASKS.withIndex()) {
+                        for ((k, task) in tasks.withIndex()) {
                             if (qualityStop) break
-                            show("${judge.name} grades task ${k + 1} of ${QualityMath.TASKS.size}: ${task.title}")
+                            show("${judge.name} grades task ${k + 1} of ${tasks.size}: ${task.title}")
                             val shown = QualityMath.order(names, task.id, seed)
                             val labels = QualityMath.labels(shown.size)
                             val prompt = QualityMath.gradePrompt(task, shown.mapIndexed { j, m ->
@@ -544,7 +671,7 @@ class Tests(
                             }
                         }
                         if (qualityStop) throw MediaException("Stopped")
-                        QualityRaw(judge.name, answers, order, verdicts)
+                        QualityRaw(judge.name, answers, order, verdicts, set.id)
                     } finally {
                         // What was loaded before comes back (best effort; a failure is only logged).
                         try {

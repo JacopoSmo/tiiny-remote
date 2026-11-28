@@ -25,7 +25,7 @@ object Recs {
     val TASKS = listOf(
         RecTask("chat", "Chat, careful", "general chat and reasoning where quality matters most; may be slower"),
         RecTask("chatfast", "Chat, fast · code", "quick everyday chat and writing code; speed matters"),
-        RecTask("helper", "Fast helper (Settings)", "a quick chat model loaded beside the main one: names chats, condenses pages and long chats, writes prompts. Rank: it must fit beside a main chat model (low NPU share, a pass-or-fail test), then speed (no thinking first, fast replies), then good enough at following instructions"),
+        RecTask("helper", "Fast helper (Test)", "a quick chat model loaded beside the main one: names chats, condenses pages and long chats, writes prompts. Rank: it must fit beside a main chat model (low NPU share, a pass-or-fail test), then speed (no thinking first, fast replies), then good enough at following instructions"),
         RecTask("image", "Create images", "text-to-image quality, text in images"),
         RecTask("edit", "Edit images", "changing a photo with words"),
         RecTask("pe_t2i", "Prompts for Qwen-Image", "rewriting image prompts for Qwen-Image (prompt enhancer)"),
@@ -130,7 +130,7 @@ object Recs {
 
     // ---------- made anew by the Tiiny's own AI ----------
 
-    private const val SYSTEM = "You advise which AI models to install on a small home AI computer (a Tiiny, 48 GB NPU memory). " +
+    internal const val SYSTEM = "You advise which AI models to install on a small home AI computer (a Tiiny, 48 GB NPU memory). " +
         "You get its model store as a list (id · type · size in parameters · share of the NPU it needs · download size · " +
         "context · abilities · version date · description) and a list of tasks. For each task pick the best one or two models " +
         "FROM THE LIST ONLY. Judge by what the list says: model generation and version date (newer families usually beat older " +
@@ -155,12 +155,16 @@ object Recs {
      * checked: only ids in the Store and known tasks are kept, at most two per task; a task it skipped keeps its pick.
      * Returns a short summary of what changed.
      */
-    fun update(ctx: Context, c: DeviceClient, model: ModelInfo, store: List<StoreModel>, p: Progress, measured: String = ""): String {
+    /** The review's question: the tasks, the current picks, the Store and what was measured here. */
+    fun userPrompt(store: String, measured: String): String {
         val tasks = TASKS.joinToString("\n") { "${it.key}: ${it.label} (${it.what})" }
         val current = _set.value.recs.joinToString("\n") { "${it.task}: ${it.id} (${it.why})" }
-        val user = "Tasks:\n$tasks\n\nCurrent recommendations (keep a pick if nothing in the store is clearly better):\n$current\n\n" +
-            "Store (${store.size} models):\n${storeLines(store)}" +
-            (if (measured.isNotBlank()) "\n\n$measured" else "")
+        return "Tasks:\n$tasks\n\nCurrent recommendations (keep a pick if nothing in the store is clearly better):\n$current\n\n" +
+            store + (if (measured.isNotBlank()) "\n\n$measured" else "")
+    }
+
+    fun update(ctx: Context, c: DeviceClient, model: ModelInfo, store: List<StoreModel>, p: Progress, measured: String = ""): String {
+        val user = userPrompt("Store (${store.size} models):\n${storeLines(store)}", measured)
         p.update("${model.name} is reviewing ${store.size} models", null)
         ApiLog.add("Recommendation review started: ${model.name} reviews ${store.size} Store models for ${TASKS.size} tasks", "Models")
         val mode = Tools.thinkingMode(c, model.id)

@@ -135,4 +135,6 @@ object Nav {
     val dictate = kotlinx.coroutines.flow.MutableStateFlow(false)
     /** Put the copied text into Translate (tile, widget, shortcut). */
     val translateClip = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** A part of a page to scroll to once it's open ("night": Settings → Night shift, with the queue). */
+    val focus = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }

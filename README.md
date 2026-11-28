@@ -1,4 +1,4 @@
-# Tiiny Remote 5.0
+# Tiiny Remote 5.1
 
 An Android app to run a Tiiny AI Pocket Lab from your phone, at home or over WireGuard. It talks to the Tiiny
 the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
@@ -9,17 +9,20 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Store:** browse TiinyOS's Model Store, download models (progress, pause, cancel), update models with a newer
   version, and delete models from the Tiiny.
 - **Live strip:** online/offline, models loaded, helper on/off, NPU and CPU load (colour-coded), NPU memory and RAM
-  in GB, power and temperature (temperatures via the NAS agent 2.1); tap it for the full panel (main and helper model,
+  in GB, power and temperature (temperatures via the NAS agent, 2.1 or newer); tap it for the full panel (main and helper model,
   what's working).
-- **Test (5.0):** the fast helper model (a small chat model beside the main one that names chats, suggests follow-ups,
-  condenses long chats, files and, when it's clearly faster, web pages; ⚡ in the chat's options switches it), the
-  **speed test** (alone vs. at once, a real helper job in seconds, the repeated start, up to 3 helpers × 9 main models
-  in one go), the **quality test** (the same 8 tasks for up to 9 models, graded blind by the strongest one) and the
-  **NPU faults** seen per pair of models (loading such a pair asks first). 📊 Statistics keeps every result, the waits
-  in your chats and what load ahead has learned. With the NAS agent, tests run on the NAS, now or tonight.
-- **Background efficiency tools (5.0):** the **night shift** (the NAS agent works through a night queue of tests,
-  images, edits, videos and songs, sent with 🌙 Tonight; results in the app and a report in the morning) and **load
-  ahead** (learns when you use which model; Suggest offers it, Automatic loads it into free room).
+- **Test:** the **speed test** with the fast helper model it's about (a small chat model beside the main one that names
+  chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; ⚡ in the chat's
+  options switches it): alone vs. at once, a real helper job in seconds, the repeated start, up to 3 helpers × 9 main
+  models in one go. The **quality test**: up to 9 models answer the same tasks, graded blind by the strongest one; the
+  fixed reference set, or a fresh, harder set the strongest model writes (once a month by itself with the night
+  shift). The **NPU faults** seen per pair of models, with the temperature then (loading such a pair asks first).
+  📊 Statistics keeps every result, the waits in your chats and how much of a chat the Tiiny reused; ⓘ shows every
+  prompt word for word. With the NAS agent, tests run on the NAS, now or tonight.
+- **Night shift:** the NAS agent works through a night queue of tests, images, edits, videos and songs, sent with
+  🌙 Tonight (planned any time, without loading the model); it waits when the Tiiny is hot; results in the app and a
+  report in the morning. **Load ahead** (Settings → In the background) learns when you use which model; Suggest offers
+  it, Automatic loads it into free room.
 - **Recommended models:** 👍 in every model menu, a table with why, and ✦ a review by the Tiiny's own AI that weighs
   your own speed and quality measurements.
 - **Chat:** several chats side by side, saved on the phone, with a Thinking slider (Off, Auto, Low, Medium, High,
@@ -31,7 +34,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; files to
   edit, a web-page preview, Share as .zip and GitHub (import, push, new private repository).
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP, read-only), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.1). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.2). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too.
 - **Translate:** typed text, a photo or speech.
 - **Create:** 3D · Audio · Image · Text · Video, each with its choices: (create, edit, read text), voice (built-in, described or cloned), transcription, loops and
@@ -61,7 +64,7 @@ Each build first runs the automated checks (the app's calculations and the NAS a
 Tiiny); a failing check stops the release.
 
 Every push to `main` builds the app on GitHub. Open this repository's **Releases** on the phone, download the
-newest `TiinyRemote-5.0.x.apk` (the one marked Latest) and open it. Newer builds install over the old one and keep your settings.
+newest `TiinyRemote-5.1.x.apk` (the one marked Latest) and open it. Newer builds install over the old one and keep your settings.
 
 Pre-releases named "Tiiny Remote Experimental" come from the `experimental` branch and install as a separate app,
 "Tiiny Remote Exp", with its own settings; they're for trying new features and never marked Latest.

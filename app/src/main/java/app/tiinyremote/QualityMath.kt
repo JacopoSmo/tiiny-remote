@@ -25,7 +25,16 @@ data class QualityRaw(
     val answers: List<QualityAnswer>,
     val order: Map<String, List<String>>,
     val verdicts: Map<String, String>,
+    /** Which set of tasks was asked (QualitySet.id): "reference" for the eight built in. */
+    val set: String = QualityMath.REFERENCE,
 )
+
+/**
+ * A set of tasks. The reference set is built in and never changes, so its grades stay comparable over months; a fresh
+ * set is written by the strongest chat model on the Tiiny (when the reference set gets too easy, or once a month in
+ * the night shift), with the date and the model that made it.
+ */
+data class QualitySet(val id: String, val title: String, val made: Long, val by: String, val tasks: List<QualityTask>)
 
 /** A model's grades: per task (1–10, NaN if not graded), the average, and the average seconds per answer. */
 data class QualityScore(val model: String, val perTask: Map<String, Double>, val average: Double, val secs: Double, val notes: Map<String, String>)
@@ -34,9 +43,13 @@ data class QualityScore(val model: String, val perTask: Map<String, Double>, val
 data class QualityRecord(
     val at: Long, val model: String, val judge: String, val average: Double, val secs: Double,
     val perTask: Map<String, Double>, val by: String = "phone",
+    /** What may have skewed it (SpeedRecord.noteOf); blank: nothing seen. */
+    val note: String = "",
+    /** The set of tasks (QualitySet.id): grades compare only within one set. */
+    val set: String = QualityMath.REFERENCE,
 ) {
     fun json(): JSONObject = JSONObject().put("at", at).put("model", model).put("judge", judge).put("average", average)
-        .put("secs", secs).put("by", by)
+        .put("secs", secs).put("by", by).put("set", set).apply { if (note.isNotBlank()) put("note", note) }
         .put("tasks", JSONObject().apply { perTask.forEach { (k, v) -> if (!v.isNaN()) put(k, v) } })
 
     companion object {
@@ -44,7 +57,8 @@ data class QualityRecord(
             val t = o.optJSONObject("tasks") ?: JSONObject()
             return QualityRecord(
                 o.optLong("at"), o.optString("model"), o.optString("judge"), o.optDouble("average"), o.optDouble("secs"),
-                t.keys().asSequence().associateWith { t.optDouble(it) }, o.optString("by", "phone").ifBlank { "phone" },
+                t.keys().asSequence().associateWith { t.optDouble(it) }, o.optString("by", "phone").ifBlank { "phone" }, o.optString("note"),
+                o.optString("set", QualityMath.REFERENCE).ifBlank { QualityMath.REFERENCE },
             )
         }
     }
@@ -190,11 +204,11 @@ object QualityMath {
     }
 
     /** Every model's grades from what the test brought back, best first. */
-    fun analyze(raw: QualityRaw): List<QualityScore> {
+    fun analyze(raw: QualityRaw, tasks: List<QualityTask> = TASKS): List<QualityScore> {
         val models = raw.answers.map { it.model }.distinct()
         val per = models.associateWith { LinkedHashMap<String, Double>() }
         val notes = models.associateWith { LinkedHashMap<String, String>() }
-        for (task in TASKS) {
+        for (task in tasks) {
             val shown = raw.order[task.id] ?: continue
             val reply = raw.verdicts[task.id] ?: continue
             val labels = labels(shown.size)
@@ -215,12 +229,12 @@ object QualityMath {
         }.sortedByDescending { if (it.average.isNaN()) -1.0 else it.average }
     }
 
-    fun records(raw: QualityRaw, at: Long, by: String): List<QualityRecord> =
-        analyze(raw).map { QualityRecord(at, it.model, raw.judgeName, it.average, it.secs, it.perTask, by) }
+    fun records(raw: QualityRaw, at: Long, by: String, tasks: List<QualityTask> = TASKS): List<QualityRecord> =
+        analyze(raw, tasks).map { QualityRecord(at, it.model, raw.judgeName, it.average, it.secs, it.perTask, by, set = raw.set) }
 
     /** The text shown after a test: each model's average, best first, and who graded. */
-    fun summary(raw: QualityRaw): String {
-        val scores = analyze(raw)
+    fun summary(raw: QualityRaw, tasks: List<QualityTask> = TASKS): String {
+        val scores = analyze(raw, tasks)
         val self = scores.any { it.model == raw.judgeName }
         return scores.joinToString("\n") { s ->
             "${s.model}: ${if (s.average.isNaN()) "—" else SpeedMath.f(s.average)} of 10" +
@@ -229,7 +243,7 @@ object QualityMath {
     }
 
     // How the NAS agent hands back what it got.
-    fun rawJson(r: QualityRaw): JSONObject = JSONObject().put("judge", r.judgeName)
+    fun rawJson(r: QualityRaw): JSONObject = JSONObject().put("judge", r.judgeName).put("set", r.set)
         .put("answers", JSONArray(r.answers.map { JSONObject().put("task", it.task).put("model", it.model).put("text", it.text).put("secs", it.secs) }))
         .put("order", JSONObject().apply { r.order.forEach { (k, v) -> put(k, JSONArray(v)) } })
         .put("verdicts", JSONObject().apply { r.verdicts.forEach { (k, v) -> put(k, v) } })
@@ -243,13 +257,85 @@ object QualityMath {
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { QualityAnswer(it.optString("task"), it.optString("model"), it.optString("text"), it.optDouble("secs")) } },
             ord.keys().asSequence().associateWith { k -> ord.optJSONArray(k)?.let { l -> (0 until l.length()).map { l.optString(it) } } ?: emptyList() },
             ver.keys().asSequence().associateWith { ver.optString(it) },
+            o.optString("set", REFERENCE).ifBlank { REFERENCE },
         )
     }
 
     /** The tasks as sent to the NAS agent (so it asks exactly these). */
-    fun tasksJson(): JSONArray = JSONArray(TASKS.map {
+    fun tasksJson(tasks: List<QualityTask> = TASKS): JSONArray = JSONArray(tasks.map {
         JSONObject().put("id", it.id).put("title", it.title).put("prompt", it.prompt).put("rubric", it.rubric).put("max_tokens", it.maxTokens)
     })
+
+    // ---------- the task sets: the fixed reference, and fresh ones the Tiiny's strongest model writes ----------
+
+    const val REFERENCE = "reference"
+    val REFERENCE_SET = QualitySet(REFERENCE, "Reference (built in)", 0L, "built in", TASKS)
+
+    /** What the strongest model is asked for a fresh set (shown in full under ⓘ). */
+    const val FRESH_SYSTEM = "You write test tasks for comparing AI chat models. You answer with JSON only."
+
+    fun freshPrompt(old: List<QualityTask>): String = buildString {
+        append("Write a fresh set of ${TASKS.size} test tasks for comparing chat models that run on a small home AI computer. ")
+        append("Keep the same kinds as the current set, one task per kind, but with new content, and make each a bit harder, so ")
+        append("that strong models no longer all score 9 or 10. Every task must be answerable in a few hundred words, without ")
+        append("tools or the internet. Where there is a right answer (reasoning, arithmetic, extraction), work it out carefully ")
+        append("and put it in the rubric. The German task stays in German.\n\n")
+        append("The current set (kinds and how they're written):\n")
+        for (t in old) append("- ").append(t.id).append(" (").append(t.title).append("): ").append(t.prompt.take(300).replace('\n', ' ')).append("\n")
+        append("\nReply with a JSON array only, one object per task, like ")
+        append("[{\"id\": \"summary\", \"title\": \"Summary\", \"prompt\": \"the whole task as the model gets it\", ")
+        append("\"rubric\": \"what a good answer does, with the right answer where there is one\", \"max_tokens\": 1500}]. ")
+        append("Use the same ids as the current set.")
+    }
+
+    /**
+     * Reads a fresh set from the model's reply: the JSON array anywhere in it (after any thinking). Tasks without a
+     * prompt or rubric are dropped; ids are made safe and unique. Null when fewer than ${TASKS.size - 2} usable tasks came.
+     */
+    fun parseFresh(reply: String): List<QualityTask>? {
+        val text = reply.replace(Regex("(?s)<think>.*?</think>"), "")
+        val start = text.indexOf('[')
+        val end = text.lastIndexOf(']')
+        if (start !in 0 until end) return null
+        val a = try {
+            JSONArray(text.substring(start, end + 1))
+        } catch (e: Exception) {
+            return null
+        }
+        val seen = HashSet<String>()
+        val tasks = (0 until a.length()).mapNotNull { i ->
+            val o = a.optJSONObject(i) ?: return@mapNotNull null
+            val prompt = o.optString("prompt").trim()
+            val rubric = o.optString("rubric").trim()
+            if (prompt.length < 20 || rubric.length < 10) return@mapNotNull null
+            var id = o.optString("id").lowercase().replace(Regex("[^a-z0-9_]"), "").take(20).ifBlank { "task${i + 1}" }
+            while (!seen.add(id)) id += "x"
+            val title = o.optString("title").trim().take(40).ifBlank { id.replaceFirstChar { it.uppercase() } }
+            QualityTask(id, title, prompt.take(8000), rubric.take(2000), o.optInt("max_tokens", 1500).coerceIn(300, 4000))
+        }
+        return tasks.takeIf { it.size >= TASKS.size - 2 }
+    }
+
+    fun setJson(s: QualitySet): JSONObject = JSONObject().put("id", s.id).put("title", s.title).put("made", s.made).put("by", s.by)
+        .put("tasks", tasksJson(s.tasks))
+
+    fun setFrom(o: JSONObject): QualitySet? {
+        val a = o.optJSONArray("tasks") ?: return null
+        val tasks = (0 until a.length()).mapNotNull { i ->
+            a.optJSONObject(i)?.let { QualityTask(it.optString("id"), it.optString("title"), it.optString("prompt"), it.optString("rubric"), it.optInt("max_tokens", 1500)) }
+        }
+        if (tasks.isEmpty() || o.optString("id").isBlank()) return null
+        return QualitySet(o.optString("id"), o.optString("title"), o.optLong("made"), o.optString("by"), tasks)
+    }
+
+    /**
+     * Too easy: the latest grade of at least three models in this set, and three in four of them at 9 or more. Then
+     * the test no longer tells the models apart, and a fresh set helps.
+     */
+    fun tooEasy(latest: List<QualityRecord>): Boolean {
+        val graded = latest.filter { !it.average.isNaN() }
+        return graded.size >= 3 && graded.count { it.average >= 9.0 } * 4 >= graded.size * 3
+    }
 }
 
 /**

@@ -941,7 +941,7 @@ object NasAgent {
             // The phone's time zone: "every day at 07:00" means 07:00 where you are, wherever the NAS's clock is set.
             .put("time_zone", java.time.ZoneId.systemDefault().id)
             .put("automations", JSONArray(store.automations().filter { it.where == "nas" }.map { it.json() }))
-            // The night shift's hours, and the models to load ahead (Settings → Background efficiency tools).
+            // The night shift's hours, and the models to load ahead (Settings → Night shift, and In the background).
             .put("night", JSONObject().put("on", s.nightShift).put("from", s.nightFrom).put("to", s.nightTo))
             .put("preload", JSONObject().put("on", s.loadAhead == "auto").put("plan", LoadAhead.plan(ctx)))
         call(c, "PUT", "/config", cfg, 20)
@@ -1102,4 +1102,8 @@ object NasTempsCache {
     fun forget() {
         at = 0L
     }
+
+    /** The hottest sensor in the last reading, if it's at most 5 minutes old; NaN otherwise. */
+    fun hottest(): Double = last?.takeIf { it.state == "ready" && System.currentTimeMillis() / 1000 - it.at < 300 }
+        ?.temps?.firstOrNull()?.second ?: Double.NaN
 }

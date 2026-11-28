@@ -60,4 +60,20 @@ class FaultAndLoadAheadTest {
         val plan = (1..5).map { UseSlot(it, 8, "m", "Qwen3.8-27B", 2) } + UseSlot(6, 10, "m", "Qwen3.8-27B", 2)
         assertEquals(listOf("Qwen3.8-27B: Mon–Fri 08:00 · Sat 10:00"), LoadAheadMath.describe(plan))
     }
+
+    @Test fun hottestAtAPairsFaults() {
+        val f = listOf(NpuFault(1, listOf("A", "B"), 74.0), NpuFault(2, listOf("B", "A", "C"), 81.5), NpuFault(3, listOf("A", "C")))
+        assertEquals(81.5, FaultMath.hottestFor(f, FaultMath.key("A", "B"))!!, 1e-9)
+        assertEquals(81.5, FaultMath.hottestFor(f, FaultMath.key("C", "A"))!!, 1e-9)
+        assertEquals(null, FaultMath.hottestFor(listOf(NpuFault(1, listOf("A", "B"))), FaultMath.key("A", "B")))
+    }
+
+    @Test fun testNotes() {
+        assertEquals("", SpeedRecord.noteOf(false, Double.NaN))
+        assertEquals("", SpeedRecord.noteOf(false, 79.4))
+        assertEquals("NPU fault · hot: 83 °C", SpeedRecord.noteOf(true, 82.6))
+        val r = SpeedRecord(1, "B", "S", 1, 1.0, 2.0, 3.0, 4.0, 0, note = "NPU fault")
+        assertEquals("NPU fault", SpeedRecord.from(r.json()).note)
+        assertEquals("", SpeedRecord.from(SpeedRecord(1, "B", "S", 1, 1.0, 2.0, 3.0, 4.0, 0).json()).note)
+    }
 }

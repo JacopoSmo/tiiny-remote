@@ -37,17 +37,22 @@ object NightShift {
             .put("prefix_text", SpeedTexts.PREFIX_TEXT).put("q1", SpeedTexts.PREFIX_Q1).put("q2", SpeedTexts.PREFIX_Q2))
         .put("pairs", JSONArray(pairs.map { (big, small) -> JSONObject().put("big", m(big)).put("small", m(small)) }))
 
-    fun qualitySpec(models: List<ModelInfo>, judge: ModelInfo): JSONObject {
+    fun qualitySpec(models: List<ModelInfo>, judge: ModelInfo, set: QualitySet = QualityMath.REFERENCE_SET): JSONObject {
         val seed = System.currentTimeMillis()
         val names = models.map { it.name }
         return JSONObject()
             .put("models", JSONArray(models.map { m(it) }))
             .put("judge", m(judge))
-            .put("tasks", QualityMath.tasksJson())
+            .put("set", set.id)
+            .put("tasks", QualityMath.tasksJson(set.tasks))
             .put("answer_system", QualityMath.ANSWER_SYSTEM)
             .put("grade", JSONObject().put("intro", QualityMath.GRADE_INTRO).put("outro", QualityMath.GRADE_OUTRO))
-            .put("order", JSONObject().apply { for (t in QualityMath.TASKS) put(t.id, JSONArray(QualityMath.order(names, t.id, seed))) })
+            .put("order", JSONObject().apply { for (t in set.tasks) put(t.id, JSONArray(QualityMath.order(names, t.id, seed))) })
     }
+
+    /** A fresh set of quality tasks, written in the night shift by [judge] (its answer comes back as a chat job's). */
+    fun freshSpec(judge: ModelInfo, prompt: String): JSONObject = JSONObject().put("model", judge.id)
+        .put("system", QualityMath.FRESH_SYSTEM).put("prompt", prompt).put("max_tokens", 16000)
 
     /**
      * Brings a finished job into the app: speed raws and quality answers through the same numbers as a phone test,
@@ -60,8 +65,10 @@ object NightShift {
         val res = NasAgent.jobResult(c, j.id)
         res.optJSONObject("fault")?.let { f ->
             val models = f.optJSONArray("models")?.let { a -> (0 until a.length()).map { a.optString(it).substringAfterLast('/') } } ?: emptyList()
-            FaultLog.record(ctx, f.optLong("at"), models)
+            FaultLog.record(ctx, f.optLong("at"), models, f.optDouble("temp"))
         }
+        // An NPU fault or a hot Tiiny during a test: noted with its results (agent 2.2).
+        val note = SpeedRecord.noteOf(res.has("fault"), res.optDouble("temp_max"))
         if (j.status != "done") return "${j.title}: ${j.summary.ifBlank { j.status }}"
         return when (j.kind) {
             "speed" -> {
@@ -69,15 +76,15 @@ object NightShift {
                 val texts = (0 until raws.length()).mapNotNull { i ->
                     raws.optJSONObject(i)?.let { o ->
                         val raw = SpeedMath.raw(o)
-                        if (raw.runs.isEmpty()) null else "${raw.bigName} + ${raw.smallName}: " + tests.keepSpeed(raw, "nas").replace("\n", " ")
+                        if (raw.runs.isEmpty()) null else "${raw.bigName} + ${raw.smallName}: " + tests.keepSpeed(raw, "nas", note).replace("\n", " ")
                     }
                 }
                 val lines = res.optJSONArray("lines")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { "failed" in it } } ?: emptyList()
                 "Speed test on the NAS: ${texts.size} pair${if (texts.size != 1) "s" else ""}. Results in 📊 Statistics.\n" +
                     (texts + lines).joinToString("\n")
             }
-            "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas")
-            "chat" -> {
+            "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note)
+            "chat" -> if (j.title.startsWith(FRESH_TITLE)) tests.keepFresh(res.optString("text"), j.title.substringAfter("(by ", "the strongest model").removeSuffix(")")) else {
                 val e = ResultEntry(store.newId(), "answer", "Answer: ${j.title.take(60)}", emptyList(), res.optString("text"), "", System.currentTimeMillis())
                 add(e)
                 "${j.title}: in the Gallery"

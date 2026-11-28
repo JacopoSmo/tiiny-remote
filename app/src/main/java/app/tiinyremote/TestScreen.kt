@@ -138,8 +138,8 @@ import android.content.Intent
 import java.util.Locale
 
 /*
- * The Test page (sidebar, between Automate and Translate): the fast helper model, the speed test and the quality
- * test, and the NPU faults seen per pair of models. Tests run on the NAS agent when it's set up (so the phone can
+ * The Test page (sidebar, between Automate and Translate): the speed test (with the fast helper model it's about),
+ * the quality test, and the NPU faults seen per pair of models. Tests run on the NAS agent when it's set up (so the phone can
  * sleep), else on the phone.
  */
 
@@ -151,7 +151,9 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Fast helper model", style = MaterialTheme.typography.titleMedium)
+        // The speed test is about the helper beside the main model: the helper is chosen here, under the test's heading.
+        Text("Speed test", style = MaterialTheme.typography.titleMedium)
+        Text("Fast helper model", style = MaterialTheme.typography.bodyLarge)
         val chatModels = s.models.filter { it.isChat }
         // 👍 the recommended helpers (Settings → Display → Recommended models), a missing one offered below.
         val helperRecs = if (s.settings.showRecs) Recs.forTasks(listOf("helper")) else emptyList()
@@ -198,6 +200,13 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
             if (ask) DownloadAsk(listOf(r.id), "👍 " + r.why) { ask = false }
         }
+        // The same model as main and helper would throw away each other's place in its memory (one chat at a time per
+        // model): the app never uses a helper on its own chat model, and says so here.
+        if (helper.isNotBlank() && helper == st.pick("chat")) Text(
+            "This is also your chat model. A helper only helps beside a different one: with this model in the chat, it does everything itself.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
         SignText(
             "A small chat model loaded beside your main one. It names chats, suggests follow-ups, condenses long chats and files, and runs Improve prompt, lyrics and tags. " +
                 "It condenses web pages only if the speed test found it at least 25% faster ($SIGN_INFO). ▶ beside the menu loads it, ■ unloads it; the chat's options switch it on or off (⚡). Off or not loaded, the chat model does all this.",
@@ -278,16 +287,11 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                SettingDropdown(
-                    "Test runs",
-                    listOf(1, 3, 4, 5).map { n -> n.toString() to if (n == 1) "1 (quick, no statistics)" else "$n, averaged" },
-                    cur.speedRuns.toString(),
-                ) { vm.setDisplay(cur.copy(speedRuns = it.toInt())) }
-            }
-            TextButton(onClick = { history = true }) { BtnLabel("Statistics", symbol = "📊") }
-        }
+        SettingDropdown(
+            "Test runs",
+            listOf(1, 3, 4, 5).map { n -> n.toString() to if (n == 1) "1 (quick, no statistics)" else "$n, averaged" },
+            cur.speedRuns.toString(),
+        ) { vm.setDisplay(cur.copy(speedRuns = it.toInt())) }
         if (history) SpeedHistoryDialog(st) { history = false }
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The red Stop asks: after this step, or now.
@@ -318,6 +322,8 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 enabled = big != null && small != null && !testing,
                 modifier = Modifier.weight(1f),
             ) { Text("Speed test: one at a time or both at once?") }
+            // As in the quality test: start, 📊 Statistics, ⓘ.
+            TextButton(onClick = { history = true }) { BtnLabel("Statistics", symbol = "📊") }
             IconButton(onClick = { speedInfo = true }) {
                 Icon(Icons.Filled.Info, contentDescription = "Which models to use, and why", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -347,7 +353,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        speed?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        speed?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) QueueLink() }
 
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         QualitySection(s, st)
@@ -426,6 +432,19 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "measurement. History keeps every test, to compare pairs and models over time.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                Text("What it sends, word for word", style = MaterialTheme.typography.titleMedium)
+                Text("Writing speed: each model alone, then both at once, is asked", style = MaterialTheme.typography.titleSmall)
+                PromptBox(SpeedTexts.STORY)
+                Text("Helper job: both models condense the same chat, as the app asks", style = MaterialTheme.typography.titleSmall)
+                PromptBox(CONDENSE_SYSTEM + "\n\n" + SpeedTexts.JOB_TEXT)
+                Text("Repeated start: the chat above four times as a long reference (about 10,000 tokens), asked twice, then a new question", style = MaterialTheme.typography.titleSmall)
+                PromptBox(SpeedTexts.PREFIX_Q1 + "\n" + SpeedTexts.PREFIX_Q2)
+                Text(
+                    "Staying useful: these texts measure the Tiiny, not how clever a model is, so they don't wear out like quality " +
+                        "tasks do. They're changed only if what you use the app for changes, e.g. much longer chats.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         },
         confirmButton = {},
@@ -435,7 +454,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
 /** Four values in one, for a list of rows. */
 internal data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
-/** The quality test: which models, who grades, start or stop, the latest result and 📊 Quality results. */
+/** The quality test: which models, who grades, start or stop, the latest result and 📊 Quality statistics. */
 @Composable
 internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val t = st.tests
@@ -472,6 +491,31 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             }
         }
     }
+    // Which tasks: the reference set (fixed, comparable over months) or a fresh one the strongest model wrote.
+    val freshSets by t.freshSets.collectAsState()
+    var setId by remember(freshSets) { mutableStateOf(t.chosenTaskSet().id) }
+    val set = t.taskSet(setId)
+    SettingDropdown(
+        "Tasks",
+        t.taskSets().map { it.id to (it.title + if (it.id != QualityMath.REFERENCE) " · by ${it.by}" else "") },
+        setId,
+    ) { setId = it; t.chooseTaskSet(it) }
+    val history by t.qualityHistory.collectAsState()
+    val latestInSet = remember(history, setId) {
+        history.filter { it.set == setId }.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.toList()
+    }
+    val fresh by t.fresh.collectAsState()
+    val writing = fresh?.startsWith("Writing") == true
+    if (QualityMath.tooEasy(latestInSet)) Text(
+        "Most models score 9 or more on these tasks: they no longer tell the models apart. A fresh, harder set helps.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
+    if (judge != null) Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { t.makeFreshSet(judge, night = false) }, enabled = !writing && !testing) { BtnLabel("Make a fresh set", symbol = "✦") }
+        if (tonight) TextButton(onClick = { t.makeFreshSet(judge, night = true) }, enabled = !writing) { BtnLabel("Tonight", symbol = "🌙") }
+    }
+    fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) QueueLink() }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (testing) StopAsking(
             "the quality test",
@@ -487,7 +531,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             enabled = chosen.isNotEmpty() && judge != null,
             modifier = Modifier.weight(1f),
         ) { Text("Quality test: ${chosen.size} model${if (chosen.size != 1) "s" else ""}") }
-        TextButton(onClick = { results = true }) { BtnLabel("Results", symbol = "📊") }
+        TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊") }
         IconButton(onClick = { info = true }) {
             Icon(Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -495,9 +539,9 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     Text(
         when {
             judge == null -> "No chat model on the Tiiny to grade the answers."
-            chosen.isEmpty() -> "Choose the models to compare. Each answers the same ${QualityMath.TASKS.size} tasks; then ${judge.name} grades them."
-            else -> (if (nas) "On the NAS: " else "") + "Each model answers the same ${QualityMath.TASKS.size} tasks, alone on the Tiiny; then ${judge.name} grades each task's " +
-                "answers side by side, without knowing who wrote which. About ${Tools.fmtDuration((chosen.size * QualityMath.TASKS.size * 60L) + QualityMath.TASKS.size * 120L + chosen.size * 60L)}; " +
+            chosen.isEmpty() -> "Choose the models to compare. Each answers the same ${set.tasks.size} tasks; then ${judge.name} grades them."
+            else -> (if (nas) "On the NAS: " else "") + "Each model answers the same ${set.tasks.size} tasks; then ${judge.name} grades each task's " +
+                "answers side by side, without knowing who wrote which. About ${Tools.fmtDuration((chosen.size * set.tasks.size * 60L) + set.tasks.size * 120L + chosen.size * 60L)}; " +
                 "it keeps going in the background, and your models are loaded back at the end."
         },
         style = MaterialTheme.typography.bodySmall,
@@ -507,12 +551,12 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         onClick = { t.qualityOnNas(chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }, judge, night = true) },
         enabled = chosen.isNotEmpty(),
     ) { BtnLabel("Tonight", symbol = "🌙") }
-    quality?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+    quality?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) QueueLink() }
     if (results) QualityResultsDialog(st) { results = false }
-    if (info) QualityTasksInfo { info = false }
+    if (info) QualityTasksInfo(set) { info = false }
 }
 
-/** 📊 Quality results: each model's latest grades, per task, and every test. */
+/** 📊 Quality statistics: each model's latest grades, per task, and every test. */
 @Composable
 internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val all by st.tests.qualityHistory.collectAsState()
@@ -521,36 +565,47 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
-        title = { ClosableTitle(onClose) { Text("Quality results") } },
+        title = { ClosableTitle(onClose) { Text("Quality statistics") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (all.isEmpty()) Text("No quality test yet.", style = MaterialTheme.typography.bodyMedium)
-                // Each model's latest test, best first; then the grade per task.
-                val latest = all.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.sortedByDescending { if (it.average.isNaN()) -1.0 else it.average }
-                if (latest.isNotEmpty()) Text("Latest grade per model (1–10)", style = MaterialTheme.typography.titleMedium)
+                // Per set of tasks (grades compare only within one): each model's latest test, best first; then per task.
+                for (set in st.tests.taskSets()) {
+                val inSet = all.filter { it.set == set.id }
+                if (inSet.isEmpty()) continue
+                val latest = inSet.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.sortedByDescending { if (it.average.isNaN()) -1.0 else it.average }
+                Text("${set.title}: latest grade per model (1–10)", style = MaterialTheme.typography.titleMedium)
                 for (r in latest) {
                     Text(
                         "${r.model}: ${SpeedMath.f(r.average)}" + (if (r.secs.isNaN()) "" else " · ${SpeedMath.f(r.secs)} s per answer") +
-                            " · graded by ${r.judge}" + (if (r.by == "nas") " · on the NAS" else ""),
+                            " · graded by ${r.judge}" + (if (r.by == "nas") " · on the NAS" else "") + (if (r.note.isNotBlank()) " · ⚠ ${r.note}" else ""),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        QualityMath.TASKS.joinToString(" · ") { task -> "${task.title} ${r.perTask[task.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" },
+                        set.tasks.joinToString(" · ") { task -> "${task.title} ${r.perTask[task.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (QualityMath.tooEasy(latest)) Text(
+                    "Too easy now: most score 9 or more. Make a fresh set on the Test page.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                )
+                }
+                val latest = all.groupBy { it.model to it.set }.values.map { l -> l.maxBy { it.at } }
                 if (all.size > latest.size) {
                     HorizontalDivider()
                     Text("Every test", style = MaterialTheme.typography.titleMedium)
                     val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
                     for (r in all) Text(
                         java.time.Instant.ofEpochMilli(r.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) +
-                            "  ${r.model}: ${SpeedMath.f(r.average)}",
+                            "  ${r.model}: ${SpeedMath.f(r.average)}" + (if (r.set != QualityMath.REFERENCE) " · ${st.tests.taskSet(r.set).title}" else "") +
+                            " · graded by ${r.judge}",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 Text(
+                    "Grades compare only within one set of tasks and with the same grader. " +
                     "The grader sees each task's answers side by side as A, B, C… in a shuffled order, not who wrote them. " +
                         "One test is a small sample: differences under about one point are within chance. A grader that " +
                         "is also among the tested models may favour its own style.",
@@ -571,20 +626,33 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
 
 /** The ⓘ beside the quality test: the tasks, and how grading works. */
 @Composable
-private fun QualityTasksInfo(onClose: () -> Unit) {
+private fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { ClosableTitle(onClose) { Text("The quality test's tasks") } },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
+        title = { ClosableTitle(onClose) { Text("What the quality test asks") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (task in QualityMath.TASKS) {
-                    Text(task.title, style = MaterialTheme.typography.titleSmall)
-                    Text(task.prompt.take(220) + if (task.prompt.length > 220) "…" else "", style = MaterialTheme.typography.bodySmall)
-                }
                 Text(
-                    "Each model answers as in a chat, with its own thinking. The grader gets each task's answers together, " +
-                        "with what a good answer does (and the right result where there is one), and gives 1–10. No answer " +
-                        "(an error) counts as 1.",
+                    "${set.title}" + (if (set.id != QualityMath.REFERENCE) ", written by ${set.by}" else "") + ": ${set.tasks.size} tasks, word for word.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                for (task in set.tasks) {
+                    Text(task.title, style = MaterialTheme.typography.titleSmall)
+                    PromptBox(task.prompt)
+                    Text("What the grader checks: ${task.rubric}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                HorizontalDivider()
+                Text("The grader's instruction", style = MaterialTheme.typography.titleSmall)
+                PromptBox(QualityMath.GRADE_INTRO.trim() + "\n\n[the task, what a good answer does, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
+                Text("For a fresh set, the strongest model is asked", style = MaterialTheme.typography.titleSmall)
+                PromptBox(QualityMath.freshPrompt(set.tasks))
+                Text(
+                    "Each model answers as in a chat, with its own thinking; no answer (an error) counts as 1. The reference set " +
+                        "never changes, so its grades stay comparable over months. When it gets too easy (most models at 9 or more), " +
+                        "or once a month with the night shift on, the strongest model writes a fresh, harder set; the app checks " +
+                        "that it's complete and keeps the newest three.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -594,18 +662,43 @@ private fun QualityTasksInfo(onClose: () -> Unit) {
     )
 }
 
-/** Settings → Background efficiency tools: the night shift (the NAS agent works the night queue) and loading ahead. */
+/** A prompt shown word for word, in a box like the set-up guides' commands, with Copy. */
 @Composable
-internal fun BackgroundTools(s: UiState, vm: MainViewModel, st: StudioViewModel) {
+internal fun PromptBox(text: String) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    Column(
+        Modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+            .padding(8.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)) }, modifier = Modifier.align(Alignment.End)) {
+            BtnLabel("Copy", symbol = "⧉")
+        }
+    }
+}
+
+/** Marks a message about something put in tonight's queue: [QueueLink] goes with it. */
+internal const val QUEUED = "tonight's queue"
+
+/** "Open the queue →": to Settings → Night shift, where the queue is listed. */
+@Composable
+internal fun QueueLink() {
+    TextButton(onClick = { Nav.request.value = "nightqueue" }) { Text("Open the queue →") }
+}
+
+/** Settings → Night shift: the NAS agent works the night queue in the hours set here; the queue itself. */
+@Composable
+internal fun NightShiftSettings(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val cur = s.settings
     val ctx = LocalContext.current
     val nas = remember(cur) { NightShift.ready(ctx) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Night shift", style = MaterialTheme.typography.bodyLarge)
+            Text("Use the night shift", style = MaterialTheme.typography.bodyLarge)
             Text(
-                "The NAS agent works through the night queue (🌙 Tonight under a start button in Create, and on the Test page) in these hours, " +
-                    "loading the models each job needs; in the morning the results are in the app and a report comes as a notice.",
+                "In these hours the NAS agent works through the night queue (🌙 Tonight beside a start button in Create, and on the Test page). " +
+                    "It loads the models each job needs and puts yours back after. In the morning the results are in the app and a report comes as a notice.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -625,17 +718,30 @@ internal fun BackgroundTools(s: UiState, vm: MainViewModel, st: StudioViewModel)
         }
         if (nas) NightQueue(st)
     }
-    SettingDropdown(
-        "Load ahead",
-        listOf("off" to "Off", "suggest" to "Suggest (a line offers to load)", "auto" to "Automatic (never unloads a model in use)"),
-        cur.loadAhead,
-    ) { vm.setDisplay(cur.copy(loadAhead = it)) }
+}
+
+/** Settings → In the background → Load ahead: Off, Suggest or Automatic, and 📊 what it has learned. */
+@Composable
+internal fun LoadAheadSettings(s: UiState, vm: MainViewModel) {
+    val cur = s.settings
+    var stats by remember { mutableStateOf(false) }
+    Text("Load ahead", style = MaterialTheme.typography.bodyLarge)
     Text(
-        "Learns when you use which model and loads it shortly before, so you don't wait for loading. It needs one to " +
-            "two weeks of use to guess well; Test → 📊 Statistics shows what it has learned.",
+        "Learns when you use which model and loads it shortly before, so you don't wait for loading. It needs one to two " +
+            "weeks of use to guess well. Suggest: a line offers to load. Automatic: loads by itself, into free room only (it never unloads a model).",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    val options = listOf("off" to "Off", "suggest" to "Suggest (a line offers to load)", "auto" to "Automatic (never unloads a model in use)")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            SettingDropdown("", options, cur.loadAhead, shown = { v -> options.firstOrNull { it.first == v }?.second?.substringBefore(" (") ?: v }) {
+                vm.setDisplay(cur.copy(loadAhead = it))
+            }
+        }
+        TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊") }
+    }
+    if (stats) LoadAheadDialog { stats = false }
 }
 
 /**
@@ -688,6 +794,7 @@ internal fun FaultSection() {
         val (n, last) = v
         Text(
             "$pair: $n fault${if (n != 1) "s" else ""}, last ${java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()).format(fmt)}" +
+                (FaultMath.hottestFor(faults, pair)?.let { " · hottest then ${Math.round(it)} °C" } ?: "") +
                 if (pair in silenced) " · not warned" else "",
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -707,7 +814,7 @@ internal fun FaultSection() {
 
 /** The NAS agent's queue: what waits for the night (or runs), each with ✕ to take it out. */
 @Composable
-private fun NightQueue(st: StudioViewModel) {
+internal fun NightQueue(st: StudioViewModel) {
     val queue by st.nasQueue.collectAsState()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()

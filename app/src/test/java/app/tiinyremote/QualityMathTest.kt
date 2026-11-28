@@ -88,4 +88,33 @@ class QualityMathTest {
         assertTrue(s, s.contains("Qwen3.8-27B: writes 9.5 tok/s alone, helper job 30.0 s, quality 8.3/10 (graded by Judge)"))
         assertTrue(s, s.contains("gpt-oss-20b: writes 21.0 tok/s alone"))
     }
+
+    @Test fun freshSetIsReadAndChecked() {
+        val reply = "<think>planning</think>Here: [" +
+            "{\"id\": \"summary\", \"title\": \"Summary\", \"prompt\": \"Summarise this text in two sentences: a long text\", \"rubric\": \"two sentences, the key facts\", \"max_tokens\": 99999}," +
+            "{\"id\": \"Sum mary!\", \"title\": \"\", \"prompt\": \"Another task that is long enough here\", \"rubric\": \"a rubric here\"}," +
+            "{\"id\": \"bad\", \"prompt\": \"short\", \"rubric\": \"x\"}" +
+            (3..8).joinToString("") { ",{\"id\": \"t$it\", \"title\": \"T$it\", \"prompt\": \"A task number $it that is long enough\", \"rubric\": \"the rubric $it\"}" } + "]"
+        val t = QualityMath.parseFresh(reply)!!
+        assertEquals(8, t.size)                       // the too-short one is dropped
+        assertEquals(4000, t[0].maxTokens)            // clamped
+        assertEquals("summaryx", t[1].id)             // made safe and unique
+        assertEquals("Summaryx", t[1].title)
+        assertEquals(null, QualityMath.parseFresh("no list here"))
+        assertEquals(null, QualityMath.parseFresh("[{\"id\": \"a\", \"prompt\": \"only one task, long enough\", \"rubric\": \"a rubric\"}]"))
+        val set = QualitySet("fresh1", "Fresh, 1 Dec 2026", 1L, "Judge", t)
+        assertEquals(set, QualityMath.setFrom(QualityMath.setJson(set)))
+    }
+
+    @Test fun tooEasyAndSets() {
+        fun r(m: String, a: Double) = QualityRecord(1, m, "J", a, 1.0, emptyMap())
+        assertEquals(false, QualityMath.tooEasy(listOf(r("a", 9.5), r("b", 9.2))))        // two say little
+        assertEquals(true, QualityMath.tooEasy(listOf(r("a", 9.5), r("b", 9.2), r("c", 9.0), r("d", 7.0))))
+        assertEquals(false, QualityMath.tooEasy(listOf(r("a", 9.5), r("b", 8.2), r("c", 9.0), r("d", 7.0))))
+        val rec = QualityRecord(1, "m", "J", 8.0, 2.0, mapOf("summary" to 8.0), set = "fresh1", note = "NPU fault")
+        assertEquals(rec, QualityRecord.from(rec.json()))
+        assertEquals(QualityMath.REFERENCE, QualityRecord.from(org.json.JSONObject("{\"model\":\"m\"}")).set)
+        val raw = QualityRaw("J", emptyList(), emptyMap(), emptyMap(), "fresh1")
+        assertEquals("fresh1", QualityMath.raw(QualityMath.rawJson(raw)).set)
+    }
 }

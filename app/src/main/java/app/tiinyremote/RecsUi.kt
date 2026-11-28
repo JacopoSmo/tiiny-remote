@@ -1,6 +1,11 @@
 package app.tiinyremote
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -164,6 +169,11 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                         enabled = busy == null && reviewer != null && shop?.store != null,
                         onClick = { st.reviewRecommendations(shop?.store.orEmpty(), models) },
                     ) { Text("✦ Update with the Tiiny's AI") }
+                    var prompt by remember { mutableStateOf(false) }
+                    IconButton(onClick = { prompt = true }) {
+                        Icon(Icons.Filled.Info, contentDescription = "What the Tiiny's AI is asked", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (prompt) RecsPromptInfo(st) { prompt = false }
                     busy?.let {
                         Spacer(Modifier.width(8.dp))
                         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
@@ -185,3 +195,35 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
       }
     }
 }
+
+/** ⓘ beside "Update with the Tiiny's AI": the review's instruction and question, word for word. */
+@Composable
+private fun RecsPromptInfo(st: StudioViewModel, onClose: () -> Unit) {
+    val measured = remember {
+        Measured.summary(st.tests.speedHistory.value, st.tests.qualityHistory.value, st.chatSpeeds.value)
+    }
+    ScaledAlertDialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
+        title = { ClosableTitle(onClose) { Text("What the Tiiny's AI is asked") } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Its instruction", style = MaterialTheme.typography.titleSmall)
+                PromptBox(Recs.SYSTEM)
+                Text("Its question", style = MaterialTheme.typography.titleSmall)
+                PromptBox(Recs.userPrompt("Store (every model, one line each: id · type · size · NPU share · download size · context · abilities · date · description)", measured))
+                Text(
+                    "It thinks it over (several minutes) and answers in JSON; the app keeps only models that are in the Store and " +
+                        "tasks it knows, two per task at most. Staying useful: the instruction and tasks hold as long as they match " +
+                        "what you use the app for. A brand-new kind of model the AI doesn't know is judged by its description, so " +
+                        "your own speed and quality tests count for more over time: they come first in the question.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {},
+    )
+}
+

@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1166,7 +1166,7 @@ def run_quality(j, say):
     answers = []
     for i, m in enumerate(models):
         check_stop(jid)
-        only_loaded(jid, [m["id"]], say)
+        make_room(jid, m["id"], say)
         thinks = thinking_mode(m["id"]) != "none"
         for k, t in enumerate(tasks):
             check_stop(jid)
@@ -1184,7 +1184,7 @@ def run_quality(j, say):
                 log(f"Quality test: {m['name']}, {t['title']}: no answer ({e})")
                 answers.append({"task": t["id"], "model": m["name"], "text": "", "secs": 0.0})
     check_stop(jid)
-    only_loaded(jid, [judge["id"]], say)
+    make_room(jid, judge["id"], say)
     verdicts = {}
     for k, t in enumerate(tasks):
         check_stop(jid)
@@ -1202,7 +1202,7 @@ def run_quality(j, say):
         except Exception as e:
             log(f"Quality test: grading {t['title']} failed ({e})")
             verdicts[t["id"]] = ""
-    raw = {"judge": judge["name"], "answers": answers, "order": s["order"], "verdicts": verdicts}
+    raw = {"judge": judge["name"], "answers": answers, "order": s["order"], "verdicts": verdicts, "set": s.get("set", "reference")}
     return {"raw": raw}, f"{len(models)} models answered {len(tasks)} tasks, graded by {judge['name']}"
 
 
@@ -1216,9 +1216,35 @@ def grade_prompt(g, task, answers):
 
 # --- things to make ---
 
+def make_room(jid, model, say):
+    """[model] loaded, unloading only what the Tiiny says must go for it (unload_candidate, as the app asks): small
+    models kept ready beside it stay. The speed test instead uses only_loaded (others would skew its timing)."""
+    if model in running_ids():
+        return
+    for _ in range(4):  # as the app does: ask again after each round, in case one unload wasn't enough
+        try:
+            code, o = call_json("GET", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/unload_candidate", timeout=30)
+        except Exception:
+            code, o = 0, {}
+        if code != 200 or not isinstance(o, dict):
+            return only_loaded(jid, [model], say)  # a Tiiny that can't say: everything else goes, as before
+        victims = [str(m) for m in (o.get("model_id") or []) if m] or \
+            [str((o.get("candidate") or {}).get("model_id") or "")]
+        victims = [m for m in victims if m and m != model]
+        if not o.get("unload_required") or not victims:
+            break
+        for m in victims:
+            say(f"unloading {m.split('/')[-1]} (for room)")
+            call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
+    say(f"loading {model.split('/')[-1]}")
+    code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/launch", {"model_id": model}, timeout=120)
+    if code >= 300:
+        raise RuntimeError(f"{model.split('/')[-1]}: {error_text(o)}")
+    wait_loaded(jid, model)
+
+
 def ensure(jid, model, say):
-    if model not in running_ids():
-        only_loaded(jid, [model], say)
+    make_room(jid, model, say)
 
 
 def save_file(jid, name, data):
@@ -1371,7 +1397,7 @@ def npu_fault(since):
         at = float(n.get("started_at") or 0)
         if isinstance(reason, dict) and at >= since:
             return {"at": int(at * 1000), "code": reason.get("code", ""), "message": reason.get("message", ""),
-                    "models": sorted(running_ids())}
+                    "models": sorted(running_ids()), "temp": hottest()}
     except Exception:
         pass
     return None
@@ -1408,7 +1434,10 @@ def run_job(j):
 
         def say(msg):
             job_update(jid, progress=msg)
+        JOB_HEAT["max"] = hottest()
+        cooled = 0
         try:
+            cooled = cool_down(jid, say)
             result, summary = RUNNERS[j["kind"]](j, say)
             status = "done"
         except Stopped:
@@ -1420,6 +1449,11 @@ def run_job(j):
         fault = npu_fault(started)
         if fault:
             result["fault"] = fault
+        # How hot the Tiiny got meanwhile: a slow test on a hot Tiiny says little about the model.
+        heat, JOB_HEAT["max"] = JOB_HEAT["max"], None
+        if heat is not None:
+            result["temp_max"] = round(heat, 1)
+            summary += f" · hottest {heat:.0f} °C" + (f", waited {cooled // 60} min to cool first" if cooled >= 60 else "")
         with open(os.path.join(job_dir(jid), "result.json"), "w", encoding="utf-8") as f:
             json.dump(result, f)
         job_update(jid, status=status, finished=int(time.time() * 1000), progress="", summary=summary,
@@ -1635,6 +1669,35 @@ TEMP_COMMAND = ("for f in /sys/class/hwmon/hwmon*/temp*_input; do d=${f%/*}; pri
 # The board's two lm75 sensors have no label of their own; these are the names the Tiiny's own sensors tool gives them.
 LM75 = {"5-0049": "Board", "5-0048": "CPU_board"}
 TEMPS = {"state": "starting", "why": "", "now": {}, "at": 0, "hist": []}  # hist: [time, hottest], every 5 minutes
+HOT_C = 80    # from here a job waits before it starts (the Tiiny slows itself down when hot, and faults seem likelier)
+COOL_C = 72   # ... until the hottest sensor is back under this
+COOL_MAX_S = 20 * 60
+COOL_POLL_S = 30
+JOB_HEAT = {"max": None}  # the hottest reading while a job runs (None: no job, or no reading)
+
+
+def hottest():
+    """The hottest sensor now (°C), or None without a fresh reading."""
+    if TEMPS["state"] != "ready" or not TEMPS["now"] or time.time() - TEMPS["at"] > 3 * TEMP_EVERY_S:
+        return None
+    return max(TEMPS["now"].values())
+
+
+def cool_down(jid, say):
+    """Before a job: when the Tiiny is hot, waits until it has cooled (at most 20 minutes). Returns the seconds waited."""
+    t = hottest()
+    if t is None or t < HOT_C:
+        return 0
+    start = time.time()
+    log(f"Job {jid}: the Tiiny is at {t:.0f} °C, waiting for it to cool below {COOL_C} °C")
+    while time.time() - start < COOL_MAX_S:
+        check_stop(jid, step_ok=False)
+        now = hottest()
+        if now is None or now < COOL_C:
+            break
+        say(f"the Tiiny is hot ({now:.0f} °C): waiting for it to cool")
+        time.sleep(COOL_POLL_S)
+    return int(time.time() - start)
 
 
 def ssh_key():
@@ -1738,6 +1801,8 @@ def temps_tick():
     t = int(time.time())
     if TEMPS["state"] != "ready":
         log(f"Temperatures: reading {len(now)} sensors on the Tiiny.")
+    if JOB_HEAT["max"] is not None or RUN_LOCK.locked():
+        JOB_HEAT["max"] = max(JOB_HEAT["max"] or 0, max(now.values()))
     hist = [h for h in TEMPS["hist"] if h[0] > t - TEMP_KEEP_S]
     if not hist or t - hist[-1][0] >= 300:
         hist.append([t, max(now.values())])
