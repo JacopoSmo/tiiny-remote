@@ -67,19 +67,19 @@ data class SpeedRecord(
             o.optDouble("small_job"), o.optDouble("big_job"), o.optDouble("prefix_cold"), o.optDouble("prefix_same"),
             o.optString("by", "phone").ifBlank { "phone" }, o.optString("note"),
         )
+
+        /**
+         * What may have skewed a test, from the NAS's job result: an NPU fault during it, or a hot Tiiny (the hottest
+         * sensor at [HOT_C] or more, when the Tiiny slows itself down). Blank: nothing.
+         */
+        fun noteOf(fault: Boolean, tempMax: Double): String = listOfNotNull(
+            if (fault) "NPU fault" else null,
+            if (!tempMax.isNaN() && tempMax >= HOT_C) "hot: ${Math.round(tempMax)} °C" else null,
+        ).joinToString(" · ")
+
+        /** From this hottest sensor reading on, a test counts as run hot (the agent waits before a job from here too). */
+        const val HOT_C = 80.0
     }
-
-    /**
-     * What may have skewed a test, from the NAS's job result: an NPU fault during it, or a hot Tiiny (the hottest
-     * sensor at [HOT_C] or more, when the Tiiny slows itself down). Blank: nothing.
-     */
-    fun noteOf(fault: Boolean, tempMax: Double): String = listOfNotNull(
-        if (fault) "NPU fault" else null,
-        if (!tempMax.isNaN() && tempMax >= HOT_C) "hot: ${Math.round(tempMax)} °C" else null,
-    ).joinToString(" · ")
-
-    /** From this hottest sensor reading on, a test counts as run hot (the agent waits before a job from here too). */
-    const val HOT_C = 80.0
 }
 
 /** A pair's analysed result: the record for History, the text shown, and each model's average speed alone. */

@@ -58,7 +58,7 @@ data class QualityRecord(
             return QualityRecord(
                 o.optLong("at"), o.optString("model"), o.optString("judge"), o.optDouble("average"), o.optDouble("secs"),
                 t.keys().asSequence().associateWith { t.optDouble(it) }, o.optString("by", "phone").ifBlank { "phone" }, o.optString("note"),
-                o.optString("set", REFERENCE).ifBlank { REFERENCE },
+                o.optString("set", QualityMath.REFERENCE).ifBlank { QualityMath.REFERENCE },
             )
         }
     }

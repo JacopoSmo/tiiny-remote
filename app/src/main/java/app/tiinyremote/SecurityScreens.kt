@@ -59,7 +59,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     // ---- Backup
     val c = remember { AutoStore(ctx).connectors() }
     val scope = rememberCoroutineScope()
-    var list by remember { mutableStateOf<List<Backup.Entry>?>(null) }
+    var list by remember { mutableStateOf(BackupListCache.fresh()) }
     var busy by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf(0f) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -71,9 +71,10 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
 
     fun refresh() = scope.launch {
         note = null
-        list = try { withContext(Dispatchers.IO) { NasAgent.backups(c) } } catch (e: Exception) { note = e.message; null }
+        list = try { withContext(Dispatchers.IO) { NasAgent.backups(c) }.also { BackupListCache.keep(it) } } catch (e: Exception) { note = e.message; null }
     }
-    LaunchedEffect(c.nasReady) { if (c.nasReady) refresh() }
+    // Asked once when Settings opens, then again only after 5 minutes, a backup made or deleted, or Refresh.
+    LaunchedEffect(c.nasReady) { if (c.nasReady && list == null) refresh() }
 
     fun make(pw: String) = scope.launch {
         busy = "Packing"; progress = 0f; note = null
@@ -224,4 +225,17 @@ private fun PasswordDialog(
         confirmButton = { TextButton(onClick = { onOk(pw, keep) }, enabled = okEnabled) { Text("OK") } },
         dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
     )
+}
+
+/** The NAS's list of backups as last fetched: Settings asks the NAS again only when it's older than 5 minutes. */
+internal object BackupListCache {
+    @Volatile private var list: List<Backup.Entry>? = null
+    @Volatile private var at = 0L
+
+    fun fresh(): List<Backup.Entry>? = list?.takeIf { System.currentTimeMillis() - at < 5 * 60_000 }
+
+    fun keep(l: List<Backup.Entry>) {
+        list = l
+        at = System.currentTimeMillis()
+    }
 }
