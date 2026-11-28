@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.1
+# Tiiny Remote NAS agent 2.2
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -6,12 +6,15 @@ Works for Tiiny Remote around the clock, also when your phone is off or away:
   like, come to your phone via ntfy).
 - **Tests** from the app's **Test** page (speed and quality), run now or tonight; the app turns what the agent measured
   into results exactly as it does for tests on the phone.
-- **The night shift** (agent 2.0): in the hours set in the app (Settings → Background efficiency tools) it works through
-  the night queue: tests, and images, edits, videos and songs sent with 🌙 Tonight. It loads the models each job needs and
-  puts back the ones that were loaded before; in the morning the app brings the results in (made files into the
+- **The night shift** (agent 2.0): in the hours set in the app (Settings → Night shift) it works through the night
+  queue: tests, and images, edits, videos and songs sent with 🌙 Tonight. It loads the models each job needs (unloading
+  only what must make room; the speed test alone has the Tiiny to itself) and puts back the ones that were loaded before.
+  When the Tiiny is hot (80 °C or more, agent 2.2), a job waits up to 20 minutes for it to cool below 72 °C, and each
+  result notes the hottest reading; in the morning the app brings the results in (made files into the
   Gallery) and a report comes as a notice and under Automate → Results.
 - **Load ahead** (Automatic): loads the model you usually use shortly before the hour, into free NPU room only.
-- **The Tiiny's temperatures** (agent 2.1): every minute, shown in the app's status panel.
+- **The Tiiny's temperatures** (agent 2.1): every minute, shown in the app's status panel, noted with NPU faults and
+  with each job (agent 2.2).
 - **Backups**, encrypted on the phone before they arrive.
 
 It's one Python file using only the standard library, in a Docker container. One thing at a time on the Tiiny (an

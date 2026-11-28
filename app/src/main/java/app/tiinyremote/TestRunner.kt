@@ -480,7 +480,9 @@ class Tests(
             try {
                 val text = withContext(Dispatchers.IO) {
                     val c = client()
-                    Tools.launch(c, judge.id, Progress({ m, _ -> _fresh.value = "Writing: $m" }, { false }), wait = true)
+                    val before = Tools.runningIds(c)
+                    try {
+                    Tools.makeRoom(c, judge.id, Progress({ m, _ -> _fresh.value = "Writing: $m" }, { false }))
                     _fresh.value = "Writing: ${judge.name} writes ${QualityMath.TASKS.size} new tasks (a few minutes)…"
                     val body = JSONObject().put("model", judge.id).put("stream", false).put("max_tokens", 16000)
                         .put("messages", JSONArray()
@@ -489,6 +491,16 @@ class Tests(
                     val r = c.request("POST", "/v1/chat/completions", body, 1800)
                     if (!r.ok) throw MediaException(r.error())
                     r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+                    } finally {
+                        // What was loaded before comes back, as after a test (best effort).
+                        try {
+                            val now = Tools.runningIds(c, log = false)
+                            if (judge.id !in before) for (id in now - before) Tools.stop(c, id)
+                            for (id in before - now) Tools.launch(c, id, Progress({ _, _ -> }, { false }), wait = false)
+                        } catch (e: Exception) {
+                            ApiLog.add("Fresh quality tasks: couldn't load the earlier models back: ${e.message}", "Chat", isProblem = true)
+                        }
+                    }
                 }
                 _fresh.value = keepFresh(text, judge.name)
             } catch (e: Exception) {

@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1221,16 +1221,21 @@ def make_room(jid, model, say):
     models kept ready beside it stay. The speed test instead uses only_loaded (others would skew its timing)."""
     if model in running_ids():
         return
-    try:
-        code, o = call_json("GET", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/unload_candidate", timeout=30)
-    except Exception:
-        code, o = 0, {}
-    if code != 200 or not isinstance(o, dict):
-        return only_loaded(jid, [model], say)  # a Tiiny that can't say: everything else goes, as before
-    if o.get("unload_required"):
-        for m in o.get("model_id") or []:
-            say(f"unloading {str(m).split('/')[-1]} (for room)")
-            call("POST", f"/api/v1/models/{urllib.parse.quote(str(m), safe='')}/stop", timeout=120)
+    for _ in range(4):  # as the app does: ask again after each round, in case one unload wasn't enough
+        try:
+            code, o = call_json("GET", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/unload_candidate", timeout=30)
+        except Exception:
+            code, o = 0, {}
+        if code != 200 or not isinstance(o, dict):
+            return only_loaded(jid, [model], say)  # a Tiiny that can't say: everything else goes, as before
+        victims = [str(m) for m in (o.get("model_id") or []) if m] or \
+            [str((o.get("candidate") or {}).get("model_id") or "")]
+        victims = [m for m in victims if m and m != model]
+        if not o.get("unload_required") or not victims:
+            break
+        for m in victims:
+            say(f"unloading {m.split('/')[-1]} (for room)")
+            call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
     say(f"loading {model.split('/')[-1]}")
     code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/launch", {"model_id": model}, timeout=120)
     if code >= 300:
