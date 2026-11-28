@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.2.2"
+VERSION = "2.2.3"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1199,12 +1199,23 @@ def run_quality(j, say):
     s = j["spec"]
     jid = j["id"]
     models, judge, tasks = s["models"], s["judge"], s["tasks"]
-    answers = []
+    # Asking again only what failed (agent 2.2.2): the answers and grades that came are given back and kept; only the
+    # missing answers are asked, and only the tasks with a new answer (or no grade) are graded again.
+    given = [a for a in s.get("given_answers") or [] if isinstance(a, dict) and a.get("text")]
+    given_verdicts = {k: v for k, v in (s.get("given_verdicts") or {}).items() if v}
+    answers = list(given)
+    asked = set()
     for i, m in enumerate(models):
+        todo = [t for t in tasks if not any(a["task"] == t["id"] and a["model"] == m["name"] for a in given)]
+        if not todo:
+            continue
         check_stop(jid)
         make_room(jid, m["id"], say)
         thinks = thinking_mode(m["id"]) != "none"
         for k, t in enumerate(tasks):
+            if t not in todo:
+                continue
+            asked.add(t["id"])
             check_stop(jid)
             say(f"{m['name']} ({i + 1} of {len(models)}), task {k + 1} of {len(tasks)}: {t['title']}")
             body = {"model": m["id"], "stream": False, "temperature": 0.3,
@@ -1220,9 +1231,16 @@ def run_quality(j, say):
                 log(f"Quality test: {m['name']}, {t['title']}: no answer ({e})")
                 answers.append({"task": t["id"], "model": m["name"], "text": "", "secs": 0.0})
     check_stop(jid)
-    make_room(jid, judge["id"], say)
     verdicts = {}
+    regrade = [t for t in tasks if t["id"] in asked or t["id"] not in given_verdicts]
+    for t in tasks:
+        if t not in regrade:
+            verdicts[t["id"]] = given_verdicts[t["id"]]
+    if regrade:
+        make_room(jid, judge["id"], say)
     for k, t in enumerate(tasks):
+        if t not in regrade:
+            continue
         check_stop(jid)
         say(f"{judge['name']} grades task {k + 1} of {len(tasks)}: {t['title']}")
         shown = s["order"][t["id"]]
@@ -1702,6 +1720,25 @@ def stop_job(jid, now):
                         c.sock.shutdown(socket.SHUT_RDWR)
                 except OSError:
                     pass
+    return True
+
+
+def retry_job(jid):
+    """A failed or stopped job queued again as it was (same kind, spec and time: now or tonight)."""
+    with LOCK:
+        lst = load(JOBS_F, [])
+        j = next((x for x in lst if x.get("id") == jid and x.get("app", "normal") == CTX.app), None)
+        if not j or j.get("status") not in ("failed", "stopped"):
+            return False
+        j.update(status="queued", progress="", summary="", started=0, finished=0, files=[], fault=False,
+                 created=int(time.time() * 1000))
+        save(JOBS_F, lst)
+    try:
+        os.remove(os.path.join(JOBS_DIR, jid, "result.json"))
+    except OSError:
+        pass
+    log(f"Job {jid}: queued again")
+    JOB_WAKE.set()
     return True
 
 
@@ -2214,6 +2251,9 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as e:
                 return self.reply(400, {"error": str(e)})
             return self.reply(202, public_job(j))
+        m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/retry", path)
+        if m:
+            return self.reply(200 if retry_job(m.group(1)) else 404, {"ok": True})
         m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/stop", path)
         if m:
             try:

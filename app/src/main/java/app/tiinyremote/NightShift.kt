@@ -49,17 +49,27 @@ object NightShift {
             .put("prefix_text", SpeedTexts.PREFIX_TEXT).put("q1", SpeedTexts.PREFIX_Q1).put("q2", SpeedTexts.PREFIX_Q2))
         .put("pairs", JSONArray(pairs.map { (big, small) -> JSONObject().put("big", m(big)).put("small", m(small)) }))
 
-    fun qualitySpec(models: List<ModelInfo>, judge: ModelInfo, set: QualitySet = QualityMath.REFERENCE_SET): JSONObject {
+    fun qualitySpec(models: List<ModelInfo>, judge: ModelInfo, set: QualitySet = QualityMath.REFERENCE_SET, again: QualityRaw? = null): JSONObject {
         val seed = System.currentTimeMillis()
         val names = models.map { it.name }
         return JSONObject()
+            .apply {
+                // Only what failed, again (agent 2.2.2): the answers and grades that came go back, so the NAS asks the rest.
+                if (again != null) {
+                    val r = QualityMath.rawJson(again)
+                    put("given_answers", r.getJSONArray("answers"))
+                    put("given_verdicts", r.getJSONObject("verdicts"))
+                }
+            }
             .put("models", JSONArray(models.map { m(it) }))
             .put("judge", m(judge))
             .put("set", set.id)
             .put("tasks", QualityMath.tasksJson(set.tasks))
             .put("answer_system", QualityMath.ANSWER_SYSTEM)
             .put("grade", JSONObject().put("intro", QualityMath.GRADE_INTRO).put("outro", QualityMath.GRADE_OUTRO))
-            .put("order", JSONObject().apply { for (t in set.tasks) put(t.id, JSONArray(QualityMath.order(names, t.id, seed))) })
+            .put("order", JSONObject().apply {
+                for (t in set.tasks) put(t.id, JSONArray(again?.order?.get(t.id) ?: QualityMath.order(names, t.id, seed)))
+            })
     }
 
     /** A fresh set of quality tasks, written in the night shift by [judge] (its answer comes back as a chat job's). */
@@ -81,6 +91,12 @@ object NightShift {
         }
         // An NPU fault or a hot Tiiny during a test: noted with its results (agent 2.2).
         val note = SpeedRecord.noteOf(res.has("fault"), res.optDouble("temp_max"))
+        // A speed test: the pairs asked that didn't come back can be tested again on their own.
+        if (j.kind == "speed") {
+            val raws = res.optJSONArray("raws") ?: JSONArray()
+            tests.speedImported(j.id, (0 until raws.length()).mapNotNull { raws.optJSONObject(it) }.map { SpeedMath.raw(it) }
+                .filter { it.runs.isNotEmpty() }.map { it.bigId to it.smallId }.toSet())
+        }
         if (j.status != "done") return "${j.title}: ${j.summary.ifBlank { j.status }}"
         return when (j.kind) {
             "speed" -> {
@@ -95,7 +111,7 @@ object NightShift {
                 "Speed test on the NAS: ${texts.size} pair${if (texts.size != 1) "s" else ""}. Results in 📊 Statistics.\n" +
                     (texts + lines).joinToString("\n")
             }
-            "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note)
+            "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id))
             "chat" -> if (j.title.startsWith(FRESH_TITLE)) tests.keepFresh(res.optString("text"), j.title.substringAfter("(by ", "the strongest model").removeSuffix(")")) else {
                 val e = ResultEntry(store.newId(), "answer", "Answer: ${j.title.take(60)}", emptyList(), res.optString("text"), "", System.currentTimeMillis())
                 add(e)
@@ -129,9 +145,18 @@ object NightShift {
             return emptyList<String>() to emptyList()
         }
         val texts = ArrayList<String>()
+        // Something made at night that failed stays on the NAS, listed in the queue with ↻ Again (and ✕): told once.
+        val seen = ctx.getSharedPreferences("nas_failed", Context.MODE_PRIVATE)
         for (j in all) {
             if (j.active || j.id in skip) continue
             try {
+                if (j.status == "failed" && j.kind in MADE) {
+                    if (!seen.contains(j.id)) {
+                        texts += import(ctx, st, j)
+                        seen.edit().putBoolean(j.id, true).apply()
+                    }
+                    continue
+                }
                 texts += import(ctx, st, j)
                 NasAgent.deleteJob(c, j.id)
             } catch (e: Exception) {
@@ -139,6 +164,9 @@ object NightShift {
             }
         }
         if (texts.isNotEmpty()) ApiLog.add("From the NAS: " + texts.joinToString(" | ") { it.lineSequence().first() }, "Automate")
-        return texts to all.filter { it.active }
+        return texts to all.filter { it.active || (it.status == "failed" && it.kind in MADE) }
     }
+
+    /** The kinds of things made (not tests): a failed one can be tried again from the queue. */
+    val MADE = setOf("image", "video", "music", "speech", "chat")
 }

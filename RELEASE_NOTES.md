@@ -1,5 +1,14 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.1.5 (NAS agent 2.2.3)
+- **Only what failed, again:**
+  - **Speed test:** pairs that didn't finish are listed under the test; ↻ tests only those again (or 🌙 Tonight).
+  - **Quality test:** missing answers and grades are listed; asked again, the answers and grades that came are kept, only the
+    rest is asked, and the completed grades replace the incomplete ones.
+  - **Create:** ↻ Try again under a failed job runs it once more with what's filled in.
+  - **Night shift:** something made at night that failed stays in the queue (✗); ↻ queues it again as it was.
+- Update the NAS agent too (for the quality test's "only these" and ↻ in the queue).
+
 ## What's new in 5.1.4 (NAS agent 2.2.2)
 - **The NAS waits while you use the Tiiny:** during a chat answer, something made in Create or a test on the phone, the
   app tells the NAS agent to hold its jobs, so a night job never takes the NPU room from under it (that broke a fresh

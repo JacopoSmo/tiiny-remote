@@ -230,6 +230,38 @@ class QualityTest(unittest.TestCase):
         self.assertEqual(len(graded), 2)
 
 
+class Again(unittest.TestCase):
+    def test_only_the_failed_again(self):
+        setup_app()
+        tasks = [{"id": "t1", "title": "T1", "prompt": "Do one", "rubric": "R1", "max_tokens": 100},
+                 {"id": "t2", "title": "T2", "prompt": "Do two", "rubric": "R2", "max_tokens": 100}]
+        spec = {"models": [{"id": "Q/Big", "name": "Big"}, {"id": "Q/Small", "name": "Small"}], "judge": {"id": "Q/Judge", "name": "Judge"},
+                "tasks": tasks, "answer_system": "Be helpful.", "grade": {"intro": "I\n\n", "outro": "JSON"},
+                "order": {"t1": ["Small", "Big"], "t2": ["Big", "Small"]},
+                # Small's t2 failed before; everything else came, and t1 was graded.
+                "given_answers": [{"task": "t1", "model": "Big", "text": "a", "secs": 1}, {"task": "t2", "model": "Big", "text": "b", "secs": 1},
+                                  {"task": "t1", "model": "Small", "text": "c", "secs": 1}, {"task": "t2", "model": "Small", "text": "", "secs": 0}],
+                "given_verdicts": {"t1": "KEPT", "t2": ""}}
+        FakeTiiny.chat_bodies.clear()
+        j = job("quality", spec)
+        agent.run_job(j)
+        raw = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]
+        asked = [b for b in FakeTiiny.chat_bodies if b["model"] != "Q/Judge"]
+        self.assertEqual([(b["model"], b["messages"][1]["content"]) for b in asked], [("Q/Small", "Do two")])
+        self.assertEqual(raw["verdicts"]["t1"], "KEPT")                                   # not graded again
+        self.assertEqual(len([b for b in FakeTiiny.chat_bodies if b["model"] == "Q/Judge"]), 1)
+        self.assertEqual(len([a for a in raw["answers"] if a["text"]]), 4)
+
+    def test_retry_a_failed_job(self):
+        setup_app()
+        j = job("chat", {"model": "Q/Big", "prompt": "hi"})
+        agent.job_update(j["id"], status="failed", summary="boom")
+        self.assertTrue(agent.retry_job(j["id"]))
+        self.assertEqual(finished(j["id"])["status"], "queued")
+        self.assertFalse(agent.retry_job(j["id"]))  # only failed or stopped ones
+        agent.delete_job(j["id"])
+
+
 class MakeThings(unittest.TestCase):
     def test_image_and_files(self):
         setup_app()

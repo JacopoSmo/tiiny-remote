@@ -329,6 +329,17 @@ object QualityMath {
     }
 
     /**
+     * What a test is missing: (model, task) answers that didn't come (an error, a lost Tiiny), and the tasks without a
+     * grade. Both empty: nothing to ask again.
+     */
+    fun missing(raw: QualityRaw, tasks: List<QualityTask>): Pair<List<Pair<String, String>>, List<String>> {
+        val models = raw.answers.map { it.model }.distinct()
+        val answers = models.flatMap { m -> tasks.filter { t -> raw.answers.none { it.model == m && it.task == t.id && it.text.isNotBlank() } }.map { m to it.id } }
+        val grades = tasks.filter { raw.verdicts[it.id].isNullOrBlank() }.map { it.id }
+        return answers to grades
+    }
+
+    /**
      * Too easy: the latest grade of at least three models in this set, and three in four of them at 9 or more. Then
      * the test no longer tells the models apart, and a fresh set helps.
      */
