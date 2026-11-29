@@ -18,8 +18,13 @@ import java.util.concurrent.atomic.AtomicBoolean
  * sends back the raw values; SpeedMath and QualityMath turn them into results either way). Owned by the
  * StudioViewModel, sharing its guard on the Tiiny's models ([deviceBusy]) so a test never swaps models under a job.
  */
-/** Room for the grader per task, as on the NAS (agent GRADE_ROOM): 16,000 let one task run 14 minutes for nothing. */
-internal const val GRADE_ROOM = 9000
+/**
+ * Room for the grader per task, as on the NAS (agent grade_room): 16,000 let one task run 14 minutes for nothing.
+ * Measured 29 Nov with one model's answers (Qwen3.8 grading): 387 to 2,941 tokens. So 6,000 for one answer, 1,500
+ * more for each further answer side by side, at most 16,000; the log keeps measuring, to tune it with nine.
+ */
+internal const val GRADE_ROOM = 6000
+internal fun gradeRoom(answers: Int): Int = minOf(16000, GRADE_ROOM + 1500 * (answers - 1).coerceAtLeast(0))
 
 /** The title of a NAS job that writes a fresh set of quality tasks: its answer becomes the set (NightShift.import). */
 internal const val FRESH_TITLE = "Quality test: a fresh set of tasks"
@@ -760,8 +765,9 @@ class Tests(
      * The grader's reply for one task (it may think first: that's where careful grading happens). Room for thinking
      * over nine long answers, streamed: with less, the long tasks (summary, code, the letter) came back ungraded.
      */
-    private fun grade(c: DeviceClient, judge: String, prompt: String, title: String = ""): String {
-        val body = JSONObject().put("model", judge).put("stream", true).put("temperature", 0.0).put("max_tokens", GRADE_ROOM)
+    private fun grade(c: DeviceClient, judge: String, prompt: String, title: String = "", answers: Int = 1): String {
+        val room = gradeRoom(answers)
+        val body = JSONObject().put("model", judge).put("stream", true).put("temperature", 0.0).put("max_tokens", room)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
         val t0 = System.nanoTime()
         val done = c.streamChat(body, { _, _ -> }, { qualityStop })
@@ -771,7 +777,7 @@ class Tests(
         val empty = first.replace(Regex("(?s)<think>.*?</think>"), "").isBlank()
         ApiLog.add(
             "Quality test: grading $title: ${secs / 60} min ${secs % 60} s, ${(done.reasoning.length + first.length) / 1000}k characters" +
-                (if (done.finish == "length") ", stopped at the cap ($GRADE_ROOM tokens)" else "") + (if (empty) ", nothing written" else ""),
+                (if (done.finish == "length") ", stopped at the cap ($room tokens)" else "") + (if (empty) ", nothing written" else ""),
             "Chat",
         )
         if (!empty || qualityStop) return first
@@ -855,7 +861,7 @@ class Tests(
                             })
                             order[task.id] = shown
                             verdicts[task.id] = try {
-                                grade(c, judge.id, prompt, task.title)
+                                grade(c, judge.id, prompt, task.title, shown.size)
                             } catch (e: Exception) {
                                 if (qualityStop) throw e
                                 ApiLog.add("Quality test: grading ${task.title} failed (${e.message})", "Chat", isProblem = true)

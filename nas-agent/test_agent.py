@@ -170,6 +170,13 @@ class GradePrompt(unittest.TestCase):
         self.assertEqual(got, "INTRO\n\nTASK:\nP\n\nWHAT A GOOD ANSWER DOES:\nR\n\n=== ANSWER A ===\none\n\n=== ANSWER B ===\n(no answer)\n\nOUTRO")
 
 
+class GradeRoom(unittest.TestCase):
+    def test_grows_with_the_answers(self):
+        self.assertEqual(agent.grade_room(1), 6000)
+        self.assertEqual(agent.grade_room(3), 9000)
+        self.assertEqual(agent.grade_room(9), 16000)  # capped
+
+
 class SpeedTest(unittest.TestCase):
     def test_pair_end_to_end(self):
         setup_app()

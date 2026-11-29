@@ -1,5 +1,15 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.1.12 (NAS agent 2.2.9)
+- **✓ and ? in the tests' model lists:** in Test, a green ✓ before a model means it has been tested already, an amber ?
+  that it hasn't. Speed test: per role (as helper, as main model). Quality test: on the chosen set of tasks, so a new
+  fresh set starts with ? everywhere. Both lists are now called "Models".
+- **The grader's limit follows the answers:** measured with one model, grading took 387 to 2,941 tokens per task. So
+  6,000 tokens for one answer, 1,500 more for each further answer side by side, at most 16,000 (nine answers). The log
+  keeps measuring. Update the NAS agent.
+- **Recommendation review:** when the reviewing model thinks until its limit and writes no list (Qwen3.8 on 105 Store
+  models), it's asked once more without thinking. The log now says how long it thought and whether it hit the limit.
+
 ## What's new in 5.1.11 (NAS agent 2.2.8)
 - **Grading measured:** for each graded task the log now says how long it took, how much the grader thought, and whether
   it stopped at its limit, e.g. "grading Summary: 4 min 12 s, 18k characters". On the NAS and on the phone.

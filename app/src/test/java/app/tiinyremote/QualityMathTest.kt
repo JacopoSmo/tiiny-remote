@@ -140,4 +140,10 @@ class QualityMathTest {
         assertEquals(6.5, v.getValue("B").first, 1e-9)
         assertTrue(v.getValue("A").second.startsWith("nutzt"))
     }
+
+    @Test fun graderRoomGrowsWithTheAnswers() {
+        assertEquals(6000, gradeRoom(1))
+        assertEquals(9000, gradeRoom(3))
+        assertEquals(16000, gradeRoom(9))
+    }
 }

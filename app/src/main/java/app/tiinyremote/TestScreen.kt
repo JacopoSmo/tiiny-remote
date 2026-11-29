@@ -241,6 +241,10 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         // On the NAS when it's set up (the phone can sleep meanwhile); 🌙 Tonight with the night shift on.
         val nas = remember(cur) { NightShift.ready(ctx) }
         val tonight = remember(cur) { NightShift.tonight(ctx, cur) }
+        // ✓ / ?: has this model been speed-tested in this role (as helper, as main model)?
+        val speedLog by st.tests.speedHistory.collectAsState()
+        val testedHelpers = remember(speedLog) { speedLog.map { it.small }.toSet() }
+        val testedMains = remember(speedLog) { speedLog.map { it.big }.toSet() }
         fun mainList() = testMains.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
         fun helperList() = testHelpers.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
         fun pairList() = mainList().flatMap { m -> helperList().filter { it.id != m.id }.map { m to it } }
@@ -248,7 +252,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             var pick by remember { mutableStateOf(false) }
             OutlinedButton(onClick = { pick = true }, modifier = Modifier.fillMaxWidth(), enabled = !testing) {
                 Text(
-                    "Test models: " + (if (!batch) "the loaded pair" else
+                    "Models: " + (if (!batch) "the loaded pair" else
                         "${testHelpers.size} helper${if (testHelpers.size > 1) "s" else ""} × ${testMains.size} main · $pairs pair${if (pairs != 1) "s" else ""}") + "  ▾",
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
@@ -267,6 +271,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     Quad("Main models (up to 9)", testMains to recMains, 9) { l: List<String> -> testMains = l; st.tests.setSpeedSet("mains", l) },
                 )) {
                     val (chosen, recd) = lists
+                    val tested = if (most == 3) testedHelpers else testedMains
                     HorizontalDivider()
                     DropdownMenuItem(text = { Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }, onClick = {}, enabled = false)
                     for (m in byName) {
@@ -275,10 +280,13 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         val alsoHelper = most == 9 && m.id in testHelpers
                         DropdownMenuItem(
                             text = {
-                                Text(
-                                    (if (on) "☑ " else "☐ ") + m.name + (if (m.id in recd) "\u00A0\u00A0👍" else ""),
-                                    color = if (alsoHelper) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f) else Color.Unspecified,
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TestedMark(m.name in tested)
+                                    Text(
+                                        (if (on) "☑ " else "☐ ") + m.name + (if (m.id in recd) "\u00A0\u00A0👍" else ""),
+                                        color = if (alsoHelper) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f) else Color.Unspecified,
+                                    )
+                                }
                             },
                             enabled = on || chosen.size < most,
                             onClick = { put(if (on) chosen - m.id else chosen + m.id) },
@@ -497,6 +505,12 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val nas = remember(s.settings) { NightShift.ready(ctx) }
     val tonight = remember(s.settings) { NightShift.tonight(ctx, s.settings) }
     val recMains = if (s.settings.showRecs) Recs.forTasks(Recs.tasksFor("chat")).map { it.id }.toSet() else emptySet()
+    val freshSets by t.freshSets.collectAsState()
+    var setId by remember(freshSets) { mutableStateOf(t.chosenTaskSet().id) }
+    val set = t.taskSet(setId)
+    val history by t.qualityHistory.collectAsState()
+    // ✓ / ?: has this model been graded on the chosen set of tasks?
+    val gradedHere = remember(history, setId) { history.filter { it.set == setId && !it.average.isNaN() }.map { it.model }.toSet() }
     Text("Quality test", style = MaterialTheme.typography.titleMedium)
     Box {
         var pick by remember { mutableStateOf(false) }
@@ -512,7 +526,12 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             for (m in chatModels) {
                 val on = m.id in chosen
                 DropdownMenuItem(
-                    text = { Text((if (on) "☑ " else "☐ ") + m.name + (if (m.id in recMains) "  👍" else "")) },
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TestedMark(m.name in gradedHere)
+                            Text((if (on) "☑ " else "☐ ") + m.name + (if (m.id in recMains) "  👍" else ""))
+                        }
+                    },
                     enabled = on || chosen.size < 9,
                     onClick = { chosen = if (on) chosen - m.id else chosen + m.id; t.setQualitySet(chosen) },
                 )
@@ -520,15 +539,11 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         }
     }
     // Which tasks: the reference set (fixed, comparable over months) or a fresh one the strongest model wrote.
-    val freshSets by t.freshSets.collectAsState()
-    var setId by remember(freshSets) { mutableStateOf(t.chosenTaskSet().id) }
-    val set = t.taskSet(setId)
     SettingDropdown(
         "Tasks",
         t.taskSets().map { it.id to (it.title + if (it.id != QualityMath.REFERENCE) " · by ${it.by}" else "") },
         setId,
     ) { setId = it; t.chooseTaskSet(it) }
-    val history by t.qualityHistory.collectAsState()
     val latestInSet = remember(history, setId) {
         history.filter { it.set == setId }.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.toList()
     }
@@ -943,5 +958,18 @@ internal fun NightQueue(st: StudioViewModel) {
                 st.syncNas()
             }
         }) { Icon(Icons.Filled.Close, contentDescription = "Take it out", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+
+/** Before a model in the tests' model lists: green ✓ tested already, amber ? not tested yet (in this role, or set). */
+@Composable
+internal fun TestedMark(known: Boolean) {
+    Box(
+        Modifier.padding(end = 8.dp).size(18.dp).semantics { contentDescription = if (known) "tested" else "not tested yet" },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (known) Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF43A047), modifier = Modifier.size(18.dp))
+        else Text("?", color = Color(0xFFF9A825), fontWeight = FontWeight.Bold)
     }
 }
