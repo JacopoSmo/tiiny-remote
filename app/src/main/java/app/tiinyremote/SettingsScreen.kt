@@ -276,7 +276,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
 internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val cur = s.settings
     // Display changes save at once; they shouldn't reset what is being typed in the other fields.
-    val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, helperOn = true, nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, showRecs = true, appLock = false, lockAfter = 0)
+    val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, helperOn = true, nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, showRecs = true, appLock = false, lockAfter = 0)
     var url by remember(formKey) { mutableStateOf(cur.tiinyUrl) }
     var key by remember(formKey) { mutableStateOf(cur.apiKey) }
     var host by remember(formKey) { mutableStateOf(cur.nasHost) }
@@ -686,6 +686,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         )
         // In the alphabetical order of their names.
         for ((label, on, kind) in listOf(
+            Triple("🤔 Decision model (how deeply to think, for Thinking on Auto)", cur.keepDecide) { m: ModelInfo -> m.isDecider },
             Triple("🔗 Embedding (searches projects' files by meaning)", cur.keepEmbed) { m: ModelInfo -> m.isEmbedder },
             Triple("$SIGN_OCR OCR (text from photos)", cur.keepOcr) { m: ModelInfo -> m.isOcr },
             Triple("🗣 Read aloud (Read a text, the chat's speak)", cur.keepTts) { m: ModelInfo -> m.isSpeech },
@@ -705,6 +706,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 }
                 Switch(checked = on, enabled = m != null || on, onCheckedChange = {
                     vm.setDisplay(when {
+                        "Decision" in label -> cur.copy(keepDecide = it)
                         "Speech" in label -> cur.copy(keepAsr = it)
                         "OCR" in label -> cur.copy(keepOcr = it)
                         "Embedding" in label -> cur.copy(keepEmbed = it)

@@ -1769,8 +1769,15 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     val level = when {
                         mode == "none" -> "off"
                         depth == "auto" -> {
-                            // With the helper asked (Settings), it reads the question; without, or when it fails, the app's own rule decides.
-                            val asked = if (helper != null && cfg.autoAsksHelper && question.isNotBlank()) try {
+                            // A d3 decision model, when loaded, picks it (right 12 of 12 in the decision test, 0.1 s; the
+                            // helper 4 of 12). Else the helper, if asked (Settings); else, or when it fails, the app's own rule.
+                            val decider = models.firstOrNull { it.isDecider && it.running }
+                            val decided = if (decider != null && question.isNotBlank()) try {
+                                DecisionTest.d3(c, decider.id, question, timeoutSec = 5).first
+                            } catch (e: Exception) {
+                                null
+                            } else null
+                            val asked = if (decided != null) decided else if (helper != null && cfg.autoAsksHelper && question.isNotBlank()) try {
                                 // At most 10 s: a helper that thinks long first mustn't hold up the answer.
                                 Tools.chatOnce(c, helper, DEPTH_SYSTEM, question.take(2000), 5, timeoutSec = 10).uppercase().let { a ->
                                     when {
@@ -1784,7 +1791,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 null
                             } else null
                             (asked ?: autoDepth(question)).also {
-                                ApiLog.add("Thinking on Auto: ${DEPTH_LABELS[it]} for this question" + if (asked != null) " (the helper's choice)" else "", "Chat")
+                                ApiLog.add("Thinking on Auto: ${DEPTH_LABELS[it]} for this question" + when {
+                                    decided != null -> " (${decider!!.name}'s choice)"
+                                    asked != null -> " (the helper's choice)"
+                                    else -> ""
+                                }, "Chat")
                             }
                         }
                         depth == "off" && mode == "always" -> "low"

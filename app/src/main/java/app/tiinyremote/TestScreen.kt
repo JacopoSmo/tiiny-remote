@@ -217,7 +217,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             Column(Modifier.weight(1f)) {
                 Text("Auto thinking asks the helper", style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "With Thinking on Auto, the helper picks Low, Medium or High per question: smarter, but answers start about 2 s later. Off: the app decides from the question's length and words.",
+                    "With Thinking on Auto, the helper picks Low, Medium or High per question. Off: the app decides from the question's length and words. A d3 decision model, when loaded (Settings → Always ready → Decision model), decides instead: in the decision test it was right more often and faster.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.4.0"
+VERSION = "2.4.1"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1332,7 +1332,11 @@ def run_quality(j, say):
             log(f"Quality test: grading {t['title']} failed ({e})")
             verdicts[t["id"]] = ""
     raw = {"judge": judge["name"], "answers": answers, "order": s["order"], "verdicts": verdicts, "set": s.get("set", "reference")}
-    return {"raw": raw}, f"{len(models)} models answered {len(tasks)} tasks, graded by {judge['name']}"
+    graded = [t for t in tasks if not t.get("check")]
+    by = f"graded by {judge['name']}" if graded else "checked by the app"
+    if graded and len(graded) < len(tasks):
+        by += f" ({len(tasks) - len(graded)} checked by the app)"
+    return {"raw": raw}, f"{len(models)} models answered {len(tasks)} tasks, {by}"
 
 
 def grade_prompt(g, task, answers):

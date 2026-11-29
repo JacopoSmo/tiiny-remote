@@ -87,6 +87,8 @@ data class ModelInfo(
     val is3d get() = type == "Image-to-3D"
     val isEmbedding get() = type == "Text Embedding"
     val isReranker get() = type == "Text Reranking"
+    /** A d3 decision model (vllm-sr): picks one of given options, through /v1/systemone; Auto thinking uses it. */
+    val isDecider get() = id.startsWith("vllm-sr/d3")
     val isClassifier get() = type == "Text Classification"
     val running get() = status == "running"
 }

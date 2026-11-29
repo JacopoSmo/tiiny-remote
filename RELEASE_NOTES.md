@@ -1,5 +1,12 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.2.4 (NAS agent 2.4.1)
+- **A decision model for Thinking on Auto:** in the decision test, d3-lite picked the right depth for 12 of 12
+  questions in 0.1 s; the helper (Qwen3-4B) 4 of 12, 3 without an answer. So when a d3 model is loaded, it decides how
+  deeply the chat thinks; else the helper (if asked), else the app's own rule. Keep it loaded with Settings → Always
+  ready → 🤔 Decision model (d3-lite, 7% of the NPU). The log says who decided.
+- The quick check on the NAS says "checked by the app" instead of naming a grader that wasn't asked.
+
 ## What's new in 5.2.3
 - **The NAS agent's log comes once:** its lines showed up two or three times in the app's log ("The NAS agent's log
   (3 lines)" again and again). The app kept the time of the last line it had in a form exact only to about two
