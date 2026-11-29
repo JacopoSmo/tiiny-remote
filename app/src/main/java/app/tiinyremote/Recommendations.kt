@@ -181,14 +181,14 @@ object Recs {
         // phone's Wi-Fi), it's asked once more.
         var thought = 0
         var lastShown = 0L
-        fun ask(): DeviceClient.Completion = c.streamChat(body, { content, reasoning ->
+        fun ask(): DeviceClient.Completion = Work.labelled("Reviewing the recommended models") { c.streamChat(body, { content, reasoning ->
             thought += content.length + reasoning.length
             val now = System.currentTimeMillis()
             if (now - lastShown > 1500) {
                 lastShown = now
                 p.update("${model.name} is thinking it over (${thought / 1000}k characters)", null)
             }
-        }, { p.cancelled() })
+        }, { p.cancelled() }) }
         val t0 = System.nanoTime()
         val done = try {
             ask().also { if (!it.ended) throw java.io.IOException("the answer stopped before its end") }

@@ -271,7 +271,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             "always" -> body.put("reasoning_effort", if (think) "medium" else "low")
                         }
                         if (round < rounds) body.put("tools", tools)
-                        val done = c.streamChat(body, { content, _ -> if (content.isNotEmpty()) show(content) }, { halt.get() })
+                        val done = Work.labelled("Code: working on a project") { c.streamChat(body, { content, _ -> if (content.isNotEmpty()) show(content) }, { halt.get() }) }
                         if (halt.get() || done.calls.isEmpty()) break
                         val calls = JSONArray()
                         done.calls.forEachIndexed { i, call ->

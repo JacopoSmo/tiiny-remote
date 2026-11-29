@@ -109,7 +109,8 @@ class DeviceClient(url: String, private val key: String) {
     fun request(method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 60, log: Boolean = true): Reply =
         // A POST to /v1/… has a model at work: loads wait for it (NpuGate).
         if (method == "POST" && path.startsWith("/v1/")) NpuGate.work {
-            retryBusy(path, { send(method, path, body, timeoutSec, log) }) { it.code to it.bytes }
+            if (path.startsWith("/v1/chat/completions")) Work.name(body)
+            Work.track(path, body) { retryBusy(path, { send(method, path, body, timeoutSec, log) }) { it.code to it.bytes } }
         }
         else send(method, path, body, timeoutSec, log)
 
@@ -137,7 +138,10 @@ class DeviceClient(url: String, private val key: String) {
     class Part(val field: String, val filename: String, val mime: String, val data: ByteArray)
 
     fun multipart(path: String, fields: List<Pair<String, String>>, files: List<Part>, timeoutSec: Int): Reply =
-        NpuGate.work { retryBusy(path, { sendParts(path, fields, files, timeoutSec) }) { it.code to it.bytes } }
+        NpuGate.work {
+            val model = fields.firstOrNull { it.first == "model" }?.second.orEmpty()
+            Work.track(path, JSONObject().put("model", model)) { retryBusy(path, { sendParts(path, fields, files, timeoutSec) }) { it.code to it.bytes } }
+        }
 
     private fun sendParts(path: String, fields: List<Pair<String, String>>, files: List<Part>, timeoutSec: Int): Reply {
         val boundary = UUID.randomUUID().toString().replace("-", "")
@@ -198,13 +202,13 @@ class DeviceClient(url: String, private val key: String) {
      * tool calls are collected and returned at the end. `stop()` returning true ends it early.
      */
     fun streamChat(body: JSONObject, onDelta: (String, String) -> Unit, stop: () -> Boolean): Completion =
-        NpuGate.work {
+        NpuGate.work { Work.name(body); Work.track("/v1/chat/completions", body) {
             // A "busy" answer comes before any text, so trying again can't repeat what was shown.
             var wait = 5_000L
             var tries = 0
             while (true) {
                 try {
-                    return@work stream(body, onDelta, stop)
+                    return@track stream(body, onDelta, stop)
                 } catch (e: Busy) {
                     if (++tries > 3 || stop()) throw MediaException(e.message ?: "The Tiiny is busy.")
                     ApiLog.add("/v1/chat/completions: the Tiiny is busy; trying again in ${wait / 1000} s")
@@ -213,7 +217,7 @@ class DeviceClient(url: String, private val key: String) {
                 }
             }
             throw IllegalStateException()
-        }
+        } }
 
     private class Busy(msg: String) : Exception(msg)
 

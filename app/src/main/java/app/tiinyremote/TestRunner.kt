@@ -647,14 +647,14 @@ class Tests(
                     else body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
                     var written = 0
                     var shown = 0L
-                    val done = c.streamChat(body, { content, reasoning ->
+                    val done = Work.labelled("Writing a fresh set of quality tasks") { c.streamChat(body, { content, reasoning ->
                         written += content.length + reasoning.length
                         val now = System.currentTimeMillis()
                         if (now - shown > 1500) {
                             shown = now
                             _fresh.value = "Writing: ${judge.name} is writing the tasks (${written / 1000}k characters)…"
                         }
-                    }, { false })
+                    }, { false }) }
                     if (!done.ended) throw MediaException("the answer stopped before its end; try again")
                     done.content
                     } finally {
@@ -754,7 +754,7 @@ class Tests(
                 .put(JSONObject().put("role", "system").put("content", QualityMath.ANSWER_SYSTEM))
                 .put(JSONObject().put("role", "user").put("content", task.prompt)))
         val t0 = System.nanoTime()
-        val done = c.streamChat(body, { _, _ -> }, { qualityStop })
+        val done = Work.labelled("Quality test: answering ${task.title}") { c.streamChat(body, { _, _ -> }, { qualityStop }) }
         val secs = (System.nanoTime() - t0) / 1e9
         val text = done.content.replace(Regex("(?s)<think>.*?</think>"), "").trim()
         if (text.isBlank()) throw MediaException("an empty answer (its thinking may have used up all its room)")
@@ -770,7 +770,7 @@ class Tests(
         val body = JSONObject().put("model", judge).put("stream", true).put("temperature", 0.0).put("max_tokens", room)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
         val t0 = System.nanoTime()
-        val done = c.streamChat(body, { _, _ -> }, { qualityStop })
+        val done = Work.labelled("Quality test: grading $title") { c.streamChat(body, { _, _ -> }, { qualityStop }) }
         val first = done.content
         // Measured, to set GRADE_ROOM from what grading really takes: time, thinking, and whether it hit the cap.
         val secs = ((System.nanoTime() - t0) / 1e9).toLong()
@@ -785,7 +785,7 @@ class Tests(
         ApiLog.add("Quality test: the grader wrote nothing; grading again without thinking", "Chat")
         if (Tools.thinkingMode(c, judge) == "always") body.put("reasoning_effort", "low")
         else body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
-        return c.streamChat(body, { _, _ -> }, { qualityStop }).content
+        return Work.labelled("Quality test: grading $title (no thinking)") { c.streamChat(body, { _, _ -> }, { qualityStop }) }.content
     }
 
     /**

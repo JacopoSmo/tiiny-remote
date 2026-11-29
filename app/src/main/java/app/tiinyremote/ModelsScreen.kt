@@ -150,6 +150,8 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     var favs by remember { mutableStateOf(prefs.getStringSet("favs", emptySet())!!.toSet()) }
     var loadedFirst by remember { mutableStateOf(prefs.getBoolean("loaded_first", false)) }
     var info by remember { mutableStateOf<ModelInfo?>(null) }
+    var workOf by remember { mutableStateOf<ModelInfo?>(null) }
+    workOf?.let { m -> WorkDialog(m, s.settings, onInterrupt = { vm.interruptAll() }) { workOf = null } }
     var renameM by remember { mutableStateOf<ModelInfo?>(null) }
     var deleteM by remember { mutableStateOf<ModelInfo?>(null) }
     var storeView by remember { mutableStateOf(false) }
@@ -358,6 +360,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                     onDelete = { deleteM = m },
                     onLoad = { vm.load(m) },
                     onRetry = { vm.retry(m) },
+                    onWork = { workOf = m },
                     onUnload = { vm.unload(m) },
                 )
             }
@@ -492,6 +495,8 @@ internal fun ModelCard(
     onLoad: () -> Unit,
     onRetry: () -> Unit,
     onUnload: () -> Unit,
+    /** ⏳ "Loaded · working" tapped: what it's doing (WorkDialog). */
+    onWork: () -> Unit = {},
 ) {
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.height(IntrinsicSize.Min).padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 12.dp)) {
@@ -551,13 +556,14 @@ internal fun ModelCard(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     when {
-                        m.status == "running" -> if (m.busy) "Loaded · working" else "Loaded"
+                        m.status == "running" -> if (m.busy) "Loaded · ${tag("working")} ›" else "Loaded"
                         m.status == "loading" -> "Loading…"
                         unavailable -> "Not available on the Tiiny"
                         else -> "Not loaded"
                     },
                     style = MaterialTheme.typography.labelLarge,
                     color = if (m.status == "running") Color(0xFFE65100) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = if (m.busy && m.status == "running") Modifier.clickable { onWork() } else Modifier,
                 )
             }
             // The same fixed-width column on every card: the star always sits centred above the button.

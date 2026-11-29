@@ -26,6 +26,7 @@ class FakeTiiny(BaseHTTPRequestHandler):
               {"id": "openai/gpt-oss-20b", "thinking": {"supported": True, "toggleable": False}},
               {"id": "Q/Judge", "thinking": {"supported": True, "toggleable": True}}]
     chat_bodies = []
+    interrupts = 0      # how often interrupt_all was called
     crowded = False     # unload_candidate says Q/Small must go
     stall = 0           # this many streamed answers stop sending after a word
     fail_next = 0       # how many chat requests answer 500
@@ -66,6 +67,9 @@ class FakeTiiny(BaseHTTPRequestHandler):
         if p.endswith("/stop"):
             FakeTiiny.running.discard(urllib.request.unquote(p.split("/")[-2]))
             return self.send(200, {"message": "stopped"})
+        if p == "/api/v1/models/interrupt_all":
+            FakeTiiny.interrupts += 1
+            return self.send(200, {"message": "interrupted"})
         if p == "/v1/images/generations":
             return self.send(200, {"data": [{"b64_json": PNG}]})
         if p == "/v1/chat/completions":
@@ -252,8 +256,17 @@ class Again(unittest.TestCase):
             body = {"model": "Q/Big", "messages": [{"role": "user", "content": "hi"}], "max_tokens": 10}
             FakeTiiny.running = {"Q/Big"}
             FakeTiiny.stall = 1
+            FakeTiiny.interrupts = 0
+            FakeTiiny.chat_bodies = []
             text, _ = agent.chat_streamed_retry("j", "Q/Big", body, lambda m: None)
             self.assertTrue(text.startswith("word"))               # stuck once: asked again, answered
+            self.assertEqual(FakeTiiny.interrupts, 1)              # the stuck task was interrupted first
+            self.assertEqual(FakeTiiny.chat_bodies[-1]["app_id"], "Tiiny Remote NAS")  # named on the Tiiny
+            agent.HOLD["until"] = time.time() + 60                 # the phone at work: no interrupting
+            FakeTiiny.stall = 1
+            agent.chat_streamed_retry("j", "Q/Big", body, lambda m: None)
+            self.assertEqual(FakeTiiny.interrupts, 1)
+            agent.HOLD["until"] = 0
             FakeTiiny.stall = 2
             with self.assertRaises(agent.Lost) as e:
                 agent.chat_streamed_retry("j", "Q/Big", body, lambda m: None)

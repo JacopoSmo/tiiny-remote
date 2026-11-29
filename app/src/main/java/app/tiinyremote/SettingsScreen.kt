@@ -212,7 +212,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
                     "MoE" to "Mixture of experts: writes much faster than its size suggests",
                     "Main chat model" to "The chat's main model (when a helper is loaded)",
                     "Helper" to "The fast helper model",
-                    "working" to "Working on something right now",
+                    "working" to "Working on something right now (tap: what, for whom, how long)",
                     "Web search" to "Web search: in the chat (on), and for agents",
                     "Suggestions" to "Chat: follow-up suggestions on",
                     "Socratic" to "Chat: Socratic mode (guides with questions)",
