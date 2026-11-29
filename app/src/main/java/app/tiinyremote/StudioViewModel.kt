@@ -1525,6 +1525,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        tests.regradeOnce()
+    }
+
+    init {
         // While the phone uses the Tiiny (a chat answer, something in Create, a test on the phone), the NAS agent is
         // told every 15 s to hold its jobs (for 90 s, so a closed app frees it soon); when it's done, at once.
         // Not for a test running on the NAS itself: that would hold its own job.

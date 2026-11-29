@@ -156,7 +156,8 @@ object QualityMath {
     const val GRADE_INTRO = "You are grading answers to the same task, without knowing who wrote them. Be strict and fair; judge only " +
         "what is written. Score each answer from 1 (useless or wrong) to 10 (excellent, fully correct).\n\n"
     const val GRADE_OUTRO = "Reply with JSON only, one entry per answer, like " +
-        "{\"A\": {\"score\": 7, \"why\": \"one short reason\"}, \"B\": {\"score\": 3, \"why\": \"...\"}}"
+        "{\"A\": {\"score\": 7, \"why\": \"one short reason\"}, \"B\": {\"score\": 3, \"why\": \"...\"}}. " +
+        "In the reasons, quote with single quotes ('like this'), never double quotes."
 
     /**
      * The grader's prompt for one task: the rubric, then each answer under its label. The NAS agent builds the same
@@ -194,6 +195,15 @@ object QualityMath {
                 if (score != null && !score.isNaN()) out[l] = score.coerceIn(1.0, 10.0) to why
             }
         } catch (_: Exception) {
+        }
+        // JSON that doesn't parse: most often a reason quoting the answer with unescaped quotes ("why": "nutzt "Sie"
+        // korrekt"), as in every grade of the German letter. Each label's score is still plain to read.
+        if (out.isEmpty()) for (l in labels) {
+            Regex(""""$l"\s*:\s*(?:\{[^{}]*?"score"\s*:\s*)?"?(\d{1,2}(?:\.\d+)?)""").find(text)?.let { m ->
+                val why = Regex(""""why"\s*:\s*"(.*?)"\s*[,}]""", RegexOption.DOT_MATCHES_ALL)
+                    .find(text, m.range.last)?.groupValues?.get(1).orEmpty().take(300)
+                out[l] = m.groupValues[1].toDouble().coerceIn(1.0, 10.0) to why
+            }
         }
         if (out.isEmpty()) for (l in labels) {
             Regex("""(?m)^\W*(?:answer\s+)?$l\W{0,3}[:=\-–]\s*(\d{1,2}(?:\.\d)?)""", RegexOption.IGNORE_CASE).find(text)?.let {
