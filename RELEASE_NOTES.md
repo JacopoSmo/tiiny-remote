@@ -1,5 +1,10 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.2.3
+- **The NAS agent's log comes once:** its lines showed up two or three times in the app's log ("The NAS agent's log
+  (3 lines)" again and again). The app kept the time of the last line it had in a form exact only to about two
+  minutes; now to the millisecond.
+
 ## What's new in 5.2.2 (NAS agent 2.4.0)
 - **Checked by the app:** the three reference tasks with one right answer (Arithmetic: 153 minutes; Data extraction:
   the booking as JSON; Following instructions: three short bullet points) are now checked by the app's code, not by
