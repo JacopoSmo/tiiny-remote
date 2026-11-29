@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.2.7"
+VERSION = "2.2.8"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1219,6 +1219,10 @@ def run_speed(j, say):
 
 # --- the quality test, asked as the app asks it (TestRunner.kt) ---
 
+# Room for the grader per task (nine answers side by side). 16,000 let Qwen3.8 think 14 minutes over the German
+# letter (and write nothing); 9,000 trims only the extremes, and the log measures each task to set it from data.
+GRADE_ROOM = 9000
+
 # Room for a thinking model to think before it answers a task. 8,192 wasn't enough for the fresh, harder tasks
 # (reasoning and code came back empty from Arete, Huihui, gpt-oss and Qwen3.8); more costs time only when used.
 THINK_ROOM = 16384
@@ -1285,10 +1289,17 @@ def run_quality(j, say):
                                              for n, name in enumerate(shown)])
         # Room to think over nine long answers, and streamed (the Tiiny cuts a silent request after 10 minutes):
         # with less, long tasks (summary, code, the letter) came back without a grade.
-        body = {"model": judge["id"], "temperature": 0.0, "max_tokens": 16000,
+        body = {"model": judge["id"], "temperature": 0.0, "max_tokens": GRADE_ROOM,
                 "messages": [{"role": "user", "content": prompt}]}
         try:
-            verdicts[t["id"]], _ = chat_streamed_retry(jid, judge["id"], body, lambda _m: None)
+            info = {}
+            verdicts[t["id"]], secs = chat_streamed_retry(jid, judge["id"], body, lambda _m: None, info=info)
+            # Measured, to set GRADE_ROOM from what grading really takes: time, thinking, and whether it hit the cap.
+            log(f"Quality test: grading {t['title']}: {int(secs) // 60} min {int(secs) % 60} s, "
+                f"{info.get('thought', 0) // 1000}k characters"
+                + (f", {info['tokens']} tokens" if info.get("tokens") else "")
+                + (f", stopped at the cap ({GRADE_ROOM} tokens)" if info.get("finish") == "length" else "")
+                + ("" if verdicts[t["id"]] else ", nothing written"))
             if not verdicts[t["id"]]:
                 # Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): graded again
                 # without thinking, which writes the grades straight away.
@@ -1481,9 +1492,11 @@ def run_music(j, say):
 STREAM_IDLE_S = 240
 
 
-def chat_streamed(jid, model, body, say, timeout=1800):
+def chat_streamed(jid, model, body, say, timeout=1800, info=None):
     """A long answer, streamed: the Tiiny's gateway cuts a request that sends nothing for about 10 minutes (a long
-    think, a long text), so the pieces keep the line busy. Returns (the answer without its thinking, seconds)."""
+    think, a long text), so the pieces keep the line busy. Returns (the answer without its thinking, seconds).
+    [info], if given, gets "thought" (characters of thinking and answer), "finish" (why it ended: "length" = at
+    max_tokens) and "tokens" (as the Tiiny counted them, when it says)."""
     body = dict(body, stream=True)
     t0 = time.monotonic()
     # The socket waits at most STREAM_IDLE_S for each piece: a model that thinks keeps sending; silence that long means
@@ -1502,12 +1515,21 @@ def chat_streamed(jid, model, body, say, timeout=1800):
             if data == "[DONE]":
                 break
             try:
-                d = ((json.loads(data).get("choices") or [{}])[0]).get("delta") or {}
-            except ValueError:
+                o = json.loads(data)
+                ch = (o.get("choices") or [{}])[0]
+                d = ch.get("delta") or {}
+            except (ValueError, AttributeError, IndexError):
                 continue
+            if info is not None:
+                if ch.get("finish_reason"):
+                    info["finish"] = ch["finish_reason"]
+                if isinstance(o.get("usage"), dict) and o["usage"].get("completion_tokens"):
+                    info["tokens"] = o["usage"]["completion_tokens"]
             if d.get("content"):
                 text.append(d["content"])
             thought += len(d.get("reasoning_content") or d.get("reasoning") or "") + len(d.get("content") or "")
+            if info is not None:
+                info["thought"] = thought
             if time.monotonic() - last > 5:
                 last = time.monotonic()
                 say(f"writing ({thought // 1000}k characters)")
@@ -1523,11 +1545,11 @@ def chat_streamed(jid, model, body, say, timeout=1800):
     return clean("".join(text)), time.monotonic() - t0
 
 
-def chat_streamed_retry(jid, model, body, say, timeout=1800):
+def chat_streamed_retry(jid, model, body, say, timeout=1800, info=None):
     """chat_streamed with two tries more on a 5xx (a just-loaded model, the Tiiny busy for a moment)."""
     for retry in range(3):
         try:
-            return chat_streamed(jid, model, body, say, timeout)
+            return chat_streamed(jid, model, body, say, timeout, info)
         except Lost as e:
             # Stuck once: asked again (the model reloaded if it's gone); stuck twice: given up, the test goes on.
             if "seems stuck" not in str(e) or retry >= 1:
