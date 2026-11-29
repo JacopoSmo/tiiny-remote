@@ -83,8 +83,6 @@ object Stats {
     private var dashboardMissingAt = 0L
     /** When /api/v1/sys/status last answered 404 (gone in TiinyOS 1.1.0): asked again only after an hour. */
     private var sysMissingAt = 0L
-    private var probed = false
-    private var storageLogged = false
 
     /** The dashboard answered at least once: then it's asked every time, and a busy moment doesn't hide it for a minute. */
     @Volatile
@@ -113,30 +111,6 @@ object Stats {
      */
     private const val RAM_GB = 33.0
 
-    /**
-     * /api/v1/sys/status is gone since TiinyOS 1.1.0 (404): once per app start, asks where its numbers may have moved
-     * and logs only the answer codes and the JSON's top-level keys (no values), so the app can follow.
-     */
-    private fun probe(c: DeviceClient) {
-        val paths = listOf(
-            "/api/v1/sys/device_info", "/api/v1/sys/performance?limit=1", "/api/v1/sys/info", "/api/v1/sys/stats",
-            "/api/v1/sys/storage", "/api/v1/sys/disk", "/api/v1/sys/memory", "/api/v1/system/status", "/api/v1/system/info",
-            "/api/v1/device/status", "/api/v1/device/info", "/api/v1/status", "/api/v1/storage", "/api/v2/sys/status",
-            "/api/v1/sys/performance", "/api/v1/performance", "/api/v1/sys/metrics", "/api/v1/metrics", "/api/v1/sys/requests",
-            "/api/v1/stats",
-        )
-        val lines = paths.map { path ->
-            try {
-                val r = c.request("GET", path, null, 5, log = false)
-                val keys = if (r.ok) runCatching { r.json().keys().asSequence().toList().joinToString(", ") }.getOrNull() else null
-                "$path -> ${r.code}" + (keys?.let { " · keys: ${it.take(200)}" } ?: "")
-            } catch (e: Exception) {
-                "$path -> ${e.javaClass.simpleName}"
-            }
-        }
-        ApiLog.add("The Tiiny no longer has /api/v1/sys/status (free storage, RAM size). Where its numbers may be now:\n" + lines.joinToString("\n"), "Device")
-    }
-
     fun read(settings: AppSettings): DeviceStats {
         var s = DeviceStats()
         val c = DeviceClient(settings.tiinyUrl, settings.apiKey)
@@ -157,10 +131,7 @@ object Stats {
                 if (System.currentTimeMillis() - sysMissingAt < 3_600_000L) return null
                 sys = try {
                     val r = c.request("GET", "/api/v1/sys/status", null, 5, log = false)
-                    if (r.code == 404) {
-                        sysMissingAt = System.currentTimeMillis()
-                        if (!probed) { probed = true; probe(c) }
-                    }
+                    if (r.code == 404) sysMissingAt = System.currentTimeMillis()
                     r.takeIf { it.ok }?.json()
                 } catch (e: Exception) {
                     null
@@ -246,13 +217,7 @@ object Stats {
             val v = if (dTotal != null && dUsed != null && dTotal > 0) (dTotal - dUsed).coerceAtLeast(0.0) / 1e9 to dTotal / 1e9
             else if (s.gateway) try {
                 val r = c.request("GET", "/api/v1/sys/storage", null, 5, log = false)
-                if (r.ok) r.json().let { o ->
-                    if (!storageLogged) {
-                        storageLogged = true
-                        ApiLog.add("sys/storage (the shape; texts left out): ${StorageMath.shape(o).take(600)}", "Device")
-                    }
-                    StorageMath.freeAndTotalGb(o)
-                } else null
+                if (r.ok) StorageMath.freeAndTotalGb(r.json()) else null
             } catch (e: Exception) {
                 null
             } else null

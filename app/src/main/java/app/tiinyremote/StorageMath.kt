@@ -5,7 +5,8 @@ import org.json.JSONObject
 
 /**
  * Free and total storage from the Tiiny's /api/v1/sys/storage (TiinyOS 1.1.0; it replaced sys/status). Its exact form
- * isn't documented, so this looks for the place that has a total and a used or free figure (the biggest, if there are
+ * isn't documented (TiinyOS 1.1.0 sends data.total_bytes, used_bytes and remaining_bytes; remaining is less than total
+ * minus used, as some space is kept back), so this looks for the place that has a total and a used or free figure (the biggest, if there are
  * several disks), and reads the unit from the name (_bytes, _kb, _mb, _gb) or, without one, from the size.
  */
 object StorageMath {
@@ -26,7 +27,7 @@ object StorageMath {
             ?.let { k -> gb(k, o.optDouble(k)) }
         val total = find("total", "size", "capacity") ?: return null
         if (total <= 0) return null
-        val free = find("free", "available", "avail") ?: find("used")?.let { (total - it).coerceAtLeast(0.0) } ?: return null
+        val free = find("remaining", "free", "available", "avail") ?: find("used")?.let { (total - it).coerceAtLeast(0.0) } ?: return null
         return free to total
     }
 

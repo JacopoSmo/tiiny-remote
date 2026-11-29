@@ -1,5 +1,11 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.1.15
+- **Free storage as TiinyOS counts it:** the Tiiny's own "remaining" figure (261 GB on yours), not total minus used
+  (308 GB): it keeps some space back.
+- The check that looked for the moved figures has done its job and is gone: no more rows of "404" at each start. The
+  Tiiny's request statistics (Activity) aren't offered by TiinyOS 1.1.0 anywhere the check looked.
+
 ## What's new in 5.1.14
 - **Free storage is back in the status bar:** TiinyOS 1.1.0 moved it to /api/v1/sys/storage (found by 5.1.13's check).
   The first time, the log notes the form of that answer (figures only, no names or paths).
