@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.2.6"
+VERSION = "2.2.7"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1290,7 +1290,13 @@ def run_quality(j, say):
         try:
             verdicts[t["id"]], _ = chat_streamed_retry(jid, judge["id"], body, lambda _m: None)
             if not verdicts[t["id"]]:
-                log(f"Quality test: grading {t['title']}: an empty answer")
+                # Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): graded again
+                # without thinking, which writes the grades straight away.
+                log(f"Quality test: grading {t['title']}: an empty answer; grading again without thinking")
+                thinking_off(body, judge["id"])
+                verdicts[t["id"]], _ = chat_streamed_retry(jid, judge["id"], body, lambda _m: None)
+                if not verdicts[t["id"]]:
+                    log(f"Quality test: grading {t['title']}: empty again")
         except Stopped:
             raise
         except Exception as e:

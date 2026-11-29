@@ -760,6 +760,12 @@ class Tests(
     private fun grade(c: DeviceClient, judge: String, prompt: String): String {
         val body = JSONObject().put("model", judge).put("stream", true).put("temperature", 0.0).put("max_tokens", 16000)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+        val first = c.streamChat(body, { _, _ -> }, { qualityStop }).content
+        if (first.replace(Regex("(?s)<think>.*?</think>"), "").isNotBlank() || qualityStop) return first
+        // Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): again without thinking.
+        ApiLog.add("Quality test: the grader wrote nothing; grading again without thinking", "Chat")
+        if (Tools.thinkingMode(c, judge) == "always") body.put("reasoning_effort", "low")
+        else body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
         return c.streamChat(body, { _, _ -> }, { qualityStop }).content
     }
 

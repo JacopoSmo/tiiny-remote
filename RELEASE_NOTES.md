@@ -1,5 +1,10 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.1.10 (NAS agent 2.2.7)
+- **The German letter, take two:** the NAS's log showed the real cause: the grader (Qwen3.8) thought it over for about
+  14 minutes and then wrote nothing at all. A grade that comes back empty is now asked again without thinking, which
+  writes the grades straight away. On the NAS and on the phone; update the NAS agent.
+
 ## What's new in 5.1.9
 - **The German letter gets its grades:** the grader quoted the letters in its reasons with plain double quotes, which
   broke the reply's format, so that task always showed "—". The app now reads the scores anyway (and asks the grader
