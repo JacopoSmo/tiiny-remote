@@ -156,81 +156,56 @@ object Recs {
      * Returns a short summary of what changed.
      */
     /** The review's question: the tasks, the current picks, the Store and what was measured here. */
-    fun userPrompt(store: String, measured: String): String {
-        val tasks = TASKS.joinToString("\n") { "${it.key}: ${it.label} (${it.what})" }
-        val current = _set.value.recs.joinToString("\n") { "${it.task}: ${it.id} (${it.why})" }
+    fun userPrompt(store: String, measured: String, of: List<RecTask> = TASKS): String {
+        val keys = of.map { it.key }.toSet()
+        val tasks = of.joinToString("\n") { "${it.key}: ${it.label} (${it.what})" }
+        val current = _set.value.recs.filter { it.task in keys }.joinToString("\n") { "${it.task}: ${it.id} (${it.why})" }
         return "Tasks:\n$tasks\n\nCurrent recommendations (keep a pick if nothing in the store is clearly better):\n$current\n\n" +
             store + (if (measured.isNotBlank()) "\n\n$measured" else "")
     }
 
+    /**
+     * The review in four rounds, each with only its tasks and the Store models of the kinds they need: in one go (105
+     * models, 22 tasks) Qwen3.8 thought for over 20 minutes and the connection timed out before any list came.
+     */
+    internal val ROUNDS: List<Pair<List<String>, (StoreModel) -> Boolean>> = listOf(
+        listOf("chat", "chatfast", "helper", "pe_t2i", "pe_i2i") to { m -> m.type in setOf("Text Generation", "Image-Text-to-Text") },
+        listOf("image", "edit", "q_extend", "q_remove", "q_background", "q_zoom") to { m -> m.type == "Text-to-Image" },
+        listOf("ocr", "transcribe", "meetings", "speech", "speechfast") to { m -> m.type in setOf("Image-to-Text", "ASR", "Text-to-Speech") },
+        listOf("song", "loop", "mesh", "video", "embed", "rerank") to { m ->
+            m.type in setOf("Music Generation", "Image-to-3D", "Text-to-Video", "Text Embedding", "Text Reranking")
+        },
+    )
+
     fun update(ctx: Context, c: DeviceClient, model: ModelInfo, store: List<StoreModel>, p: Progress, measured: String = ""): String {
-        val user = userPrompt("Store (${store.size} models):\n${storeLines(store)}", measured)
-        p.update("${model.name} is reviewing ${store.size} models", null)
-        ApiLog.add("Recommendation review started: ${model.name} reviews ${store.size} Store models for ${TASKS.size} tasks", "Models")
+        ApiLog.add("Recommendation review started: ${model.name} reviews ${store.size} Store models for ${TASKS.size} tasks, in ${ROUNDS.size} rounds", "Models")
         val mode = Tools.thinkingMode(c, model.id)
-        val body = JSONObject().put("model", model.id).put("max_tokens", 12000).put("stream", true)
-            .put("messages", JSONArray()
-                .put(JSONObject().put("role", "system").put("content", SYSTEM))
-                .put(JSONObject().put("role", "user").put("content", user)))
-        when (mode) {
-            "always" -> body.put("reasoning_effort", "high")
-            "switch" -> body.put("chat_template_kwargs", JSONObject().put("enable_thinking", true))
-        }
-        // Streamed: the thinking takes minutes, and a connection silent that long was cut (tested: "connection
-        // abort" after 8 minutes). Text keeps coming this way, and the progress shows how far it is. Cut anyway (the
-        // phone's Wi-Fi), it's asked once more.
-        var thought = 0
-        var lastShown = 0L
-        fun ask(): DeviceClient.Completion = Work.labelled("Reviewing the recommended models") { c.streamChat(body, { content, reasoning ->
-            thought += content.length + reasoning.length
-            val now = System.currentTimeMillis()
-            if (now - lastShown > 1500) {
-                lastShown = now
-                p.update("${model.name} is thinking it over (${thought / 1000}k characters)", null)
-            }
-        }, { p.cancelled() }) }
-        val t0 = System.nanoTime()
-        val done = try {
-            ask().also { if (!it.ended) throw java.io.IOException("the answer stopped before its end") }
-        } catch (e: java.io.IOException) {
-            ApiLog.add("Recommendation review: the connection dropped (${e.message}); asking once more", "Models")
-            thought = 0
-            ask()
+        val ids = store.map { it.id }.toSet()
+        val got = LinkedHashMap<String, List<Rec>>()
+        for ((n, round) in ROUNDS.withIndex()) {
+            if (p.cancelled()) throw MediaException("Stopped")
+            val (keys, fits) = round
+            val tasks = TASKS.filter { it.key in keys }
+            val part = store.filter(fits)
+            if (part.isEmpty()) continue
+            val label = tasks.joinToString(", ") { it.label }
+            // What was measured here (speed, quality) is about chat models: only in the first round.
+            val user = userPrompt("Store (${part.size} models of these kinds):\n${storeLines(part)}", if (n == 0) measured else "", tasks)
+            val arr = try {
+                Work.labelled("Reviewing the recommended models (${n + 1} of ${ROUNDS.size}: $label)") {
+                    round(c, model, mode, user, "${n + 1} of ${ROUNDS.size}", p)
+                }
+            } catch (e: MediaException) {
+                if (p.cancelled()) throw e
+                ApiLog.add("Recommendation review, round ${n + 1} ($label): ${e.message}; those picks stay", "Models", isProblem = true)
+                null
+            } ?: continue
+            (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+                .map { Rec(it.optString("task"), it.optString("id"), it.optString("why").take(60)) }
+                .filter { it.task in keys && it.id in ids }
+                .groupBy { it.task }.forEach { (t, l) -> got[t] = l.distinctBy { it.id }.take(2) }
         }
         if (p.cancelled()) throw MediaException("Stopped")
-        fun recsOf(raw: String): JSONArray? {
-            val text = raw.replace(Regex("(?s)<think>.*?</think>"), "")
-            val start = text.indexOf('{')
-            val end = text.lastIndexOf('}')
-            return if (start in 0 until end) runCatching { JSONObject(text.substring(start, end + 1)).getJSONArray("recs") }.getOrNull() else null
-        }
-        val secs = (System.nanoTime() - t0) / 1_000_000_000L
-        ApiLog.add(
-            "Recommendation review: ${model.name} thought ${(done.reasoning.length + done.content.length) / 1000}k characters" +
-                (if (done.tokens > 0) ", ${done.tokens} tokens" else "") + " in ${secs / 60} min ${secs % 60} s" +
-                (if (done.finish == "length") ", stopped at the cap (12000 tokens)" else ""),
-            "Models",
-        )
-        // Thought it over until the cap and wrote no list (29 Nov, Qwen3.8 on 105 models): asked once more without
-        // thinking; the list itself is short.
-        val arr = recsOf(done.content) ?: run {
-            ApiLog.add("Recommendation review: no list came; asking again without thinking", "Models")
-            p.update("${model.name} writes the list without thinking", null)
-            when (mode) {
-                "always" -> body.put("reasoning_effort", "low")
-                "switch" -> body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
-            }
-            thought = 0
-            val again = ask()
-            if (p.cancelled()) throw MediaException("Stopped")
-            recsOf(again.content)
-        } ?: throw MediaException("${model.name} didn't answer in the expected form. Try again, or with another model.")
-        val ids = store.map { it.id }.toSet()
-        val keys = TASKS.map { it.key }.toSet()
-        val got = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
-            .map { Rec(it.optString("task"), it.optString("id"), it.optString("why").take(60)) }
-            .filter { it.task in keys && it.id in ids }
-            .groupBy { it.task }.mapValues { (_, l) -> l.distinctBy { it.id }.take(2) }
         if (got.isEmpty()) throw MediaException("${model.name} named no model from the Store. Try again, or with another model.")
         val old = _set.value.recs.groupBy { it.task }
         val merged = TASKS.flatMap { t -> got[t.key] ?: old[t.key].orEmpty() }
@@ -240,8 +215,62 @@ object Recs {
         val summary = if (changed.isEmpty()) "No changes: the picks still stand." else "Changed: " + changed.joinToString("; ") { t ->
             t.label + " → " + got[t.key]!!.joinToString(", ") { it.id.substringAfterLast('/') }
         }
-        ApiLog.add("Recommendations reviewed by ${model.name} (${got.size} tasks answered). $summary", "Models")
+        ApiLog.add("Recommendations reviewed by ${model.name} (${got.size} of ${TASKS.size} tasks answered). $summary", "Models")
         return summary
+    }
+
+    /**
+     * One round: thinks first (high effort); streamed, so a long think keeps the line busy. No list (it thought until
+     * its cap), or the line lost (a long silence): asked once more without thinking, which writes the list at once.
+     */
+    private fun round(c: DeviceClient, model: ModelInfo, mode: String, user: String, which: String, p: Progress): JSONArray {
+        fun body(think: Boolean) = JSONObject().put("model", model.id).put("max_tokens", 8000).put("stream", true)
+            .put("messages", JSONArray()
+                .put(JSONObject().put("role", "system").put("content", SYSTEM))
+                .put(JSONObject().put("role", "user").put("content", user)))
+            .also { b ->
+                when (mode) {
+                    "always" -> b.put("reasoning_effort", if (think) "high" else "low")
+                    "switch" -> b.put("chat_template_kwargs", JSONObject().put("enable_thinking", think))
+                }
+            }
+        var thought = 0
+        var lastShown = 0L
+        fun ask(think: Boolean): DeviceClient.Completion = c.streamChat(body(think), { content, reasoning ->
+            thought += content.length + reasoning.length
+            val now = System.currentTimeMillis()
+            if (now - lastShown > 1500) {
+                lastShown = now
+                p.update("${model.name}, round $which: " + if (think) "thinking it over (${thought / 1000}k characters)" else "writing the list", null)
+            }
+        }, { p.cancelled() })
+        fun recsOf(raw: String): JSONArray? {
+            val text = raw.replace(Regex("(?s)<think>.*?</think>"), "")
+            val start = text.indexOf('{')
+            val end = text.lastIndexOf('}')
+            return if (start in 0 until end) runCatching { JSONObject(text.substring(start, end + 1)).getJSONArray("recs") }.getOrNull() else null
+        }
+        val t0 = System.nanoTime()
+        val first = try {
+            ask(true).also { if (!it.ended) throw java.io.IOException("the answer stopped before its end") }
+        } catch (e: Exception) {
+            if (p.cancelled()) throw MediaException("Stopped")
+            ApiLog.add("Recommendation review, round $which: ${e.message}; asking again without thinking", "Models")
+            null
+        }
+        val secs = (System.nanoTime() - t0) / 1_000_000_000L
+        if (first != null) ApiLog.add(
+            "Recommendation review, round $which: ${model.name} thought ${(first.reasoning.length + first.content.length) / 1000}k characters" +
+                (if (first.tokens > 0) ", ${first.tokens} tokens" else "") + " in ${secs / 60} min ${secs % 60} s" +
+                (if (first.finish == "length") ", stopped at the cap (8000 tokens)" else ""),
+            "Models",
+        )
+        first?.let { recsOf(it.content) }?.let { return it }
+        if (first != null) ApiLog.add("Recommendation review, round $which: no list came; asking again without thinking", "Models")
+        thought = 0
+        val again = ask(false)
+        if (p.cancelled()) throw MediaException("Stopped")
+        return recsOf(again.content) ?: throw MediaException("${model.name} didn't answer in the expected form")
     }
 
     /** The model that reviews: the recommended careful chat model if it's on the Tiiny, else the biggest one that thinks. */

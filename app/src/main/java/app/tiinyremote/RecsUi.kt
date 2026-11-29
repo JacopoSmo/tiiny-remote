@@ -212,7 +212,7 @@ private fun RecsPromptInfo(st: StudioViewModel, onClose: () -> Unit) {
                 Text("Its instruction", style = MaterialTheme.typography.titleSmall)
                 PromptBox(Recs.SYSTEM)
                 Text("Its question", style = MaterialTheme.typography.titleSmall)
-                PromptBox(Recs.userPrompt("Store (every model, one line each: id · type · size · NPU share · download size · context · abilities · date · description)", measured))
+                PromptBox(Recs.userPrompt("Store (asked in 4 rounds: chat and text, images, voice and reading, music · 3D · video · search; each round gets its tasks and only the models of those kinds, one line each: id · type · size · NPU share · download size · context · abilities · date · description)", measured))
                 Text(
                     "It thinks it over (several minutes) and answers in JSON; the app keeps only models that are in the Store and " +
                         "tasks it knows, two per task at most. Staying useful: the instruction and tasks hold as long as they match " +

@@ -1,5 +1,12 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.2.1
+- **The recommendation review finishes:** in one go (105 Store models, 22 tasks) Qwen3.8 thought for over 20 minutes and
+  the connection timed out. It now asks in 4 rounds (chat and text; images; voice and reading; music, 3D, video and
+  search), each with its tasks and only the Store models of those kinds. A round that thinks too long, or loses the
+  line, is asked again without thinking; a round that fails keeps its picks, the others still count. The log says
+  how long each round thought.
+
 ## What's new in 5.2.0 (NAS agent 2.3.0)
 - **What is a model doing?** Tap ⏳ working on a model (status bar panel, or "Loaded · ⏳ working ›" on the Models page):
   who asked (this app, the NAS agent, Tiiny's own apps or another program), what for ("Quality test: grading Code",
