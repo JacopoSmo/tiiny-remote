@@ -1,5 +1,12 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.1.8 (NAS agent 2.2.6)
+- **A stuck model no longer stops the quality test:** when a model sends nothing for 4 minutes (Qwen3.6 once stopped
+  mid-answer with the NPU idle), the NAS asks it once more (reloading it if needed); stuck again, that answer counts as
+  missing and the test goes on. Before, it waited up to half an hour per piece.
+- **More room to think:** thinking models get 16,384 tokens to think before a task's answer (was 8,192): the fresh,
+  harder tasks came back empty for reasoning and code. It only costs time when a model uses it. On the phone too.
+
 ## What's new in 5.1.7 (NAS agent 2.2.5)
 - The NAS makes room from 97% of the NPU on (was 95%): only then does it unload the biggest other model first. The app
   itself is unchanged; update the NAS agent.

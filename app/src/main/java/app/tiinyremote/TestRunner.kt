@@ -725,7 +725,7 @@ class Tests(
     private fun answer(c: DeviceClient, model: String, task: QualityTask): QualityAnswer {
         val thinks = Tools.thinkingMode(c, model) != "none"
         val body = JSONObject().put("model", model).put("stream", true).put("temperature", 0.3)
-            .put("max_tokens", task.maxTokens + if (thinks) 8192 else 0)
+            .put("max_tokens", task.maxTokens + if (thinks) 16384 else 0) // 8,192 left the fresh tasks' reasoning and code empty
             .put("messages", JSONArray()
                 .put(JSONObject().put("role", "system").put("content", QualityMath.ANSWER_SYSTEM))
                 .put(JSONObject().put("role", "user").put("content", task.prompt)))
