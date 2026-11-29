@@ -1496,7 +1496,32 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             val (_, active) = NightShift.sync(getApplication(), this@StudioViewModel, skip = setOfNotNull(tests.followedJob))
             _nasQueue.value = active
+            tests.queueSeen(active)
+            pullNasLog()
         }
+    }
+
+    /**
+     * The NAS agent's own log since the last time, into this app's log (one entry per batch, times as the NAS had
+     * them): what happened at night, and why something failed. The first time, the last 12 hours.
+     */
+    private fun pullNasLog() {
+        val app = getApplication<Application>()
+        val c = NightShift.connectors(app)
+        if (!c.nasReady) return
+        val prefs = app.getSharedPreferences("studio", android.content.Context.MODE_PRIVATE)
+        val since = prefs.getFloat("nas_log_since", 0f).toDouble().takeIf { it > 0 } ?: (System.currentTimeMillis() / 1000.0 - 12 * 3600)
+        val (lines, now) = try { NasAgent.log(c, since) } catch (e: Exception) { return }
+        if (lines.isEmpty()) {
+            if (now > since) prefs.edit().putFloat("nas_log_since", now.toFloat()).apply()
+            return
+        }
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")
+        val text = lines.joinToString("\n") { (t, m) ->
+            java.time.Instant.ofEpochMilli((t * 1000).toLong()).atZone(java.time.ZoneId.systemDefault()).format(fmt) + "  " + m
+        }
+        ApiLog.add("The NAS agent's log (${lines.size} line${if (lines.size != 1) "s" else ""}):\n$text", "Automate")
+        prefs.edit().putFloat("nas_log_since", lines.last().first.toFloat()).apply()
     }
 
     init {

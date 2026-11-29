@@ -444,6 +444,8 @@ internal fun RunPanel(
             val night = remember { NightShift.tonight(ctx, Store(ctx).load()) }
             val scope = rememberCoroutineScope()
             var sent by remember { mutableStateOf<String?>(null) }
+            var sentId by remember { mutableStateOf<String?>(null) }
+            var seenQueued by remember { mutableStateOf(false) }
             if (night && tonightReady && !ready && mine?.running != true) Text(
                 "Or plan it for tonight: the NAS loads the model then.",
                 style = MaterialTheme.typography.bodySmall,
@@ -455,7 +457,8 @@ internal fun RunPanel(
                         sent = try {
                             val title = withContext(Dispatchers.IO) {
                                 val j = tonight(st.client())
-                                NightShift.submit(ctx, j.kind, "night", j.title, j.spec)
+                                sentId = NightShift.submit(ctx, j.kind, "night", j.title, j.spec).id
+                                seenQueued = false
                                 j.title
                             }
                             st.syncNas()
@@ -468,9 +471,23 @@ internal fun RunPanel(
                 enabled = tonightReady,
                 modifier = Modifier.fillMaxWidth(),
             ) { BtnLabel("Tonight", symbol = "🌙") }
+            // While it waits: the message and the queue; running: its step; done: gone from the queue, so it says so.
+            val queue by st.nasQueue.collectAsState()
+            val job = queue.firstOrNull { it.id == sentId }
+            if (job != null) seenQueued = true
             sent?.let {
-                SignText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (QUEUED in it) QueueLink()
+                val doneNow = sentId != null && seenQueued && job == null
+                SignText(
+                    when {
+                        doneNow -> "🌙 Done on the NAS: it's in the Gallery."
+                        job?.status == "running" -> "🌙 Running on the NAS now" + job.progress.takeIf { p -> p.isNotBlank() }?.let { p -> ": $p" }.orEmpty()
+                        job?.status == "failed" -> "Failed on the NAS: ${job.summary.take(200)}"
+                        else -> it
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (job?.status == "failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (QUEUED in it && !doneNow) QueueLink()
             }
         }
     }

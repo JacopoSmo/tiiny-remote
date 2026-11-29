@@ -353,7 +353,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        speed?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) QueueLink() }
+        speed?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "speed"); QueueLink() } }
         // The pairs that didn't finish: again on their own, now or tonight.
         val failedPairs by st.tests.speedFailed.collectAsState()
         val again = failedPairs.mapNotNull { f ->
@@ -543,7 +543,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         TextButton(onClick = { t.makeFreshSet(judge, night = false) }, enabled = !writing && !testing) { BtnLabel("Make a fresh set", symbol = "✦") }
         if (tonight) TextButton(onClick = { t.makeFreshSet(judge, night = true) }, enabled = !writing) { BtnLabel("Tonight", symbol = "🌙") }
     }
-    fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) QueueLink() }
+    fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) { NasJobState(st, "fresh"); QueueLink() } }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (testing) StopAsking(
             "the quality test",
@@ -579,7 +579,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         onClick = { t.qualityOnNas(chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }, judge, night = true) },
         enabled = chosen.isNotEmpty(),
     ) { BtnLabel("Tonight", symbol = "🌙") }
-    quality?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) QueueLink() }
+    quality?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "quality"); QueueLink() } }
     // The last test's missing answers and grades: asked again on their own, the rest kept.
     val last by t.lastQuality.collectAsState()
     last?.let { lq ->
@@ -667,13 +667,29 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            if (all.isNotEmpty()) {
-                if (confirmClear) TextButton(onClick = { st.tests.clearQualityHistory(); confirmClear = false }) { Text("Delete all results") }
-                else TextButton(onClick = { confirmClear = true }) { Text("Clear…") }
-            }
+            StatsActions("Quality statistics", { qualityText(st, all) }, all.isNotEmpty(), { st.tests.clearQualityHistory() }, onClose)
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("Close") } },
     )
+}
+
+/** The quality statistics as text, to share: per set the latest grade per model with its tasks, then every test. */
+internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String = buildString {
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
+    for (set in st.tests.taskSets()) {
+        val inSet = all.filter { it.set == set.id }
+        if (inSet.isEmpty()) continue
+        append(set.title).append(": latest grade per model (1–10)\n")
+        for (r in inSet.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.sortedByDescending { if (it.average.isNaN()) -1.0 else it.average }) {
+            append(r.model).append(": ").append(SpeedMath.f(r.average)).append(" · ${SpeedMath.f(r.secs)} s per answer · graded by ${r.judge}")
+                .append(if (r.note.isNotBlank()) " · ⚠ ${r.note}" else "").append('\n')
+            append("   ").append(set.tasks.joinToString(" · ") { t -> "${t.title} ${r.perTask[t.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" }).append('\n')
+        }
+        append('\n')
+    }
+    append("Every test\n")
+    for (r in all) append(java.time.Instant.ofEpochMilli(r.at).atZone(java.time.ZoneId.systemDefault()).format(fmt))
+        .append("  ${r.model}: ${SpeedMath.f(r.average)} · graded by ${r.judge}\n")
+    if (all.isEmpty()) append("(none yet)\n")
 }
 
 /** The ⓘ beside the quality test: the tasks, and how grading works. */
@@ -732,6 +748,23 @@ internal fun PromptBox(text: String) {
 
 /** Marks a message about something put in tonight's queue: [QueueLink] goes with it. */
 internal const val QUEUED = "tonight's queue"
+
+/** How the NAS job a line waits for is doing right now: running (with its step) or failed; nothing while it waits. */
+@Composable
+internal fun NasJobState(st: StudioViewModel, line: String) {
+    val pending by st.tests.pending.collectAsState()
+    val queue by st.nasQueue.collectAsState()
+    val j = queue.firstOrNull { it.id == pending[line] } ?: return
+    when (j.status) {
+        "running" -> SignText(
+            "Running on the NAS now" + j.progress.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty(),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+        )
+        "failed" -> SignText(
+            "Failed on the NAS: ${j.summary.take(200)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
 
 /** "Open the queue →": to Settings → Night shift, where the queue is listed. */
 @Composable

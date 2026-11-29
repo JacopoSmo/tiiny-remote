@@ -15,6 +15,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -193,15 +194,58 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                 )
             }
         },
-        confirmButton = {},
-        dismissButton = {
-            if (all.isNotEmpty() || chats.isNotEmpty()) {
-                if (confirmClear) TextButton(onClick = { st.tests.clearSpeedHistory(); confirmClear = false }) {
-                    Text("Really clear all?", color = MaterialTheme.colorScheme.error)
-                } else TextButton(onClick = { confirmClear = true }) { Text("Clear history") }
-            }
+        confirmButton = {
+            StatsActions("Speed statistics", { speedText(all, chats) }, all.isNotEmpty() || chats.isNotEmpty(), { st.tests.clearSpeedHistory() }, onClose)
         },
     )
+}
+
+/**
+ * The same three at the foot of every statistics window: Share (as text), Clear history (asks first: red, tap
+ * again) and Close.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun StatsActions(title: String, text: () -> String, canClear: Boolean, onClear: () -> Unit, onClose: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var confirm by remember { mutableStateOf(false) }
+    LaunchedEffect(confirm) { if (confirm) { kotlinx.coroutines.delay(4000); confirm = false } }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = {
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(android.content.Intent.EXTRA_SUBJECT, "Tiiny Remote: $title")
+                .putExtra(android.content.Intent.EXTRA_TEXT, "Tiiny Remote: $title\n\n" + text())
+            ctx.startActivity(android.content.Intent.createChooser(send, title).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
+        if (canClear) TextButton(onClick = { if (confirm) { confirm = false; onClear() } else confirm = true }) {
+            if (confirm) Text("Really clear?", color = MaterialTheme.colorScheme.error)
+            else BtnLabel("Clear history", androidx.compose.material.icons.Icons.Filled.Delete)
+        }
+        TextButton(onClick = onClose) { BtnLabel("Close", androidx.compose.material.icons.Icons.Filled.Close) }
+    }
+}
+
+/** The speed statistics as text, to share: every test, then the speeds measured in chats. */
+internal fun speedText(all: List<SpeedRecord>, chats: List<StudioViewModel.ChatSpeed>): String = buildString {
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
+    fun t(v: Double) = if (v.isNaN()) "—" else SpeedMath.f(v)
+    append("Every test (main + helper: main t/s, helper t/s, together, helper job s, main job s)\n")
+    for (r in all) {
+        append(java.time.Instant.ofEpochMilli(r.at).atZone(java.time.ZoneId.systemDefault()).format(fmt))
+            .append("  ").append(r.big).append(" + ").append(r.small).append(": ")
+            .append(t(r.bigRate)).append(", ").append(t(r.smallRate)).append(", ")
+            .append(if (r.bothGain.isNaN()) "—" else "${Math.round(r.bothGain)}%").append(", ")
+            .append(t(r.smallJob)).append(", ").append(t(r.bigJob))
+            .append(" · ${r.runs} run${if (r.runs != 1) "s" else ""}")
+            .append(if (r.by == "nas") " · on the NAS" else "")
+            .append(if (r.note.isNotBlank()) " · ⚠ ${r.note}" else "").append('\n')
+    }
+    if (all.isEmpty()) append("(none yet)\n")
+    val rated = chats.filter { !it.rate.isNaN() }.groupBy { it.model }
+    if (rated.isNotEmpty()) {
+        append("\nIn your chats (tokens per second, median)\n")
+        for ((m, l) in rated) append(m).append(": ").append(SpeedMath.f(SpeedMath.median(l.map { it.rate }))).append(" · ${l.size} answers\n")
+    }
 }
 
 @Composable
@@ -222,6 +266,12 @@ fun LoadAheadDialog(onClose: () -> Unit) {
     ScaledAlertDialog(
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Load ahead statistics") } },
+        confirmButton = {
+            StatsActions("Load ahead statistics", { learned.ifEmpty { listOf("Nothing learned yet.") }.joinToString("\n") }, learned.isNotEmpty(), {
+                LoadAhead.clear(ctx)
+                onClose()
+            }, onClose)
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("What it has learned", style = MaterialTheme.typography.titleMedium)
@@ -233,6 +283,5 @@ fun LoadAheadDialog(onClose: () -> Unit) {
                 for (line in learned) Text(line, style = MaterialTheme.typography.bodyMedium)
             }
         },
-        confirmButton = {},
     )
 }

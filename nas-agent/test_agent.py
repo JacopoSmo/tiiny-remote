@@ -86,7 +86,7 @@ class FakeTiiny(BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.end_headers()
-                for piece in ("Cas", "cais"):
+                for piece in (text[:len(text) // 2], text[len(text) // 2:]):
                     self.wfile.write(b"data: " + json.dumps({"choices": [{"delta": {"content": piece}}]}).encode() + b"\n\n")
                     self.wfile.flush()
                 self.wfile.write(b"data: [DONE]\n\n")
@@ -386,6 +386,14 @@ class Endpoints(unittest.TestCase):
                 return resp.status, json.loads(resp.read() or b"{}")
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read() or b"{}")
+
+    def test_log_for_the_app(self):
+        t0 = time.time()
+        agent.log("a line for the app")
+        code, o = self.req("GET", f"/log?since={t0 - 1}")
+        self.assertEqual(code, 200)
+        self.assertIn("a line for the app", [m for _, m in o["lines"]])
+        self.assertEqual(self.req("GET", f"/log?since={o['now'] + 1}")[1]["lines"], [])
 
     def test_hold(self):
         setup_app()
