@@ -409,6 +409,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The NPU panel's "Unload all": every model off in one go; "Always ready" ones come back by themselves. */
+    fun unloadAll() {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { api().unloadAll() }
+                ApiLog.add("All models unloaded (asked from the app)", "Models")
+                toast("All models unloaded")
+            } catch (e: TiinyException) {
+                ApiLog.add("Unloading all failed: ${e.message}", "Models", isProblem = true)
+                toast(e.message ?: "Unloading all failed")
+            } finally {
+                refresh()
+            }
+        }
+    }
+
+    /** ⏳ → Interrupt: ends every task on the Tiiny (a stuck answer, say); the models stay loaded. */
+    fun interruptAll() {
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { api().interruptAll() }
+                ApiLog.add("Everything the Tiiny was working on interrupted (asked from the app)", "Models")
+                toast("Interrupted")
+            } catch (e: TiinyException) {
+                ApiLog.add("Interrupting failed: ${e.message}", "Models", isProblem = true)
+                toast(e.message ?: "Interrupting failed")
+            } finally {
+                refresh()
+            }
+        }
+    }
+
     /** Settings → Power off / Restart the Tiiny. Loaded models are unloaded and running jobs stop on the device. */
     fun power(restart: Boolean) {
         viewModelScope.launch {

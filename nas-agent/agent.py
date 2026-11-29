@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.2.9"
+VERSION = "2.3.0"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -118,6 +118,17 @@ def http(url, data=None, headers=None, timeout=30, method=None, max_bytes=3_000_
         return r.status, r.headers.get("Content-Type", ""), r.read(max_bytes)
 
 
+# The name the agent's chat requests carry: the Tiiny lists each task under it (npu/status → occupants) and counts tokens
+# per name, so the app can tell the NAS's work from the phone's ("Tiiny Remote") and Tiiny's own apps.
+APP_ID = "Tiiny Remote NAS"
+
+
+def named(path, body):
+    if isinstance(body, dict) and path.startswith("/v1/chat/completions") and "app_id" not in body:
+        return dict(body, app_id=APP_ID)
+    return body
+
+
 def tiiny(path, body=None, timeout=60, method=None):
     t = config().get("tiiny", {})
     url = t.get("url", "").strip().rstrip("/")
@@ -128,7 +139,7 @@ def tiiny(path, body=None, timeout=60, method=None):
         url = url[:-3].rstrip("/")
     if not url.startswith(("http://", "https://")):
         url = "http://" + url
-    data = json.dumps(body).encode() if body is not None else None
+    data = json.dumps(named(path, body)).encode() if body is not None else None
     headers = {"Authorization": "Bearer " + t.get("api_key", ""), "Content-Type": "application/json"}
     # "Busy" isn't "broken": error 150004 (already working, for the phone say; can come with HTTP 200), "xh2a backend
     # fail" just after a load, and 502/503/504 (another model loading, or the gateway tired of waiting behind a long
@@ -883,7 +894,7 @@ def call(method, path, body=None, timeout=600, stream=False):
     with LOCK:
         JOB_CONNS.add(conn)
     try:
-        data = json.dumps(body).encode() if body is not None else None
+        data = json.dumps(named(path, body)).encode() if body is not None else None
         conn.request(method, (u.path.rstrip("/") or "") + path, body=data, headers={"User-Agent": UA, **headers})
         r = conn.getresponse()
         if stream:
@@ -1551,6 +1562,19 @@ def chat_streamed(jid, model, body, say, timeout=1800, info=None):
     return clean("".join(text)), time.monotonic() - t0
 
 
+def interrupt_stuck():
+    """Ends what the Tiiny is still working on (TiinyOS's "interrupt all tasks"), so a stuck model is free again without
+    reloading it. Not while the phone uses the Tiiny (hold): that would end its chat answer or test as well."""
+    if held():
+        log("Not interrupting: the phone is using the Tiiny.")
+        return
+    try:
+        code, raw = call("POST", "/api/v1/models/interrupt_all", {}, timeout=30)
+        log(f"Interrupted what the Tiiny was still working on (HTTP {code}).")
+    except Exception as e:  # noqa: BLE001 - asking again works without it, as before
+        log(f"Interrupting failed ({e}); asking again anyway.")
+
+
 def chat_streamed_retry(jid, model, body, say, timeout=1800, info=None):
     """chat_streamed with two tries more on a 5xx (a just-loaded model, the Tiiny busy for a moment)."""
     for retry in range(3):
@@ -1561,6 +1585,7 @@ def chat_streamed_retry(jid, model, body, say, timeout=1800, info=None):
             if "seems stuck" not in str(e) or retry >= 1:
                 raise
             log(f"{model.split('/')[-1]}: {e} Asking again.")
+            interrupt_stuck()
             if model not in running_ids():
                 ensure(jid, model, say)
         except RuntimeError as e:

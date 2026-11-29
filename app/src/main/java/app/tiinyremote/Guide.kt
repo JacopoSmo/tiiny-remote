@@ -50,7 +50,7 @@ val WELCOME_TOUR = listOf(
     GuideStep(SIGN_SETTINGS, "First: connect your Tiiny", "In Settings → Tiiny, 🔎 \"Find on my Wi-Fi\" fills in your Tiiny's address; add its API key (TiinyOS → Settings → API Key). For use away from home, add your WireGuard tunnel: the app switches it on and off by itself.", "Sidebar → Settings"),
     GuideStep(SIGN_MENU, "The sidebar", "The $SIGN_MENU top left opens it. At the top are the things you do: Start (tasks to pick from), Chat, Code, Create, Gallery, Automate, Test, Translate. At the bottom are the ones that look after the Tiiny: Activity, Models, Settings. Its $SIGN_SETTINGS sets the start screen and the order; the red $SIGN_POWER at the bottom shuts the app down completely. Beside it, ← goes back to where you were and → (after going back) forward again.", "Top left"),
     GuideStep("✨", "Start", "Tasks to pick from (\"Translate\", \"Make a song\"…): each opens the right page and tool. Long-press a card and drag it to put it where you like.", "Sidebar → Start"),
-    GuideStep("▤", "The status bar", "Under the title: online (green), checking (amber) or not reachable (red), how many models are loaded, how busy the NPU and CPU are, and 🌡 the hottest sensor once the NAS reads the temperatures. Tap it for the details. It pulses red when the NPU reports a new fault.", "Below the title"),
+    GuideStep("▤", "The status bar", "Under the title: online (green), checking (amber) or not reachable (red), how many models are loaded, how busy the NPU and CPU are, and 🌡 the hottest sensor once the NAS reads the temperatures. Tap it for the details: each loaded model's share of the NPU, ■ Unload all (tap twice), and on a model marked ⏳ working, a tap shows what it's doing: who asked (this app, the NAS agent, Tiiny's own apps), what for, and for how long, with ■ Interrupt (tap twice) for a stuck answer. It pulses red when the NPU reports a new fault.", "Below the title"),
     GuideStep(SIGN_MODELS, "Models first", "A model must be loaded on the Tiiny before it can work. In Models (or straight from the model button in Chat, Create…), tap $SIGN_PLAY to load and ■ to unload. Two can be loaded side by side if they fit together.", "Sidebar → Models"),
     GuideStep(SIGN_CHAT, "Then chat", "Pick a model, type or dictate ($SIGN_MIC), add an image or a file with $SIGN_ADD. Earlier chats and projects (files the chat searches) are under $SIGN_HISTORY; $SIGN_SAVE green means chats are saved, red means incognito.", "Sidebar → Chat"),
     GuideStep("■", "Stop", "Everything that makes something (an answer, an image, music, code, a test, a download) has the same red ■ Stop. It asks first and says what stays and what is lost.", "Beside the progress"),
@@ -65,7 +65,7 @@ val WELCOME_TOUR = listOf(
 /** The page guide behind each title's ?. */
 fun pageGuide(tab: Int): Pair<String, List<GuideStep>> = when (tab) {
     0 -> "Models" to listOf(
-        GuideStep(SIGN_MODELS, "Your models", "Everything installed on your Tiiny. Loaded ones show \"Loaded\" in orange; each one takes a share of the NPU (\"59% NPU\")."),
+        GuideStep(SIGN_MODELS, "Your models", "Everything installed on your Tiiny. Loaded ones show \"Loaded\" in orange; each one takes a share of the NPU (\"59% NPU\"). \"Loaded · ⏳ working ›\": tap it to see what the model is doing, who asked and for how long."),
         GuideStep(SIGN_PLAY, "Load and unload", "$SIGN_PLAY loads a model (the card says roughly how long it takes), ■ unloads it. If it doesn't fit beside the loaded ones, the app offers to swap.", "Right on each card"),
         GuideStep("★", "Favourites, names, info", "★ keeps a model at the top, $SIGN_EDIT gives it a shorter name in this app, $SIGN_INFO tells what it can do, $SIGN_DELETE deletes it from the Tiiny.", "On each card"),
         GuideStep("🔎", "Find the right one", "Installed / Store switches between your models and the Model Store. Types filters by kind (👂 ASR, $SIGN_OCR OCR, 🧊 3D, 🎬 video… and 💻 Coding). The chips (💬 chat, 🛠 tools, 👁 images, 💭 thinking…) filter by ability; the orange $SIGN_PLAY puts loaded models first; Sort orders them.", "Top of the list"),
@@ -105,7 +105,7 @@ fun pageGuide(tab: Int): Pair<String, List<GuideStep>> = when (tab) {
         GuideStep(SIGN_ACTIVITY, "Logs", "Everything the app did and what the Tiiny answered, newest first. Problems are red with ⚠."),
         GuideStep("🏷", "Filters", "The chips show one kind only (Device, Models, VPN, Chat…); ⚠ Problems only hides the rest.", "Top"),
         GuideStep(SIGN_LOCK, "Unlock", "$SIGN_LOCK unlocks the Tiiny's system pages, when it asks for that.", "Top right"),
-        GuideStep("📊", "Tiiny stats", "📊 adds what the Tiiny itself counted (requests, errors).", "Above the list"),
+        GuideStep("📊", "Tiiny stats", "📊 adds what the Tiiny itself counted: tokens per model today, and per app (this app, the NAS agent, others) over 7 days and in all.", "Above the list"),
         GuideStep(SIGN_SHARE, "Share", "$SIGN_SHARE sends what's shown, without keys, passwords or email addresses. Long-press entries to choose just some. Clear empties the log.", "Above the list"),
     )
     4 -> "Settings" to listOf(

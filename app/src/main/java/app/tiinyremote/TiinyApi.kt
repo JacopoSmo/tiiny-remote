@@ -600,6 +600,16 @@ class TiinyApi(url: String, private val key: String) {
     fun stop(id: String) {
         modelCall("POST", id, "/stop", timeoutSec = 120)
     }
+
+    /** Unloads every model in one go (TiinyOS's "unload all"). */
+    fun unloadAll() {
+        ok(call("POST", "/api/v1/models/unload_all", JSONObject(), 180))
+    }
+
+    /** Ends every task the Tiiny is working on, whoever asked; the models stay loaded (TiinyOS's "interrupt all"). */
+    fun interruptAll() {
+        ok(call("POST", "/api/v1/models/interrupt_all", JSONObject(), 30))
+    }
 }
 
 // Compiled once: these run for every model on every redraw, and for every log line.

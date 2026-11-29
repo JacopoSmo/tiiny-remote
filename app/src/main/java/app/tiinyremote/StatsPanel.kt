@@ -310,11 +310,14 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         }
                         if (running.isEmpty()) Text("Nothing loaded", style = MaterialTheme.typography.bodySmall)
                         val (main, helper) = chatRoles(s, studio)
+                        // ⏳ → what the model is doing (who asked, what for, how long).
+                        var workOf by remember { mutableStateOf<ModelInfo?>(null) }
+                        workOf?.let { m -> WorkDialog(m, s.settings, onInterrupt = { vm.interruptAll() }) { workOf = null } }
                         for ((idx, m) in running.withIndex()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(10.dp).background(modelColor(idx), CircleShape))
                                 Spacer(Modifier.width(8.dp))
-                                Column(Modifier.weight(1f)) {
+                                Column(Modifier.weight(1f).let { if (m.busy) it.clickable { workOf = m } else it }) {
                                     // The short name on one line: "org/" alone used to fill the row.
                                     Text(m.name.substringAfterLast('/'), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     val role = when (m) {
@@ -337,6 +340,14 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                                 }
                                 Text(fmt(m.npuUsage, "%", 1), style = MaterialTheme.typography.labelMedium)
                                 TextButton(onClick = { vm.unload(m) }, enabled = m.id !in s.working) { BtnLabel("Unload", symbol = "■") }
+                            }
+                        }
+                        // Several loaded: all off in one go (TiinyOS's "unload all"); "Always ready" ones come back by themselves.
+                        if (running.size > 1) {
+                            var sure by remember { mutableStateOf(false) }
+                            TextButton(onClick = { if (sure) { sure = false; vm.unloadAll() } else sure = true }, enabled = s.working.isEmpty()) {
+                                if (sure) Text("Tap again: unload all ${running.size}", color = MaterialTheme.colorScheme.error)
+                                else BtnLabel("Unload all", symbol = "■")
                             }
                         }
                         val chosen = s.settings.helperModel

@@ -1,5 +1,19 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.2.0 (NAS agent 2.3.0)
+- **What is a model doing?** Tap ⏳ working on a model (status bar panel, or "Loaded · ⏳ working ›" on the Models page):
+  who asked (this app, the NAS agent, Tiiny's own apps or another program), what for ("Quality test: grading Code",
+  "Chat: Trip plans", the NAS job with its progress) and for how long. Read again every 3 seconds.
+- **Interrupt:** in the same window, ■ Interrupt (tap twice) ends every task on the Tiiny while the models stay loaded:
+  for an answer that's stuck. The NAS agent does the same by itself before it asks a stuck model again (not while the
+  phone uses the Tiiny).
+- **Unload all** in the status bar panel (tap twice): every model off in one go; "Always ready" ones come back.
+- **Tiiny stats (Activity → 📊)** shows the tokens the Tiiny counted itself: per model today, and per app over 7 days and
+  in all. TiinyOS 1.1.0 dropped the old request statistics.
+- **Your requests carry a name:** the app's chat requests are named "Tiiny Remote", the NAS agent's "Tiiny Remote NAS",
+  so the Tiiny lists and counts them apart from its own apps. Update the NAS agent.
+- Found in the open-source Tiiny Control Panel's code (github.com/0xStian/tiiny-control-panel).
+
 ## What's new in 5.1.15
 - **Free storage as TiinyOS counts it:** the Tiiny's own "remaining" figure (261 GB on yours), not total minus used
   (308 GB): it keeps some space back.

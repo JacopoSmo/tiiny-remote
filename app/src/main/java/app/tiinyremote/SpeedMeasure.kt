@@ -54,7 +54,7 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", SpeedTexts.STORY)))
         thinkingOff(body, model)
         var t0 = System.nanoTime()
-        var r = c.request("POST", "/v1/chat/completions", body, 600)
+        var r = Work.labelled("Speed test") { c.request("POST", "/v1/chat/completions", body, 600) }
         // A model that has only just loaded, or two requests at once, can answer 500 (seen with gpt-oss): two retries.
         for (retry in 1..2) {
             if (r.ok || r.code < 500 || stopped()) break
@@ -99,7 +99,7 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
                 .put(JSONObject().put("role", "system").put("content", system))
                 .put(JSONObject().put("role", "user").put("content", question)))
         thinkingOff(body, model)
-        val done = c.streamChat(body, { _, _ -> }, stopped)
+        val done = Work.labelled("Speed test") { c.streamChat(body, { _, _ -> }, stopped) }
         if (done.firstAfter <= 0.0) throw MediaException("${model.substringAfterLast('/')}: no answer in the repeated-start check")
         return done.firstAfter
     }

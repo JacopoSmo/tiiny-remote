@@ -290,13 +290,40 @@ object TiinyInfo {
     }
 
     /**
+     * The tokens the Tiiny counted itself (/api/v1/statistics/): chat requests only, whoever asked, per model today and
+     * per app (the name a request carries; this app: "Tiiny Remote", the NAS agent: "Tiiny Remote NAS") over 7 days
+     * and in total. Null when this TiinyOS has no such statistics (404).
+     */
+    fun tokenStats(c: DeviceClient): String? {
+        fun get(path: String): org.json.JSONObject? {
+            val r = c.request("GET", "/api/v1/statistics/$path", null, 20, log = false)
+            return if (r.ok) r.json() else if (r.code == 404) null else throw MediaException(r.error())
+        }
+        val today = get("today_usage_all") ?: return null
+        val start = java.time.LocalDate.now().minusDays(6).toString()
+        val week = runCatching { get("app_week_usage?start_date=$start") }.getOrNull()
+        val total = runCatching { get("app_total") }.getOrNull()
+        return TokenText.of(today, week, total)
+    }
+
+    /**
      * The Tiiny's own statistics of the requests it served (/api/v1/sys/performance), as one readable text: totals, the
      * endpoints that had errors (with their HTTP codes), and the slowest. For finding what failed around a fault.
      */
     fun requestStats(settings: AppSettings): Pair<String, Boolean> {
         val c = DeviceClient(settings.tiinyUrl, settings.apiKey)
+        // The token counts first (per model and per app); then, on TiinyOS before 1.1.0, the system service's requests.
+        val tokens = try {
+            tokenStats(c)
+        } catch (e: Exception) {
+            null
+        }
         val r = c.request("GET", "/api/v1/sys/performance?limit=200&sort_by=error_count", null, 10, log = false)
-        if (!r.ok) throw MediaException(if (r.code == 404) "This TiinyOS has no request statistics." else r.error())
+        if (!r.ok) {
+            if (tokens != null) return tokens to false
+            throw MediaException(if (r.code == 404) "This TiinyOS has no request statistics." else r.error())
+        }
+        if (tokens != null) ApiLog.add(tokens, "Device")
         val o = r.json()
         fun ms(v: Double) = if (v >= 1000) String.format(java.util.Locale.ROOT, "%.1f s", v / 1000) else "${Math.round(v)} ms"
         val sum = o.optJSONObject("summary") ?: org.json.JSONObject()

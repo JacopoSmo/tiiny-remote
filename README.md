@@ -1,4 +1,4 @@
-# Tiiny Remote 5.1
+# Tiiny Remote 5.2
 
 An Android app to run a Tiiny AI Pocket Lab from your phone, at home or over WireGuard. It talks to the Tiiny
 the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
@@ -10,7 +10,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   version, and delete models from the Tiiny.
 - **Live strip:** online/offline, models loaded, helper on/off, NPU and CPU load (colour-coded), NPU memory and RAM
   in GB, power and temperature (temperatures via the NAS agent, 2.1 or newer); tap it for the full panel (main and helper model,
-  what's working).
+  Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt).
 - **Test:** the **speed test** with the fast helper model it's about (a small chat model beside the main one that names
   chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; ⚡ in the chat's
   options switches it): alone vs. at once, a real helper job in seconds, the repeated start, up to 3 helpers × 9 main
@@ -68,7 +68,7 @@ Tiiny); a failing check stops the release. Work in progress is checked on the `w
 nothing released).
 
 Every push to `main` builds the app on GitHub. Open this repository's **Releases** on the phone, download the
-newest `TiinyRemote-5.1.x.apk` (the one marked Latest) and open it. Newer builds install over the old one and keep your settings.
+newest `TiinyRemote-5.2.x.apk` (the one marked Latest) and open it. Newer builds install over the old one and keep your settings.
 
 Pre-releases named "Tiiny Remote Experimental" come from the `experimental` branch and install as a separate app,
 "Tiiny Remote Exp", with its own settings; they're for trying new features and never marked Latest.

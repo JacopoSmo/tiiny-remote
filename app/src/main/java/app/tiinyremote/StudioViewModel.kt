@@ -1862,6 +1862,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         kept ?: wanted
                     } else wanted
                     if (mode == "always") keptEffort[id] = effort
+                    val chatLabel = "Chat: " + (_chatList.value.firstOrNull { it.id == id }?.title ?: "a new chat")
                     for (round in 0..maxRounds) {
                         fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", maxTokens).also { b ->
                             when (mode) {
@@ -1879,7 +1880,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         val before = _all.value[id]?.lastOrNull()?.let { it.text.length + it.reasoning.length }
                         val done = try {
-                            c.streamChat(body(), onText, { chatStop.get() })
+                            Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() }) }
                         } catch (e: MediaException) {
                             // The model's context can be too small for the bigger budget of High and Max: the usual one
                             // then. Only when the Tiiny refused before writing anything, or the retry would repeat text.
@@ -1887,7 +1888,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                             if (wrote || maxTokens <= 4096 || !Regex("(?i)context|max_tokens|maximum|too long|too large").containsMatchIn(e.message ?: "")) throw e
                             ApiLog.add("No room for $maxTokens tokens with this model; answering with 4096", "Chat")
                             maxTokens = 4096
-                            c.streamChat(body(), onText, { chatStop.get() })
+                            Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() }) }
                         }
                         recordChatSpeed(model, done, body().toString().length)
                         LoadAhead.note(getApplication(), model, model.substringAfterLast('/'))
