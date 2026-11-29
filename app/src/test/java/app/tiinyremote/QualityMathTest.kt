@@ -131,4 +131,13 @@ class QualityMathTest {
         val cut = raw.copy(verdicts = mapOf("t1" to "{\"A\": {\"score\": 7, \"why\": \"ok\"}", "t2" to "x"))
         assertEquals(listOf("t1", "t2"), QualityMath.missing(cut, tasks).second)
     }
+
+    @Test fun gradesWithUnescapedQuotes() {
+        // As the grader wrote for the German letter: a reason quoting the answer, so the JSON doesn't parse.
+        val reply = "{\"A\": {\"score\": 8, \"why\": \"nutzt \"Sie\" korrekt, aber 95 Wörter\"}, \"B\": {\"score\": 6.5, \"why\": \"\"Grüezi\" ist kein Hochdeutsch\"}}"
+        val v = QualityMath.parseVerdict(reply, listOf("A", "B"))
+        assertEquals(8.0, v.getValue("A").first, 1e-9)
+        assertEquals(6.5, v.getValue("B").first, 1e-9)
+        assertTrue(v.getValue("A").second.startsWith("nutzt"))
+    }
 }

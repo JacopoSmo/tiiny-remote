@@ -234,6 +234,22 @@ class Tests(
     private val _lastQuality = MutableStateFlow(loadLastQuality())
     val lastQuality: StateFlow<LastQuality?> = _lastQuality.asStateFlow()
 
+
+    /**
+     * Once, after the grades became readable when a reason quotes with unescaped quotes (the German letter's "—"):
+     * the last test's grades read again from what the grader wrote, which the app kept. Called when the app starts.
+     */
+    fun regradeOnce() {
+        val last = _lastQuality.value ?: return
+        if (prefs.getBoolean("regraded_quotes", false)) return
+        prefs.edit().putBoolean("regraded_quotes", true).apply()
+        val tasks = taskSet(last.raw.set).tasks
+        if (QualityMath.analyze(last.raw, tasks).isEmpty()) return
+        keepQuality(last.raw, last.by, replaces = last.at)
+        val left = QualityMath.missing(last.raw, tasks).second.size
+        ApiLog.add("Quality statistics: the last test's grades read again ($left task${if (left != 1) "s" else ""} still without a grade)", "Chat")
+    }
+
     private fun loadLastQuality(): LastQuality? = try {
         prefs.getString("quality_last", null)?.let { JSONObject(it) }?.let { o ->
             LastQuality(QualityMath.raw(o.getJSONObject("raw")), o.optLong("at"), o.optString("by", "phone"))

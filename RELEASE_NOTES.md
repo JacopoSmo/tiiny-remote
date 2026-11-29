@@ -1,5 +1,10 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.1.9
+- **The German letter gets its grades:** the grader quoted the letters in its reasons with plain double quotes, which
+  broke the reply's format, so that task always showed "—". The app now reads the scores anyway (and asks the grader
+  to quote with single quotes). Your last test's grades are read again once, from what the grader wrote then.
+
 ## What's new in 5.1.8 (NAS agent 2.2.6)
 - **A stuck model no longer stops the quality test:** when a model sends nothing for 4 minutes (Qwen3.6 once stopped
   mid-answer with the NPU idle), the NAS asks it once more (reloading it if needed); stuck again, that answer counts as
