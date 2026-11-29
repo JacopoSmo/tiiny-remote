@@ -53,7 +53,10 @@ class Tests(
         if (night) {
             scope.launch {
                 flow.value = try {
-                    withContext(Dispatchers.IO) { NightShift.submit(app, kind, "night", title, spec) }.also { onSent(it.id) }
+                    withContext(Dispatchers.IO) { NightShift.submit(app, kind, "night", title, spec) }.also {
+                        onSent(it.id)
+                        waitFor(if (flow === _speed) "speed" else "quality", it.id)
+                    }
                     NightShift.queuedText(app, title, "The results come into the app in the morning.")
                 } catch (e: Exception) {
                     "Couldn't send it to the NAS: ${e.message}"
@@ -149,6 +152,38 @@ class Tests(
         onNas(_quality, "quality", title, NightShift.qualitySpec(models, judge, set, again?.raw), night,
             onSent = { id -> if (again != null) prefs.edit().putLong("quality_again_$id", again.at).apply() }) {
             qualityTest(models, judge, again)
+        }
+    }
+
+    // ---------- what's waiting on the NAS for the speed, quality and fresh-set lines ----------
+
+    private val _pending = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Line ("speed", "quality", "fresh") → the NAS job its "Added to tonight's queue" message is about. */
+    val pending: StateFlow<Map<String, String>> = _pending.asStateFlow()
+
+    private fun flowOf(line: String) = when (line) {
+        "speed" -> _speed
+        "quality" -> _quality
+        else -> _fresh
+    }
+
+    private fun waitFor(line: String, jobId: String) {
+        _pending.value = _pending.value + (line to jobId)
+    }
+
+    /** A NAS job came in: the line that waited for it shows its result instead of "Added to tonight's queue". */
+    fun jobDone(jobId: String, text: String) {
+        val line = _pending.value.entries.firstOrNull { it.value == jobId }?.key ?: return
+        _pending.value = _pending.value - line
+        flowOf(line).value = "🌙 From the NAS: " + text
+    }
+
+    /** The queue as it is now: a line waiting for a job that's gone (taken out with ✕) forgets it. */
+    fun queueSeen(active: List<NasAgent.NasJob>) {
+        val ids = active.map { it.id }.toSet()
+        for ((line, id) in _pending.value) if (id !in ids && flowOf(line).value?.let { QUEUED in it } == true) {
+            _pending.value = _pending.value - line
+            flowOf(line).value = null
         }
     }
 
@@ -554,6 +589,7 @@ class Tests(
             scope.launch {
                 _fresh.value = try {
                     withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", "$FRESH_TITLE (by ${judge.name})", NightShift.freshSpec(judge, prompt)) }
+                        .also { waitFor("fresh", it.id) }
                     prefs.edit().putLong("fresh_queued", System.currentTimeMillis()).apply()
                     NightShift.queuedText(app, "${judge.name} writes a fresh set of tasks", "It's chosen for the quality test in the morning.")
                 } catch (e: Exception) {
@@ -578,10 +614,13 @@ class Tests(
                     _fresh.value = "Writing: ${judge.name} writes ${QualityMath.TASKS.size} new tasks (a few minutes)…"
                     // Streamed: thinking it over takes longer than the Tiiny's gateway waits for a silent request
                     // (about 10 minutes, then "Upstream model server timed out"); the pieces keep it going.
-                    val body = JSONObject().put("model", judge.id).put("stream", true).put("max_tokens", 16000)
+                    val body = JSONObject().put("model", judge.id).put("stream", true).put("max_tokens", NightShift.FRESH_TOKENS)
                         .put("messages", JSONArray()
                             .put(JSONObject().put("role", "system").put("content", QualityMath.FRESH_SYSTEM))
                             .put(JSONObject().put("role", "user").put("content", prompt)))
+                    // Thinking off: with it, Qwen3.8 thought for 50,000 characters and never got to the tasks.
+                    if (Tools.thinkingMode(c, judge.id) == "always") body.put("reasoning_effort", "low")
+                    else body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
                     var written = 0
                     var shown = 0L
                     val done = c.streamChat(body, { content, reasoning ->
@@ -679,41 +718,33 @@ class Tests(
         }
     }
 
-    /** One answer to a task, as the model answers in a chat (its own thinking), and the seconds it took. */
+    /**
+     * One answer to a task, as the model answers in a chat (its own thinking), and the seconds it took. Streamed: a
+     * long think outlasts the Tiiny's 10-minute wait for a silent request; room for the thinking on top.
+     */
     private fun answer(c: DeviceClient, model: String, task: QualityTask): QualityAnswer {
         val thinks = Tools.thinkingMode(c, model) != "none"
-        val body = JSONObject().put("model", model).put("stream", false).put("temperature", 0.3)
-            .put("max_tokens", task.maxTokens + if (thinks) 4096 else 0)
+        val body = JSONObject().put("model", model).put("stream", true).put("temperature", 0.3)
+            .put("max_tokens", task.maxTokens + if (thinks) 8192 else 0)
             .put("messages", JSONArray()
                 .put(JSONObject().put("role", "system").put("content", QualityMath.ANSWER_SYSTEM))
                 .put(JSONObject().put("role", "user").put("content", task.prompt)))
-        var t0 = System.nanoTime()
-        var r = c.request("POST", "/v1/chat/completions", body, 900)
-        for (retry in 1..2) {
-            if (r.ok || r.code < 500 || qualityStop) break
-            Thread.sleep(10_000L * retry)
-            t0 = System.nanoTime()
-            r = c.request("POST", "/v1/chat/completions", body, 900)
-        }
+        val t0 = System.nanoTime()
+        val done = c.streamChat(body, { _, _ -> }, { qualityStop })
         val secs = (System.nanoTime() - t0) / 1e9
-        if (!r.ok) throw MediaException(r.error())
-        val text = r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
-            .replace(Regex("(?s)<think>.*?</think>"), "").trim()
+        val text = done.content.replace(Regex("(?s)<think>.*?</think>"), "").trim()
+        if (text.isBlank()) throw MediaException("an empty answer (its thinking may have used up all its room)")
         return QualityAnswer(task.id, "", text, secs)
     }
 
-    /** The grader's reply for one task (it may think first: that's where careful grading happens). */
+    /**
+     * The grader's reply for one task (it may think first: that's where careful grading happens). Room for thinking
+     * over nine long answers, streamed: with less, the long tasks (summary, code, the letter) came back ungraded.
+     */
     private fun grade(c: DeviceClient, judge: String, prompt: String): String {
-        val body = JSONObject().put("model", judge).put("stream", false).put("temperature", 0.0).put("max_tokens", 1500 + 4096)
+        val body = JSONObject().put("model", judge).put("stream", true).put("temperature", 0.0).put("max_tokens", 16000)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
-        var r = c.request("POST", "/v1/chat/completions", body, 1200)
-        for (retry in 1..2) {
-            if (r.ok || r.code < 500 || qualityStop) break
-            Thread.sleep(10_000L * retry)
-            r = c.request("POST", "/v1/chat/completions", body, 1200)
-        }
-        if (!r.ok) throw MediaException(r.error())
-        return r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+        return c.streamChat(body, { _, _ -> }, { qualityStop }).content
     }
 
     /**

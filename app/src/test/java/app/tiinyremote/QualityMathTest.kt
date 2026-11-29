@@ -123,9 +123,12 @@ class QualityMathTest {
         val raw = QualityRaw("J", listOf(
             QualityAnswer("t1", "A", "yes", 1.0), QualityAnswer("t2", "A", "", 0.0),
             QualityAnswer("t1", "B", "yes", 1.0), QualityAnswer("t2", "B", "yes", 1.0),
-        ), mapOf("t1" to listOf("A", "B"), "t2" to listOf("B", "A")), mapOf("t1" to "{}", "t2" to ""))
+        ), mapOf("t1" to listOf("A", "B"), "t2" to listOf("B", "A")), mapOf("t1" to "{\"A\": {\"score\": 7, \"why\": \"ok\"}, \"B\": {\"score\": 5, \"why\": \"meh\"}}", "t2" to ""))
         val (answers, grades) = QualityMath.missing(raw, tasks)
         assertEquals(listOf("A" to "t2"), answers)
         assertEquals(listOf("t2"), grades)
+        // A grade cut off (not every answer in it) counts as missing too.
+        val cut = raw.copy(verdicts = mapOf("t1" to "{\"A\": {\"score\": 7, \"why\": \"ok\"}", "t2" to "x"))
+        assertEquals(listOf("t1", "t2"), QualityMath.missing(cut, tasks).second)
     }
 }

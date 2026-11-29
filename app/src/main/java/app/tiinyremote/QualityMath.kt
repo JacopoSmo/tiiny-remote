@@ -335,7 +335,12 @@ object QualityMath {
     fun missing(raw: QualityRaw, tasks: List<QualityTask>): Pair<List<Pair<String, String>>, List<String>> {
         val models = raw.answers.map { it.model }.distinct()
         val answers = models.flatMap { m -> tasks.filter { t -> raw.answers.none { it.model == m && it.task == t.id && it.text.isNotBlank() } }.map { m to it.id } }
-        val grades = tasks.filter { raw.verdicts[it.id].isNullOrBlank() }.map { it.id }
+        // No grade: none came, or it can't be read for every answer shown (cut off, say).
+        val grades = tasks.filter { t ->
+            val v = raw.verdicts[t.id]
+            val shown = raw.order[t.id] ?: return@filter v.isNullOrBlank()
+            v.isNullOrBlank() || parseVerdict(v, labels(shown.size)).size < shown.size
+        }.map { it.id }
         return answers to grades
     }
 

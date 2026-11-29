@@ -74,7 +74,10 @@ object NightShift {
 
     /** A fresh set of quality tasks, written in the night shift by [judge] (its answer comes back as a chat job's). */
     fun freshSpec(judge: ModelInfo, prompt: String): JSONObject = JSONObject().put("model", judge.id)
-        .put("system", QualityMath.FRESH_SYSTEM).put("prompt", prompt).put("max_tokens", 16000)
+        .put("system", QualityMath.FRESH_SYSTEM).put("prompt", prompt).put("max_tokens", FRESH_TOKENS).put("thinking", "off")
+
+    /** Room for a fresh set's JSON. Thinking is off for it: Qwen3.8 thought for 50,000 characters and never got to the tasks. */
+    const val FRESH_TOKENS = 12000
 
     /**
      * Brings a finished job into the app: speed raws and quality answers through the same numbers as a phone test,
@@ -152,12 +155,14 @@ object NightShift {
             try {
                 if (j.status == "failed" && j.kind in MADE) {
                     if (!seen.contains(j.id)) {
-                        texts += import(ctx, st, j)
+                        texts += import(ctx, st, j).also { st.tests.jobDone(j.id, it) }
                         seen.edit().putBoolean(j.id, true).apply()
                     }
                     continue
                 }
-                texts += import(ctx, st, j)
+                val text = import(ctx, st, j)
+                texts += text
+                st.tests.jobDone(j.id, text)
                 NasAgent.deleteJob(c, j.id)
             } catch (e: Exception) {
                 ApiLog.add("Couldn't bring in \"${j.title}\" from the NAS: ${e.message}", "Automate", isProblem = true)

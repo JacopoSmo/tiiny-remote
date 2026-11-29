@@ -997,6 +997,15 @@ object NasAgent {
         throw if (e.message?.contains("HTTP 404") == true) MediaException(OLD_JOBS) else e
     }
 
+    /** The agent's log lines after [since] (epoch seconds), and its time now (agent 2.2.4+; older: none). */
+    fun log(c: Connectors, since: Double): Pair<List<Pair<Double, String>>, Double> = try {
+        val o = JSONObject(call(c, "GET", "/log?since=$since", log = false).second)
+        val a = o.optJSONArray("lines") ?: JSONArray()
+        (0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { it.optDouble(0) to it.optString(1) } to o.optDouble("now", since)
+    } catch (e: MediaException) {
+        emptyList<Pair<Double, String>>() to since
+    }
+
     fun jobs(c: Connectors, log: Boolean = true): List<NasJob> {
         val a = JSONObject(call(c, "GET", "/jobs", log = log).second).optJSONArray("jobs") ?: JSONArray()
         return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> NasJob.from(o) } }

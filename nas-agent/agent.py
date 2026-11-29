@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.2.3"
+VERSION = "2.2.4"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -57,8 +57,15 @@ def zone():
     return ZoneInfo("UTC")
 
 
+LOG_BUF = []          # the newest lines, for the app (GET /log): [(epoch seconds, text)]
+LOG_KEEP = 3000
+
+
 def log(msg):
     print(dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"), msg, flush=True)
+    LOG_BUF.append((time.time(), str(msg)))
+    if len(LOG_BUF) > LOG_KEEP:
+        del LOG_BUF[:len(LOG_BUF) - LOG_KEEP]
 
 
 # ---------- storage ----------
@@ -458,6 +465,23 @@ def parse_ics(raw, start, end, ZONE):
 
 
 # ---------- the model ----------
+
+def biggest_other(model):
+    """The loaded model (not [model]) with the biggest NPU share, 10% or more; None if there's none."""
+    try:
+        r = tiiny("/api/v1/models/running", timeout=30)
+        shares = {x.get("model_id"): float(x.get("npu_usage") or 0) for x in (r.get("instances") or {}).get("running") or []
+                  if isinstance(x, dict) and x.get("model_id") and x.get("model_id") != model}
+        if not shares or max(shares.values()) == 0:
+            # No shares in this list: from the model list.
+            listed = {x.get("id") or x.get("model_id"): float(x.get("npu_usage") or 0) for x in tiiny("/api/v1/models", timeout=30).get("data") or []
+                      if isinstance(x, dict)}
+            shares = {k: listed.get(k, 0) for k in shares}
+        k = max(shares, key=shares.get) if shares else None
+        return k if k and shares[k] >= 10 else None
+    except Exception:
+        return None
+
 
 def running_ids():
     """The models loaded right now (TiinyOS: {"instances": {"running": [{"model_id": …}], "pending": […]}})."""
@@ -1218,18 +1242,26 @@ def run_quality(j, say):
             asked.add(t["id"])
             check_stop(jid)
             say(f"{m['name']} ({i + 1} of {len(models)}), task {k + 1} of {len(tasks)}: {t['title']}")
-            body = {"model": m["id"], "stream": False, "temperature": 0.3,
-                    "max_tokens": int(t.get("max_tokens", 1500)) + (4096 if thinks else 0),
+            body = {"model": m["id"], "temperature": 0.3,
+                    "max_tokens": int(t.get("max_tokens", 1500)) + (8192 if thinks else 0),
                     "messages": [{"role": "system", "content": s["answer_system"]}, {"role": "user", "content": t["prompt"]}]}
             try:
-                o, secs = chat_timed(m["id"], body, 900, jid)
-                text = clean((((o.get("choices") or [{}])[0]).get("message") or {}).get("content") or "")
+                # Streamed: a long think outlasts the Tiiny's 10-minute wait for a silent request.
+                text, secs = chat_streamed_retry(jid, m["id"], body, lambda _m: None)
+                if not text:
+                    raise RuntimeError("an empty answer (its thinking may have used up all its room)")
                 answers.append({"task": t["id"], "model": m["name"], "text": text, "secs": secs})
             except Stopped:
                 raise
             except Exception as e:
                 log(f"Quality test: {m['name']}, {t['title']}: no answer ({e})")
                 answers.append({"task": t["id"], "model": m["name"], "text": "", "secs": 0.0})
+        # Done with this model: out of the way, so the next one (and the grader) loads into free room.
+        if m["id"] != judge["id"]:
+            try:
+                call("POST", f"/api/v1/models/{urllib.parse.quote(m['id'], safe='')}/stop", timeout=120)
+            except Exception:
+                pass
     check_stop(jid)
     verdicts = {}
     regrade = [t for t in tasks if t["id"] in asked or t["id"] not in given_verdicts]
@@ -1246,11 +1278,14 @@ def run_quality(j, say):
         shown = s["order"][t["id"]]
         prompt = grade_prompt(s["grade"], t, [(chr(65 + n), next((a["text"] for a in answers if a["task"] == t["id"] and a["model"] == name), ""))
                                              for n, name in enumerate(shown)])
-        body = {"model": judge["id"], "stream": False, "temperature": 0.0, "max_tokens": 1500 + 4096,
+        # Room to think over nine long answers, and streamed (the Tiiny cuts a silent request after 10 minutes):
+        # with less, long tasks (summary, code, the letter) came back without a grade.
+        body = {"model": judge["id"], "temperature": 0.0, "max_tokens": 16000,
                 "messages": [{"role": "user", "content": prompt}]}
         try:
-            o, _ = chat_timed(judge["id"], body, 1200, jid)
-            verdicts[t["id"]] = (((o.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
+            verdicts[t["id"]], _ = chat_streamed_retry(jid, judge["id"], body, lambda _m: None)
+            if not verdicts[t["id"]]:
+                log(f"Quality test: grading {t['title']}: an empty answer")
         except Stopped:
             raise
         except Exception as e:
@@ -1285,6 +1320,13 @@ def make_room(jid, model, say):
         victims = [str(m) for m in (o.get("model_id") or []) if m] or \
             [str((o.get("candidate") or {}).get("model_id") or "")]
         victims = [m for m in victims if m and m != model]
+        # The Tiiny says it fits, but at (nearly) all of the NPU it may never finish loading (Sage 48% + Qwen3.8 52%
+        # hung): from 95% on, the biggest other model goes too (small ones, under 10%, stay).
+        need, used = o.get("npu_required"), o.get("npu_used")
+        if not o.get("unload_required") and isinstance(need, (int, float)) and isinstance(used, (int, float)) and used + need > 95:
+            big = biggest_other(model)
+            if big:
+                o["unload_required"], victims = True, [big]
         if not o.get("unload_required") or not victims:
             break
         for m in victims:
@@ -1463,15 +1505,29 @@ def chat_streamed(jid, model, body, say, timeout=1800):
     return clean("".join(text)), time.monotonic() - t0
 
 
+def chat_streamed_retry(jid, model, body, say, timeout=1800):
+    """chat_streamed with two tries more on a 5xx (a just-loaded model, the Tiiny busy for a moment)."""
+    for retry in range(3):
+        try:
+            return chat_streamed(jid, model, body, say, timeout)
+        except RuntimeError as e:
+            if "HTTP 5" not in str(e) or retry == 2:
+                raise
+        check_stop(jid, step_ok=False)
+        time.sleep(10 * (retry + 1))
+
+
 def run_chat(j, say):
     s, jid = j["spec"], j["id"]
     ensure(jid, s["model"], say)
     say("writing")
     body = {"model": s["model"], "max_tokens": int(s.get("max_tokens", 4000)),
             "messages": [{"role": "system", "content": s.get("system") or system()}, {"role": "user", "content": s["prompt"]}]}
-    text, secs = chat_streamed(jid, s["model"], body, say)
+    if s.get("thinking") == "off":
+        thinking_off(body, s["model"])  # a long answer (a fresh set of tasks) that long thinking left no room for
+    text, secs = chat_streamed_retry(jid, s["model"], body, say)
     if not text:
-        raise RuntimeError("The model sent an empty answer.")
+        raise RuntimeError("The model sent an empty answer (its thinking may have used up all its room).")
     return {"text": text, "secs": secs}, "an answer"
 
 
@@ -2112,6 +2168,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"runs": [r for r in runs if r.get("app", "normal") == CTX.app]})
         if path == "/temps":
             return self.reply(200, public_temps())
+        if path == "/log":
+            # The agent's log since a time (epoch seconds), for the app's log: what happened at night.
+            try:
+                since = float(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("since", ["0"])[0])
+            except ValueError:
+                since = 0.0
+            lines = [[round(t, 3), m] for t, m in LOG_BUF if t > since][-1000:]
+            return self.reply(200, {"lines": lines, "now": time.time()})
         if path == "/jobs":
             return self.reply(200, {"jobs": [public_job(j) for j in jobs_all() if j.get("app", "normal") == CTX.app]})
         m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/(result|files/([A-Za-z0-9_.-]{1,80}))", path)

@@ -1,5 +1,18 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.1.6 (NAS agent 2.2.4)
+- **Statistics:** every statistics window ends with the same three: Share (as text), Clear history (asks first) and Close.
+- **The NAS's own log comes into the app's log** (Activity): what happened at night and why something failed, when the
+  app next connects.
+- **"Added to tonight's queue" follows the job:** it shows when it runs (with its step), when it failed, and the result
+  when it's done; taken out of the queue, the message goes too. The same under 🌙 Tonight in Create.
+- **A fresh set of quality tasks works now:** written without thinking (Qwen3.8 thought for 50,000 characters and never
+  got to the tasks), on the phone and on the NAS.
+- **Quality test, more robust:** answers and grades come streamed (no more 10-minute cut), the grader has room to think
+  over long answers (summary, code and the letter came back ungraded), and on the NAS each tested model is unloaded
+  when it's done, so the grader loads into free room. The NAS also makes room when the NPU would be 95% full or more
+  (Sage 48% + Qwen3.8 52% never finished loading).
+
 ## What's new in 5.1.5 (NAS agent 2.2.3)
 - **Only what failed, again:**
   - **Speed test:** pairs that didn't finish are listed under the test; ↻ tests only those again (or 🌙 Tonight).
