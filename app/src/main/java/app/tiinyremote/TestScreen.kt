@@ -280,13 +280,10 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         val alsoHelper = most == 9 && m.id in testHelpers
                         DropdownMenuItem(
                             text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TestedMark(m.name in tested)
-                                    Text(
-                                        (if (on) "☑ " else "☐ ") + m.name + (if (m.id in recd) "\u00A0\u00A0👍" else ""),
-                                        color = if (alsoHelper) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f) else Color.Unspecified,
-                                    )
-                                }
+                                MarkedModel(
+                                    m.name in tested, on, m.name + (if (m.id in recd) "\u00A0\u00A0👍" else ""),
+                                    if (alsoHelper) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f) else Color.Unspecified,
+                                )
                             },
                             enabled = on || chosen.size < most,
                             onClick = { put(if (on) chosen - m.id else chosen + m.id) },
@@ -527,10 +524,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                 val on = m.id in chosen
                 DropdownMenuItem(
                     text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TestedMark(m.name in gradedHere)
-                            Text((if (on) "☑ " else "☐ ") + m.name + (if (m.id in recMains) "  👍" else ""))
-                        }
+                        MarkedModel(m.name in gradedHere, on, m.name + (if (m.id in recMains) "  👍" else ""))
                     },
                     enabled = on || chosen.size < 9,
                     onClick = { chosen = if (on) chosen - m.id else chosen + m.id; t.setQualitySet(chosen) },
@@ -961,6 +955,19 @@ internal fun NightQueue(st: StudioViewModel) {
     }
 }
 
+
+/**
+ * One line of the tests' model lists: ✓/?, the box, the name. Each in its own column, so a long name wraps under
+ * itself (with the box and mark kept beside it) instead of pushing the box onto a line of its own.
+ */
+@Composable
+private fun MarkedModel(known: Boolean, on: Boolean, name: String, color: Color = Color.Unspecified) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TestedMark(known)
+        Text(if (on) "☑" else "☐", color = color, modifier = Modifier.padding(end = 6.dp))
+        Text(name, color = color, modifier = Modifier.weight(1f, fill = false))
+    }
+}
 
 /** Before a model in the tests' model lists: green ✓ tested already, amber ? not tested yet (in this role, or set). */
 @Composable

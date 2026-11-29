@@ -81,6 +81,9 @@ object Stats {
     /** When the on-device dashboard last didn't answer: it's an optional add-on, so it's only retried once a minute. */
     @Volatile
     private var dashboardMissingAt = 0L
+    /** When /api/v1/sys/status last answered 404 (gone in TiinyOS 1.1.0): asked again only after an hour. */
+    private var sysMissingAt = 0L
+    private var probed = false
 
     /** The dashboard answered at least once: then it's asked every time, and a busy moment doesn't hide it for a minute. */
     @Volatile
@@ -103,6 +106,35 @@ object Stats {
         null
     }
 
+    /**
+     * The system's own RAM when nothing reports it: the Tiiny's 80 GB less the NPU's 48 GB (sys/status said 33 GB
+     * before TiinyOS 1.1.0 removed it; 80 here showed "14 / 80 GB").
+     */
+    private const val RAM_GB = 33.0
+
+    /**
+     * /api/v1/sys/status is gone since TiinyOS 1.1.0 (404): once per app start, asks where its numbers may have moved
+     * and logs only the answer codes and the JSON's top-level keys (no values), so the app can follow.
+     */
+    private fun probe(c: DeviceClient) {
+        val paths = listOf(
+            "/api/v1/sys/device_info", "/api/v1/sys/performance?limit=1", "/api/v1/sys/info", "/api/v1/sys/stats",
+            "/api/v1/sys/storage", "/api/v1/sys/disk", "/api/v1/sys/memory", "/api/v1/system/status", "/api/v1/system/info",
+            "/api/v1/device/status", "/api/v1/device/info", "/api/v1/status", "/api/v1/storage", "/api/v2/sys/status",
+            "/openapi.json", "/docs", "/swagger/index.html",
+        )
+        val lines = paths.map { path ->
+            try {
+                val r = c.request("GET", path, null, 5, log = false)
+                val keys = if (r.ok) runCatching { r.json().keys().asSequence().toList().joinToString(", ") }.getOrNull() else null
+                "$path -> ${r.code}" + (keys?.let { " · keys: ${it.take(200)}" } ?: "")
+            } catch (e: Exception) {
+                "$path -> ${e.javaClass.simpleName}"
+            }
+        }
+        ApiLog.add("The Tiiny no longer has /api/v1/sys/status (free storage, RAM size). Where its numbers may be now:\n" + lines.joinToString("\n"), "Device")
+    }
+
     fun read(settings: AppSettings): DeviceStats {
         var s = DeviceStats()
         val c = DeviceClient(settings.tiinyUrl, settings.apiKey)
@@ -112,6 +144,7 @@ object Stats {
             disk = null
             dashboardMissingAt = 0L
             dashboardSeen = false
+            sysMissingAt = 0L
         }
         // /api/v1/sys/status is read at most once per round, for the RAM total and the storage.
         var sys: JSONObject? = null
@@ -119,8 +152,14 @@ object Stats {
         fun sysStatus(): JSONObject? {
             if (!sysRead) {
                 sysRead = true
+                if (System.currentTimeMillis() - sysMissingAt < 3_600_000L) return null
                 sys = try {
-                    c.request("GET", "/api/v1/sys/status", null, 5, log = false).takeIf { it.ok }?.json()
+                    val r = c.request("GET", "/api/v1/sys/status", null, 5, log = false)
+                    if (r.code == 404) {
+                        sysMissingAt = System.currentTimeMillis()
+                        if (!probed) { probed = true; probe(c) }
+                    }
+                    r.takeIf { it.ok }?.json()
                 } catch (e: Exception) {
                     null
                 }
@@ -186,12 +225,12 @@ object Stats {
             }
         } catch (e: Exception) {
         }
-        // RAM: the sizes if the status has them; the total otherwise from /api/v1/sys/status, else the Tiiny's 80 GB.
+        // RAM: the sizes if the status has them; the total otherwise from /api/v1/sys/status, else RAM_GB.
         if (s.ramTotalGb != null) ramTotal = s.ramTotalGb
         if (ramTotal == null && s.gateway) {
             ramTotal = sysStatus()?.let { o ->
                 (o.optJSONObject("memory") ?: o.optJSONObject("mem") ?: o.optJSONObject("ram"))?.gb("total")
-            } ?: 80.0
+            } ?: RAM_GB
         }
         val total = s.ramTotalGb ?: ramTotal
         if (total != null) s = s.copy(ramTotalGb = total, ramUsedGb = s.ramUsedGb ?: s.memPct?.let { it / 100 * total })

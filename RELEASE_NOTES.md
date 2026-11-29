@@ -1,5 +1,13 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.1.13
+- **The tests' model lists line up again:** the ✓/? mark, the box and the name each keep their own column; a long name
+  wraps under itself.
+- **TiinyOS 1.1.0:** the Tiiny no longer answers /api/v1/sys/status, so the log filled with "404" every minute and the
+  RAM showed "/ 80 GB". The app now asks it at most once an hour, shows the system's 33 GB, and once per start logs
+  where the free-storage figure may have moved (answer codes and field names only), so it can follow. Model names
+  that the new TiinyOS gives with the maker in front ("empero-ai/…") are shown short again.
+
 ## What's new in 5.1.12 (NAS agent 2.2.9)
 - **✓ and ? in the tests' model lists:** in Test, a green ✓ before a model means it has been tested already, an amber ?
   that it hasn't. Speed test: per role (as helper, as main model). Quality test: on the chosen set of tasks, so a new
