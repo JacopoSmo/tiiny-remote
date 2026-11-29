@@ -399,8 +399,8 @@ class TiinyApi(url: String, private val key: String) {
                 id in pending -> "loading"
                 else -> "stopped"
             }
-            val display = m.optString("display_name").takeIf { it.isNotBlank() && it != "null" }
-                ?: id.substringAfterLast('/')
+            // Short, without the maker: since TiinyOS 1.1.0 some display names are the full id ("empero-ai/Qwythos-…").
+            val display = (m.optString("display_name").takeIf { it.isNotBlank() && it != "null" } ?: id).substringAfterLast('/')
             models.add(
                 ModelInfo(
                     id = id,
