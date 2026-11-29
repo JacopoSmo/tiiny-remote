@@ -31,12 +31,12 @@ object DecisionTest {
         .put("high", "maths, code, logic, analysis, comparisons, planning or anything tricky")
 
     /** The d3 model's pick for [q] and the raw answer (logged once, to see the Tiiny's form). */
-    fun d3(c: DeviceClient, model: String, q: String): Pair<String?, String> {
+    fun d3(c: DeviceClient, model: String, q: String, timeoutSec: Int = 30): Pair<String?, String> {
         val body = JSONObject().put("model", model).put("state", "A user's message to a chat assistant:\n\n" + q.take(2000))
             .put("questions", JSONObject().put("depth", JSONObject().put("type", "choice")
                 .put("instructions", "How much should a careful assistant think before answering this message?")
                 .put("criteria", CRITERIA)))
-        val r = c.request("POST", "/v1/systemone", body, 30, log = false)
+        val r = c.request("POST", "/v1/systemone", body, timeoutSec, log = false)
         if (!r.ok) throw MediaException("${model.substringAfterLast('/')}: ${r.error()}")
         val o = r.json()
         val a = o.optJSONObject("answers")?.optJSONObject("depth")

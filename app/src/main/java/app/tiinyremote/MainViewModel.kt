@@ -186,7 +186,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun keepReady(models: List<ModelInfo>) {
         val st = settings
-        if (!st.keepAsr && !st.keepOcr && !st.keepEmbed && !st.keepRerank && !st.keepTts) return
+        if (!st.keepAsr && !st.keepOcr && !st.keepEmbed && !st.keepRerank && !st.keepTts && !st.keepDecide) return
         val now = System.currentTimeMillis()
         if (now - readyTried < 60_000 || NpuGate.busy || NpuGate.testing || models.any { it.status == "loading" }) return
         val free = 100 - models.filter { it.status == "running" }.sumOf { it.npuUsage ?: 0.0 }
@@ -196,6 +196,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (st.keepEmbed) "projects' search" to { m: ModelInfo -> m.isEmbedder } else null,
             if (st.keepRerank) "projects' search order" to { m: ModelInfo -> m.isReranker } else null,
             if (st.keepTts) "reading aloud" to { m: ModelInfo -> m.isSpeech } else null,
+            if (st.keepDecide) "Thinking on Auto" to { m: ModelInfo -> m.isDecider } else null,
         )
         for ((what, kind) in wanted) {
             if (models.any { it.status == "running" && kind(it) }) continue
@@ -379,17 +380,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun unload(model: ModelInfo) {
         // Unloading an "Always ready" model yourself means you don't want it kept: that setting goes off.
         val s0 = settings
-        if (s0.keepAsr && model.isAsr || s0.keepOcr && model.isOcr || s0.keepEmbed && model.isEmbedder || s0.keepRerank && model.isReranker || s0.keepTts && model.isSpeech) {
+        if (s0.keepAsr && model.isAsr || s0.keepOcr && model.isOcr || s0.keepEmbed && model.isEmbedder || s0.keepRerank && model.isReranker || s0.keepTts && model.isSpeech || s0.keepDecide && model.isDecider) {
             setDisplay(s0.copy(
                 keepAsr = s0.keepAsr && !model.isAsr, keepOcr = s0.keepOcr && !model.isOcr,
                 keepEmbed = s0.keepEmbed && !model.isEmbedder, keepRerank = s0.keepRerank && !model.isReranker,
-                keepTts = s0.keepTts && !model.isSpeech,
+                keepTts = s0.keepTts && !model.isSpeech, keepDecide = s0.keepDecide && !model.isDecider,
             ))
             val what = when {
                 model.isAsr -> "speech-to-text"
                 model.isOcr -> "OCR"
                 model.isEmbedder -> "the embedding model"
                 model.isSpeech -> "reading aloud"
+                model.isDecider -> "the decision model"
                 else -> "the reranker"
             }
             toast("Always ready: $what switched off")

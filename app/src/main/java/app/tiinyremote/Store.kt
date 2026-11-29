@@ -74,6 +74,8 @@ data class AppSettings(
     val keepRerank: Boolean = false,
     /** Always ready: a voice model for reading aloud (the smallest: Kokoro or Supertonic take almost nothing). */
     val keepTts: Boolean = false,
+    /** Always ready: a d3 decision model, which picks the depth for Thinking on Auto (DecisionTest: right and quick). */
+    val keepDecide: Boolean = false,
     /** The screen the app opens on: "last" (where you left it) or a section's number. */
     val startScreen: String = "last",
     /** The sidebar's top part, in your order (section numbers, comma-separated); Activity, Models and Settings stay below. */
@@ -158,6 +160,7 @@ class Store(context: Context) {
         keepEmbed = prefs.getBoolean("keep_embed", false),
         keepRerank = prefs.getBoolean("keep_rerank", false),
         keepTts = prefs.getBoolean("keep_tts", false),
+        keepDecide = prefs.getBoolean("keep_decide", false),
         startScreen = prefs.getString("start_screen", "last") ?: "last",
         navOrder = prefs.getString("nav_order", "") ?: "",
     )
@@ -211,6 +214,7 @@ class Store(context: Context) {
             .putBoolean("keep_embed", s.keepEmbed)
             .putBoolean("keep_rerank", s.keepRerank)
             .putBoolean("keep_tts", s.keepTts)
+            .putBoolean("keep_decide", s.keepDecide)
             .putString("start_screen", s.startScreen)
             .putString("nav_order", s.navOrder)
             .apply()
