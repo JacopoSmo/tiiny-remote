@@ -1,5 +1,12 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.1.11 (NAS agent 2.2.8)
+- **Grading measured:** for each graded task the log now says how long it took, how much the grader thought, and whether
+  it stopped at its limit, e.g. "grading Summary: 4 min 12 s, 18k characters". On the NAS and on the phone.
+- **The grader's limit is 9,000 tokens per task** (was 16,000): it trims only the extremes. A grade that comes back
+  empty is still asked again without thinking. After a test or two, the measurements show where the limit belongs.
+  Update the NAS agent.
+
 ## What's new in 5.1.10 (NAS agent 2.2.7)
 - **The German letter, take two:** the NAS's log showed the real cause: the grader (Qwen3.8) thought it over for about
   14 minutes and then wrote nothing at all. A grade that comes back empty is now asked again without thinking, which
