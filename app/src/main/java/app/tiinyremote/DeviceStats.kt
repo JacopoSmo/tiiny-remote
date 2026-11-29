@@ -84,6 +84,7 @@ object Stats {
     /** When /api/v1/sys/status last answered 404 (gone in TiinyOS 1.1.0): asked again only after an hour. */
     private var sysMissingAt = 0L
     private var probed = false
+    private var storageLogged = false
 
     /** The dashboard answered at least once: then it's asked every time, and a busy moment doesn't hide it for a minute. */
     @Volatile
@@ -121,7 +122,8 @@ object Stats {
             "/api/v1/sys/device_info", "/api/v1/sys/performance?limit=1", "/api/v1/sys/info", "/api/v1/sys/stats",
             "/api/v1/sys/storage", "/api/v1/sys/disk", "/api/v1/sys/memory", "/api/v1/system/status", "/api/v1/system/info",
             "/api/v1/device/status", "/api/v1/device/info", "/api/v1/status", "/api/v1/storage", "/api/v2/sys/status",
-            "/openapi.json", "/docs", "/swagger/index.html",
+            "/api/v1/sys/performance", "/api/v1/performance", "/api/v1/sys/metrics", "/api/v1/metrics", "/api/v1/sys/requests",
+            "/api/v1/stats",
         )
         val lines = paths.map { path ->
             try {
@@ -235,13 +237,25 @@ object Stats {
         val total = s.ramTotalGb ?: ramTotal
         if (total != null) s = s.copy(ramTotalGb = total, ramUsedGb = s.ramUsedGb ?: s.memPct?.let { it / 100 * total })
 
-        // Storage changes slowly: read it once a minute.
+        // Storage changes slowly: read it once a minute. Since TiinyOS 1.1.0 from /api/v1/sys/storage.
         val d = disk
         if (d == null || System.currentTimeMillis() - d.first > 60_000) {
             val dk = sysStatus()?.optJSONObject("disk")
             val dTotal = dk?.num("total_bytes")
             val dUsed = dk?.num("used_bytes")
-            val v = if (dTotal != null && dUsed != null && dTotal > 0) (dTotal - dUsed).coerceAtLeast(0.0) / 1e9 to dTotal / 1e9 else null
+            val v = if (dTotal != null && dUsed != null && dTotal > 0) (dTotal - dUsed).coerceAtLeast(0.0) / 1e9 to dTotal / 1e9
+            else if (s.gateway) try {
+                val r = c.request("GET", "/api/v1/sys/storage", null, 5, log = false)
+                if (r.ok) r.json().let { o ->
+                    if (!storageLogged) {
+                        storageLogged = true
+                        ApiLog.add("sys/storage (the shape; texts left out): ${StorageMath.shape(o).take(600)}", "Device")
+                    }
+                    StorageMath.freeAndTotalGb(o)
+                } else null
+            } catch (e: Exception) {
+                null
+            } else null
             disk = System.currentTimeMillis() to v
         }
         disk?.second?.let { (f, t) ->

@@ -1,5 +1,11 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.1.14
+- **Free storage is back in the status bar:** TiinyOS 1.1.0 moved it to /api/v1/sys/storage (found by 5.1.13's check).
+  The first time, the log notes the form of that answer (figures only, no names or paths).
+- **Activity → the Tiiny's request statistics:** TiinyOS 1.1.0 no longer offers them. The app's check now also looks
+  for where they may have moved.
+
 ## What's new in 5.1.13
 - **The tests' model lists line up again:** the ✓/? mark, the box and the name each keep their own column; a long name
   wraps under itself.
