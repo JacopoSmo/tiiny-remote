@@ -1,5 +1,9 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.1.7 (NAS agent 2.2.5)
+- The NAS makes room from 97% of the NPU on (was 95%): only then does it unload the biggest other model first. The app
+  itself is unchanged; update the NAS agent.
+
 ## What's new in 5.1.6 (NAS agent 2.2.4)
 - **Statistics:** every statistics window ends with the same three: Share (as text), Clear history (asks first) and Close.
 - **The NAS's own log comes into the app's log** (Activity): what happened at night and why something failed, when the
@@ -11,7 +15,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Quality test, more robust:** answers and grades come streamed (no more 10-minute cut), the grader has room to think
   over long answers (summary, code and the letter came back ungraded), and on the NAS each tested model is unloaded
   when it's done, so the grader loads into free room. The NAS also makes room when the NPU would be 95% full or more
-  (Sage 48% + Qwen3.8 52% never finished loading).
+  (Sage 48% + Qwen3.8 52% never finished loading; 97% from 5.1.7).
 
 ## What's new in 5.1.5 (NAS agent 2.2.3)
 - **Only what failed, again:**

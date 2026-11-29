@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.2.4"
+VERSION = "2.2.5"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1321,9 +1321,9 @@ def make_room(jid, model, say):
             [str((o.get("candidate") or {}).get("model_id") or "")]
         victims = [m for m in victims if m and m != model]
         # The Tiiny says it fits, but at (nearly) all of the NPU it may never finish loading (Sage 48% + Qwen3.8 52%
-        # hung): from 95% on, the biggest other model goes too (small ones, under 10%, stay).
+        # hung): from 97% on, the biggest other model goes too (small ones, under 10%, stay).
         need, used = o.get("npu_required"), o.get("npu_used")
-        if not o.get("unload_required") and isinstance(need, (int, float)) and isinstance(used, (int, float)) and used + need > 95:
+        if not o.get("unload_required") and isinstance(need, (int, float)) and isinstance(used, (int, float)) and used + need >= 97:
             big = biggest_other(model)
             if big:
                 o["unload_required"], victims = True, [big]
