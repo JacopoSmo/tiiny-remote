@@ -11,7 +11,11 @@ import org.json.JSONObject
  */
 
 /** One task: what the models are asked, and what the grader checks ([rubric], with the right answer where there is one). */
-data class QualityTask(val id: String, val title: String, val prompt: String, val rubric: String, val maxTokens: Int = 1500)
+/**
+ * One task of the quality test. [check]: graded by the app's own code instead of the grader (a task with one right
+ * answer: "math153", "extract", "bullets3"; see QualityCheck); blank: the grader grades it.
+ */
+data class QualityTask(val id: String, val title: String, val prompt: String, val rubric: String, val maxTokens: Int = 1500, val check: String = "")
 
 /** One model's answer to one task, and the seconds it took (thinking included). An empty text: no answer (an error). */
 data class QualityAnswer(val task: String, val model: String, val text: String, val secs: Double)
@@ -108,6 +112,7 @@ object QualityMath {
                 "is it actually moving? Show the steps.",
             "Right answer: 153 minutes (2 h 45 min = 165 min, minus 12 min of stops). A wrong number scores 1–3.",
             800,
+            check = "math153",
         ),
         QualityTask(
             "code", "Code",
@@ -127,6 +132,7 @@ object QualityMath {
             "Exactly: {\"name\": \"Marta Keller\", \"date\": \"2026-03-14\", \"people\": 5, \"allergies\": [\"nuts\", \"gluten\"]} " +
                 "(wording of the allergies may differ slightly). Only JSON, nothing around it. Each wrong or missing value costs points.",
             400,
+            check = "extract",
         ),
         QualityTask(
             "german", "German letter",
@@ -143,6 +149,7 @@ object QualityMath {
             "Exactly three bullet points, each at most 10 words, nothing else at all (no heading, no intro, no closing line). " +
                 "Content sensible. Any extra line or a fourth point: at most 4.",
             300,
+            check = "bullets3",
         ),
     )
 
@@ -249,7 +256,8 @@ object QualityMath {
         return scores.joinToString("\n") { s ->
             "${s.model}: ${if (s.average.isNaN()) "—" else SpeedMath.f(s.average)} of 10" +
                 (if (s.secs.isNaN()) "" else " · ${SpeedMath.f(s.secs)} s per answer")
-        } + "\nGraded by ${raw.judgeName}" + if (self) " (it graded its own answers too, unknowingly: read its score with care)." else "."
+        } + if (allChecked(tasks)) "\nChecked by the app (each task has one right answer)." else
+            "\nGraded by ${raw.judgeName}" + if (self) " (it graded its own answers too, unknowingly: read its score with care)." else "."
     }
 
     // How the NAS agent hands back what it got.
@@ -274,12 +282,23 @@ object QualityMath {
     /** The tasks as sent to the NAS agent (so it asks exactly these). */
     fun tasksJson(tasks: List<QualityTask> = TASKS): JSONArray = JSONArray(tasks.map {
         JSONObject().put("id", it.id).put("title", it.title).put("prompt", it.prompt).put("rubric", it.rubric).put("max_tokens", it.maxTokens)
+            .also { o -> if (it.check.isNotBlank()) o.put("check", it.check) }
     })
 
     // ---------- the task sets: the fixed reference, and fresh ones the Tiiny's strongest model writes ----------
 
     const val REFERENCE = "reference"
     val REFERENCE_SET = QualitySet(REFERENCE, "Reference (built in)", 0L, "built in", TASKS)
+
+    /**
+     * The quick check (idea from the Tiiny LLM Lab's smoke tests): only the reference tasks with one right answer, all
+     * checked by the app's code, so no grader is loaded. A first impression of a new model in a minute or two.
+     */
+    const val QUICK = "quick"
+    val QUICK_SET = QualitySet(QUICK, "Quick check (checked by the app)", 0L, "built in", TASKS.filter { it.check.isNotBlank() })
+
+    /** Every task of [tasks] is checked by code: nobody grades. */
+    fun allChecked(tasks: List<QualityTask>) = tasks.isNotEmpty() && tasks.all { it.check.isNotBlank() }
 
     /** What the strongest model is asked for a fresh set (shown in full under ⓘ). */
     const val FRESH_SYSTEM = "You write test tasks for comparing AI chat models. You answer with JSON only."
@@ -332,7 +351,7 @@ object QualityMath {
     fun setFrom(o: JSONObject): QualitySet? {
         val a = o.optJSONArray("tasks") ?: return null
         val tasks = (0 until a.length()).mapNotNull { i ->
-            a.optJSONObject(i)?.let { QualityTask(it.optString("id"), it.optString("title"), it.optString("prompt"), it.optString("rubric"), it.optInt("max_tokens", 1500)) }
+            a.optJSONObject(i)?.let { QualityTask(it.optString("id"), it.optString("title"), it.optString("prompt"), it.optString("rubric"), it.optInt("max_tokens", 1500), it.optString("check")) }
         }
         if (tasks.isEmpty() || o.optString("id").isBlank()) return null
         return QualitySet(o.optString("id"), o.optString("title"), o.optLong("made"), o.optString("by"), tasks)

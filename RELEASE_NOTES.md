@@ -1,5 +1,19 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.2.2 (NAS agent 2.4.0)
+- **Checked by the app:** the three reference tasks with one right answer (Arithmetic: 153 minutes; Data extraction:
+  the booking as JSON; Following instructions: three short bullet points) are now checked by the app's code, not by
+  the grader: faster, the same every time, and the grader no longer grades its own answers there. The other five are
+  graded as before. Ideas from the Tiiny LLM Lab. Run the reference test once more so all grades are made the same way.
+- **Quick check:** Test → Tasks: "Quick check" asks only those three, so no grader is loaded: a first impression of a
+  new model in a minute or two, with ✓/? per model like the other sets. After a chat model's download, the app
+  points to it.
+- **Decision test:** with a d3 decision model on the Tiiny (Store: vllm-sr/d3-lite, 7% of the NPU), Test → Fast
+  helper offers a test: the helper and the d3 model get the same 12 questions (how deeply to think, with the right
+  answer known) and the log says which is right more often and how fast. The helper stays unless d3 is clearly
+  better.
+- Update the NAS agent: it leaves the checked tasks to the app.
+
 ## What's new in 5.2.1
 - **The recommendation review finishes:** in one go (105 Store models, 22 tasks) Qwen3.8 thought for over 20 minutes and
   the connection timed out. It now asks in 4 rounds (chat and text; images; voice and reading; music, 3D, video and

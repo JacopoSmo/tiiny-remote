@@ -1,0 +1,46 @@
+package app.tiinyremote
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class QualityCheckTest {
+    private fun s(kind: String, a: String) = QualityCheck.score(kind, a)!!.first
+
+    @Test fun math() {
+        assertEquals(10, s("math153", "2 h 45 min = 165 min\n165 − 4 × 3 = 153\n**153 minutes**"))
+        assertEquals(10, s("math153", "<think>maybe 165</think>The train moves for 153 minutes in total, out of 165."))
+        assertEquals(5, s("math153", "165 - 12 = 153... wait, it's 141 minutes."))
+        assertEquals(2, s("math153", "It moves 165 minutes."))
+        assertEquals(1, s("math153", ""))
+    }
+
+    @Test fun extract() {
+        assertEquals(10, s("extract", """{"name": "Marta Keller", "date": "2026-03-14", "people": 5, "allergies": ["nuts", "gluten"]}"""))
+        assertEquals(9, s("extract", "```json\n{\"name\": \"Marta Keller\", \"date\": \"2026-03-14\", \"people\": 5, \"allergies\": [\"tree nuts\", \"gluten-free\"]}\n```"))
+        assertEquals(8, s("extract", """{"name": "Marta Keller", "date": "2026-03-14", "people": 4, "allergies": ["nuts", "gluten"]}"""))
+        assertEquals(1, s("extract", "Marta Keller, 14 March, five people"))
+    }
+
+    @Test fun bullets() {
+        assertEquals(10, s("bullets3", "- Strengthens your heart\n- Lifts your mood\n- Helps you sleep better"))
+        assertEquals(4, s("bullets3", "Here you go:\n- Strengthens your heart\n- Lifts your mood\n- Helps you sleep better"))
+        assertEquals(4, s("bullets3", "1. Heart\n2. Mood\n3. Sleep\n4. Weight"))
+        assertEquals(8, s("bullets3", "• It strengthens your heart and lungs and also your legs over time\n• Lifts mood\n• Better sleep"))
+    }
+
+    @Test fun rawGetsCheckedVerdicts() {
+        val task = QualityMath.TASKS.first { it.id == "math" }
+        val raw = QualityRaw("Judge", listOf(QualityAnswer("math", "M1", "= 153", 3.0), QualityAnswer("math", "M2", "165", 3.0)), emptyMap(), emptyMap())
+        val done = QualityCheck.apply(raw, listOf(task))
+        val v = JSONObject(done.verdicts.getValue("math"))
+        assertEquals(listOf("M1", "M2"), done.order.getValue("math"))
+        assertEquals(10, v.getJSONObject("A").getInt("score"))
+        assertEquals(2, v.getJSONObject("B").getInt("score"))
+        val scores = QualityMath.analyze(done, listOf(task))
+        assertEquals(10.0, scores.first { it.model == "M1" }.perTask.getValue("math"), 1e-9)
+        assertTrue(QualityMath.allChecked(QualityMath.QUICK_SET.tasks))
+        assertEquals(3, QualityMath.QUICK_SET.tasks.size)
+    }
+}

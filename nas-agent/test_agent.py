@@ -247,6 +247,21 @@ class QualityTest(unittest.TestCase):
         graded = [b for b in FakeTiiny.chat_bodies if b["model"] == "Q/Judge"]
         self.assertEqual(len(graded), 2)
 
+    def test_checked_tasks_skip_the_grader(self):
+        setup_app()
+        FakeTiiny.chat_bodies = []
+        tasks = [{"id": "t1", "title": "T1", "prompt": "Do one", "rubric": "R1", "max_tokens": 100},
+                 {"id": "math", "title": "Arithmetic", "prompt": "Sum?", "rubric": "153", "max_tokens": 100, "check": "math153"}]
+        spec = {"models": [{"id": "Q/Big", "name": "Big"}], "judge": {"id": "Q/Judge", "name": "Judge"},
+                "tasks": tasks, "answer_system": "Be helpful.", "grade": {"intro": "You are grading answers.\n\n", "outro": "JSON"},
+                "order": {"t1": ["Big"], "math": ["Big"]}}
+        j = job("quality", spec)
+        agent.run_job(j)
+        raw = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]
+        self.assertEqual(set(raw["verdicts"]), {"t1"})                 # the app checks "math" itself
+        self.assertEqual(len(raw["answers"]), 2)                        # but it was answered
+        self.assertEqual(len([b for b in FakeTiiny.chat_bodies if b["model"] == "Q/Judge"]), 1)
+
 
 class Again(unittest.TestCase):
     def test_a_stuck_model_is_asked_again_once(self):

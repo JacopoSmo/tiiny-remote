@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.3.0"
+VERSION = "2.4.0"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1289,9 +1289,10 @@ def run_quality(j, say):
                 pass
     check_stop(jid)
     verdicts = {}
-    regrade = [t for t in tasks if t["id"] in asked or t["id"] not in given_verdicts]
+    # Tasks with one right answer ("check") are graded by the app's code when the result arrives: no grader here.
+    regrade = [t for t in tasks if not t.get("check") and (t["id"] in asked or t["id"] not in given_verdicts)]
     for t in tasks:
-        if t not in regrade:
+        if t not in regrade and t["id"] in given_verdicts:
             verdicts[t["id"]] = given_verdicts[t["id"]]
     if regrade:
         make_room(jid, judge["id"], say)

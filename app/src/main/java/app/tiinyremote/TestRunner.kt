@@ -24,6 +24,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * more for each further answer side by side, at most 16,000; the log keeps measuring, to tune it with nine.
  */
 internal const val GRADE_ROOM = 6000
+
+/** Who "graded" a set checked entirely by code (the quick check). */
+internal const val CHECKED_BY = "the app"
 internal fun gradeRoom(answers: Int): Int = minOf(16000, GRADE_ROOM + 1500 * (answers - 1).coerceAtLeast(0))
 
 /** The title of a NAS job that writes a fresh set of quality tasks: its answer becomes the set (NightShift.import). */
@@ -581,7 +584,7 @@ class Tests(
     }
 
     /** Every set to choose from: the reference first, then the fresh ones. */
-    fun taskSets(): List<QualitySet> = listOf(QualityMath.REFERENCE_SET) + _sets.value
+    fun taskSets(): List<QualitySet> = listOf(QualityMath.REFERENCE_SET, QualityMath.QUICK_SET) + _sets.value
 
     fun taskSet(id: String): QualitySet = taskSets().firstOrNull { it.id == id } ?: QualityMath.REFERENCE_SET
 
@@ -602,13 +605,59 @@ class Tests(
         return set
     }
 
+    private val _decision = MutableStateFlow<String?>(null)
+
+    /** The decision test (helper or d3 model for Auto thinking): "Testing…" while it runs, then its verdict. */
+    val decision: StateFlow<String?> = _decision.asStateFlow()
+
+    /**
+     * Asks [helper] and the decision model [d3] the same 12 questions (DecisionTest). Loads what isn't loaded, and
+     * afterwards unloads the decision model again if it wasn't loaded before.
+     */
+    fun decisionTest(helper: ModelInfo, d3: ModelInfo) {
+        if (_decision.value?.startsWith("Testing") == true) return
+        if (!deviceBusy.compareAndSet(false, true)) {
+            note("The Tiiny is busy with a job: run the test when it's done.")
+            return
+        }
+        NpuGate.testing = true
+        _decision.value = "Testing…"
+        scope.launch {
+            try {
+                _decision.value = withContext(Dispatchers.IO) {
+                    val c = client()
+                    val before = Tools.runningIds(c)
+                    val p = Progress({ m, _ -> _decision.value = "Testing: $m…" }, { false })
+                    try {
+                        for (m in listOf(helper, d3)) if (m.id !in Tools.runningIds(c, log = false)) {
+                            _decision.value = "Testing: loading ${m.name}…"
+                            Tools.launch(c, m.id, p)
+                        }
+                        val (h, d) = Work.labelled("Decision test: helper or decision model") {
+                            DecisionTest.run(c, helper.id, d3.id) { _decision.value = "Testing: $it…" }
+                        }
+                        DecisionTest.verdict(h, d).also { ApiLog.add(it, "Chat") }
+                    } finally {
+                        if (d3.id !in before) runCatching { Tools.stop(c, d3.id) }
+                    }
+                }
+            } catch (e: Exception) {
+                _decision.value = "Decision test failed: ${e.message}"
+                ApiLog.add("Decision test failed: ${e.message}", "Chat", isProblem = true)
+            } finally {
+                NpuGate.testing = false
+                deviceBusy.set(false)
+            }
+        }
+    }
+
     private val _fresh = MutableStateFlow<String?>(null)
     /** Making a fresh set on the phone: its progress, then what came of it. */
     val fresh: StateFlow<String?> = _fresh.asStateFlow()
 
     /** A fresh set of tasks written by [judge] (the strongest chat model): now on the phone, or [night] on the NAS. */
     fun makeFreshSet(judge: ModelInfo, night: Boolean) {
-        val prompt = QualityMath.freshPrompt(chosenTaskSet().tasks)
+        val prompt = QualityMath.freshPrompt(chosenTaskSet().takeIf { it.id != QualityMath.QUICK }?.tasks ?: QualityMath.TASKS)
         if (night) {
             scope.launch {
                 _fresh.value = try {
@@ -716,8 +765,9 @@ class Tests(
     }
 
     /** A quality test's raw results (from the phone or the NAS) graded, kept for History; the text. */
-    fun keepQuality(raw: QualityRaw, by: String, note: String = "", replaces: Long = 0L): String {
-        val tasks = taskSet(raw.set).tasks
+    fun keepQuality(raw0: QualityRaw, by: String, note: String = "", replaces: Long = 0L): String {
+        val tasks = taskSet(raw0.set).tasks
+        val raw = QualityCheck.apply(raw0, tasks).let { if (QualityMath.allChecked(tasks)) it.copy(judgeName = CHECKED_BY) else it }
         val at = System.currentTimeMillis()
         val recs = QualityMath.records(raw, at, by, tasks).map { it.copy(note = note) }
         // Asked again: the grades of the earlier, incomplete run make way for the completed ones.
@@ -849,9 +899,16 @@ class Tests(
                             order[t.id] = again!!.raw.order.getValue(t.id)
                             verdicts[t.id] = again.raw.verdicts.getValue(t.id)
                         }
-                        if (keep.size < tasks.size) onlyLoaded(c, listOf(judge), ::show, p)
+                        // Tasks with one right answer are checked by the app's code (QualityCheck): no grader needed for them.
+                        val checked = tasks.filter { it.check.isNotBlank() && it !in keep }
+                        for (t in checked) {
+                            val shown = again?.raw?.order?.get(t.id) ?: QualityMath.order(names, t.id, seed)
+                            order[t.id] = shown
+                            verdicts[t.id] = QualityCheck.verdict(t, shown, answers)
+                        }
+                        if (keep.size + checked.size < tasks.size) onlyLoaded(c, listOf(judge), ::show, p)
                         for ((k, task) in tasks.withIndex()) {
-                            if (task in keep) continue
+                            if (task in keep || task in checked) continue
                             if (qualityStop) break
                             show("${judge.name} grades task ${k + 1} of ${tasks.size}: ${task.title}")
                             val shown = again?.raw?.order?.get(task.id) ?: QualityMath.order(names, task.id, seed)

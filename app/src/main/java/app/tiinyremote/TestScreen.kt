@@ -224,6 +224,16 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
             Switch(checked = cur.autoAsksHelper, onCheckedChange = { vm.setDisplay(cur.copy(autoAsksHelper = it)) })
         }
+        // Helper or a d3 decision model for this? Only offered with a d3 model on the Tiiny (Store: vllm-sr/d3-lite).
+        val d3 = s.models.filter { it.id.startsWith("vllm-sr/d3") }.minByOrNull { it.npuUsage ?: 100.0 }
+        val helperModel = chatModels.firstOrNull { it.id == helper }
+        val decision by st.tests.decision.collectAsState()
+        if (d3 != null && helperModel != null) {
+            OutlinedButton(onClick = { st.tests.decisionTest(helperModel, d3) }, enabled = decision?.startsWith("Testing") != true, modifier = Modifier.fillMaxWidth()) {
+                Text("Decision test: ${helperModel.name} or ${d3.name}?", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            decision?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
         val speed by st.tests.speed.collectAsState()
         val small = chatModels.firstOrNull { it.id == helper && it.running }
         val big = chatModels.firstOrNull { it.running && it.id == st.pick("chat") && it.id != helper }
@@ -543,7 +553,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     }
     val fresh by t.fresh.collectAsState()
     val writing = fresh?.startsWith("Writing") == true
-    if (QualityMath.tooEasy(latestInSet)) Text(
+    if (setId != QualityMath.QUICK && QualityMath.tooEasy(latestInSet)) Text(
         "Most models score 9 or more on these tasks: they no longer tell the models apart. A fresh, harder set helps.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
@@ -718,15 +728,20 @@ private fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                 for (task in set.tasks) {
                     Text(task.title, style = MaterialTheme.typography.titleSmall)
                     PromptBox(task.prompt)
-                    Text("What the grader checks: ${task.rubric}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        if (task.check.isNotBlank()) "Checked by the app's code (one right answer, no grader): ${task.rubric}" else "What the grader checks: ${task.rubric}",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 HorizontalDivider()
                 Text("The grader's instruction", style = MaterialTheme.typography.titleSmall)
                 PromptBox(QualityMath.GRADE_INTRO.trim() + "\n\n[the task, what a good answer does, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
                 Text("For a fresh set, the strongest model is asked", style = MaterialTheme.typography.titleSmall)
-                PromptBox(QualityMath.freshPrompt(set.tasks))
+                PromptBox(QualityMath.freshPrompt(set.takeIf { it.id != QualityMath.QUICK }?.tasks ?: QualityMath.TASKS))
                 Text(
-                    "Each model answers as in a chat, with its own thinking; no answer (an error) counts as 1. The reference set " +
+                    "Each model answers as in a chat, with its own thinking; no answer (an error) counts as 1. Tasks with one right " +
+                        "answer (Arithmetic, Data extraction, Following instructions) are checked by the app's code, the others graded. " +
+                        "Quick check: only those three, so no grader is loaded: a first impression of a new model. The reference set " +
                         "never changes, so its grades stay comparable over months. When it gets too easy (most models at 9 or more), " +
                         "or once a month with the night shift on, the strongest model writes a fresh, harder set; the app checks " +
                         "that it's complete and keeps the newest three.",
