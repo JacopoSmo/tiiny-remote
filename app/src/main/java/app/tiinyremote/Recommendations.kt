@@ -189,6 +189,7 @@ object Recs {
                 p.update("${model.name} is thinking it over (${thought / 1000}k characters)", null)
             }
         }, { p.cancelled() })
+        val t0 = System.nanoTime()
         val done = try {
             ask().also { if (!it.ended) throw java.io.IOException("the answer stopped before its end") }
         } catch (e: java.io.IOException) {
@@ -197,11 +198,33 @@ object Recs {
             ask()
         }
         if (p.cancelled()) throw MediaException("Stopped")
-        val text = done.content.replace(Regex("(?s)<think>.*?</think>"), "")
-        val start = text.indexOf('{')
-        val end = text.lastIndexOf('}')
-        val arr = (if (start in 0 until end) runCatching { JSONObject(text.substring(start, end + 1)).getJSONArray("recs") }.getOrNull() else null)
-            ?: throw MediaException("${model.name} didn't answer in the expected form. Try again, or with another model.")
+        fun recsOf(raw: String): JSONArray? {
+            val text = raw.replace(Regex("(?s)<think>.*?</think>"), "")
+            val start = text.indexOf('{')
+            val end = text.lastIndexOf('}')
+            return if (start in 0 until end) runCatching { JSONObject(text.substring(start, end + 1)).getJSONArray("recs") }.getOrNull() else null
+        }
+        val secs = (System.nanoTime() - t0) / 1_000_000_000L
+        ApiLog.add(
+            "Recommendation review: ${model.name} thought ${(done.reasoning.length + done.content.length) / 1000}k characters" +
+                (if (done.tokens > 0) ", ${done.tokens} tokens" else "") + " in ${secs / 60} min ${secs % 60} s" +
+                (if (done.finish == "length") ", stopped at the cap (12000 tokens)" else ""),
+            "Models",
+        )
+        // Thought it over until the cap and wrote no list (29 Nov, Qwen3.8 on 105 models): asked once more without
+        // thinking; the list itself is short.
+        val arr = recsOf(done.content) ?: run {
+            ApiLog.add("Recommendation review: no list came; asking again without thinking", "Models")
+            p.update("${model.name} writes the list without thinking", null)
+            when (mode) {
+                "always" -> body.put("reasoning_effort", "low")
+                "switch" -> body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
+            }
+            thought = 0
+            val again = ask()
+            if (p.cancelled()) throw MediaException("Stopped")
+            recsOf(again.content)
+        } ?: throw MediaException("${model.name} didn't answer in the expected form. Try again, or with another model.")
         val ids = store.map { it.id }.toSet()
         val keys = TASKS.map { it.key }.toSet()
         val got = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
