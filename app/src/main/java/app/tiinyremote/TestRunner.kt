@@ -718,41 +718,33 @@ class Tests(
         }
     }
 
-    /** One answer to a task, as the model answers in a chat (its own thinking), and the seconds it took. */
+    /**
+     * One answer to a task, as the model answers in a chat (its own thinking), and the seconds it took. Streamed: a
+     * long think outlasts the Tiiny's 10-minute wait for a silent request; room for the thinking on top.
+     */
     private fun answer(c: DeviceClient, model: String, task: QualityTask): QualityAnswer {
         val thinks = Tools.thinkingMode(c, model) != "none"
-        val body = JSONObject().put("model", model).put("stream", false).put("temperature", 0.3)
-            .put("max_tokens", task.maxTokens + if (thinks) 4096 else 0)
+        val body = JSONObject().put("model", model).put("stream", true).put("temperature", 0.3)
+            .put("max_tokens", task.maxTokens + if (thinks) 8192 else 0)
             .put("messages", JSONArray()
                 .put(JSONObject().put("role", "system").put("content", QualityMath.ANSWER_SYSTEM))
                 .put(JSONObject().put("role", "user").put("content", task.prompt)))
-        var t0 = System.nanoTime()
-        var r = c.request("POST", "/v1/chat/completions", body, 900)
-        for (retry in 1..2) {
-            if (r.ok || r.code < 500 || qualityStop) break
-            Thread.sleep(10_000L * retry)
-            t0 = System.nanoTime()
-            r = c.request("POST", "/v1/chat/completions", body, 900)
-        }
+        val t0 = System.nanoTime()
+        val done = c.streamChat(body, { _, _ -> }, { qualityStop })
         val secs = (System.nanoTime() - t0) / 1e9
-        if (!r.ok) throw MediaException(r.error())
-        val text = r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
-            .replace(Regex("(?s)<think>.*?</think>"), "").trim()
+        val text = done.content.replace(Regex("(?s)<think>.*?</think>"), "").trim()
+        if (text.isBlank()) throw MediaException("an empty answer (its thinking may have used up all its room)")
         return QualityAnswer(task.id, "", text, secs)
     }
 
-    /** The grader's reply for one task (it may think first: that's where careful grading happens). */
+    /**
+     * The grader's reply for one task (it may think first: that's where careful grading happens). Room for thinking
+     * over nine long answers, streamed: with less, the long tasks (summary, code, the letter) came back ungraded.
+     */
     private fun grade(c: DeviceClient, judge: String, prompt: String): String {
-        val body = JSONObject().put("model", judge).put("stream", false).put("temperature", 0.0).put("max_tokens", 1500 + 4096)
+        val body = JSONObject().put("model", judge).put("stream", true).put("temperature", 0.0).put("max_tokens", 16000)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
-        var r = c.request("POST", "/v1/chat/completions", body, 1200)
-        for (retry in 1..2) {
-            if (r.ok || r.code < 500 || qualityStop) break
-            Thread.sleep(10_000L * retry)
-            r = c.request("POST", "/v1/chat/completions", body, 1200)
-        }
-        if (!r.ok) throw MediaException(r.error())
-        return r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+        return c.streamChat(body, { _, _ -> }, { qualityStop }).content
     }
 
     /**
