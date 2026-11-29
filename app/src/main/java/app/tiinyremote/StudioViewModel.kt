@@ -1510,10 +1510,14 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val c = NightShift.connectors(app)
         if (!c.nasReady) return
         val prefs = app.getSharedPreferences("studio", android.content.Context.MODE_PRIVATE)
-        val since = prefs.getFloat("nas_log_since", 0f).toDouble().takeIf { it > 0 } ?: (System.currentTimeMillis() / 1000.0 - 12 * 3600)
+        // In milliseconds as a Long: a Float of epoch seconds is only exact to about 2 minutes, so the same lines came
+        // again and again ("The NAS agent's log (3 lines)" three times in a row).
+        val since = prefs.getLong("nas_log_since_ms", 0L).takeIf { it > 0 }?.let { it / 1000.0 }
+            ?: prefs.getFloat("nas_log_since", 0f).toDouble().takeIf { it > 0 }?.let { it + 130 } // the old Float, past its rounding
+            ?: (System.currentTimeMillis() / 1000.0 - 12 * 3600)
         val (lines, now) = try { NasAgent.log(c, since) } catch (e: Exception) { return }
         if (lines.isEmpty()) {
-            if (now > since) prefs.edit().putFloat("nas_log_since", now.toFloat()).apply()
+            if (now > since) prefs.edit().putLong("nas_log_since_ms", (now * 1000).toLong()).apply()
             return
         }
         val fmt = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")
@@ -1521,7 +1525,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             java.time.Instant.ofEpochMilli((t * 1000).toLong()).atZone(java.time.ZoneId.systemDefault()).format(fmt) + "  " + m
         }
         ApiLog.add("The NAS agent's log (${lines.size} line${if (lines.size != 1) "s" else ""}):\n$text", "Automate")
-        prefs.edit().putFloat("nas_log_since", lines.last().first.toFloat()).apply()
+        prefs.edit().putLong("nas_log_since_ms", Math.ceil(lines.last().first * 1000).toLong()).apply()
     }
 
     init {
