@@ -844,7 +844,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val finished = gone.filter { id -> val cancelled = cancelledDownloads.remove(id); id in installed && !cancelled }
             if (finished.isEmpty()) return
             val names = finished.map { id -> _state.value.store?.firstOrNull { it.id == id }?.name ?: id.substringAfterLast('/') }
-            toast("Downloaded: ${names.joinToString(", ")}")
+            // A new chat model: the quick check gives a first impression in a minute or two (Test → Tasks: Quick check).
+            val chat = finished.filter { id -> _state.value.models.firstOrNull { it.id == id }?.isChat == true }
+            toast("Downloaded: ${names.joinToString(", ")}" + if (chat.isNotEmpty()) ". First impression: Test → Tasks: Quick check" else "")
             Notifier.done(getApplication(), "Download finished", names.joinToString(", "))
             ApiLog.add("Download finished: ${finished.joinToString(", ")}", "Models")
         }

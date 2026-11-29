@@ -153,7 +153,7 @@ val TRANSLATE_LANGUAGES = listOf(
     "English", "German", "French", "Italian", "Spanish", "Portuguese", "Dutch", "Polish", "Czech", "Chinese", "Japanese",
 )
 
-private const val DEPTH_SYSTEM = "Decide how much a careful assistant should think before answering this message. Reply " +
+internal const val DEPTH_SYSTEM = "Decide how much a careful assistant should think before answering this message. Reply " +
     "with one word: LOW for greetings, simple facts and small talk; MEDIUM for ordinary questions and explanations; " +
     "HIGH for maths, code, logic, analysis, comparisons, planning or anything tricky."
 
