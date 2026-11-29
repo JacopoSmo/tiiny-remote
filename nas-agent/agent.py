@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.2.5"
+VERSION = "2.2.6"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1219,6 +1219,11 @@ def run_speed(j, say):
 
 # --- the quality test, asked as the app asks it (TestRunner.kt) ---
 
+# Room for a thinking model to think before it answers a task. 8,192 wasn't enough for the fresh, harder tasks
+# (reasoning and code came back empty from Arete, Huihui, gpt-oss and Qwen3.8); more costs time only when used.
+THINK_ROOM = 16384
+
+
 def run_quality(j, say):
     s = j["spec"]
     jid = j["id"]
@@ -1243,7 +1248,7 @@ def run_quality(j, say):
             check_stop(jid)
             say(f"{m['name']} ({i + 1} of {len(models)}), task {k + 1} of {len(tasks)}: {t['title']}")
             body = {"model": m["id"], "temperature": 0.3,
-                    "max_tokens": int(t.get("max_tokens", 1500)) + (8192 if thinks else 0),
+                    "max_tokens": int(t.get("max_tokens", 1500)) + (THINK_ROOM if thinks else 0),
                     "messages": [{"role": "system", "content": s["answer_system"]}, {"role": "user", "content": t["prompt"]}]}
             try:
                 # Streamed: a long think outlasts the Tiiny's 10-minute wait for a silent request.
@@ -1467,12 +1472,17 @@ def run_music(j, say):
     return {"files": [save_file(jid, "song." + audio_ext(data), data)]}, "a song"
 
 
+STREAM_IDLE_S = 240
+
+
 def chat_streamed(jid, model, body, say, timeout=1800):
     """A long answer, streamed: the Tiiny's gateway cuts a request that sends nothing for about 10 minutes (a long
     think, a long text), so the pieces keep the line busy. Returns (the answer without its thinking, seconds)."""
     body = dict(body, stream=True)
     t0 = time.monotonic()
-    code, r = call("POST", "/v1/chat/completions", body, timeout, stream=True)
+    # The socket waits at most STREAM_IDLE_S for each piece: a model that thinks keeps sending; silence that long means
+    # it's stuck (Qwen3.6 once stopped mid-answer with the NPU idle), so it ends here instead of after half an hour.
+    code, r = call("POST", "/v1/chat/completions", body, STREAM_IDLE_S, stream=True)
     text, thought, last = [], 0, 0.0
     try:
         if code >= 300:
@@ -1495,6 +1505,8 @@ def chat_streamed(jid, model, body, say, timeout=1800):
             if time.monotonic() - last > 5:
                 last = time.monotonic()
                 say(f"writing ({thought // 1000}k characters)")
+    except TimeoutError:
+        raise Lost(f"No word from {model.split('/')[-1]} for {STREAM_IDLE_S // 60} minutes: it seems stuck.")
     except OSError as e:
         raise Lost(f"Lost the connection to the Tiiny ({e}).")
     finally:
@@ -1510,6 +1522,13 @@ def chat_streamed_retry(jid, model, body, say, timeout=1800):
     for retry in range(3):
         try:
             return chat_streamed(jid, model, body, say, timeout)
+        except Lost as e:
+            # Stuck once: asked again (the model reloaded if it's gone); stuck twice: given up, the test goes on.
+            if "seems stuck" not in str(e) or retry >= 1:
+                raise
+            log(f"{model.split('/')[-1]}: {e} Asking again.")
+            if model not in running_ids():
+                ensure(jid, model, say)
         except RuntimeError as e:
             if "HTTP 5" not in str(e) or retry == 2:
                 raise

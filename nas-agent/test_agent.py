@@ -27,6 +27,7 @@ class FakeTiiny(BaseHTTPRequestHandler):
               {"id": "Q/Judge", "thinking": {"supported": True, "toggleable": True}}]
     chat_bodies = []
     crowded = False     # unload_candidate says Q/Small must go
+    stall = 0           # this many streamed answers stop sending after a word
     fail_next = 0       # how many chat requests answer 500
     slow = 0.0          # seconds each chat answer takes
     verdict = '{"A": {"score": 7, "why": "fine"}, "B": {"score": 4, "why": "weak"}}'
@@ -86,6 +87,12 @@ class FakeTiiny(BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.end_headers()
+                if FakeTiiny.stall > 0:  # a model that stops sending mid-answer
+                    FakeTiiny.stall -= 1
+                    self.wfile.write(b"data: " + json.dumps({"choices": [{"delta": {"content": "Hm"}}]}).encode() + b"\n\n")
+                    self.wfile.flush()
+                    time.sleep(2.5)
+                    return
                 for piece in (text[:len(text) // 2], text[len(text) // 2:]):
                     self.wfile.write(b"data: " + json.dumps({"choices": [{"delta": {"content": piece}}]}).encode() + b"\n\n")
                     self.wfile.flush()
@@ -231,6 +238,23 @@ class QualityTest(unittest.TestCase):
 
 
 class Again(unittest.TestCase):
+    def test_a_stuck_model_is_asked_again_once(self):
+        setup_app()
+        agent.STREAM_IDLE_S = 1
+        try:
+            body = {"model": "Q/Big", "messages": [{"role": "user", "content": "hi"}], "max_tokens": 10}
+            FakeTiiny.running = {"Q/Big"}
+            FakeTiiny.stall = 1
+            text, _ = agent.chat_streamed_retry("j", "Q/Big", body, lambda m: None)
+            self.assertTrue(text.startswith("word"))               # stuck once: asked again, answered
+            FakeTiiny.stall = 2
+            with self.assertRaises(agent.Lost) as e:
+                agent.chat_streamed_retry("j", "Q/Big", body, lambda m: None)
+            self.assertIn("seems stuck", str(e.exception))         # stuck twice: given up
+        finally:
+            agent.STREAM_IDLE_S = 240
+            FakeTiiny.stall = 0
+
     def test_only_the_failed_again(self):
         setup_app()
         tasks = [{"id": "t1", "title": "T1", "prompt": "Do one", "rubric": "R1", "max_tokens": 100},
