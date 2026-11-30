@@ -28,6 +28,7 @@ class FakeTiiny(BaseHTTPRequestHandler):
     chat_bodies = []
     interrupts = 0      # how often interrupt_all was called
     crowded = False     # unload_candidate says Q/Small must go
+    npu = None          # (used, need) unload_candidate reports, with the shares /running gives
     stall = 0           # this many streamed answers stop sending after a word
     fail_next = 0       # how many chat requests answer 500
     slow = 0.0          # seconds each chat answer takes
@@ -48,13 +49,17 @@ class FakeTiiny(BaseHTTPRequestHandler):
         if self.path == "/v1/models":
             return self.send(200, {"data": self.models})
         if self.path == "/api/v1/models/running":
-            return self.send(200, {"instances": {"running": [{"model_id": m} for m in sorted(self.running)]}})
+            share = {"Q/Small": 5, "Q/Mid": 40}
+            return self.send(200, {"instances": {"running": [{"model_id": m, "npu_usage": share.get(m, 50)} for m in sorted(self.running)]}})
         if self.path == "/api/v1/npu/status":
             return self.send(200, {"npu": {"status": "ready", "reason": None}})
         if self.path.endswith("/unload_candidate"):
             # Room for everything except when the fake is told otherwise: then Q/Small must go.
             need = FakeTiiny.crowded and "Q/Small" in FakeTiiny.running
-            return self.send(200, {"unload_required": need, "model_id": ["Q/Small"] if need else []})
+            o = {"unload_required": need, "model_id": ["Q/Small"] if need else []}
+            if FakeTiiny.npu:
+                o.update(npu_used=FakeTiiny.npu[0], npu_required=FakeTiiny.npu[1])
+            return self.send(200, o)
         self.send(404, {"error": "nope"})
 
     def do_POST(self):
@@ -385,6 +390,18 @@ class MakeRoom(unittest.TestCase):
         agent.make_room("r2", "Q/Big", lambda m: None)
         self.assertEqual(FakeTiiny.running, {"Q/Big"})
         FakeTiiny.crowded = False
+
+    def test_full_npu(self):
+        # 97% in all loads beside the others; 98% and more: the biggest other (10% or more) goes first.
+        FakeTiiny.running = {"Q/Small", "Q/Mid"}
+        FakeTiiny.npu = (45, 52)
+        agent.make_room("r3", "Q/Big", lambda m: None)
+        self.assertEqual(FakeTiiny.running, {"Q/Small", "Q/Mid", "Q/Big"})
+        FakeTiiny.running = {"Q/Small", "Q/Mid"}
+        FakeTiiny.npu = (46, 52)
+        agent.make_room("r4", "Q/Big", lambda m: None)
+        self.assertEqual(FakeTiiny.running, {"Q/Small", "Q/Big"})
+        FakeTiiny.npu = None
 
 
 class Temperatures(unittest.TestCase):

@@ -1,5 +1,10 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## NAS agent 2.4.2 (app unchanged)
+- **The NAS fills the NPU up to 97%, no longer stops at it:** it unloaded the biggest other model from 97% on, so with
+  Qwen3.8, the helper, d3-lite and the small models (97% together, which loads and works) a night job could push
+  Qwen3.8 out. Now only above 97%: 100% is the case that hung (Sage + Qwen3.8); 98–99% haven't been seen and count as full.
+
 ## What's new in 5.2.4 (NAS agent 2.4.1)
 - **A decision model for Thinking on Auto:** in the decision test, d3-lite picked the right depth for 12 of 12
   questions in 0.1 s; the helper (Qwen3-4B) 4 of 12, 3 without an answer. So when a d3 model is loaded, it decides how
