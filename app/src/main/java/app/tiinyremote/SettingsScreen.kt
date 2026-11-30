@@ -182,7 +182,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         MicIcon to "Dictate a message (needs a speech-to-text model)",
         SaveIcon to "Chat: green, chats are saved; red, incognito",
         "🧭" to "Models: help me choose a model (asks the chat)",
-        "👍" to "Recommended model (Models → 👍 at the top: the whole set, and why; beside a model: for what it's recommended)",
+        "👍" to "Recommended model (Models → 👍 at the top: the whole set, and why; beside a model: for what it's recommended; the 👍 chip: only the recommended)",
         "🧊" to "A 3D model: opens in the app's 3D viewer",
         "🎬" to "A video",
         "↓" to "Jump to the newest message",

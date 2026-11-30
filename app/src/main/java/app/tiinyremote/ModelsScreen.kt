@@ -175,7 +175,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
         else -> compareBy { it.name.lowercase() }
     }
     val list = s.models
-        .filter { m -> active.all { it.third(m) } && (typeSel.isEmpty() || m.type in typeSel || CODING in typeSel && m.codes) }
+        .filter { m -> active.all { it.third(m) } && (REC_FILTER !in filters || recIds.isEmpty() || m.id in recIds) && (typeSel.isEmpty() || m.type in typeSel || CODING in typeSel && m.codes) }
         .sortedWith(
             compareBy<ModelInfo>(
                 { if (loadedFirst && it.status != "stopped") 0 else 1 }, // loaded models first, when that's on
@@ -271,6 +271,15 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                                     label = { SignText(tag(label)) },
                                 )
                             }
+                            // 👍 Recommended: only the recommended models (last, beside Translates).
+                            if (s.settings.showRecs) FilterChip(
+                                selected = REC_FILTER in filters,
+                                onClick = {
+                                    filters = if (REC_FILTER in filters) filters - REC_FILTER else filters + REC_FILTER
+                                    prefs.edit().putStringSet("filters", filters).apply()
+                                },
+                                label = { SignText("👍", modifier = Modifier.semantics { contentDescription = "Only recommended models" }) },
+                            )
                         }
                         Spacer(Modifier.width(8.dp))
                         // Updates at a glance: every model with an update, and the updates under way, in one list.
@@ -622,3 +631,6 @@ internal fun ModelCard(
         }
     }
 }
+
+/** The Models page's 👍 chip: only the recommended models. */
+private const val REC_FILTER = "rec"
