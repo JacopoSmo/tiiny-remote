@@ -248,22 +248,6 @@ class Tests(
     private val _lastQuality = MutableStateFlow(loadLastQuality())
     val lastQuality: StateFlow<LastQuality?> = _lastQuality.asStateFlow()
 
-
-    /**
-     * Once, after the grades became readable when a reason quotes with unescaped quotes (the German letter's "—"):
-     * the last test's grades read again from what the grader wrote, which the app kept. Called when the app starts.
-     */
-    fun regradeOnce() {
-        val last = _lastQuality.value ?: return
-        if (prefs.getBoolean("regraded_quotes", false)) return
-        prefs.edit().putBoolean("regraded_quotes", true).apply()
-        val tasks = taskSet(last.raw.set).tasks
-        if (QualityMath.analyze(last.raw, tasks).isEmpty()) return
-        keepQuality(last.raw, last.by, replaces = last.at)
-        val left = QualityMath.missing(last.raw, tasks).second.size
-        ApiLog.add("Quality statistics: the last test's grades read again ($left task${if (left != 1) "s" else ""} still without a grade)", "Chat")
-    }
-
     private fun loadLastQuality(): LastQuality? = try {
         prefs.getString("quality_last", null)?.let { JSONObject(it) }?.let { o ->
             LastQuality(QualityMath.raw(o.getJSONObject("raw")), o.optLong("at"), o.optString("by", "phone"))
@@ -935,7 +919,7 @@ class Tests(
         val t0 = System.nanoTime()
         val done = Work.labelled("Quality test: answering ${task.title}") { c.streamChat(body, { _, _ -> }, { qualityStop }) }
         val secs = (System.nanoTime() - t0) / 1e9
-        val text = done.content.replace(Regex("(?s)<think>.*?</think>"), "").trim()
+        val text = done.content.withoutThinking().trim()
         if (text.isBlank()) throw MediaException("an empty answer (its thinking may have used up all its room)")
         return QualityAnswer(task.id, "", text, secs)
     }
@@ -953,7 +937,7 @@ class Tests(
         val first = done.content
         // Measured, to set GRADE_ROOM from what grading really takes: time, thinking, and whether it hit the cap.
         val secs = ((System.nanoTime() - t0) / 1e9).toLong()
-        val empty = first.replace(Regex("(?s)<think>.*?</think>"), "").isBlank()
+        val empty = first.withoutThinking().isBlank()
         ApiLog.add(
             "Quality test: grading $title: ${secs / 60} min ${secs % 60} s, ${(done.reasoning.length + first.length) / 1000}k characters" +
                 (if (done.finish == "length") ", stopped at the cap ($room tokens)" else "") + (if (empty) ", nothing written" else ""),

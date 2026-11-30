@@ -19,7 +19,6 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -569,7 +568,7 @@ object AutoRunner {
             .ifBlank { throw MediaException("The model's answer was empty.") }
     }
 
-    private fun clean(t: String) = t.replace(Regex("(?s)<think>.*?</think>"), "").trim()
+    private fun clean(t: String) = t.withoutThinking().trim()
 
     private fun runTool(
         ctx: Context, s: AppSettings, conn: Connectors, name: String, args: JSONObject, allowedUrls: MutableSet<String>,
@@ -829,9 +828,9 @@ object NasAgent {
                 runCatching { plainOnly.remove(hostKey(c.nasUrl.trim())) }
                 "\nNot encrypted this time, although the agent offers it: tap Test again. If it stays, check the NAS's certificate (Docker → tiiny-agent → log)."
             }
-            else -> "\nNot encrypted: update the agent to 1.7 for an encrypted link."
+            else -> "\nNot encrypted: update the agent for an encrypted link."
         }
-        val agent = agentLine + link
+        val agent = agentLine + link + (o.optString("version").takeIf { outdated(it) }?.let { "\n" + updateLine(it) } ?: "")
         // With ntfy set: a test push, sent by the NAS itself, the way results go out.
         if (c.ntfyUrl.isBlank()) return agent
         val push = try {
@@ -839,7 +838,7 @@ object NasAgent {
             if (r.optBoolean("ok")) "Test push sent via ntfy: it should show in the ntfy app now."
             else "The push didn't work: ${r.optString("error")}"
         } catch (e: MediaException) {
-            if (e.message?.contains("HTTP 404") == true) "To test the push, update the agent (1.5.5 or newer)." else "The push didn't work: ${e.message}"
+            if (e.message?.contains("HTTP 404") == true) "To test the push, update the agent." else "The push didn't work: ${e.message}"
         }
         return "$agent\n$push"
     }
@@ -997,14 +996,34 @@ object NasAgent {
         throw if (e.message?.contains("HTTP 404") == true) MediaException(OLD_JOBS) else e
     }
 
-    /** The agent's log lines after [since] (epoch seconds), and its time now (agent 2.2.4+; older: none). */
-    fun log(c: Connectors, since: Double): Pair<List<Pair<Double, String>>, Double> = try {
+    /** The agent's log lines after [since] (epoch seconds), its time now and its version. */
+    class LogPage(val lines: List<Pair<Double, String>>, val now: Double, val version: String)
+
+    fun log(c: Connectors, since: Double): LogPage = try {
         val o = JSONObject(call(c, "GET", "/log?since=$since", log = false).second)
         val a = o.optJSONArray("lines") ?: JSONArray()
-        (0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { it.optDouble(0) to it.optString(1) } to o.optDouble("now", since)
+        LogPage((0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { it.optDouble(0) to it.optString(1) }, o.optDouble("now", since), o.optString("version"))
     } catch (e: MediaException) {
-        emptyList<Pair<Double, String>>() to since
+        LogPage(emptyList(), since, "")
     }
+
+    /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
+    const val NEWEST = "2.5.2"
+
+    /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
+    fun outdated(version: String): Boolean {
+        val v = version.split('.').map { it.toIntOrNull() ?: return false }
+        val n = NEWEST.split('.').map { it.toInt() }
+        for (i in 0 until maxOf(v.size, n.size)) {
+            val a = v.getOrElse(i) { 0 }
+            val b = n.getOrElse(i) { 0 }
+            if (a != b) return a < b
+        }
+        return false
+    }
+
+    /** The line that says how to update an older agent. */
+    fun updateLine(version: String) = "NAS agent $version is older than $NEWEST, which this app comes with: update it (Automate → Connectors → Set up NAS, step 5)."
 
     fun jobs(c: Connectors, log: Boolean = true): List<NasJob> {
         val a = JSONObject(call(c, "GET", "/jobs", log = log).second).optJSONArray("jobs") ?: JSONArray()

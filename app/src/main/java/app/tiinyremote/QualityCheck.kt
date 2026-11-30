@@ -12,7 +12,7 @@ object QualityCheck {
 
     /** Score 1–10 and why, for one answer to a task checked by [kind]; null for an unknown kind. */
     fun score(kind: String, answer: String): Pair<Int, String>? {
-        val text = answer.replace(Regex("(?s)<think>.*?</think>"), "").trim()
+        val text = answer.withoutThinking().trim()
         if (text.isBlank()) return 1 to "no answer"
         return when {
             kind == "math153" -> math153(text)

@@ -104,6 +104,8 @@ data class ModelInfo(
     val isDecider get() = id.startsWith("vllm-sr/d3")
     val isClassifier get() = type == "Text Classification"
     val running get() = status == "running"
+    /** Loaded or loading: on the NPU, or about to be. */
+    val onNpu get() = running || status == "loading"
 }
 
 data class Catalog(val models: List<ModelInfo>, val npuUsed: Double)
@@ -644,3 +646,12 @@ class TiinyApi(url: String, private val key: String) {
 private val IMAGE_WORD = Regex("\\bImage\\b")
 private val SONG_WORDS = Regex("song|lyric", RegexOption.IGNORE_CASE)
 private val CREATE_CALL = Regex("^(GET|POST|DELETE|PUT) /v1/")
+
+/**
+ * An answer without the model's thinking: <think>…</think> taken out, a closing </think> without its opening one (the
+ * template opened it) with all before it, and an unclosed <think> (cut off) to the end.
+ */
+internal fun String.withoutThinking(): String =
+    replace(Regex("(?s)<think>.*?</think>"), "")
+        .let { t -> if ("</think>" in t) t.substringAfterLast("</think>") else t }
+        .let { t -> t.indexOf("<think>").let { if (it >= 0) t.substring(0, it) else t } }

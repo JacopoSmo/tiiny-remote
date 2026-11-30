@@ -5,14 +5,12 @@ package app.tiinyremote
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
@@ -20,18 +18,12 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.Key
 import android.Manifest
 import android.content.pm.PackageManager
 import android.widget.MediaController
 import android.widget.VideoView
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,7 +39,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,12 +49,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -87,7 +74,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
@@ -99,10 +85,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.random.Random
-import kotlin.math.roundToInt
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.material3.SmallFloatingActionButton
 
 /** A tool, filed under the model type TiinyOS shows in its store. */
 internal class Tool(val id: String, val type: String, val title: String, val what: String, val fits: (ModelInfo) -> Boolean)
@@ -226,6 +208,28 @@ internal fun ModelMenu(
             )
         }
     }
+}
+
+/**
+ * Chat and Code, on opening with nothing written yet: the best recommended model for the page (👍, in the page's order
+ * of tasks) shows in the model menu, as in Create. One already loaded comes first (no wait); none installed: your last
+ * choice stays. A conversation under way keeps its model.
+ */
+@Composable
+internal fun PickRecommendedOnOpen(tool: String, fits: (ModelInfo) -> Boolean, s: UiState, st: StudioViewModel, fresh: Boolean) {
+    var done by remember { mutableStateOf(!fresh) }
+    val recSet by Recs.set.collectAsState()
+    LaunchedEffect(s.models.isNotEmpty(), recSet) {
+        if (done || s.models.isEmpty() || !s.settings.showRecs) return@LaunchedEffect
+        bestRecommended(tool, s.models.filter { fits(it) && it.id !in s.unavailable })?.let { if (st.pick(tool) != it.id) st.setPick(tool, it.id) }
+        done = true
+    }
+}
+
+/** The installed recommended models for a tool, in its order of tasks; a loaded one first. */
+internal fun bestRecommended(tool: String, choices: List<ModelInfo>): ModelInfo? {
+    val recs = Recs.forTasks(Recs.tasksFor(tool)).mapNotNull { r -> choices.firstOrNull { it.id == r.id } }.distinct()
+    return recs.firstOrNull { it.running } ?: recs.firstOrNull()
 }
 
 /** Picks the model for a tool and offers to load it. Returns the chosen model, or null if none fits. */

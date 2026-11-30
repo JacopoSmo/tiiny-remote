@@ -130,7 +130,7 @@ class Projects(filesDir: File) {
 
     /** Loads [m] if it fits beside what's loaded (never unloads anything for a search); true when it's ready. */
     private fun readyIfRoom(c: DeviceClient, m: ModelInfo, p: Progress): Boolean {
-        if (m.status == "running" || m.id in Tools.runningIds(c, log = false)) return true
+        if (m.running || m.id in Tools.runningIds(c, log = false)) return true
         return try {
             val plan = c.request("GET", "/api/v1/models/${c.quote(m.id)}/unload_candidate", null, 30)
             if (!plan.ok || plan.json().optBoolean("unload_required", false)) return false

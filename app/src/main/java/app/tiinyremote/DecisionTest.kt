@@ -67,8 +67,8 @@ object DecisionTest {
     fun d3(c: DeviceClient, model: String, q: String, timeoutSec: Int = 30): Pair<String?, String> =
         decide(c, model, q, timeoutSec).let { it.depth to it.raw }
 
-    fun helper(c: DeviceClient, model: String, q: String): String? =
-        Tools.chatOnce(c, model, DEPTH_SYSTEM, q.take(2000), 5, timeoutSec = 30).uppercase().let { a ->
+    fun helper(c: DeviceClient, model: String, q: String, timeoutSec: Int = 30): String? =
+        Tools.chatOnce(c, model, DEPTH_SYSTEM, q.take(2000), 5, timeoutSec = timeoutSec).uppercase().let { a ->
             when {
                 "HIGH" in a -> "high"
                 "MEDIUM" in a -> "medium"

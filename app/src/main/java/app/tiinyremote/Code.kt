@@ -1,6 +1,7 @@
 package app.tiinyremote
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AssistChip
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.KeyEventType
@@ -35,7 +36,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -111,6 +111,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = if (ui.compact) 8.dp else 12.dp)) {
         Spacer(Modifier.height(if (ui.compact) 4.dp else 8.dp))
+        PickRecommendedOnOpen("code", { it.codes }, s, st, fresh = msgs.isEmpty())
         val model = ModelPicker("code", { it.codes }, s, vm, st)
         // Project, mode, files and the ⋮ menu on one line (it scrolls sideways when narrow).
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
@@ -207,14 +208,29 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
-        if (input.isNotBlank() && (current == null || model?.running != true)) Text(
-            if (current == null) "To send, start a project first: ＋ New project (or pick one under 📁)." else "To send, load the model first (▶ above).",
+        if (input.isNotBlank() && current == null) Text(
+            "To send, start a project first: ＋ New project (or pick one under 📁).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
         var shiftEnter by remember { mutableStateOf(false) }
-        val canSend = model?.running == true && input.isNotBlank() && current != null && busy == null
-        fun doSend() { model?.let { cv.send(it.id, mode, think, input, it.makesThings); input = "" } }
+        val canSend = model != null && input.isNotBlank() && current != null && busy == null
+        // As in Chat: with the model not loaded yet, Send loads it first and sends once it is.
+        var sendWhenLoaded by remember { mutableStateOf<String?>(null) }
+        val loadingIt = model != null && (model.id in s.working || model.status == "loading")
+        fun doSend() {
+            val m = model ?: return
+            if (m.running) { cv.send(m.id, mode, think, input, m.makesThings); input = "" }
+            else { sendWhenLoaded = m.id; if (!loadingIt) vm.load(m) }
+        }
+        LaunchedEffect(sendWhenLoaded, model?.id, model?.running, loadingIt) {
+            when {
+                sendWhenLoaded == null -> {}
+                model == null || model.id != sendWhenLoaded -> sendWhenLoaded = null
+                model.running -> { sendWhenLoaded = null; if (canSend) doSend() }
+                !loadingIt -> { kotlinx.coroutines.delay(3000); sendWhenLoaded = null }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = if (ui.compact) 4.dp else 8.dp)) {
             OutlinedTextField(
                 value = input,
@@ -222,14 +238,14 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 // apps that turn a hardware Enter into a typed line break.
                 onValueChange = { v ->
                     if (ui.enterSends && !shiftEnter && v.length == input.length + 1 && v.endsWith("\n") && v.dropLast(1) == input) {
-                        if (canSend) doSend()
+                        if (canSend && sendWhenLoaded == null) doSend()
                     } else input = v
                     shiftEnter = false
                 },
                 modifier = Modifier.weight(1f).heightIn(max = 160.dp).onPreviewKeyEvent { k ->
                     if ((k.key == Key.Enter || k.key == Key.NumPadEnter) && k.isShiftPressed) shiftEnter = true
                     if (ui.enterSends && (k.key == Key.Enter || k.key == Key.NumPadEnter) && !k.isShiftPressed) {
-                        if (k.type == KeyEventType.KeyDown && canSend) doSend()
+                        if (k.type == KeyEventType.KeyDown && canSend && sendWhenLoaded == null) doSend()
                         true
                     } else false
                 },
@@ -238,7 +254,6 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     Text(
                         when {
                             current == null -> "Start a project first (＋ New project)"
-                            model?.running != true -> "Load the model first (▶ above)"
                             mode == "build" -> "What should it build or change?"
                             else -> "Your question"
                         },
@@ -251,6 +266,10 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     "the coding work", "Files already changed stay as they are; the step under way is left unfinished.",
                     onStop = { cv.stopNow() },
                 )
+            } else if (sendWhenLoaded != null) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(6.dp))
+                Text("Loading, then sending", style = MaterialTheme.typography.bodySmall)
             } else {
                 Button(
                     onClick = { doSend() },
@@ -336,7 +355,6 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
     val original = remember(path) { if (path.isEmpty()) "" else cv.read(path) }
     var name by remember(path) { mutableStateOf(path) }
     var text by remember(path) { mutableStateOf(original ?: "") }
-    var confirmDelete by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     ScaledAlertDialog(
         onDismissRequest = onClose,
@@ -367,10 +385,7 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
         dismissButton = {
             Row {
                 if (path.isNotEmpty() && original != null) TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { Text("⧉") }
-                if (path.isNotEmpty()) {
-                    if (confirmDelete) TextButton(onClick = { cv.delete(path); onClose() }) { Text("Really delete?", color = MaterialTheme.colorScheme.error) }
-                    else TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
-                }
+                if (path.isNotEmpty()) DangerButton("Delete", onClick = { cv.delete(path); onClose() }, twice = true)
             }
         },
     )
@@ -405,13 +420,18 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                                 // of the phone's outside this project is refused, so a page can't show the app's own data.
                                 override fun shouldInterceptRequest(view: android.webkit.WebView, request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
                                     val u = request.url
+                                    // The web, yes (libraries from a CDN), but not the home network: a page from GitHub,
+                                    // or one a model wrote, mustn't send anything to the Tiiny or the NAS.
+                                    val local = (u.scheme.equals("http", true) || u.scheme.equals("https", true)) &&
+                                        runCatching { WebSearch.checkPublic(java.net.URL(u.toString())) }.isFailure
                                     val outside = u.scheme.equals("file", true) && !inside(u.path) ||
-                                        u.scheme.equals("content", true)
+                                        u.scheme.equals("content", true) || local
                                     return if (outside) android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not this project's", emptyMap(), "".byteInputStream()) else null
                                 }
                                 override fun shouldOverrideUrlLoading(view: android.webkit.WebView, request: android.webkit.WebResourceRequest): Boolean {
                                     val u = request.url
                                     return when (u.scheme?.lowercase()) {
+                                        // The home network is refused where the page loads (above, off the main thread).
                                         "http", "https", "about", "data" -> false
                                         "file" -> !inside(u.path)
                                         else -> true

@@ -390,7 +390,7 @@ object Tools {
         val r = c.request("POST", "/v1/chat/completions", body, 900)
         if (!r.ok) throw MediaException(r.error())
         val text = r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")
-            ?.replace(Regex("(?s)<think>.*?</think>"), "")?.trim()
+            ?.withoutThinking()?.trim()
             ?: throw MediaException("The model sent no answer.")
         val id = store.newId()
         return ResultEntry(id, "description", "About the image: ${q.take(50)}", emptyList(), text, model, System.currentTimeMillis())
@@ -947,7 +947,7 @@ object Tools {
         val r = c.request("POST", "/v1/chat/completions", body, timeoutSec)
         if (!r.ok) throw MediaException(r.error())
         val text = r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content") ?: ""
-        val out = text.replace(Regex("(?s)<think>.*?</think>"), "").trim()
+        val out = text.withoutThinking().trim()
             .replace(Regex("^```\\w*\\n?|\\n?```$"), "").trim()
             .trim('"', '“', '”').trim()
         if (out.isEmpty()) throw MediaException("The chat model sent an empty answer. Try again.")

@@ -245,7 +245,7 @@ object Recs {
             }
         }, { p.cancelled() })
         fun recsOf(raw: String): JSONArray? {
-            val text = raw.replace(Regex("(?s)<think>.*?</think>"), "")
+            val text = raw.withoutThinking()
             val start = text.indexOf('{')
             val end = text.lastIndexOf('}')
             return if (start in 0 until end) runCatching { JSONObject(text.substring(start, end + 1)).getJSONArray("recs") }.getOrNull() else null

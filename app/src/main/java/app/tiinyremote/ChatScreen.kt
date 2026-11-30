@@ -2,25 +2,16 @@
 
 package app.tiinyremote
 
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
@@ -29,9 +20,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.Key
 import android.Manifest
 import android.content.pm.PackageManager
-import android.widget.MediaController
-import android.widget.VideoView
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,17 +46,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,18 +71,11 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import kotlin.random.Random
 import kotlin.math.roundToInt
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.runtime.derivedStateOf
@@ -168,9 +145,10 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         fun toggleHelper() {
             val on = !s.settings.helperOn
             vm.setDisplay(s.settings.copy(helperOn = on))
-            if (on && helperM != null && helperM.status != "running" && helperM.status != "loading" && helperM.id !in s.working) vm.load(helperM)
+            if (on && helperM != null && !helperM.onNpu && helperM.id !in s.working) vm.load(helperM)
         }
         var sub by remember { mutableStateOf<String?>(null) } // "depth" or "mode": the menu shows that choice
+        PickRecommendedOnOpen("chat", { it.isChat }, s, st, fresh = msgs.isEmpty())
         var model: ModelInfo? = null
         val modeLabel = CHAT_MODES.firstOrNull { it.first == chatMode }?.second ?: "Normal"
         if (ui.compact) {
@@ -422,9 +400,29 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 attachError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         }
-        val canSend = model?.running == true && (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) && !busy &&
+        val hasMessage = (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) && !busy &&
             (image.isEmpty() || model?.seesImages == true)
-        fun doSend() = sendText(input, typed = true)
+        // Send with the model not loaded yet: it's loaded first, and the message goes once it is (as typed then).
+        var sendWhenLoaded by remember { mutableStateOf<String?>(null) }
+        val chosen = model
+        val loadingIt = chosen != null && (chosen.id in s.working || chosen.status == "loading")
+        fun doSend() {
+            val m = chosen ?: return
+            if (m.running) sendText(input, typed = true)
+            else if (hasMessage) {
+                sendWhenLoaded = m.id
+                if (!loadingIt) vm.load(m)
+            }
+        }
+        LaunchedEffect(sendWhenLoaded, chosen?.id, chosen?.running, loadingIt) {
+            when {
+                sendWhenLoaded == null -> {}
+                chosen == null || chosen.id != sendWhenLoaded -> sendWhenLoaded = null // another model chosen meanwhile
+                chosen.running -> { sendWhenLoaded = null; if (hasMessage) sendText(input, typed = true) }
+                // Not loading after a moment (no room and the swap declined, say): Send is back.
+                !loadingIt -> { kotlinx.coroutines.delay(3000); sendWhenLoaded = null }
+            }
+        }
         helperBusy?.let { what ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
@@ -452,7 +450,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     // a line break, so the key never reaches the app: a single line break typed at the end then sends
                     // too, unless Shift was held (that's a new line).
                     if (ui.enterSends && !shiftEnter && v.length == input.length + 1 && v.endsWith("\n") && v.dropLast(1) == input) {
-                        if (canSend) doSend()
+                        if (hasMessage && sendWhenLoaded == null) doSend()
                     } else input = v
                     shiftEnter = false
                 },
@@ -463,7 +461,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         // Hardware keyboard (e.g. the Titan 2's): Enter sends, Shift+Enter makes a new line.
                         if ((k.key == Key.Enter || k.key == Key.NumPadEnter) && k.isShiftPressed) shiftEnter = true
                         if (ui.enterSends && (k.key == Key.Enter || k.key == Key.NumPadEnter) && !k.isShiftPressed) {
-                            if (k.type == KeyEventType.KeyDown && canSend) doSend()
+                            if (k.type == KeyEventType.KeyDown && hasMessage && sendWhenLoaded == null) doSend()
                             true
                         } else false
                     },
@@ -498,7 +496,12 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 // Nothing typed or attached yet: the microphone, to dictate the message instead.
                 input.isBlank() && image.isEmpty() && files.isEmpty() ->
                     DictateButton(enabled = helperBusy == null, models = s.models, st = st) { said -> input = (input + " " + said).trim() }
-                else -> Button(onClick = { doSend() }, enabled = canSend) { BtnLabel("Send", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send) }
+                sendWhenLoaded != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Loading, then sending", style = MaterialTheme.typography.bodySmall)
+                }
+                else -> Button(onClick = { doSend() }, enabled = hasMessage && chosen != null) { BtnLabel("Send", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send) }
             }
         }
     }

@@ -318,7 +318,8 @@ object WebSearch {
      * network (the router, the NAS, the Tiiny). So open_page only goes to the public internet: names that resolve to
      * private, local or loopback addresses are refused, at every redirect too.
      */
-    private fun checkPublic(u: URL) {
+    /** Refuses addresses on the home network (and the phone itself): a page or a model mustn't reach the Tiiny or the NAS. */
+    internal fun checkPublic(u: URL) {
         if (u.protocol != "http" && u.protocol != "https") throw MediaException("Only web addresses (http/https) can be opened.")
         val host = u.host.trim('[', ']')
         if (host.isBlank() || host.endsWith(".local", true) || host.equals("localhost", true) || !host.contains('.') && !host.contains(':')) {

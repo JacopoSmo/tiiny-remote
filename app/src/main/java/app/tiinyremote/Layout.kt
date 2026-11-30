@@ -60,8 +60,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.semantics.contentDescription
@@ -106,6 +104,7 @@ val TAG_ICONS = linkedMapOf(
     "Coding" to "💻",
     "Suggestions" to "💡",
     "Socratic" to "🤔",
+    "Decision" to "🔀",
     "Student" to "🎓",
 )
 
@@ -570,24 +569,38 @@ fun ClosableTitle(onClose: () -> Unit, content: @Composable () -> Unit) {
     }
 }
 
-/** Delete, Clear and Forget: a slightly red button with the bin (or another) sign. */
+/**
+ * Delete, Clear, Forget, Unload all, Interrupt: a slightly red button with the bin (or another) sign. [twice]: for
+ * what no Undo brings back, the first tap asks "Really …?" (or [asks]) and only a second one within 4 s does it.
+ */
 @Composable
 fun DangerButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    icon: androidx.compose.ui.graphics.vector.ImageVector = androidx.compose.material.icons.Icons.Filled.Delete,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = androidx.compose.material.icons.Icons.Filled.Delete,
+    twice: Boolean = false,
+    /** A sign instead of [icon] ("■", "⟳"). */
+    symbol: String? = null,
+    /** With [twice]: what the first tap shows (what will happen), instead of "Really …?". */
+    asks: String? = null,
 ) {
+    var asked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    // Not tapped again within 4 s: back to the plain button.
+    androidx.compose.runtime.LaunchedEffect(asked) { if (asked) { kotlinx.coroutines.delay(4000); asked = false } }
     androidx.compose.material3.TextButton(
-        onClick = onClick,
+        onClick = { if (!twice || asked) { asked = false; onClick() } else asked = true },
         enabled = enabled,
         modifier = modifier,
         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
             containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
             contentColor = MaterialTheme.colorScheme.error,
         ),
-    ) { BtnLabel(text, icon) }
+    ) {
+        if (asked) Text(asks ?: ("Really " + text.replaceFirstChar { it.lowercase() } + "?"))
+        else BtnLabel(text, if (symbol != null) null else icon, symbol)
+    }
 }
 
 /** The one red Stop, for everything that makes or fetches something: chat, results, code, tests, downloads. */

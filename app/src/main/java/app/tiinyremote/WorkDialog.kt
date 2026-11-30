@@ -42,11 +42,8 @@ fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit,
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (l in lines) Text(l, style = MaterialTheme.typography.bodyMedium)
                 // Stuck? Ends every task on the Tiiny (whoever asked); the models stay loaded. Asks with a second tap.
-                var sure by remember { mutableStateOf(false) }
-                TextButton(onClick = { if (sure) { onInterrupt(); onClose() } else sure = true }) {
-                    if (sure) Text("Tap again: end every task on the Tiiny (chats, tests, NAS jobs)", color = MaterialTheme.colorScheme.error)
-                    else BtnLabel("Interrupt", symbol = "■")
-                }
+                DangerButton("Interrupt", onClick = { onInterrupt(); onClose() }, symbol = "■", twice = true,
+                    asks = "Tap again: end every task on the Tiiny (chats, tests, NAS jobs)")
             }
         },
         confirmButton = { TextButton(onClick = onClose) { BtnLabel("Close", icon = androidx.compose.material.icons.Icons.Filled.Close) } },

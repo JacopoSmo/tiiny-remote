@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -215,7 +213,6 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
     var clip by remember { mutableStateOf<PickedAudio?>(null) }
     var clipText by rememberSaveable { mutableStateOf("") }
     var clipName by rememberSaveable { mutableStateOf("") }
-    var confirmDelete by remember(cur) { mutableStateOf(false) }
 
     // Models that speak dialogues (VibeVoice) or change a recording's voice (CosyVoice) get those as modes too.
     val multi = model?.supported?.any { it.contains("Multi-Speaker", true) } == true
@@ -292,8 +289,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
                     val playing = Player.playing == f.name
                     OutlinedButton(onClick = { Player.toggle(f) }) { BtnLabel(if (playing) "Stop" else "Play clip", symbol = if (playing) "■" else "▶") }
                     Spacer(Modifier.width(8.dp))
-                    if (confirmDelete) DangerButton("Really delete", onClick = { st.deleteVoice(saved.id); choose("") })
-                    else DangerButton("Delete", onClick = { confirmDelete = true })
+                    DangerButton("Delete", onClick = { st.deleteVoice(saved.id); choose("") }, twice = true)
                 }
             }
         }

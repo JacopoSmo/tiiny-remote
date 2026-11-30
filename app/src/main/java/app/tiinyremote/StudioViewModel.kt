@@ -1516,9 +1516,14 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         // In milliseconds as a Long: a Float of epoch seconds is only exact to about 2 minutes, so the same lines came
         // again and again ("The NAS agent's log (3 lines)" three times in a row).
         val since = prefs.getLong("nas_log_since_ms", 0L).takeIf { it > 0 }?.let { it / 1000.0 }
-            ?: prefs.getFloat("nas_log_since", 0f).toDouble().takeIf { it > 0 }?.let { it + 130 } // the old Float, past its rounding
             ?: (System.currentTimeMillis() / 1000.0 - 12 * 3600)
-        val (lines, now) = try { NasAgent.log(c, since) } catch (e: Exception) { return }
+        val page = try { NasAgent.log(c, since) } catch (e: Exception) { return }
+        val (lines, now) = page.lines to page.now
+        // An older agent: said once per version, as a problem (it lacks what this app expects of it).
+        if (NasAgent.outdated(page.version) && prefs.getString("nas_outdated_told", "") != page.version) {
+            prefs.edit().putString("nas_outdated_told", page.version).apply()
+            ApiLog.add(NasAgent.updateLine(page.version), "Automate", isProblem = true)
+        }
         if (lines.isEmpty()) {
             if (now > since) prefs.edit().putLong("nas_log_since_ms", (now * 1000).toLong()).apply()
             return
@@ -1529,10 +1534,6 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
         ApiLog.add("The NAS agent's log (${lines.size} line${if (lines.size != 1) "s" else ""}):\n$text", "Automate")
         prefs.edit().putLong("nas_log_since_ms", Math.ceil(lines.last().first * 1000).toLong()).apply()
-    }
-
-    init {
-        tests.regradeOnce()
     }
 
     init {
@@ -1738,22 +1739,21 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch {
-            val easy = withContext(Dispatchers.IO) {
-                try {
-                    DecisionTest.decide(client(), decider!!.id, text.trim(), timeoutSec = 5).easy >= DecisionTest.EASY
-                } catch (e: Exception) {
-                    false
-                }
+            val d = withContext(Dispatchers.IO) {
+                runCatching { DecisionTest.decide(client(), decider!!.id, text.trim(), timeoutSec = 5) }.getOrNull()
             }
+            val easy = d != null && d.easy >= DecisionTest.EASY
             if (easy) ApiLog.add("Easy question: answered by ${models.firstOrNull { it.id == helper }?.name ?: helper} (${decider!!.name} rated it easy)", "Chat")
             if (easy) sendNow(helper, text, image, "low", chatMode, wantsTools, wantsWeb, suggest, models, file, keepModel = model)
-            else sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file)
+            // Not easy: d3's depth goes along, so it isn't asked a second time.
+            else sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file, decided = d?.depth)
         }
     }
 
     private fun sendNow(
         model: String, text: String, image: String?, depth: String, chatMode: String, wantsTools: Boolean, wantsWeb: Boolean,
         suggest: Boolean, models: List<ModelInfo>, file: PickedFile? = null, keepModel: String = model,
+        decided: String? = null,
     ) {
         val id = _currentChat.value
         if (id in _busyChats.value || (text.isBlank() && image == null && file == null)) return
@@ -1806,27 +1806,20 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                             // A d3 decision model, when loaded, picks it (right 12 of 12 in the decision test, 0.1 s; the
                             // helper 4 of 12). Else the helper, if asked (Settings); else, or when it fails, the app's own rule.
                             val decider = models.firstOrNull { it.isDecider && it.running }
-                            val decided = if (decider != null && question.isNotBlank()) try {
+                            val byD3 = decided ?: if (decider != null && question.isNotBlank()) try {
                                 DecisionTest.d3(c, decider.id, question, timeoutSec = 5).first
                             } catch (e: Exception) {
                                 null
                             } else null
-                            val asked = if (decided != null) decided else if (helper != null && cfg.autoAsksHelper && question.isNotBlank()) try {
+                            val asked = byD3 ?: if (helper != null && cfg.autoAsksHelper && question.isNotBlank()) try {
                                 // At most 10 s: a helper that thinks long first mustn't hold up the answer.
-                                Tools.chatOnce(c, helper, DEPTH_SYSTEM, question.take(2000), 5, timeoutSec = 10).uppercase().let { a ->
-                                    when {
-                                        "HIGH" in a -> "high"
-                                        "MEDIUM" in a -> "medium"
-                                        "LOW" in a -> "low"
-                                        else -> null
-                                    }
-                                }
+                                DecisionTest.helper(c, helper, question, timeoutSec = 10)
                             } catch (e: Exception) {
                                 null
                             } else null
                             (asked ?: autoDepth(question)).also {
                                 ApiLog.add("Thinking on Auto: ${DEPTH_LABELS[it]} for this question" + when {
-                                    decided != null -> " (${decider!!.name}'s choice)"
+                                    byD3 != null -> " (${decider?.name ?: "the decision model"}'s choice)"
                                     asked != null -> " (the helper's choice)"
                                     else -> ""
                                 }, "Chat")

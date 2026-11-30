@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
@@ -344,11 +343,8 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         }
                         // Several loaded: all off in one go (TiinyOS's "unload all"); "Always ready" ones come back by themselves.
                         if (running.size > 1) {
-                            var sure by remember { mutableStateOf(false) }
-                            TextButton(onClick = { if (sure) { sure = false; vm.unloadAll() } else sure = true }, enabled = s.working.isEmpty()) {
-                                if (sure) Text("Tap again: unload all ${running.size}", color = MaterialTheme.colorScheme.error)
-                                else BtnLabel("Unload all", symbol = "■")
-                            }
+                            DangerButton("Unload all", onClick = { vm.unloadAll() }, enabled = s.working.isEmpty(), symbol = "■", twice = true,
+                                asks = "Tap again: unload all ${running.size}")
                         }
                         val chosen = s.settings.helperModel
                         val helperLine = when {
