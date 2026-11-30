@@ -36,8 +36,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Long-press the icon: Dictate, Chat, Translate copied text, Gallery. -->
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+            <!-- Long-press the icon: Dictate, Chat, Translate copied text, Gallery (QuickAccess.shortcuts). -->
         </activity>
 
         <!-- Quick Settings tiles (pull down twice, then edit the tiles to add them). -->

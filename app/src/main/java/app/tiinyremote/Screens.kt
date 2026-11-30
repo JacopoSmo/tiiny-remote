@@ -231,6 +231,7 @@ fun AppRoot(vm: MainViewModel) {
             "chat" -> goTab(2)
             "dictate" -> { goTab(2); Nav.dictate.value = true }
             "gallery" -> goTab(6)
+            "translate" -> goTab(7)
             "translate_clip" -> { goTab(7); Nav.translateClip.value = true }
             "nightqueue" -> { goTab(4); Nav.focus.value = "night" }
         }

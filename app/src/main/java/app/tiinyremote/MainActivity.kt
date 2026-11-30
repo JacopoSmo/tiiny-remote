@@ -33,7 +33,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra(OPEN)?.let { Nav.request.value = it }
+        QuickAccess.open(this, intent)?.let { Nav.request.value = it }
     }
 
     override fun onStart() {
@@ -59,7 +59,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         AppUpdate.schedule(this, Store(this).load().dailyUpdateCheck)
         // Scheduled automations stay queued (after an update, say); what's already waiting is kept.
         AutoScheduler.scheduleAll(this)
-        intent?.getStringExtra(OPEN)?.let { Nav.request.value = it }
+        QuickAccess.open(this, intent)?.let { Nav.request.value = it }
+        QuickAccess.shortcuts(this)
         // Check the Tiiny only while the app is on screen; stops in the background to save battery.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {

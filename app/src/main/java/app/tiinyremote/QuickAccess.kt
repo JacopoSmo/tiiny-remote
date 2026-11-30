@@ -11,13 +11,51 @@ import android.widget.RemoteViews
 
 /**
  * Quick ways in from outside the app: Quick Settings tiles, the home-screen widget and the icon's long-press menu
- * (res/xml/shortcuts.xml). Each opens the app at the right place via MainActivity.OPEN:
+ * (made in [QuickAccess.shortcuts]). Each opens the app at the right place via MainActivity.OPEN:
  * "dictate" (Chat, recording at once), "chat", "translate_clip" (Translate with what's copied), "gallery".
  */
 object QuickAccess {
+    private const val TOKEN = "quick_token"
+
+    /**
+     * A secret of this install, in every intent the app makes itself. Another app can open MainActivity too (it must
+     * be exported for the launcher), but without it, "dictate" and "translate_clip" only open the page: they don't
+     * start the microphone or read the clipboard.
+     */
+    private fun token(ctx: Context): String {
+        val p = ctx.getSharedPreferences("quick", Context.MODE_PRIVATE)
+        return p.getString(TOKEN, null) ?: java.util.UUID.randomUUID().toString().also { p.edit().putString(TOKEN, it).apply() }
+    }
+
     fun intent(ctx: Context, open: String): Intent = Intent(ctx, MainActivity::class.java)
+        .setAction(Intent.ACTION_VIEW)
         .putExtra(MainActivity.OPEN, open)
+        .putExtra(TOKEN, token(ctx))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
+    /** Where [i] asks to go; "dictate" and "translate_clip" only with this install's secret (else "chat", "translate"). */
+    fun open(ctx: Context, i: Intent?): String? {
+        val open = i?.getStringExtra(MainActivity.OPEN) ?: return null
+        if (open != "dictate" && open != "translate_clip") return open
+        return if (i.getStringExtra(TOKEN) == token(ctx)) open else if (open == "dictate") "chat" else "translate"
+    }
+
+    /** The icon's long-press menu, made here (not in a fixed file) so its intents carry the secret. */
+    fun shortcuts(ctx: Context) {
+        fun sc(id: String, short: Int, long: Int, icon: Int, open: String) =
+            androidx.core.content.pm.ShortcutInfoCompat.Builder(ctx, id)
+                .setShortLabel(ctx.getString(short)).setLongLabel(ctx.getString(long))
+                .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(ctx, icon))
+                .setIntent(intent(ctx, open)).build()
+        runCatching {
+            androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(ctx, listOf(
+                sc("dictate", R.string.sc_dictate_short, R.string.sc_dictate, R.drawable.ic_q_mic, "dictate"),
+                sc("chat", R.string.sc_chat, R.string.sc_chat, R.drawable.ic_q_chat, "chat"),
+                sc("translate", R.string.sc_translate_short, R.string.sc_translate, R.drawable.ic_q_tr, "translate_clip"),
+                sc("gallery", R.string.sc_gallery, R.string.sc_gallery, R.drawable.ic_q_gal, "gallery"),
+            ))
+        }
+    }
 
     fun pending(ctx: Context, open: String, code: Int): PendingIntent =
         PendingIntent.getActivity(ctx, 100 + code, intent(ctx, open), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

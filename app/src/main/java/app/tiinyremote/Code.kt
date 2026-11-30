@@ -405,13 +405,18 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                                 // of the phone's outside this project is refused, so a page can't show the app's own data.
                                 override fun shouldInterceptRequest(view: android.webkit.WebView, request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
                                     val u = request.url
+                                    // The web, yes (libraries from a CDN), but not the home network: a page from GitHub,
+                                    // or one a model wrote, mustn't send anything to the Tiiny or the NAS.
+                                    val local = (u.scheme.equals("http", true) || u.scheme.equals("https", true)) &&
+                                        runCatching { WebSearch.checkPublic(java.net.URL(u.toString())) }.isFailure
                                     val outside = u.scheme.equals("file", true) && !inside(u.path) ||
-                                        u.scheme.equals("content", true)
+                                        u.scheme.equals("content", true) || local
                                     return if (outside) android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not this project's", emptyMap(), "".byteInputStream()) else null
                                 }
                                 override fun shouldOverrideUrlLoading(view: android.webkit.WebView, request: android.webkit.WebResourceRequest): Boolean {
                                     val u = request.url
                                     return when (u.scheme?.lowercase()) {
+                                        // The home network is refused where the page loads (above, off the main thread).
                                         "http", "https", "about", "data" -> false
                                         "file" -> !inside(u.path)
                                         else -> true
