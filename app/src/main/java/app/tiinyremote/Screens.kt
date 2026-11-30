@@ -711,7 +711,7 @@ internal val FILTERS = listOf<Triple<String, String, (ModelInfo) -> Boolean>>(
     Triple("translate", "Translates", { it.isChat }),
 )
 
-internal val SORTS = listOf("name" to "Name", "type" to "Type", "npu" to "NPU load")
+internal val SORTS = listOf("name" to "Name", "npu" to "NPU load", "rec" to "Recommended", "type" to "Type")
 
 @Composable
 internal fun SecretField(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier.fillMaxWidth()) {

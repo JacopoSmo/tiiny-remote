@@ -2,6 +2,8 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 ## What's new in 5.3.4
 A check of the whole app against what was designed. Fixed in the app:
+- **Models → Sort → Recommended:** the 👍 models first (by name), then the rest. The 👍 beside a model's name is now
+  the same pictogram as the 👍 at the top of the page.
 - **One grader for every quality test:** a test started by hand was graded by the recommended chat model, the tests
   the NAS runs by themselves by the best model by quality. Both now use the best model by quality so far (before any
   results: the recommended chat model, else the largest that thinks), so their grades compare.
