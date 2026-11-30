@@ -1,5 +1,11 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.1
+- **Results stay with a model when you rename it:** tests keep their results under the Tiiny's own name for the model
+  (fixed like its id), not the name you gave it in this app. The results so far are kept as they are.
+- **Switching on a test switch asks at once** instead of at the next round (every 10 minutes), and the log says when
+  a quality test already waiting on the NAS holds the next round back.
+
 ## What's new in 5.3.0 (NAS agent 2.5.0)
 **Tests in three levels**
 - **Quick check:** the floor (3 tasks with one right answer, checked by the app, no grader). **Reference:** those 3 and

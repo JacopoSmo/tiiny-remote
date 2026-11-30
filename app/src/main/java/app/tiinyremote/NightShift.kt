@@ -40,7 +40,7 @@ object NightShift {
         }
 
     /** The models of a test, as the NAS needs them. */
-    private fun m(x: ModelInfo) = JSONObject().put("id", x.id).put("name", x.name)
+    private fun m(x: ModelInfo) = JSONObject().put("id", x.id).put("name", x.testKey)
 
     fun speedSpec(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int): JSONObject = JSONObject()
         .put("runs", runs.coerceIn(1, 5))
@@ -51,7 +51,7 @@ object NightShift {
 
     fun qualitySpec(models: List<ModelInfo>, judge: ModelInfo, set: QualitySet = QualityMath.REFERENCE_SET, again: QualityRaw? = null): JSONObject {
         val seed = System.currentTimeMillis()
-        val names = models.map { it.name }
+        val names = models.map { it.testKey }
         return JSONObject()
             .apply {
                 // Only what failed, again (agent 2.2.2): the answers and grades that came go back, so the NAS asks the rest.

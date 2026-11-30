@@ -177,10 +177,10 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
             // The repeated-start check once per pair, after a run (so both models are warm), for each model.
             if (i == 1 || (checks.isEmpty() && runs.isNotEmpty())) {
                 for (m in listOf(big, small)) {
-                    if (checks.any { it.model == m.name }) continue
+                    if (checks.any { it.model == m.testKey }) continue
                     try {
                         pause()
-                        checks += prefix(m.id, m.name)
+                        checks += prefix(m.id, m.testKey)
                     } catch (e: Exception) {
                         if (stopped() || e is kotlinx.coroutines.CancellationException) throw e
                         ApiLog.add("Speed test$tag: repeated-start check of ${m.name} left out (${e.message})", "Chat", isProblem = true)
@@ -189,7 +189,7 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
             }
         }
         if (runs.isEmpty()) throw MediaException("no run finished; the last error is in the log")
-        return SpeedRaw(big.id, big.name, small.id, small.name, runs, left, checks)
+        return SpeedRaw(big.id, big.testKey, small.id, small.testKey, runs, left, checks)
     }
 
     companion object {

@@ -89,6 +89,11 @@ data class ModelInfo(
     val isVideo get() = type == "Text-to-Video"
     val is3d get() = type == "Image-to-3D"
     val isEmbedding get() = type == "Text Embedding"
+    /**
+     * The name test results are kept under: the Tiiny's own name, not one you gave it in this app, so renaming a model
+     * keeps its results (unique per model like its id, and the same as the results made before).
+     */
+    val testKey get() = fullName.ifBlank { name }
     val isReranker get() = type == "Text Reranking"
     /**
      * TiinyOS needs this embedding model for its own file and chat search: its desktop app doesn't let it be deleted,
