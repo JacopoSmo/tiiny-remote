@@ -155,12 +155,15 @@ class Tests(
         }
     }
 
+    /** The helper set in Settings: unloaded for a quality test on the NAS (with the d3 models) and loaded again after. */
+    private fun aside(): List<String> = listOfNotNull(Store(app).load().helperModel.takeIf { it.isNotBlank() })
+
     fun qualityOnNas(models: List<ModelInfo>, judge: ModelInfo, night: Boolean, again: LastQuality? = null) {
         if (models.isEmpty()) return
         rememberIds(models + judge)
         val set = again?.let { taskSet(it.raw.set) } ?: chosenTaskSet()
         val title = (if (again != null) "Quality test, only what failed: " else "Quality test of ") + "${models.size} model${if (models.size != 1) "s" else ""}"
-        onNas(_quality, "quality", title, NightShift.qualitySpec(models, judge, set, again?.raw), night,
+        onNas(_quality, "quality", title, NightShift.qualitySpec(models, judge, set, again?.raw, aside()), night,
             onSent = { id -> if (again != null) prefs.edit().putLong("quality_again_$id", again.at).apply() }) {
             qualityTest(models, judge, again)
         }
@@ -827,7 +830,7 @@ class Tests(
                         for (m in todo) versions.put(m.id, m.versionLabel)
                         prefs.edit().putLong("auto_quick_at", now).putString("quick_versions", versions.toString()).apply()
                         NightShift.submit(app, "quality", "now", "Quick check of ${todo.size} model${if (todo.size != 1) "s" else ""}",
-                            NightShift.qualitySpec(todo, todo.first(), QualityMath.QUICK_SET))
+                            NightShift.qualitySpec(todo, todo.first(), QualityMath.QUICK_SET, aside = aside()))
                         ApiLog.add("Quick check: ${todo.joinToString(", ") { it.name }} sent to the NAS (runs when the Tiiny is free)", "Chat")
                         return@launch
                     }
@@ -846,7 +849,7 @@ class Tests(
                     if (todo.isEmpty()) continue
                     prefs.edit().putString("auto_night_day", today).apply()
                     NightShift.submit(app, "quality", "night", "${set.title.substringBefore(',')} test of ${todo.size} model${if (todo.size != 1) "s" else ""}",
-                        NightShift.qualitySpec(todo, judge, set))
+                        NightShift.qualitySpec(todo, judge, set, aside = aside()))
                     ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${judge.name})", "Chat")
                     return@launch
                 }

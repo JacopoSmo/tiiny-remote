@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -256,6 +257,29 @@ class QualityTest(unittest.TestCase):
         # The grader saw the answers in the order the app chose.
         graded = [b for b in FakeTiiny.chat_bodies if b["model"] == "Q/Judge"]
         self.assertEqual(len(graded), 2)
+
+    def test_helper_set_aside_and_back(self):
+        setup_app()
+        FakeTiiny.running = {"Q/Helper", "vllm-sr/d3-lite", "Q/Small"}
+        stops = []
+        real = agent.call
+        def spy(method, path, *a, **k):
+            if path.endswith("/stop"):
+                stops.append(urllib.parse.unquote(path.split("/")[-2]))
+            return real(method, path, *a, **k)
+        agent.call = spy
+        try:
+            tasks = [{"id": "t1", "title": "T1", "prompt": "Do one", "rubric": "R1", "max_tokens": 100}]
+            spec = {"models": [{"id": "Q/Big", "name": "Big"}], "judge": {"id": "Q/Judge", "name": "Judge"}, "tasks": tasks,
+                    "answer_system": "Be helpful.", "grade": {"intro": "x\n\n", "outro": "JSON"}, "order": {"t1": ["Big"]},
+                    "aside": ["Q/Helper"], "aside_prefixes": ["vllm-sr/d3"]}
+            agent.run_job(job("quality", spec))
+        finally:
+            agent.call = real
+        self.assertIn("Q/Helper", stops[:2])
+        self.assertIn("vllm-sr/d3-lite", stops[:2])
+        self.assertIn("Q/Helper", FakeTiiny.running)          # back afterwards
+        self.assertIn("vllm-sr/d3-lite", FakeTiiny.running)
 
     def test_checked_tasks_skip_the_grader(self):
         setup_app()
