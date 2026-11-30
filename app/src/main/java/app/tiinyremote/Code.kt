@@ -1,6 +1,7 @@
 package app.tiinyremote
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AssistChip
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.KeyEventType
@@ -207,14 +208,29 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
-        if (input.isNotBlank() && (current == null || model?.running != true)) Text(
-            if (current == null) "To send, start a project first: ＋ New project (or pick one under 📁)." else "To send, load the model first (▶ above).",
+        if (input.isNotBlank() && current == null) Text(
+            "To send, start a project first: ＋ New project (or pick one under 📁).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
         var shiftEnter by remember { mutableStateOf(false) }
-        val canSend = model?.running == true && input.isNotBlank() && current != null && busy == null
-        fun doSend() { model?.let { cv.send(it.id, mode, think, input, it.makesThings); input = "" } }
+        val canSend = model != null && input.isNotBlank() && current != null && busy == null
+        // As in Chat: with the model not loaded yet, Send loads it first and sends once it is.
+        var sendWhenLoaded by remember { mutableStateOf<String?>(null) }
+        val loadingIt = model != null && (model.id in s.working || model.status == "loading")
+        fun doSend() {
+            val m = model ?: return
+            if (m.running) { cv.send(m.id, mode, think, input, m.makesThings); input = "" }
+            else { sendWhenLoaded = m.id; if (!loadingIt) vm.load(m) }
+        }
+        LaunchedEffect(sendWhenLoaded, model?.id, model?.running, loadingIt) {
+            when {
+                sendWhenLoaded == null -> {}
+                model == null || model.id != sendWhenLoaded -> sendWhenLoaded = null
+                model.running -> { sendWhenLoaded = null; if (canSend) doSend() }
+                !loadingIt -> { kotlinx.coroutines.delay(3000); sendWhenLoaded = null }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = if (ui.compact) 4.dp else 8.dp)) {
             OutlinedTextField(
                 value = input,
@@ -222,14 +238,14 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 // apps that turn a hardware Enter into a typed line break.
                 onValueChange = { v ->
                     if (ui.enterSends && !shiftEnter && v.length == input.length + 1 && v.endsWith("\n") && v.dropLast(1) == input) {
-                        if (canSend) doSend()
+                        if (canSend && sendWhenLoaded == null) doSend()
                     } else input = v
                     shiftEnter = false
                 },
                 modifier = Modifier.weight(1f).heightIn(max = 160.dp).onPreviewKeyEvent { k ->
                     if ((k.key == Key.Enter || k.key == Key.NumPadEnter) && k.isShiftPressed) shiftEnter = true
                     if (ui.enterSends && (k.key == Key.Enter || k.key == Key.NumPadEnter) && !k.isShiftPressed) {
-                        if (k.type == KeyEventType.KeyDown && canSend) doSend()
+                        if (k.type == KeyEventType.KeyDown && canSend && sendWhenLoaded == null) doSend()
                         true
                     } else false
                 },
@@ -238,7 +254,6 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     Text(
                         when {
                             current == null -> "Start a project first (＋ New project)"
-                            model?.running != true -> "Load the model first (▶ above)"
                             mode == "build" -> "What should it build or change?"
                             else -> "Your question"
                         },
@@ -251,6 +266,10 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     "the coding work", "Files already changed stay as they are; the step under way is left unfinished.",
                     onStop = { cv.stopNow() },
                 )
+            } else if (sendWhenLoaded != null) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(6.dp))
+                Text("Loading, then sending", style = MaterialTheme.typography.bodySmall)
             } else {
                 Button(
                     onClick = { doSend() },

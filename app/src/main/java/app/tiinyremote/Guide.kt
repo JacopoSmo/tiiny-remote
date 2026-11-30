@@ -140,7 +140,7 @@ fun pageGuide(tab: Int): Pair<String, List<GuideStep>> = when (tab) {
     )
     8 -> "Code" to listOf(
         GuideStep(SIGN_CODE, "Code with your Tiiny", "A coding model works with you on projects kept on this phone. Nothing leaves home unless you push it to GitHub."),
-        GuideStep("🧠", "The model", "Code opens with the recommended model for code (👍; one already loaded first); the button picks another (● = loaded), $SIGN_PLAY loads it.", "Top"),
+        GuideStep("🧠", "The model", "Code opens with the recommended model for code (👍; one already loaded first); the button picks another (● = loaded), $SIGN_PLAY loads it; Send also loads it first, then sends.", "Top"),
         GuideStep("📁", "Projects", "The 📁 button picks a project or makes a new one; $SIGN_MORE beside it has more (new file, preview, share as .zip, GitHub, clear, delete).", "Top"),
         GuideStep("💬", "Ask · Build · Learn", "💬 Ask: questions and code to copy. 🛠 Build: the model writes and changes the files itself (✎ lines). 🎓 Learn: step by step, with a question at the end.", "Top"),
         GuideStep("📄", "Files", "Files shows the project's files; tap one to read or edit it yourself.", "Top"),
