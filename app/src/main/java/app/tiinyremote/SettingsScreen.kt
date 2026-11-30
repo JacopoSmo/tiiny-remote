@@ -151,6 +151,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
                     "working" to "Working on something right now (tap: what, for whom, how long)",
                     "Web search" to "Web search: in the chat (on), and for agents",
                     "Suggestions" to "Chat: follow-up suggestions on",
+                    "Decision" to "Decision model (d3-lite): with Thinking on Auto, how deeply to think; easy questions to the helper",
                     "Socratic" to "Chat: Socratic mode (guides with questions)",
                     "Student" to "Chat: Student mode (teaches step by step)",
                     "Translates" to "Can translate (every chat model); also the Translate page",
@@ -622,7 +623,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         )
         // In the alphabetical order of their names.
         for ((label, on, kind) in listOf(
-            Triple("🤔 Decision model (with Thinking on Auto: how deeply to think, easy questions to the helper)", cur.keepDecide) { m: ModelInfo -> m.isDecider },
+            Triple("🔀 Decision model (with Thinking on Auto: how deeply to think, easy questions to the helper)", cur.keepDecide) { m: ModelInfo -> m.isDecider },
             Triple("🔗 Embedding (searches projects' files by meaning)", cur.keepEmbed) { m: ModelInfo -> m.isEmbedder },
             Triple("$SIGN_OCR OCR (text from photos)", cur.keepOcr) { m: ModelInfo -> m.isOcr },
             Triple("🗣 Read aloud (Read a text, the chat's speak)", cur.keepTts) { m: ModelInfo -> m.isSpeech },

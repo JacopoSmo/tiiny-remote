@@ -140,19 +140,19 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             Switch(checked = cur.autoAsksHelper, onCheckedChange = { vm.setDisplay(cur.copy(autoAsksHelper = it)) })
         }
         // Helper or a d3 decision model for this? Only offered with a d3 model on the Tiiny (Store: vllm-sr/d3-lite).
-        val d3 = s.models.filter { it.id.startsWith("vllm-sr/d3") }.minByOrNull { it.npuUsage ?: 100.0 }
+        val d3 = s.models.filter { it.isDecider }.minByOrNull { it.npuUsage ?: 100.0 }
         val helperModel = chatModels.firstOrNull { it.id == helper }
         val decision by st.tests.decision.collectAsState()
         if (d3 != null && helperModel != null) {
             OutlinedButton(onClick = { st.tests.decisionTest(helperModel, d3) }, enabled = decision?.startsWith("Testing") != true, modifier = Modifier.fillMaxWidth()) {
-                Text("Decision test: ${helperModel.name} or ${d3.name}?", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("🔀 Decision test: ${helperModel.name} or ${d3.name}?", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             decision?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
         // Easy questions to the helper: d3 rates the question; an easy one gets the faster helper's answer.
         if (d3 != null && helperModel != null) Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Easy questions to the helper", style = MaterialTheme.typography.bodyLarge)
+                Text("🔀 Easy questions to the helper", style = MaterialTheme.typography.bodyLarge)
                 Text(
                     "With Thinking on Auto and ${d3.name} and ${helperModel.name} loaded, a question d3 rates easy (a greeting, a quick fact) " +
                         "is answered by the helper, which writes faster. Only in chats up to about two pages, with nothing attached and no web " +

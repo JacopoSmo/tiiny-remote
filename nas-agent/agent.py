@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.1"
+VERSION = "2.5.2"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -2317,7 +2317,7 @@ class Handler(BaseHTTPRequestHandler):
                 since = 0.0
             # Compared as sent (to the millisecond): else the app's "since" fell just below the line and it came again.
             lines = [[round(t, 3), m] for t, m in LOG_BUF if round(t, 3) > since][-1000:]
-            return self.reply(200, {"lines": lines, "now": time.time()})
+            return self.reply(200, {"lines": lines, "now": time.time(), "version": VERSION})
         if path == "/jobs":
             return self.reply(200, {"jobs": [public_job(j) for j in jobs_all() if j.get("app", "normal") == CTX.app]})
         m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/(result|files/([A-Za-z0-9_.-]{1,80}))", path)
