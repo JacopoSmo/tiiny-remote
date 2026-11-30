@@ -1,5 +1,27 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.4
+A check of the whole app against what was designed. Fixed in the app:
+- **Models → Sort → Recommended:** the 👍 models first (by name), then the rest. The 👍 beside a model's name is now
+  the same pictogram as the 👍 at the top of the page.
+- **One grader for every quality test:** a test started by hand was graded by the recommended chat model, the tests
+  the NAS runs by themselves by the best model by quality. Both now use the best model by quality so far (before any
+  results: the recommended chat model, else the largest that thinks), so their grades compare.
+- **Always ready waits while the NAS runs a test:** it could load a small model back in the middle of the NAS's
+  quality or speed test, which had unloaded it for clean timing.
+- **NPU faults stay with a model when you rename it:** they are kept under the Tiiny's own name, as the NAS reports
+  them (before, a fault seen by the phone and one reported by the NAS were filed under two names).
+
+Fixed in the descriptions (tour, ?, ⓘ, README):
+- The sidebar: Start on top, then the pages in alphabetical order; ← and → sit beside ☰, not beside ⏻.
+- More than two models can be loaded side by side, as long as they fit.
+- Who reviews the recommendations: the recommended chat model if it's on the Tiiny, else the largest that thinks.
+- The night tests: one level a night (up to 8 models for the Reference, or 4 for Quality).
+- "Too easy" means three in four models (at least 3) at 9 or more.
+- Easy questions to the helper: the helper must be loaded too; "a page" was about two pages (6,000 characters).
+- The chat's tools also edit images; the decision model also picks the easy questions.
+- The README and the NAS agent's README describe the three test levels, the switches and agent 2.5.
+
 ## What's new in 5.3.3
 - **The quick check runs once per model:** a finished check's results reach the app a little later, and in between
   the next round sent the same 9 models again (30 Nov: 11:01 and 11:41). Models sent are now left out for 6 hours

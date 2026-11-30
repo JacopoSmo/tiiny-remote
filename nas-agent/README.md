@@ -1,11 +1,17 @@
-# Tiiny Remote NAS agent 2.3
+# Tiiny Remote NAS agent 2.5
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
 - **Automations** you mark "on the NAS", at their time; the results show under **Automate → Results** (and, if you
   like, come to your phone via ntfy).
 - **Tests** from the app's **Test** page (speed and quality), run now or tonight; the app turns what the agent measured
-  into results exactly as it does for tests on the phone.
+  into results exactly as it does for tests on the phone. With the app's switches (Test → Quality test) it also runs
+  the quick check by itself whenever the Tiiny is free, and the Reference and Quality tests in an empty night shift
+  (agent 2.5). Answers to tasks with one right answer are checked by the app, not graded; during a quality test the
+  helper and the d3 decision model are unloaded and loaded again afterwards (agent 2.5.1).
+- **Stuck models** (agent 2.5): an answer that hangs is interrupted before it's tried again; a load that hangs for
+  5 minutes unloads the biggest other model and tries again. Its requests carry the app name "Tiiny Remote NAS", so
+  the Tiiny's own statistics count them apart.
 - **The night shift** (agent 2.0): in the hours set in the app (Settings → Night shift) it works through the night
   queue: tests, and images, edits, videos and songs sent with 🌙 Tonight. It loads the models each job needs (unloading
   only what must make room; the speed test alone has the Tiiny to itself) and puts back the ones that were loaded before.

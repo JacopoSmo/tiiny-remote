@@ -14,9 +14,12 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Test:** the **speed test** with the fast helper model it's about (a small chat model beside the main one that names
   chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; ⚡ in the chat's
   options switches it): alone vs. at once, a real helper job in seconds, the repeated start, up to 3 helpers × 9 main
-  models in one go. The **quality test**: up to 9 models answer the same tasks, graded blind by the strongest one; the
-  fixed reference set, or a fresh, harder set the strongest model writes (once a month by itself with the night
-  shift). The **NPU faults** seen per pair of models, with the temperature then (loading such a pair asks first).
+  models in one go; with d3-lite on the Tiiny, a **decision test** (d3 vs. the helper on how deeply to think) and
+  "Easy questions to the helper". The **quality test**: up to 9 models answer the same tasks, graded blind by the best
+  model by quality so far; tasks with one right answer are checked by the app's code. Three levels: Quick check (the
+  floor, no grader), Reference (fixed, comparable over months) and Quality (harder, written by the best model plus 3 the
+  app makes; renewed once a month with the night shift, or when too easy). Switches let the NAS run them by itself:
+  the quick check whenever the Tiiny is free, the Reference and Quality in an empty night shift. The **NPU faults** seen per pair of models, with the temperature then (loading such a pair asks first).
   📊 Statistics keeps every result, the waits in your chats and how much of a chat the Tiiny reused; ⓘ shows every
   prompt word for word. With the NAS agent, tests run on the NAS, now or tonight.
 - **Night shift:** the NAS agent works through a night queue of tests, images, edits, videos and songs, sent with
@@ -34,7 +37,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; files to
   edit, a web-page preview, Share as .zip and GitHub (import, push, new private repository).
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP, read-only), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.2). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.5). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too.
 - **Translate:** typed text, a photo or speech.
 - **Create:** 3D · Audio · Image · Text · Video, each with its choices: (create, edit, read text), voice (built-in, described or cloned), transcription, loops and
@@ -43,7 +46,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift
   without loading the model.
 - **NPU care:** no model is loaded while another one is writing; the log notes which models share the NPU, and a
-  new NPU fault makes the status strip pulse red. Settings → Always ready keeps speech-to-text and OCR loaded.
+  new NPU fault makes the status strip pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, OCR, read aloud, reranker, speech-to-text), never while the NAS runs a test.
 - **Unlock:** after a restart the app unlocks the Tiiny with its password (or through the NAS over SSH).
 - **Tiiny power:** Restart and Power off from Settings (to switch it on again, press the Tiiny's power button).
   NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel.
@@ -54,7 +57,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Activity:** one colour-coded log with filters and Share (secrets and the phone's own address removed).
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
 - **Help:** a welcome tour at the first start and a ? beside every page's title.
-- **Sidebar and navigation:** your own order and start screen (⚙), ⏻ to shut the app down completely, ← Back and
+- **Sidebar and navigation:** Start on top, the pages alphabetical (your own order and start screen with ⚙), ⏻ to shut the app down completely, ← Back and
   → Next (forward again after going back).
 - **Display:** a compact layout for square screens (e.g. Unihertz Titan 2), sizes (menus and dialogs included),
   labels as words, pictograms or both (with a legend), and Enter-to-send for hardware keyboards.

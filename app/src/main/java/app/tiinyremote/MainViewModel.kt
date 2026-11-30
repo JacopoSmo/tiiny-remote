@@ -178,6 +178,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var readyTried = 0L
     private var readyNoRoom = ""
+    @Volatile private var readyNasWait = ""
 
     /**
      * Settings → Always ready: a speech-to-text and/or OCR model loaded whenever there's room on the NPU, so dictation,
@@ -211,9 +212,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             readyTried = now
             readyNoRoom = ""
-            ApiLog.add("Always ready: loading ${m.name} ($what)", "Models")
             viewModelScope.launch {
                 try {
+                    // Not while the NAS runs a test: it unloaded the others for clean timing (and puts them back itself).
+                    val app = getApplication<Application>()
+                    val test = withContext(Dispatchers.IO) {
+                        runCatching {
+                            if (NightShift.ready(app)) NasAgent.jobs(NightShift.connectors(app), log = false)
+                                .firstOrNull { it.status == "running" && it.kind in setOf("speed", "quality") } else null
+                        }.getOrNull()
+                    }
+                    if (test != null) {
+                        if (readyNasWait != test.id) ApiLog.add("Always ready: waiting, the NAS is running a test (${test.title})", "Models")
+                        readyNasWait = test.id
+                        return@launch
+                    }
+                    readyNasWait = ""
+                    ApiLog.add("Always ready: loading ${m.name} ($what)", "Models")
                     withContext(Dispatchers.IO) { api().launch(m.id) }
                 } catch (e: Exception) {
                     ApiLog.add("Always ready: loading ${m.name} failed: ${e.message}", "Models")
@@ -235,7 +250,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             m.name + (m.npuUsage?.let { " ${Math.round(it)}%" } ?: "") + if (m.status == "loading") " (loading)" else ""
         }
         Stats.onNpu = text
-        Stats.onNpuBig = on.filter { it.status == "running" && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.name }
+        Stats.onNpuBig = on.filter { it.status == "running" && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.testKey }
         if (text == lastOccupants) return
         lastOccupants = text
         val total = on.sumOf { it.npuUsage ?: 0.0 }
@@ -279,9 +294,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!force) {
             // This model beside one it has faulted the NPU with at least twice: asked first.
             val app = getApplication<Application>()
-            val loaded = _state.value.models.filter { it.status == "running" && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.name }
-            FaultMath.warn(FaultLog.all(app), model.name, loaded, FaultLog.silenced(app))?.let { (other, n, last) ->
-                _state.update { it.copy(faultWarn = FaultWarn(model, _state.value.models.first { m -> m.name == other }, n, last)) }
+            val loaded = _state.value.models.filter { it.status == "running" && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.testKey }
+            // By the Tiiny's own name (as the NAS reports faults), so renaming a model in the app keeps its faults.
+            FaultMath.warn(FaultLog.all(app), model.testKey, loaded, FaultLog.silenced(app))?.let { (other, n, last) ->
+                _state.update { it.copy(faultWarn = FaultWarn(model, _state.value.models.first { m -> m.testKey == other }, n, last)) }
                 return
             }
         }
@@ -331,7 +347,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         when (choice) {
             "anyway" -> load(w.model, force = true)
             "silence" -> {
-                FaultLog.silence(getApplication(), FaultMath.key(w.model.name, w.other.name))
+                FaultLog.silence(getApplication(), FaultMath.key(w.model.testKey, w.other.testKey))
                 load(w.model, force = true)
             }
             "first" -> viewModelScope.launch {

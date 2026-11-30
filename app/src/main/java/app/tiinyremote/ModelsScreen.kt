@@ -5,7 +5,6 @@ package app.tiinyremote
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.heightIn
@@ -167,9 +166,12 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     var sortOpen by remember { mutableStateOf(false) }
 
     val active = FILTERS.filter { it.first in filters }
+    val recIds = if (s.settings.showRecs) recSet.recs.map { it.id }.toSet() else emptySet()
     val byKey: Comparator<ModelInfo> = when (sort) {
         "type" -> compareBy<ModelInfo>({ it.type.ifBlank { "~" }.lowercase() }, { it.name.lowercase() })
         "npu" -> compareBy<ModelInfo>({ it.npuUsage ?: Double.MAX_VALUE }, { it.name.lowercase() })
+        // The recommended ones (👍) first, by name, then the rest by name.
+        "rec" -> compareBy<ModelInfo>({ if (it.id in recIds) 0 else 1 }, { it.name.lowercase() })
         else -> compareBy { it.name.lowercase() }
     }
     val list = s.models
@@ -530,7 +532,8 @@ internal fun ModelCard(
                     Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
                     if (m.isMoE) MoeBadge()
                     if (recommendedFor.isNotEmpty()) IconButton(onClick = onRecs, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Filled.ThumbUp, contentDescription = "Recommended: for what", tint = Color(0xFF43A047), modifier = Modifier.size(20.dp))
+                        // The same 👍 as at the top of the page (a line pictogram with line icons on).
+                        SignText("👍", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { contentDescription = "Recommended: for what" })
                     }
                     IconButton(onClick = onInfo, modifier = Modifier.size(36.dp)) {
                         Icon(Icons.Filled.Info, contentDescription = "About this model", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))

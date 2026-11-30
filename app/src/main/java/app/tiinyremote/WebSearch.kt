@@ -73,7 +73,7 @@ object WebSearch {
 
     /**
      * Searches with what's set up: your SearXNG when it answers (at home or on the VPN), otherwise straight from the
-     * phone: Tavily if you added a key, else DuckDuckGo, else Wikipedia. mode: auto, searx (only SearXNG) or phone.
+     * phone: Tavily if you added a key, else Bing, DuckDuckGo, then Wikipedia. mode: auto, searx (only SearXNG) or phone.
      */
     fun search(s: AppSettings, query: String, count: Int = 6): Found {
         val errors = ArrayList<String>()

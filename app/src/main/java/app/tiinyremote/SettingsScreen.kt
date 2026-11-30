@@ -687,7 +687,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         )
         // In the alphabetical order of their names.
         for ((label, on, kind) in listOf(
-            Triple("🤔 Decision model (how deeply to think, for Thinking on Auto)", cur.keepDecide) { m: ModelInfo -> m.isDecider },
+            Triple("🤔 Decision model (with Thinking on Auto: how deeply to think, easy questions to the helper)", cur.keepDecide) { m: ModelInfo -> m.isDecider },
             Triple("🔗 Embedding (searches projects' files by meaning)", cur.keepEmbed) { m: ModelInfo -> m.isEmbedder },
             Triple("$SIGN_OCR OCR (text from photos)", cur.keepOcr) { m: ModelInfo -> m.isOcr },
             Triple("🗣 Read aloud (Read a text, the chat's speak)", cur.keepTts) { m: ModelInfo -> m.isSpeech },
