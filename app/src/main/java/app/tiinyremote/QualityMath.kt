@@ -303,8 +303,12 @@ object QualityMath {
     /** What the strongest model is asked for a fresh set (shown in full under ⓘ). */
     const val FRESH_SYSTEM = "You write test tasks for comparing AI chat models. You answer with JSON only."
 
-    fun freshPrompt(old: List<QualityTask>): String = buildString {
-        append("Write a fresh set of ${TASKS.size} test tasks for comparing chat models that run on a small home AI computer. ")
+    /** The kinds the grader grades: the Quality set's model-written part (those with one right answer the app makes). */
+    val GRADED = TASKS.filter { it.check.isBlank() }
+
+    fun freshPrompt(old0: List<QualityTask>): String = buildString {
+        val old = old0.filter { it.check.isBlank() }.ifEmpty { GRADED }
+        append("Write a fresh set of ${old.size} test tasks for comparing chat models that run on a small home AI computer. ")
         append("Keep the same kinds as the current set, one task per kind, but with new content, and make each a bit harder, so ")
         append("that strong models no longer all score 9 or 10. Every task must be answerable in a few hundred words, without ")
         append("tools or the internet. Where there is a right answer (reasoning, arithmetic, extraction), work it out carefully ")
@@ -319,7 +323,7 @@ object QualityMath {
 
     /**
      * Reads a fresh set from the model's reply: the JSON array anywhere in it (after any thinking). Tasks without a
-     * prompt or rubric are dropped; ids are made safe and unique. Null when fewer than ${TASKS.size - 2} usable tasks came.
+     * prompt or rubric are dropped; ids are made safe and unique. Null when fewer than ${GRADED.size - 2} usable tasks came.
      */
     fun parseFresh(reply: String): List<QualityTask>? {
         val text = reply.replace(Regex("(?s)<think>.*?</think>"), "")
@@ -342,7 +346,7 @@ object QualityMath {
             val title = o.optString("title").trim().take(40).ifBlank { id.replaceFirstChar { it.uppercase() } }
             QualityTask(id, title, prompt.take(8000), rubric.take(2000), o.optInt("max_tokens", 1500).coerceIn(300, 4000))
         }
-        return tasks.takeIf { it.size >= TASKS.size - 2 }
+        return tasks.takeIf { it.size >= GRADED.size - 2 }
     }
 
     fun setJson(s: QualitySet): JSONObject = JSONObject().put("id", s.id).put("title", s.title).put("made", s.made).put("by", s.by)

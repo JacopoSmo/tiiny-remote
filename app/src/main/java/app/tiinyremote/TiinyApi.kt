@@ -12,6 +12,9 @@ class TiinyException(val kind: Kind, message: String) : Exception(message) {
 
 private val moeName = Regex("(?i)-A(\\d+(?:\\.\\d+)?)B(?![a-z])")
 
+/** The embedding model TiinyOS's own search depends on (see ModelInfo.protected). */
+const val PROTECTED_EMBEDDING = "Qwen/Qwen3-Embedding-0.6B"
+
 data class ModelInfo(
     val id: String,
     val name: String,
@@ -87,6 +90,11 @@ data class ModelInfo(
     val is3d get() = type == "Image-to-3D"
     val isEmbedding get() = type == "Text Embedding"
     val isReranker get() = type == "Text Reranking"
+    /**
+     * TiinyOS needs this embedding model for its own file and chat search: its desktop app doesn't let it be deleted,
+     * and neither does this app (found in Tiiny Manager).
+     */
+    val protected get() = id.equals(PROTECTED_EMBEDDING, ignoreCase = true)
     /** A d3 decision model (vllm-sr): picks one of given options, through /v1/systemone; Auto thinking uses it. */
     val isDecider get() = id.startsWith("vllm-sr/d3")
     val isClassifier get() = type == "Text Classification"

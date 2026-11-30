@@ -542,7 +542,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             }
         }
     }
-    // Which tasks: the reference set (fixed, comparable over months) or a fresh one the strongest model wrote.
+    // Which tasks: the Reference (fixed, comparable over months) or the current Quality set the best model wrote.
     SettingDropdown(
         "Tasks",
         t.taskSets().map { it.id to (it.title + if (it.id != QualityMath.REFERENCE) " · by ${it.by}" else "") },
@@ -553,14 +553,16 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     }
     val fresh by t.fresh.collectAsState()
     val writing = fresh?.startsWith("Writing") == true
-    if (setId != QualityMath.QUICK && QualityMath.tooEasy(latestInSet)) Text(
-        "Most models score 9 or more on these tasks: they no longer tell the models apart. A fresh, harder set helps.",
+    if (QualityMath.tooEasy(latestInSet)) Text(
+        "Most models score 9 or more on these tasks: they no longer tell the models apart. A new, harder Quality set helps.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
     )
-    if (judge != null) Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { t.makeFreshSet(judge, night = false) }, enabled = !writing && !testing) { BtnLabel("Make a fresh set", symbol = "✦") }
-        if (tonight) TextButton(onClick = { t.makeFreshSet(judge, night = true) }, enabled = !writing) { BtnLabel("Tonight", symbol = "🌙") }
+    // The Quality set is written by the best model by quality (not the fastest).
+    val writer = remember(history, s.models) { t.bestModel(s.models) }
+    if (writer != null) Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { t.makeFreshSet(writer, night = false) }, enabled = !writing && !testing) { BtnLabel("New Quality set", symbol = "✦") }
+        if (tonight) TextButton(onClick = { t.makeFreshSet(writer, night = true) }, enabled = !writing) { BtnLabel("Tonight", symbol = "🌙") }
     }
     fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) { NasJobState(st, "fresh"); QueueLink() } }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -623,9 +625,48 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             }
         }
     }
+    AutoTestSwitches(s, t, nas, tonight)
     if (results) QualityResultsDialog(st) { results = false }
     if (info) QualityTasksInfo(set) { info = false }
 }
+
+/**
+ * The three levels, by themselves on the NAS: Quick check (the floor: day or night, whenever the Tiiny is free; new
+ * and updated models too), Reference and Quality (models without results, in a night shift with nothing else queued).
+ */
+@Composable
+private fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boolean) {
+    var on by remember { mutableStateOf(listOf(QualityMath.QUICK, QualityMath.REFERENCE, "quality").associateWith { t.autoOn(it) }) }
+    val history by t.qualityHistory.collectAsState()
+    val freshSets by t.freshSets.collectAsState()
+    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    Text("By themselves on the NAS", style = MaterialTheme.typography.titleSmall)
+    val chats = remember(s.models) { t.testable(s.models) }
+    fun open(set: String) = chats.count { m -> history.none { it.set == set && it.model == m.name && !it.average.isNaN() } }
+    for ((level, title, text, needsNight) in listOf(
+        Quad(QualityMath.QUICK, "Quick check", "The floor: 3 tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
+        Quad(QualityMath.REFERENCE, "Reference", "The 8 fixed tasks (strong or weak). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
+        Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). The same, up to 4 a night. ${open(q.id)} without results." }
+            ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
+    )) {
+        val can = if (needsNight) tonight else nas
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text + if (!can) (if (needsNight) " Needs the NAS agent and the night shift (Settings)." else " Needs the NAS agent (Settings → Automate).") else "",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = on.getValue(level), enabled = can || on.getValue(level), onCheckedChange = {
+                t.setAuto(level, it)
+                on = on + (level to it)
+            })
+        }
+    }
+}
+
+private data class Quad(val level: String, val title: String, val text: String, val night: Boolean)
 
 /** 📊 Quality statistics: each model's latest grades, per task, and every test. */
 @Composable
@@ -640,46 +681,59 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (all.isEmpty()) Text("No quality test yet.", style = MaterialTheme.typography.bodyMedium)
-                // Per set of tasks (grades compare only within one): each model's latest test, best first; then per task.
-                for (set in st.tests.taskSets()) {
-                val inSet = all.filter { it.set == set.id }
-                if (inSet.isEmpty()) continue
-                val latest = inSet.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.sortedByDescending { if (it.average.isNaN()) -1.0 else it.average }
-                Text("${set.title}: latest grade per model (1–10)", style = MaterialTheme.typography.titleMedium)
-                for (r in latest) {
-                    Text(
-                        "${r.model}: ${SpeedMath.f(r.average)}" + (if (r.secs.isNaN()) "" else " · ${SpeedMath.f(r.secs)} s per answer") +
-                            " · graded by ${r.judge}" + (if (r.by == "nas") " · on the NAS" else "") + (if (r.note.isNotBlank()) " · ⚠ ${r.note}" else ""),
-                        style = MaterialTheme.typography.bodyMedium,
+                // Per level (grades compare only within one set of tasks): each model's latest grade, a column per task.
+                for (set in st.tests.statSets()) {
+                    val inSet = all.filter { it.set == set.id }
+                    if (inSet.isEmpty()) continue
+                    val latest = inSet.groupBy { it.model }.values.map { l -> l.maxBy { it.at } }
+                    fun g(v: Double?) = v?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"
+                    StatsTable(
+                        set.title, latest,
+                        listOf(
+                            StatCol<QualityRecord>("Model", 150.dp, { it.model }),
+                            StatCol("Grade", 56.dp, { g(it.average) }, { it.average }),
+                        ) + set.tasks.map { t ->
+                            StatCol<QualityRecord>(t.title, 84.dp, { g(it.perTask[t.id]) }, { it.perTask[t.id] })
+                        } + listOf(
+                            StatCol("s per answer", 80.dp, { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
+                            StatCol("Graded by", 120.dp, { it.judge }),
+                            StatCol("Where", 56.dp, { (if (it.by == "nas") "NAS" else "phone") + if (it.note.isNotBlank()) " ⚠" else "" }),
+                        ),
+                        listOf(
+                            StatSort("Best", compareByDescending<QualityRecord> { it.average.real() ?: -1.0 }),
+                            StatSort("Fastest", compareBy<QualityRecord> { it.secs.real() ?: Double.MAX_VALUE }),
+                        ),
                     )
-                    Text(
-                        set.tasks.joinToString(" · ") { task -> "${task.title} ${r.perTask[task.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (set.id != QualityMath.QUICK && QualityMath.tooEasy(latest)) Text(
+                        "Too easy now: most score 9 or more. Make a new Quality set on the Test page.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     )
-                }
-                if (QualityMath.tooEasy(latest)) Text(
-                    "Too easy now: most score 9 or more. Make a fresh set on the Test page.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
-                )
+                    HorizontalDivider()
                 }
                 val latest = all.groupBy { it.model to it.set }.values.map { l -> l.maxBy { it.at } }
                 if (all.size > latest.size) {
-                    HorizontalDivider()
-                    Text("Every test", style = MaterialTheme.typography.titleMedium)
                     val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
-                    for (r in all) Text(
-                        java.time.Instant.ofEpochMilli(r.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) +
-                            "  ${r.model}: ${SpeedMath.f(r.average)}" + (if (r.set != QualityMath.REFERENCE) " · ${st.tests.taskSet(r.set).title}" else "") +
-                            " · graded by ${r.judge}",
-                        style = MaterialTheme.typography.bodySmall,
+                    StatsTable(
+                        "Every test", all,
+                        listOf(
+                            StatCol<QualityRecord>("When", 92.dp, { java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) }),
+                            StatCol("Model", 150.dp, { it.model }),
+                            StatCol("Tasks", 110.dp, { st.tests.taskSet(it.set).title }),
+                            StatCol("Grade", 56.dp, { if (it.average.isNaN()) "—" else SpeedMath.f(it.average) }),
+                            StatCol("Graded by", 120.dp, { it.judge }),
+                        ),
+                        listOf(
+                            StatSort("Newest", compareByDescending<QualityRecord> { it.at }),
+                            StatSort("By model", compareBy<QualityRecord> { it.model.lowercase() }.thenByDescending { it.at }),
+                        ),
                     )
                 }
                 Text(
-                    "Grades compare only within one set of tasks and with the same grader. " +
-                    "The grader sees each task's answers side by side as A, B, C… in a shuffled order, not who wrote them. " +
-                        "One test is a small sample: differences under about one point are within chance. A grader that " +
-                        "is also among the tested models may favour its own style.",
+                    "Grade: 1–10, the average of the tasks; 🏆 the best of a column. Grades compare only within one set of tasks and " +
+                        "with the same grader. The grader sees each task's answers side by side as A, B, C… in a shuffled order, not who " +
+                        "wrote them; tasks with one right answer are checked by the app's code instead. One test is a small sample: " +
+                        "differences under about one point are within chance. A grader that is also among the tested models may favour " +
+                        "its own style. ⚠ an NPU fault or a hot Tiiny during the test.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -694,7 +748,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
 /** The quality statistics as text, to share: per set the latest grade per model with its tasks, then every test. */
 internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String = buildString {
     val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
-    for (set in st.tests.taskSets()) {
+    for (set in st.tests.statSets()) {
         val inSet = all.filter { it.set == set.id }
         if (inSet.isEmpty()) continue
         append(set.title).append(": latest grade per model (1–10)\n")
@@ -736,15 +790,16 @@ private fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                 HorizontalDivider()
                 Text("The grader's instruction", style = MaterialTheme.typography.titleSmall)
                 PromptBox(QualityMath.GRADE_INTRO.trim() + "\n\n[the task, what a good answer does, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
-                Text("For a fresh set, the strongest model is asked", style = MaterialTheme.typography.titleSmall)
-                PromptBox(QualityMath.freshPrompt(set.takeIf { it.id != QualityMath.QUICK }?.tasks ?: QualityMath.TASKS))
+                Text("For a new Quality set, the best model by quality is asked", style = MaterialTheme.typography.titleSmall)
+                PromptBox(QualityMath.freshPrompt(set.tasks))
                 Text(
-                    "Each model answers as in a chat, with its own thinking; no answer (an error) counts as 1. Tasks with one right " +
-                        "answer (Arithmetic, Data extraction, Following instructions) are checked by the app's code, the others graded. " +
-                        "Quick check: only those three, so no grader is loaded: a first impression of a new model. The reference set " +
-                        "never changes, so its grades stay comparable over months. When it gets too easy (most models at 9 or more), " +
-                        "or once a month with the night shift on, the strongest model writes a fresh, harder set; the app checks " +
-                        "that it's complete and keeps the newest three.",
+                    "Three levels. Quick check, the floor: the 3 tasks with one right answer (Arithmetic, Data extraction, Following " +
+                        "instructions), checked by the app's code, so no grader is loaded. Reference: those 3 and 5 graded tasks; it " +
+                        "never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
+                        "writes 5 harder graded tasks, and the app adds 3 harder ones with one right answer it makes itself, so their " +
+                        "answers are right by construction (the best among the strong). A new Quality set replaces the one before: when " +
+                        "the tasks get too easy (most models at 9 or more), or once a month with the night shift on. Each model answers " +
+                        "as in a chat, with its own thinking; no answer (an error) counts as 1.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

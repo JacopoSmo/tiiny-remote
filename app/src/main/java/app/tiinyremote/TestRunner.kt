@@ -30,7 +30,7 @@ internal const val CHECKED_BY = "the app"
 internal fun gradeRoom(answers: Int): Int = minOf(16000, GRADE_ROOM + 1500 * (answers - 1).coerceAtLeast(0))
 
 /** The title of a NAS job that writes a fresh set of quality tasks: its answer becomes the set (NightShift.import). */
-internal const val FRESH_TITLE = "Quality test: a fresh set of tasks"
+internal const val FRESH_TITLE = "Quality test: a new Quality set of tasks"
 
 class Tests(
     private val app: Application,
@@ -570,10 +570,10 @@ class Tests(
         _qualityHistory.value = emptyList()
     }
 
-    // ---------- the task sets: the reference built in, and fresh ones the strongest model writes ----------
+    // ---------- three levels: Quick check (the floor), Reference (fixed), Quality (the one current set) ----------
 
-    private val _sets = MutableStateFlow(loadSets())
-    /** The fresh sets made so far (the newest three), newest first. */
+    private val _sets = MutableStateFlow(loadSets().take(1))
+    /** The current Quality set (a list of one, or none yet): the best model's graded tasks plus the app's harder checks. */
     val freshSets: StateFlow<List<QualitySet>> = _sets.asStateFlow()
 
     private fun loadSets(): List<QualitySet> = try {
@@ -583,22 +583,32 @@ class Tests(
         emptyList()
     }
 
-    /** Every set to choose from: the reference first, then the fresh ones. */
-    fun taskSets(): List<QualitySet> = listOf(QualityMath.REFERENCE_SET, QualityMath.QUICK_SET) + _sets.value
+    /** The sets to choose for a test: the Reference and the current Quality set. */
+    fun taskSets(): List<QualitySet> = listOf(QualityMath.REFERENCE_SET) + _sets.value
 
-    fun taskSet(id: String): QualitySet = taskSets().firstOrNull { it.id == id } ?: QualityMath.REFERENCE_SET
+    /** The sets in the statistics, as the three levels: Quick check, Reference, Quality. */
+    fun statSets(): List<QualitySet> = listOf(QualityMath.QUICK_SET, QualityMath.REFERENCE_SET) + _sets.value
 
-    fun chosenTaskSet(): QualitySet = taskSet(prefs.getString("quality_set", QualityMath.REFERENCE) ?: QualityMath.REFERENCE)
+    /** Any set by its id (the quick check's too; an old Quality set's title from History when it's gone). */
+    fun taskSet(id: String): QualitySet = statSets().firstOrNull { it.id == id }
+        ?: QualityMath.REFERENCE_SET.takeIf { id == QualityMath.REFERENCE }
+        ?: QualitySet(id, "an earlier Quality set", 0L, "", emptyList())
+
+    fun chosenTaskSet(): QualitySet = (prefs.getString("quality_set", QualityMath.REFERENCE) ?: QualityMath.REFERENCE)
+        .let { id -> taskSets().firstOrNull { it.id == id } ?: QualityMath.REFERENCE_SET }
 
     fun chooseTaskSet(id: String) = prefs.edit().putString("quality_set", id).apply()
 
-    /** Keeps a fresh set (the newest three) and chooses it. */
+    /**
+     * Keeps a new Quality set and chooses it: [tasks] (the best model's graded ones) plus the app's harder tasks with
+     * one right answer (QualityGen). It replaces the one before; that one's results stay in History.
+     */
     fun addFreshSet(tasks: List<QualityTask>, by: String): QualitySet {
         val made = System.currentTimeMillis()
         val day = java.time.Instant.ofEpochMilli(made).atZone(java.time.ZoneId.systemDefault())
             .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH))
-        val set = QualitySet("fresh$made", "Fresh, $day", made, by, tasks)
-        val list = (listOf(set) + _sets.value).take(3)
+        val set = QualitySet("fresh$made", "Quality, $day", made, by, tasks.filter { it.check.isBlank() } + QualityGen.tasks(made))
+        val list = listOf(set)
         prefs.edit().putString("quality_sets", JSONArray(list.map { QualityMath.setJson(it) }).toString())
             .putString("quality_set", set.id).remove("fresh_queued").apply()
         _sets.value = list
@@ -657,14 +667,14 @@ class Tests(
 
     /** A fresh set of tasks written by [judge] (the strongest chat model): now on the phone, or [night] on the NAS. */
     fun makeFreshSet(judge: ModelInfo, night: Boolean) {
-        val prompt = QualityMath.freshPrompt(chosenTaskSet().takeIf { it.id != QualityMath.QUICK }?.tasks ?: QualityMath.TASKS)
+        val prompt = QualityMath.freshPrompt(chosenTaskSet().tasks)
         if (night) {
             scope.launch {
                 _fresh.value = try {
                     withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", "$FRESH_TITLE (by ${judge.name})", NightShift.freshSpec(judge, prompt)) }
                         .also { waitFor("fresh", it.id) }
                     prefs.edit().putLong("fresh_queued", System.currentTimeMillis()).apply()
-                    NightShift.queuedText(app, "${judge.name} writes a fresh set of tasks", "It's chosen for the quality test in the morning.")
+                    NightShift.queuedText(app, "${judge.name} writes a new Quality set", "It's chosen for the quality test in the morning.")
                 } catch (e: Exception) {
                     "Couldn't send it to the NAS: ${e.message}"
                 }
@@ -684,7 +694,7 @@ class Tests(
                     val before = Tools.runningIds(c)
                     try {
                     Tools.makeRoom(c, judge.id, Progress({ m, _ -> _fresh.value = "Writing: $m" }, { false }))
-                    _fresh.value = "Writing: ${judge.name} writes ${QualityMath.TASKS.size} new tasks (a few minutes)…"
+                    _fresh.value = "Writing: ${judge.name} writes ${QualityMath.GRADED.size} new tasks (a few minutes)…"
                     // Streamed: thinking it over takes longer than the Tiiny's gateway waits for a silent request
                     // (about 10 minutes, then "Upstream model server timed out"); the pieces keep it going.
                     val body = JSONObject().put("model", judge.id).put("stream", true).put("max_tokens", NightShift.FRESH_TOKENS)
@@ -696,7 +706,7 @@ class Tests(
                     else body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
                     var written = 0
                     var shown = 0L
-                    val done = Work.labelled("Writing a fresh set of quality tasks") { c.streamChat(body, { content, reasoning ->
+                    val done = Work.labelled("Writing a new Quality set") { c.streamChat(body, { content, reasoning ->
                         written += content.length + reasoning.length
                         val now = System.currentTimeMillis()
                         if (now - shown > 1500) {
@@ -720,7 +730,7 @@ class Tests(
                 _fresh.value = keepFresh(text, judge.name)
             } catch (e: Exception) {
                 ApiLog.add("Fresh quality tasks: none (${e.message})", "Chat", isProblem = true)
-                _fresh.value = "No fresh set: ${e.message}"
+                _fresh.value = "No new Quality set: ${e.message}"
             } finally {
                 deviceBusy.set(false)
             }
@@ -732,8 +742,8 @@ class Tests(
         val tasks = QualityMath.parseFresh(reply)
             ?: return "$by's reply had no usable set of tasks (it should be a JSON list). Try again, or with another model."
         val set = addFreshSet(tasks, by)
-        ApiLog.add("Quality test: a fresh set of ${tasks.size} tasks by $by (${set.title})", "Chat")
-        return "A fresh set of ${tasks.size} tasks by $by: chosen for the next quality tests. The reference set stays for comparing over time."
+        ApiLog.add("Quality test: a new Quality set by $by (${set.title}): ${tasks.size} graded tasks + ${set.tasks.size - tasks.size} checked by the app", "Chat")
+        return "A new Quality set: ${tasks.size} tasks by $by and ${set.tasks.size - tasks.size} harder ones the app checks. Chosen for the next quality tests; the Reference stays for comparing over time."
     }
 
     /**
@@ -748,9 +758,95 @@ class Tests(
         val ref = _qualityHistory.value.filter { it.set == QualityMath.REFERENCE }.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.toList()
         val due = if (newest == null) QualityMath.tooEasy(ref) else now - newest > 30 * 86_400_000L
         if (!due) return
-        val judge = Recs.reviewer(models) ?: return
+        val judge = bestModel(models) ?: return
         prefs.edit().putLong("fresh_queued", now).apply()
         makeFreshSet(judge, night = true)
+    }
+
+    /**
+     * The best model by quality (not the fastest): the best grade in the current Quality set, else in the Reference,
+     * among the chat models on the Tiiny; without results, the recommended reviewer. It writes the Quality set.
+     */
+    fun bestModel(models: List<ModelInfo>): ModelInfo? {
+        val chats = testable(models)
+        for (set in _sets.value.map { it.id } + QualityMath.REFERENCE) {
+            val best = _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.groupBy { it.model }
+                .mapValues { (_, l) -> l.maxBy { it.at }.average }.entries.sortedByDescending { it.value }
+                .firstNotNullOfOrNull { (name, _) -> chats.firstOrNull { it.name == name } }
+            if (best != null) return best
+        }
+        return Recs.reviewer(models)
+    }
+
+    // ---------- the switches: tests that run by themselves on the NAS ----------
+
+    fun autoOn(level: String): Boolean = prefs.getBoolean("auto_$level", false)
+    fun setAuto(level: String, on: Boolean) = prefs.edit().putBoolean("auto_$level", on).apply()
+
+    /** The chat models a test makes sense for (no prompt enhancers), the recommended ones first. */
+    fun testable(models: List<ModelInfo>): List<ModelInfo> {
+        val rec = Recs.set.value.recs.map { it.id }.toSet()
+        return models.filter { it.isChat && it.supported.none { s -> "Prompt Enhance" in s } && !it.id.contains("-PE-") }
+            .sortedBy { if (it.id in rec) 0 else 1 }
+    }
+
+    /** The models without a result in [set]; for the quick check also those updated since theirs (another version). */
+    private fun untested(models: List<ModelInfo>, set: String): List<ModelInfo> {
+        val done = _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.map { it.model }.toSet()
+        val versions = JSONObject(prefs.getString("quick_versions", "{}") ?: "{}")
+        return testable(models).filter { m ->
+            m.name !in done || set == QualityMath.QUICK && versions.optString(m.id, m.versionLabel) != m.versionLabel
+        }
+    }
+
+    /**
+     * Asked every few minutes (Screens): with Quick check on, the models it hasn't checked (or updated since) go to the
+     * NAS to run now: it starts when the Tiiny is free and holds while the phone uses it. With Reference or Quality on,
+     * the models without results go into tonight's queue, but only when it's empty (as many as fit in a night).
+     */
+    fun autoTests(models: List<ModelInfo>, nightOn: Boolean) {
+        if (!NightShift.ready(app)) return
+        val now = System.currentTimeMillis()
+        scope.launch(Dispatchers.IO) {
+            try {
+                val jobs = NasAgent.jobs(NightShift.connectors(app), log = false)
+                // One of ours already waiting or running: nothing new until it's done.
+                if (jobs.any { it.active && it.kind == "quality" }) return@launch
+                if (autoOn(QualityMath.QUICK) && now - prefs.getLong("auto_quick_at", 0L) > 30 * 60_000L) {
+                    val todo = untested(models, QualityMath.QUICK).take(9)
+                    if (todo.isNotEmpty()) {
+                        // The version checked: a later update (another version) is checked again.
+                        val versions = JSONObject(prefs.getString("quick_versions", "{}") ?: "{}")
+                        for (m in todo) versions.put(m.id, m.versionLabel)
+                        prefs.edit().putLong("auto_quick_at", now).putString("quick_versions", versions.toString()).apply()
+                        NightShift.submit(app, "quality", "now", "Quick check of ${todo.size} model${if (todo.size != 1) "s" else ""}",
+                            NightShift.qualitySpec(todo, todo.first(), QualityMath.QUICK_SET))
+                        ApiLog.add("Quick check: ${todo.joinToString(", ") { it.name }} sent to the NAS (runs when the Tiiny is free)", "Chat")
+                        return@launch
+                    }
+                }
+                if (!nightOn || jobs.any { it.active && it.whenToRun == "night" }) return@launch
+                val today = java.time.LocalDate.now().toString()
+                if (prefs.getString("auto_night_day", "") == today) return@launch
+                val judge = bestModel(models) ?: return@launch
+                // About 5 h: the Reference takes some 5 minutes a model plus grading, a Quality set about 25 minutes.
+                for ((level, set, most) in listOf(
+                    Triple(QualityMath.REFERENCE, QualityMath.REFERENCE_SET, 8),
+                    Triple("quality", _sets.value.firstOrNull(), 4),
+                )) {
+                    if (!autoOn(level) || set == null) continue
+                    val todo = untested(models, set.id).take(most)
+                    if (todo.isEmpty()) continue
+                    prefs.edit().putString("auto_night_day", today).apply()
+                    NightShift.submit(app, "quality", "night", "${set.title.substringBefore(',')} test of ${todo.size} model${if (todo.size != 1) "s" else ""}",
+                        NightShift.qualitySpec(todo, judge, set))
+                    ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${judge.name})", "Chat")
+                    return@launch
+                }
+            } catch (e: Exception) {
+                ApiLog.add("Tests by themselves: couldn't ask the NAS (${e.message})", "Chat", isProblem = true)
+            }
+        }
     }
 
     /** The models chosen for the quality test (ids, in order). */
@@ -766,10 +862,17 @@ class Tests(
 
     /** A quality test's raw results (from the phone or the NAS) graded, kept for History; the text. */
     fun keepQuality(raw0: QualityRaw, by: String, note: String = "", replaces: Long = 0L): String {
-        val tasks = taskSet(raw0.set).tasks
+        val tasks = taskSet(raw0.set).tasks.ifEmpty { QualityMath.TASKS }
         val raw = QualityCheck.apply(raw0, tasks).let { if (QualityMath.allChecked(tasks)) it.copy(judgeName = CHECKED_BY) else it }
         val at = System.currentTimeMillis()
-        val recs = QualityMath.records(raw, at, by, tasks).map { it.copy(note = note) }
+        var recs = QualityMath.records(raw, at, by, tasks).map { it.copy(note = note) }
+        // The Reference holds the quick check's three tasks: a model without a quick check gets one from them.
+        if (raw.set == QualityMath.REFERENCE) {
+            val quick = QualityMath.QUICK_SET.tasks
+            val checked = _qualityHistory.value.filter { it.set == QualityMath.QUICK }.map { it.model }.toSet()
+            val sub = raw.copy(set = QualityMath.QUICK, judgeName = CHECKED_BY, answers = raw.answers.filter { a -> quick.any { it.id == a.task } })
+            recs = recs + QualityMath.records(sub, at, by, quick).filter { it.model !in checked && !it.average.isNaN() }.map { it.copy(note = note) }
+        }
         // Asked again: the grades of the earlier, incomplete run make way for the completed ones.
         val earlier = if (replaces > 0) _qualityHistory.value.filter { it.at != replaces } else _qualityHistory.value
         val list = (recs + earlier).take(200)

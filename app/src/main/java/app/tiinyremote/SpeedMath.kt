@@ -277,3 +277,51 @@ object ChatWaits {
         return 100.0 * long.sumOf { it.second.coerceIn(0, it.first).toLong() } / total to long.size
     }
 }
+
+/**
+ * A pair (main + helper) over all its speed tests, for the statistics table: averages of what was measured, whether
+ * the helper also condenses web pages (it does when it writes at least 25% faster than the main model alone), how
+ * many tests, and the latest warning (NPU fault, hot).
+ */
+data class PairStats(
+    val big: String, val small: String, val bigRate: Double, val smallRate: Double, val together: Double,
+    val helperTwice: Double, val smallJob: Double, val bigJob: Double, val condenses: Boolean, val tests: Int,
+    val note: String, val outliers: Boolean,
+) {
+    companion object {
+        private fun avg(v: List<Double>) = v.filter { !it.isNaN() }.takeIf { it.isNotEmpty() }?.average() ?: Double.NaN
+
+        fun of(all: List<SpeedRecord>): List<PairStats> = all.groupBy { it.big to it.small }.map { (k, l) ->
+            val big = avg(l.map { it.bigRate })
+            val small = avg(l.map { it.smallRate })
+            PairStats(
+                k.first, k.second, big, small, avg(l.map { it.bothGain }), avg(l.map { it.helperGain }),
+                avg(l.map { it.smallJob }), avg(l.map { it.bigJob }),
+                !big.isNaN() && !small.isNaN() && small >= big * 1.25, l.size,
+                l.maxByOrNull { it.at }?.note.orEmpty(), l.any { it.outliers > 0 },
+            )
+        }
+    }
+}
+
+/** A model as measured in your chats: writing speed alone and beside another, the waits, how much was reused. */
+data class ChatStats(
+    val model: String, val alone: Double, val beside: Double, val firstWord: Double, val answerStarts: Double,
+    val reused: Double, val answers: Int, val bands: String,
+) {
+    companion object {
+        private fun med(v: List<Double>) = v.takeIf { it.isNotEmpty() }?.let { SpeedMath.median(it) } ?: Double.NaN
+
+        fun of(chats: List<StudioViewModel.ChatSpeed>): List<ChatStats> = chats.groupBy { it.model }.map { (m, l) ->
+            val rated = l.filter { !it.rate.isNaN() }
+            val waited = l.filter { it.wait > 0 }
+            ChatStats(
+                m, med(rated.filter { it.alone }.map { it.rate }), med(rated.filter { !it.alone }.map { it.rate }),
+                med(waited.map { it.wait }), med(waited.filter { it.answerWait > 0 }.map { it.answerWait }),
+                ChatWaits.reuse(l.map { it.prompt to it.cached })?.first ?: Double.NaN, l.size,
+                ChatWaits.bands(waited.map { it.chars to it.wait }).takeIf { it.size > 1 }
+                    ?.joinToString(" · ") { (label, secs, _) -> "${label.substringBefore(' ')} ${SpeedMath.f(secs)} s" }.orEmpty(),
+            )
+        }
+    }
+}
