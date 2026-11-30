@@ -239,8 +239,8 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             Column(Modifier.weight(1f)) {
                 Text("Easy questions to the helper", style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "With Thinking on Auto and ${d3.name} loaded, a question it rates easy (a greeting, a quick fact) is answered by " +
-                        "${helperModel.name}, which writes faster. Only in chats up to about a page, with nothing attached and no web " +
+                    "With Thinking on Auto and ${d3.name} and ${helperModel.name} loaded, a question d3 rates easy (a greeting, a quick fact) " +
+                        "is answered by the helper, which writes faster. Only in chats up to about two pages, with nothing attached and no web " +
                         "search; the chat keeps its model. The decision test shows which questions would go there.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -521,7 +521,9 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     var results by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     val testing = quality?.startsWith("Testing") == true
-    val judge = Recs.reviewer(s.models)
+    // The same grader as the tests by themselves: the best model by quality so far.
+    val history0 by t.qualityHistory.collectAsState()
+    val judge = remember(s.models, history0) { t.bestModel(s.models) }
     val ctx = LocalContext.current
     val nas = remember(s.settings) { NightShift.ready(ctx) }
     val tonight = remember(s.settings) { NightShift.tonight(ctx, s.settings) }
@@ -816,7 +818,7 @@ private fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                         "never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
                         "writes 5 harder graded tasks, and the app adds 3 harder ones with one right answer it makes itself, so their " +
                         "answers are right by construction (the best among the strong). A new Quality set replaces the one before: when " +
-                        "the tasks get too easy (most models at 9 or more), or once a month with the night shift on. Each model answers " +
+                        "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. Each model answers " +
                         "as in a chat, with its own thinking; no answer (an error) counts as 1.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
