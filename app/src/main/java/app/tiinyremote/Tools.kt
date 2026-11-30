@@ -311,6 +311,9 @@ object Tools {
         var text: String? = null
         if (r.ok) {
             text = r.json().optJSONArray("data")?.optJSONObject(0)?.optString("text")
+        } else if (r.code == 400 && "chat/completions" in r.error()) {
+            // TiinyOS 1.1.0: GLM-OCR answers through the chat route (/v1/ocr says so), over USB too.
+            text = ocrByChat(c, model, image)
         } else if (r.error().contains("endpoint not found", ignoreCase = true)) {
             // GLM-OCR isn't routed by the gateway: ask its own container (Wi-Fi/LAN only), as Tiiny Studio does.
             text = ocrDirect(c, model, image)
@@ -333,6 +336,18 @@ object Tools {
         if (total > pages.size) out.append("(Only the first ${pages.size} of $total pages were read.)")
         val id = store.newId()
         return ResultEntry(id, "ocr", "Text from $name", emptyList(), out.toString().trim(), model, System.currentTimeMillis())
+    }
+
+    /** OCR as a chat: the picture and GLM-OCR's own instruction ("Text Recognition:"). */
+    private fun ocrByChat(c: DeviceClient, model: String, image: String): String {
+        val url = if (image.startsWith("data:")) image else "data:image/png;base64,$image"
+        val body = JSONObject().put("model", model).put("max_tokens", 4096).put("temperature", 0.0)
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", JSONArray()
+                .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", url)))
+                .put(JSONObject().put("type", "text").put("text", "Text Recognition:")))))
+        val r = c.request("POST", "/v1/chat/completions", body, 300)
+        if (!r.ok) throw MediaException(r.error())
+        return r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
     }
 
     private fun ocrDirect(c: DeviceClient, model: String, image: String): String {
@@ -584,6 +599,9 @@ object Tools {
         }
     }
 
+    /** "Language hints are not supported by the selected ASR model; use language=auto" (Parakeet, TiinyOS 1.1.0). */
+    internal fun refusesLanguage(error: String) = "language=auto" in error || "Language hints are not supported" in error
+
     fun transcribe(
         c: DeviceClient, store: ResultStore, model: String, audio: ByteArray, mime: String,
         filename: String, language: String, p: Progress,
@@ -598,7 +616,13 @@ object Tools {
         for ((i, part) in parts.withIndex()) {
             check(p)
             p.update(if (parts.size > 1) "Transcribing, part ${i + 1} of ${parts.size}" else "Transcribing", if (parts.size > 1) i * 100 / parts.size else null)
-            val r = c.multipart("/v1/audio/transcriptions", fields, listOf(DeviceClient.Part("file", filename, mime, part)), 3600)
+            var r = c.multipart("/v1/audio/transcriptions", fields, listOf(DeviceClient.Part("file", filename, mime, part)), 3600)
+            if (!r.ok && refusesLanguage(r.error()) && fields.removeAll { it.first == "language" }) {
+                // Parakeet on TiinyOS 1.1.0 takes no language hint: detected by itself, for this and the other parts.
+                fields.add("language" to "auto")
+                ApiLog.add("${short(model)} takes no language hint: asked again with the language detected by itself", "Create")
+                r = c.multipart("/v1/audio/transcriptions", fields, listOf(DeviceClient.Part("file", filename, mime, part)), 3600)
+            }
             val text = r.json().opt("text")
             if (!r.ok || text == null) throw MediaException(r.error())
             texts.add(text.toString().trim())
@@ -620,7 +644,11 @@ object Tools {
         val fields = mutableListOf("model" to model, "response_format" to "verbose_json")
         if (language.isNotBlank()) fields.add("language" to language)
         val body = if (mime.contains("wav")) Wav.forAsr(audio) else audio
-        val r = c.multipart("/v1/audio/transcriptions", fields, listOf(DeviceClient.Part("file", filename, mime, body)), 3600)
+        var r = c.multipart("/v1/audio/transcriptions", fields, listOf(DeviceClient.Part("file", filename, mime, body)), 3600)
+        if (!r.ok && refusesLanguage(r.error()) && fields.removeAll { it.first == "language" }) {
+            fields.add("language" to "auto")
+            r = c.multipart("/v1/audio/transcriptions", fields, listOf(DeviceClient.Part("file", filename, mime, body)), 3600)
+        }
         val o = r.json()
         val text = o.opt("text")?.toString()?.trim()
         val out = if (r.ok && text != null) speakerLines(o, text) else {

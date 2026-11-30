@@ -584,13 +584,26 @@ class TiinyApi(url: String, private val key: String) {
     }
 
     /** Switches the Tiiny off (as the TiinyOS app's "Shut down"); it goes off about 10 s later. */
-    fun shutdown() {
-        ok(call("POST", "/api/v1/sys/shutdown/", JSONObject(), 20)) // the slash at the end is needed
-    }
+    fun shutdown() = power("shutdown")
 
     /** Restarts the Tiiny; afterwards it's locked until unlocked again. */
-    fun reboot() {
-        ok(call("POST", "/api/v1/sys/reboot/", JSONObject(), 20))
+    fun reboot() = power("reboot")
+
+    /**
+     * Power off or restart. Since TiinyOS 1.1.0 (service 0.1.60) through the upgrade service's v2 routes, and only
+     * when it allows it (it can refuse, during an update say); the old /api/v1/sys/… routes answer 404 there. Before
+     * 1.1.0 the v2 service is missing (404) and the old route works. Found in Tiiny Studio's device notes.
+     */
+    private fun power(action: String) {
+        val dev = call("GET", "/upgrade/api/v2/device", timeoutSec = 10)
+        if (dev.first == 404) {
+            ok(call("POST", "/api/v1/sys/$action/", JSONObject(), 20)) // the slash at the end is needed
+            return
+        }
+        val allowed = runCatching { JSONObject(ok(dev)).optJSONObject("data")?.optJSONArray("allowed_actions") }.getOrNull()
+        if (allowed != null && (0 until allowed.length()).none { allowed.optString(it) == action })
+            throw TiinyException(TiinyException.Kind.HTTP, "The Tiiny doesn't allow ${if (action == "reboot") "a restart" else "powering off"} right now (an update may be running). Try again in a while.")
+        ok(call("POST", "/upgrade/api/v2/device/$action", null, 20))
     }
 
     /** Starts loading; the device answers once the load is accepted and finishes in the background. */

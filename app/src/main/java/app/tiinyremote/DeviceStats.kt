@@ -203,6 +203,12 @@ object Stats {
         if (ramTotal == null && s.gateway) {
             ramTotal = sysStatus()?.let { o ->
                 (o.optJSONObject("memory") ?: o.optJSONObject("mem") ?: o.optJSONObject("ram"))?.gb("total")
+            } ?: try {
+                // TiinyOS 1.1.0: the system's RAM from the upgrade service (memory_total_bytes).
+                c.request("GET", "/upgrade/api/v2/metrics", null, 5, log = false).takeIf { it.ok }?.json()
+                    ?.optJSONObject("data")?.optJSONObject("system")?.optDouble("memory_total_bytes")?.takeIf { !it.isNaN() && it > 0 }?.let { it / 1e9 }
+            } catch (e: Exception) {
+                null
             } ?: RAM_GB
         }
         val total = s.ramTotalGb ?: ramTotal
@@ -278,9 +284,15 @@ object TiinyInfo {
             null
         } ?: return emptyList()
         fun v(k: String) = o.optString(k).takeIf { it.isNotBlank() && it != "null" }
+        // Since TiinyOS 1.1.0 the version is no longer in device_info: the upgrade service has it, and knows of updates.
+        val dev = runCatching { c.request("GET", "/upgrade/api/v2/device", null, 8, log = false).takeIf { it.ok }?.json()?.optJSONObject("data") }.getOrNull()
+        val current = dev?.optJSONObject("versions")?.optString("current")?.takeIf { it.isNotBlank() && it != "null" }
+        val upd = runCatching { c.request("GET", "/services/hardware-upgrade/status", null, 8, log = false).takeIf { it.ok }?.json()?.optJSONObject("data") }.getOrNull()
+        val newer = upd?.takeIf { it.optBoolean("update_available") }?.optString("available_version")?.takeIf { it.isNotBlank() && it != "null" }
         return listOfNotNull(
             v("tiiny_os")?.let { "TiinyOS" to it },
-            v("version")?.let { "Service version" to it },
+            (v("version") ?: current)?.let { "Service version" to it },
+            newer?.let { "Update" to "$it available: install it from the TiinyOS app on your PC" },
             listOfNotNull(v("device_model_name"), v("device_model_version")).joinToString(" ").ifBlank { null }?.let { "Model" to it },
             v("dnpu")?.let { "NPU" to it },
             v("cpu")?.let { "CPU" to it },

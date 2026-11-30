@@ -1,5 +1,16 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.2.6
+More from TiinyOS 1.1.0 (service 0.1.60), found in Tiiny Studio's device notes (github.com/thezolon/tiiny-studio):
+- **Restart and Power off work again:** TiinyOS 1.1.0 moved them to its upgrade service; the old routes answer 404.
+  The app now asks there first, and says so when the Tiiny doesn't allow it right now (during an update, say).
+- **About → Your Tiiny** shows the version again (it left device_info), and a line when a TiinyOS update is available.
+- **RAM:** the real size from the upgrade service, instead of the fixed 33 GB.
+- **Transcription with Parakeet:** it no longer takes a language hint ("use language=auto"); the app asks again with the
+  language detected by itself.
+- **Text from photos with GLM-OCR:** on TiinyOS 1.1.0 it reads through the chat route (the OCR route points there),
+  over USB too.
+
 ## NAS agent 2.4.2 (app unchanged)
 - **The NAS fills the NPU up to 97%, no longer stops at it:** it unloaded the biggest other model from 97% on, so with
   Qwen3.8, the helper, d3-lite and the small models (97% together, which loads and works) a night job could push
