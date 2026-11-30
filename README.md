@@ -1,4 +1,4 @@
-# Tiiny Remote 5.2
+# Tiiny Remote 5.3
 
 An Android app to run a Tiiny AI Pocket Lab from your phone, at home or over WireGuard. It talks to the Tiiny
 the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.

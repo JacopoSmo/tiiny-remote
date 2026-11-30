@@ -1,5 +1,36 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.0 (NAS agent 2.5.0)
+**Tests in three levels**
+- **Quick check:** the floor (3 tasks with one right answer, checked by the app, no grader). **Reference:** those 3 and
+  5 graded tasks, never changed: strong or weak. **Quality** (was "Fresh"): the best model by quality, not the fastest,
+  writes 5 harder graded tasks, and the app adds 3 harder ones with one right answer it makes itself, so their answers
+  are right by construction. One Quality set at a time: a new one replaces the one before (its results stay in History).
+- **Three switches** under the quality test, "By themselves on the NAS": Quick check (every chat model once, and again
+  after an update, whenever the Tiiny is free, day or night), Reference and Quality (the models without results, in a
+  night shift with nothing else queued: up to 8 and 4 a night), the recommended models first. A Reference test also
+  gives each model its quick check.
+
+**Statistics as tables**
+- Speed: your chats and the speed tests per pair, sorted with chips (Best together, Fastest main, Quickest helper); new
+  column "Condenses pages" (yes/no); "Newest" and "When" are gone; what the columns mean is below each table.
+- Quality: per level, each model's latest grade with a column per task, sorted Best or Fastest; every test in a table.
+- 🏆 marks the best of each column.
+
+**Models page**
+- 👍 beside a recommended model's name: tap it to see for what (idea: yours).
+- Qwen3-Embedding-0.6B can't be deleted any more: TiinyOS needs it for its own search (found in Tiiny Manager).
+- ⓘ → ⟳ Reinstall (tap twice): deletes a model that keeps failing to load and downloads it again (Tiiny Manager).
+
+**Sidebar:** Start alone on top, with a line below it; the pages between start alphabetical and are the only ones in the
+order list.
+
+**NAS agent 2.5.0**
+- No more unloading for room at 97%: 100% loads and works (your log). Instead, a load that doesn't finish in 5 minutes
+  gets the biggest other model unloaded and is tried once more (the Sage + Qwen3.8 case).
+- Waits until a model is really ready (status running, 100%), not only listed (Tiiny Studio's device notes).
+- Its log lines reach the app once: the time was compared before rounding, so the newest line came again and again.
+
 ## What's new in 5.2.6
 More from TiinyOS 1.1.0 (service 0.1.60), found in Tiiny Studio's device notes (github.com/thezolon/tiiny-studio):
 - **Restart and Power off work again:** TiinyOS 1.1.0 moved them to its upgrade service; the old routes answer 404.

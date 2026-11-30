@@ -898,7 +898,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         cancelledDownloads.add(d.id)
         modelAction("Cancel download", d.id, "Cancelled ${d.name}") { this.delete(d.id) }
     }
-    fun deleteModel(m: ModelInfo) = modelAction("Delete", m.id, "Deleted ${m.name} from the Tiiny") { this.delete(m.id) }
+    fun deleteModel(m: ModelInfo) {
+        if (m.protected) {
+            toast("${m.name} can't be deleted: TiinyOS needs it for its file and chat search.")
+            return
+        }
+        modelAction("Delete", m.id, "Deleted ${m.name} from the Tiiny") { this.delete(m.id) }
+    }
+
+    /**
+     * ⓘ → Reinstall (idea from Tiiny Manager): deletes the model and downloads it again, for one that keeps failing to
+     * load. Not while loaded, not for the protected one; the download only starts once the Tiiny lists it as gone.
+     */
+    fun reinstall(m: ModelInfo) {
+        if (m.protected || m.status != "stopped") return
+        cancelledDownloads.remove(m.id)
+        modelAction("Reinstall", m.id, "Reinstalling ${m.name}: deleted, now downloading again…") {
+            this.delete(m.id)
+            var gone = false
+            for (i in 0 until 30) {
+                Thread.sleep(2000)
+                if (catalog().models.none { it.id == m.id }) { gone = true; break }
+            }
+            if (!gone) throw TiinyException(TiinyException.Kind.HTTP, "the Tiiny still lists it after deleting; download it again from the Store")
+            this.download(m.id)
+        }
+    }
 
     init {
         // An NPU fault seen in the status: remembered with the models on the NPU then (Test → NPU faults).

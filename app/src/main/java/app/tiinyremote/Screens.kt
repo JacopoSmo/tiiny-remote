@@ -271,6 +271,16 @@ fun AppRoot(vm: MainViewModel) {
     LaunchedEffect(s.models.size, s.settings.nightShift) {
         if (s.models.any { it.isChat }) st.tests.autoFresh(s.models, NightShift.tonight(appCtx, s.settings))
     }
+    // The tests' switches (Quick check, Reference, Quality): asked every 10 minutes whether something is due.
+    val modelsNow = androidx.compose.runtime.rememberUpdatedState(s.models)
+    val settingsNow = androidx.compose.runtime.rememberUpdatedState(s.settings)
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            if (modelsNow.value.any { it.isChat }) st.tests.autoTests(modelsNow.value, NightShift.tonight(appCtx, settingsNow.value))
+            kotlinx.coroutines.delay(9 * 60_000)
+        }
+    }
     val openTool by st.openTool.collectAsState()
     LaunchedEffect(openTool) {
         if (openTool != null) goTab(1) // "Edit this" from the chat or results goes to the Create tab
@@ -335,8 +345,8 @@ fun AppRoot(vm: MainViewModel) {
     var newProject by remember { mutableStateOf(false) }
     val saving by st.saving.collectAsState()
     var renaming by remember { mutableStateOf<ChatInfo?>(null) }
-    // The top part in your order (Sidebar settings); Activity, Models and Settings always below.
-    val sections = topOrder(s.settings.navOrder).map { i -> navEntry(i) } + listOf(3, 0, 4).map { navEntry(it) }
+    // Start on top, the middle part in your order (Sidebar settings); Activity, Models and Settings always below.
+    val sections = listOf(navEntry(9)) + topOrder(s.settings.navOrder).map { i -> navEntry(i) } + listOf(3, 0, 4).map { navEntry(it) }
     var navSettings by remember { mutableStateOf(false) }
     var quitting by remember { mutableStateOf(false) }
     fun go(i: Int) {
@@ -366,7 +376,7 @@ fun AppRoot(vm: MainViewModel) {
                                 IconButton(onClick = { navSettings = true }) { Icon(Icons.Filled.Settings, contentDescription = "Sidebar settings: start screen and order") }
                             }
                             for ((label, icon, i) in sections) {
-                                // Using the Tiiny above, looking after it (Activity, Models, Settings) below.
+                                // Start alone on top; using the Tiiny in the middle; looking after it (Activity, Models, Settings) below.
                                 if (i == 3) HorizontalDivider(Modifier.padding(vertical = 6.dp, horizontal = 20.dp))
                                 NavigationDrawerItem(
                                     label = { Text(label) },
@@ -375,6 +385,7 @@ fun AppRoot(vm: MainViewModel) {
                                     onClick = { go(i) },
                                     modifier = Modifier.padding(horizontal = 8.dp),
                                 )
+                                if (i == 9) HorizontalDivider(Modifier.padding(vertical = 6.dp, horizontal = 20.dp))
                             }
                         }
                         // Bottom middle: close the app completely (background connection included).
@@ -935,7 +946,8 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
 internal val ALL_TABS = 0..10
 
 /** The sidebar's top part, default order. */
-internal val DEFAULT_TOP = listOf(9, 2, 8, 1, 6, 5, 10, 7)
+/** The middle part's sections, alphabetical (Automate, Chat, Code, Create, Gallery, Test, Translate) until you reorder them. */
+internal val DEFAULT_TOP = listOf(5, 2, 8, 1, 6, 10, 7)
 
 /** The top part in the order saved in Settings (numbers missing there, new sections say, go at the end). */
 internal fun topOrder(saved: String): List<Int> {
@@ -982,7 +994,7 @@ internal fun NavSettingsDialog(s: UiState, vm: MainViewModel, onClose: () -> Uni
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SettingDropdown(
                     "Start with",
-                    listOf("last" to "Where you left off") + (order + listOf(3, 0, 4)).map { it.toString() to navEntry(it).first },
+                    listOf("last" to "Where you left off") + (listOf(9) + order + listOf(3, 0, 4)).map { it.toString() to navEntry(it).first },
                     cur.startScreen,
                 ) { vm.setDisplay(cur.copy(startScreen = it)) }
                 Text("Order", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
@@ -996,7 +1008,7 @@ internal fun NavSettingsDialog(s: UiState, vm: MainViewModel, onClose: () -> Uni
                     }
                 }
                 Text(
-                    "Activity, Models and Settings stay at the bottom. On taller phones the bottom bar keeps its five.",
+                    "Start stays on top; Activity, Models and Settings stay at the bottom. On taller phones the bottom bar keeps its five.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

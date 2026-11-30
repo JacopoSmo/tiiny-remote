@@ -29,6 +29,7 @@ class FakeTiiny(BaseHTTPRequestHandler):
     interrupts = 0      # how often interrupt_all was called
     crowded = False     # unload_candidate says Q/Small must go
     npu = None          # (used, need) unload_candidate reports, with the shares /running gives
+    hang = None         # this model stays "loading" while Q/Mid is loaded
     stall = 0           # this many streamed answers stop sending after a word
     fail_next = 0       # how many chat requests answer 500
     slow = 0.0          # seconds each chat answer takes
@@ -50,7 +51,11 @@ class FakeTiiny(BaseHTTPRequestHandler):
             return self.send(200, {"data": self.models})
         if self.path == "/api/v1/models/running":
             share = {"Q/Small": 5, "Q/Mid": 40}
-            return self.send(200, {"instances": {"running": [{"model_id": m, "npu_usage": share.get(m, 50)} for m in sorted(self.running)]}})
+            def status(m):
+                return "loading" if m == FakeTiiny.hang and "Q/Mid" in self.running else "running"
+            return self.send(200, {"instances": {"running": [{"model_id": m, "npu_usage": share.get(m, 50), "status": status(m),
+                                                              "progress": 100.0 if status(m) == "running" else 40.0}
+                                                             for m in sorted(self.running)]}})
         if self.path == "/api/v1/npu/status":
             return self.send(200, {"npu": {"status": "ready", "reason": None}})
         if self.path.endswith("/unload_candidate"):
@@ -391,17 +396,18 @@ class MakeRoom(unittest.TestCase):
         self.assertEqual(FakeTiiny.running, {"Q/Big"})
         FakeTiiny.crowded = False
 
-    def test_full_npu(self):
-        # 97% in all loads beside the others; 98% and more: the biggest other (10% or more) goes first.
+    def test_hung_load_makes_room(self):
+        # Fits on paper, but the load never finishes beside Q/Mid: after the patience, Q/Mid goes and it loads.
         FakeTiiny.running = {"Q/Small", "Q/Mid"}
-        FakeTiiny.npu = (45, 52)
-        agent.make_room("r3", "Q/Big", lambda m: None)
-        self.assertEqual(FakeTiiny.running, {"Q/Small", "Q/Mid", "Q/Big"})
-        FakeTiiny.running = {"Q/Small", "Q/Mid"}
-        FakeTiiny.npu = (46, 52)
-        agent.make_room("r4", "Q/Big", lambda m: None)
+        FakeTiiny.hang = "Q/Big"
+        patience = agent.LOAD_PATIENCE_S
+        agent.LOAD_PATIENCE_S = 1
+        try:
+            agent.make_room("r3", "Q/Big", lambda m: None)
+        finally:
+            agent.LOAD_PATIENCE_S = patience
+            FakeTiiny.hang = None
         self.assertEqual(FakeTiiny.running, {"Q/Small", "Q/Big"})
-        FakeTiiny.npu = None
 
 
 class Temperatures(unittest.TestCase):

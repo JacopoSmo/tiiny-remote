@@ -5,6 +5,7 @@ package app.tiinyremote
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.heightIn
@@ -151,6 +152,8 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     var loadedFirst by remember { mutableStateOf(prefs.getBoolean("loaded_first", false)) }
     var info by remember { mutableStateOf<ModelInfo?>(null) }
     var workOf by remember { mutableStateOf<ModelInfo?>(null) }
+    val recSet by Recs.set.collectAsState()
+    var recsFocus by remember { mutableStateOf<List<String>?>(null) }
     workOf?.let { m -> WorkDialog(m, s.settings, onInterrupt = { vm.interruptAll() }) { workOf = null } }
     var renameM by remember { mutableStateOf<ModelInfo?>(null) }
     var deleteM by remember { mutableStateOf<ModelInfo?>(null) }
@@ -362,6 +365,8 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                     onRetry = { vm.retry(m) },
                     onWork = { workOf = m },
                     onUnload = { vm.unload(m) },
+                    recommendedFor = if (s.settings.showRecs) recSet.recs.filter { it.id == m.id }.map { it.task }.distinct() else emptyList(),
+                    onRecs = { recsFocus = recSet.recs.filter { it.id == m.id }.map { it.task }.distinct() },
                 )
             }
             }
@@ -381,7 +386,8 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
             dismissButton = { TextButton(onClick = { deleteM = null }) { BtnLabel("Cancel", Icons.Filled.Close) } },
         )
     }
-    info?.let { m -> ModelInfoDialog(m) { info = null } }
+    info?.let { m -> ModelInfoDialog(m, onReinstall = { vm.reinstall(m) }) { info = null } }
+    recsFocus?.let { f -> RecsDialog(st, s.models, f) { recsFocus = null } }
     renameM?.let { m ->
         var name by remember(m.id) { mutableStateOf(m.name) }
         ScaledAlertDialog(
@@ -425,7 +431,7 @@ fun MoeBadge() {
  * the screen allows (up to 640 dp), so square and narrow screens both get a readable box, and a title that fits.
  */
 @Composable
-internal fun ModelInfoDialog(m: ModelInfo, onClose: () -> Unit) {
+internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, onClose: () -> Unit) {
     val full = m.fullName.ifBlank { m.name }
     ScaledAlertDialog(
         onDismissRequest = onClose,
@@ -473,6 +479,22 @@ internal fun ModelInfoDialog(m: ModelInfo, onClose: () -> Unit) {
                         Text(v, style = MaterialTheme.typography.bodySmall)
                     }
                 }
+                if (m.protected) Text(
+                    "Can't be deleted: TiinyOS needs it for its own file and chat search.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                ) else if (onReinstall != null && m.status == "stopped") {
+                    // For a model that keeps failing to load: deleted and downloaded again. Asks with a second tap.
+                    HorizontalDivider()
+                    var sure by remember { mutableStateOf(false) }
+                    TextButton(onClick = { if (sure) { onReinstall(); onClose() } else sure = true }) {
+                        if (sure) Text("Tap again: delete ${m.name} and download it again (${m.sizeBytes.takeIf { it > 0 }?.let { gbSize(it) } ?: "its full size"})", color = MaterialTheme.colorScheme.error)
+                        else BtnLabel("Reinstall", symbol = "⟳")
+                    }
+                    Text(
+                        "For a model that keeps failing to load: deleted and downloaded again. Not while it's loaded.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         },
         confirmButton = {},
@@ -497,6 +519,9 @@ internal fun ModelCard(
     onUnload: () -> Unit,
     /** ⏳ "Loaded · working" tapped: what it's doing (WorkDialog). */
     onWork: () -> Unit = {},
+    /** The tasks this model is recommended for (👍 beside its name; tapped: the recommendations, those tasks marked). */
+    recommendedFor: List<String> = emptyList(),
+    onRecs: () -> Unit = {},
 ) {
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.height(IntrinsicSize.Min).padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 12.dp)) {
@@ -504,13 +529,16 @@ internal fun ModelCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
                     if (m.isMoE) MoeBadge()
+                    if (recommendedFor.isNotEmpty()) IconButton(onClick = onRecs, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Filled.ThumbUp, contentDescription = "Recommended: for what", tint = Color(0xFF43A047), modifier = Modifier.size(20.dp))
+                    }
                     IconButton(onClick = onInfo, modifier = Modifier.size(36.dp)) {
                         Icon(Icons.Filled.Info, contentDescription = "About this model", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                     }
                     IconButton(onClick = onRename, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Filled.Edit, contentDescription = "Rename in this app", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }
-                    if (m.status == "stopped") IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                    if (m.status == "stopped" && !m.protected) IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Filled.Delete, contentDescription = "Delete from the Tiiny", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
                     }
                 }

@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.4.2"
+VERSION = "2.5.0"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -477,9 +477,10 @@ def parse_ics(raw, start, end, ZONE):
 
 # ---------- the model ----------
 
-# The most of the NPU the agent fills when it loads a model: 97% is known to load and work (Qwen3.8 + helper + d3-lite +
-# the small ones, 29 Nov), 100% is known to hang (Sage + Qwen3.8). 98 and 99 haven't been seen, so they count as full.
-FULL_NPU = 97
+# How long a load may take before the agent makes more room and tries again. 100% of the NPU loads and works (30 Nov:
+# Arete + Qwen3.5-9B + d3-lite + the small ones), but Sage 48% + Qwen3.8 52% once never finished: so no rule on the
+# share, only this: a load that hangs gets the biggest other model unloaded (small ones, under 10%, stay) and once more.
+LOAD_PATIENCE_S = 5 * 60
 
 
 def biggest_other(model):
@@ -968,11 +969,25 @@ def thinking_off(body, model):
         body["reasoning_effort"] = "low"
 
 
+def ready_ids():
+    """The models that are loaded and ready: a loading model is in the running list already, but answers "not loaded"
+    until its instance says status running and progress 100 (Tiiny Studio's device notes)."""
+    r = tiiny("/api/v1/models/running", timeout=30)
+    out = set()
+    for m in (r.get("instances") or {}).get("running") or []:
+        if not isinstance(m, dict) or not m.get("model_id"):
+            continue
+        status, progress = str(m.get("status") or "running").lower(), m.get("progress")
+        if status == "running" and (not isinstance(progress, (int, float)) or progress >= 100):
+            out.add(m["model_id"])
+    return out
+
+
 def wait_loaded(jid, model, limit=12 * 60):
     started = time.time()
     while time.time() - started < limit:
         check_stop(jid, step_ok=False)
-        if model in running_ids():
+        if model in ready_ids():
             return
         time.sleep(5)
     raise RuntimeError(f"{model.split('/')[-1]} didn't finish loading.")
@@ -1369,13 +1384,6 @@ def make_room(jid, model, say):
         victims = [str(m) for m in (o.get("model_id") or []) if m] or \
             [str((o.get("candidate") or {}).get("model_id") or "")]
         victims = [m for m in victims if m and m != model]
-        # The Tiiny says it fits, but at all of the NPU it may never finish loading (Sage 48% + Qwen3.8 52% = 100%
-        # hung): above FULL_NPU, the biggest other model goes too (small ones, under 10%, stay).
-        need, used = o.get("npu_required"), o.get("npu_used")
-        if not o.get("unload_required") and isinstance(need, (int, float)) and isinstance(used, (int, float)) and used + need > FULL_NPU:
-            big = biggest_other(model)
-            if big:
-                o["unload_required"], victims = True, [big]
         if not o.get("unload_required") or not victims:
             break
         for m in victims:
@@ -1385,7 +1393,22 @@ def make_room(jid, model, say):
     code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/launch", {"model_id": model}, timeout=120)
     if code >= 300:
         raise RuntimeError(f"{model.split('/')[-1]}: {error_text(o)}")
-    wait_loaded(jid, model)
+    try:
+        wait_loaded(jid, model, limit=LOAD_PATIENCE_S)
+    except RuntimeError:
+        big = biggest_other(model)
+        if not big:
+            raise
+        name = model.split('/')[-1]
+        log(f"{name} didn't finish loading in {LOAD_PATIENCE_S // 60} min beside the others: unloading {big.split('/')[-1]} and trying again.")
+        say(f"unloading {big.split('/')[-1]} (the load hung)")
+        call("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/stop", timeout=120)
+        call("POST", f"/api/v1/models/{urllib.parse.quote(big, safe='')}/stop", timeout=120)
+        say(f"loading {name} again")
+        code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/launch", {"model_id": model}, timeout=120)
+        if code >= 300:
+            raise RuntimeError(f"{name}: {error_text(o)}")
+        wait_loaded(jid, model)
 
 
 def ensure(jid, model, say):
@@ -2262,7 +2285,8 @@ class Handler(BaseHTTPRequestHandler):
                 since = float(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("since", ["0"])[0])
             except ValueError:
                 since = 0.0
-            lines = [[round(t, 3), m] for t, m in LOG_BUF if t > since][-1000:]
+            # Compared as sent (to the millisecond): else the app's "since" fell just below the line and it came again.
+            lines = [[round(t, 3), m] for t, m in LOG_BUF if round(t, 3) > since][-1000:]
             return self.reply(200, {"lines": lines, "now": time.time()})
         if path == "/jobs":
             return self.reply(200, {"jobs": [public_job(j) for j in jobs_all() if j.get("app", "normal") == CTX.app]})
