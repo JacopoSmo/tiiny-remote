@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.4.1"
+VERSION = "2.4.2"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -476,6 +476,11 @@ def parse_ics(raw, start, end, ZONE):
 
 
 # ---------- the model ----------
+
+# The most of the NPU the agent fills when it loads a model: 97% is known to load and work (Qwen3.8 + helper + d3-lite +
+# the small ones, 29 Nov), 100% is known to hang (Sage + Qwen3.8). 98 and 99 haven't been seen, so they count as full.
+FULL_NPU = 97
+
 
 def biggest_other(model):
     """The loaded model (not [model]) with the biggest NPU share, 10% or more; None if there's none."""
@@ -1364,10 +1369,10 @@ def make_room(jid, model, say):
         victims = [str(m) for m in (o.get("model_id") or []) if m] or \
             [str((o.get("candidate") or {}).get("model_id") or "")]
         victims = [m for m in victims if m and m != model]
-        # The Tiiny says it fits, but at (nearly) all of the NPU it may never finish loading (Sage 48% + Qwen3.8 52%
-        # hung): from 97% on, the biggest other model goes too (small ones, under 10%, stay).
+        # The Tiiny says it fits, but at all of the NPU it may never finish loading (Sage 48% + Qwen3.8 52% = 100%
+        # hung): above FULL_NPU, the biggest other model goes too (small ones, under 10%, stay).
         need, used = o.get("npu_required"), o.get("npu_used")
-        if not o.get("unload_required") and isinstance(need, (int, float)) and isinstance(used, (int, float)) and used + need >= 97:
+        if not o.get("unload_required") and isinstance(need, (int, float)) and isinstance(used, (int, float)) and used + need > FULL_NPU:
             big = biggest_other(model)
             if big:
                 o["unload_required"], victims = True, [big]
