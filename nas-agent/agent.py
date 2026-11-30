@@ -763,7 +763,6 @@ JOBS_F = os.path.join(DATA, "jobs.json")
 JOBS_DIR = os.path.join(DATA, "jobs")
 NIGHT_F = os.path.join(DATA, "night.json")
 JOB_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
-FILE_NAME = re.compile(r"[A-Za-z0-9_.-]{1,80}")
 JOB_KINDS = ("speed", "quality", "image", "video", "music", "speech", "chat")
 JOB_WAKE = threading.Event()
 JOB_STOP = {}            # job id → "step" (after the current step) or "now"
@@ -1446,10 +1445,6 @@ def make_room(jid, model, say):
         wait_loaded(jid, model)
 
 
-def ensure(jid, model, say):
-    make_room(jid, model, say)
-
-
 def save_file(jid, name, data):
     with open(os.path.join(job_dir(jid), name), "wb") as f:
         f.write(data)
@@ -1463,7 +1458,7 @@ def audio_ext(b):
 def run_image(j, say):
     import base64
     s, jid = j["spec"], j["id"]
-    ensure(jid, s["model"], say)
+    make_room(jid, s["model"], say)
     body = dict(s["body"])
     count, seed = max(1, min(4, int(s.get("count", 1)))), s.get("seed")
     files = []
@@ -1492,7 +1487,7 @@ def run_image(j, say):
 
 def run_video(j, say):
     s, jid = j["spec"], j["id"]
-    ensure(jid, s["model"], say)
+    make_room(jid, s["model"], say)
     say("starting the video")
     code, o = call_json("POST", "/v1/videos", s["body"], 120)
     vid = o.get("id") if isinstance(o, dict) else None
@@ -1529,7 +1524,7 @@ def run_video(j, say):
 
 def run_speech(j, say):
     s, jid = j["spec"], j["id"]
-    ensure(jid, s["model"], say)
+    make_room(jid, s["model"], say)
     say("speaking")
     code, data = call("POST", "/v1/audio/speech", s["body"], 3600)
     if code >= 300 or len(data) < 500:
@@ -1541,7 +1536,7 @@ def run_music(j, say):
     import base64
     s, jid = j["spec"], j["id"]
     model = s["model"]
-    ensure(jid, model, say)
+    make_room(jid, model, say)
     cfg, seconds = dict(s["config"]), int(s.get("seconds", 60))
 
     def post(path, c, session=None):
@@ -1655,7 +1650,7 @@ def chat_streamed_retry(jid, model, body, say, timeout=1800, info=None):
             log(f"{model.split('/')[-1]}: {e} Asking again.")
             interrupt_stuck()
             if model not in running_ids():
-                ensure(jid, model, say)
+                make_room(jid, model, say)
         except RuntimeError as e:
             if "HTTP 5" not in str(e) or retry == 2:
                 raise
@@ -1665,7 +1660,7 @@ def chat_streamed_retry(jid, model, body, say, timeout=1800, info=None):
 
 def run_chat(j, say):
     s, jid = j["spec"], j["id"]
-    ensure(jid, s["model"], say)
+    make_room(jid, s["model"], say)
     say("writing")
     body = {"model": s["model"], "max_tokens": int(s.get("max_tokens", 4000)),
             "messages": [{"role": "system", "content": s.get("system") or system()}, {"role": "user", "content": s["prompt"]}]}

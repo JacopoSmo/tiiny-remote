@@ -104,6 +104,8 @@ data class ModelInfo(
     val isDecider get() = id.startsWith("vllm-sr/d3")
     val isClassifier get() = type == "Text Classification"
     val running get() = status == "running"
+    /** Loaded or loading: on the NPU, or about to be. */
+    val onNpu get() = running || status == "loading"
 }
 
 data class Catalog(val models: List<ModelInfo>, val npuUsed: Double)

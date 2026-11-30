@@ -35,7 +35,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -111,6 +110,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = if (ui.compact) 8.dp else 12.dp)) {
         Spacer(Modifier.height(if (ui.compact) 4.dp else 8.dp))
+        PickRecommendedOnOpen("code", { it.codes }, s, st)
         val model = ModelPicker("code", { it.codes }, s, vm, st)
         // Project, mode, files and the ⋮ menu on one line (it scrolls sideways when narrow).
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {

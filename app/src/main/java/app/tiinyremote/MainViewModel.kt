@@ -146,7 +146,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         try {
             val cat = withContext(Dispatchers.IO) { api().catalog() }
             // A model that is running after all (loaded from TiinyOS, say) is no longer marked unavailable.
-            val nowRunning = cat.models.filter { it.status == "running" }.map { it.id }.toSet()
+            val nowRunning = cat.models.filter { it.running }.map { it.id }.toSet()
             if (_state.value.unavailable.any { it in nowRunning }) setUnavailable(_state.value.unavailable - nowRunning)
             logOccupants(cat.models)
             keepReady(cat.models)
@@ -190,7 +190,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!st.keepAsr && !st.keepOcr && !st.keepEmbed && !st.keepRerank && !st.keepTts && !st.keepDecide) return
         val now = System.currentTimeMillis()
         if (now - readyTried < 60_000 || NpuGate.busy || NpuGate.testing || models.any { it.status == "loading" }) return
-        val free = 100 - models.filter { it.status == "running" }.sumOf { it.npuUsage ?: 0.0 }
+        val free = 100 - models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
         val wanted = listOfNotNull(
             if (st.keepAsr) "speech-to-text" to { m: ModelInfo -> m.isAsr } else null,
             if (st.keepOcr) "OCR" to { m: ModelInfo -> m.isOcr } else null,
@@ -200,7 +200,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (st.keepDecide) "Thinking on Auto" to { m: ModelInfo -> m.isDecider } else null,
         )
         for ((what, kind) in wanted) {
-            if (models.any { it.status == "running" && kind(it) }) continue
+            if (models.any { it.running && kind(it) }) continue
             // The smallest of its kind on the Tiiny, leaving the most room for the chat models (the one projects use).
             val m = smallestOfKind(models.filter { kind(it) && it.id !in _state.value.unavailable }) ?: continue
             if ((m.npuUsage ?: 100.0) > free) {
@@ -245,12 +245,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * shows what ran side by side, and an NPU fault can be matched to it.
      */
     private fun logOccupants(models: List<ModelInfo>) {
-        val on = models.filter { it.status == "running" || it.status == "loading" }.sortedBy { it.name }
+        val on = models.filter { it.onNpu }.sortedBy { it.name }
         val text = on.joinToString(" + ") { m ->
             m.name + (m.npuUsage?.let { " ${Math.round(it)}%" } ?: "") + if (m.status == "loading") " (loading)" else ""
         }
         Stats.onNpu = text
-        Stats.onNpuBig = on.filter { it.status == "running" && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.testKey }
+        Stats.onNpuBig = on.filter { it.running && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.testKey }
         if (text == lastOccupants) return
         lastOccupants = text
         val total = on.sumOf { it.npuUsage ?: 0.0 }
@@ -294,7 +294,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!force) {
             // This model beside one it has faulted the NPU with at least twice: asked first.
             val app = getApplication<Application>()
-            val loaded = _state.value.models.filter { it.status == "running" && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.testKey }
+            val loaded = _state.value.models.filter { it.running && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.testKey }
             // By the Tiiny's own name (as the NAS reports faults), so renaming a model in the app keeps its faults.
             FaultMath.warn(FaultLog.all(app), model.testKey, loaded, FaultLog.silenced(app))?.let { (other, n, last) ->
                 _state.update { it.copy(faultWarn = FaultWarn(model, _state.value.models.first { m -> m.testKey == other }, n, last)) }
@@ -335,7 +335,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun roomFor(targetId: String, plan: Plan): List<ModelInfo> {
         val need = (plan.npuRequired ?: return emptyList()) - (plan.npuAvailable ?: return emptyList())
-        val loaded = _state.value.models.filter { it.status == "running" && it.id != targetId && it.npuUsage != null }
+        val loaded = _state.value.models.filter { it.running && it.id != targetId && it.npuUsage != null }
         val ids = Tools.pickRoom(loaded.associate { it.id to it.npuUsage!! }, need)
         return ids.mapNotNull { id -> loaded.firstOrNull { it.id == id } }
     }
@@ -1043,7 +1043,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         for (slot in LoadAhead.dueNow(app)) {
             LoadAhead.dismiss(app, slot.model)
             val m = s.models.firstOrNull { it.id == slot.model } ?: continue
-            if (m.status == "running" || m.status == "loading") continue
+            if (m.onNpu) continue
             try {
                 val plan = withContext(Dispatchers.IO) { api().plan(m.id) }
                 if (plan.unloadRequired) continue
