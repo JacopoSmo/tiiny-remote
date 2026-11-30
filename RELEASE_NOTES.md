@@ -1,5 +1,12 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.2
+- **Easy questions to the helper** (Test → Fast helper, off at first): with d3 and the helper loaded and Thinking on
+  Auto, a question d3 rates easy (a greeting, a quick fact; 75% sure or more) is answered by the helper, which writes
+  about twice as fast. Only in chats up to about a page, with nothing attached and no web search; the chat keeps its
+  model. The decision test now also shows which of its 12 questions would go there, and whether a harder one would.
+- **When d3 is unsure** (its first choice under 60%), Thinking on Auto takes the deeper of its first two choices.
+
 ## What's new in 5.3.1 (NAS agent 2.5.1)
 - **Clean timing in quality tests on the NAS:** the helper and the d3 decision model are unloaded before the test and
   loaded again afterwards (if there's room), so nothing works beside the tested model. On the phone, and in every speed

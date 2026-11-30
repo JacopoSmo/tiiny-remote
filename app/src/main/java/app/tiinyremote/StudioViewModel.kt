@@ -153,6 +153,9 @@ val TRANSLATE_LANGUAGES = listOf(
     "English", "German", "French", "Italian", "Spanish", "Portuguese", "Dutch", "Polish", "Czech", "Chinese", "Japanese",
 )
 
+/** Easy questions go to the helper only in chats up to this size: it reads the whole chat, which it hasn't cached. */
+internal const val EASY_CHAT_CHARS = 6000
+
 internal const val DEPTH_SYSTEM = "Decide how much a careful assistant should think before answering this message. Reply " +
     "with one word: LOW for greetings, simple facts and small talk; MEDIUM for ordinary questions and explanations; " +
     "HIGH for maths, code, logic, analysis, comparisons, planning or anything tricky."
@@ -1722,6 +1725,36 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         model: String, text: String, image: String?, depth: String, chatMode: String, wantsTools: Boolean, wantsWeb: Boolean,
         suggest: Boolean, models: List<ModelInfo>, file: PickedFile? = null,
     ) {
+        // Easy questions to the helper (Test → Fast helper): with d3 and the helper loaded, Thinking on Auto, a short
+        // chat with nothing attached and no web search, a question d3 rates easy is answered by the faster helper.
+        val cfg = settingsStore.load()
+        val decider = models.firstOrNull { it.isDecider && it.running }
+        val helper = if (cfg.easyToHelper && decider != null && depth == "auto" && image == null && file == null && !wantsWeb &&
+            text.isNotBlank()) fastHelper(cfg, models, model) else null
+        val id = _currentChat.value
+        val chatChars = _all.value[id].orEmpty().sumOf { it.text.length }
+        if (helper == null || chatChars > EASY_CHAT_CHARS || id in _busyChats.value) {
+            sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file)
+            return
+        }
+        viewModelScope.launch {
+            val easy = withContext(Dispatchers.IO) {
+                try {
+                    DecisionTest.decide(client(), decider!!.id, text.trim(), timeoutSec = 5).easy >= DecisionTest.EASY
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            if (easy) ApiLog.add("Easy question: answered by ${models.firstOrNull { it.id == helper }?.name ?: helper} (${decider!!.name} rated it easy)", "Chat")
+            if (easy) sendNow(helper, text, image, "low", chatMode, wantsTools, wantsWeb, suggest, models, file, keepModel = model)
+            else sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file)
+        }
+    }
+
+    private fun sendNow(
+        model: String, text: String, image: String?, depth: String, chatMode: String, wantsTools: Boolean, wantsWeb: Boolean,
+        suggest: Boolean, models: List<ModelInfo>, file: PickedFile? = null, keepModel: String = model,
+    ) {
         val id = _currentChat.value
         if (id in _busyChats.value || (text.isBlank() && image == null && file == null)) return
         // A file in this chat that looks like it gives the model instructions: it still goes along (as data), but this
@@ -1741,7 +1774,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         _suggestions.update { it - id }
-        lastModels[id] = model
+        // The chat's model stays the one you chose, also when the helper answered an easy question.
+        lastModels[id] = keepModel
         if (_resumed.value == id) _resumed.value = null
         if (image != null) lastImages[id] = image
         val history = (_all.value[id] ?: emptyList()) +
