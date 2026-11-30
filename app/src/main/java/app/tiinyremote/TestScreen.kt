@@ -234,6 +234,20 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
             decision?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
+        // Easy questions to the helper: d3 rates the question; an easy one gets the faster helper's answer.
+        if (d3 != null && helperModel != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Easy questions to the helper", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "With Thinking on Auto and ${d3.name} loaded, a question it rates easy (a greeting, a quick fact) is answered by " +
+                        "${helperModel.name}, which writes faster. Only in chats up to about a page, with nothing attached and no web " +
+                        "search; the chat keeps its model. The decision test shows which questions would go there.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = cur.easyToHelper, onCheckedChange = { vm.setDisplay(cur.copy(easyToHelper = it)) })
+        }
         val speed by st.tests.speed.collectAsState()
         val small = chatModels.firstOrNull { it.id == helper && it.running }
         val big = chatModels.firstOrNull { it.running && it.id == st.pick("chat") && it.id != helper }

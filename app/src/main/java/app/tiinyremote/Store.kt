@@ -56,6 +56,8 @@ data class AppSettings(
     val speedRuns: Int = 3,
     /** Auto thinking asks the helper how deep to think (answers start a moment later) instead of the app's own rule. */
     val autoAsksHelper: Boolean = false,
+    /** Easy questions to the helper: with d3 and the helper loaded, a question d3 rates easy is answered by the helper. */
+    val easyToHelper: Boolean = false,
     /** The chat menu's Helper switch: off, the helper isn't used even when it's loaded. */
     val helperOn: Boolean = true,
     /** Night shift: the NAS agent works through the night queue between [nightFrom] and [nightTo] o'clock. */
@@ -149,6 +151,7 @@ class Store(context: Context) {
         dailyUpdateCheck = prefs.getBoolean("daily_update_check", false),
         speedRuns = prefs.getInt("speed_runs", 3).coerceIn(1, 5),
         autoAsksHelper = prefs.getBoolean("auto_asks_helper", false),
+        easyToHelper = prefs.getBoolean("easy_to_helper", false),
         helperOn = prefs.getBoolean("helper_on", true),
         nightShift = prefs.getBoolean("night_shift", false),
         nightFrom = prefs.getInt("night_from", 1),
@@ -203,6 +206,7 @@ class Store(context: Context) {
             .putBoolean("daily_update_check", s.dailyUpdateCheck)
             .putInt("speed_runs", s.speedRuns.coerceIn(1, 5))
             .putBoolean("auto_asks_helper", s.autoAsksHelper)
+            .putBoolean("easy_to_helper", s.easyToHelper)
             .putBoolean("helper_on", s.helperOn)
             .putBoolean("night_shift", s.nightShift)
             .putInt("night_from", s.nightFrom)
