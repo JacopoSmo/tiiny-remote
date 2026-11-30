@@ -666,7 +666,6 @@ private fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boolea
     }
 }
 
-private data class Quad(val level: String, val title: String, val text: String, val night: Boolean)
 
 /** 📊 Quality statistics: each model's latest grades, per task, and every test. */
 @Composable
