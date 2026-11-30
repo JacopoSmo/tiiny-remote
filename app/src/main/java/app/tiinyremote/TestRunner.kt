@@ -919,7 +919,7 @@ class Tests(
         val t0 = System.nanoTime()
         val done = Work.labelled("Quality test: answering ${task.title}") { c.streamChat(body, { _, _ -> }, { qualityStop }) }
         val secs = (System.nanoTime() - t0) / 1e9
-        val text = done.content.replace(Regex("(?s)<think>.*?</think>"), "").trim()
+        val text = done.content.withoutThinking().trim()
         if (text.isBlank()) throw MediaException("an empty answer (its thinking may have used up all its room)")
         return QualityAnswer(task.id, "", text, secs)
     }
@@ -937,7 +937,7 @@ class Tests(
         val first = done.content
         // Measured, to set GRADE_ROOM from what grading really takes: time, thinking, and whether it hit the cap.
         val secs = ((System.nanoTime() - t0) / 1e9).toLong()
-        val empty = first.replace(Regex("(?s)<think>.*?</think>"), "").isBlank()
+        val empty = first.withoutThinking().isBlank()
         ApiLog.add(
             "Quality test: grading $title: ${secs / 60} min ${secs % 60} s, ${(done.reasoning.length + first.length) / 1000}k characters" +
                 (if (done.finish == "length") ", stopped at the cap ($room tokens)" else "") + (if (empty) ", nothing written" else ""),

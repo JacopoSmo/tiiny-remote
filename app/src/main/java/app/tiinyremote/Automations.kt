@@ -568,7 +568,7 @@ object AutoRunner {
             .ifBlank { throw MediaException("The model's answer was empty.") }
     }
 
-    private fun clean(t: String) = t.replace(Regex("(?s)<think>.*?</think>"), "").trim()
+    private fun clean(t: String) = t.withoutThinking().trim()
 
     private fun runTool(
         ctx: Context, s: AppSettings, conn: Connectors, name: String, args: JSONObject, allowedUrls: MutableSet<String>,

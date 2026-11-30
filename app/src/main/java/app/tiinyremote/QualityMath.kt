@@ -186,7 +186,7 @@ object QualityMath {
      * thinking); else lines like "A: 7". Scores outside 1–10 are clamped; labels not in [labels] are ignored.
      */
     fun parseVerdict(reply: String, labels: List<String>): Map<String, Pair<Double, String>> {
-        val text = reply.replace(Regex("(?s)<think>.*?</think>"), "")
+        val text = reply.withoutThinking()
         val out = LinkedHashMap<String, Pair<Double, String>>()
         val start = text.indexOf('{')
         val end = text.lastIndexOf('}')
@@ -326,7 +326,7 @@ object QualityMath {
      * prompt or rubric are dropped; ids are made safe and unique. Null when fewer than ${GRADED.size - 2} usable tasks came.
      */
     fun parseFresh(reply: String): List<QualityTask>? {
-        val text = reply.replace(Regex("(?s)<think>.*?</think>"), "")
+        val text = reply.withoutThinking()
         val start = text.indexOf('[')
         val end = text.lastIndexOf(']')
         if (start !in 0 until end) return null

@@ -90,7 +90,7 @@ fun pageGuide(tab: Int): Pair<String, List<GuideStep>> = when (tab) {
         GuideStep("🗃", "Copies on the Tiiny", "The Tiiny keeps the texts sent from here (Describe, OCR, Improve prompt, lyrics) like chats, by day. 🗃 at the top shows and deletes them (whole days).", "Top right"),
     )
     2 -> "Chat" to listOf(
-        GuideStep("🧠", "The model", "Chat opens with the recommended chat model (👍; one already loaded first); the button on top picks another (● = loaded), $SIGN_PLAY loads it. A3B models answer fast, 27B ones more carefully.", "Top"),
+        GuideStep("🧠", "The model", "Chat opens with the recommended chat model (👍; one already loaded first); the button on top picks another (● = loaded), $SIGN_PLAY loads it; Send also loads it first, then sends. A3B models answer fast, 27B ones more carefully.", "Top"),
         GuideStep("💭", "Options", "The signs beside it open the chat's options: thinking depth (💭), tools (🛠: make and edit images, speak, make music, and find models for you), web search ($SIGN_WEB), follow-up ideas (💡), the fast helper (⚡: on, it's used and loaded if needed; off, it isn't used even when loaded), and Socratic (🤔) or Student (🎓) mode.", "Right of the model"),
         GuideStep(SIGN_ADD, "Attach", "$SIGN_ADD adds an image (from the phone, the Gallery or a new photo, for models that see images) or files (up to five at once): PDF, Word, Excel, PowerPoint, text. ✕ beside a name takes it off again.", "Left of the message"),
         GuideStep(SIGN_MIC, "Dictate", "With the message box empty, $SIGN_MIC records you; the Tiiny's speech-to-text (👂 ASR) writes it out into the box. $SIGN_EDIT improves your message before sending.", "Right of the message"),

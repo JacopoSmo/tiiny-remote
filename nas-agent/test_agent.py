@@ -168,6 +168,14 @@ class NightWindow(unittest.TestCase):
         self.assertFalse(agent.in_window(3, 0, 4, 4))     # an empty window
 
 
+class WithoutThinking(unittest.TestCase):
+    def test_clean(self):
+        self.assertEqual(agent.clean("<think>hm</think>Hi"), "Hi")
+        self.assertEqual(agent.clean("the template opened it</think>Hi"), "Hi")
+        self.assertEqual(agent.clean("<think>cut off"), "")
+        self.assertEqual(agent.clean(None), "")
+
+
 class PrivateAddresses(unittest.TestCase):
     def test_private_and_public(self):
         for ip in ("192.168.3.143", "10.0.0.1", "127.0.0.1", "100.64.1.1", "::1", "::ffff:192.168.1.1"):

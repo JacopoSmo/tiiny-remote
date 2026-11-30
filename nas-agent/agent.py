@@ -534,7 +534,12 @@ def pick_model(a, started):
 
 
 def clean(t):
-    return re.sub(r"(?s)<think>.*?</think>", "", t or "").strip()
+    # As the app's withoutThinking(): <think>…</think> out, a </think> the template opened with all before it, and an
+    # unclosed <think> (cut off) to the end.
+    t = re.sub(r"(?s)<think>.*?</think>", "", t or "")
+    if "</think>" in t:
+        t = t.rsplit("</think>", 1)[1]
+    return t.split("<think>", 1)[0].strip()
 
 
 def system():

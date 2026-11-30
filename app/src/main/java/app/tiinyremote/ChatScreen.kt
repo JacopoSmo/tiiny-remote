@@ -400,9 +400,29 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 attachError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         }
-        val canSend = model?.running == true && (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) && !busy &&
+        val hasMessage = (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) && !busy &&
             (image.isEmpty() || model?.seesImages == true)
-        fun doSend() = sendText(input, typed = true)
+        // Send with the model not loaded yet: it's loaded first, and the message goes once it is (as typed then).
+        var sendWhenLoaded by remember { mutableStateOf<String?>(null) }
+        val chosen = model
+        val loadingIt = chosen != null && (chosen.id in s.working || chosen.status == "loading")
+        fun doSend() {
+            val m = chosen ?: return
+            if (m.running) sendText(input, typed = true)
+            else if (hasMessage) {
+                sendWhenLoaded = m.id
+                if (!loadingIt) vm.load(m)
+            }
+        }
+        LaunchedEffect(sendWhenLoaded, chosen?.id, chosen?.running, loadingIt) {
+            when {
+                sendWhenLoaded == null -> {}
+                chosen == null || chosen.id != sendWhenLoaded -> sendWhenLoaded = null // another model chosen meanwhile
+                chosen.running -> { sendWhenLoaded = null; if (hasMessage) sendText(input, typed = true) }
+                // Not loading after a moment (no room and the swap declined, say): Send is back.
+                !loadingIt -> { kotlinx.coroutines.delay(3000); sendWhenLoaded = null }
+            }
+        }
         helperBusy?.let { what ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
@@ -430,7 +450,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     // a line break, so the key never reaches the app: a single line break typed at the end then sends
                     // too, unless Shift was held (that's a new line).
                     if (ui.enterSends && !shiftEnter && v.length == input.length + 1 && v.endsWith("\n") && v.dropLast(1) == input) {
-                        if (canSend) doSend()
+                        if (hasMessage && sendWhenLoaded == null) doSend()
                     } else input = v
                     shiftEnter = false
                 },
@@ -441,7 +461,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         // Hardware keyboard (e.g. the Titan 2's): Enter sends, Shift+Enter makes a new line.
                         if ((k.key == Key.Enter || k.key == Key.NumPadEnter) && k.isShiftPressed) shiftEnter = true
                         if (ui.enterSends && (k.key == Key.Enter || k.key == Key.NumPadEnter) && !k.isShiftPressed) {
-                            if (k.type == KeyEventType.KeyDown && canSend) doSend()
+                            if (k.type == KeyEventType.KeyDown && hasMessage && sendWhenLoaded == null) doSend()
                             true
                         } else false
                     },
@@ -476,7 +496,12 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 // Nothing typed or attached yet: the microphone, to dictate the message instead.
                 input.isBlank() && image.isEmpty() && files.isEmpty() ->
                     DictateButton(enabled = helperBusy == null, models = s.models, st = st) { said -> input = (input + " " + said).trim() }
-                else -> Button(onClick = { doSend() }, enabled = canSend) { BtnLabel("Send", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send) }
+                sendWhenLoaded != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Loading, then sending", style = MaterialTheme.typography.bodySmall)
+                }
+                else -> Button(onClick = { doSend() }, enabled = hasMessage && chosen != null) { BtnLabel("Send", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send) }
             }
         }
     }

@@ -23,3 +23,13 @@ class AgentVersionTest {
         assertFalse(NasAgent.outdated(""))
     }
 }
+
+class WithoutThinkingTest {
+    @Test
+    fun thinkingGoes() {
+        assertEquals("Hi", "<think>hm</think>Hi".withoutThinking().trim())
+        assertEquals("Hi", "hm, the template opened it</think>Hi".withoutThinking().trim())
+        assertEquals("", "<think>cut off".withoutThinking().trim())
+        assertEquals("plain", "plain".withoutThinking())
+    }
+}
