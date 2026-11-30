@@ -1,5 +1,9 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.5
+- **Models → 👍 chip:** beside Translates, it shows only the recommended models (with the other chips, those that
+  match all of them).
+
 ## What's new in 5.3.4
 A check of the whole app against what was designed. Fixed in the app:
 - **Models → Sort → Recommended:** the 👍 models first (by name), then the rest. The 👍 beside a model's name is now
