@@ -43,4 +43,26 @@ class QualityCheckTest {
         assertTrue(QualityMath.allChecked(QualityMath.QUICK_SET.tasks))
         assertEquals(3, QualityMath.QUICK_SET.tasks.size)
     }
+
+    @Test fun generatedTasksCheckTheirOwnAnswers() {
+        val tasks = QualityGen.tasks(42L)
+        assertEquals(3, tasks.size)
+        val journey = tasks[0]
+        val want = journey.check.removePrefix("number=")
+        assertEquals(10, QualityCheck.score(journey.check, "Step by step...\n**$want minutes**")!!.first)
+        assertEquals(2, QualityCheck.score(journey.check, "It is 1 minute.")!!.first)
+        val booking = tasks[1]
+        val expected = booking.check.removePrefix("json=")
+        assertEquals(10, QualityCheck.score(booking.check, expected)!!.first)
+        val o = JSONObject(expected).put("people", 99)
+        assertEquals(8, QualityCheck.score(booking.check, o.toString())!!.first)
+        val list = tasks[2]
+        val (n, w, word) = list.check.removePrefix("bullets=").split(',')
+        val good = (1..n.toInt()).joinToString("\n") { "- $word helps $it" }
+        assertEquals(10, QualityCheck.score(list.check, good)!!.first)
+        assertEquals(4, QualityCheck.score(list.check, "Reasons:\n$good")!!.first)
+        // Same seed, same tasks; another seed, other numbers.
+        assertEquals(tasks, QualityGen.tasks(42L))
+        assertTrue(QualityGen.tasks(43L) != tasks)
+    }
 }
