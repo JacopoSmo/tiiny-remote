@@ -582,6 +582,7 @@ class Tests(
     private fun loadSets(): List<QualitySet> = try {
         val a = JSONArray(prefs.getString("quality_sets", "[]"))
         (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> QualityMath.setFrom(o) } }
+            .map { if (it.title.startsWith("Fresh, ")) it.copy(title = "Quality, " + it.title.removePrefix("Fresh, ")) else it }
     } catch (e: Exception) {
         emptyList()
     }
@@ -793,13 +794,26 @@ class Tests(
             .sortedBy { if (it.id in rec) 0 else 1 }
     }
 
-    /** The models without a result in [set]; for the quick check also those updated since theirs (another version). */
+    /**
+     * The models without a result in [set]; for the quick check also those updated since theirs (another version).
+     * Not those sent in the last 6 hours: a finished job's result reaches the app a little later, and in between the
+     * next round sent the same models again (30 Nov: every quick check twice).
+     */
     private fun untested(models: List<ModelInfo>, set: String): List<ModelInfo> {
-        val done = _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.map { it.model }.toSet()
+        val sent = JSONObject(prefs.getString("auto_sent_$set", "{}") ?: "{}")
+        val recent = System.currentTimeMillis() - 6 * 3600_000L
+        val done = _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.map { it.model }.toSet() +
+            sent.keys().asSequence().filter { sent.optLong(it) > recent }.toSet()
         val versions = JSONObject(prefs.getString("quick_versions", "{}") ?: "{}")
         return testable(models).filter { m ->
             m.testKey !in done || set == QualityMath.QUICK && versions.optString(m.id, m.versionLabel) != m.versionLabel
         }
+    }
+
+    private fun markSent(set: String, models: List<ModelInfo>) {
+        val sent = JSONObject(prefs.getString("auto_sent_$set", "{}") ?: "{}")
+        for (m in models) sent.put(m.testKey, System.currentTimeMillis())
+        prefs.edit().putString("auto_sent_$set", sent.toString()).apply()
     }
 
     /**
@@ -829,6 +843,7 @@ class Tests(
                         val versions = JSONObject(prefs.getString("quick_versions", "{}") ?: "{}")
                         for (m in todo) versions.put(m.id, m.versionLabel)
                         prefs.edit().putLong("auto_quick_at", now).putString("quick_versions", versions.toString()).apply()
+                        markSent(QualityMath.QUICK, todo)
                         NightShift.submit(app, "quality", "now", "Quick check of ${todo.size} model${if (todo.size != 1) "s" else ""}",
                             NightShift.qualitySpec(todo, todo.first(), QualityMath.QUICK_SET, aside = aside()))
                         ApiLog.add("Quick check: ${todo.joinToString(", ") { it.name }} sent to the NAS (runs when the Tiiny is free)", "Chat")
@@ -848,6 +863,7 @@ class Tests(
                     val todo = untested(models, set.id).take(most)
                     if (todo.isEmpty()) continue
                     prefs.edit().putString("auto_night_day", today).apply()
+                    markSent(set.id, todo)
                     NightShift.submit(app, "quality", "night", "${set.title.substringBefore(',')} test of ${todo.size} model${if (todo.size != 1) "s" else ""}",
                         NightShift.qualitySpec(todo, judge, set, aside = aside()))
                     ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${judge.name})", "Chat")

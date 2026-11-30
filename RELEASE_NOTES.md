@@ -1,5 +1,12 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.3
+- **The quick check runs once per model:** a finished check's results reach the app a little later, and in between
+  the next round sent the same 9 models again (30 Nov: 11:01 and 11:41). Models sent are now left out for 6 hours
+  unless their results came.
+- Statistics and shared text say "checked by the app" (not "graded by the app"); the earlier fresh set is called
+  "Quality" like the new ones.
+
 ## What's new in 5.3.2
 - **Easy questions to the helper** (Test → Fast helper, off at first): with d3 and the helper loaded and Thinking on
   Auto, a question d3 rates easy (a greeting, a quick fact; 75% sure or more) is answered by the helper, which writes
