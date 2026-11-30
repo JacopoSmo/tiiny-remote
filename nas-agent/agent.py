@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.0"
+VERSION = "2.5.1"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1264,7 +1264,42 @@ def grade_room(answers):
 THINK_ROOM = 16384
 
 
+def set_aside(jid, s, say):
+    """Before a quality test: the helper and the decision models (spec "aside", "aside_prefixes") unloaded, so nothing
+    else works beside the tested model and the timing is clean. The ones that were loaded; load_aside puts them back."""
+    keep = {m["id"] for m in s["models"]} | {s["judge"]["id"]}
+    ids, prefixes = set(s.get("aside") or []), tuple(s.get("aside_prefixes") or [])
+    off = [m for m in running_ids() if m not in keep and (m in ids or (prefixes and m.startswith(prefixes)))]
+    for m in off:
+        say(f"unloading {m.split('/')[-1]} for the test")
+        call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
+    if off:
+        log(f"Quality test: {', '.join(m.split('/')[-1] for m in off)} unloaded for the test (loaded again afterwards).")
+    return off
+
+
+def load_aside(off):
+    """After the test: the set-aside models loaded again, if the Tiiny says they fit (nothing unloaded for them)."""
+    for m in off:
+        try:
+            code, o = call_json("GET", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/unload_candidate", timeout=30)
+            if code < 300 and o.get("unload_required"):
+                log(f"{m.split('/')[-1]} not loaded again: no room left.")
+                continue
+            call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/launch", {"model_id": m}, timeout=120)
+        except Exception as e:  # noqa: BLE001 - best effort, the app's "always ready" loads it too
+            log(f"{m.split('/')[-1]} not loaded again ({e}).")
+
+
 def run_quality(j, say):
+    off = set_aside(j["id"], j["spec"], say)
+    try:
+        return quality_job(j, say)
+    finally:
+        load_aside(off)
+
+
+def quality_job(j, say):
     s = j["spec"]
     jid = j["id"]
     models, judge, tasks = s["models"], s["judge"], s["tasks"]

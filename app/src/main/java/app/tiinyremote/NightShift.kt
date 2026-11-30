@@ -40,7 +40,7 @@ object NightShift {
         }
 
     /** The models of a test, as the NAS needs them. */
-    private fun m(x: ModelInfo) = JSONObject().put("id", x.id).put("name", x.name)
+    private fun m(x: ModelInfo) = JSONObject().put("id", x.id).put("name", x.testKey)
 
     fun speedSpec(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int): JSONObject = JSONObject()
         .put("runs", runs.coerceIn(1, 5))
@@ -49,9 +49,12 @@ object NightShift {
             .put("prefix_text", SpeedTexts.PREFIX_TEXT).put("q1", SpeedTexts.PREFIX_Q1).put("q2", SpeedTexts.PREFIX_Q2))
         .put("pairs", JSONArray(pairs.map { (big, small) -> JSONObject().put("big", m(big)).put("small", m(small)) }))
 
-    fun qualitySpec(models: List<ModelInfo>, judge: ModelInfo, set: QualitySet = QualityMath.REFERENCE_SET, again: QualityRaw? = null): JSONObject {
+    fun qualitySpec(
+        models: List<ModelInfo>, judge: ModelInfo, set: QualitySet = QualityMath.REFERENCE_SET, again: QualityRaw? = null,
+        aside: List<String> = emptyList(),
+    ): JSONObject {
         val seed = System.currentTimeMillis()
-        val names = models.map { it.name }
+        val names = models.map { it.testKey }
         return JSONObject()
             .apply {
                 // Only what failed, again (agent 2.2.2): the answers and grades that came go back, so the NAS asks the rest.
@@ -63,6 +66,10 @@ object NightShift {
             }
             .put("models", JSONArray(models.map { m(it) }))
             .put("judge", m(judge))
+            // Unloaded for the test and loaded again afterwards (agent 2.5.1): the helper and the d3 decision models, so
+            // nothing else works beside the tested model. On the phone, everything else is unloaded anyway.
+            .put("aside", JSONArray(aside))
+            .put("aside_prefixes", JSONArray(listOf("vllm-sr/d3")))
             .put("set", set.id)
             .put("tasks", QualityMath.tasksJson(set.tasks))
             .put("answer_system", QualityMath.ANSWER_SYSTEM)

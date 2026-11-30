@@ -291,7 +291,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         DropdownMenuItem(
                             text = {
                                 MarkedModel(
-                                    m.name in tested, on, m.name + (if (m.id in recd) "\u00A0\u00A0👍" else ""),
+                                    m.testKey in tested, on, m.name + (if (m.id in recd) "\u00A0\u00A0👍" else ""),
                                     if (alsoHelper) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f) else Color.Unspecified,
                                 )
                             },
@@ -534,7 +534,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                 val on = m.id in chosen
                 DropdownMenuItem(
                     text = {
-                        MarkedModel(m.name in gradedHere, on, m.name + (if (m.id in recMains) "  👍" else ""))
+                        MarkedModel(m.testKey in gradedHere, on, m.name + (if (m.id in recMains) "  👍" else ""))
                     },
                     enabled = on || chosen.size < 9,
                     onClick = { chosen = if (on) chosen - m.id else chosen + m.id; t.setQualitySet(chosen) },
@@ -642,7 +642,7 @@ private fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boolea
     HorizontalDivider(Modifier.padding(vertical = 4.dp))
     Text("By themselves on the NAS", style = MaterialTheme.typography.titleSmall)
     val chats = remember(s.models) { t.testable(s.models) }
-    fun open(set: String) = chats.count { m -> history.none { it.set == set && it.model == m.name && !it.average.isNaN() } }
+    fun open(set: String) = chats.count { m -> history.none { it.set == set && it.model == m.testKey && !it.average.isNaN() } }
     for ((level, title, text, needsNight) in listOf(
         Quad(QualityMath.QUICK, "Quick check", "The floor: 3 tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
         Quad(QualityMath.REFERENCE, "Reference", "The 8 fixed tasks (strong or weak). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
@@ -661,6 +661,8 @@ private fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boolea
             Switch(checked = on.getValue(level), enabled = can || on.getValue(level), onCheckedChange = {
                 t.setAuto(level, it)
                 on = on + (level to it)
+                // Switched on: asked at once, not at the next round (every 10 minutes).
+                if (it) t.autoTests(s.models, tonight, asked = true)
             })
         }
     }

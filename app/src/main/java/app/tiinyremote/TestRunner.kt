@@ -155,12 +155,15 @@ class Tests(
         }
     }
 
+    /** The helper set in Settings: unloaded for a quality test on the NAS (with the d3 models) and loaded again after. */
+    private fun aside(): List<String> = listOfNotNull(Store(app).load().helperModel.takeIf { it.isNotBlank() })
+
     fun qualityOnNas(models: List<ModelInfo>, judge: ModelInfo, night: Boolean, again: LastQuality? = null) {
         if (models.isEmpty()) return
         rememberIds(models + judge)
         val set = again?.let { taskSet(it.raw.set) } ?: chosenTaskSet()
         val title = (if (again != null) "Quality test, only what failed: " else "Quality test of ") + "${models.size} model${if (models.size != 1) "s" else ""}"
-        onNas(_quality, "quality", title, NightShift.qualitySpec(models, judge, set, again?.raw), night,
+        onNas(_quality, "quality", title, NightShift.qualitySpec(models, judge, set, again?.raw, aside()), night,
             onSent = { id -> if (again != null) prefs.edit().putLong("quality_again_$id", again.at).apply() }) {
             qualityTest(models, judge, again)
         }
@@ -225,7 +228,7 @@ class Tests(
 
     fun forgetSpeedFailed() = setSpeedFailed(emptyList())
 
-    private fun failedOf(pairs: List<Pair<ModelInfo, ModelInfo>>) = pairs.map { (b, s) -> FailedPair(b.id, b.name, s.id, s.name) }
+    private fun failedOf(pairs: List<Pair<ModelInfo, ModelInfo>>) = pairs.map { (b, s) -> FailedPair(b.id, b.testKey, s.id, s.testKey) }
 
     /** What a speed test on the NAS was asked, so the pairs that don't come back can be offered again. */
     private fun rememberRequested(jobId: String, pairs: List<Pair<ModelInfo, ModelInfo>>) {
@@ -275,14 +278,14 @@ class Tests(
     /** Model names → ids, for asking a past test's models again (the results name them, the Tiiny wants ids). */
     private fun rememberIds(models: List<ModelInfo>) {
         val o = try { JSONObject(prefs.getString("quality_ids", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
-        for (m in models) o.put(m.name, m.id)
+        for (m in models) o.put(m.testKey, m.id)
         prefs.edit().putString("quality_ids", o.toString()).apply()
     }
 
     /** The models of [last] (and its grader) among [chatModels], by the names its results use. */
     fun modelsOf(last: LastQuality, chatModels: List<ModelInfo>): Pair<List<ModelInfo>, ModelInfo?> {
         val ids = try { JSONObject(prefs.getString("quality_ids", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
-        fun find(name: String) = chatModels.firstOrNull { it.id == ids.optString(name) } ?: chatModels.firstOrNull { it.name == name }
+        fun find(name: String) = chatModels.firstOrNull { it.id == ids.optString(name) } ?: chatModels.firstOrNull { it.testKey == name }
         return last.raw.answers.map { it.model }.distinct().mapNotNull { find(it) } to find(last.raw.judgeName)
     }
 
@@ -309,7 +312,7 @@ class Tests(
             .filter { !it.second.isNaN() }
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, l) -> l.average() }
-        return SpeedMath.measuredHelpers(jobs, models.map { Triple(it.id, it.name, it.npuUsage) }, recIds)
+        return SpeedMath.measuredHelpers(jobs, models.map { Triple(it.id, it.testKey, it.npuUsage) }, recIds)
     }
 
     private fun loadSpeedHistory(): List<SpeedRecord> = try {
@@ -772,7 +775,7 @@ class Tests(
         for (set in _sets.value.map { it.id } + QualityMath.REFERENCE) {
             val best = _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.groupBy { it.model }
                 .mapValues { (_, l) -> l.maxBy { it.at }.average }.entries.sortedByDescending { it.value }
-                .firstNotNullOfOrNull { (name, _) -> chats.firstOrNull { it.name == name } }
+                .firstNotNullOfOrNull { (name, _) -> chats.firstOrNull { it.testKey == name } }
             if (best != null) return best
         }
         return Recs.reviewer(models)
@@ -795,7 +798,7 @@ class Tests(
         val done = _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.map { it.model }.toSet()
         val versions = JSONObject(prefs.getString("quick_versions", "{}") ?: "{}")
         return testable(models).filter { m ->
-            m.name !in done || set == QualityMath.QUICK && versions.optString(m.id, m.versionLabel) != m.versionLabel
+            m.testKey !in done || set == QualityMath.QUICK && versions.optString(m.id, m.versionLabel) != m.versionLabel
         }
     }
 
@@ -804,14 +807,21 @@ class Tests(
      * NAS to run now: it starts when the Tiiny is free and holds while the phone uses it. With Reference or Quality on,
      * the models without results go into tonight's queue, but only when it's empty (as many as fit in a night).
      */
-    fun autoTests(models: List<ModelInfo>, nightOn: Boolean) {
-        if (!NightShift.ready(app)) return
+    fun autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = false) {
+        if (!NightShift.ready(app)) {
+            if (asked) note("Tests by themselves need the NAS agent (Settings → Automate).")
+            return
+        }
+        if (asked) prefs.edit().remove("auto_quick_at").remove("auto_night_day").apply()
         val now = System.currentTimeMillis()
         scope.launch(Dispatchers.IO) {
             try {
                 val jobs = NasAgent.jobs(NightShift.connectors(app), log = false)
                 // One of ours already waiting or running: nothing new until it's done.
-                if (jobs.any { it.active && it.kind == "quality" }) return@launch
+                if (jobs.any { it.active && it.kind == "quality" }) {
+                    ApiLog.add("Tests by themselves: a quality test is already queued or running on the NAS; the next round waits for it", "Chat")
+                    return@launch
+                }
                 if (autoOn(QualityMath.QUICK) && now - prefs.getLong("auto_quick_at", 0L) > 30 * 60_000L) {
                     val todo = untested(models, QualityMath.QUICK).take(9)
                     if (todo.isNotEmpty()) {
@@ -820,7 +830,7 @@ class Tests(
                         for (m in todo) versions.put(m.id, m.versionLabel)
                         prefs.edit().putLong("auto_quick_at", now).putString("quick_versions", versions.toString()).apply()
                         NightShift.submit(app, "quality", "now", "Quick check of ${todo.size} model${if (todo.size != 1) "s" else ""}",
-                            NightShift.qualitySpec(todo, todo.first(), QualityMath.QUICK_SET))
+                            NightShift.qualitySpec(todo, todo.first(), QualityMath.QUICK_SET, aside = aside()))
                         ApiLog.add("Quick check: ${todo.joinToString(", ") { it.name }} sent to the NAS (runs when the Tiiny is free)", "Chat")
                         return@launch
                     }
@@ -839,7 +849,7 @@ class Tests(
                     if (todo.isEmpty()) continue
                     prefs.edit().putString("auto_night_day", today).apply()
                     NightShift.submit(app, "quality", "night", "${set.title.substringBefore(',')} test of ${todo.size} model${if (todo.size != 1) "s" else ""}",
-                        NightShift.qualitySpec(todo, judge, set))
+                        NightShift.qualitySpec(todo, judge, set, aside = aside()))
                     ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${judge.name})", "Chat")
                     return@launch
                 }
@@ -972,7 +982,7 @@ class Tests(
                     try {
                         for ((i, m) in models.withIndex()) {
                             if (qualityStop) break
-                            val todo = tasks.filter { t -> given.none { it.task == t.id && it.model == m.name } }
+                            val todo = tasks.filter { t -> given.none { it.task == t.id && it.model == m.testKey } }
                             if (todo.isEmpty()) continue
                             onlyLoaded(c, listOf(m), ::show, p)
                             for ((k, task) in tasks.withIndex()) {
@@ -981,17 +991,17 @@ class Tests(
                                 if (qualityStop) break
                                 show("${m.name} (${i + 1} of ${models.size}), task ${k + 1} of ${tasks.size}: ${task.title}")
                                 answers += try {
-                                    answer(c, m.id, task).copy(model = m.name)
+                                    answer(c, m.id, task).copy(model = m.testKey)
                                 } catch (e: Exception) {
                                     if (qualityStop) throw e
                                     ApiLog.add("Quality test: ${m.name}, ${task.title}: no answer (${e.message})", "Chat", isProblem = true)
-                                    QualityAnswer(task.id, m.name, "", 0.0)
+                                    QualityAnswer(task.id, m.testKey, "", 0.0)
                                 }
                             }
                         }
                         if (qualityStop) throw MediaException("Stopped")
                         val seed = System.currentTimeMillis()
-                        val names = models.map { it.name }
+                        val names = models.map { it.testKey }
                         val order = HashMap<String, List<String>>()
                         val verdicts = HashMap<String, String>()
                         // A task keeps its grade when nothing in it was asked again and it was graded.
@@ -1029,7 +1039,7 @@ class Tests(
                             }
                         }
                         if (qualityStop) throw MediaException("Stopped")
-                        QualityRaw(judge.name, answers, order, verdicts, set.id)
+                        QualityRaw(judge.testKey, answers, order, verdicts, set.id)
                     } finally {
                         // What was loaded before comes back (best effort; a failure is only logged).
                         try {
