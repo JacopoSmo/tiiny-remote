@@ -37,7 +37,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; files to
   edit, a web-page preview, Share as .zip and GitHub (import, push, new private repository).
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP, read-only), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.5). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.5; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too.
 - **Translate:** typed text, a photo or speech.
 - **Create:** 3D · Audio · Image · Text · Video, each with its choices: (create, edit, read text), voice (built-in, described or cloned), transcription, loops and

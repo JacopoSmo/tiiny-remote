@@ -211,12 +211,13 @@ internal fun ModelMenu(
 }
 
 /**
- * Chat and Code, on opening: the best recommended model for the page (👍, in the page's order of tasks) shows in the
- * model menu, as in Create. One already loaded comes first (no wait); none installed: your last choice stays.
+ * Chat and Code, on opening with nothing written yet: the best recommended model for the page (👍, in the page's order
+ * of tasks) shows in the model menu, as in Create. One already loaded comes first (no wait); none installed: your last
+ * choice stays. A conversation under way keeps its model.
  */
 @Composable
-internal fun PickRecommendedOnOpen(tool: String, fits: (ModelInfo) -> Boolean, s: UiState, st: StudioViewModel) {
-    var done by remember { mutableStateOf(false) }
+internal fun PickRecommendedOnOpen(tool: String, fits: (ModelInfo) -> Boolean, s: UiState, st: StudioViewModel, fresh: Boolean) {
+    var done by remember { mutableStateOf(!fresh) }
     val recSet by Recs.set.collectAsState()
     LaunchedEffect(s.models.isNotEmpty(), recSet) {
         if (done || s.models.isEmpty() || !s.settings.showRecs) return@LaunchedEffect

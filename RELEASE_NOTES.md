@@ -1,5 +1,35 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.6 (NAS agent 2.5.2)
+A Slytherin run over the whole code: leaner, harmonized, safer.
+
+Easier to use
+- **Chat and Code open with the recommended model** (👍, one already loaded first), as Create does. A conversation
+  under way keeps its model.
+- **Send loads the model first:** with the model not loaded yet, Send loads it and sends once it's ready ("Loading,
+  then sending"); no more "load the model first".
+- **One "tap twice" everywhere** for what no Undo brings back: Clear history, Clear (log), Forget the faults, Forget
+  saved keys, Delete (a file in Code, a voice, a character), Unload all, Interrupt, Reinstall. The first tap says what
+  will happen; after 4 s without a second tap, the button is back.
+- **An older NAS agent is named:** the log (once per version) and Connectors → Test say when the agent is older than
+  the one this app comes with, and how to update it.
+- **🔀 for the decision model** (d3): 🤔 stays Socratic mode. Its test and switch have their own guide step; the
+  quality test's three levels too. 🏆 and 🪜 drawn as line icons.
+
+Safer
+- **Quick ways in carry a secret of this install:** another app opening Tiiny Remote can no longer start the
+  microphone (Dictate) or read the clipboard (Translate copied); it only gets the page. The icon's long-press menu is
+  now made by the app (same four entries).
+- **Code's preview can't reach your home network:** a page from GitHub, or one a model wrote, can't send anything to
+  the Tiiny or the NAS (the web, e.g. libraries from a CDN, still works).
+
+Leaner and harmonized
+- d3 is asked once per question (its depth goes along when the question isn't easy).
+- One way to drop a model's thinking from an answer, in the app and the agent, which now also handles a closing
+  </think> whose opening the template wrote, and a cut-off <think>.
+- 404 unused imports, one-time migrations that have run, and leftovers removed; "loaded" and "loaded or loading"
+  checked one way everywhere.
+
 ## What's new in 5.3.5
 - **Models → 👍 chip:** beside Translates, it shows only the recommended models (with the other chips, those that
   match all of them).

@@ -148,7 +148,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             if (on && helperM != null && !helperM.onNpu && helperM.id !in s.working) vm.load(helperM)
         }
         var sub by remember { mutableStateOf<String?>(null) } // "depth" or "mode": the menu shows that choice
-        PickRecommendedOnOpen("chat", { it.isChat }, s, st)
+        PickRecommendedOnOpen("chat", { it.isChat }, s, st, fresh = msgs.isEmpty())
         var model: ModelInfo? = null
         val modeLabel = CHAT_MODES.firstOrNull { it.first == chatMode }?.second ?: "Normal"
         if (ui.compact) {
