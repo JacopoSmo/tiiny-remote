@@ -402,7 +402,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Spacer(Modifier.width(10.dp))
             Text("Unlock automatically when the Tiiny is locked")
         }
-        DangerButton("Forget saved Tiiny login key", onClick = { vm.forgetTiinyLogin() })
+        DangerButton("Forget saved Tiiny login key", onClick = { vm.forgetTiinyLogin() }, twice = true)
         // The NAS fallback belongs to unlocking: right under it.
         Text("NAS, as a fallback for unlocking", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
         OutlinedTextField(
@@ -447,7 +447,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Save and test NAS login") }
-        DangerButton("Forget saved NAS key", onClick = { vm.forgetHostKey() })
+        DangerButton("Forget saved NAS key", onClick = { vm.forgetHostKey() }, twice = true)
 
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         Text("WireGuard VPN", style = MaterialTheme.typography.titleMedium)

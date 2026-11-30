@@ -127,8 +127,6 @@ private fun secs(v: Double) = if (v.isNaN()) "—" else "${n1(v)} s"
 @Composable
 internal fun StatsActions(title: String, text: () -> String, canClear: Boolean, onClear: () -> Unit, onClose: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    var confirm by remember { mutableStateOf(false) }
-    LaunchedEffect(confirm) { if (confirm) { kotlinx.coroutines.delay(4000); confirm = false } }
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
         TextButton(onClick = {
             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
@@ -136,10 +134,7 @@ internal fun StatsActions(title: String, text: () -> String, canClear: Boolean, 
                 .putExtra(android.content.Intent.EXTRA_TEXT, "Tiiny Remote: $title\n\n" + text())
             ctx.startActivity(android.content.Intent.createChooser(send, title).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
-        if (canClear) TextButton(onClick = { if (confirm) { confirm = false; onClear() } else confirm = true }) {
-            if (confirm) Text("Really clear?", color = MaterialTheme.colorScheme.error)
-            else BtnLabel("Clear history", androidx.compose.material.icons.Icons.Filled.Delete)
-        }
+        if (canClear) DangerButton("Clear history", onClick = onClear, twice = true)
         TextButton(onClick = onClose) { BtnLabel("Close", androidx.compose.material.icons.Icons.Filled.Close) }
     }
 }

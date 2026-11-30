@@ -906,7 +906,7 @@ internal fun FaultSection() {
     )
     if (silenced.isNotEmpty() || faults.isNotEmpty()) Row {
         if (silenced.isNotEmpty()) TextButton(onClick = { FaultLog.unsilenceAll(ctx); tick++ }) { Text("Warn again for every pair") }
-        if (faults.isNotEmpty()) TextButton(onClick = { FaultLog.clear(ctx); tick++ }) { Text("Forget the faults") }
+        if (faults.isNotEmpty()) DangerButton("Forget the faults", onClick = { FaultLog.clear(ctx); tick++ }, twice = true)
     }
 }
 

@@ -143,7 +143,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
             // The Tiiny's own request statistics, added to the log as one entry.
             TextButton(onClick = { vm.logTiinyStats() }, enabled = s.device == DeviceState.ONLINE) { BtnLabel("Tiiny stats", symbol = "📊") }
             TextButton(onClick = { shareLog(ctx, s, shown.takeIf { it.isNotEmpty() }, problems) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
-            DangerButton("Clear", onClick = { vm.clearLog() }, icon = androidx.compose.material.icons.Icons.Filled.Clear)
+            DangerButton("Clear", onClick = { vm.clearLog() }, icon = androidx.compose.material.icons.Icons.Filled.Clear, twice = true)
         }
         Text(
             if (pickedEntries.isNotEmpty()) "Tap entries to add or remove them. Share and Copy send only the chosen ones."

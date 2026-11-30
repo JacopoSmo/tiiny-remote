@@ -336,7 +336,6 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
     val original = remember(path) { if (path.isEmpty()) "" else cv.read(path) }
     var name by remember(path) { mutableStateOf(path) }
     var text by remember(path) { mutableStateOf(original ?: "") }
-    var confirmDelete by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     ScaledAlertDialog(
         onDismissRequest = onClose,
@@ -367,10 +366,7 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
         dismissButton = {
             Row {
                 if (path.isNotEmpty() && original != null) TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { Text("⧉") }
-                if (path.isNotEmpty()) {
-                    if (confirmDelete) TextButton(onClick = { cv.delete(path); onClose() }) { Text("Really delete?", color = MaterialTheme.colorScheme.error) }
-                    else TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
-                }
+                if (path.isNotEmpty()) DangerButton("Delete", onClick = { cv.delete(path); onClose() }, twice = true)
             }
         },
     )

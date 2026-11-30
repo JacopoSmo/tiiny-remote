@@ -431,11 +431,8 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
                 ) else if (onReinstall != null && m.status == "stopped") {
                     // For a model that keeps failing to load: deleted and downloaded again. Asks with a second tap.
                     HorizontalDivider()
-                    var sure by remember { mutableStateOf(false) }
-                    TextButton(onClick = { if (sure) { onReinstall(); onClose() } else sure = true }) {
-                        if (sure) Text("Tap again: delete ${m.name} and download it again (${m.sizeBytes.takeIf { it > 0 }?.let { gbSize(it) } ?: "its full size"})", color = MaterialTheme.colorScheme.error)
-                        else BtnLabel("Reinstall", symbol = "⟳")
-                    }
+                    DangerButton("Reinstall", onClick = { onReinstall(); onClose() }, symbol = "⟳", twice = true,
+                        asks = "Tap again: delete ${m.name} and download it again (${m.sizeBytes.takeIf { it > 0 }?.let { gbSize(it) } ?: "its full size"})")
                     Text(
                         "For a model that keeps failing to load: deleted and downloaded again. Not while it's loaded.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

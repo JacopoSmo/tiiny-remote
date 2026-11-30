@@ -605,7 +605,6 @@ private fun CharacterDialog(ch: PicCharacter, onClose: () -> Unit, onDelete: () 
     var name by remember { mutableStateOf(ch.name) }
     var desc by remember { mutableStateOf(ch.description) }
     var seed by remember { mutableStateOf(ch.seed.toString()) }
-    var askDelete by remember { mutableStateOf(false) }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onClose,
         title = { Text(if (ch.name.isBlank()) "New character" else "Character") },
@@ -621,10 +620,7 @@ private fun CharacterDialog(ch: PicCharacter, onClose: () -> Unit, onDelete: () 
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(seed, { v -> seed = v.filter { it.isDigit() }.take(10) }, label = { Text("Seed") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (ch.name.isNotBlank()) {
-                    if (askDelete) TextButton(onClick = onDelete) { Text("Really delete ${ch.name}", color = MaterialTheme.colorScheme.error) }
-                    else TextButton(onClick = { askDelete = true }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
-                }
+                if (ch.name.isNotBlank()) DangerButton("Delete", onClick = onDelete, twice = true)
             }
         },
         confirmButton = {
