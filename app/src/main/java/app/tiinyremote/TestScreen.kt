@@ -683,6 +683,9 @@ private fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boolea
 }
 
 
+/** "graded by Qwen3.8-27B", or "checked by the app" for tasks with one right answer. */
+internal fun gradedBy(judge: String) = if (judge == CHECKED_BY) "checked by the app" else "graded by $judge"
+
 /** 📊 Quality statistics: each model's latest grades, per task, and every test. */
 @Composable
 internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
@@ -768,7 +771,7 @@ internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String 
         if (inSet.isEmpty()) continue
         append(set.title).append(": latest grade per model (1–10)\n")
         for (r in inSet.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.sortedByDescending { if (it.average.isNaN()) -1.0 else it.average }) {
-            append(r.model).append(": ").append(SpeedMath.f(r.average)).append(" · ${SpeedMath.f(r.secs)} s per answer · graded by ${r.judge}")
+            append(r.model).append(": ").append(SpeedMath.f(r.average)).append(" · ${SpeedMath.f(r.secs)} s per answer · ${gradedBy(r.judge)}")
                 .append(if (r.note.isNotBlank()) " · ⚠ ${r.note}" else "").append('\n')
             append("   ").append(set.tasks.joinToString(" · ") { t -> "${t.title} ${r.perTask[t.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" }).append('\n')
         }
@@ -776,7 +779,7 @@ internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String 
     }
     append("Every test\n")
     for (r in all) append(java.time.Instant.ofEpochMilli(r.at).atZone(java.time.ZoneId.systemDefault()).format(fmt))
-        .append("  ${r.model}: ${SpeedMath.f(r.average)} · graded by ${r.judge}\n")
+        .append("  ${r.model}: ${SpeedMath.f(r.average)} · ${gradedBy(r.judge)}\n")
     if (all.isEmpty()) append("(none yet)\n")
 }
 
