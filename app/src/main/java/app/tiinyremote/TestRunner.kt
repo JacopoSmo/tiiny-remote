@@ -245,15 +245,34 @@ class Tests(
     /** The last quality test as it came back, to ask only what failed again: its raw results and when it was kept. */
     data class LastQuality(val raw: QualityRaw, val at: Long, val by: String)
 
-    private val _lastQuality = MutableStateFlow(loadLastQuality())
-    val lastQuality: StateFlow<LastQuality?> = _lastQuality.asStateFlow()
+    private fun lastJson(l: LastQuality) = JSONObject().put("raw", QualityMath.rawJson(l.raw)).put("at", l.at).put("by", l.by)
+    private fun lastFrom(o: JSONObject) = LastQuality(QualityMath.raw(o.getJSONObject("raw")), o.optLong("at"), o.optString("by", "phone"))
 
-    private fun loadLastQuality(): LastQuality? = try {
-        prefs.getString("quality_last", null)?.let { JSONObject(it) }?.let { o ->
-            LastQuality(QualityMath.raw(o.getJSONObject("raw")), o.optLong("at"), o.optString("by", "phone"))
-        }
+    /**
+     * The recent quality tests still missing answers or grades (newest first, at most 5), each to ask again on its own,
+     * for the models you mark. A later test doesn't push an incomplete one out (before, only the last test was kept).
+     */
+    private val _incomplete = MutableStateFlow(loadIncomplete())
+    val incomplete: StateFlow<List<LastQuality>> = _incomplete.asStateFlow()
+
+    private fun loadIncomplete(): List<LastQuality> = try {
+        prefs.getString("quality_incomplete", null)?.let { JSONArray(it) }?.let { a ->
+            (0 until a.length()).mapNotNull { runCatching { lastFrom(a.getJSONObject(it)) }.getOrNull() }
+        } ?: prefs.getString("quality_last", null)?.let { listOf(lastFrom(JSONObject(it))) }.orEmpty() // from before 5.3.16
     } catch (e: Exception) {
-        null
+        emptyList()
+    }
+
+    /** Drops an incomplete test from the list (you don't want it asked again). */
+    fun forgetIncomplete(at: Long) = setIncomplete(_incomplete.value.filter { it.at != at })
+
+    private fun setIncomplete(l: List<LastQuality>) {
+        val keep = l.filter { lq ->
+            val (a, g) = QualityMath.missing(lq.raw, taskSet(lq.raw.set).tasks)
+            a.isNotEmpty() || g.isNotEmpty()
+        }.take(5)
+        _incomplete.value = keep
+        prefs.edit().putString("quality_incomplete", JSONArray(keep.map { lastJson(it) }).toString()).remove("quality_last").apply()
     }
 
     /** When a NAS job asked only what failed of an earlier test: that test's time (its grades make way); 0 otherwise. */
@@ -878,7 +897,7 @@ class Tests(
         val tasks = taskSet(raw0.set).tasks.ifEmpty { QualityMath.TASKS }
         val raw = QualityCheck.apply(raw0, tasks).let { if (QualityMath.allChecked(tasks)) it.copy(judgeName = CHECKED_BY) else it }
         val at = System.currentTimeMillis()
-        var recs = QualityMath.records(raw, at, by, tasks).map { it.copy(note = note) }
+        var recs = QualityMath.records(raw, at, by, tasks).map { it.copy(note = note, noThink = QualityMath.noThinkTasks(raw, it.model)) }
         // The Reference holds the quick check's three tasks: a model without a quick check gets one from them.
         if (raw.set == QualityMath.REFERENCE) {
             val quick = QualityMath.QUICK_SET.tasks
@@ -889,8 +908,8 @@ class Tests(
         // Asked again: the grades of the earlier, incomplete run make way for the completed ones.
         val earlier = if (replaces > 0) _qualityHistory.value.filter { it.at != replaces } else _qualityHistory.value
         val list = (recs + earlier).take(200)
-        prefs.edit().putString("quality_last", JSONObject().put("raw", QualityMath.rawJson(raw)).put("at", at).put("by", by).toString()).apply()
-        _lastQuality.value = LastQuality(raw, at, by)
+        // The test it completes leaves the list of incomplete ones; this one joins it if it still misses something.
+        setIncomplete(listOf(LastQuality(raw, at, by)) + _incomplete.value.filter { it.at != replaces })
         prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
         _qualityHistory.value = list
         return QualityMath.summary(raw, tasks) + if (note.isNotBlank()) "\n⚠ $note during the test: the answer times may be longer than usual." else ""
@@ -923,8 +942,16 @@ class Tests(
         val done = Work.labelled("Quality test: answering ${task.title}") { c.streamChat(body, { _, _ -> }, { qualityStop }) }
         val secs = (System.nanoTime() - t0) / 1e9
         val text = done.content.withoutThinking().trim()
-        if (text.isBlank()) throw MediaException("an empty answer (its thinking may have used up all its room)")
-        return QualityAnswer(task.id, "", text, secs)
+        if (text.isNotBlank()) return QualityAnswer(task.id, "", text, secs)
+        if (!thinks) throw MediaException("an empty answer")
+        // Its thinking used up all its room: once more without thinking, marked (the note says which tasks).
+        ApiLog.add("Quality test: ${task.title}: the thinking used up all its room; asked again without thinking", "Chat")
+        val again = Tools.thinking(JSONObject(body.toString()).put("max_tokens", task.maxTokens), Tools.thinkingMode(c, model), on = false)
+        val t1 = System.nanoTime()
+        val retry = Work.labelled("Quality test: answering ${task.title} without thinking") { c.streamChat(again, { _, _ -> }, { qualityStop }) }
+        val text2 = retry.content.withoutThinking().trim()
+        if (text2.isBlank()) throw MediaException("an empty answer, also without thinking")
+        return QualityAnswer(task.id, "", text2, secs + (System.nanoTime() - t1) / 1e9, noThink = true)
     }
 
     /**

@@ -17,8 +17,11 @@ import org.json.JSONObject
  */
 data class QualityTask(val id: String, val title: String, val prompt: String, val rubric: String, val maxTokens: Int = 1500, val check: String = "")
 
-/** One model's answer to one task, and the seconds it took (thinking included). An empty text: no answer (an error). */
-data class QualityAnswer(val task: String, val model: String, val text: String, val secs: Double)
+/**
+ * One model's answer to one task, and the seconds it took (thinking included). An empty text: no answer (an error).
+ * [noThink]: its thinking used up all its room without an answer, so it was asked once more with thinking off.
+ */
+data class QualityAnswer(val task: String, val model: String, val text: String, val secs: Double, val noThink: Boolean = false)
 
 /**
  * What a quality test brings back: the answers, and for each task the grader's reply and the order the answers were
@@ -51,10 +54,13 @@ data class QualityRecord(
     val note: String = "",
     /** The set of tasks (QualitySet.id): grades compare only within one set. */
     val set: String = QualityMath.REFERENCE,
+    /** The tasks it answered without thinking (its thinking ran out of room; asked again with it off). */
+    val noThink: Set<String> = emptySet(),
 ) {
     fun json(): JSONObject = JSONObject().put("at", at).put("model", model).put("judge", judge).put("average", average)
         .put("secs", secs).put("by", by).put("set", set).apply { if (note.isNotBlank()) put("note", note) }
         .put("tasks", JSONObject().apply { perTask.forEach { (k, v) -> if (!v.isNaN()) put(k, v) } })
+        .apply { if (noThink.isNotEmpty()) put("no_think", JSONArray(noThink.toList())) }
 
     companion object {
         fun from(o: JSONObject): QualityRecord {
@@ -63,6 +69,7 @@ data class QualityRecord(
                 o.optLong("at"), o.optString("model"), o.optString("judge"), o.optDouble("average"), o.optDouble("secs"),
                 t.keys().asSequence().associateWith { t.optDouble(it) }, o.optString("by", "phone").ifBlank { "phone" }, o.optString("note"),
                 o.optString("set", QualityMath.REFERENCE).ifBlank { QualityMath.REFERENCE },
+                o.optJSONArray("no_think")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
             )
         }
     }
@@ -262,7 +269,9 @@ object QualityMath {
 
     // How the NAS agent hands back what it got.
     fun rawJson(r: QualityRaw): JSONObject = JSONObject().put("judge", r.judgeName).put("set", r.set)
-        .put("answers", JSONArray(r.answers.map { JSONObject().put("task", it.task).put("model", it.model).put("text", it.text).put("secs", it.secs) }))
+        .put("answers", JSONArray(r.answers.map {
+            JSONObject().put("task", it.task).put("model", it.model).put("text", it.text).put("secs", it.secs).apply { if (it.noThink) put("no_think", true) }
+        }))
         .put("order", JSONObject().apply { r.order.forEach { (k, v) -> put(k, JSONArray(v)) } })
         .put("verdicts", JSONObject().apply { r.verdicts.forEach { (k, v) -> put(k, v) } })
 
@@ -272,12 +281,16 @@ object QualityMath {
         val ver = o.optJSONObject("verdicts") ?: JSONObject()
         return QualityRaw(
             o.optString("judge"),
-            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { QualityAnswer(it.optString("task"), it.optString("model"), it.optString("text"), it.optDouble("secs")) } },
+            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { QualityAnswer(it.optString("task"), it.optString("model"), it.optString("text"), it.optDouble("secs"), it.optBoolean("no_think")) } },
             ord.keys().asSequence().associateWith { k -> ord.optJSONArray(k)?.let { l -> (0 until l.length()).map { l.optString(it) } } ?: emptyList() },
             ver.keys().asSequence().associateWith { ver.optString(it) },
             o.optString("set", REFERENCE).ifBlank { REFERENCE },
         )
     }
+
+    /** The tasks [model] answered without thinking (its thinking ran out of room; asked again with it off). */
+    fun noThinkTasks(raw: QualityRaw, model: String): Set<String> =
+        raw.answers.filter { it.model == model && it.noThink && it.text.isNotBlank() }.map { it.task }.toSet()
 
     /** The tasks as sent to the NAS agent (so it asks exactly these). */
     fun tasksJson(tasks: List<QualityTask> = TASKS): JSONArray = JSONArray(tasks.map {

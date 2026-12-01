@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.7"
+VERSION = "2.5.8"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1399,9 +1399,18 @@ def quality_job(j, say):
             try:
                 # Streamed: a long think outlasts the Tiiny's 10-minute wait for a silent request.
                 text, secs = chat_streamed_retry(jid, m["id"], body, lambda _m: None)
+                no_think = False
+                if not text and thinks:
+                    # Its thinking used up all its room (agent 2.5.8): once more without thinking, marked, as the app does.
+                    log(f"Quality test: {m['name']}, {t['title']}: the thinking used up all its room; asked again without thinking")
+                    again = dict(body, max_tokens=int(t.get("max_tokens", 1500)))
+                    thinking_off(again, m["id"])
+                    text, secs2 = chat_streamed_retry(jid, m["id"], again, lambda _m: None)
+                    secs += secs2
+                    no_think = True
                 if not text:
-                    raise RuntimeError("an empty answer (its thinking may have used up all its room)")
-                answers.append({"task": t["id"], "model": m["name"], "text": text, "secs": secs})
+                    raise RuntimeError("an empty answer" + (", also without thinking" if no_think else ""))
+                answers.append({"task": t["id"], "model": m["name"], "text": text, "secs": secs, **({"no_think": True} if no_think else {})})
             except Stopped:
                 raise
             except Exception as e:

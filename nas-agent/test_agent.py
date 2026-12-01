@@ -290,6 +290,33 @@ class QualityTest(unittest.TestCase):
         graded = [b for b in FakeTiiny.chat_bodies if b["model"] == "Q/Judge"]
         self.assertEqual(len(graded), 2)
 
+    def test_thinking_out_of_room_asked_again_without(self):
+        setup_app()
+        real_chat, real_mode = agent.chat_streamed_retry, agent.thinking_mode
+        bodies = []
+
+        def chat(jid, model, body, say, *a, **k):
+            bodies.append(body)
+            if model == "Q/Judge":
+                return real_chat(jid, model, body, say, *a, **k)
+            off = (body.get("chat_template_kwargs") or {}).get("enable_thinking") is False
+            return ("an answer" if off else ""), 1.0
+
+        agent.chat_streamed_retry, agent.thinking_mode = chat, lambda m: "switch"
+        try:
+            tasks = [{"id": "t1", "title": "T1", "prompt": "Do one", "rubric": "R1", "max_tokens": 100}]
+            spec = {"models": [{"id": "Q/Big", "name": "Big"}], "judge": {"id": "Q/Judge", "name": "Judge"}, "tasks": tasks,
+                    "answer_system": "Be helpful.", "grade": {"intro": "x\n\n", "outro": "JSON"}, "order": {"t1": ["Big"]}}
+            j = job("quality", spec)
+            agent.run_job(j)
+        finally:
+            agent.chat_streamed_retry, agent.thinking_mode = real_chat, real_mode
+        raw = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]
+        a = raw["answers"][0]
+        self.assertEqual(a["text"], "an answer")
+        self.assertTrue(a["no_think"])
+        self.assertEqual(bodies[1]["max_tokens"], 100)   # without the thinking room
+
     def test_helper_set_aside_and_back(self):
         setup_app()
         FakeTiiny.running = {"Q/Helper", "vllm-sr/d3-lite", "Q/Small"}
