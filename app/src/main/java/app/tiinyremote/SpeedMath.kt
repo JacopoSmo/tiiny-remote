@@ -323,15 +323,18 @@ data class PairStats(
      * The wait for the first word (seconds) in a ~300-token answer: the time measured less the time the model says it
      * spent writing; what reading the prompt and the Tiiny's own start cost. NaN without the model's timings.
      */
-    val firstWait: Double get() = if (bigDecode.isNaN() || bigRate.isNaN() || bigRate <= 0) Double.NaN
-        else maxOf(0.0, FIRST_WAIT_TOKENS / bigRate - FIRST_WAIT_TOKENS / bigDecode)
+    val firstWait: Double get() = firstWaitOf
+    /** Per test with timings, then averaged (set by [of]); not from averages of different tests. */
+    var firstWaitOf: Double = Double.NaN
+        private set
 
     /**
      * How much faster the model writes code than prose, by its own figures: the speculative decoding's draft guesses
      * code better (Tiiny: about 6 tokens accepted per round for code, 2 to 3 for prose). NaN without both figures.
      */
-    val draftGain: Double get() = if (bigDecode.isNaN() || bigCodeDecode.isNaN() || bigDecode <= 0) Double.NaN
-        else bigCodeDecode / bigDecode
+    val draftGain: Double get() = draftGainOf
+    var draftGainOf: Double = Double.NaN
+        private set
 
     companion object {
         /** The answer length the speed test asks for (max_tokens). */
@@ -348,7 +351,15 @@ data class PairStats(
                 !big.isNaN() && !small.isNaN() && small >= big * 1.25, l.size,
                 l.maxByOrNull { it.at }?.note.orEmpty(), l.any { it.outliers > 0 }, avg(l.map { it.bigCodeRate }),
                 avg(l.map { it.bigDecode }), avg(l.map { it.bigCodeDecode }),
-            )
+            ).apply {
+                // Each from one test's own figures, then averaged: the measured speed of a test without timings
+                // mustn't be set against the timings of another (it gave "0.0 s" first words).
+                firstWaitOf = avg(l.map { r ->
+                    if (r.bigDecode.isNaN() || r.bigRate.isNaN() || r.bigRate <= 0) Double.NaN
+                    else maxOf(0.0, FIRST_WAIT_TOKENS / r.bigRate - FIRST_WAIT_TOKENS / r.bigDecode)
+                })
+                draftGainOf = avg(l.map { r -> if (r.bigDecode.isNaN() || r.bigCodeDecode.isNaN() || r.bigDecode <= 0) Double.NaN else r.bigCodeDecode / r.bigDecode })
+            }
         }
     }
 }

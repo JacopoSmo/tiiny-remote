@@ -1,5 +1,9 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.17
+- **First word and Draft gain from each test's own figures, then averaged:** a pair with two tests, only the newer
+  with timings, set the older test's speed against the newer's timings (Sage showed a "0.0 s" first word).
+
 ## What's new in 5.3.16 (NAS agent 2.5.8)
 - **No answer because the thinking ran out of room? Asked once more without thinking:** gemma-4-26B thought for
   16k tokens on five tasks without answering, which counted as 1. Now such a task is asked again with thinking off,
