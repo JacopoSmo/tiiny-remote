@@ -18,3 +18,16 @@ class JobTimeTest {
         assertEquals("quality-checked" to 1.0, JobTime.units("quality", checked))
     }
 }
+
+class DerivedSpeedTest {
+    @Test
+    fun firstWordAndDraftGain() {
+        val r = SpeedRecord.from(
+            org.json.JSONObject().put("big", "B").put("small", "S").put("big_rate", 10.0).put("small_rate", 20.0)
+                .put("big_decode", 12.0).put("big_code_decode", 30.0).put("at", 1L),
+        )
+        val p = PairStats.of(listOf(r)).single()
+        assertEquals(300 / 10.0 - 300 / 12.0, p.firstWait, 1e-9)
+        assertEquals(2.5, p.draftGain, 1e-9)
+    }
+}
