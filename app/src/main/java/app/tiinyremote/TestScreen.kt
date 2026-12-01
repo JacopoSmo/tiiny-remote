@@ -369,7 +369,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "• Both fit beside any main model: 27B + Qwen3-4B about 77%, an A3B + Qwen3-4B about 74% of the NPU.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Text("The speed test measures two different things", style = MaterialTheme.typography.titleMedium)
+                Text("What the speed test measures", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "1. How fast each model writes alone. This decides who reads web pages. It barely changes " +
                         "between runs (a few percent), and the speeds are remembered.\n\n" +
@@ -377,7 +377,16 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "the other. It varies a lot between runs (the same pair measured 7% and 18%). It shows that the " +
                         "helper can name a chat and suggest follow-ups beside the chat model at no cost: so far every pair " +
                         "came out faster together. From 10% the test calls it \"worth it\". " +
-                        "The same model twice brings nothing: the Tiiny takes a model's requests in turn.",
+                        "The same model twice brings nothing: the Tiiny takes a model's requests in turn.\n\n" +
+                        "3. How fast the main model writes code. The Tiiny's speculative decoding (a small draft model " +
+                        "guesses ahead, the model checks the guesses) gets about 6 tokens accepted per round for code against " +
+                        "2 to 3 for prose (Tiiny support), so a 27B Turbo can write code much faster than it chats: the speed " +
+                        "for Code.\n\n" +
+                        "4. The model's own figures, where the Tiiny sends them: its writing speed alone, without the wait " +
+                        "for the first word. From them: First word (how long a 300-token answer waits before it starts: " +
+                        "reading the prompt, the Tiiny's start) and Draft gain (code against prose: how much the draft's " +
+                        "guesses pay off). They come from the tests already run; a pair tested before they were kept shows " +
+                        "— until tested again.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text("Web pages: the 25% rule", style = MaterialTheme.typography.titleMedium)

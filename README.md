@@ -14,8 +14,9 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt).
 - **Test:** the **speed test** with the fast helper model it's about (a small chat model beside the main one that names
   chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; ⚡ in the chat's
-  options switches it): alone vs. at once, a real helper job in seconds, the repeated start, up to 3 helpers × 9 main
-  models in one go; with d3-lite on the Tiiny, a **decision test** (d3 vs. the helper on how deeply to think) and
+  options switches it): alone vs. at once, the main model writing code (speculative decoding makes code faster than
+  prose), the model's own timings (writing speed alone, the wait for the first word, the draft gain for code), a real
+  helper job in seconds, the repeated start, up to 3 helpers × 9 main models in one go; with d3-lite on the Tiiny, a **decision test** (d3 vs. the helper on how deeply to think) and
   "Easy questions to the helper". The **quality test**: up to 9 models answer the same tasks, graded blind by the best
   model by quality so far; tasks with one right answer are checked by the app's code. Three levels: Quick check (the
   floor, no grader), Reference (fixed, comparable over months) and Quality (harder, written by the best model plus 3 the
