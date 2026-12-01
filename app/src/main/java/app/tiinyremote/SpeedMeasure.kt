@@ -49,10 +49,7 @@ object SpeedTexts {
 class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boolean, private val show: (String) -> Unit) {
 
     private fun thinkingOff(body: JSONObject, model: String) {
-        when (Tools.thinkingMode(c, model)) {
-            "switch" -> body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
-            "always" -> body.put("reasoning_effort", "low")
-        }
+        Tools.thinking(body, Tools.thinkingMode(c, model), on = false)
     }
 
     /** One ~300-token answer to [prompt] (the story, or the code), thinking off where possible. */

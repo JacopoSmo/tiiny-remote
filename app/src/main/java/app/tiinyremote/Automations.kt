@@ -510,10 +510,7 @@ object AutoRunner {
         fun body(withTools: Boolean): JSONObject {
             val b = JSONObject().put("model", model).put("messages", messages).put("stream", false).put("max_tokens", 3000)
             // Tool steps without long thinking: quicker, and the answer budget isn't used up by reasoning.
-            when (mode) {
-                "always" -> b.put("reasoning_effort", "low")
-                "switch" -> b.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
-            }
+            Tools.thinking(b, mode, on = false)
             if (withTools) {
                 val list = a.tools.mapNotNull { AGENT_TOOLS[it] }.filter { t ->
                     !(privateRead && t.getJSONObject("function").getString("name") in OUTWARD)
@@ -1012,7 +1009,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.5.4"
+    const val NEWEST = "2.5.5"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean {

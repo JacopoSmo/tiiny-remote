@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.4"
+VERSION = "2.5.5"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -965,25 +965,28 @@ def thinking_mode(model):
                 t = item.get("thinking")
     except Exception:
         pass
-    if not isinstance(t, dict):
-        mode = "always" if "gpt-oss" in model else "switch"
+    # As the app (Tools.thinkingMode): only gpt-oss truly can't stop; a model reported as thinking but not switchable
+    # (Ornith-1.5) switches off with enable_thinking all the same.
+    if "gpt-oss" in model:
+        mode = "always"
+    elif not isinstance(t, dict):
+        mode = "switch"
     elif not t.get("supported"):
         mode = "none"
-    elif t.get("toggleable"):
-        mode = "switch"
     else:
-        mode = "always"
+        mode = "switch"
     if isinstance(t, dict):
         THINKING[model] = mode
     return mode
 
 
 def thinking_off(body, model):
-    m = thinking_mode(model)
-    if m == "switch":
-        body["chat_template_kwargs"] = {"enable_thinking": False}
-    elif m == "always":
+    """As the app's Tools.thinking(on = false): gpt-oss by its effort, every other model by enable_thinking, "none"
+    too (a model that reports it can't think may reason anyway, like Qwen-Image's prompt enhancers)."""
+    if thinking_mode(model) == "always":
         body["reasoning_effort"] = "low"
+    else:
+        body["chat_template_kwargs"] = {"enable_thinking": False}
 
 
 def ready_ids():

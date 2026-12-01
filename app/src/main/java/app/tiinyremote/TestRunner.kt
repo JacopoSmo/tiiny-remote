@@ -690,8 +690,7 @@ class Tests(
                             .put(JSONObject().put("role", "system").put("content", QualityMath.FRESH_SYSTEM))
                             .put(JSONObject().put("role", "user").put("content", prompt)))
                     // Thinking off: with it, Qwen3.8 thought for 50,000 characters and never got to the tasks.
-                    if (Tools.thinkingMode(c, judge.id) == "always") body.put("reasoning_effort", "low")
-                    else body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
+                    Tools.thinking(body, Tools.thinkingMode(c, judge.id), on = false)
                     var written = 0
                     var shown = 0L
                     val done = Work.labelled("Writing a new Quality set") { c.streamChat(body, { content, reasoning ->
@@ -946,8 +945,7 @@ class Tests(
         if (!empty || qualityStop) return first
         // Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): again without thinking.
         ApiLog.add("Quality test: the grader wrote nothing; grading again without thinking", "Chat")
-        if (Tools.thinkingMode(c, judge) == "always") body.put("reasoning_effort", "low")
-        else body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
+        Tools.thinking(body, Tools.thinkingMode(c, judge), on = false)
         return Work.labelled("Quality test: grading $title (no thinking)") { c.streamChat(body, { _, _ -> }, { qualityStop }) }.content
     }
 

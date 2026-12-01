@@ -1907,10 +1907,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     val chatLabel = "Chat: " + (_chatList.value.firstOrNull { it.id == id }?.title ?: "a new chat")
                     for (round in 0..maxRounds) {
                         fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", maxTokens).also { b ->
-                            when (mode) {
-                                "always" -> b.put("reasoning_effort", effort)
-                                "switch" -> b.put("chat_template_kwargs", JSONObject().put("enable_thinking", level != "off"))
-                            }
+                            Tools.thinking(b, mode, level != "off", effort)
                             if (tools.length() > 0 && round < maxRounds) b.put("tools", tools)
                         }
                         setStatus(id, "")
