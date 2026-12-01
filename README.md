@@ -18,7 +18,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   prose), the model's own timings (writing speed alone, the wait for the first word, the draft gain for code), a real
   helper job in seconds, the repeated start, up to 3 helpers × 9 main models in one go; with d3-lite on the Tiiny, a **decision test** (d3 vs. the helper on how deeply to think) and
   "Easy questions to the helper". The **quality test**: up to 9 models answer the same tasks, graded blind by the best
-  model by quality so far; tasks with one right answer are checked by the app's code. Three levels: Quick check (the
+  model by quality so far (its own answers by the second best, also afterwards for an older test); tasks with one right answer are checked by the app's code. Three levels: Quick check (the
   floor, no grader), Reference (fixed, comparable over months) and Quality (harder, written by the best model plus 3 the
   app makes; renewed once a month with the night shift, or when too easy). Switches let the NAS run them by itself:
   the quick check whenever the Tiiny is free, the Reference and Quality in an empty night shift. The **NPU faults** seen per pair of models, with the temperature then (loading such a pair asks first).

@@ -114,6 +114,8 @@ object NightShift {
     fun qualitySpec(
         models: List<ModelInfo>, judge: ModelInfo, set: QualitySet = QualityMath.REFERENCE_SET, again: QualityRaw? = null,
         aside: List<String> = emptyList(),
+        /** Grades the grader's own answers when it's among [models] (agent 2.5.9); null: not needed. */
+        judge2: ModelInfo? = null,
     ): JSONObject {
         val seed = System.currentTimeMillis()
         val names = models.map { it.testKey }
@@ -124,7 +126,9 @@ object NightShift {
                     val r = QualityMath.rawJson(again)
                     put("given_answers", r.getJSONArray("answers"))
                     put("given_verdicts", r.getJSONObject("verdicts"))
+                    r.optJSONObject("verdicts2")?.let { put("given_verdicts2", it) }
                 }
+                if (judge2 != null) put("judge2", m(judge2))
             }
             .put("models", JSONArray(models.map { m(it) }))
             .put("judge", m(judge))

@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.8"
+VERSION = "2.5.9"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1432,46 +1432,72 @@ def quality_job(j, say):
     if regrade:
         make_room(jid, judge["id"], say)
     for k, t in enumerate(tasks):
-        if t not in regrade:
-            continue
-        check_stop(jid)
-        say(f"{judge['name']} grades task {k + 1} of {len(tasks)}: {t['title']}")
-        shown = s["order"][t["id"]]
-        prompt = grade_prompt(s["grade"], t, [(chr(65 + n), next((a["text"] for a in answers if a["task"] == t["id"] and a["model"] == name), ""))
-                                             for n, name in enumerate(shown)])
-        # Room to think over nine long answers, and streamed (the Tiiny cuts a silent request after 10 minutes):
-        # with less, long tasks (summary, code, the letter) came back without a grade.
-        room = grade_room(len(shown))
-        body = {"model": judge["id"], "temperature": 0.0, "max_tokens": room,
-                "messages": [{"role": "user", "content": prompt}]}
-        try:
-            info = {}
-            verdicts[t["id"]], secs = chat_streamed_retry(jid, judge["id"], body, lambda _m: None, info=info)
-            # Measured, to set GRADE_ROOM from what grading really takes: time, thinking, and whether it hit the cap.
-            log(f"Quality test: grading {t['title']}: {int(secs) // 60} min {int(secs) % 60} s, "
-                f"{info.get('thought', 0) // 1000}k characters"
-                + (f", {info['tokens']} tokens" if info.get("tokens") else "")
-                + (f", stopped at the cap ({room} tokens)" if info.get("finish") == "length" else "")
-                + ("" if verdicts[t["id"]] else ", nothing written"))
-            if not verdicts[t["id"]]:
-                # Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): graded again
-                # without thinking, which writes the grades straight away.
-                log(f"Quality test: grading {t['title']}: an empty answer; grading again without thinking")
-                thinking_off(body, judge["id"])
-                verdicts[t["id"]], _ = chat_streamed_retry(jid, judge["id"], body, lambda _m: None)
-                if not verdicts[t["id"]]:
-                    log(f"Quality test: grading {t['title']}: empty again")
-        except Stopped:
-            raise
-        except Exception as e:
-            log(f"Quality test: grading {t['title']} failed ({e})")
-            verdicts[t["id"]] = ""
+        if t in regrade:
+            verdicts[t["id"]] = grade_task(jid, judge, s, t, answers, k, len(tasks), say)
+    # The grader among the tested models (agent 2.5.9): its own answers are graded by the second grader as well, in
+    # the same side-by-side way; the app takes the grader's own grade from that, the others' from the first.
+    judge2 = s.get("judge2") if isinstance(s.get("judge2"), dict) else None
+    verdicts2 = {k: v for k, v in (s.get("given_verdicts2") or {}).items() if v}
+    # Its answers may be among the given ones only: grading the grader's own answers afterwards, nothing asked again.
+    tested = {m["name"] for m in models} | {a["model"] for a in given}
+    if judge2 and judge2.get("id") and judge["name"] in tested:
+        again2 = [t for t in tasks if not t.get("check") and (t["id"] in asked or t["id"] not in verdicts2)]
+        if again2:
+            make_room(jid, judge2["id"], say)
+        for k, t in enumerate(tasks):
+            if t in again2:
+                verdicts2[t["id"]] = grade_task(jid, judge2, s, t, answers, k, len(tasks), say, own=judge["name"])
+    else:
+        judge2 = None
     raw = {"judge": judge["name"], "answers": answers, "order": s["order"], "verdicts": verdicts, "set": s.get("set", "reference")}
+    if judge2:
+        raw.update({"judge2": judge2["name"], "verdicts2": verdicts2})
     graded = [t for t in tasks if not t.get("check")]
     by = f"graded by {judge['name']}" if graded else "checked by the app"
+    if graded and judge2:
+        by += f" (its own answers by {judge2['name']})"
     if graded and len(graded) < len(tasks):
         by += f" ({len(tasks) - len(graded)} checked by the app)"
+    if not models:
+        return {"raw": raw}, (f"{judge['name']}'s own answers graded by {judge2['name']}" if judge2 else "nothing to ask or grade")
     return {"raw": raw}, f"{len(models)} models answered {len(tasks)} tasks, {by}"
+
+
+def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
+    """One task graded by [judge]: all its answers side by side as A, B, C… in the app's order; streamed, with room
+    to think; an empty reply graded again without thinking. [own]: whose answers it grades for (the first grader's)."""
+    check_stop(jid)
+    say(f"{judge['name']} grades task {k + 1} of {n}: {t['title']}" + (f" ({own}'s own answers)" if own else ""))
+    shown = s["order"][t["id"]]
+    prompt = grade_prompt(s["grade"], t, [(chr(65 + i), next((a["text"] for a in answers if a["task"] == t["id"] and a["model"] == name), ""))
+                                         for i, name in enumerate(shown)])
+    # Room to think over nine long answers, and streamed (the Tiiny cuts a silent request after 10 minutes):
+    # with less, long tasks (summary, code, the letter) came back without a grade.
+    room = grade_room(len(shown))
+    body = {"model": judge["id"], "temperature": 0.0, "max_tokens": room, "messages": [{"role": "user", "content": prompt}]}
+    try:
+        info = {}
+        verdict, secs = chat_streamed_retry(jid, judge["id"], body, lambda _m: None, info=info)
+        # Measured, to set GRADE_ROOM from what grading really takes: time, thinking, and whether it hit the cap.
+        log(f"Quality test: grading {t['title']}: {int(secs) // 60} min {int(secs) % 60} s, "
+            f"{info.get('thought', 0) // 1000}k characters"
+            + (f", {info['tokens']} tokens" if info.get("tokens") else "")
+            + (f", stopped at the cap ({room} tokens)" if info.get("finish") == "length" else "")
+            + ("" if verdict else ", nothing written"))
+        if not verdict:
+            # Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): graded again
+            # without thinking, which writes the grades straight away.
+            log(f"Quality test: grading {t['title']}: empty reply; graded again without thinking")
+            thinking_off(body, judge["id"])
+            verdict, _ = chat_streamed_retry(jid, judge["id"], body, lambda _m: None)
+            if not verdict:
+                log(f"Quality test: grading {t['title']}: empty again, left ungraded")
+        return verdict
+    except Stopped:
+        raise
+    except Exception as e:
+        log(f"Quality test: grading {t['title']} failed ({e})")
+        return ""
 
 
 def grade_prompt(g, task, answers):
