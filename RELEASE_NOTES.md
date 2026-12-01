@@ -1,5 +1,11 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.4.3
+- **The Code preview can't reach your home network through a live connection either:** a previewed page (from
+  GitHub, or one a model wrote) could open an unencrypted WebSocket to the Tiiny, which the preview's check didn't
+  see. Now a project's pages only get encrypted WebSockets (the Tiiny offers none), frames only from the project, and
+  a link to the web opens in your browser. Libraries from a CDN still load.
+
 ## What's new in 5.4.2
 - **Gaps, a fourth switch under "By themselves on the NAS":** when there's nothing new to test, it closes what's out
   of date or incomplete in the empty night shift, one kind a night, the recommended models first: the Reference for
