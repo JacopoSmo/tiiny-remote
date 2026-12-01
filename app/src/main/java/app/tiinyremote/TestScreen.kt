@@ -548,7 +548,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     quality?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "quality"); QueueLink() } }
     // The recent tests' missing answers and grades: asked again on their own, for the models you mark; the rest kept.
     val incomplete by t.incomplete.collectAsState()
-    if (!testing) for (lq in incomplete) IncompleteQuality(lq, s, t, nas, tonight)
+    val nasQueue by st.nasQueue.collectAsState()
+    if (!testing) for (lq in incomplete) IncompleteQuality(lq, s, t, nas, tonight, t.againJob(lq.at, nasQueue))
     AutoTestSwitches(s, t, nas, tonight)
     if (results) QualityResultsDialog(st) { results = false }
     if (info) QualityTasksInfo(set) { info = false }
@@ -561,7 +562,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
  * side, by the same grader, so its grades stay comparable within the test.
  */
 @Composable
-private fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas: Boolean, tonight: Boolean) {
+private fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas: Boolean, tonight: Boolean, queued: NasAgent.NasJob?) {
     val (answers, grades) = remember(lq) { QualityMath.missing(lq.raw, t.taskSet(lq.raw.set).tasks) }
     val (models, grader) = t.modelsOf(lq, s.models.filter { it.isChat })
     val missingBy = answers.map { it.first }.distinct()
@@ -581,6 +582,18 @@ private fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas: 
             color = MaterialTheme.colorScheme.error,
         )
         IconButton(onClick = { t.forgetIncomplete(lq.at) }) { Icon(Icons.Filled.Close, contentDescription = "Forget this one") }
+    }
+    // Already asked again (queued or running on the NAS): said, and not offered a second time.
+    if (queued != null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SignText(
+                (if (queued.status == "running") "Being asked again on the NAS now" else "Asked again: in the NAS queue" +
+                    if (queued.whenToRun == "night") " (🌙 tonight)" else "") + ".",
+                modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+            )
+            QueueLink()
+        }
+        return
     }
     if (missingBy.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (name in missingBy) {

@@ -263,6 +263,10 @@ class Tests(
         emptyList()
     }
 
+    /** The NAS job (in [queue]) that asks the incomplete test of [at] again, if one is queued or running. */
+    fun againJob(at: Long, queue: List<NasAgent.NasJob>): NasAgent.NasJob? =
+        queue.firstOrNull { it.kind == "quality" && it.status != "failed" && prefs.getLong("quality_again_${it.id}", 0L) == at }
+
     /** Drops an incomplete test from the list (you don't want it asked again). */
     fun forgetIncomplete(at: Long) = setIncomplete(_incomplete.value.filter { it.at != at })
 
