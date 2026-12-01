@@ -72,7 +72,12 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
         val msg = o.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
         val written = (msg?.optString("content").orEmpty() + msg?.optString("reasoning_content").orEmpty()).length
         val tokens = o.optJSONObject("usage")?.optInt("completion_tokens", 0)?.takeIf { it > 0 } ?: maxOf(1, written / 4)
-        return Took(tokens, secs)
+        // The model's own figures (llama.cpp's "timings"): writing speed alone, without the wait for the first word.
+        // Not every model or TiinyOS sends them; said once per model in the log.
+        val decode = o.optJSONObject("timings")?.optDouble("predicted_per_second")?.takeIf { !it.isNaN() && it > 0 } ?: Double.NaN
+        if (timingsSeen.add(model)) ApiLog.add("Speed test: ${model.substringAfterLast('/')} " +
+            if (decode.isNaN()) "sends no timings" else "reports its own timings (writes ${SpeedMath.f(decode)} tok/s)", "Chat")
+        return Took(tokens, secs, decode)
     }
 
     /**
@@ -200,6 +205,8 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
     }
 
     companion object {
+        private val timingsSeen = java.util.Collections.synchronizedSet(HashSet<String>())
+
         /** A short pause before every measurement, so one doesn't run into the end of the one before. */
         const val PAUSE_MS = 250L
     }

@@ -1,5 +1,11 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.11 (NAS agent 2.5.6)
+- **The speed test reads the model's own timings** where the Tiiny sends them (llama.cpp's "timings" in the answer):
+  the main model's writing speed alone, without the wait for the first word, for prose and for code. New column "Main
+  writes" (prose / code) in 📊 Statistics and a line after the test. The log says once per model whether it sends
+  them ("reports its own timings" or "sends no timings"); without them nothing changes.
+
 ## What's new in 5.3.10 (NAS agent 2.5.5)
 From the latest community notes (tiiny-api-notes, Tiiny Studio 0.7.3, TiinyOS 0.1.60):
 - **Thinking switches off on every model but gpt-oss:** a model that says it can't think may reason anyway (Qwen-Image's

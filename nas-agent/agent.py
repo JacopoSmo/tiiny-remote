@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.5"
+VERSION = "2.5.6"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1078,7 +1078,20 @@ def speed_one(jid, model, story):
     msg = ((o.get("choices") or [{}])[0]).get("message") or {}
     written = len((msg.get("content") or "") + (msg.get("reasoning_content") or ""))
     tokens = ((o.get("usage") or {}).get("completion_tokens") or 0) or max(1, written // 4)
-    return {"tokens": int(tokens), "secs": secs}
+    out = {"tokens": int(tokens), "secs": secs}
+    # The model's own figures (llama.cpp's "timings", agent 2.5.6): writing speed alone, without the wait for the first
+    # word. Not every model or TiinyOS sends them; said once per model in the log.
+    t = o.get("timings") if isinstance(o.get("timings"), dict) else {}
+    dec = t.get("predicted_per_second")
+    if isinstance(dec, (int, float)) and dec > 0:
+        out["decode"] = float(dec)
+    if model not in TIMINGS_SEEN:
+        TIMINGS_SEEN.add(model)
+        log(f"Speed test: {model.split('/')[-1]} " + (f"reports its own timings (writes {dec:.1f} tok/s)" if "decode" in out else "sends no timings"))
+    return out
+
+
+TIMINGS_SEEN = set()
 
 
 def chat_once(model, system_text, user, max_tokens, timeout=600):
