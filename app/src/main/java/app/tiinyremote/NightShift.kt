@@ -36,6 +36,8 @@ object NightShift {
     /** Sends a job; blocking. */
     fun submit(ctx: Context, kind: String, whenToRun: String, title: String, spec: JSONObject): NasAgent.NasJob =
         NasAgent.addJob(connectors(ctx), kind, whenToRun, title, spec, about(kind, spec)).also {
+            val (key, units) = JobTime.units(kind, spec)
+            JobTime.sent(ctx, it.id, key, units)
             ApiLog.add("NAS agent: \"$title\" sent (${if (whenToRun == "night") "for tonight" else "to run now"})", "Automate")
         }
 
@@ -153,6 +155,7 @@ object NightShift {
     fun import(ctx: Context, st: StudioViewModel, j: NasAgent.NasJob): String = import(ctx, st.tests, { st.addResult(it) }, st.store, j)
 
     fun import(ctx: Context, tests: Tests, add: (ResultEntry) -> Unit, store: ResultStore, j: NasAgent.NasJob): String {
+        JobTime.finished(ctx, j)
         val c = connectors(ctx)
         val res = NasAgent.jobResult(c, j.id)
         res.optJSONObject("fault")?.let { f ->

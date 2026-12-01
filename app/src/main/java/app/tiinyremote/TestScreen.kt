@@ -914,6 +914,7 @@ internal fun FaultSection() {
 /** A queued (or running, or failed) NAS job: when, how far, and what it will do. */
 @Composable
 private fun NasJobDialog(j: NasAgent.NasJob, onClose: () -> Unit) {
+    val ctx = LocalContext.current
     val time = java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault())
     ScaledAlertDialog(
         onDismissRequest = onClose,
@@ -928,6 +929,7 @@ private fun NasJobDialog(j: NasAgent.NasJob, onClose: () -> Unit) {
                             else -> if (j.whenToRun == "night") "Waiting for the night shift" else "Waiting for the Tiiny to be free"
                         },
                         "Sent ${time.format(java.util.Date(j.created))}" + (j.started.takeIf { it > 0 }?.let { ", started ${time.format(java.util.Date(it))}" } ?: ""),
+                        if (j.status != "failed") JobTime.text(ctx, j) else null,
                     ).joinToString("\n"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
