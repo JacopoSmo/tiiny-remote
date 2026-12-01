@@ -1009,7 +1009,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.5.9"
+    const val NEWEST = "2.5.10"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean {

@@ -1,5 +1,12 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.4.1 (NAS agent 2.5.10)
+- **Choose the next test while one runs on the NAS:** the models of the speed and quality tests, 🌙 Tonight and the
+  incomplete tests stay usable during a NAS test (they were greyed out), so the next one can go into tonight's queue.
+  On the phone, the running test still keeps them locked.
+- **NAS agent:** on a brand-new install, the temperature reading no longer stops for good before the app has sent its
+  setup (existing installs weren't affected).
+
 ## What's new in 5.4.0 (NAS agent 2.5.9)
 - **No model grades itself:** when the grader (the best model by quality) is among the tested models, the second best
   grades its answers too, side by side and blind like the rest; 📊 shows who graded which. For an older test where the
