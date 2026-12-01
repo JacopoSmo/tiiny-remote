@@ -319,7 +319,24 @@ data class PairStats(
     /** The main model's own writing speed (its timings), prose and code; NaN: it never sent them. */
     val bigDecode: Double = Double.NaN, val bigCodeDecode: Double = Double.NaN,
 ) {
+    /**
+     * The wait for the first word (seconds) in a ~300-token answer: the time measured less the time the model says it
+     * spent writing; what reading the prompt and the Tiiny's own start cost. NaN without the model's timings.
+     */
+    val firstWait: Double get() = if (bigDecode.isNaN() || bigRate.isNaN() || bigRate <= 0) Double.NaN
+        else maxOf(0.0, FIRST_WAIT_TOKENS / bigRate - FIRST_WAIT_TOKENS / bigDecode)
+
+    /**
+     * How much faster the model writes code than prose, by its own figures: the speculative decoding's draft guesses
+     * code better (Tiiny: about 6 tokens accepted per round for code, 2 to 3 for prose). NaN without both figures.
+     */
+    val draftGain: Double get() = if (bigDecode.isNaN() || bigCodeDecode.isNaN() || bigDecode <= 0) Double.NaN
+        else bigCodeDecode / bigDecode
+
     companion object {
+        /** The answer length the speed test asks for (max_tokens). */
+        const val FIRST_WAIT_TOKENS = 300.0
+
         private fun avg(v: List<Double>) = v.filter { !it.isNaN() }.takeIf { it.isNotEmpty() }?.average() ?: Double.NaN
 
         fun of(all: List<SpeedRecord>): List<PairStats> = all.groupBy { it.big to it.small }.map { (k, l) ->

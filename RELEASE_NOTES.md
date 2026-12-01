@@ -1,5 +1,13 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.13
+- **Two new columns in the speed statistics, from the figures already measured** (no new test needed where the Tiiny
+  sent its timings):
+  - **First word:** how long a 300-token answer waits before the first word: the time measured less the model's own
+    writing time (reading the prompt, the Tiiny's start). What you feel in long chats and with files.
+  - **Draft gain:** code against prose by the model's own writing speed: how much the speculative decoding's guesses
+    pay off for code. If Tiiny improves its draft models, it rises here.
+
 ## What's new in 5.3.12 (NAS agent 2.5.7)
 - **The NAS agent keeps its log on disk:** an update or restart no longer loses the lines the app hasn't fetched yet
   (this morning, the speed test's lines between 10:15 and the restart were lost).
