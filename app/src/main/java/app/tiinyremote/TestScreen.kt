@@ -1048,6 +1048,7 @@ internal fun NightQueue(st: StudioViewModel) {
         style = MaterialTheme.typography.bodyMedium,
     )
     var shown by remember { mutableStateOf<NasAgent.NasJob?>(null) }
+    var out by remember { mutableStateOf<NasAgent.NasJob?>(null) }
     shown?.let { j -> NasJobDialog(queue.firstOrNull { it.id == j.id } ?: j) { shown = null } }
     for (j in queue) Row(verticalAlignment = Alignment.CenterVertically) {
         // Tap the entry: what it will do (which models, for what, the prompt).
@@ -1074,16 +1075,29 @@ internal fun NightQueue(st: StudioViewModel) {
                 st.syncNas()
             }
         }) { SignText(SIGN_REFRESH, color = MaterialTheme.colorScheme.primary) }
-        IconButton(onClick = {
-            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                try {
-                    NasAgent.deleteJob(NightShift.connectors(ctx), j.id)
-                } catch (e: Exception) {
-                    ApiLog.add("Couldn't take \"${j.title}\" out of the NAS queue: ${e.message}", "Automate", isProblem = true)
-                }
-                st.syncNas()
+        IconButton(onClick = { out = j }) { Icon(Icons.Filled.Close, contentDescription = "Take it out", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+    // ✕ asks first: a job taken out by mistake (a night's quality test) can't be put back.
+    out?.let { j ->
+        fun takeOut() = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                NasAgent.deleteJob(NightShift.connectors(ctx), j.id)
+            } catch (e: Exception) {
+                ApiLog.add("Couldn't take \"${j.title}\" out of the NAS queue: ${e.message}", "Automate", isProblem = true)
             }
-        }) { Icon(Icons.Filled.Close, contentDescription = "Take it out", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            st.syncNas()
+        }
+        if (j.status == "running") StopAsk(
+            "\"${j.title}\"",
+            "It's running: it stops at once and is taken out of the queue, unfinished. Your models are loaded back afterwards.",
+            onStop = { takeOut() }, onClose = { out = null }, stopText = "Stop and take out",
+        ) else ScaledAlertDialog(
+            onDismissRequest = { out = null },
+            title = { Text("Take \"${j.title}\" out of the queue?") },
+            text = { Text(if (j.status == "failed") "It failed; taken out, it can't be tried again." else "It won't run" + (if (j.whenToRun == "night") " tonight" else "") + "; to run it later, send it again.") },
+            confirmButton = { TextButton(onClick = { takeOut(); out = null }) { Text("Take it out", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { out = null }) { Text("Keep it") } },
+        )
     }
 }
 
