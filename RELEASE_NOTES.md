@@ -1,6 +1,8 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
 ## What's new in 5.3.17
+- **A test asked again shows it:** once its missing answers are queued on the NAS, it says "Asked again: in the NAS
+  queue (🌙 tonight)" (or "being asked again now") with the queue link, instead of offering the buttons a second time.
 - **First word and Draft gain from each test's own figures, then averaged:** a pair with two tests, only the newer
   with timings, set the older test's speed against the newer's timings (Sage showed a "0.0 s" first word).
 
