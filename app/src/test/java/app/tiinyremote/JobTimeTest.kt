@@ -31,3 +31,15 @@ class DerivedSpeedTest {
         assertEquals(2.5, p.draftGain, 1e-9)
     }
 }
+
+class DerivedPerTestTest {
+    @Test
+    fun aTestWithoutTimingsDoesntMix() {
+        fun rec(at: Long, rate: Double, dec: Double?) = SpeedRecord.from(
+            org.json.JSONObject().put("big", "B").put("small", "S").put("big_rate", rate).put("small_rate", 20.0).put("at", at)
+                .apply { if (dec != null) put("big_decode", dec) },
+        )
+        val p = PairStats.of(listOf(rec(1, 30.0, null), rec(2, 10.0, 12.0))).single()
+        assertEquals(300 / 10.0 - 300 / 12.0, p.firstWait, 1e-9)
+    }
+}
