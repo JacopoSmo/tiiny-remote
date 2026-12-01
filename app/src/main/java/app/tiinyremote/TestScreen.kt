@@ -193,7 +193,8 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         fun pairList() = mainList().flatMap { m -> helperList().filter { it.id != m.id }.map { m to it } }
         Box {
             var pick by remember { mutableStateOf(false) }
-            OutlinedButton(onClick = { pick = true }, modifier = Modifier.fillMaxWidth(), enabled = !testing) {
+            // A test on the NAS leaves the phone free: the next one can be chosen meanwhile (for 🌙 Tonight).
+            OutlinedButton(onClick = { pick = true }, modifier = Modifier.fillMaxWidth(), enabled = !testing || nas) {
                 Text(
                     "Models: " + (if (!batch) "the loaded pair" else
                         "${testHelpers.size} helper${if (testHelpers.size > 1) "s" else ""} × ${testMains.size} main · $pairs pair${if (pairs != 1) "s" else ""}") + "  ▾",
@@ -278,7 +279,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         if (speedInfo) ModelChoiceInfo { speedInfo = false }
         // 🌙 Tonight: the same test in the night shift's queue on the NAS.
-        if (tonight && !testing) TextButton(
+        if (tonight) TextButton(
             onClick = {
                 val l = if (batch) pairList() else listOfNotNull(if (big != null && small != null) big to small else null)
                 st.tests.speedOnNas(l, cur.speedRuns, night = true)
@@ -467,7 +468,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     Text("Quality test", style = MaterialTheme.typography.titleMedium)
     Box {
         var pick by remember { mutableStateOf(false) }
-        OutlinedButton(onClick = { pick = true }, modifier = Modifier.fillMaxWidth(), enabled = !testing) {
+        // A test on the NAS leaves the phone free: the next one can be chosen meanwhile (for 🌙 Tonight).
+        OutlinedButton(onClick = { pick = true }, modifier = Modifier.fillMaxWidth(), enabled = !testing || nas) {
             Text(
                 "Models: " + (if (chosen.isEmpty()) "choose up to 9" else "${chosen.size} chosen") + "  ▾",
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -548,7 +550,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    if (tonight && !testing && judge != null) TextButton(
+    if (tonight && judge != null) TextButton(
         onClick = {
             val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
             t.qualityOnNas(models, judge, night = true, judge2 = t.secondGrader(s.models, judge, models))
@@ -559,7 +561,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     // The recent tests' missing answers and grades: asked again on their own, for the models you mark; the rest kept.
     val incomplete by t.incomplete.collectAsState()
     val nasQueue by st.nasQueue.collectAsState()
-    if (!testing) for (lq in incomplete) IncompleteQuality(lq, s, t, nas, tonight, t.againJob(lq.at, nasQueue))
+    if (!testing || nas) for (lq in incomplete) IncompleteQuality(lq, s, t, nas, tonight, t.againJob(lq.at, nasQueue))
     AutoTestSwitches(s, t, nas, tonight)
     if (results) QualityResultsDialog(st) { results = false }
     if (info) QualityTasksInfo(set) { info = false }
