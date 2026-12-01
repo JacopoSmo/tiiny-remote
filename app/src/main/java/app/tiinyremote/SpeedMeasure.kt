@@ -12,6 +12,13 @@ import org.json.JSONObject
 object SpeedTexts {
     const val STORY = "Write a story of about 250 words about a lighthouse keeper and a storm."
 
+    /**
+     * The main model writing code: the Tiiny's speculative decoding guesses code far better than prose (about 6
+     * tokens accepted per round against 2 to 3, Tiiny support), so the same model can write it much faster.
+     */
+    const val CODE = "Write a Python function that reads a CSV file of orders (id, customer, amount, date) and returns " +
+        "the total amount per customer and month, with type hints and a short docstring. Only the code."
+
     /** A made-up earlier chat for the helper job: the same text every time, so tests compare. */
     val JOB_TEXT: String = buildString {
         listOf(
@@ -48,10 +55,10 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
         }
     }
 
-    /** One ~300-token answer, thinking off where possible. */
-    fun one(model: String): Took {
+    /** One ~300-token answer to [prompt] (the story, or the code), thinking off where possible. */
+    fun one(model: String, prompt: String = SpeedTexts.STORY): Took {
         val body = JSONObject().put("model", model).put("stream", false).put("max_tokens", 300).put("temperature", 0.7)
-            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", SpeedTexts.STORY)))
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
         thinkingOff(body, model)
         var t0 = System.nanoTime()
         var r = Work.labelled("Speed test") { c.request("POST", "/v1/chat/completions", body, 600) }
@@ -143,6 +150,9 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
                 say("${big.name} alone…")
                 val a = one(big.id)
                 pause()
+                say("${big.name} alone, writing code…")
+                val ac = one(big.id, SpeedTexts.CODE)
+                pause()
                 say("${small.name} alone…")
                 val b = one(small.id)
                 pause()
@@ -166,7 +176,7 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
                 say("the same job, ${big.name}…")
                 val bj = job(big.id)
                 // Only a finished run counts: everything of it at once.
-                runs += SpeedRun(a, b, a2, b2, h1, h2, sj, bj)
+                runs += SpeedRun(a, b, a2, b2, h1, h2, sj, bj, ac)
                 lostInRow = 0
             } catch (e: Exception) {
                 if (stopped() || e is kotlinx.coroutines.CancellationException) throw e

@@ -78,6 +78,19 @@ class SpeedMathTest {
         assertTrue(res.text.contains("Small is 100% faster than Big: it condenses web pages."))
     }
 
+    @Test fun codeSpeedMeasuredKeptAndSent() {
+        val withCode = run().copy(bigCode = Took(300, 300 / 25.0))
+        val raw = SpeedRaw("b", "Big", "s", "Small", listOf(withCode, withCode))
+        val res = SpeedMath.analyze(raw, 1L)
+        assertEquals(25.0, res.record.bigCodeRate, eps)
+        assertTrue(res.text, "Big writing code: 25.0 tok/s" in res.text && "2.5× its speed in a chat" in res.text)
+        // Through the NAS's JSON and History's JSON unchanged; a test before it has none.
+        assertEquals(25.0, SpeedMath.raw(SpeedMath.rawJson(raw)).runs[0].bigCode!!.rate, eps)
+        assertEquals(25.0, SpeedRecord.from(res.record.json()).bigCodeRate, eps)
+        assertTrue(SpeedMath.analyze(SpeedRaw("b", "Big", "s", "Small", listOf(run())), 1L).record.bigCodeRate.isNaN())
+        assertEquals(25.0, PairStats.of(listOf(res.record)).single().bigCode, eps)
+    }
+
     @Test fun pagesRuleAndRounding() {
         // 24.6% faster rounds to 25% but isn't enough: the text must not say "+25%".
         val raw = SpeedRaw("b", "Big", "s", "Small", listOf(run(bigRate = 10.0, smallRate = 12.46)))

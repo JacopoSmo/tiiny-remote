@@ -408,6 +408,8 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                 Text("What it sends, word for word", style = MaterialTheme.typography.titleMedium)
                 Text("Writing speed: each model alone, then both at once, is asked", style = MaterialTheme.typography.titleSmall)
                 PromptBox(SpeedTexts.STORY)
+                Text("Writing code: the main model alone (speculative decoding guesses code better than prose, so it's often faster)", style = MaterialTheme.typography.titleSmall)
+                PromptBox(SpeedTexts.CODE)
                 Text("Helper job: both models condense the same chat, as the app asks", style = MaterialTheme.typography.titleSmall)
                 PromptBox(CONDENSE_SYSTEM + "\n\n" + SpeedTexts.JOB_TEXT)
                 Text("Repeated start: the chat above four times as a long reference (about 10,000 tokens), asked twice, then a new question", style = MaterialTheme.typography.titleSmall)

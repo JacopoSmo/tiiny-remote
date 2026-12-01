@@ -129,7 +129,7 @@ def serve(handler):
 
 
 TIINY = serve(FakeTiiny)
-TEXTS = {"story": "Write a story.", "job_system": "Summarise this earlier part of a conversation", "job_text": "User: hi",
+TEXTS = {"story": "Write a story.", "code": "Write a Python function.", "job_system": "Summarise this earlier part of a conversation", "job_text": "User: hi",
          "prefix_text": "Note 1\n\n" + "x" * 2000, "q1": "Which town?", "q2": "How long?"}
 
 
@@ -225,7 +225,7 @@ class SpeedTest(unittest.TestCase):
         res = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})
         raw = res["raws"][0]
         self.assertEqual(len(raw["runs"]), 2)
-        self.assertEqual(set(raw["runs"][0]), {"big_alone", "small_alone", "big_both", "small_both", "help1", "help2", "small_job", "big_job"})
+        self.assertEqual(set(raw["runs"][0]), {"big_alone", "big_code", "small_alone", "big_both", "small_both", "help1", "help2", "small_job", "big_job"})
         self.assertEqual(raw["runs"][0]["big_alone"]["tokens"], 300)
         self.assertEqual({c["model"] for c in raw["prefix"]}, {"Big", "Small"})
         # The models loaded before are back, the test's own unloaded.

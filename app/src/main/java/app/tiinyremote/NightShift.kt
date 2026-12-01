@@ -107,7 +107,7 @@ object NightShift {
     fun speedSpec(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int): JSONObject = JSONObject()
         .put("runs", runs.coerceIn(1, 5))
         .put("texts", JSONObject()
-            .put("story", SpeedTexts.STORY).put("job_system", CONDENSE_SYSTEM).put("job_text", SpeedTexts.JOB_TEXT)
+            .put("story", SpeedTexts.STORY).put("code", SpeedTexts.CODE).put("job_system", CONDENSE_SYSTEM).put("job_text", SpeedTexts.JOB_TEXT)
             .put("prefix_text", SpeedTexts.PREFIX_TEXT).put("q1", SpeedTexts.PREFIX_Q1).put("q2", SpeedTexts.PREFIX_Q2))
         .put("pairs", JSONArray(pairs.map { (big, small) -> JSONObject().put("big", m(big)).put("small", m(small)) }))
 
