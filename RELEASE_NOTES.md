@@ -1,5 +1,13 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.8 (NAS agent 2.5.4)
+- **The speed test measures code too:** the main model alone writes a short Python function, besides the story. The
+  Tiiny's speculative decoding (a draft model guesses ahead, the model checks the guesses) gets about 6 tokens
+  accepted per round for code against 2 to 3 for prose (Tiiny support), so a 27B Turbo can write code much faster than
+  it chats. New column "Main code t/s" and sort "Fastest at code" in 📊 Statistics; the speed shows after the test
+  ("…× its speed in a chat"), and the recommendations' review gets it, as the speed for coding tasks. Pairs tested
+  before have "—" there until tested again.
+
 ## What's new in 5.3.7 (NAS agent 2.5.3)
 - **A load that hangs is tried again, on the phone too:** Arete-27B didn't finish loading beside the always-ready
   models (the NPU full to the last percent) and the new Quality set failed after 7 minutes. Now, as on the NAS, a

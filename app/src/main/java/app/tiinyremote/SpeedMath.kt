@@ -21,6 +21,8 @@ data class SpeedRun(
     val bigBoth: Took, val smallBoth: Took,
     val help1: Took, val help2: Took,
     val smallJob: Double, val bigJob: Double,
+    /** The main model alone writing code (from 5.3.8; null before). */
+    val bigCode: Took? = null,
 )
 
 /**
@@ -46,6 +48,8 @@ data class SpeedRecord(
     val prefixCold: Double = Double.NaN, val prefixSame: Double = Double.NaN,
     /** Where it was measured: "phone" or "nas". */
     val by: String = "phone",
+    /** The main model's speed writing code (tok/s); NaN before 5.3.8. */
+    val bigCodeRate: Double = Double.NaN,
     /** What may have skewed it ("NPU fault", "hot: 83 °C"); blank: nothing seen. */
     val note: String = "",
 ) {
@@ -58,6 +62,7 @@ data class SpeedRecord(
             if (!bigJob.isNaN()) put("big_job", bigJob)
             if (!prefixCold.isNaN()) put("prefix_cold", prefixCold)
             if (!prefixSame.isNaN()) put("prefix_same", prefixSame)
+            if (!bigCodeRate.isNaN()) put("big_code_rate", bigCodeRate)
         }
 
     companion object {
@@ -65,7 +70,7 @@ data class SpeedRecord(
             o.optLong("at"), o.optString("big"), o.optString("small"), o.optInt("runs", 1),
             o.optDouble("big_rate"), o.optDouble("small_rate"), o.optDouble("both"), o.optDouble("helper"), o.optInt("outliers"),
             o.optDouble("small_job"), o.optDouble("big_job"), o.optDouble("prefix_cold"), o.optDouble("prefix_same"),
-            o.optString("by", "phone").ifBlank { "phone" }, o.optString("note"),
+            o.optString("by", "phone").ifBlank { "phone" }, note = o.optString("note"), bigCodeRate = o.optDouble("big_code_rate"),
         )
 
         /**
@@ -159,6 +164,9 @@ object SpeedMath {
         val (helperOk, helperOut) = clean(helperGains, 5.0)
         val (smallJobOk, smallJobOut) = clean(raw.runs.map { it.smallJob }, 1.0)
         val (bigJobOk, bigJobOut) = clean(raw.runs.map { it.bigJob }, 1.0)
+        val codeRates = raw.runs.mapNotNull { it.bigCode?.rate }
+        val (codeOk, codeOut) = clean(codeRates, (codeRates.takeIf { it.isNotEmpty() }?.average() ?: 0.0) * 0.1)
+        val codeRate = codeOk.takeIf { it.isNotEmpty() }?.average() ?: Double.NaN
         val bigRate = bigOk.average()
         val smallRate = smallOk.average()
         val smallJob = smallJobOk.average()
@@ -172,8 +180,8 @@ object SpeedMath {
         val bigPrefix = raw.prefix.firstOrNull { it.model == raw.bigName }
         val record = SpeedRecord(
             at, raw.bigName, raw.smallName, raw.runs.size, bigRate, smallRate, bothOk.average(), helperOk.average(),
-            bigOut.size + smallOut.size + bothOut.size + helperOut.size + smallJobOut.size + bigJobOut.size, smallJob, bigJob,
-            bigPrefix?.cold ?: Double.NaN, bigPrefix?.same ?: Double.NaN, by,
+            bigOut.size + smallOut.size + bothOut.size + helperOut.size + smallJobOut.size + bigJobOut.size + codeOut.size, smallJob, bigJob,
+            bigPrefix?.cold ?: Double.NaN, bigPrefix?.same ?: Double.NaN, by, bigCodeRate = codeRate,
         )
         val faster = (smallRate / bigRate - 1) * 100
         val pages = if (smallRate >= bigRate * PAGE_RULE)
@@ -185,6 +193,8 @@ object SpeedMath {
         val text = (if (done > 1) "Average of $done runs. " else "") +
             (if (raw.left > 0) "${raw.left} run${if (raw.left > 1) "s" else ""} left out after errors. " else "") +
             "Alone: ${raw.bigName} ${f(bigRate)} tok/s${spread(bigOk, bigOut)}, ${raw.smallName} ${f(smallRate)} tok/s${spread(smallOk, smallOut)}.\n" +
+            (if (codeRate.isNaN()) "" else "${raw.bigName} writing code: ${f(codeRate)} tok/s${spread(codeOk, codeOut)}, " +
+                "${f(codeRate / bigRate)}× its speed in a chat.\n") +
             "Both models at once: ${verdict(bothOk, bothOut)}.\n" +
             "${raw.smallName} twice at once: ${verdict(helperOk, helperOut)}.\n" +
             "A helper job (condensing a chat, thinking as the app asks): ${raw.smallName} ${f(smallJob)} s${spread(smallJobOk, smallJobOut)}, " +
@@ -219,6 +229,7 @@ object SpeedMath {
                 .put("big_both", tookJson(run.bigBoth)).put("small_both", tookJson(run.smallBoth))
                 .put("help1", tookJson(run.help1)).put("help2", tookJson(run.help2))
                 .put("small_job", run.smallJob).put("big_job", run.bigJob)
+                .apply { run.bigCode?.let { put("big_code", tookJson(it)) } }
         }))
         .put("prefix", JSONArray(r.prefix.map {
             JSONObject().put("model", it.model).put("chars", it.chars).put("cold", it.cold).put("same", it.same).put("new_end", it.newEnd)
@@ -236,6 +247,7 @@ object SpeedMath {
                         took(x.getJSONObject("big_both")), took(x.getJSONObject("small_both")),
                         took(x.getJSONObject("help1")), took(x.getJSONObject("help2")),
                         x.optDouble("small_job"), x.optDouble("big_job"),
+                        x.optJSONObject("big_code")?.let { took(it) },
                     )
                 }
             },
@@ -287,6 +299,8 @@ data class PairStats(
     val big: String, val small: String, val bigRate: Double, val smallRate: Double, val together: Double,
     val helperTwice: Double, val smallJob: Double, val bigJob: Double, val condenses: Boolean, val tests: Int,
     val note: String, val outliers: Boolean,
+    /** The main model writing code (tok/s), over the tests that measured it; NaN: none did. */
+    val bigCode: Double = Double.NaN,
 ) {
     companion object {
         private fun avg(v: List<Double>) = v.filter { !it.isNaN() }.takeIf { it.isNotEmpty() }?.average() ?: Double.NaN
@@ -298,7 +312,7 @@ data class PairStats(
                 k.first, k.second, big, small, avg(l.map { it.bothGain }), avg(l.map { it.helperGain }),
                 avg(l.map { it.smallJob }), avg(l.map { it.bigJob }),
                 !big.isNaN() && !small.isNaN() && small >= big * 1.25, l.size,
-                l.maxByOrNull { it.at }?.note.orEmpty(), l.any { it.outliers > 0 },
+                l.maxByOrNull { it.at }?.note.orEmpty(), l.any { it.outliers > 0 }, avg(l.map { it.bigCodeRate }),
             )
         }
     }

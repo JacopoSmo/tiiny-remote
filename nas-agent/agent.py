@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.3"
+VERSION = "2.5.4"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1194,6 +1194,13 @@ def speed_pair(jid, big, small, n, texts, say):
             say(f"{big['name']} alone{tag}")
             a = speed_one(jid, big["id"], texts["story"])
             pause()
+            # The main model writing code (agent 2.5.4): speculative decoding guesses code far better than prose,
+            # so the same model can write it much faster.
+            ac = None
+            if texts.get("code"):
+                say(f"{big['name']} alone, writing code{tag}")
+                ac = speed_one(jid, big["id"], texts["code"])
+                pause()
             say(f"{small['name']} alone{tag}")
             b = speed_one(jid, small["id"], texts["story"])
             pause()
@@ -1209,7 +1216,7 @@ def speed_pair(jid, big, small, n, texts, say):
             say(f"the same job, {big['name']}{tag}")
             bj = speed_job(jid, big["id"], texts)
             runs.append({"big_alone": a, "small_alone": b, "big_both": a2, "small_both": b2, "help1": h1, "help2": h2,
-                         "small_job": sj, "big_job": bj})
+                         "small_job": sj, "big_job": bj, **({"big_code": ac} if ac else {})})
             lost_in_row = 0
         except Stopped:
             raise

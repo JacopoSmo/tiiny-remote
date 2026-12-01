@@ -395,7 +395,9 @@ object Measured {
     fun summary(speed: List<SpeedRecord>, quality: List<QualityRecord>, chats: List<StudioViewModel.ChatSpeed> = emptyList()): String {
         val rates = HashMap<String, MutableList<Double>>()
         val jobs = HashMap<String, MutableList<Double>>()
+        val code = HashMap<String, MutableList<Double>>()
         for (r in speed) {
+            if (!r.bigCodeRate.isNaN()) code.getOrPut(r.big) { ArrayList() } += r.bigCodeRate
             if (!r.bigRate.isNaN()) rates.getOrPut(r.big) { ArrayList() } += r.bigRate
             if (!r.smallRate.isNaN()) rates.getOrPut(r.small) { ArrayList() } += r.smallRate
             if (!r.smallJob.isNaN()) jobs.getOrPut(r.small) { ArrayList() } += r.smallJob
@@ -408,6 +410,7 @@ object Measured {
         val lines = models.take(40).map { m ->
             listOfNotNull(
                 rates[m]?.let { "writes ${SpeedMath.f(SpeedMath.median(it))} tok/s alone" },
+                code[m]?.let { "code ${SpeedMath.f(SpeedMath.median(it))} tok/s (speculative decoding: use this speed for coding tasks)" },
                 jobs[m]?.let { "helper job ${SpeedMath.f(it.average())} s" },
                 grade[m]?.takeIf { !it.average.isNaN() }?.let { "quality ${SpeedMath.f(it.average)}/10 (graded by ${it.judge})" },
             ).joinToString(", ").let { "$m: $it" }

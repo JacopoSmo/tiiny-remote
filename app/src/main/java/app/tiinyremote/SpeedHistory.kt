@@ -81,6 +81,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                         StatCol("Main", 150.dp, { short(it.big) }),
                         StatCol("Helper", 150.dp, { short(it.small) }),
                         StatCol("Main t/s", 66.dp, { n1(it.bigRate) }, { it.bigRate }),
+                        StatCol("Main code t/s", 92.dp, { n1(it.bigCode) }, { it.bigCode }),
                         StatCol("Helper t/s", 72.dp, { n1(it.smallRate) }, { it.smallRate }),
                         StatCol("Together", 70.dp, { pc(it.together) }, { it.together }),
                         StatCol("Helper ×2", 70.dp, { pc(it.helperTwice) }),
@@ -92,11 +93,14 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                     listOf(
                         StatSort("Best together", compareByDescending<PairStats> { it.together.real() ?: -1e9 }),
                         StatSort("Fastest main", compareByDescending<PairStats> { it.bigRate.real() ?: -1.0 }),
+                        StatSort("Fastest at code", compareByDescending<PairStats> { it.bigCode.real() ?: -1.0 }),
                         StatSort("Quickest helper", compareBy<PairStats> { it.smallJob.real() ?: Double.MAX_VALUE }.thenByDescending { it.smallRate.real() ?: -1.0 }),
                     ),
                 )
                 Text(
-                    "Each pair over all its tests (averages). Main t/s / Helper t/s: tokens per second, each alone. Together: how much sooner " +
+                    "Each pair over all its tests (averages). Main t/s / Helper t/s: tokens per second, each alone, writing a story. " +
+                        "Main code t/s: the main model writing code; with the Tiiny's speculative decoding it can be much faster than prose " +
+                        "(the draft's guesses are accepted far more often), so it's the speed for Code. Together: how much sooner " +
                         "both finished at once than one after the other. Helper ×2: the same for the helper twice (usually 0%: the Tiiny takes one " +
                         "model's requests in turn). Helper job / Main job: seconds until each condenses the same chat, as the app asks (with any " +
                         "thinking): the real wait for a side job. Condenses pages: yes when the helper writes at least 25% faster than the main " +
@@ -148,9 +152,9 @@ internal fun speedText(all: List<SpeedRecord>, chats: List<StudioViewModel.ChatS
             .append(t(c.answerStarts)).append(", ").append(p(c.reused)).append(", ").append(c.answers).append('\n')
         append('\n')
     }
-    append("Speed tests (main + helper: main t/s, helper t/s, together, helper job s, main job s, condenses pages, tests)\n")
+    append("Speed tests (main + helper: main t/s, main code t/s, helper t/s, together, helper job s, main job s, condenses pages, tests)\n")
     for (r in PairStats.of(all).sortedByDescending { it.together.real() ?: -1e9 }) append(r.big).append(" + ").append(r.small).append(": ")
-        .append(t(r.bigRate)).append(", ").append(t(r.smallRate)).append(", ").append(p(r.together)).append(", ")
+        .append(t(r.bigRate)).append(", ").append(t(r.bigCode)).append(", ").append(t(r.smallRate)).append(", ").append(p(r.together)).append(", ")
         .append(t(r.smallJob)).append(", ").append(t(r.bigJob)).append(", ").append(if (r.condenses) "yes" else "no").append(", ")
         .append(r.tests).append(if (r.note.isNotBlank()) " · ⚠ ${r.note}" else "").append('\n')
     if (all.isEmpty()) append("(none yet)\n")
