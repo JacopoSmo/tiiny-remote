@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.6"
+VERSION = "2.5.7"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -61,11 +61,42 @@ LOG_BUF = []          # the newest lines, for the app (GET /log): [(epoch second
 LOG_KEEP = 3000
 
 
+LOG_LOCK = threading.Lock()
+
+
+def log_file():
+    return os.path.join(DATA, "log.jsonl")
+
+
 def log(msg):
+    """To the console and the app's log; kept on disk too (agent 2.5.7), so an update or restart doesn't lose the lines
+    the app hasn't fetched yet (what happened in the night)."""
     print(dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"), msg, flush=True)
-    LOG_BUF.append((time.time(), str(msg)))
-    if len(LOG_BUF) > LOG_KEEP:
-        del LOG_BUF[:len(LOG_BUF) - LOG_KEEP]
+    line = (time.time(), str(msg))
+    with LOG_LOCK:
+        LOG_BUF.append(line)
+        if len(LOG_BUF) > LOG_KEEP:
+            del LOG_BUF[:len(LOG_BUF) - LOG_KEEP]
+        try:
+            with open(log_file(), "a", encoding="utf-8") as f:
+                f.write(json.dumps(line) + "\n")
+            # Now and then cut back to the newest lines.
+            if len(LOG_BUF) == LOG_KEEP and os.path.getsize(log_file()) > 4_000_000:
+                with open(log_file() + ".tmp", "w", encoding="utf-8") as f:
+                    f.writelines(json.dumps(x) + "\n" for x in LOG_BUF)
+                os.replace(log_file() + ".tmp", log_file())
+        except OSError:
+            pass
+
+
+def load_log():
+    """The lines kept from before the start (newest LOG_KEEP)."""
+    try:
+        with open(log_file(), encoding="utf-8") as f:
+            lines = [json.loads(x) for x in f if x.strip()]
+        LOG_BUF[:0] = [(float(t), str(m)) for t, m in lines[-LOG_KEEP:]]
+    except (OSError, ValueError, TypeError):
+        pass
 
 
 # ---------- storage ----------
@@ -2525,6 +2556,7 @@ def main():
     if len(TOKEN) < 16:
         raise SystemExit("Set AGENT_TOKEN to a random secret of at least 16 characters (e.g. openssl rand -hex 24).")
     os.makedirs(DATA, exist_ok=True)
+    load_log()
     threading.Thread(target=scheduler, daemon=True).start()
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=temps_loop, daemon=True).start()
