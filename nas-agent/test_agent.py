@@ -317,6 +317,47 @@ class QualityTest(unittest.TestCase):
         self.assertTrue(a["no_think"])
         self.assertEqual(bodies[1]["max_tokens"], 100)   # without the thinking room
 
+    def test_grader_among_the_models_gets_a_second_grader(self):
+        setup_app()
+        FakeTiiny.chat_bodies = []
+        tasks = [{"id": "t1", "title": "T1", "prompt": "Do one", "rubric": "R1", "max_tokens": 100}]
+        spec = {"models": [{"id": "Q/Judge", "name": "Judge"}, {"id": "Q/Big", "name": "Big"}], "judge": {"id": "Q/Judge", "name": "Judge"},
+                "judge2": {"id": "Q/Second", "name": "Second"}, "tasks": tasks, "answer_system": "Be helpful.",
+                "grade": {"intro": "x\n\n", "outro": "JSON"}, "order": {"t1": ["Big", "Judge"]}}
+        j = job("quality", spec)
+        agent.run_job(j)
+        raw = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]
+        self.assertEqual(raw["judge2"], "Second")
+        self.assertIn("t1", raw["verdicts2"])
+        self.assertEqual(len([b for b in FakeTiiny.chat_bodies if b["model"] == "Q/Second"]), 1)
+
+    def test_grader_own_answers_graded_afterwards_without_asking(self):
+        setup_app()
+        FakeTiiny.chat_bodies = []
+        tasks = [{"id": "t1", "title": "T1", "prompt": "Do one", "rubric": "R1", "max_tokens": 100}]
+        spec = {"models": [], "judge": {"id": "Q/Judge", "name": "Judge"}, "judge2": {"id": "Q/Second", "name": "Second"},
+                "tasks": tasks, "answer_system": "Be helpful.", "grade": {"intro": "x\n\n", "outro": "JSON"},
+                "order": {"t1": ["Big", "Judge"]},
+                "given_answers": [{"task": "t1", "model": "Big", "text": "a", "secs": 1.0}, {"task": "t1", "model": "Judge", "text": "b", "secs": 1.0}],
+                "given_verdicts": {"t1": '{"A": 7, "B": 9}'}}
+        j = job("quality", spec)
+        agent.run_job(j)
+        raw = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]
+        self.assertEqual(raw["verdicts"]["t1"], '{"A": 7, "B": 9}')       # kept, not graded again
+        self.assertIn("t1", raw["verdicts2"])
+        self.assertEqual([b["model"] for b in FakeTiiny.chat_bodies], ["Q/Second"])   # nothing asked, only graded
+
+    def test_no_second_grader_when_the_grader_isnt_tested(self):
+        setup_app()
+        tasks = [{"id": "t1", "title": "T1", "prompt": "Do one", "rubric": "R1", "max_tokens": 100}]
+        spec = {"models": [{"id": "Q/Big", "name": "Big"}], "judge": {"id": "Q/Judge", "name": "Judge"},
+                "judge2": {"id": "Q/Second", "name": "Second"}, "tasks": tasks, "answer_system": "Be helpful.",
+                "grade": {"intro": "x\n\n", "outro": "JSON"}, "order": {"t1": ["Big"]}}
+        j = job("quality", spec)
+        agent.run_job(j)
+        raw = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]
+        self.assertNotIn("judge2", raw)
+
     def test_helper_set_aside_and_back(self):
         setup_app()
         FakeTiiny.running = {"Q/Helper", "vllm-sr/d3-lite", "Q/Small"}

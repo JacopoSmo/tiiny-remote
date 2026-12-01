@@ -55,6 +55,25 @@ class QualityMathTest {
         assertEquals(4.0, small.secs, 1e-9)
     }
 
+    @Test fun secondGraderGradesTheGradersOwnAnswers() {
+        val r = raw()
+        assertTrue(QualityMath.selfGraded(r, QualityMath.TASKS))
+        // Small graded Big's answers: Big gets 5 instead of the 8 it gave itself.
+        val two = r.copy(judge2Name = "Small", verdicts2 = QualityMath.TASKS.associate { it.id to "{\"A\": {\"score\": 7}, \"B\": {\"score\": 5}}" })
+        assertTrue(!QualityMath.selfGraded(two, QualityMath.TASKS))
+        val g = QualityMath.graded(two)
+        val big = g.first { it.first.model == "Big" }
+        assertEquals("Small", big.second)
+        assertEquals(5.0, big.first.average, 1e-9)
+        // Everyone else keeps the first grader's grades.
+        assertEquals("Big", g.first { it.first.model == "Small" }.second)
+        assertTrue(QualityMath.summary(two).contains("its own answers by Small"))
+        // Kept through the json the NAS agent hands back.
+        val back = QualityMath.raw(QualityMath.rawJson(two))
+        assertEquals("Small", back.judge2Name)
+        assertEquals(two.verdicts2, back.verdicts2)
+    }
+
     @Test fun summaryWarnsWhenTheGraderGradedItself() {
         assertTrue(QualityMath.summary(raw()).contains("graded its own answers too"))
     }

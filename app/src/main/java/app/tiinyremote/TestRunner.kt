@@ -158,14 +158,19 @@ class Tests(
     /** The helper set in Settings: unloaded for a quality test on the NAS (with the d3 models) and loaded again after. */
     private fun aside(): List<String> = listOfNotNull(Store(app).load().helperModel.takeIf { it.isNotBlank() })
 
-    fun qualityOnNas(models: List<ModelInfo>, judge: ModelInfo, night: Boolean, again: LastQuality? = null) {
-        if (models.isEmpty()) return
-        rememberIds(models + judge)
+    fun qualityOnNas(models: List<ModelInfo>, judge: ModelInfo, night: Boolean, again: LastQuality? = null, judge2: ModelInfo? = null) {
+        // No model to ask: only the grader's own answers graded by the second grader (from the answers kept).
+        if (models.isEmpty() && (again == null || judge2 == null)) return
+        rememberIds(models + judge + listOfNotNull(judge2))
         val set = again?.let { taskSet(it.raw.set) } ?: chosenTaskSet()
-        val title = (if (again != null) "Quality test, only what failed: " else "Quality test of ") + "${models.size} model${if (models.size != 1) "s" else ""}"
-        onNas(_quality, "quality", title, NightShift.qualitySpec(models, judge, set, again?.raw, aside()), night,
+        val title = when {
+            models.isEmpty() -> "Grading ${judge.name}'s own answers by ${judge2!!.name}"
+            again != null -> "Quality test, asking ${models.size} model${if (models.size != 1) "s" else ""} again"
+            else -> "Quality test of ${models.size} model${if (models.size != 1) "s" else ""}"
+        }
+        onNas(_quality, "quality", title, NightShift.qualitySpec(models, judge, set, again?.raw, aside(), judge2), night,
             onSent = { id -> if (again != null) prefs.edit().putLong("quality_again_$id", again.at).apply() }) {
-            qualityTest(models, judge, again)
+            qualityTest(models, judge, again, judge2)
         }
     }
 
@@ -272,8 +277,9 @@ class Tests(
 
     private fun setIncomplete(l: List<LastQuality>) {
         val keep = l.filter { lq ->
-            val (a, g) = QualityMath.missing(lq.raw, taskSet(lq.raw.set).tasks)
-            a.isNotEmpty() || g.isNotEmpty()
+            val tasks = taskSet(lq.raw.set).tasks
+            val (a, g) = QualityMath.missing(lq.raw, tasks)
+            a.isNotEmpty() || g.isNotEmpty() || QualityMath.selfGraded(lq.raw, tasks)
         }.take(5)
         _incomplete.value = keep
         prefs.edit().putString("quality_incomplete", JSONArray(keep.map { lastJson(it) }).toString()).remove("quality_last").apply()
@@ -290,6 +296,13 @@ class Tests(
     }
 
     /** The models of [last] (and its grader) among [chatModels], by the names its results use. */
+    /** The second grader for asking [last] again: the one it had, if still there, else the best after the grader. */
+    fun judge2Of(last: LastQuality, chatModels: List<ModelInfo>, judge: ModelInfo): ModelInfo? {
+        val (tested, _) = modelsOf(last, chatModels)
+        if (tested.none { it.id == judge.id }) return null
+        return chatModels.firstOrNull { it.testKey == last.raw.judge2Name && it.id != judge.id } ?: secondGrader(chatModels, judge, tested)
+    }
+
     fun modelsOf(last: LastQuality, chatModels: List<ModelInfo>): Pair<List<ModelInfo>, ModelInfo?> {
         val ids = try { JSONObject(prefs.getString("quality_ids", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
         fun find(name: String) = chatModels.firstOrNull { it.id == ids.optString(name) } ?: chatModels.firstOrNull { it.testKey == name }
@@ -777,15 +790,25 @@ class Tests(
      * The best model by quality (not the fastest): the best grade in the current Quality set, else in the Reference,
      * among the chat models on the Tiiny; without results, the recommended reviewer. It writes the Quality set.
      */
-    fun bestModel(models: List<ModelInfo>): ModelInfo? {
+    fun bestModel(models: List<ModelInfo>): ModelInfo? = bestModels(models).firstOrNull() ?: Recs.reviewer(models)
+
+    /**
+     * The grader for the grader's own answers, when the grader is among the tested ones: the best model by quality
+     * after it (null: none known, then it grades itself, said in the result).
+     */
+    fun secondGrader(models: List<ModelInfo>, judge: ModelInfo, tested: List<ModelInfo>): ModelInfo? =
+        if (tested.none { it.id == judge.id }) null else bestModels(models).firstOrNull { it.id != judge.id }
+
+    /** The models with grades, best first, by the newest set that has any (the Quality set, else the Reference). */
+    private fun bestModels(models: List<ModelInfo>): List<ModelInfo> {
         val chats = testable(models)
         for (set in _sets.value.map { it.id } + QualityMath.REFERENCE) {
-            val best = _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.groupBy { it.model }
+            val ranked = _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.groupBy { it.model }
                 .mapValues { (_, l) -> l.maxBy { it.at }.average }.entries.sortedByDescending { it.value }
-                .firstNotNullOfOrNull { (name, _) -> chats.firstOrNull { it.testKey == name } }
-            if (best != null) return best
+                .mapNotNull { (name, _) -> chats.firstOrNull { it.testKey == name } }
+            if (ranked.isNotEmpty()) return ranked
         }
-        return Recs.reviewer(models)
+        return emptyList()
     }
 
     // ---------- the switches: tests that run by themselves on the NAS ----------
@@ -796,7 +819,7 @@ class Tests(
     /** The chat models a test makes sense for (no prompt enhancers), the recommended ones first. */
     fun testable(models: List<ModelInfo>): List<ModelInfo> {
         val rec = Recs.set.value.recs.map { it.id }.toSet()
-        return models.filter { it.isChat && it.supported.none { s -> "Prompt Enhance" in s } && !it.id.contains("-PE-") }
+        return models.filter { it.isChat && !it.isPromptEnhancer }
             .sortedBy { if (it.id in rec) 0 else 1 }
     }
 
@@ -875,7 +898,7 @@ class Tests(
                     prefs.edit().putString("auto_night_day", today).apply()
                     markSent(set.id, todo)
                     NightShift.submit(app, "quality", "night", "${set.title.substringBefore(',')} test of ${todo.size} model${if (todo.size != 1) "s" else ""}",
-                        NightShift.qualitySpec(todo, judge, set, aside = aside()))
+                        NightShift.qualitySpec(todo, judge, set, aside = aside(), judge2 = secondGrader(models, judge, todo)))
                     ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${judge.name})", "Chat")
                     return@launch
                 }
@@ -912,11 +935,25 @@ class Tests(
         // Asked again: the grades of the earlier, incomplete run make way for the completed ones.
         val earlier = if (replaces > 0) _qualityHistory.value.filter { it.at != replaces } else _qualityHistory.value
         val list = (recs + earlier).take(200)
+        // Asked again: which models got answers they lacked, for the first line (the log shows only that one).
+        val before = _incomplete.value.firstOrNull { it.at == replaces }?.raw
+        val newly = if (before == null) emptyList() else raw.answers.filter { a ->
+            a.text.isNotBlank() && before.answers.none { it.task == a.task && it.model == a.model && it.text.isNotBlank() }
+        }.map { it.model }.distinct()
         // The test it completes leaves the list of incomplete ones; this one joins it if it still misses something.
         setIncomplete(listOf(LastQuality(raw, at, by)) + _incomplete.value.filter { it.at != replaces })
         prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
         _qualityHistory.value = list
-        return QualityMath.summary(raw, tasks) + if (note.isNotBlank()) "\n⚠ $note during the test: the answer times may be longer than usual." else ""
+        val summary = QualityMath.summary(raw, tasks)
+        val regradedOwn = before != null && before.verdicts2.isEmpty() && raw.verdicts2.isNotEmpty()
+        fun line(m: String) = summary.lineSequence().firstOrNull { it.startsWith("$m:") } ?: m
+        val head = when {
+            replaces <= 0 -> ""
+            newly.isEmpty() && regradedOwn -> "Graded again by ${raw.judge2Name}: ${line(raw.judgeName)}\n"
+            newly.isEmpty() -> "Asked again: no new answers\n"
+            else -> "Asked again: " + newly.joinToString("; ") { line(it) } + "\n"
+        }
+        return head + summary + if (note.isNotBlank()) "\n⚠ $note during the test: the answer times may be longer than usual." else ""
     }
 
     /** Only [keep] loaded on the Tiiny: the others unloaded, the missing ones loaded (and waited for). */
@@ -988,9 +1025,9 @@ class Tests(
      * The quality test on the phone: each of [models] alone on the Tiiny answers every task, then [judge] alone
      * grades each task's answers blind. The models loaded before are loaded back at the end.
      */
-    fun qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQuality? = null) {
-        if (_quality.value?.startsWith("Testing") == true || models.isEmpty()) return
-        rememberIds(models + judge)
+    fun qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQuality? = null, judge2: ModelInfo? = null) {
+        if (_quality.value?.startsWith("Testing") == true || (models.isEmpty() && (again == null || judge2 == null))) return
+        rememberIds(models + judge + listOfNotNull(judge2))
         if (!deviceBusy.compareAndSet(false, true)) {
             note("The Tiiny is busy with a job: run the test when it's done.")
             return
@@ -998,7 +1035,7 @@ class Tests(
         qualityStop = false
         NpuGate.testing = true
         _quality.value = "Testing…"
-        Background.set(app, "quality", "Quality test of ${models.size} models")
+        Background.set(app, "quality", if (models.isEmpty()) "Grading ${judge.name}'s own answers" else "Quality test of ${models.size} model${if (models.size != 1) "s" else ""}")
         scope.launch {
             try {
                 val raw = withContext(Dispatchers.IO) {
@@ -1072,7 +1109,32 @@ class Tests(
                             }
                         }
                         if (qualityStop) throw MediaException("Stopped")
-                        QualityRaw(judge.testKey, answers, order, verdicts, set.id)
+                        // The grader among the tested models: its own answers graded by the second grader too (the same
+                        // tasks, side by side), so no model grades itself; tasks graded before and not asked again keep theirs.
+                        val verdicts2 = HashMap<String, String>()
+                        val second = judge2?.takeIf { j2 -> j2.id != judge.id && answers.any { it.model == judge.testKey } }
+                        if (second != null) {
+                            again?.raw?.verdicts2?.forEach { (id, v) -> if (id !in asked && v.isNotBlank()) verdicts2[id] = v }
+                            val todo = tasks.filter { it.check.isBlank() && it.id !in verdicts2 && order[it.id] != null }
+                            if (todo.isNotEmpty()) onlyLoaded(c, listOf(second), ::show, p)
+                            for ((k, task) in tasks.withIndex()) {
+                                if (task !in todo || qualityStop) continue
+                                show("${second.name} grades task ${k + 1} of ${tasks.size}: ${task.title} (${judge.name}'s own answers)")
+                                val shown = order.getValue(task.id)
+                                val labels = QualityMath.labels(shown.size)
+                                val prompt = QualityMath.gradePrompt(task, shown.mapIndexed { j, m ->
+                                    labels[j] to (answers.firstOrNull { it.task == task.id && it.model == m }?.text ?: "")
+                                })
+                                verdicts2[task.id] = try {
+                                    grade(c, second.id, prompt, task.title, shown.size)
+                                } catch (e: Exception) {
+                                    if (qualityStop) throw e
+                                    ""
+                                }
+                            }
+                        }
+                        if (qualityStop) throw MediaException("Stopped")
+                        QualityRaw(judge.testKey, answers, order, verdicts, set.id, second?.testKey.orEmpty(), verdicts2)
                     } finally {
                         // What was loaded before comes back (best effort; a failure is only logged).
                         try {

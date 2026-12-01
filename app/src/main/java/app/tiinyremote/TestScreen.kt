@@ -72,7 +72,8 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         // The speed test is about the helper beside the main model: the helper is chosen here, under the test's heading.
         Text("Speed test", style = MaterialTheme.typography.titleMedium)
         Text("Fast helper model", style = MaterialTheme.typography.bodyLarge)
-        val chatModels = s.models.filter { it.isChat }
+        // Chat models without the prompt enhancers (they rewrite image prompts; a test of them says nothing).
+        val chatModels = s.models.filter { it.isChat && !it.isPromptEnhancer }
         // 👍 the recommended helpers (Settings → Display → Recommended models), a missing one offered below.
         val helperRecs = if (s.settings.showRecs) Recs.forTasks(listOf("helper")) else emptyList()
         // And those the speed tests found about as quick at a helper's job.
@@ -444,7 +445,7 @@ internal data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, 
 @Composable
 internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val t = st.tests
-    val chatModels = s.models.filter { it.isChat }.sortedBy { it.name.lowercase() }
+    val chatModels = s.models.filter { it.isChat && !it.isPromptEnhancer }.sortedBy { it.name.lowercase() }
     val quality by t.quality.collectAsState()
     var chosen by remember { mutableStateOf(t.qualitySet().filter { id -> chatModels.any { it.id == id } }) }
     var results by remember { mutableStateOf(false) }
@@ -520,7 +521,10 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         ) else OutlinedButton(
             onClick = {
                 val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
-                if (judge != null) { if (nas) t.qualityOnNas(models, judge, night = false) else t.qualityTest(models, judge) }
+                if (judge != null) {
+                    val judge2 = t.secondGrader(s.models, judge, models)
+                    if (nas) t.qualityOnNas(models, judge, night = false, judge2 = judge2) else t.qualityTest(models, judge, judge2 = judge2)
+                }
             },
             enabled = chosen.isNotEmpty() && judge != null,
             modifier = Modifier.weight(1f),
@@ -535,14 +539,20 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             judge == null -> "No chat model on the Tiiny to grade the answers."
             chosen.isEmpty() -> "Choose the models to compare. Each answers the same ${set.tasks.size} tasks; then ${judge.name} grades them."
             else -> (if (nas) "On the NAS: " else "") + "Each model answers the same ${set.tasks.size} tasks; then ${judge.name} grades each task's " +
-                "answers side by side, without knowing who wrote which. About ${Tools.fmtDuration((chosen.size * set.tasks.size * 60L) + set.tasks.size * 120L + chosen.size * 60L)}; " +
+                "answers side by side, without knowing who wrote which" + (if (chosen.any { it == judge.id }) {
+                    val j2 = t.secondGrader(s.models, judge, chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } })
+                    j2?.let { "; its own answers by ${it.name}" } ?: ""
+                } else "") + ". About ${Tools.fmtDuration((chosen.size * set.tasks.size * 60L) + set.tasks.size * 120L + chosen.size * 60L)}; " +
                 "it keeps going in the background, and your models are loaded back at the end."
         },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (tonight && !testing && judge != null) TextButton(
-        onClick = { t.qualityOnNas(chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }, judge, night = true) },
+        onClick = {
+            val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
+            t.qualityOnNas(models, judge, night = true, judge2 = t.secondGrader(s.models, judge, models))
+        },
         enabled = chosen.isNotEmpty(),
     ) { BtnLabel("Tonight", symbol = "🌙") }
     quality?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "quality"); QueueLink() } }
@@ -565,18 +575,26 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
 private fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas: Boolean, tonight: Boolean, queued: NasAgent.NasJob?) {
     val (answers, grades) = remember(lq) { QualityMath.missing(lq.raw, t.taskSet(lq.raw.set).tasks) }
     val (models, grader) = t.modelsOf(lq, s.models.filter { it.isChat })
+    val tasks = t.taskSet(lq.raw.set).tasks
+    val selfGraded = remember(lq) { QualityMath.selfGraded(lq.raw, tasks) }
+    val second = if (selfGraded && grader != null) t.judge2Of(lq, s.models.filter { it.isChat }, grader) else null
     val missingBy = answers.map { it.first }.distinct()
     var marked by remember(lq.at) { mutableStateOf(missingBy.toSet()) }
     // Grades only (no answer missing): the test's models as they were, for the grader to see all answers.
     val ask = if (missingBy.isEmpty()) models else models.filter { it.testKey in marked }
     val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH) }
+    val missing = listOfNotNull(
+        answers.takeIf { it.isNotEmpty() }?.let { "${it.size} answer${if (it.size != 1) "s" else ""}" },
+        grades.takeIf { it.isNotEmpty() }?.let { "${it.size} grade${if (it.size != 1) "s" else ""}" },
+    ).joinToString(" and ")
     Row(verticalAlignment = Alignment.Top) {
         Text(
-            "${t.taskSet(lq.raw.set).title} of ${fmt.format(java.util.Date(lq.at))} is missing " + listOfNotNull(
-                answers.takeIf { it.isNotEmpty() }?.let { "${it.size} answer${if (it.size != 1) "s" else ""}" },
-                grades.takeIf { it.isNotEmpty() }?.let { "${it.size} grade${if (it.size != 1) "s" else ""}" },
-            ).joinToString(" and ") + ". Those count as 1 until they're asked again" +
-                (if (missingBy.isNotEmpty()) "; mark the models to ask:" else "."),
+            "The test of ${fmt.format(java.util.Date(lq.at))} (${t.taskSet(lq.raw.set).title}) " + listOfNotNull(
+                missing.ifBlank { null }?.let {
+                    "is missing $it; missing ones count as 1 until asked again" + if (missingBy.isNotEmpty()) ". Mark the models to ask." else "."
+                },
+                if (selfGraded) "${lq.raw.judgeName} graded its own answers" + (second?.let { "; ${it.name} can grade them, from the answers kept." } ?: ".") else null,
+            ).joinToString(" "),
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
@@ -606,11 +624,24 @@ private fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas: 
             )
         }
     }
+    // Only the grader's own answers to grade (nothing missing): by the second grader, nothing asked again.
+    if (missing.isEmpty() && selfGraded) {
+        if (second != null && grader != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { if (nas) t.qualityOnNas(emptyList(), grader, night = false, again = lq, judge2 = second) else t.qualityTest(emptyList(), grader, lq, second) }) {
+                BtnLabel("Grade them by ${second.name}", symbol = SIGN_REFRESH)
+            }
+            if (tonight) TextButton(onClick = { t.qualityOnNas(emptyList(), grader, night = true, again = lq, judge2 = second) }) { BtnLabel("Tonight", symbol = "🌙") }
+        }
+        return
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = {
-            if (grader != null) { if (nas) t.qualityOnNas(ask, grader, night = false, again = lq) else t.qualityTest(ask, grader, lq) }
+            if (grader != null) {
+                val judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)
+                if (nas) t.qualityOnNas(ask, grader, night = false, again = lq, judge2 = judge2) else t.qualityTest(ask, grader, lq, judge2)
+            }
         }, enabled = grader != null && ask.isNotEmpty()) { BtnLabel("Ask only these again", symbol = SIGN_REFRESH) }
-        if (tonight && grader != null) TextButton(onClick = { t.qualityOnNas(ask, grader, night = true, again = lq) }, enabled = ask.isNotEmpty()) {
+        if (tonight && grader != null) TextButton(onClick = { t.qualityOnNas(ask, grader, night = true, again = lq, judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)) }, enabled = ask.isNotEmpty()) {
             BtnLabel("Tonight", symbol = "🌙")
         }
     }

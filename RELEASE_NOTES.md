@@ -1,5 +1,17 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.4.0 (NAS agent 2.5.9)
+- **No model grades itself:** when the grader (the best model by quality) is among the tested models, the second best
+  grades its answers too, side by side and blind like the rest; 📊 shows who graded which. For an older test where the
+  grader graded itself (Arete at 19:37), "Grade them by …" under the quality test does it afterwards from the answers
+  kept, without asking anything again (now or 🌙 tonight). The Reference results of 29 Nov have no answers kept, so
+  they can only be tested again.
+- **Prompt enhancers aren't offered in the speed and quality tests:** they rewrite prompts instead of answering them.
+- **Clearer wording** of the incomplete tests ("The test of 1 Dec 19:37 (Quality, 1 Dec 2026) is missing 3 answers").
+- **"Asked again" says what it got:** the result of asking a test's missing answers again starts with the models that
+  got them and their new grades ("Asked again: gemma-4-26B-A4B-it: 6.9 of 10 …"); before, the log showed the test's
+  best model (Arete 9.1), which hadn't changed.
+
 ## What's new in 5.3.19
 - **Always ready doesn't load into a NAS test when the NAS is slow to answer:** at 18:00 the NAS didn't answer the
   question "running a test?" once, and MOSS-Transcribe loaded in the middle of the speed test. Not knowing now means

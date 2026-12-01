@@ -34,6 +34,12 @@ data class QualityRaw(
     val verdicts: Map<String, String>,
     /** Which set of tasks was asked (QualitySet.id): "reference" for the eight built in. */
     val set: String = QualityMath.REFERENCE,
+    /**
+     * The grader was among the tested models: the second grader ([judge2Name]) graded the same tasks side by side,
+     * and the grader's own grade comes from that ([verdicts2]), so no model grades itself. Blank: not needed.
+     */
+    val judge2Name: String = "",
+    val verdicts2: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -254,17 +260,35 @@ object QualityMath {
     }
 
     fun records(raw: QualityRaw, at: Long, by: String, tasks: List<QualityTask> = TASKS): List<QualityRecord> =
-        analyze(raw, tasks).map { QualityRecord(at, it.model, raw.judgeName, it.average, it.secs, it.perTask, by, set = raw.set) }
+        graded(raw, tasks).map { (s, judge) -> QualityRecord(at, s.model, judge, s.average, s.secs, s.perTask, by, set = raw.set) }
+
+    /**
+     * Each model's grades and who graded them: the grader's own answers by the second grader where there is one
+     * (else by itself, as before), everyone else's by the grader.
+     */
+    fun graded(raw: QualityRaw, tasks: List<QualityTask> = TASKS): List<Pair<QualityScore, String>> {
+        val first = analyze(raw, tasks)
+        if (raw.judge2Name.isBlank() || raw.verdicts2.isEmpty()) return first.map { it to raw.judgeName }
+        val own = analyze(raw.copy(verdicts = raw.verdicts + raw.verdicts2), tasks).firstOrNull { it.model == raw.judgeName }
+        return first.map { s -> if (s.model == raw.judgeName && own != null) own to raw.judge2Name else s to raw.judgeName }
+            .sortedByDescending { if (it.first.average.isNaN()) -1.0 else it.first.average }
+    }
 
     /** The text shown after a test: each model's average, best first, and who graded. */
     fun summary(raw: QualityRaw, tasks: List<QualityTask> = TASKS): String {
-        val scores = analyze(raw, tasks)
+        val scored = graded(raw, tasks)
+        val scores = scored.map { it.first }
         val self = scores.any { it.model == raw.judgeName }
+        val second = scored.firstOrNull { it.first.model == raw.judgeName && it.second != raw.judgeName }?.second
         return scores.joinToString("\n") { s ->
             "${s.model}: ${if (s.average.isNaN()) "—" else SpeedMath.f(s.average)} of 10" +
                 (if (s.secs.isNaN()) "" else " · ${SpeedMath.f(s.secs)} s per answer")
         } + if (allChecked(tasks)) "\nChecked by the app (each task has one right answer)." else
-            "\nGraded by ${raw.judgeName}" + if (self) " (it graded its own answers too, unknowingly: read its score with care)." else "."
+            "\nGraded by ${raw.judgeName}" + when {
+                second != null -> "; its own answers by $second, so no model graded itself."
+                self -> " (it graded its own answers too, not knowing which were its own: read its score with care)."
+                else -> "."
+            }
     }
 
     // How the NAS agent hands back what it got.
@@ -274,6 +298,10 @@ object QualityMath {
         }))
         .put("order", JSONObject().apply { r.order.forEach { (k, v) -> put(k, JSONArray(v)) } })
         .put("verdicts", JSONObject().apply { r.verdicts.forEach { (k, v) -> put(k, v) } })
+        .apply {
+            if (r.judge2Name.isNotBlank()) put("judge2", r.judge2Name)
+            if (r.verdicts2.isNotEmpty()) put("verdicts2", JSONObject().apply { r.verdicts2.forEach { (k, v) -> put(k, v) } })
+        }
 
     fun raw(o: JSONObject): QualityRaw {
         val a = o.optJSONArray("answers") ?: JSONArray()
@@ -285,8 +313,18 @@ object QualityMath {
             ord.keys().asSequence().associateWith { k -> ord.optJSONArray(k)?.let { l -> (0 until l.length()).map { l.optString(it) } } ?: emptyList() },
             ver.keys().asSequence().associateWith { ver.optString(it) },
             o.optString("set", REFERENCE).ifBlank { REFERENCE },
+            o.optString("judge2"),
+            o.optJSONObject("verdicts2")?.let { v -> v.keys().asSequence().associateWith { v.optString(it) } } ?: emptyMap(),
         )
     }
+
+    /**
+     * The grader graded its own answers (it was among the tested models) and no second grader has graded them yet:
+     * that can be done afterwards, from the answers kept, without asking anything again.
+     */
+    fun selfGraded(raw: QualityRaw, tasks: List<QualityTask>): Boolean =
+        raw.verdicts2.isEmpty() && tasks.any { it.check.isBlank() } &&
+            raw.answers.any { it.model == raw.judgeName && it.text.isNotBlank() }
 
     /** The tasks [model] answered without thinking (its thinking ran out of room; asked again with it off). */
     fun noThinkTasks(raw: QualityRaw, model: String): Set<String> =
