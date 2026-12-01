@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.2"
+VERSION = "2.5.3"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -807,12 +807,25 @@ def in_window(hour, minute, frm, to):
     return frm <= t < to if frm < to else (t >= frm or t < to)
 
 
-def night_open(cfg):
+# A night job starts only with this much of the night left: one queued (or left) near its end waits for the next night
+# rather than running into the morning, when the phone wants the Tiiny.
+NIGHT_START_LEFT_MIN = 45
+
+
+def night_left_min(hour, minute, to):
+    """Minutes from hh:mm to the window's end at [to] o'clock (over midnight too)."""
+    return (to * 60 - (hour * 60 + minute)) % (24 * 60)
+
+
+def night_open(cfg, starting=False):
     n = cfg.get("night") or {}
     if not n.get("on"):
         return False
     now = dt.datetime.now(zone())
-    return in_window(now.hour, now.minute, int(n.get("from", 1)), int(n.get("to", 6)))
+    to = int(n.get("to", 6))
+    if not in_window(now.hour, now.minute, int(n.get("from", 1)), to):
+        return False
+    return not starting or night_left_min(now.hour, now.minute, to) >= NIGHT_START_LEFT_MIN
 
 
 # The phone is using the Tiiny (a chat answer, something made in Create, a test on the phone): it says so every half
@@ -862,7 +875,7 @@ def next_job():
         app = j.get("app", "normal")
         if app not in open_apps:
             CTX.app = app
-            open_apps[app] = night_open(config())
+            open_apps[app] = night_open(config(), starting=True)
         if open_apps[app]:
             return j
     return None

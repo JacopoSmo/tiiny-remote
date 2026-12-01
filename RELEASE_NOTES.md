@@ -1,5 +1,14 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.7 (NAS agent 2.5.3)
+- **A load that hangs is tried again, on the phone too:** Arete-27B didn't finish loading beside the always-ready
+  models (the NPU full to the last percent) and the new Quality set failed after 7 minutes. Now, as on the NAS, a
+  load that hasn't finished after 5 minutes is tried again once with the biggest other model unloaded (it comes back
+  afterwards).
+- **Night jobs don't start in the night's last 45 minutes** (agent 2.5.3): a test queued at 06:35 started at 06:41
+  and would have run into the morning. It now waits for the next night.
+- "Fresh quality tasks" in the log is now "New Quality set", as everywhere else.
+
 ## What's new in 5.3.6 (NAS agent 2.5.2)
 A Slytherin run over the whole code: leaner, harmonized, safer.
 
