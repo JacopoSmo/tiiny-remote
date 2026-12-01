@@ -10,8 +10,11 @@ import java.util.Locale
  * file: the automated tests check it on every build.
  */
 
-/** One request as measured: tokens written and seconds taken. */
-data class Took(val tokens: Int, val secs: Double) {
+/**
+ * One request as measured: tokens written and seconds taken; [decode]: the model's own writing speed (tok/s, without
+ * the wait for the first word), when it reports it (NaN: it didn't).
+ */
+data class Took(val tokens: Int, val secs: Double, val decode: Double = Double.NaN) {
     val rate: Double get() = tokens / secs
 }
 
@@ -48,8 +51,10 @@ data class SpeedRecord(
     val prefixCold: Double = Double.NaN, val prefixSame: Double = Double.NaN,
     /** Where it was measured: "phone" or "nas". */
     val by: String = "phone",
-    /** The main model's speed writing code (tok/s); NaN before 5.3.8. */
+    /** The main model's speed writing code (tok/s); NaN before 5.3.9. */
     val bigCodeRate: Double = Double.NaN,
+    /** The main model's own writing speed (its timings), prose and code; NaN when it sent none (or before 5.3.11). */
+    val bigDecode: Double = Double.NaN, val bigCodeDecode: Double = Double.NaN,
     /** What may have skewed it ("NPU fault", "hot: 83 °C"); blank: nothing seen. */
     val note: String = "",
 ) {
@@ -63,6 +68,8 @@ data class SpeedRecord(
             if (!prefixCold.isNaN()) put("prefix_cold", prefixCold)
             if (!prefixSame.isNaN()) put("prefix_same", prefixSame)
             if (!bigCodeRate.isNaN()) put("big_code_rate", bigCodeRate)
+            if (!bigDecode.isNaN()) put("big_decode", bigDecode)
+            if (!bigCodeDecode.isNaN()) put("big_code_decode", bigCodeDecode)
         }
 
     companion object {
@@ -71,6 +78,7 @@ data class SpeedRecord(
             o.optDouble("big_rate"), o.optDouble("small_rate"), o.optDouble("both"), o.optDouble("helper"), o.optInt("outliers"),
             o.optDouble("small_job"), o.optDouble("big_job"), o.optDouble("prefix_cold"), o.optDouble("prefix_same"),
             o.optString("by", "phone").ifBlank { "phone" }, note = o.optString("note"), bigCodeRate = o.optDouble("big_code_rate"),
+            bigDecode = o.optDouble("big_decode"), bigCodeDecode = o.optDouble("big_code_decode"),
         )
 
         /**
@@ -167,6 +175,9 @@ object SpeedMath {
         val codeRates = raw.runs.mapNotNull { it.bigCode?.rate }
         val (codeOk, codeOut) = clean(codeRates, (codeRates.takeIf { it.isNotEmpty() }?.average() ?: 0.0) * 0.1)
         val codeRate = codeOk.takeIf { it.isNotEmpty() }?.average() ?: Double.NaN
+        fun mid(l: List<Double>) = l.filter { !it.isNaN() }.takeIf { it.isNotEmpty() }?.let { median(it) } ?: Double.NaN
+        val bigDecode = mid(raw.runs.map { it.bigAlone.decode })
+        val codeDecode = mid(raw.runs.map { it.bigCode?.decode ?: Double.NaN })
         val bigRate = bigOk.average()
         val smallRate = smallOk.average()
         val smallJob = smallJobOk.average()
@@ -182,6 +193,7 @@ object SpeedMath {
             at, raw.bigName, raw.smallName, raw.runs.size, bigRate, smallRate, bothOk.average(), helperOk.average(),
             bigOut.size + smallOut.size + bothOut.size + helperOut.size + smallJobOut.size + bigJobOut.size + codeOut.size, smallJob, bigJob,
             bigPrefix?.cold ?: Double.NaN, bigPrefix?.same ?: Double.NaN, by, bigCodeRate = codeRate,
+            bigDecode = bigDecode, bigCodeDecode = codeDecode,
         )
         val faster = (smallRate / bigRate - 1) * 100
         val pages = if (smallRate >= bigRate * PAGE_RULE)
@@ -195,6 +207,8 @@ object SpeedMath {
             "Alone: ${raw.bigName} ${f(bigRate)} tok/s${spread(bigOk, bigOut)}, ${raw.smallName} ${f(smallRate)} tok/s${spread(smallOk, smallOut)}.\n" +
             (if (codeRate.isNaN()) "" else "${raw.bigName} writing code: ${f(codeRate)} tok/s${spread(codeOk, codeOut)}, " +
                 "${f(codeRate / bigRate)}× its speed in a chat.\n") +
+            (if (bigDecode.isNaN()) "" else "${raw.bigName}'s own timings (writing alone, without the wait for the first word): " +
+                "${f(bigDecode)} tok/s" + (if (codeDecode.isNaN()) "" else ", code ${f(codeDecode)} tok/s") + ".\n") +
             "Both models at once: ${verdict(bothOk, bothOut)}.\n" +
             "${raw.smallName} twice at once: ${verdict(helperOk, helperOut)}.\n" +
             "A helper job (condensing a chat, thinking as the app asks): ${raw.smallName} ${f(smallJob)} s${spread(smallJobOk, smallJobOut)}, " +
@@ -218,8 +232,9 @@ object SpeedMath {
     }
 
     // How the NAS agent hands back what it measured (the same fields the phone measures).
-    fun took(o: JSONObject) = Took(o.optInt("tokens"), o.optDouble("secs"))
+    fun took(o: JSONObject) = Took(o.optInt("tokens"), o.optDouble("secs"), o.optDouble("decode"))
     fun tookJson(t: Took): JSONObject = JSONObject().put("tokens", t.tokens).put("secs", t.secs)
+        .apply { if (!t.decode.isNaN()) put("decode", t.decode) }
 
     fun rawJson(r: SpeedRaw): JSONObject = JSONObject()
         .put("big_id", r.bigId).put("big_name", r.bigName).put("small_id", r.smallId).put("small_name", r.smallName)
@@ -301,6 +316,8 @@ data class PairStats(
     val note: String, val outliers: Boolean,
     /** The main model writing code (tok/s), over the tests that measured it; NaN: none did. */
     val bigCode: Double = Double.NaN,
+    /** The main model's own writing speed (its timings), prose and code; NaN: it never sent them. */
+    val bigDecode: Double = Double.NaN, val bigCodeDecode: Double = Double.NaN,
 ) {
     companion object {
         private fun avg(v: List<Double>) = v.filter { !it.isNaN() }.takeIf { it.isNotEmpty() }?.average() ?: Double.NaN
@@ -313,6 +330,7 @@ data class PairStats(
                 avg(l.map { it.smallJob }), avg(l.map { it.bigJob }),
                 !big.isNaN() && !small.isNaN() && small >= big * 1.25, l.size,
                 l.maxByOrNull { it.at }?.note.orEmpty(), l.any { it.outliers > 0 }, avg(l.map { it.bigCodeRate }),
+                avg(l.map { it.bigDecode }), avg(l.map { it.bigCodeDecode }),
             )
         }
     }

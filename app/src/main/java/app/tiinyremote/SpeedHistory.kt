@@ -82,6 +82,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                         StatCol("Helper", 150.dp, { short(it.small) }),
                         StatCol("Main t/s", 66.dp, { n1(it.bigRate) }, { it.bigRate }),
                         StatCol("Main code t/s", 92.dp, { n1(it.bigCode) }, { it.bigCode }),
+                        StatCol("Main writes", 80.dp, { n1(it.bigDecode) + if (it.bigCodeDecode.isNaN()) "" else " / " + n1(it.bigCodeDecode) }, { it.bigDecode }),
                         StatCol("Helper t/s", 72.dp, { n1(it.smallRate) }, { it.smallRate }),
                         StatCol("Together", 70.dp, { pc(it.together) }, { it.together }),
                         StatCol("Helper ×2", 70.dp, { pc(it.helperTwice) }),
@@ -100,7 +101,8 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                 Text(
                     "Each pair over all its tests (averages). Main t/s / Helper t/s: tokens per second, each alone, writing a story. " +
                         "Main code t/s: the main model writing code; with the Tiiny's speculative decoding it can be much faster than prose " +
-                        "(the draft's guesses are accepted far more often), so it's the speed for Code. Together: how much sooner " +
+                        "(the draft's guesses are accepted far more often), so it's the speed for Code. Main writes: the main model's own figure " +
+                        "for writing alone (prose / code), without the wait for the first word, where the Tiiny reports it. Together: how much sooner " +
                         "both finished at once than one after the other. Helper ×2: the same for the helper twice (usually 0%: the Tiiny takes one " +
                         "model's requests in turn). Helper job / Main job: seconds until each condenses the same chat, as the app asks (with any " +
                         "thinking): the real wait for a side job. Condenses pages: yes when the helper writes at least 25% faster than the main " +

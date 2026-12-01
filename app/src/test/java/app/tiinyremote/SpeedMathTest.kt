@@ -91,6 +91,19 @@ class SpeedMathTest {
         assertEquals(25.0, PairStats.of(listOf(res.record)).single().bigCode, eps)
     }
 
+    @Test fun ownTimingsKeptWhenSent() {
+        val r = run().let { it.copy(bigAlone = it.bigAlone.copy(decode = 12.5), bigCode = Took(300, 10.0, 30.0)) }
+        val raw = SpeedRaw("b", "Big", "s", "Small", listOf(r, r))
+        val back = SpeedMath.raw(SpeedMath.rawJson(raw))
+        assertEquals(12.5, back.runs[0].bigAlone.decode, eps)
+        val res = SpeedMath.analyze(back, 1L)
+        assertEquals(12.5, res.record.bigDecode, eps)
+        assertEquals(30.0, SpeedRecord.from(res.record.json()).bigCodeDecode, eps)
+        assertTrue(res.text, "own timings" in res.text)
+        // None sent: nothing shown, NaN kept.
+        assertTrue(SpeedMath.analyze(SpeedRaw("b", "Big", "s", "Small", listOf(run())), 1L).record.bigDecode.isNaN())
+    }
+
     @Test fun pagesRuleAndRounding() {
         // 24.6% faster rounds to 25% but isn't enough: the text must not say "+25%".
         val raw = SpeedRaw("b", "Big", "s", "Small", listOf(run(bigRate = 10.0, smallRate = 12.46)))
