@@ -953,6 +953,8 @@ object NasAgent {
         val id: String, val kind: String, val whenToRun: String, val title: String, val status: String,
         val created: Long, val started: Long, val finished: Long, val progress: String, val summary: String,
         val files: List<String>, val fault: Boolean,
+        /** What it will do (models, for what, the prompt), as the app wrote it when sending it (agent 2.5.3). */
+        val about: String = "",
     ) {
         val active get() = status == "queued" || status == "running"
 
@@ -962,6 +964,7 @@ object NasAgent {
                 o.optLong("created"), o.optLong("started"), o.optLong("finished"), o.optString("progress"), o.optString("summary"),
                 o.optJSONArray("files")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
                 o.optBoolean("fault"),
+                o.optString("about"),
             )
         }
     }
@@ -990,8 +993,9 @@ object NasAgent {
     }
 
     /** Sends a job; [whenToRun] "now" or "night". An agent older than 2.0 has no jobs: said so. */
-    fun addJob(c: Connectors, kind: String, whenToRun: String, title: String, spec: JSONObject): NasJob = try {
-        NasJob.from(JSONObject(call(c, "POST", "/jobs", JSONObject().put("kind", kind).put("when", whenToRun).put("title", title).put("spec", spec), 60).second))
+    fun addJob(c: Connectors, kind: String, whenToRun: String, title: String, spec: JSONObject, about: String = ""): NasJob = try {
+        NasJob.from(JSONObject(call(c, "POST", "/jobs", JSONObject().put("kind", kind).put("when", whenToRun).put("title", title)
+            .put("about", about).put("spec", spec), 60).second))
     } catch (e: MediaException) {
         throw if (e.message?.contains("HTTP 404") == true) MediaException(OLD_JOBS) else e
     }
@@ -1008,7 +1012,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.5.2"
+    const val NEWEST = "2.5.3"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean {

@@ -168,6 +168,21 @@ class NightWindow(unittest.TestCase):
         self.assertFalse(agent.in_window(3, 0, 4, 4))     # an empty window
 
 
+class JobAbout(unittest.TestCase):
+    def test_about_kept_and_listed(self):
+        setup_app()
+        j = agent.new_job({"kind": "chat", "when": "night", "title": "T", "about": "Model: X", "spec": {"model": "X", "prompt": "hi"}})
+        self.assertEqual(agent.public_job(j)["about"], "Model: X")
+        self.assertNotIn("spec", agent.public_job(j))
+
+
+class NightLeft(unittest.TestCase):
+    def test_minutes_left(self):
+        self.assertEqual(agent.night_left_min(6, 41, 7), 19)
+        self.assertEqual(agent.night_left_min(23, 0, 6), 420)
+        self.assertEqual(agent.night_left_min(5, 15, 6), 45)
+
+
 class WithoutThinking(unittest.TestCase):
     def test_clean(self):
         self.assertEqual(agent.clean("<think>hm</think>Hi"), "Hi")
@@ -395,7 +410,7 @@ class NightShift(unittest.TestCase):
         import datetime as dt
         z = agent.zone()
         h = dt.datetime.now(z).hour
-        setup_app(night={"on": True, "from": h, "to": (h + 1) % 24})
+        setup_app(night={"on": True, "from": h, "to": (h + 2) % 24})
         j = job("chat", {"model": "Q/Big", "prompt": "hi"}, when="night")
         self.assertEqual(agent.next_job()["id"], j["id"])
 

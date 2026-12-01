@@ -47,8 +47,8 @@ object Tools {
         return (0 until list.length()).mapNotNull { list.optJSONObject(it)?.optString("model_id")?.takeIf { s -> s.isNotBlank() } }.toSet()
     }
 
-    fun waitLoaded(c: DeviceClient, model: String, p: Progress) {
-        val until = System.currentTimeMillis() + 420_000 // the biggest models take about 2 minutes
+    fun waitLoaded(c: DeviceClient, model: String, p: Progress, limitMs: Long = 420_000) {
+        val until = System.currentTimeMillis() + limitMs // the biggest models take about 2 minutes
         while (System.currentTimeMillis() < until) {
             check(p)
             if (model in runningIds(c, log = false)) return
@@ -116,9 +116,35 @@ object Tools {
             }
         }
         p.update("Loading ${short(target)}", null)
-        launch(c, target, p)
+        launch(c, target, p, wait = false)
+        try {
+            waitLoaded(c, target, p, LOAD_PATIENCE_MS)
+        } catch (e: MediaException) {
+            // As the NAS agent does: a load that hangs beside the others (the NPU full to the last percent) is tried
+            // again once, with the biggest other model unloaded (it comes back afterwards like the rest).
+            check(p)
+            val big = try {
+                val list = c.request("GET", "/api/v1/models/running", null, 15, log = false).json()
+                    .optJSONObject("instances")?.optJSONArray("running") ?: JSONArray()
+                (0 until list.length()).mapNotNull { list.optJSONObject(it) }
+                    .filter { it.optString("model_id").let { id -> id.isNotBlank() && id != target } && it.optString("status") == "running" }
+                    .maxByOrNull { it.optDouble("npu_usage", 0.0) }?.optString("model_id")
+            } catch (x: Exception) {
+                null
+            } ?: throw e
+            ApiLog.add("${short(target)} didn't finish loading in ${LOAD_PATIENCE_MS / 60_000} min beside the others: unloading ${short(big)} and trying again.", "Models", isProblem = true)
+            p.update("Unloading ${short(big)} (the load hung)", null)
+            stop(c, target)
+            stop(c, big)
+            unloaded.add(big)
+            launch(c, target, p, wait = false)
+            waitLoaded(c, target, p)
+        }
         return unloaded
     }
+
+    /** How long a load may take before it counts as hung (the biggest take about 2 minutes); as the agent's LOAD_PATIENCE_S. */
+    const val LOAD_PATIENCE_MS = 5 * 60_000L
 
     /** After a job: if models had to make room, unload `target` and load them back. */
     fun putBack(c: DeviceClient, target: String, unloaded: List<String>, p: Progress) {

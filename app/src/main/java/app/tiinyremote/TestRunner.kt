@@ -711,13 +711,13 @@ class Tests(
                             if (judge.id !in before) for (id in now - before) Tools.stop(c, id)
                             for (id in before - now) Tools.launch(c, id, Progress({ _, _ -> }, { false }), wait = false)
                         } catch (e: Exception) {
-                            ApiLog.add("Fresh quality tasks: couldn't load the earlier models back: ${e.message}", "Chat", isProblem = true)
+                            ApiLog.add("New Quality set: couldn't load the earlier models back: ${e.message}", "Chat", isProblem = true)
                         }
                     }
                 }
                 _fresh.value = keepFresh(text, judge.name)
             } catch (e: Exception) {
-                ApiLog.add("Fresh quality tasks: none (${e.message})", "Chat", isProblem = true)
+                ApiLog.add("New Quality set: none (${e.message})", "Chat", isProblem = true)
                 _fresh.value = "No new Quality set: ${e.message}"
             } finally {
                 deviceBusy.set(false)
