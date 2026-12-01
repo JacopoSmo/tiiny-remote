@@ -176,6 +176,15 @@ class JobAbout(unittest.TestCase):
         self.assertNotIn("spec", agent.public_job(j))
 
 
+class LogKept(unittest.TestCase):
+    def test_log_survives_a_restart(self):
+        setup_app()
+        agent.log("before the restart")
+        agent.LOG_BUF.clear()
+        agent.load_log()
+        self.assertIn("before the restart", [m for _, m in agent.LOG_BUF])
+
+
 class NightLeft(unittest.TestCase):
     def test_minutes_left(self):
         self.assertEqual(agent.night_left_min(6, 41, 7), 19)

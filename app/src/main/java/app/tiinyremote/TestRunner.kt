@@ -799,6 +799,8 @@ class Tests(
         prefs.edit().putString("auto_sent_$set", sent.toString()).apply()
     }
 
+    @Volatile private var autoWaitSaid = ""
+
     /**
      * Asked every few minutes (Screens): with Quick check on, the models it hasn't checked (or updated since) go to the
      * NAS to run now: it starts when the Tiiny is free and holds while the phone uses it. With Reference or Quality on,
@@ -815,8 +817,10 @@ class Tests(
             try {
                 val jobs = NasAgent.jobs(NightShift.connectors(app), log = false)
                 // One of ours already waiting or running: nothing new until it's done.
-                if (jobs.any { it.active && it.kind == "quality" }) {
-                    ApiLog.add("Tests by themselves: a quality test is already queued or running on the NAS; the next round waits for it", "Chat")
+                jobs.firstOrNull { it.active && it.kind == "quality" }?.let { j ->
+                    // Said once per waiting job, not every 10 minutes.
+                    if (autoWaitSaid != j.id) ApiLog.add("Tests by themselves: \"${j.title}\" is queued or running on the NAS; the next round waits for it", "Chat")
+                    autoWaitSaid = j.id
                     return@launch
                 }
                 if (autoOn(QualityMath.QUICK) && now - prefs.getLong("auto_quick_at", 0L) > 30 * 60_000L) {

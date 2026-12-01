@@ -129,6 +129,7 @@ object Stats {
             if (!sysRead) {
                 sysRead = true
                 if (System.currentTimeMillis() - sysMissingAt < 3_600_000L) return null
+                if (Tools.newTiinyOs(c)) return null // removed in TiinyOS 0.1.60: not asked at all
                 sys = try {
                     val r = c.request("GET", "/api/v1/sys/status", null, 5, log = false)
                     if (r.code == 404) sysMissingAt = System.currentTimeMillis()
@@ -330,6 +331,8 @@ object TiinyInfo {
         } catch (e: Exception) {
             null
         }
+        // Removed in TiinyOS 0.1.60: the token counts alone, without asking.
+        if (Tools.newTiinyOs(c) && tokens != null) return tokens to false
         val r = c.request("GET", "/api/v1/sys/performance?limit=200&sort_by=error_count", null, 10, log = false)
         if (!r.ok) {
             if (tokens != null) return tokens to false

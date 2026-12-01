@@ -1,5 +1,13 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.12 (NAS agent 2.5.7)
+- **The NAS agent keeps its log on disk:** an update or restart no longer loses the lines the app hasn't fetched yet
+  (this morning, the speed test's lines between 10:15 and the restart were lost).
+- **Quieter log:** "a quality test is already queued or running on the NAS" is said once per waiting test, not every
+  10 minutes, and names it.
+- **TiinyOS 0.1.60's removed routes aren't asked any more** (/api/v1/sys/status, /api/v1/sys/performance): no 404s in
+  the log; the token counts come alone.
+
 ## What's new in 5.3.11 (NAS agent 2.5.6)
 - **The speed test reads the model's own timings** where the Tiiny sends them (llama.cpp's "timings" in the answer):
   the main model's writing speed alone, without the wait for the first word, for prose and for code. New column "Main
