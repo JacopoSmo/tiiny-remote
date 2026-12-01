@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.DropdownMenuItem
@@ -910,7 +911,35 @@ internal fun FaultSection() {
     }
 }
 
-/** The NAS agent's queue: what waits for the night (or runs), each with ✕ to take it out. */
+/** A queued (or running, or failed) NAS job: when, how far, and what it will do. */
+@Composable
+private fun NasJobDialog(j: NasAgent.NasJob, onClose: () -> Unit) {
+    val time = java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault())
+    ScaledAlertDialog(
+        onDismissRequest = onClose,
+        title = { SignText((if (j.whenToRun == "night") "🌙 " else "") + j.title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    listOfNotNull(
+                        when (j.status) {
+                            "running" -> "Running" + (j.progress.ifBlank { null }?.let { ": $it" } ?: "")
+                            "failed" -> "Failed: ${j.summary}"
+                            else -> if (j.whenToRun == "night") "Waiting for the night shift" else "Waiting for the Tiiny to be free"
+                        },
+                        "Sent ${time.format(java.util.Date(j.created))}" + (j.started.takeIf { it > 0 }?.let { ", started ${time.format(java.util.Date(it))}" } ?: ""),
+                    ).joinToString("\n"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(j.about.ifBlank { "What it will do wasn't kept for this job: it was sent before app 5.3.7 and agent 2.5.3." })
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+    )
+}
+
+/** The NAS agent's queue: what waits for the night (or runs), each with ✕ to take it out; tap one for what it will do. */
 @Composable
 internal fun NightQueue(st: StudioViewModel) {
     val queue by st.nasQueue.collectAsState()
@@ -922,7 +951,10 @@ internal fun NightQueue(st: StudioViewModel) {
             queue.count { it.status == "failed" }.let { n -> if (n > 0) " ($n failed: $SIGN_REFRESH tries one again)" else "" },
         style = MaterialTheme.typography.bodyMedium,
     )
+    var shown by remember { mutableStateOf<NasAgent.NasJob?>(null) }
+    shown?.let { j -> NasJobDialog(queue.firstOrNull { it.id == j.id } ?: j) { shown = null } }
     for (j in queue) Row(verticalAlignment = Alignment.CenterVertically) {
+        // Tap the entry: what it will do (which models, for what, the prompt).
         SignText(
             (if (j.status == "failed") "✗ " else if (j.whenToRun == "night") "🌙 " else "") + j.title +
                 when (j.status) {
@@ -930,7 +962,7 @@ internal fun NightQueue(st: StudioViewModel) {
                     "failed" -> " · failed: ${j.summary.take(120)}"
                     else -> ""
                 },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).clickable { shown = j }.padding(vertical = 6.dp),
             style = MaterialTheme.typography.bodySmall,
             color = if (j.status == "failed") MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified,
         )

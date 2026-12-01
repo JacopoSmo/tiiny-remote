@@ -7,6 +7,9 @@ Download the .apk below on your phone and open it to install or update (or in th
   afterwards).
 - **Night jobs don't start in the night's last 45 minutes** (agent 2.5.3): a test queued at 06:35 started at 06:41
   and would have run into the morning. It now waits for the next night.
+- **Tap a job in the NAS queue** for what it will do: for a test, which models (or pairs), the tasks, who grades and
+  what's unloaded meanwhile; for a chat or something made in Create, which model with which prompt (size, length,
+  lyrics…), and when it was sent and started. For jobs sent from 5.3.7 on (agent 2.5.3 keeps the description).
 - "Fresh quality tasks" in the log is now "New Quality set", as everywhere else.
 
 ## What's new in 5.3.6 (NAS agent 2.5.2)

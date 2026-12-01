@@ -1894,7 +1894,10 @@ def new_job(spec_in):
     spec = spec_in.get("spec")
     if not isinstance(spec, dict):
         raise ValueError("spec must be an object")
+    # "about": what the job will do, in words the app wrote (which models, for what, with what prompt), shown when a
+    # queue entry is tapped (agent 2.5.3).
     j = {"id": jid, "app": CTX.app, "kind": kind, "when": when, "title": str(spec_in.get("title", kind))[:120],
+         "about": str(spec_in.get("about", ""))[:4000],
          "spec": spec, "status": "queued", "created": int(time.time() * 1000), "progress": "", "summary": "", "files": []}
     with LOCK:
         lst = load(JOBS_F, [])

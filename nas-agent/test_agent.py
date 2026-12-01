@@ -168,6 +168,14 @@ class NightWindow(unittest.TestCase):
         self.assertFalse(agent.in_window(3, 0, 4, 4))     # an empty window
 
 
+class JobAbout(unittest.TestCase):
+    def test_about_kept_and_listed(self):
+        setup_app()
+        j = agent.new_job({"kind": "chat", "when": "night", "title": "T", "about": "Model: X", "spec": {"model": "X", "prompt": "hi"}})
+        self.assertEqual(agent.public_job(j)["about"], "Model: X")
+        self.assertNotIn("spec", agent.public_job(j))
+
+
 class NightLeft(unittest.TestCase):
     def test_minutes_left(self):
         self.assertEqual(agent.night_left_min(6, 41, 7), 19)

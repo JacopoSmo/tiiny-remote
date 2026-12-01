@@ -35,9 +35,69 @@ object NightShift {
 
     /** Sends a job; blocking. */
     fun submit(ctx: Context, kind: String, whenToRun: String, title: String, spec: JSONObject): NasAgent.NasJob =
-        NasAgent.addJob(connectors(ctx), kind, whenToRun, title, spec).also {
+        NasAgent.addJob(connectors(ctx), kind, whenToRun, title, spec, about(kind, spec)).also {
             ApiLog.add("NAS agent: \"$title\" sent (${if (whenToRun == "night") "for tonight" else "to run now"})", "Automate")
         }
+
+    /**
+     * What a job will do, in words, from what's sent (shown when its queue entry is tapped): for a test which models,
+     * for what and graded by whom; for a chat or something made in Create, which model with which prompt.
+     */
+    fun about(kind: String, spec: JSONObject): String {
+        fun name(o: JSONObject?) = o?.optString("name")?.ifBlank { null }?.substringAfterLast('/') ?: o?.optString("id")?.substringAfterLast('/') ?: "?"
+        fun short(id: String) = id.substringAfterLast('/')
+        fun names(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { name(a!!.optJSONObject(it)) }
+        fun prompt(p: String) = if (p.length > 1500) p.take(1500) + "…" else p
+        return when (kind) {
+            "speed" -> {
+                val pairs = spec.optJSONArray("pairs") ?: JSONArray()
+                "Speed test, ${spec.optInt("runs", 1)} run${if (spec.optInt("runs", 1) != 1) "s" else ""} per pair " +
+                    "(main model + helper; everything else unloaded meanwhile):\n" +
+                    (0 until pairs.length()).joinToString("\n") { i ->
+                        pairs.optJSONObject(i).let { "• ${name(it?.optJSONObject("big"))} + ${name(it?.optJSONObject("small"))}" }
+                    }
+            }
+            "quality" -> {
+                val tasks = spec.optJSONArray("tasks") ?: JSONArray()
+                val titles = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
+                    .map { it.optString("title") + if (it.has("check")) " (checked by the app)" else "" }
+                val aside = (0 until (spec.optJSONArray("aside")?.length() ?: 0)).map { short(spec.getJSONArray("aside").optString(it)) }
+                listOfNotNull(
+                    "Models: " + names(spec.optJSONArray("models")).joinToString(", "),
+                    "Tasks (${titles.size}): " + titles.joinToString("; "),
+                    if (titles.all { "(checked" in it }) "No grader: every answer is checked by the app."
+                    else "Graded blind by ${name(spec.optJSONObject("judge"))}.",
+                    if (spec.has("given_answers")) "Only what failed before is asked again." else null,
+                    "Unloaded meanwhile and loaded again afterwards: " + (aside + "the d3 decision model").joinToString(", ") + ".",
+                ).joinToString("\n")
+            }
+            "chat" -> "Model: ${short(spec.optString("model"))}\nPrompt:\n" + prompt(spec.optString("prompt"))
+            "image", "video" -> {
+                val b = spec.optJSONObject("body") ?: JSONObject()
+                val edits = if (b.has("images")) b.getJSONArray("images").length() else if (b.has("image")) 1 else 0
+                listOfNotNull(
+                    "Model: ${short(spec.optString("model"))}",
+                    b.optString("size").ifBlank { null }?.let { "Size: $it" },
+                    if (kind == "video") b.optString("seconds").ifBlank { null }?.let { "Length: $it s" } else null,
+                    if (kind == "image" && spec.optInt("count", 1) > 1) "Images: ${spec.optInt("count")}" else null,
+                    if (edits > 0) "From $edits picture${if (edits != 1) "s" else ""} you gave" else null,
+                    "Prompt:\n" + prompt(b.optString("prompt")),
+                    b.optString("negative_prompt").ifBlank { null }?.let { "Not wanted: " + prompt(it) },
+                ).joinToString("\n")
+            }
+            "music" -> {
+                val cfg = spec.optJSONObject("config") ?: JSONObject()
+                val text = listOf("description", "caption", "prompt", "tags").firstNotNullOfOrNull { cfg.optString(it).ifBlank { null } } ?: ""
+                listOfNotNull(
+                    "Model: ${short(spec.optString("model"))}",
+                    spec.optInt("seconds", 0).takeIf { it > 0 }?.let { "Length: $it s" },
+                    text.ifBlank { null }?.let { "Description:\n" + prompt(it) },
+                    cfg.optString("lyrics").ifBlank { null }?.let { "Lyrics:\n" + prompt(it) },
+                ).joinToString("\n")
+            }
+            else -> spec.optString("model").ifBlank { null }?.let { "Model: ${short(it)}" } ?: ""
+        }
+    }
 
     /** The models of a test, as the NAS needs them. */
     private fun m(x: ModelInfo) = JSONObject().put("id", x.id).put("name", x.testKey)
