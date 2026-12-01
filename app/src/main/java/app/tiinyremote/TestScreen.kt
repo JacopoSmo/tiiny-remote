@@ -14,6 +14,8 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.style.TextOverflow
@@ -544,33 +546,61 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         enabled = chosen.isNotEmpty(),
     ) { BtnLabel("Tonight", symbol = "🌙") }
     quality?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "quality"); QueueLink() } }
-    // The last test's missing answers and grades: asked again on their own, the rest kept.
-    val last by t.lastQuality.collectAsState()
-    last?.let { lq ->
-        val (answers, grades) = remember(lq) { QualityMath.missing(lq.raw, t.taskSet(lq.raw.set).tasks) }
-        if ((answers.isNotEmpty() || grades.isNotEmpty()) && !testing) {
-            val (models, grader) = t.modelsOf(lq, s.models.filter { it.isChat })
-            Text(
-                "The last quality test is missing " + listOfNotNull(
-                    answers.takeIf { it.isNotEmpty() }?.let { "${it.size} answer${if (it.size != 1) "s" else ""} (" + it.map { a -> a.first }.distinct().joinToString() + ")" },
-                    grades.takeIf { it.isNotEmpty() }?.let { "${it.size} grade${if (it.size != 1) "s" else ""}" },
-                ).joinToString(" and ") + ". Those count as 1 until they're asked again.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = {
-                    if (grader != null) { if (nas) t.qualityOnNas(models, grader, night = false, again = lq) else t.qualityTest(models, grader, lq) }
-                }, enabled = grader != null && models.isNotEmpty()) { BtnLabel("Ask only these again", symbol = SIGN_REFRESH) }
-                if (tonight && grader != null) TextButton(onClick = { t.qualityOnNas(models, grader, night = true, again = lq) }, enabled = models.isNotEmpty()) {
-                    BtnLabel("Tonight", symbol = "🌙")
-                }
-            }
-        }
-    }
+    // The recent tests' missing answers and grades: asked again on their own, for the models you mark; the rest kept.
+    val incomplete by t.incomplete.collectAsState()
+    if (!testing) for (lq in incomplete) IncompleteQuality(lq, s, t, nas, tonight)
     AutoTestSwitches(s, t, nas, tonight)
     if (results) QualityResultsDialog(st) { results = false }
     if (info) QualityTasksInfo(set) { info = false }
+}
+
+/**
+ * One quality test still missing answers or grades: which, a chip per model with missing answers (all marked at first),
+ * and "Ask only these again" for the marked ones (or Tonight); ✕ forgets it. Answers are independent of each other, so
+ * asking some again later doesn't bias them; a task with a new answer is graded again with all its answers side by
+ * side, by the same grader, so its grades stay comparable within the test.
+ */
+@Composable
+private fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas: Boolean, tonight: Boolean) {
+    val (answers, grades) = remember(lq) { QualityMath.missing(lq.raw, t.taskSet(lq.raw.set).tasks) }
+    val (models, grader) = t.modelsOf(lq, s.models.filter { it.isChat })
+    val missingBy = answers.map { it.first }.distinct()
+    var marked by remember(lq.at) { mutableStateOf(missingBy.toSet()) }
+    // Grades only (no answer missing): the test's models as they were, for the grader to see all answers.
+    val ask = if (missingBy.isEmpty()) models else models.filter { it.testKey in marked }
+    val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH) }
+    Row(verticalAlignment = Alignment.Top) {
+        Text(
+            "${t.taskSet(lq.raw.set).title} of ${fmt.format(java.util.Date(lq.at))} is missing " + listOfNotNull(
+                answers.takeIf { it.isNotEmpty() }?.let { "${it.size} answer${if (it.size != 1) "s" else ""}" },
+                grades.takeIf { it.isNotEmpty() }?.let { "${it.size} grade${if (it.size != 1) "s" else ""}" },
+            ).joinToString(" and ") + ". Those count as 1 until they're asked again" +
+                (if (missingBy.isNotEmpty()) "; mark the models to ask:" else "."),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+        IconButton(onClick = { t.forgetIncomplete(lq.at) }) { Icon(Icons.Filled.Close, contentDescription = "Forget this one") }
+    }
+    if (missingBy.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (name in missingBy) {
+            val n = answers.count { it.first == name }
+            FilterChip(
+                selected = name in marked,
+                onClick = { marked = if (name in marked) marked - name else marked + name },
+                label = { Text("$name ($n)") },
+                enabled = models.any { it.testKey == name },
+            )
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = {
+            if (grader != null) { if (nas) t.qualityOnNas(ask, grader, night = false, again = lq) else t.qualityTest(ask, grader, lq) }
+        }, enabled = grader != null && ask.isNotEmpty()) { BtnLabel("Ask only these again", symbol = SIGN_REFRESH) }
+        if (tonight && grader != null) TextButton(onClick = { t.qualityOnNas(ask, grader, night = true, again = lq) }, enabled = ask.isNotEmpty()) {
+            BtnLabel("Tonight", symbol = "🌙")
+        }
+    }
 }
 
 /**
@@ -639,7 +669,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol<QualityRecord>("Model", 150.dp, { it.model }),
                             StatCol("Grade", 56.dp, { g(it.average) }, { it.average }),
                         ) + set.tasks.map { t ->
-                            StatCol<QualityRecord>(t.title, 84.dp, { g(it.perTask[t.id]) }, { it.perTask[t.id] })
+                            StatCol<QualityRecord>(t.title, 84.dp, { g(it.perTask[t.id]) + if (t.id in it.noThink) " ✱" else "" }, { it.perTask[t.id] })
                         } + listOf(
                             StatCol("s per answer", 80.dp, { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
                             StatCol("Graded by", 120.dp, { it.judge }),
@@ -675,7 +705,8 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                     )
                 }
                 Text(
-                    "Grade: 1–10, the average of the tasks; 🏆 the best of a column. Grades compare only within one set of tasks and " +
+                    "Grade: 1–10, the average of the tasks; 🏆 the best of a column. ✱ answered without thinking: the model's " +
+                        "thinking used up all its room without an answer, so it was asked once more with thinking off. Grades compare only within one set of tasks and " +
                         "with the same grader. The grader sees each task's answers side by side as A, B, C… in a shuffled order, not who " +
                         "wrote them; tasks with one right answer are checked by the app's code instead. One test is a small sample: " +
                         "differences under about one point are within chance. A grader that is also among the tested models may favour " +
@@ -701,7 +732,9 @@ internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String 
         for (r in inSet.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.sortedByDescending { if (it.average.isNaN()) -1.0 else it.average }) {
             append(r.model).append(": ").append(SpeedMath.f(r.average)).append(" · ${SpeedMath.f(r.secs)} s per answer · ${gradedBy(r.judge)}")
                 .append(if (r.note.isNotBlank()) " · ⚠ ${r.note}" else "").append('\n')
-            append("   ").append(set.tasks.joinToString(" · ") { t -> "${t.title} ${r.perTask[t.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" }).append('\n')
+            append("   ").append(set.tasks.joinToString(" · ") { t ->
+                "${t.title} ${r.perTask[t.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" + if (t.id in r.noThink) " ✱ (without thinking)" else ""
+            }).append('\n')
         }
         append('\n')
     }

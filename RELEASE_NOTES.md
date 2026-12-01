@@ -1,5 +1,16 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.16 (NAS agent 2.5.8)
+- **No answer because the thinking ran out of room? Asked once more without thinking:** gemma-4-26B thought for
+  16k tokens on five tasks without answering, which counted as 1. Now such a task is asked again with thinking off,
+  on the phone and on the NAS; the grade counts and is marked ✱ ("answered without thinking") in 📊 and the shared
+  text.
+- **Ask again what's missing, for the models you mark, from any of the last five tests:** each quality test still
+  missing answers or grades stays listed under the test (a later test no longer pushes it out), with a chip per model
+  (all marked at first) and ✕ to forget it. Answers don't depend on each other, so asking some later doesn't bias
+  them; a task with a new answer is graded again with all its answers side by side, by the same grader, so its
+  grades stay comparable within the test.
+
 ## What's new in 5.3.15
 - **Quieter log during long NAS tests:**
   - "Always ready: no room for …" is said once per model until there's room for it again (it came every minute,
