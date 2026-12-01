@@ -1,6 +1,18 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
-## What's new in 5.3.8 (NAS agent 2.5.4)
+## What's new in 5.3.10 (NAS agent 2.5.5)
+From the latest community notes (tiiny-api-notes, Tiiny Studio 0.7.3, TiinyOS 0.1.60):
+- **Thinking switches off on every model but gpt-oss:** a model that says it can't think may reason anyway (Qwen-Image's
+  prompt enhancers: 41 s instead of 5 for a rewrite), and one that says thinking can't be switched off (Ornith-1.5)
+  switches off all the same. Thinking off now always sends the switch, one way everywhere (chat, Code, tests, helpers,
+  automations, the NAS agent).
+- **A model counts as loaded only when it's ready:** it shows among the running ones while it still loads and answers
+  "is not loaded" until then; waiting for a load now waits for "running, 100%", as the NAS agent does.
+- **Speak on TiinyOS 0.1.60 goes through the Tiiny's gateway only:** 0.1.60 fixed the voice models' lost sentences
+  there, so every voice works over USB and the VPN too, without the 2 s check for the model's own port. On older
+  TiinyOS nothing changes.
+
+## What's new in 5.3.9 (NAS agent 2.5.4)
 - **The speed test measures code too:** the main model alone writes a short Python function, besides the story. The
   Tiiny's speculative decoding (a draft model guesses ahead, the model checks the guesses) gets about 6 tokens
   accepted per round for code against 2 to 3 for prose (Tiiny support), so a 27B Turbo can write code much faster than

@@ -229,10 +229,7 @@ object Recs {
                 .put(JSONObject().put("role", "system").put("content", SYSTEM))
                 .put(JSONObject().put("role", "user").put("content", user)))
             .also { b ->
-                when (mode) {
-                    "always" -> b.put("reasoning_effort", if (think) "high" else "low")
-                    "switch" -> b.put("chat_template_kwargs", JSONObject().put("enable_thinking", think))
-                }
+                Tools.thinking(b, mode, think, effort = "high")
             }
         var thought = 0
         var lastShown = 0L

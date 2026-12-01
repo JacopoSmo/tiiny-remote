@@ -47,11 +47,24 @@ object Tools {
         return (0 until list.length()).mapNotNull { list.optJSONObject(it)?.optString("model_id")?.takeIf { s -> s.isNotBlank() } }.toSet()
     }
 
+    /**
+     * The models ready to answer: an instance with status "running" and progress 100. A model shows among the running
+     * ones while it still loads, and answers "is not loaded" until then (Tiiny Studio's DEVICE-API; the NAS agent's
+     * ready_ids).
+     */
+    fun readyIds(c: DeviceClient): Set<String> {
+        val run = c.request("GET", "/api/v1/models/running", null, 15, log = false).json()
+        val list = run.optJSONObject("instances")?.optJSONArray("running") ?: return emptySet()
+        return (0 until list.length()).mapNotNull { list.optJSONObject(it) }
+            .filter { it.optString("status") == "running" && it.optDouble("progress", 100.0) >= 100.0 }
+            .mapNotNull { it.optString("model_id").takeIf { s -> s.isNotBlank() } }.toSet()
+    }
+
     fun waitLoaded(c: DeviceClient, model: String, p: Progress, limitMs: Long = 420_000) {
         val until = System.currentTimeMillis() + limitMs // the biggest models take about 2 minutes
         while (System.currentTimeMillis() < until) {
             check(p)
-            if (model in runningIds(c, log = false)) return
+            if (model in readyIds(c)) return
             Thread.sleep(3_000)
         }
         throw MediaException("${short(model)} didn't finish loading.")
@@ -174,14 +187,26 @@ object Tools {
             val item = data.optJSONObject(i) ?: continue
             if (item.optString("id") == model) t = item.optJSONObject("thinking")
         }
+        // Only gpt-oss truly can't stop (and refuses enable_thinking). A model reported as thinking but not switchable
+        // (Ornith-1.5) switches off with enable_thinking all the same (tiiny-api-notes: "the store is right").
         val mode = when {
-            t == null -> if (model.contains("gpt-oss")) "always" else "switch"
+            model.contains("gpt-oss") -> "always"
+            t == null -> "switch"
             !t.optBoolean("supported", false) -> "none"
-            t.optBoolean("toggleable", false) -> "switch"
-            else -> "always"
+            else -> "switch"
         }
         if (t != null) thinkingModes[c.base + " " + model] = mode // only what the Tiiny actually said is kept
         return mode
+    }
+
+    /**
+     * Thinking on or off for one request, the same way everywhere: gpt-oss ("always") by its effort ([effort] on,
+     * "low" off); every other model by enable_thinking, "none" too: a model that reports it can't think may reason
+     * anyway (Qwen-Image's prompt enhancers) unless told not to; the flag is ignored where it means nothing.
+     */
+    fun thinking(body: JSONObject, mode: String, on: Boolean, effort: String = "medium"): JSONObject = body.apply {
+        if (mode == "always") put("reasoning_effort", if (on) effort else "low")
+        else put("chat_template_kwargs", JSONObject().put("enable_thinking", on && mode == "switch"))
     }
 
     /** What thinkingMode found per model, so helpers called several times at once don't each ask again. */
@@ -492,6 +517,20 @@ object Tools {
         null
     }
 
+    /**
+     * TiinyOS 0.1.60 or newer: its upgrade service v2 answers (404 before). It fixed the voice models' gateway; asked
+     * once per Tiiny address.
+     */
+    fun newTiinyOs(c: DeviceClient): Boolean = newOs.getOrPut(c.base) {
+        try {
+            c.request("GET", "/upgrade/api/v2/device", null, 10, log = false).ok
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private val newOs = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
     /** A loaded model's own port, if this connection reaches it (2 s check); else null. The port takes no key. */
     private fun ownPort(c: DeviceClient, model: String): DeviceClient? = try {
         val run = c.request("GET", "/api/v1/models/running", null, 15, log = false).json()
@@ -545,11 +584,12 @@ object Tools {
         if (language.isNotBlank()) body.put("language", language)
         val parts = chunks(text)
         val wavs = ArrayList<ByteArray>()
-        // The voice model's own port first, where this connection reaches it (home Wi-Fi or the VPN): through the
-        // gateway, MOSS-TTS-Nano, OmniVoice, VoxCPM2, Qwen3-TTS CustomVoice and VibeVoice-Realtime answer 500 for many
-        // texts, and for others a WAV missing its last sentence (TiinyOS 0.1.39, found by Tiiny Studio). Once the own
-        // port fails, the gateway takes the rest.
-        var direct = speechDirect(c, model)
+        // Up to TiinyOS 0.1.39, the voice model's own port first, where this connection reaches it (home Wi-Fi or the
+        // VPN): through the gateway, MOSS-TTS-Nano, OmniVoice, VoxCPM2, Qwen3-TTS CustomVoice and VibeVoice-Realtime
+        // answered 500 for many texts, and for others a WAV missing its last sentence (found by Tiiny Studio). Once the
+        // own port fails, the gateway takes the rest. TiinyOS 0.1.60 fixed the gateway: it's used alone there.
+        val gatewayFixed = newTiinyOs(c)
+        var direct = if (gatewayFixed) null else speechDirect(c, model)
         for ((i, part) in parts.withIndex()) {
             check(p)
             p.update(
@@ -577,7 +617,7 @@ object Tools {
                 continue
             }
             val e = r.error()
-            if (e.contains("upstream TTS model failed")) {
+            if (e.contains("upstream TTS model failed") && !gatewayFixed) {
                 throw MediaException(
                     "${short(model)} failed on the device. Through TiinyOS's gateway several voice models fail on many texts " +
                         "(MOSS-TTS-Nano, OmniVoice, VoxCPM2, Qwen3-TTS CustomVoice, VibeVoice-Realtime). Kokoro-82M and " +
@@ -966,10 +1006,7 @@ object Tools {
             .put("messages", JSONArray()
                 .put(JSONObject().put("role", "system").put("content", system))
                 .put(JSONObject().put("role", "user").put("content", user)))
-        // "none" too: Qwen-Image's prompt enhancer reports it can't think, yet reasons until its tokens run out unless
-        // told not to (found by Tiiny Studio); the flag is ignored where it means nothing.
-        if (mode == "always") body.put("reasoning_effort", "low")
-        else body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
+        thinking(body, mode, on = false)
         val r = c.request("POST", "/v1/chat/completions", body, timeoutSec)
         if (!r.ok) throw MediaException(r.error())
         val text = r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content") ?: ""

@@ -266,10 +266,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                         if (halt.get()) break
                         val body = JSONObject().put("model", model).put("messages", convo).put("stream", true)
                             .put("max_tokens", if (mode == "build") 8192 else 4096)
-                        when (tm) {
-                            "switch" -> body.put("chat_template_kwargs", JSONObject().put("enable_thinking", think))
-                            "always" -> body.put("reasoning_effort", if (think) "medium" else "low")
-                        }
+                        Tools.thinking(body, tm, think)
                         if (round < rounds) body.put("tools", tools)
                         val done = Work.labelled("Code: working on a project") { c.streamChat(body, { content, _ -> if (content.isNotEmpty()) show(content) }, { halt.get() }) }
                         if (halt.get() || done.calls.isEmpty()) break
