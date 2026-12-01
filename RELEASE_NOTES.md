@@ -1,5 +1,14 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.4.2
+- **Gaps, a fourth switch under "By themselves on the NAS":** when there's nothing new to test, it closes what's out
+  of date or incomplete in the empty night shift, one kind a night, the recommended models first: the Reference for
+  models updated since their result or graded by another grader than today's (up to 8), the Quality set for updated
+  models (up to 4), and speed pairs with "—" columns or an updated model (up to 8). Each gap is tried once, so a
+  model that keeps failing doesn't come back every night. From now on each result notes the model's version.
+- **Prompt enhancers aren't asked again** in the incomplete tests (their chips stay off): at 22:15 a rerun asked
+  Qwen-Image-2.1-PE-I2I, which answered nothing.
+
 ## What's new in 5.4.1 (NAS agent 2.5.10)
 - **Choose the next test while one runs on the NAS:** the models of the speed and quality tests, 🌙 Tonight and the
   incomplete tests stay usable during a NAS test (they were greyed out), so the next one can go into tonight's queue.

@@ -576,12 +576,13 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
 @Composable
 private fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas: Boolean, tonight: Boolean, queued: NasAgent.NasJob?) {
     val (answers, grades) = remember(lq) { QualityMath.missing(lq.raw, t.taskSet(lq.raw.set).tasks) }
-    val (models, grader) = t.modelsOf(lq, s.models.filter { it.isChat })
+    // Prompt enhancers aren't asked again: they rewrite prompts instead of answering them (their chips stay off).
+    val (models, grader) = t.modelsOf(lq, s.models.filter { it.isChat }).let { (l, g) -> l.filter { !it.isPromptEnhancer } to g }
     val tasks = t.taskSet(lq.raw.set).tasks
     val selfGraded = remember(lq) { QualityMath.selfGraded(lq.raw, tasks) }
     val second = if (selfGraded && grader != null) t.judge2Of(lq, s.models.filter { it.isChat }, grader) else null
     val missingBy = answers.map { it.first }.distinct()
-    var marked by remember(lq.at) { mutableStateOf(missingBy.toSet()) }
+    var marked by remember(lq.at) { mutableStateOf(missingBy.filter { n -> models.any { it.testKey == n } }.toSet()) }
     // Grades only (no answer missing): the test's models as they were, for the grader to see all answers.
     val ask = if (missingBy.isEmpty()) models else models.filter { it.testKey in marked }
     val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH) }
@@ -655,18 +656,21 @@ private fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas: 
  */
 @Composable
 private fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boolean) {
-    var on by remember { mutableStateOf(listOf(QualityMath.QUICK, QualityMath.REFERENCE, "quality").associateWith { t.autoOn(it) }) }
+    var on by remember { mutableStateOf(listOf(QualityMath.QUICK, QualityMath.REFERENCE, "quality", "gaps").associateWith { t.autoOn(it) }) }
     val history by t.qualityHistory.collectAsState()
     val freshSets by t.freshSets.collectAsState()
     HorizontalDivider(Modifier.padding(vertical = 4.dp))
     Text("By themselves on the NAS", style = MaterialTheme.typography.titleSmall)
     val chats = remember(s.models) { t.testable(s.models) }
+    val speedLog by t.speedHistory.collectAsState()
+    val gapCount = remember(s.models, history, speedLog, freshSets) { t.gaps(s.models).count }
     fun open(set: String) = chats.count { m -> history.none { it.set == set && it.model == m.testKey && !it.average.isNaN() } }
     for ((level, title, text, needsNight) in listOf(
         Quad(QualityMath.QUICK, "Quick check", "The floor: 3 tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
         Quad(QualityMath.REFERENCE, "Reference", "The 8 fixed tasks (strong or weak). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
         Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). The same, up to 4 a night. ${open(q.id)} without results." }
             ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
+        Quad("gaps", "Gaps", "Results out of date or incomplete, tested again in a night shift with nothing else queued, one kind a night, the recommended models first: Reference results of models updated since (up to 8) or graded by another grader than today's, Quality results of updated models (up to 4), speed pairs with \u201c—\u201d columns or an updated model (up to 8). Each gap is tried once. ${gapCount} open.", true),
     )) {
         val can = if (needsNight) tonight else nas
         Row(verticalAlignment = Alignment.CenterVertically) {
