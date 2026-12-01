@@ -21,7 +21,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   model by quality so far (its own answers by the second best, also afterwards for an older test); tasks with one right answer are checked by the app's code. Three levels: Quick check (the
   floor, no grader), Reference (fixed, comparable over months) and Quality (harder, written by the best model plus 3 the
   app makes; renewed once a month with the night shift, or when too easy). Switches let the NAS run them by itself:
-  the quick check whenever the Tiiny is free, the Reference and Quality in an empty night shift. The **NPU faults** seen per pair of models, with the temperature then (loading such a pair asks first).
+  the quick check whenever the Tiiny is free, the Reference and Quality in an empty night shift, and **Gaps** (results
+  out of date or incomplete: updated models, another grader, speed pairs with "—" columns) when nothing is new. The **NPU faults** seen per pair of models, with the temperature then (loading such a pair asks first).
   📊 Statistics keeps every result, the waits in your chats and how much of a chat the Tiiny reused; ⓘ shows every
   prompt word for word. With the NAS agent, tests run on the NAS, now or tonight.
 - **Night shift:** the NAS agent works through a night queue of tests, images, edits, videos and songs, sent with
