@@ -70,7 +70,7 @@ data class SpeedRecord(
             o.optLong("at"), o.optString("big"), o.optString("small"), o.optInt("runs", 1),
             o.optDouble("big_rate"), o.optDouble("small_rate"), o.optDouble("both"), o.optDouble("helper"), o.optInt("outliers"),
             o.optDouble("small_job"), o.optDouble("big_job"), o.optDouble("prefix_cold"), o.optDouble("prefix_same"),
-            o.optString("by", "phone").ifBlank { "phone" }, o.optString("note"), o.optDouble("big_code_rate"),
+            o.optString("by", "phone").ifBlank { "phone" }, note = o.optString("note"), bigCodeRate = o.optDouble("big_code_rate"),
         )
 
         /**
