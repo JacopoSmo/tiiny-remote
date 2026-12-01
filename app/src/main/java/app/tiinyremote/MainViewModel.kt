@@ -177,7 +177,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var readyTried = 0L
-    private var readyNoRoom = ""
+    /** The models "no room" was said for: once each, until there's room for it again (not every minute). */
+    private val readyNoRoom = HashSet<String>()
     @Volatile private var readyNasWait = ""
 
     /**
@@ -204,14 +205,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // The smallest of its kind on the Tiiny, leaving the most room for the chat models (the one projects use).
             val m = smallestOfKind(models.filter { kind(it) && it.id !in _state.value.unavailable }) ?: continue
             if ((m.npuUsage ?: 100.0) > free) {
-                if (readyNoRoom != m.id) {
-                    readyNoRoom = m.id
+                if (readyNoRoom.add(m.id)) {
                     ApiLog.add("Always ready: no room for ${m.name} (${Math.round(m.npuUsage ?: 0.0)}% of the NPU) beside the loaded models; it loads once there is.", "Models")
                 }
                 continue
             }
             readyTried = now
-            readyNoRoom = ""
+            readyNoRoom.remove(m.id)
             viewModelScope.launch {
                 try {
                     // Not while the NAS runs a test: it unloaded the others for clean timing (and puts them back itself).

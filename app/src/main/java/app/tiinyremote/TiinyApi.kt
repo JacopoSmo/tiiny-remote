@@ -250,6 +250,7 @@ class TiinyApi(url: String, private val key: String) {
          */
         @Volatile
         private var lastRoutineProblem: String? = null
+        private val routineSaid = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
         fun normalize(url: String): String {
             var u = url.trim().trimEnd('/')
@@ -315,9 +316,13 @@ class TiinyApi(url: String, private val key: String) {
         } catch (e: Exception) {
             // Network errors (and anything unexpected) become one readable error instead of a crash.
             val problem = "$method $path ${e.javaClass.simpleName}"
-            if (!routine || lastRoutineProblem != problem) {
-                if (routine) lastRoutineProblem = problem
-                ApiLog.add("$method $base$path\n  -> ${e.javaClass.simpleName}: ${e.message}")
+            // A routine check (the model list, every few seconds) that times out while the Tiiny is busy: said at most
+            // every 10 minutes per check, not each time between two answers that came.
+            val now = System.currentTimeMillis()
+            if (!routine || (lastRoutineProblem != problem && now - (routineSaid[problem] ?: 0L) > 600_000L)) {
+                if (routine) { lastRoutineProblem = problem; routineSaid[problem] = now }
+                ApiLog.add("$method $base$path\n  -> ${e.javaClass.simpleName}: ${e.message}" +
+                    if (routine && e is java.net.SocketTimeoutException) "\n  (a routine check; the Tiiny was busy or slow to answer)" else "")
             }
             throw TiinyException(
                 TiinyException.Kind.UNREACHABLE,

@@ -1,5 +1,12 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.15
+- **Quieter log during long NAS tests:**
+  - "Always ready: no room for …" is said once per model until there's room for it again (it came every minute,
+    24 times in a row, when another always-ready model loaded in between).
+  - The model list's check that times out while the Tiiny is busy is said at most every 10 minutes, marked as a
+    routine check (it came every few minutes during the quality test).
+
 ## What's new in 5.3.14
 - The speed test's ⓘ and the README describe all it measures now: code speed, the model's own timings, First word
   and Draft gain.
