@@ -3,13 +3,14 @@
 An Android app to run a Tiiny AI Pocket Lab from your phone, at home or over WireGuard. It talks to the Tiiny
 the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 
-- **Models:** installed models with filters (Chat, Makes things, Sees images, Thinks, Mixture of experts), types,
-  sorting, favourites, your own short names and "About this model". Mixture-of-experts models (…-A3B, gpt-oss)
-  are tagged "MoE". Load and unload, with a swap offer when the NPU is full.
+- **Models:** installed models with filters (Chat, Makes things, Sees images, Thinks, Mixture of experts, 👍 only the
+  recommended), types, sorting (name, NPU load, recommended first, type), favourites, your own short names and "About
+  this model" (with Reinstall). Mixture-of-experts models (…-A3B, gpt-oss) are tagged "MoE". Load and unload, with a
+  swap offer when the NPU is full; a load that hangs is tried again once with the biggest other model unloaded.
 - **Store:** browse TiinyOS's Model Store, download models (progress, pause, cancel), update models with a newer
   version, and delete models from the Tiiny.
 - **Live strip:** online/offline, models loaded, helper on/off, NPU and CPU load (colour-coded), NPU memory and RAM
-  in GB, power and temperature (temperatures via the NAS agent, 2.1 or newer); tap it for the full panel (main and helper model,
+  in GB, power and temperature (temperatures via the NAS agent); tap it for the full panel (main and helper model,
   Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt).
 - **Test:** the **speed test** with the fast helper model it's about (a small chat model beside the main one that names
   chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; ⚡ in the chat's
@@ -23,19 +24,22 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   📊 Statistics keeps every result, the waits in your chats and how much of a chat the Tiiny reused; ⓘ shows every
   prompt word for word. With the NAS agent, tests run on the NAS, now or tonight.
 - **Night shift:** the NAS agent works through a night queue of tests, images, edits, videos and songs, sent with
-  🌙 Tonight (planned any time, without loading the model); it waits when the Tiiny is hot; results in the app and a
-  report in the morning. **Load ahead** (Settings → In the background) learns when you use which model; Suggest offers
+  🌙 Tonight (planned any time, without loading the model); it waits when the Tiiny is hot, and a job starts only
+  with at least 45 minutes of the night left. Tap a job in the queue for what it will do (models, tasks, prompt) and
+  about how long it takes, learnt from the jobs that finished. Results in the app and a report in the morning. **Load ahead** (Settings → In the background) learns when you use which model; Suggest offers
   it, Automatic loads it into free room.
-- **Recommended models:** 👍 in every model menu, a table with why, and ✦ a review by the Tiiny's own AI that weighs
-  your own speed and quality measurements.
-- **Chat:** several chats side by side, saved on the phone, with a Thinking slider (Off, Auto, Low, Medium, High,
+- **Recommended models:** 👍 in every model menu and beside each model, a table with why, and ✦ a review by the
+  Tiiny's own AI that weighs your own speed and quality measurements. Chat, Code and Create open with theirs (one
+  already loaded first).
+- **Chat:** several chats side by side, saved on the phone; Send loads the model first if needed. A Thinking slider (Off, Auto, Low, Medium, High,
   Max), "Can make things" (images, voice, music from the chat), images and files attached with ＋ (PDF, Word, Excel,
   PowerPoint, text, read on the phone), 🎤 dictation with the Tiiny's speech-to-text, History with each chat's last
   model, Save or incognito, web search (your SearXNG, else Tavily, Bing,
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and a jump-to-newest button.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; files to
-  edit, a web-page preview, Share as .zip and GitHub (import, push, new private repository).
+  edit, a web-page preview (cut off from your home network), Share as .zip and GitHub (import, push, new private
+  repository).
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP, read-only), on the phone or
   around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.5; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too.
@@ -71,7 +75,7 @@ Tiiny); a failing check stops the release. Work in progress is checked on the `w
 nothing released).
 
 Every push to `main` builds the app on GitHub. Open this repository's **Releases** on the phone, download the
-newest `TiinyRemote-5.2.x.apk` (the one marked Latest) and open it. Newer builds install over the old one and keep your settings.
+newest `TiinyRemote-5.3.x.apk` (the one marked Latest) and open it. Newer builds install over the old one and keep your settings.
 
 Pre-releases named "Tiiny Remote Experimental" come from the `experimental` branch and install as a separate app,
 "Tiiny Remote Exp", with its own settings; they're for trying new features and never marked Latest.
@@ -93,6 +97,11 @@ and the NAS login for the SSH unlock fallback.
 - Pages the chat opens can only be on the public internet, never on your home network, and only addresses from
   the chat's own search results or that you typed: a web page can't make the model send your chat elsewhere.
 - Only web links (http/https) can be tapped in answers and sources.
+- Code's preview of a web page can't reach your home network (the Tiiny, the NAS); the web (e.g. a CDN) still works.
+- The quick ways in (tile, widget, the icon's long-press menu) carry a secret of this install: another app opening
+  Tiiny Remote can't start the microphone or read the clipboard through them.
+- What no Undo brings back (clearing a history or the log, deleting, forgetting a key, Unload all, Interrupt,
+  Reinstall) takes two taps; the first says what will happen.
 - The shared log leaves out emails, keys, tokens, passwords, account names, and what identifies the device (serial
   number, device ID, its name, MAC addresses), and
   never contains your content (chat answers, text read from documents, transcripts): only its size.
