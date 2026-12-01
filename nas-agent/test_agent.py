@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -641,3 +642,11 @@ class Endpoints(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FreshInstall(unittest.TestCase):
+    def test_no_config_yet_means_no_tiiny_host(self):
+        with mock.patch.object(agent, "configs", return_value={}):
+            self.assertEqual("", agent.tiiny_host())
+        with mock.patch.object(agent, "configs", return_value={"exp": {"tiiny": {"url": "http://10.0.0.5"}}}):
+            self.assertEqual("10.0.0.5", agent.tiiny_host())

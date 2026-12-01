@@ -2139,8 +2139,8 @@ def temp_line():
 def tiiny_host():
     """The Tiiny's address as the app sent it (the normal app's setup first)."""
     cs = configs()
-    for app in ["normal"] + sorted(a for a in cs if a != "normal"):
-        url = (cs[app].get("tiiny", {}) or {}).get("url", "").strip()
+    for app in sorted(cs, key=lambda a: (a != "normal", a)):
+        url = ((cs[app] or {}).get("tiiny", {}) or {}).get("url", "").strip()
         if url:
             host = urllib.parse.urlsplit(url if "://" in url else "http://" + url).hostname
             if host:
@@ -2230,8 +2230,12 @@ def temps_tick():
 
 def temps_loop():
     while True:
-        if tiiny_host():
-            temps_tick()
+        # A failure is logged and the next round tries again: the loop must never die.
+        try:
+            if tiiny_host():
+                temps_tick()
+        except Exception as e:
+            log(f"Temperatures: {e}")
         time.sleep(TEMP_EVERY_S)
 
 
