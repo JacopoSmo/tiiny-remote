@@ -912,11 +912,20 @@ class Tests(
         // Asked again: the grades of the earlier, incomplete run make way for the completed ones.
         val earlier = if (replaces > 0) _qualityHistory.value.filter { it.at != replaces } else _qualityHistory.value
         val list = (recs + earlier).take(200)
+        // Asked again: which models got answers they lacked, for the first line (the log shows only that one).
+        val before = _incomplete.value.firstOrNull { it.at == replaces }?.raw
+        val newly = if (before == null) emptyList() else raw.answers.filter { a ->
+            a.text.isNotBlank() && before.answers.none { it.task == a.task && it.model == a.model && it.text.isNotBlank() }
+        }.map { it.model }.distinct()
         // The test it completes leaves the list of incomplete ones; this one joins it if it still misses something.
         setIncomplete(listOf(LastQuality(raw, at, by)) + _incomplete.value.filter { it.at != replaces })
         prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
         _qualityHistory.value = list
-        return QualityMath.summary(raw, tasks) + if (note.isNotBlank()) "\n⚠ $note during the test: the answer times may be longer than usual." else ""
+        val summary = QualityMath.summary(raw, tasks)
+        val head = if (replaces > 0) "Asked again: " + (if (newly.isEmpty()) "no new answers" else newly.joinToString("; ") { m ->
+            summary.lineSequence().firstOrNull { it.startsWith("$m:") } ?: m
+        }) + "\n" else ""
+        return head + summary + if (note.isNotBlank()) "\n⚠ $note during the test: the answer times may be longer than usual." else ""
     }
 
     /** Only [keep] loaded on the Tiiny: the others unloaded, the missing ones loaded (and waited for). */

@@ -1,5 +1,10 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.20
+- **"Asked again" says what it got:** the result of asking a test's missing answers again starts with the models that
+  got them and their new grades ("Asked again: gemma-4-26B-A4B-it: 6.9 of 10 …"); before, the log showed the test's
+  best model (Arete 9.1), which hadn't changed.
+
 ## What's new in 5.3.19
 - **Always ready doesn't load into a NAS test when the NAS is slow to answer:** at 18:00 the NAS didn't answer the
   question "running a test?" once, and MOSS-Transcribe loaded in the middle of the speed test. Not knowing now means
