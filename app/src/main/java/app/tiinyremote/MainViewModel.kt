@@ -131,6 +131,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { refresh() }
     }
 
+    /** When the Tiiny last answered the routine check. */
+    @Volatile private var lastOnline = 0L
+
     private suspend fun refresh() {
         updateVpnStatus()
         val st = settings
@@ -150,6 +153,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (_state.value.unavailable.any { it in nowRunning }) setUnavailable(_state.value.unavailable - nowRunning)
             logOccupants(cat.models)
             keepReady(cat.models)
+            lastOnline = System.currentTimeMillis()
             _state.update {
                 it.copy(
                     device = DeviceState.ONLINE,
@@ -163,6 +167,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (Background.visible) autoVpn(reachable = true) // switching opens WireGuard: only with the app on screen
             connectedNote()
         } catch (e: TiinyException) {
+            // Busy (connected, slow to answer, during a NAS test say): still online for up to 2 minutes, the models as
+            // they were; not a reason to switch the VPN.
+            if (e.busy && _state.value.device == DeviceState.ONLINE && System.currentTimeMillis() - lastOnline < 120_000) return
             val ds = when (e.kind) {
                 TiinyException.Kind.LOCKED -> DeviceState.LOCKED
                 TiinyException.Kind.UNAUTHORIZED -> DeviceState.UNAUTHORIZED
@@ -216,14 +223,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     // Not while the NAS runs a test: it unloaded the others for clean timing (and puts them back itself).
                     val app = getApplication<Application>()
+                    // Not sure (the NAS didn't answer): not loaded now, asked again next minute. Before, a NAS that
+                    // didn't answer once let MOSS load into the middle of a speed test.
+                    val unsure = NasAgent.NasJob.from(org.json.JSONObject().put("id", "?").put("title", "the NAS didn't answer").put("kind", "speed").put("status", "running"))
                     val test = withContext(Dispatchers.IO) {
-                        runCatching {
-                            if (NightShift.ready(app)) NasAgent.jobs(NightShift.connectors(app), log = false)
-                                .firstOrNull { it.status == "running" && it.kind in setOf("speed", "quality") } else null
-                        }.getOrNull()
+                        if (!NightShift.ready(app)) null else runCatching {
+                            NasAgent.jobs(NightShift.connectors(app), log = false)
+                                .firstOrNull { it.status == "running" && it.kind in setOf("speed", "quality") }
+                        }.getOrElse { unsure }
                     }
                     if (test != null) {
-                        if (readyNasWait != test.id) ApiLog.add("Always ready: waiting, the NAS is running a test (${test.title})", "Models")
+                        if (readyNasWait != test.id) ApiLog.add(
+                            if (test.id == "?") "Always ready: waiting, the NAS didn't answer (it may be running a test)"
+                            else "Always ready: waiting, the NAS is running a test (${test.title})", "Models",
+                        )
                         readyNasWait = test.id
                         return@launch
                     }

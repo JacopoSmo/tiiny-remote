@@ -1,5 +1,13 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.3.19
+- **Always ready doesn't load into a NAS test when the NAS is slow to answer:** at 18:00 the NAS didn't answer the
+  question "running a test?" once, and MOSS-Transcribe loaded in the middle of the speed test. Not knowing now means
+  waiting a minute and asking again.
+- **"Busy" isn't "unreachable":** when the Tiiny takes the connection but doesn't answer in time (a NAS test keeps it
+  busy), the app stays online with the models as they were for up to 2 minutes, instead of switching to
+  UNREACHABLE; a connection that fails is still unreachable at once.
+
 ## What's new in 5.3.18
 - **A test asked again shows it:** once its missing answers are queued on the NAS, it says "Asked again: in the NAS
   queue (🌙 tonight)" (or "being asked again now") with the queue link, instead of offering the buttons a second time.

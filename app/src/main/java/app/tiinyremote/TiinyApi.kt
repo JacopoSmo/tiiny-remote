@@ -6,7 +6,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-class TiinyException(val kind: Kind, message: String) : Exception(message) {
+/** [busy]: the Tiiny took the connection but didn't answer in time (a test or a long answer keeps it busy). */
+class TiinyException(val kind: Kind, message: String, val busy: Boolean = false) : Exception(message) {
     enum class Kind { LOCKED, UNAUTHORIZED, UNREACHABLE, NOT_FOUND, HTTP }
 }
 
@@ -324,10 +325,14 @@ class TiinyApi(url: String, private val key: String) {
                 ApiLog.add("$method $base$path\n  -> ${e.javaClass.simpleName}: ${e.message}" +
                     if (routine && e is java.net.SocketTimeoutException) "\n  (a routine check; the Tiiny was busy or slow to answer)" else "")
             }
+            // Connected, but no answer in time: busy, not gone (a connection that fails says "failed to connect").
+            val busy = e is java.net.SocketTimeoutException && e.message?.contains("connect", ignoreCase = true) != true
             throw TiinyException(
                 TiinyException.Kind.UNREACHABLE,
-                "Can't reach the Tiiny at $base (${e.message ?: e.javaClass.simpleName}). " +
+                if (busy) "The Tiiny is busy and didn't answer in time; it's still connected."
+                else "Can't reach the Tiiny at $base (${e.message ?: e.javaClass.simpleName}). " +
                     "Check the address, and that you're on home wifi or WireGuard.",
+                busy,
             )
         } finally {
             conn.disconnect()
