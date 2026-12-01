@@ -426,13 +426,27 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                                         runCatching { WebSearch.checkPublic(java.net.URL(u.toString())) }.isFailure
                                     val outside = u.scheme.equals("file", true) && !inside(u.path) ||
                                         u.scheme.equals("content", true) || local
-                                    return if (outside) android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not this project's", emptyMap(), "".byteInputStream()) else null
+                                    if (outside) return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not this project's", emptyMap(), "".byteInputStream())
+                                    // The project's own pages carry a rule the page can't lift: live connections
+                                    // (WebSockets) only encrypted, frames only from the project. A WebSocket doesn't pass
+                                    // through here, so an unencrypted one could have reached the Tiiny; it only speaks
+                                    // unencrypted, so it's out of reach now.
+                                    val f = java.io.File(u.path ?: "")
+                                    if (u.scheme.equals("file", true) && f.extension.lowercase() in setOf("html", "htm") && f.isFile) {
+                                        return android.webkit.WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Content-Security-Policy" to PREVIEW_CSP), f.inputStream())
+                                    }
+                                    return null
                                 }
                                 override fun shouldOverrideUrlLoading(view: android.webkit.WebView, request: android.webkit.WebResourceRequest): Boolean {
                                     val u = request.url
                                     return when (u.scheme?.lowercase()) {
-                                        // The home network is refused where the page loads (above, off the main thread).
-                                        "http", "https", "about", "data" -> false
+                                        // A link to the web opens in the phone's browser: a page from elsewhere doesn't
+                                        // carry the rule above, and could reach the home network from in here.
+                                        "http", "https" -> {
+                                            runCatching { view.context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, u)) }
+                                            true
+                                        }
+                                        "about" -> false
                                         "file" -> !inside(u.path)
                                         else -> true
                                     }
@@ -455,6 +469,13 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
             }
     }
 }
+
+/**
+ * The preview's rule for a project's pages: fetches and live connections to the project, the web (http, https; the
+ * home network is refused where the page loads) and only encrypted WebSockets (wss); frames and workers only from
+ * the project. Scripts, styles and pictures from a CDN still load.
+ */
+private const val PREVIEW_CSP = "connect-src 'self' file: data: blob: http: https: wss:; frame-src 'self' file: blob:; worker-src 'self' file: blob:"
 
 /** GitHub: the token, this project's repository (or a new one), Push, and copying a repository into a new project. */
 @Composable
