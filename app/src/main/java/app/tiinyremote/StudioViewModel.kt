@@ -421,6 +421,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
      * The Store reviewed by the most capable chat model on the Tiiny (loaded for it, others put back afterwards), in
      * the background: it goes on when you leave the page, and a notice says when it's done.
      */
+    /** The models measured on this Tiiny (speed or quality), by their short names: looked up on the web first. */
+    private fun measuredNames(): Set<String> =
+        (tests.speedHistory.value.flatMap { listOf(it.big, it.small) } + tests.qualityHistory.value.map { it.model }).toSet()
+
     fun reviewRecommendations(store: List<StoreModel>, models: List<ModelInfo>) {
         if (_recBusy.value != null) return
         val m = Recs.reviewer(models) ?: run { _recResult.value = "No chat model on the Tiiny to do the review."; return }
@@ -439,7 +443,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     val p = Progress(update = { msg, _ -> _recBusy.value = msg }, cancelled = { recStop })
                     val unloaded = Tools.makeRoom(c, m.id, p)
                     try {
-                        Recs.update(getApplication(), c, m, store, p, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value))
+                        Recs.update(getApplication(), c, m, store, p, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value),
+                            measuredNames(), Store(getApplication()).load())
                     } finally {
                         Tools.putBack(c, m.id, unloaded, Progress({ msg, _ -> _recBusy.value = msg }, { false }))
                     }
@@ -469,7 +474,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _recResult.value = try {
                 withContext(Dispatchers.IO) {
-                    val rs = Recs.rounds(store, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value))
+                    val rs = Recs.rounds(store, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value), measuredNames())
                     NightShift.submit(getApplication(), "chat", "night", "$RECS_TITLE · reviewed by ${m.name}", NightShift.recsSpec(m, rs))
                     Recs.sent(getApplication(), rs, store.map { it.id }.toSet())
                     // Shown while it waits; once it runs, the queue's line shows its round, and when it's back, the outcome.

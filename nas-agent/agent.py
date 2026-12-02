@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.13"
+VERSION = "2.5.14"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1796,6 +1796,43 @@ def run_chat(j, say):
     return {"text": text, "secs": secs}, "an answer"
 
 
+# Sites that compare models for a living: their findings come first (agent 2.5.14).
+BENCH_SITES = ("artificialanalysis.ai", "lmarena.ai", "livebench.ai", "llm-stats.com", "huggingface.co", "openrouter.ai",
+               "epoch.ai", "paperswithcode.com", "arxiv.org", "swebench.com", "aider.chat", "scale.com", "vellum.ai",
+               "openlm.ai", "klu.ai", "lmsys.org", "github.com")
+BENCH_WORDS = re.compile(r"(?i)\b(mmlu|gpqa|livebench|aime|math|swe-?bench|humaneval|livecodebench|ifeval|arena|elo|mt-?bench|"
+                         r"bbh|hle|wer|cer|mos|fid|geneval|dpg|clip|ocr|docvqa|chartqa|mmmu|benchmark|score|leaderboard|tok/s|tokens/s)\b")
+
+
+def research(models, say=lambda m: None):
+    """What the web says about [models] ({"id", "name"}): the benchmark lines of each one's Hugging Face model card and
+    the best few search hits, from specialist comparison sites first. A model's id is its Hugging Face id. Text, capped."""
+    out = []
+    for n, m in enumerate(models[:14]):
+        mid, name = str(m.get("id", "")), str(m.get("name", "") or m.get("id", "")).split("/")[-1]
+        if not mid:
+            continue
+        say(f"looking up {name} ({n + 1} of {min(len(models), 14)})")
+        part = []
+        try:
+            card = read_page(f"https://huggingface.co/{mid}/raw/main/README.md", 60000)
+            lines = [l.strip() for l in re.split(r"(?<=\|)\s+(?=\|)|\n", card) if BENCH_WORDS.search(l)]
+            if lines:
+                part.append("model card: " + " / ".join(lines)[:900])
+        except Exception:
+            pass
+        try:
+            hits, _ = search(f"{name} benchmark comparison", count=8)
+            hits.sort(key=lambda h: 0 if any(d in urllib.parse.urlsplit(h[1]).netloc for d in BENCH_SITES) else 1)
+            for t, u, c in hits[:3]:
+                part.append(f"{urllib.parse.urlsplit(u).netloc}: {t} — {(c or '')[:220]}")
+        except Exception:
+            pass
+        if part:
+            out.append(f"{mid}:\n  " + "\n  ".join(part))
+    return "\n".join(out)[:9000]
+
+
 def chat_rounds(jid, s, say):
     """Several questions to one model, one after the other (the recommendation review's rounds): each thought over
     first; an answer without a JSON object (it thought until its cap) asked again without thinking. The app reads
@@ -1810,13 +1847,21 @@ def chat_rounds(jid, s, say):
         def said(msg, head=head):
             # The streamed progress ("writing (3k characters)") keeps the round in front: each round counts from 0.
             say(f"{head}: {msg}")
+        # The web's findings on this round's candidates (from 2.5.14): before the question, so the model weighs them.
+        prompt = str(r.get("prompt", ""))
+        if isinstance(r.get("research"), list) and r["research"]:
+            check_stop(jid)
+            found = research(r["research"], said)
+            log(f"Chat job, round {n + 1}: looked up {len(r['research'])} models on the web, {len(found)} characters found")
+            if found:
+                prompt += "\n\n" + str(r.get("research_head") or "Found on the web:") + "\n" + found
         for think in (True, False):
             said("thinking it over" if think else "writing the list")
             # Thinking gets its own room (think_tokens): with 8000 a 27B model thought until the cap in every round.
             room = int(s.get("think_tokens") or s.get("max_tokens", 8000)) if think else int(s.get("max_tokens", 8000))
             body = {"model": s["model"], "max_tokens": min(room, 32000),
                     "messages": [{"role": "system", "content": s.get("system") or system()},
-                                 {"role": "user", "content": str(r.get("prompt", ""))}]}
+                                 {"role": "user", "content": prompt}]}
             if not think:
                 thinking_off(body, s["model"])
             check_stop(jid)
