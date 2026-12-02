@@ -107,8 +107,10 @@ object Tools {
             val plan = c.request("GET", "/api/v1/models/${c.quote(target)}/unload_candidate", null, 30)
             if (!plan.ok) throw MediaException(plan.error())
             val o = plan.json()
-            if (!o.optBoolean("unload_required", false)) break
-            val need = o.optDouble("npu_required") - o.optDouble("npu_available")
+            // Fits only with NPU_MARGIN to spare: filled to exactly 100%, the load hangs.
+            val spare = o.optDouble("npu_available") - o.optDouble("npu_required")
+            if (!o.optBoolean("unload_required", false) && !(spare < NPU_MARGIN)) break
+            val need = o.optDouble("npu_required") - o.optDouble("npu_available") + if (!o.optBoolean("unload_required", false)) NPU_MARGIN else 0.0
             val loaded = try {
                 val list = c.request("GET", "/api/v1/models/running", null, 15, log = false).json()
                     .optJSONObject("instances")?.optJSONArray("running") ?: JSONArray()

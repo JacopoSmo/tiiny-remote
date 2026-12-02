@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.14"
+VERSION = "2.5.15"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -512,6 +512,30 @@ def parse_ics(raw, start, end, ZONE):
 # Arete + Qwen3.5-9B + d3-lite + the small ones), but Sage 48% + Qwen3.8 52% once never finished: so no rule on the
 # share, only this: a load that hangs gets the biggest other model unloaded (small ones, under 10%, stay) and once more.
 LOAD_PATIENCE_S = 5 * 60
+
+
+NPU_MARGIN = 1.0  # what a load leaves free at least: filled to exactly 100%, it hangs
+
+
+def shares_other(model):
+    """The loaded models but [model] and their NPU shares."""
+    r = tiiny("/api/v1/models/running", timeout=30)
+    shares = {x.get("model_id"): float(x.get("npu_usage") or 0) for x in (r.get("instances") or {}).get("running") or []
+              if isinstance(x, dict) and x.get("model_id") and x.get("model_id") != model}
+    if shares and max(shares.values()) == 0:
+        listed = {x.get("id") or x.get("model_id"): float(x.get("npu_usage") or 0) for x in tiiny("/api/v1/models", timeout=30).get("data") or []
+                  if isinstance(x, dict)}
+        shares = {k: listed.get(k, 0) for k in shares}
+    return shares
+
+
+def smallest_other(model, need):
+    """The loaded model (not [model]) with the smallest NPU share of at least [need]; None if there's none."""
+    try:
+        fit = {k: v for k, v in shares_other(model).items() if v >= need}
+        return min(fit, key=fit.get) if fit else None
+    except Exception:
+        return None
 
 
 def biggest_other(model):
@@ -1540,6 +1564,19 @@ def make_room(jid, model, say):
         victims = [str(m) for m in (o.get("model_id") or []) if m] or \
             [str((o.get("candidate") or {}).get("model_id") or "")]
         victims = [m for m in victims if m and m != model]
+        # Filled to exactly 100% the load hangs (Arete 56% into 56% free, 2 Dec): it needs NPU_MARGIN to spare, so
+        # the smallest other model that gives it goes too (agent 2.5.15).
+        try:
+            spare = float(o.get("npu_available")) - float(o.get("npu_required"))
+        except (TypeError, ValueError):
+            spare = NPU_MARGIN
+        if not o.get("unload_required") and spare < NPU_MARGIN:
+            small = smallest_other(model, NPU_MARGIN - spare)
+            if not small:
+                break
+            say(f"unloading {small.split('/')[-1]} (the NPU would be full to the last percent)")
+            call("POST", f"/api/v1/models/{urllib.parse.quote(small, safe='')}/stop", timeout=120)
+            continue
         if not o.get("unload_required") or not victims:
             break
         for m in victims:

@@ -719,3 +719,17 @@ class Research(unittest.TestCase):
                 mock.patch.object(agent, "research", return_value="a/b:\n  found"), mock.patch.object(agent, "thinking_mode", return_value="switch"):
             agent.run_chat({"id": "j", "spec": spec}, lambda *_: None)
         self.assertEqual("Q\n\nWeb:\na/b:\n  found", seen[0])
+
+
+class FullToTheLastPercent(unittest.TestCase):
+    def test_exactly_full_frees_the_smallest_first(self):
+        answers = [(200, {"unload_required": False, "npu_required": 56, "npu_available": 56}),
+                   (200, {"unload_required": False, "npu_required": 56, "npu_available": 57})]
+        stopped = []
+        with mock.patch.object(agent, "running_ids", return_value=set()), \
+                mock.patch.object(agent, "call_json", side_effect=answers + [(200, {})]), \
+                mock.patch.object(agent, "shares_other", return_value={"a/Big": 24.0, "a/Tiny": 1.0, "a/Zero": 0.0}), \
+                mock.patch.object(agent, "call", side_effect=lambda m, path, *a, **k: stopped.append(path)), \
+                mock.patch.object(agent, "wait_loaded"):
+            agent.make_room("j", "N/Arete", lambda *_: None)
+        self.assertEqual(["/api/v1/models/a%2FTiny/stop"], stopped)

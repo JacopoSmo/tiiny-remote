@@ -145,6 +145,9 @@ data class Download(val id: String, val name: String, val status: String, val pr
     val failed get() = status.equals("error", true)
 }
 
+/** What a load leaves free at least: filled to exactly 100%, the Tiiny's load hangs. */
+const val NPU_MARGIN = 1.0
+
 /** Answer of /api/v1/models/{id}/unload_candidate: does the model fit, and what to unload if not. */
 data class Plan(
     val unloadRequired: Boolean,
@@ -478,10 +481,15 @@ class TiinyApi(url: String, private val key: String) {
             val arr = p.optJSONArray("model_id")
             if (arr != null && arr.length() > 0) candId = arr.optString(0)
         }
+        val required = p.optDouble("npu_required").takeIf { !it.isNaN() }
+        val available = p.optDouble("npu_available").takeIf { !it.isNaN() }
+        // The NPU full to the last percent: the Tiiny says it fits, but the load hangs (Arete 56% into 56% free failed
+        // four times on 2 Dec; with 62% free it loaded at once). So it needs NPU_MARGIN to spare.
+        val tight = !p.optBoolean("unload_required", false) && required != null && available != null && available - required < NPU_MARGIN
         return Plan(
-            unloadRequired = p.optBoolean("unload_required", false),
-            npuRequired = p.optDouble("npu_required").takeIf { !it.isNaN() },
-            npuAvailable = p.optDouble("npu_available").takeIf { !it.isNaN() },
+            unloadRequired = p.optBoolean("unload_required", false) || tight,
+            npuRequired = required,
+            npuAvailable = if (tight) available!! - NPU_MARGIN else available,
             candidateId = candId,
             candidateName = (cand?.optString("fullname")?.takeIf { it.isNotEmpty() } ?: candId)
                 ?.substringAfterLast('/'),
