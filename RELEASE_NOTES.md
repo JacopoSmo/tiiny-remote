@@ -12,6 +12,10 @@ Download the .apk below on your phone and open it to install or update (or in th
   follow one pattern, and what needs the NAS agent is greyed without it.
 - Update the NAS agent to **2.5.13** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.19
+- **Tap a pick in the list of recommended models** (👍 at the top) for why that one: the same window as 👍 beside a
+  model, also for a pick not on your Tiiny yet (its facts from the Store).
+
 ## What's new in 5.4.18
 - **👍 beside a model says why that one:** for each task it's recommended for, what the task needs, the reason given
   and by whom (the Tiiny's AI on which date, or public benchmarks), the other pick for the task with its numbers,
