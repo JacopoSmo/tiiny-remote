@@ -12,6 +12,13 @@ Download the .apk below on your phone and open it to install or update (or in th
   follow one pattern, and what needs the NAS agent is greyed without it.
 - Update the NAS agent to **2.5.13** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.23
+- **Kept-loaded picks with judgement:** the NPU share still comes first, but a model of no real use is skipped however
+  small, and one needing only 1–2% more that is clearly better or faster wins over the smallest.
+- **Chat and code: quality first, speed a close second.** Where two models are of comparable quality and one is clearly
+  faster, both are recommended: the first for the best quality, the second for faster answers at a slight quality cost
+  (👍 says which is which).
+
 ## What's new in 5.4.22
 - **Background models are judged by NPU share first:** the tasks for models that stay loaded (the helper, OCR, speech
   to text, project search and its order, the tiny voice) are marked "kept loaded"; for them the review ranks by a small

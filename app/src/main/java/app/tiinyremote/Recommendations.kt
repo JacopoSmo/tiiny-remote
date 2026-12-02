@@ -27,8 +27,8 @@ class RecTask(
  */
 object Recs {
     val TASKS = listOf(
-        RecTask("chat", "Chat, careful", "general chat and reasoning where quality matters most; may be slower"),
-        RecTask("chatfast", "Chat, fast · code", "quick everyday chat and writing code; speed matters"),
+        RecTask("chat", "Chat, careful", "general chat and reasoning: quality first, speed a close second"),
+        RecTask("chatfast", "Chat, fast · code", "quick everyday chat and writing code: speed close behind quality; quality must stay close to the best"),
         RecTask("helper", "Fast helper (Test)", "a quick chat model loaded beside the main one: names chats, condenses pages and long chats, writes prompts. Rank: it must fit beside a main chat model (low NPU share, a pass-or-fail test), then speed (no thinking first, fast replies), then good enough at following instructions", kept = true),
         RecTask("image", "Create images", "text-to-image quality, text in images"),
         RecTask("edit", "Edit images", "changing a photo with words"),
@@ -143,8 +143,12 @@ object Recs {
         "measured here, the web's benchmarks decide: prefer specialist comparison sites and model cards, compare like with like " +
         "(the same benchmark), and newer model generations usually beat older ones. 3) Two kinds of task. Tasks marked KEPT " +
         "LOADED are for models that stay on the NPU in the background beside the main models, all day: there the NPU share " +
-        "comes first (the smallest that does the job well wins; every percent is taken from the main models), then good-enough " +
-        "quality, then speed. All other tasks are normal use, one model at a time: quality first, speed second, and the NPU " +
+        "comes first (every percent is taken from the main models), then quality, then speed. But a model whose quality is poor " +
+        "enough to be of no real use is skipped however small it is, and a model needing only 1–2 percentage points more that is " +
+        "clearly better or faster beats the smallest (a small difference in share doesn't outweigh a clear difference in " +
+        "quality or speed). Chat and code (chat, chatfast): quality first with speed a close second; where two models are of " +
+        "comparable quality and one is clearly faster, give both: first the better one, second the faster one with a slight " +
+        "quality cost (its why says so). All other tasks are normal use, one model at a time: quality first, speed second, and the NPU " +
         "share hardly matters (a large share is fine). Where a task states how to rank, follow it. The why names the deciding fact briefly, " +
         "with numbers where you have them (\"measured 8.6 quality, 22 tok/s\", \"GPQA 61 vs 55\"). Do not invent ids or numbers. " +
         "Answer with JSON only, no prose: {\"recs\":[{\"task\":\"<task key>\",\"id\":\"<exact id>\",\"why\":\"<at most 12 words>\"}]}"

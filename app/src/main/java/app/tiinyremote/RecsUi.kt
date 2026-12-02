@@ -294,8 +294,11 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                 for (r in mine) {
                     val task = Recs.TASKS.firstOrNull { it.key == r.task } ?: continue
                     val picks = set.recs.filter { it.task == r.task }
-                    Text(task.label + if (picks.size > 1) " · pick ${picks.indexOf(r) + 1} of ${picks.size}" else "", style = MaterialTheme.typography.titleSmall)
-                    Text("What it's for: ${task.what}." + if (task.kept) " Kept loaded in the background beside the main models, so a small NPU share counts most, then good-enough quality." else " Normal use, one model at a time: quality counts most, then speed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Chat and code: the first pick for quality, the second the faster one (as the review is told).
+                    val i = picks.indexOf(r)
+                    val role = if (task.key in setOf("chat", "chatfast") && picks.size > 1) (if (i == 0) " (best quality)" else " (faster, slight quality cost)") else ""
+                    Text(task.label + (if (picks.size > 1) " · pick ${i + 1} of ${picks.size}$role" else ""), style = MaterialTheme.typography.titleSmall)
+                    Text("What it's for: ${task.what}." + if (task.kept) " Kept loaded in the background beside the main models, so a small NPU share counts most, then quality and speed; a useless one is skipped however small, and one needing 1–2% more wins if clearly better or faster." else if (task.key in setOf("chat", "chatfast")) " Quality first, speed a close second: of two of comparable quality, the faster one is the second pick." else " Normal use, one model at a time: quality counts most, then speed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         "Why: \u201c${r.why}\u201d — " + if (set.by == "public benchmarks") "from public benchmarks (${set.asOf})." else "${set.by}'s review, ${set.asOf}.",
                         style = MaterialTheme.typography.bodyMedium,
