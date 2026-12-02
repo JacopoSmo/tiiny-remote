@@ -216,6 +216,9 @@ object Recs {
         )).take(most)
     }
 
+    /** Characters of findings per model looked up. */
+    const val RESEARCH_PER_MODEL = 1500
+
     /** Benchmark names only (a generic "score" or "benchmark" let a card's prose through as a finding). */
     private val BENCH = Regex(
         "(?i)\\b(?:mmlu(?:-pro|-redux)?|gpqa|livebench|aime\\s?\\d*|math-?500|swe-?bench|humaneval\\+?|mbpp|livecodebench|ifeval|" +
