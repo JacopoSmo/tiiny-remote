@@ -90,7 +90,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⤓" to "Download, save to the phone",
         "⟳" to "Update a model",
         "⏸" to "Pause a download",
-        Icons.Filled.Close to "Cancel, remove, close; in a prompt's corner: clear the text (tap twice, red the first time)",
+        Icons.Filled.Close to "Cancel, remove, close; in a prompt's corner clear the text, beside a kept test forget it (tap twice, red the first time); in the NAS queue it asks first",
         Icons.Filled.Edit to "Edit, rename; in the chat: improve your message",
         Icons.Filled.Check to "Save; green, before a model in Test's model lists: tested already",
         Icons.Filled.Share to "Share",

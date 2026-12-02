@@ -661,11 +661,12 @@ fun StopAsking(
 }
 
 /**
- * ✕ in a prompt's lower right corner: the first tap turns it red, a second within 3 s clears the text (no tap: it
- * goes back to grey). Shown only when there's something to clear. Put it in a Box over the field, BottomEnd.
+ * ✕ that asks by a second tap: the first turns it red, a second within 3 s acts (no tap: it goes back to grey). In a
+ * prompt's lower right corner it clears the text (shown only when there's something to clear; in a Box over the field,
+ * BottomEnd); elsewhere [what] says what it does (forget a test kept, a list).
  */
 @Composable
-fun ClearX(visible: Boolean, onClear: () -> Unit, modifier: Modifier = Modifier) {
+fun ClearX(visible: Boolean, onClear: () -> Unit, modifier: Modifier = Modifier, what: String = "clear the text") {
     if (!visible) return
     var armed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(armed) {
@@ -677,7 +678,7 @@ fun ClearX(visible: Boolean, onClear: () -> Unit, modifier: Modifier = Modifier)
     ) {
         androidx.compose.material3.Icon(
             androidx.compose.material.icons.Icons.Filled.Close,
-            contentDescription = if (armed) "Tap again to clear the text" else "Clear the text",
+            contentDescription = if (armed) "Tap again to $what" else what.replaceFirstChar { it.uppercase() },
             tint = if (armed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

@@ -1,5 +1,11 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.4.4
+- **✕ in the NAS queue asks first:** a running job asks "Stop and take out?", a waiting one "Take it out of the
+  queue?" (a mistaken tap took out the night's quality test of 9 models).
+- **Two taps to forget:** ✕ beside an incomplete quality test (its kept answers go with it) and beside the failed speed
+  pairs turns red first; a second tap within 3 s forgets.
+
 ## What's new in 5.4.3
 - **The Code preview can't reach your home network through a live connection either:** a previewed page (from
   GitHub, or one a model wrote) could open an unencrypted WebSocket to the Tiiny, which the preview's check didn't
