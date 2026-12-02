@@ -152,6 +152,8 @@ data class Mailbox(
     val ok: Boolean = false,
 ) {
     val ready get() = host.isNotBlank() && user.isNotBlank() && password.isNotBlank()
+    /** Never the password, should one ever be logged. */
+    override fun toString() = "Mailbox($user on $host:$port)"
     fun same(o: Mailbox) = host == o.host && port == o.port && user == o.user && password == o.password && ssl == o.ssl
     fun json(): JSONObject = JSONObject().put("host", host).put("port", port).put("user", user).put("password", password)
         .put("ssl", ssl).put("ok", ok)

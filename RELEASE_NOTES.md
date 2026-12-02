@@ -1,5 +1,35 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## Tiiny Remote 5.5 at a glance
+- **Up to 5 email accounts** for automations, each folding to one line with its address once tested, and a
+  "Set up IMAP" guide in plain words (app passwords for Gmail, GMX, Bluewin, iCloud, Yahoo; why Outlook.com can't).
+- **New work starts with the right model:** after a review of the recommended models, the next new chat, code
+  session or creation picks the 👍 model for demanding work, not the one kept loaded in the background.
+- **Cleaner model menus:** Qwen-Image's prompt enhancers are no chat models any more; 👍 models first, then A–Z.
+- **Guides work offline:** "Set up temperatures" shows its steps without the NAS agent.
+- **Fairer web research** in the review: 1,500 characters of findings for each model looked up.
+- Update the NAS agent to **2.6.0** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.5.0 (NAS agent 2.6.0)
+- **Email: up to 5 accounts.** ＋ New beside Save and Test adds one; a tested, unchanged account folds to one line
+  named by its address (▸ opens it). Test checks every account and answers under each. ✕ Remove asks first. Automations
+  that read email read all accounts, newest first, and say which account each email came to (one that fails doesn't
+  stop the others). Your existing account moves over by itself. On the NAS this needs agent 2.6.0 (older agents read
+  only the first account).
+- **"Set up IMAP"** (right of Save, Test, New): what IMAP and an app password are, and the settings for Gmail, GMX,
+  Bluewin, iCloud and Yahoo. Outlook.com and Microsoft 365 no longer accept passwords over IMAP: forward that mail to an
+  account that works.
+- **"Set up temperatures" works offline:** the steps show at once (the agent's key is kept from its last answer); the
+  agent's status shows on top when it answers. While the agent is away the status panel doesn't ask it again on each
+  opening, and the Automate page asks it once, not twice.
+- **New chats, code sessions and creations start with the recommended model for demanding work** (Read aloud before
+  Read aloud tiny, Who said what before Speech to text), not one just because it's loaded. Existing chats keep their
+  model. In Create this happens once after each new set of recommendations, so a model you pick yourself stays.
+- **Model menus:** recommended (👍) first, then alphabetical; the same in an automation's model list. Prompt enhancers
+  (Qwen-Image-2.1-PE-…) are no longer offered as chat models anywhere; Create still uses them for Qwen-Image's prompts.
+- **Web research in the review:** a fixed 1,500 characters of findings per model looked up (up to 21,000 for 14 chat
+  models), instead of a common cap.
+
 ## Tiiny Remote 5.4 at a glance
 - **Fairer quality tests:** no model grades itself (the second best grades the grader's answers, also afterwards for
   an older test); prompt enhancers aren't tested; missing answers and grades can be asked again alone.

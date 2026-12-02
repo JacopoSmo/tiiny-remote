@@ -103,10 +103,13 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
         _note.value = null
     }
 
+    private var asking: kotlinx.coroutines.Job? = null
+
     fun refresh() {
         _list.value = store.automations()
         _runs.value = store.runs()
-        if (_conn.value.nasReady) viewModelScope.launch {
+        // One question to the NAS at a time: opening the page twice in a row doesn't ask (and wait 8 s) twice.
+        if (_conn.value.nasReady && asking?.isActive != true) asking = viewModelScope.launch {
             _nasRuns.value = try {
                 withContext(Dispatchers.IO) { NasAgent.runs(_conn.value) }
             } catch (e: Exception) {
@@ -845,7 +848,7 @@ private fun TempsGuide(c: Connectors, onClose: () -> Unit) {
         answer?.getOrNull()?.takeIf { it.line.isNotBlank() }?.let {
             prefs.edit().putString("temps_line", it.line).putString("temps_host", it.host).putInt("temps_port", it.port).apply()
         }
-        NasTempsCache.forget() // the status panel asks afresh
+        if (answer?.isSuccess == true) NasTempsCache.forget() // the status panel asks afresh (not while the agent is away)
     }
     val a = answer
     val t = a?.getOrNull()
