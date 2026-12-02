@@ -34,12 +34,26 @@ object NightShift {
         else comes
 
     /** Sends a job; blocking. */
-    fun submit(ctx: Context, kind: String, whenToRun: String, title: String, spec: JSONObject): NasAgent.NasJob =
-        NasAgent.addJob(connectors(ctx), kind, whenToRun, title, spec, about(kind, spec)).also {
+    /** The agent version a job needs: what an older one doesn't know fails there (the review failed with KeyError: 'prompt' on 2.5.10). */
+    private fun needs(kind: String, spec: JSONObject): String? = when {
+        kind == "chat" && spec.has("rounds") -> "2.5.11"
+        kind == "quality" && spec.optJSONArray("models")?.length() == 0 -> "2.5.9" // grade-only: the grader's own answers
+        else -> null
+    }
+
+    fun submit(ctx: Context, kind: String, whenToRun: String, title: String, spec: JSONObject): NasAgent.NasJob {
+        val c = connectors(ctx)
+        // Asked before sending, so a job an older agent can't do isn't queued to fail at night.
+        needs(kind, spec)?.let { min ->
+            val v = NasAgent.version(c)
+            if (v.isNotBlank() && NasAgent.older(v, min)) throw MediaException("This needs NAS agent $min or newer; it's $v. " + NasAgent.updateHow)
+        }
+        return NasAgent.addJob(c, kind, whenToRun, title, spec, about(kind, spec)).also {
             val (key, units) = JobTime.units(kind, spec)
             JobTime.sent(ctx, it.id, key, units)
             ApiLog.add("NAS agent: \"$title\" sent (${if (whenToRun == "night") "for tonight" else "to run now"})", "Automate")
         }
+    }
 
     /**
      * What a job will do, in words, from what's sent (shown when its queue entry is tapped): for a test which models,
