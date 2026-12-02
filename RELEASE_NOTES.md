@@ -12,6 +12,10 @@ Download the .apk below on your phone and open it to install or update (or in th
   follow one pattern, and what needs the NAS agent is greyed without it.
 - Update the NAS agent to **2.5.13** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.13
+- **Connectors look like Settings and Test:** a line between the parts, no card around them, the titles without
+  pictograms.
+
 ## What's new in 5.4.12
 - **Connectors fold too** (Automate → Connectors): 📅 Calendar, ✉️ Email and 🖥 NAS agent, each with a line of where
   it stands ("Allowed", "you@… on imap.gmail.com", "http://192.168.3.194:8765 · ntfy push"). One not set up yet starts

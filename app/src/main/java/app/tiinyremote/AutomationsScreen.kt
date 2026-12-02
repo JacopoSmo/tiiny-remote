@@ -562,10 +562,12 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // As the parts of Test and Settings: a line between, no card around.
+    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
+    Column(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // Each connector folds, with a line of where it stands; open at first only while it isn't set up.
-            Fold("conn_calendar", "📅 Calendar", if (calOk) "Allowed: the phone's calendars, read-only" else "Not allowed yet", open = !calOk) {
+            Fold("conn_calendar", "Calendar", if (calOk) "Allowed: the phone's calendars, read-only" else "Not allowed yet", open = !calOk) {
             Text(
                 "Reads the calendars on this phone (Google, Exchange, … whatever is synced), read-only.",
                 style = MaterialTheme.typography.bodySmall,
@@ -575,9 +577,11 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
             }
         }
     }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Fold("conn_email", "✉️ Email (IMAP, read-only)", if (conn.emailReady) "${conn.imapUser} on ${conn.imapHost}" else "Not set up", open = !conn.emailReady) {
+    // As the parts of Test and Settings: a line between, no card around.
+    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
+    Column(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Fold("conn_email", "Email (IMAP, read-only)", if (conn.emailReady) "${conn.imapUser} on ${conn.imapHost}" else "Not set up", open = !conn.emailReady) {
             Text(
                 "Your mail server's IMAP address and an app password (Gmail, Outlook, GMX, Bluewin… all offer one). Nothing is " +
                     "marked as read, moved or deleted.",
@@ -604,10 +608,12 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
             }
         }
     }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // As the parts of Test and Settings: a line between, no card around.
+    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
+    Column(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Fold(
-                "conn_nas", "🖥 NAS agent (optional, runs 24/7)",
+                "conn_nas", "NAS agent (optional, runs 24/7)",
                 if (!conn.nasReady) "Not set up" else listOfNotNull(
                     conn.nasUrl, conn.icsLinks.size.takeIf { it > 0 }?.let { "$it calendar link${if (it != 1) "s" else ""}" },
                     "ntfy push".takeIf { conn.ntfyUrl.isNotBlank() },
