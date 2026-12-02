@@ -326,9 +326,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 if (tonight) TextButton(onClick = { st.tests.speedOnNas(again, cur.speedRuns, night = true) }, enabled = again.isNotEmpty()) {
                     BtnLabel("Tonight", symbol = "🌙")
                 }
-                IconButton(onClick = { st.tests.forgetSpeedFailed() }) {
-                    Icon(Icons.Filled.Close, contentDescription = "Forget them", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                ClearX(true, onClear = { st.tests.forgetSpeedFailed() }, what = "forget them")
             }
         }
 
@@ -602,7 +600,8 @@ private fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas: 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
-        IconButton(onClick = { t.forgetIncomplete(lq.at) }) { Icon(Icons.Filled.Close, contentDescription = "Forget this one") }
+        // Forgotten, its kept answers are gone (nothing can be asked or graded again): two taps.
+        ClearX(true, onClear = { t.forgetIncomplete(lq.at) }, what = "forget this test")
     }
     // Already asked again (queued or running on the NAS): said, and not offered a second time.
     if (queued != null) {
