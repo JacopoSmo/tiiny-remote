@@ -298,12 +298,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         )
     }
     if (confirmDelete) current?.let { p ->
-        ScaledAlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete $p?") },
-            text = { Text("Its files and conversation are deleted from this phone. A copy on GitHub stays.") },
-            confirmButton = { TextButton(onClick = { cv.deleteProject(p); confirmDelete = false }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        ConfirmDelete(
+            "Delete $p?", "Its files and conversation are deleted from this phone. A copy on GitHub stays.",
+            onDelete = { cv.deleteProject(p); confirmDelete = false }, onCancel = { confirmDelete = false },
         )
     }
     editing?.let { path -> FileEditor(cv, path) { editing = null } }

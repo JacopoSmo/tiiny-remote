@@ -542,9 +542,11 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
     var ics by remember(conn) { mutableStateOf(conn.icsLinks.ifEmpty { listOf("") }) }
     var dropped by remember(conn) { mutableStateOf(0) }
     var ntfy by remember(conn) { mutableStateOf(conn.ntfyUrl) }
+    var ntfyToken by remember(conn) { mutableStateOf(conn.ntfyToken) }
+    var ntfyFull by remember(conn) { mutableStateOf(conn.ntfyFull) }
     // An answer under Save/Test is about the fields as they were: it goes when one of them changes (not on coming back).
     val emailFields = listOf(host, port, user, pw, ssl)
-    val nasFields = listOf(nasUrl, token, ics, ntfy)
+    val nasFields = listOf(nasUrl, token, ics, ntfy, ntfyToken, ntfyFull)
     var seenEmail by remember(conn) { mutableStateOf(emailFields) }
     var seenNas by remember(conn) { mutableStateOf(nasFields) }
     if (emailFields != seenEmail) androidx.compose.runtime.SideEffect { seenEmail = emailFields; av.clearTest("email") }
@@ -552,6 +554,7 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
     fun current() = Connectors(
         host.filterNot { it.isWhitespace() }, port.toIntOrNull()?.takeIf { it in 1..65535 } ?: if (ssl) 993 else 143, user.trim(), pw, ssl,
         ics.map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n"), nasUrl.trim(), token.trim(), ntfy.trim(),
+        ntfyToken.trim(), ntfyFull,
     )
     Text(
         "Choose how much to connect: nothing, the calendar, email, or both. Everything stays between your phone, your " +
@@ -660,6 +663,22 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                 isError = ntfyWhy != null, modifier = Modifier.fillMaxWidth(),
                 supportingText = ntfyWhy?.let { w -> { Text(w) } },
             )
+            if (nt.isNotBlank()) {
+                OutlinedTextField(
+                    ntfyToken, { ntfyToken = it }, label = { Text("ntfy access token (only for a topic with a login)") }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("The whole result in the push", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Off: only its name. On ntfy.sh anyone who guesses the topic can read a push, so runs that read your email or calendar push only their name either way.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = ntfyFull, onCheckedChange = { ntfyFull = it })
+                }
+            }
             Row {
                 TextButton(onClick = { av.saveConnectors(current(), "nas") }) { BtnLabel("Save", symbol = "✓") }
                 TextButton(onClick = { av.saveConnectors(current()); av.testNas(current()) }, enabled = nasUrl.isNotBlank() && token.isNotBlank()) {
@@ -838,12 +857,10 @@ private fun AutomationEditor(
     // Its own switch: emptying the time field to retype it doesn't turn "At a set time" off.
     var timed by remember(start) { mutableStateOf(start.time.isNotBlank()) }
     var confirmDelete by remember(start) { mutableStateOf(false) }
-    if (confirmDelete) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete \"${start.name}\"?") },
-        text = { Text("The automation is removed${if (start.where == "nas") " from this app and the NAS" else ""}. This can't be undone; its results stay under Results.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete(start) }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+    if (confirmDelete) ConfirmDelete(
+        "Delete \"${start.name}\"?",
+        "The automation is removed${if (start.where == "nas") " from this app and the NAS" else ""}. This can't be undone; its results stay under Results.",
+        onDelete = { confirmDelete = false; onDelete(start) }, onCancel = { confirmDelete = false },
     )
     val chatModels = models.filter { it.isChat }
     val dayNames = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")

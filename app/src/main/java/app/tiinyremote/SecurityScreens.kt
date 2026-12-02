@@ -160,20 +160,16 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         ) { pw, _ -> ask = null; restore(e, pw) }
     }
     delAsk?.let { e ->
-        AlertDialog(
-            onDismissRequest = { delAsk = null },
-            title = { Text("Delete this backup from the NAS?") },
-            text = { Text("It can't be brought back.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    delAsk = null
-                    scope.launch {
-                        try { withContext(Dispatchers.IO) { NasAgent.deleteBackup(c, e.name) } } catch (ex: Exception) { note = ex.message }
-                        refresh()
-                    }
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+        ConfirmDelete(
+            "Delete this backup from the NAS?", "It can't be brought back.",
+            onDelete = {
+                delAsk = null
+                scope.launch {
+                    try { withContext(Dispatchers.IO) { NasAgent.deleteBackup(c, e.name) } } catch (ex: Exception) { note = ex.message }
+                    refresh()
+                }
             },
-            dismissButton = { TextButton(onClick = { delAsk = null }) { Text("Cancel") } },
+            onCancel = { delAsk = null },
         )
     }
     restored?.let { stage ->

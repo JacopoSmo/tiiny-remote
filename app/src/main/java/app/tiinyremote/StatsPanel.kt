@@ -23,6 +23,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.getValue
@@ -207,6 +208,16 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     )
                 }
             }
+            // 🌙 and the number of jobs on the NAS: tap for the queue, the agent and the night shift in one place.
+            val queue by studio.nasQueue.collectAsState()
+            var nasOpen by remember { mutableStateOf(false) }
+            if (queue.isNotEmpty()) Text(
+                "🌙 ${queue.size}",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (queue.any { it.status == "failed" }) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.clickable { nasOpen = true }.padding(4.dp),
+            )
+            if (nasOpen) NasDialog(s, studio) { nasOpen = false }
             Text(if (open) "▴" else "▾", style = MaterialTheme.typography.labelMedium)
         }
         // The overlay under the status bar, as before, a bit wider (60% of the screen, 330–560 dp). Its own layout, not a
@@ -455,4 +466,39 @@ private fun Stat(label: String, value: String, modifier: Modifier, hot: Boolean 
             color = if (hot) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         )
     }
+}
+
+
+/** 🌙 in the status strip: the NAS in one place: the agent (version, update), the night shift's hours, the queue. */
+@Composable
+private fun NasDialog(s: UiState, studio: StudioViewModel, onClose: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var agent by remember { mutableStateOf("NAS agent: asking…") }
+    LaunchedEffect(Unit) {
+        agent = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val v = NasAgent.version(NightShift.connectors(ctx))
+            when {
+                v.isBlank() -> "NAS agent: didn't answer."
+                NasAgent.outdated(v) -> NasAgent.updateLine(v)
+                else -> "NAS agent $v: up to date, it answers."
+            }
+        }
+    }
+    val c = s.settings
+    ScaledAlertDialog(
+        onDismissRequest = onClose,
+        title = { ClosableTitle(onClose) { Text("On the NAS") } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(agent, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    if (c.nightShift) "Night shift: %02d:00 to %02d:00 (Settings → Night shift).".format(c.nightFrom, c.nightTo)
+                    else "Night shift: off (Settings → Night shift); jobs for tonight wait until it's on.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                NightQueue(studio)
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text("Close") } },
+    )
 }

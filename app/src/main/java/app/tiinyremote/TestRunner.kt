@@ -30,13 +30,20 @@ internal const val CHECKED_BY = "the app"
 internal fun gradeRoom(answers: Int): Int = minOf(16000, GRADE_ROOM + 1500 * (answers - 1).coerceAtLeast(0))
 
 /** The title of a NAS job that writes a fresh set of quality tasks: its answer becomes the set (NightShift.import). */
-internal const val FRESH_TITLE = "Quality test: a new Quality set of tasks"
-internal const val RECS_TITLE = "Recommended models reviewed anew"
+/** Job titles: "<what> · <details>", the same pattern for every job on the NAS. */
+internal const val FRESH_TITLE = "New Quality set"
+internal const val RECS_TITLE = "Recommended models"
+
+/** "1 model", "3 models". */
+internal fun count(n: Int, word: String) = "$n $word" + if (n != 1) "s" else ""
+
+/** The short name of a set of tasks for a job's title: "Reference" or "Quality set". */
+internal fun setShort(setId: String) = if (setId == QualityMath.REFERENCE) "Reference" else "Quality set"
 
 class Tests(
     private val app: Application,
     private val scope: CoroutineScope,
-    private val prefs: SharedPreferences,
+    internal val prefs: SharedPreferences,
     private val client: () -> DeviceClient,
     private val deviceBusy: AtomicBoolean,
     private val note: (String) -> Unit,
@@ -149,7 +156,7 @@ class Tests(
      */
     fun speedOnNas(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int, night: Boolean) {
         if (pairs.isEmpty()) return
-        val title = if (pairs.size == 1) "Speed test ${pairs[0].first.name} + ${pairs[0].second.name}" else "Speed test of ${pairs.size} pairs"
+        val title = "Speed test · " + if (pairs.size == 1) "${pairs[0].first.name} + ${pairs[0].second.name}" else count(pairs.size, "pair")
         onNas(_speed, "speed", title, NightShift.speedSpec(pairs, runs), night, onSent = { id -> rememberRequested(id, pairs) }) {
             if (pairs.size == 1) speedTest(pairs[0].first, pairs[0].second, runs)
             else speedTestPairs(pairs, runs)
@@ -164,10 +171,10 @@ class Tests(
         if (models.isEmpty() && (again == null || judge2 == null)) return
         rememberIds(models + judge + listOfNotNull(judge2))
         val set = again?.let { taskSet(it.raw.set) } ?: chosenTaskSet()
-        val title = when {
-            models.isEmpty() -> "Grading ${judge.name}'s own answers by ${judge2!!.name}"
-            again != null -> "Quality test, asking ${models.size} model${if (models.size != 1) "s" else ""} again"
-            else -> "Quality test of ${models.size} model${if (models.size != 1) "s" else ""}"
+        val title = setShort(set.id) + " · " + when {
+            models.isEmpty() -> "${judge.name}'s own answers graded by ${judge2!!.name}"
+            again != null -> count(models.size, "model") + " asked again"
+            else -> count(models.size, "model")
         }
         onNas(_quality, "quality", title, NightShift.qualitySpec(models, judge, set, again?.raw, aside(), judge2), night,
             onSent = { id -> if (again != null) prefs.edit().putLong("quality_again_$id", again.at).apply() }) {
@@ -258,7 +265,7 @@ class Tests(
      * The recent quality tests still missing answers or grades (newest first, at most 5), each to ask again on its own,
      * for the models you mark. A later test doesn't push an incomplete one out (before, only the last test was kept).
      */
-    private val _incomplete = MutableStateFlow(loadIncomplete())
+    internal val _incomplete = MutableStateFlow(loadIncomplete())
     val incomplete: StateFlow<List<LastQuality>> = _incomplete.asStateFlow()
 
     private fun loadIncomplete(): List<LastQuality> = try {
@@ -320,7 +327,7 @@ class Tests(
     /** The speed test's progress, then its result. */
     val speed: StateFlow<String?> = _speed.asStateFlow()
 
-    private val _speedHistory = MutableStateFlow(loadSpeedHistory())
+    internal val _speedHistory = MutableStateFlow(loadSpeedHistory())
     /** Every speed test, newest first (the last 100). */
     val speedHistory: StateFlow<List<SpeedRecord>> = _speedHistory.asStateFlow()
 
@@ -437,7 +444,7 @@ class Tests(
         NpuGate.testing = true
         _speed.value = "Testing…"
         val app = app
-        Background.set(app, "speed", "Speed test of ${pairs.size} pairs")
+        Background.set(app, "speed", "Speed test · " + count(pairs.size, "pair"))
         scope.launch {
             val lines = ArrayList<String>()
             val failed = ArrayList<Pair<ModelInfo, ModelInfo>>()
@@ -581,7 +588,7 @@ class Tests(
     @Volatile
     private var qualityClient: DeviceClient? = null
 
-    private val _qualityHistory = MutableStateFlow(loadQuality())
+    internal val _qualityHistory = MutableStateFlow(loadQuality())
     /** Every model's quality grades, newest first (the last 200). */
     val qualityHistory: StateFlow<List<QualityRecord>> = _qualityHistory.asStateFlow()
 
@@ -599,7 +606,7 @@ class Tests(
 
     // ---------- three levels: Quick check (the floor), Reference (fixed), Quality (the one current set) ----------
 
-    private val _sets = MutableStateFlow(loadSets().take(1))
+    internal val _sets = MutableStateFlow(loadSets().take(1))
     /** The current Quality set (a list of one, or none yet): the best model's graded tasks plus the app's harder checks. */
     val freshSets: StateFlow<List<QualitySet>> = _sets.asStateFlow()
 
@@ -699,7 +706,7 @@ class Tests(
         if (night) {
             scope.launch {
                 _fresh.value = try {
-                    withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", "$FRESH_TITLE (by ${judge.name})", NightShift.freshSpec(judge, prompt)) }
+                    withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", "$FRESH_TITLE · by ${judge.name}", NightShift.freshSpec(judge, prompt)) }
                         .also { waitFor("fresh", it.id) }
                     prefs.edit().putLong("fresh_queued", System.currentTimeMillis()).apply()
                     NightShift.queuedText(app, "${judge.name} writes a new Quality set", "It's chosen for the quality test in the morning.")
@@ -797,6 +804,27 @@ class Tests(
     fun bestModel(models: List<ModelInfo>): ModelInfo? = bestModels(models).firstOrNull() ?: Recs.reviewer(models)
 
     /**
+     * The Reference's grader, kept (not the best model of the day): its grades compare over months only with one
+     * grader. The first time it's the one that graded most Reference results so far (else the best model); after that
+     * it changes only when you choose another, or when it's no longer on the Tiiny (then the best model, not kept).
+     */
+    fun referenceGrader(models: List<ModelInfo>): ModelInfo? {
+        val chats = testable(models)
+        val kept = prefs.getString("reference_grader", "").orEmpty()
+        if (kept.isNotBlank()) return chats.firstOrNull { it.testKey == kept } ?: bestModel(models)
+        val most = _qualityHistory.value.filter { it.set == QualityMath.REFERENCE && it.judge != CHECKED_BY && !it.average.isNaN() }
+            .groupingBy { it.judge }.eachCount().entries.sortedByDescending { it.value }
+            .firstNotNullOfOrNull { (j, _) -> chats.firstOrNull { it.testKey == j } }
+        return (most ?: bestModel(models))?.also { setReferenceGrader(it) }
+    }
+
+    fun setReferenceGrader(m: ModelInfo) = prefs.edit().putString("reference_grader", m.testKey).apply()
+
+    /** Who grades [setId]: the kept Reference grader for the Reference, the best model by quality for a Quality set. */
+    fun graderFor(setId: String, models: List<ModelInfo>): ModelInfo? =
+        if (setId == QualityMath.REFERENCE) referenceGrader(models) else bestModel(models)
+
+    /**
      * The grader for the grader's own answers, when the grader is among the tested ones: the best model by quality
      * after it (null: none known, then it grades itself, said in the result).
      */
@@ -804,7 +832,7 @@ class Tests(
         if (tested.none { it.id == judge.id }) null else bestModels(models).firstOrNull { it.id != judge.id }
 
     /** The models with grades, best first, by the newest set that has any (the Quality set, else the Reference). */
-    private fun bestModels(models: List<ModelInfo>): List<ModelInfo> {
+    internal fun bestModels(models: List<ModelInfo>): List<ModelInfo> {
         val chats = testable(models)
         for (set in _sets.value.map { it.id } + QualityMath.REFERENCE) {
             val ranked = _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.groupBy { it.model }
@@ -850,16 +878,18 @@ class Tests(
     }
 
     @Volatile private var autoWaitSaid = ""
+    /** The NAS didn't answer the last round (said once until it answers again). */
+    @Volatile private var autoNasLost = false
 
     // ---------- Gaps: results out of date or incomplete, closed by themselves in an empty night shift ----------
 
     /** The chat models as last seen (autoTests, every few minutes): their versions go with each result kept. */
-    @Volatile private var knownModels: List<ModelInfo> = emptyList()
+    @Volatile internal var knownModels: List<ModelInfo> = emptyList()
 
-    private fun json(key: String) = try { JSONObject(prefs.getString(key, "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+    internal fun json(key: String) = try { JSONObject(prefs.getString(key, "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
 
     /** The model versions results were measured with: "<set>:<model>" and "speed:<main>+<helper>". */
-    private fun noteVersions(keys: Map<String, String>) {
+    internal fun noteVersions(keys: Map<String, String>) {
         if (keys.isEmpty()) return
         val v = json("result_versions")
         keys.forEach { (k, ver) -> v.put(k, ver) }
@@ -873,78 +903,6 @@ class Tests(
         val count get() = reference.size + quality.size + pairs.size
     }
 
-    /**
-     * The gaps: Reference and Quality results of models updated since (another version); Reference grades by another
-     * grader than today's (the best model by quality; for its own answers the second best), so all compare; speed
-     * pairs with "—" columns (measured before code speed and the model's own timings) or with a model updated since.
-     * A gap is tried once (a failure doesn't come back every night); an update makes it a new gap.
-     */
-    fun gaps(models: List<ModelInfo>): Gaps {
-        if (knownModels.isEmpty()) knownModels = models.filter { it.isChat }
-        val chats = testable(models)
-        val tried = json("gaps_tried")
-        val seen = json("result_versions")
-        // A result without a version noted was measured with the version there now (before 5.4.2 none was noted).
-        val seed = HashMap<String, String>()
-        fun changed(key: String, now: String): Boolean {
-            if (!seen.has(key)) { seed[key] = now; return false }
-            return seen.optString(key) != now
-        }
-        val judge = bestModel(models)
-        val second = judge?.let { j -> bestModels(models).firstOrNull { it.id != j.id } }
-        val history = _qualityHistory.value
-        fun latest(set: String, m: ModelInfo) = history.filter { it.set == set && it.model == m.testKey && !it.average.isNaN() }.maxByOrNull { it.at }
-        val reference = chats.mapNotNull { m ->
-            val r = latest(QualityMath.REFERENCE, m) ?: return@mapNotNull null
-            val want = if (m.id == judge?.id) second?.testKey else judge?.testKey
-            val why = when {
-                changed("${QualityMath.REFERENCE}:${m.testKey}", m.versionLabel) -> "ver:${QualityMath.REFERENCE}:${m.testKey}:${m.versionLabel}"
-                want != null && r.judge != want -> "grader:${m.testKey}:$want"
-                else -> null
-            }
-            m.takeIf { why != null && !tried.has(why) }
-        }
-        val qualitySet = _sets.value.firstOrNull()
-        val quality = if (qualitySet == null) emptyList() else chats.filter { m ->
-            latest(qualitySet.id, m) != null && changed("${qualitySet.id}:${m.testKey}", m.versionLabel) &&
-                !tried.has("ver:${qualitySet.id}:${m.testKey}:${m.versionLabel}")
-        }
-        val rank = chats.withIndex().associate { (i, m) -> m.testKey to i }
-        val pairs = _speedHistory.value.groupBy { it.big to it.small }.mapNotNull { (k, l) ->
-            val big = chats.firstOrNull { it.testKey == k.first } ?: return@mapNotNull null
-            val small = chats.firstOrNull { it.testKey == k.second } ?: return@mapNotNull null
-            val r = l.maxBy { it.at }
-            val why = when {
-                changed("speed:${big.testKey}+${small.testKey}", "${big.versionLabel}|${small.versionLabel}") ->
-                    "ver:speed:${big.testKey}+${small.testKey}:${big.versionLabel}|${small.versionLabel}"
-                r.bigCodeRate.isNaN() || r.bigDecode.isNaN() -> "cols:${big.testKey}+${small.testKey}"
-                else -> null
-            }
-            (big to small).takeIf { why != null && !tried.has(why) }
-        }.sortedBy { (b, sm) -> minOf(rank.getValue(b.testKey), rank.getValue(sm.testKey)) }
-        noteVersions(seed)
-        return Gaps(reference, quality, pairs)
-    }
-
-    /** The gaps sent: each tried once (the same reasons as [gaps]). */
-    private fun gapsTried(models: List<ModelInfo>, g: Gaps, which: String) {
-        val tried = json("gaps_tried")
-        val now = System.currentTimeMillis()
-        val judge = bestModel(models)
-        val second = judge?.let { j -> bestModels(models).firstOrNull { it.id != j.id } }
-        when (which) {
-            "reference" -> for (m in g.reference) {
-                tried.put("ver:${QualityMath.REFERENCE}:${m.testKey}:${m.versionLabel}", now)
-                (if (m.id == judge?.id) second else judge)?.let { tried.put("grader:${m.testKey}:${it.testKey}", now) }
-            }
-            "quality" -> _sets.value.firstOrNull()?.let { q -> for (m in g.quality) tried.put("ver:${q.id}:${m.testKey}:${m.versionLabel}", now) }
-            "speed" -> for ((b, sm) in g.pairs) {
-                tried.put("ver:speed:${b.testKey}+${sm.testKey}:${b.versionLabel}|${sm.versionLabel}", now)
-                tried.put("cols:${b.testKey}+${sm.testKey}", now)
-            }
-        }
-        prefs.edit().putString("gaps_tried", tried.toString()).apply()
-    }
 
     /**
      * Asked every few minutes (Screens): with Quick check on, the models it hasn't checked (or updated since) go to the
@@ -962,6 +920,7 @@ class Tests(
         scope.launch(Dispatchers.IO) {
             try {
                 val jobs = NasAgent.jobs(NightShift.connectors(app), log = false)
+                if (autoNasLost) { autoNasLost = false; ApiLog.add("Tests by themselves: the NAS answers again.", "Chat") }
                 // One of ours already waiting or running: nothing new until it's done.
                 // A test of ours waiting, running, or done with its results not yet in the app: nothing new until
                 // they're in (Gaps at 07:39 sent 8 Reference tests again whose new results came in 3 minutes later).
@@ -982,7 +941,7 @@ class Tests(
                         for (m in todo) versions.put(m.id, m.versionLabel)
                         prefs.edit().putLong("auto_quick_at", now).putString("quick_versions", versions.toString()).apply()
                         markSent(QualityMath.QUICK, todo)
-                        NightShift.submit(app, "quality", "now", "Quick check of ${todo.size} model${if (todo.size != 1) "s" else ""}",
+                        NightShift.submit(app, "quality", "now", "Quick check · " + count(todo.size, "model"),
                             NightShift.qualitySpec(todo, todo.first(), QualityMath.QUICK_SET, aside = aside()))
                         ApiLog.add("Quick check: ${todo.joinToString(", ") { it.name }} sent to the NAS (runs when the Tiiny is free)", "Chat")
                         return@launch
@@ -1002,25 +961,45 @@ class Tests(
                     if (todo.isEmpty()) continue
                     prefs.edit().putString("auto_night_day", today).apply()
                     markSent(set.id, todo)
-                    NightShift.submit(app, "quality", "night", "${set.title.substringBefore(',')} test of ${todo.size} model${if (todo.size != 1) "s" else ""}",
-                        NightShift.qualitySpec(todo, judge, set, aside = aside(), judge2 = secondGrader(models, judge, todo)))
-                    ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${judge.name})", "Chat")
+                    val grader = graderFor(set.id, models) ?: judge
+                    NightShift.submit(app, "quality", "night", setShort(set.id) + " · " + count(todo.size, "model"),
+                        NightShift.qualitySpec(todo, grader, set, aside = aside(), judge2 = secondGrader(models, grader, todo)))
+                    ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${grader.name})", "Chat")
                     return@launch
                 }
                 // Gaps: nothing new to test tonight, so the results out of date or incomplete (one kind a night).
                 if (autoOn("gaps")) {
+                    // First what a kept test is missing (answers, or grades by a second grader).
+                    incompleteGap(models)?.let { (lq, ask, judge2) ->
+                        val (_, grader) = modelsOf(lq, models.filter { it.isChat })
+                        grader ?: return@let
+                        val title = "Gaps · " + if (ask.isEmpty()) "${grader.name}'s own answers graded by ${judge2!!.name}"
+                        else count(ask.size, "model") + " asked again (test of ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(lq.at))})"
+                        rememberIds(ask + grader + listOfNotNull(judge2))
+                        prefs.edit().putString("auto_night_day", today).apply()
+                        val key = "inc:${lq.at}"
+                        prefs.edit().putString("gaps_tried", json("gaps_tried").put(key, now).toString()).apply()
+                        val job = NightShift.submit(app, "quality", "night", title,
+                            NightShift.qualitySpec(ask, grader, taskSet(lq.raw.set), lq.raw, aside(), judge2))
+                        prefs.edit().putLong("quality_again_${job.id}", lq.at).apply()
+                        gapsSent(job.id, listOf(key))
+                        ApiLog.add("$title: queued for tonight", "Chat")
+                        return@launch
+                    }
                     val g = gaps(models)
                     val ref = g.reference.take(8)
                     val q = _sets.value.firstOrNull()
                     val (title, spec, which) = when {
-                        ref.isNotEmpty() -> Triple("Gaps: Reference test of ${ref.size} model${if (ref.size != 1) "s" else ""} again",
-                            NightShift.qualitySpec(ref, judge, QualityMath.REFERENCE_SET, aside = aside(), judge2 = secondGrader(models, judge, ref)), "reference")
+                        ref.isNotEmpty() -> (referenceGrader(models) ?: judge).let { rg ->
+                            Triple("Gaps · Reference, " + count(ref.size, "model") + " again",
+                                NightShift.qualitySpec(ref, rg, QualityMath.REFERENCE_SET, aside = aside(), judge2 = secondGrader(models, rg, ref)), "reference")
+                        }
                         g.quality.isNotEmpty() && q != null -> g.quality.take(4).let { l ->
-                            Triple("Gaps: ${q.title.substringBefore(',')} test of ${l.size} updated model${if (l.size != 1) "s" else ""}",
+                            Triple("Gaps · Quality set, " + count(l.size, "updated model"),
                                 NightShift.qualitySpec(l, judge, q, aside = aside(), judge2 = secondGrader(models, judge, l)), "quality")
                         }
                         g.pairs.isNotEmpty() -> g.pairs.take(8).let { l ->
-                            Triple("Gaps: speed test of ${l.size} pair${if (l.size != 1) "s" else ""} again",
+                            Triple("Gaps · Speed test, " + count(l.size, "pair") + " again",
                                 NightShift.speedSpec(l, Store(app).load().speedRuns), "speed")
                         }
                         else -> return@launch
@@ -1031,8 +1010,8 @@ class Tests(
                         "quality" -> g.copy(reference = emptyList(), quality = g.quality.take(4), pairs = emptyList())
                         else -> g.copy(reference = emptyList(), quality = emptyList(), pairs = g.pairs.take(8))
                     }
-                    gapsTried(models, sent, which)
-                    NightShift.submit(app, if (which == "speed") "speed" else "quality", "night", title, spec)
+                    val keys = gapsTried(models, sent, which)
+                    gapsSent(NightShift.submit(app, if (which == "speed") "speed" else "quality", "night", title, spec).id, keys)
                     ApiLog.add("$title: queued for tonight (" + when (which) {
                         "speed" -> sent.pairs.joinToString(", ") { "${it.first.name} + ${it.second.name}" }
                         "reference" -> sent.reference.joinToString(", ") { it.name }
@@ -1040,7 +1019,9 @@ class Tests(
                     } + ")", "Chat")
                 }
             } catch (e: Exception) {
-                ApiLog.add("Tests by themselves: couldn't ask the NAS (${e.message})", "Chat", isProblem = true)
+                // Said once, not every 10 minutes (15 lines in one night); "reachable again" when it answers.
+                if (!autoNasLost) ApiLog.add("Tests by themselves: couldn't ask the NAS (${e.message}). Said once; the next rounds try quietly.", "Chat", isProblem = true)
+                autoNasLost = true
             }
         }
     }
@@ -1079,6 +1060,8 @@ class Tests(
         }.map { it.model }.distinct()
         // The test it completes leaves the list of incomplete ones; this one joins it if it still misses something.
         setIncomplete(listOf(LastQuality(raw, at, by)) + _incomplete.value.filter { it.at != replaces })
+        // Tried by Gaps and still missing something: the same test, so Gaps doesn't try it again every night.
+        if (replaces > 0 && json("gaps_tried").has("inc:$replaces")) prefs.edit().putString("gaps_tried", json("gaps_tried").put("inc:$at", at).toString()).apply()
         prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
         _qualityHistory.value = list
         noteVersions(recs.mapNotNull { r -> versionOf(r.model)?.let { "${r.set}:${r.model}" to it } }.toMap())
@@ -1173,7 +1156,7 @@ class Tests(
         qualityStop = false
         NpuGate.testing = true
         _quality.value = "Testing…"
-        Background.set(app, "quality", if (models.isEmpty()) "Grading ${judge.name}'s own answers" else "Quality test of ${models.size} model${if (models.size != 1) "s" else ""}")
+        Background.set(app, "quality", "Quality test · " + if (models.isEmpty()) "${judge.name}'s own answers" else count(models.size, "model"))
         scope.launch {
             try {
                 val raw = withContext(Dispatchers.IO) {

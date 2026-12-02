@@ -670,3 +670,30 @@ class ChatRounds(unittest.TestCase):
         self.assertEqual(['{"recs": []}', '{"recs": []}'], out["texts"])
         self.assertEqual([("A", True), ("B", True), ("B", False)], calls)
         self.assertIn("2 of 2", summary)
+
+
+class NtfyPrivacy(unittest.TestCase):
+    def sent(self, cfg, private):
+        got = {}
+        def fake(url, data=None, headers=None, **k):
+            got.update(url=url, data=data.decode(), headers=headers or {})
+            return 200, "", b""
+        with mock.patch.object(agent, "config", return_value=cfg), mock.patch.object(agent, "http", side_effect=fake):
+            agent.notify("Brief", "Meeting with Anna at 10", private=private)
+        return got
+
+    def test_private_run_sends_title_only(self):
+        g = self.sent({"ntfy_url": "https://ntfy.sh/t"}, private=True)
+        self.assertNotIn("Anna", g["data"])
+        self.assertIn("title=Brief", g["url"])
+
+    def test_full_text_only_when_allowed_and_token_sent(self):
+        self.assertIn("Anna", self.sent({"ntfy_url": "https://ntfy.sh/t"}, private=False)["data"])
+        g = self.sent({"ntfy_url": "https://ntfy.sh/t", "ntfy_full": False, "ntfy_token": "tk_1"}, private=False)
+        self.assertNotIn("Anna", g["data"])
+        self.assertEqual("Bearer tk_1", g["headers"]["Authorization"])
+
+    def test_private_runs(self):
+        self.assertTrue(agent.private_run({"source": "email"}))
+        self.assertTrue(agent.private_run({"kind": "agent", "tools": ["web", "calendar"]}))
+        self.assertFalse(agent.private_run({"source": "news", "tools": []}))

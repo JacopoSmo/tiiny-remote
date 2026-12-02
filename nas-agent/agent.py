@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.12"
+VERSION = "2.5.13"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -704,9 +704,22 @@ def plain(text):
     return t.strip()
 
 
-def notify(title, text, strict=False):
-    """Posts to the ntfy topic, if one is set. strict: raise instead of logging (the app's Test)."""
-    url = config().get("ntfy_url", "").strip()
+PRIVATE_SOURCES = {"calendar", "email"}
+
+
+def private_run(a):
+    """An automation that reads the calendar or email: its result is private (agent 2.5.13)."""
+    return a.get("source") in PRIVATE_SOURCES or bool(PRIVATE_SOURCES & set(a.get("tools") or []))
+
+
+def notify(title, text, strict=False, private=False):
+    """Posts to the ntfy topic, if one is set. strict: raise instead of logging (the app's Test). The text goes only
+    when the app allows it (ntfy_full) and the run read nothing private: on a public ntfy server anyone who guesses the
+    topic can read a push, so a calendar or email summary never leaves as a push (agent 2.5.13)."""
+    cfg = config()
+    url = cfg.get("ntfy_url", "").strip()
+    if private or not cfg.get("ntfy_full", True):
+        text = "Open Tiiny Remote → Automate → Results to read it."
     if not url:
         if strict:
             raise RuntimeError("No ntfy address is set.")
@@ -715,7 +728,9 @@ def notify(title, text, strict=False):
         if not urllib.parse.urlsplit(url).path.strip("/"):
             raise RuntimeError(f"{url} has no topic: add it at the end, e.g. {url.rstrip('/')}/tiiny")
         sep = "&" if "?" in url else "?"
-        http(url + sep + "title=" + urllib.parse.quote(title[:120]), plain(text)[:3800].encode("utf-8"), timeout=15, method="POST")
+        token = str(cfg.get("ntfy_token", "")).strip()
+        http(url + sep + "title=" + urllib.parse.quote(title[:120]), plain(text)[:3800].encode("utf-8"), timeout=15, method="POST",
+             headers={"Authorization": f"Bearer {token}"} if token else None)
         log(f"ntfy: sent \"{title[:60]}\"")
     except Exception as e:
         log(f"ntfy failed: {e}")
@@ -755,7 +770,7 @@ def run(a, app="normal"):
     add_run(r)
     log(f"{a.get('name')}: {'done' if ok else 'failed: ' + text[:200]} ({int(time.time() - started)} s)")
     if a.get("notify", True) or not ok:
-        notify(a.get("name", "") if ok else f"{a.get('name', '')} didn't work", text)
+        notify(a.get("name", "") if ok else f"{a.get('name', '')} didn't work", text, private=private_run(a))
 
 
 # ---------- schedule ----------
@@ -1797,7 +1812,9 @@ def chat_rounds(jid, s, say):
             say(f"{head}: {msg}")
         for think in (True, False):
             said("thinking it over" if think else "writing the list")
-            body = {"model": s["model"], "max_tokens": int(s.get("max_tokens", 8000)),
+            # Thinking gets its own room (think_tokens): with 8000 a 27B model thought until the cap in every round.
+            room = int(s.get("think_tokens") or s.get("max_tokens", 8000)) if think else int(s.get("max_tokens", 8000))
+            body = {"model": s["model"], "max_tokens": min(room, 32000),
                     "messages": [{"role": "system", "content": s.get("system") or system()},
                                  {"role": "user", "content": str(r.get("prompt", ""))}]}
             if not think:

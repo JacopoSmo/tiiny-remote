@@ -5,10 +5,39 @@ Download the .apk below on your phone and open it to install or update (or in th
   an older test); prompt enhancers aren't tested; missing answers and grades can be asked again alone.
 - **Gaps:** results out of date or incomplete (updated models, another grader, speed pairs with "—" columns) are
   tested again by themselves in an empty night shift, the recommended models first.
-- **More on the NAS:** the recommended models reviewed in the night shift; the next test chosen while one runs.
-- **Safer:** ✕ in the NAS queue asks first, forgetting a kept test takes two taps, and the Code preview can't reach
-  your home network through WebSockets.
-- Update the NAS agent to **2.5.11** (Automate → Connectors → Set up NAS, step 5).
+- **More on the NAS:** the recommended models reviewed in the night shift (with room to think it over); the next test chosen while one runs.
+- **Safer:** ✕ in the NAS queue asks first, forgetting a kept test takes two taps, the Code preview can't reach
+  your home network through WebSockets, and ntfy pushes of runs that read email or calendar carry only their name.
+- **Easier to find your way:** the Test page folds, 🌙 in the status strip shows the NAS in one place, job titles
+  follow one pattern, and what needs the NAS agent is greyed without it.
+- Update the NAS agent to **2.5.13** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.4.10 (NAS agent 2.5.13)
+- **ntfy pushes keep private things private:** a run that read your email or calendar pushes only its name ("open
+  the app to read it"), since anyone who guesses a topic on ntfy.sh can read a push. New under Connectors → NAS agent:
+  "The whole result in the push" (off: only names) and an ntfy access token for a topic with a login.
+- **The Reference keeps its grader** (Reference graded by, under Tasks; first the one that graded most results, Arete),
+  so its results compare over months; it no longer follows the best model of the day, which made Gaps grade everything
+  again whenever the top two swapped places.
+- **Gaps finishes the kept tests too:** their missing answers, and a grader's own answers graded by the second best,
+  one a night before the other gaps. A Gaps job taken out of the queue (✕) gives its gaps back.
+- **"Couldn't ask the NAS" is logged once** (it was every 10 minutes all night), then "the NAS answers again".
+- **The Test page folds:** Speed test, Quality test, By themselves on the NAS and NPU faults, each with a line of
+  where it stands (last test, tests to finish, which switches are on, faults seen); open or folded is kept.
+- **🌙 with a number in the status strip:** the NAS queue, the agent's version (and whether to update) and the night
+  shift's hours in one place.
+- **One pattern for job titles:** "Speed test · 4 pairs", "Reference · 9 models", "Quality set · 2 models asked again",
+  "Gaps · Reference, 8 models again", "New Quality set · by Arete", "Recommended models · reviewed by Qwen3.8-27B".
+- **Shorter release text** on GitHub: this minor version's notes and a link to the rest.
+- **Under the hood:** one shared "Delete …?" question (six were written out apart; the Tiiny chat days and the backup
+  one now follow the size setting too), and the Test page and its tests split into smaller files.
+- **The review on the NAS thinks with more room:** 24,000 tokens per round instead of 8,000 (with 8,000, Qwen3.8-27B
+  thought until the cap in every round, about 9 minutes each, and the list came only from the quick answer without
+  thinking). About 1 to 1.5 hours at night; if it still runs out, the quick answer counts as before. On the phone it
+  stays as it was.
+- **"{}" counts as "nothing better":** a round that answers with an empty object keeps its picks without a warning.
+- **👍 follows the review on the NAS:** waiting (the queued message), running (its round and characters, read every
+  5 s), then done (what changed) or failed; the "Added to tonight's queue" line no longer stays after it ran.
 
 ## What's new in 5.4.9 (NAS agent 2.5.12)
 - **The NAS queue keeps up:** its lines are read again every 5 s while shown (they were read once when the page

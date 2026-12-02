@@ -22,12 +22,14 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   floor, no grader), Reference (fixed, comparable over months) and Quality (harder, written by the best model plus 3 the
   app makes; renewed once a month with the night shift, or when too easy). Switches let the NAS run them by itself:
   the quick check whenever the Tiiny is free, the Reference and Quality in an empty night shift, and **Gaps** (results
-  out of date or incomplete: updated models, another grader, speed pairs with "—" columns) when nothing is new. The **NPU faults** seen per pair of models, with the temperature then (loading such a pair asks first).
+  out of date or incomplete: updated models, another grader, speed pairs with "—" columns, the kept tests' missing
+  answers) when nothing is new. The Reference keeps its grader, so its results compare over months. The Test page's
+  parts fold, each with a line of where it stands. The **NPU faults** seen per pair of models, with the temperature then (loading such a pair asks first).
   📊 Statistics keeps every result, the waits in your chats and how much of a chat the Tiiny reused; ⓘ shows every
   prompt word for word. With the NAS agent, tests run on the NAS, now or tonight.
 - **Night shift:** the NAS agent works through a night queue of tests, images, edits, videos and songs, sent with
   🌙 Tonight (planned any time, without loading the model); it waits when the Tiiny is hot, and a job starts only
-  with at least 45 minutes of the night left. Tap a job in the queue for what it will do (models, tasks, prompt) and
+  with at least 45 minutes of the night left. 🌙 with a number in the status strip opens the queue, the agent's version and the night shift's hours. Tap a job in the queue for what it will do (models, tasks, prompt) and
   about how long it takes, learnt from the jobs that finished; ✕ asks before taking one out. While a test runs on the
   NAS, the next one can be chosen and put in tonight's queue. Results in the app and a report in the morning. **Load ahead** (Settings → In the background) learns when you use which model; Suggest offers
   it, Automatic loads it into free room.

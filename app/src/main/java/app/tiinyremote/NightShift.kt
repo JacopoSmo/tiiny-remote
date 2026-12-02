@@ -36,7 +36,7 @@ object NightShift {
     /** Sends a job; blocking. */
     /** The agent version a job needs: what an older one doesn't know fails there (the review failed with KeyError: 'prompt' on 2.5.10). */
     private fun needs(kind: String, spec: JSONObject): String? = when {
-        kind == "chat" && spec.has("rounds") -> "2.5.11"
+        kind == "chat" && spec.has("rounds") -> "2.5.11" // think_tokens from 2.5.13; older ones think with 8000
         kind == "quality" && spec.optJSONArray("models")?.length() == 0 -> "2.5.9" // grade-only: the grader's own answers
         else -> null
     }
@@ -174,7 +174,20 @@ object NightShift {
     /** The recommendation review's rounds for [model], one question after the other (agent 2.5.11). */
     fun recsSpec(model: ModelInfo, rs: List<Recs.Round>): JSONObject = JSONObject().put("model", model.id)
         .put("system", Recs.SYSTEM).put("max_tokens", 8000)
+        // At night there's time to think it over: with 8000 tokens Qwen3.8-27B thought until the cap in every round
+        // (about 9 minutes each) and never got to its list. Agent 2.5.13; older ones keep 8000.
+        .put("think_tokens", RECS_THINK_TOKENS)
         .put("rounds", JSONArray().also { a -> rs.forEach { r -> a.put(JSONObject().put("label", r.label).put("prompt", r.prompt)) } })
+
+    // Jobs sent before 5.4.10 carry the old titles ("Quality test: a new Quality set of tasks (by X)").
+    fun isFresh(title: String) = title.startsWith(FRESH_TITLE) || title.startsWith("Quality test: a new Quality set")
+    fun isRecs(title: String) = title.startsWith(RECS_TITLE)
+
+    /** The model in a title: "… · by X", "… · reviewed by X", or the older "… (by X)". */
+    fun byOf(title: String, unknown: String) =
+        if ("(by " in title) title.substringAfter("(by ").removeSuffix(")") else title.substringAfterLast(" by ", unknown)
+
+    const val RECS_THINK_TOKENS = 24000
 
     /** Room for a fresh set's JSON. Thinking is off for it: Qwen3.8 thought for 50,000 characters and never got to the tasks. */
     const val FRESH_TOKENS = 12000
@@ -216,9 +229,9 @@ object NightShift {
                     (texts + lines).joinToString("\n")
             }
             "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id))
-            "chat" -> if (j.title.startsWith(FRESH_TITLE)) tests.keepFresh(res.optString("text"), j.title.substringAfter("(by ", "the strongest model").removeSuffix(")"))
-            else if (j.title.startsWith(RECS_TITLE)) try {
-                "Recommendations updated on the NAS: " + Recs.fromNas(ctx, j.title.substringAfter("(by ", "the Tiiny's AI").removeSuffix(")"), res.optJSONArray("texts"))
+            "chat" -> if (isFresh(j.title)) tests.keepFresh(res.optString("text"), byOf(j.title, "the strongest model"))
+            else if (isRecs(j.title)) try {
+                "Recommendations updated on the NAS: " + Recs.fromNas(ctx, byOf(j.title, "the Tiiny's AI"), res.optJSONArray("texts"))
             } catch (e: MediaException) {
                 ApiLog.add("Recommendation review on the NAS: ${e.message}", "Models", isProblem = true)
                 "Recommendations not updated: ${e.message}"
