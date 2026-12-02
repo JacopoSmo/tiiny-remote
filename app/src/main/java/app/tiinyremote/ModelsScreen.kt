@@ -335,7 +335,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     info?.let { m -> ModelInfoDialog(m, onReinstall = { vm.reinstall(m) }) { info = null } }
     recsFocus?.let { f -> RecsDialog(st, s.models, f) { recsFocus = null } }
     recWhy?.let { m ->
-        RecWhyDialog(st, m, s.models, onClose = { recWhy = null }, onAll = {
+        RecWhyDialog(st, m.id, s.models, onClose = { recWhy = null }, onAll = {
             recsFocus = recSet.recs.filter { it.id == m.id }.map { it.task }.distinct(); recWhy = null
         })
     }

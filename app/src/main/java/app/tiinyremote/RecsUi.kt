@@ -1,5 +1,6 @@
 package app.tiinyremote
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -110,6 +111,8 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
     var ask by remember { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(Unit) { if (shop?.store == null) shop?.loadStore() }
     ask?.let { DownloadAsk(it, null) { ask = null } }
+    var whyId by remember { mutableStateOf<String?>(null) }
+    whyId?.let { RecWhyDialog(st, it, models, onClose = { whyId = null }) }
     val missing = set.recs.map { it.id }.distinct().filter { shop != null && it !in shop.installed && it !in shop.downloading && shop.storeModel(it) != null }
     val reviewer = Recs.reviewer(models)
     // Built by hand rather than AlertDialog: its button area (24 dp + button + 24 dp) is too tall under a long list.
@@ -134,8 +137,9 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     for (r in recs) {
                         val have = shop?.installed?.contains(r.id) == true
                         val loading = shop?.downloading?.contains(r.id) == true
+                        // Tap a pick: why that one (as 👍 beside a model on the Models page).
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
+                            Column(Modifier.weight(1f).clickable { whyId = r.id }) {
                                 Text(shop?.nameOf(r.id) ?: r.id.substringAfterLast('/'), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     // The NPU share comes from the Store; a reason that already names it would show it twice.
@@ -250,11 +254,15 @@ private fun RecsPromptInfo(st: StudioViewModel, onClose: () -> Unit) {
  * the task with its numbers, so the choice can be checked rather than taken on trust.
  */
 @Composable
-internal fun RecWhyDialog(st: StudioViewModel, m: ModelInfo, models: List<ModelInfo>, onClose: () -> Unit, onAll: () -> Unit) {
+internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInfo>, onClose: () -> Unit, onAll: (() -> Unit)? = null) {
     val set by Recs.set.collectAsState()
+    // On the Tiiny, or only in the Store (a pick not downloaded yet): its facts from whichever has it.
+    val m = models.firstOrNull { it.id == id }
+    val shop = LocalModelShop.current
+    val store = shop?.storeModel(id)
     val quality by st.tests.qualityHistory.collectAsState()
     val speed by st.tests.speedHistory.collectAsState()
-    val mine = set.recs.filter { it.id == m.id }
+    val mine = set.recs.filter { it.id == id }
     fun short(id: String) = id.substringAfterLast('/')
     fun nameOf(id: String) = models.firstOrNull { it.id == id }?.name ?: short(id)
     fun keyOf(id: String) = models.firstOrNull { it.id == id }?.testKey ?: short(id)
@@ -277,7 +285,7 @@ internal fun RecWhyDialog(st: StudioViewModel, m: ModelInfo, models: List<ModelI
     }
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { ClosableTitle(onClose) { Text("👍 ${m.name}") } },
+        title = { ClosableTitle(onClose) { Text("👍 " + (m?.name ?: shop?.nameOf(id) ?: short(id))) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (r in mine) {
@@ -290,7 +298,7 @@ internal fun RecWhyDialog(st: StudioViewModel, m: ModelInfo, models: List<ModelI
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     // The other pick(s) for the same task, with their numbers, to compare.
-                    for (o in picks.filter { it.id != m.id }) {
+                    for (o in picks.filter { it.id != id }) {
                         Text(
                             "Also picked: ${nameOf(o.id)} (\u201c${o.why}\u201d)" + measured(o.id).takeIf { it.isNotEmpty() }?.joinToString("; ", prefix = ": ").orEmpty() + ".",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -298,21 +306,21 @@ internal fun RecWhyDialog(st: StudioViewModel, m: ModelInfo, models: List<ModelI
                     }
                 }
                 HorizontalDivider()
-                val here = measured(m.id)
+                val here = measured(id)
                 Text(
                     "Measured on your Tiiny: " + if (here.isEmpty()) "nothing yet (the speed and quality tests on the Test page measure it)." else here.joinToString("; ") + ".",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
                     "How it fits: " + listOfNotNull(
-                        m.npuUsage?.let { "${Math.round(it)}% of the NPU" },
-                        m.sizeBytes.takeIf { it > 0 }?.let { "%.1f GB".format(java.util.Locale.ROOT, it / 1e9) },
-                        m.loadTimeSec?.let { "loads in about $it s" },
-                        m.versionLabel.ifBlank { null }?.let { "version $it" },
-                    ).joinToString(" · ") + ".",
+                        (m?.npuUsage ?: store?.npuUsage)?.let { "${Math.round(it)}% of the NPU" },
+                        (m?.sizeBytes?.takeIf { it > 0 } ?: store?.sizeBytes?.takeIf { it > 0 })?.let { "%.1f GB".format(java.util.Locale.ROOT, it / 1e9) },
+                        m?.loadTimeSec?.let { "loads in about $it s" },
+                        (m?.versionLabel ?: store?.versionLabel)?.ifBlank { null }?.let { "version $it" },
+                    ).joinToString(" · ") + "." + if (m == null) " Not on your Tiiny yet (⤓ in the list downloads it)." else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = onAll) { Text("All recommended models →") }
+                onAll?.let { TextButton(onClick = it) { Text("All recommended models →") } }
             }
         },
         confirmButton = {},
