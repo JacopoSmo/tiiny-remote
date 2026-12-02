@@ -38,7 +38,6 @@ val LOCK_AFTER = listOf("0" to "At once", "60" to "After 1 minute away", "300" t
 @Composable
 fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     val ctx = LocalContext.current
-    Text("Privacy and backup", style = MaterialTheme.typography.titleMedium)
 
     // ---- App lock
     var lockWhy by remember { mutableStateOf<String?>(null) }

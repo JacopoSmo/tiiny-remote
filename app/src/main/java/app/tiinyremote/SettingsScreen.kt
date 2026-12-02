@@ -260,7 +260,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Display", style = MaterialTheme.typography.titleMedium)
+        // Each part folds, with a line of where it stands, so the page can be scanned (open or folded is kept).
+        Fold("set_display", "Display", listOf(LAYOUTS.firstOrNull { it.first == cur.layout }?.second, Look.STYLES.firstOrNull { it.first == cur.style }?.second, "text " + (TEXT_SCALES.firstOrNull { it.first == cur.textScale }?.second ?: "normal")).filterNotNull().joinToString(" · "), open = false) {
         Text("Changes apply right away.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SettingDropdown("Layout", LAYOUTS, cur.layout) { vm.setDisplay(cur.copy(layout = it)) }
         Text(
@@ -303,8 +304,9 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Text("Enter key sends messages in Chat and Code (Shift+Enter for a new line), for the hardware keyboard")
         }
 
+        }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Text("Tiiny", style = MaterialTheme.typography.titleMedium)
+        Fold("set_tiiny", "Tiiny", cur.tiinyUrl.ifBlank { "No address yet" } + if (cur.apiKey.isBlank()) " · no API key" else "", open = false) {
         // Find the Tiiny on the home Wi-Fi (🔎, left of the address) instead of typing its address.
         val findCtx = LocalContext.current
         val findScope = rememberCoroutineScope()
@@ -390,8 +392,9 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         }
 
         // Everything about reaching the Tiiny together: its address and power, unlocking it, WireGuard from away.
+        }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Text("Unlocking after a restart", style = MaterialTheme.typography.titleMedium)
+        Fold("set_unlock", "Unlocking after a restart", (if (cur.tiinyPassword.isNotBlank()) "Tiiny password saved" else "No Tiiny password") + (if (cur.nasHost.isNotBlank()) " · NAS fallback ${cur.nasHost}" else ""), open = false) {
         SecretField(tpw, { tpw = it }, "Tiiny password (the one tiiny login asks for)")
         Text(
             "Used to unlock the Tiiny directly. It goes only to the Tiiny and is stored encrypted on this phone.",
@@ -450,8 +453,9 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         ) { Text("Save and test NAS login") }
         DangerButton("Forget saved NAS key", onClick = { vm.forgetHostKey() }, twice = true)
 
+        }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Text("WireGuard VPN", style = MaterialTheme.typography.titleMedium)
+        Fold("set_vpn", "WireGuard VPN", if (cur.wgTunnel.isBlank()) "No tunnel set" else "Tunnel ${cur.wgTunnel}" + (if (cur.autoVpn) " · switches by itself" else ""), open = false) {
         val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             vm.permissionResult(granted)
         }
@@ -495,8 +499,9 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Text("Web search", style = MaterialTheme.typography.titleMedium)
+        Fold("set_search", "Web search", if (cur.searxUrl.isNotBlank()) "SearXNG ${cur.searxUrl}" else "No SearXNG: other search engines from the phone", open = false) {
         OutlinedTextField(
             value = searx,
             onValueChange = { searx = it; searxTest = null },
@@ -552,16 +557,20 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         }
         searxTest?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
+        }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Text("In the background", style = MaterialTheme.typography.titleMedium)
         val bgCtx = LocalContext.current
-        // Android 13+ asks before an app may show notifications: asked when you turn either option on.
+        // Android 13+ (here, for both In the background and App updates) asks before an app may show notifications: asked when you turn either option on.
         val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
         fun askIfNeeded() {
             if (android.os.Build.VERSION.SDK_INT >= 33 &&
                 androidx.core.content.ContextCompat.checkSelfPermission(bgCtx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
             ) askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
+        Fold("set_background", "In the background", listOfNotNull(
+            "connected".takeIf { cur.stayConnected }, "keeps working".takeIf { cur.keepRunning }, "notifies".takeIf { cur.notifyDone },
+            "load ahead: ${cur.loadAhead}".takeIf { cur.loadAhead.isNotBlank() && cur.loadAhead != "off" },
+        ).joinToString(" · ").ifBlank { "All off" }, open = false) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Stay connected in the background", style = MaterialTheme.typography.bodyLarge)
@@ -613,8 +622,10 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Text("Always ready", style = MaterialTheme.typography.titleMedium)
+        val keptN = listOf(cur.keepAsr, cur.keepOcr, cur.keepEmbed, cur.keepRerank, cur.keepTts, cur.keepDecide).count { it }
+        Fold("set_ready", "Always ready", if (keptN == 0) "None kept loaded" else "$keptN small model${if (keptN != 1) "s" else ""} kept loaded", open = false) {
         Text(
             "Small models kept loaded whenever there's room on the NPU, so they start at once instead of loading first. " +
                 "Nothing is unloaded for them; they come back by themselves once there's room again. Unloading one yourself " +
@@ -655,6 +666,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
         }
 
+        }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         // "Open the queue →" (after 🌙 Tonight) scrolls here.
         val nightAt = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
@@ -668,15 +680,21 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Nav.focus.value = null
             }
         }
-        Text("Night shift", style = MaterialTheme.typography.titleMedium, modifier = Modifier.bringIntoViewRequester(nightAt))
-        NightShiftSettings(s, vm, st)
+        Fold(
+            "set_night", "Night shift", if (cur.nightShift) "On, %02d:00 to %02d:00".format(cur.nightFrom, cur.nightTo) else "Off",
+            open = false, modifier = Modifier.bringIntoViewRequester(nightAt), openNow = focus == "night",
+        ) {
+            NightShiftSettings(s, vm, st)
+        }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        PrivacySection(vm, cur)
+        Fold("set_privacy", "Privacy and backup", if (cur.appLock) "App lock on" else "App lock off", open = false) {
+            PrivacySection(vm, cur)
+        }
 
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Text("App updates", style = MaterialTheme.typography.titleMedium)
         val ctx = LocalContext.current
         val version = remember { AppUpdate.installed(ctx) }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        Fold("set_updates", "App updates", "$version" + if (cur.dailyUpdateCheck) " · checked daily" else "", open = false) {
         val updScope = rememberCoroutineScope()
         var release by remember { mutableStateOf<AppRelease?>(null) }
         var updBusy by remember { mutableStateOf<String?>(null) }
@@ -728,6 +746,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 AppUpdate.schedule(ctx, it)
                 if (it) askIfNeeded()
             })
+        }
         }
         var about by remember { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {

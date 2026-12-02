@@ -868,12 +868,18 @@ fun TonightButton(onClick: () -> Unit, enabled: Boolean = true, outlined: Boolea
  * [open]: how it starts the first time.
  */
 @Composable
-fun Fold(key: String, title: String, summary: String, open: Boolean = true, content: @Composable () -> Unit) {
+fun Fold(
+    key: String, title: String, summary: String, open: Boolean = true, modifier: Modifier = Modifier,
+    /** Opened from elsewhere (e.g. "Open the queue →" scrolls to the night shift): shown, whatever was kept. */
+    openNow: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val prefs = androidx.compose.runtime.remember { ctx.getSharedPreferences("folds", android.content.Context.MODE_PRIVATE) }
     var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(prefs.getBoolean(key, open)) }
+    if (openNow && !shown) androidx.compose.runtime.SideEffect { shown = true }
     androidx.compose.foundation.layout.Row(
-        Modifier.fillMaxWidth().clickable { shown = !shown; prefs.edit().putBoolean(key, shown).apply() }.padding(vertical = 4.dp),
+        modifier.fillMaxWidth().clickable { shown = !shown; prefs.edit().putBoolean(key, shown).apply() }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
