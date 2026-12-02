@@ -700,14 +700,66 @@ class NtfyPrivacy(unittest.TestCase):
 
 
 class Research(unittest.TestCase):
-    def test_card_lines_and_specialist_hits_first(self):
-        card = "# Model\nSome intro.\n| Benchmark | Score |\n| GPQA | 61.2 |\n| MMLU-Pro | 78 |\nLicense: apache"
-        hits = [("A blog", "https://blog.example/x", "nice model"), ("AA", "https://artificialanalysis.ai/models/x", "Intelligence index 52")]
-        with mock.patch.object(agent, "read_page", return_value=card), mock.patch.object(agent, "search", return_value=(hits, "SearXNG")):
-            t = agent.research([{"id": "Q/X-27B", "name": "X-27B"}])
-        self.assertIn("GPQA | 61.2", t)
+    """2.6.1: numbers from where they're reliable; the original's card for a fine-tune; "nothing found" said plainly."""
+
+    CARD = "---\nlicense: mit\n---\n# X\nIntro: a great benchmark score.\n| Benchmark | X-27B |\n|---|---|\n| GPQA | 71.2 |\n| Params | 27B |\nLicense: apache"
+
+    def fake_http(self, models, cards):
+        def http(url, *a, **k):
+            if "/api/models/" in url:
+                mid = urllib.parse.unquote(url.split("/api/models/")[1])
+                if mid not in models:
+                    raise RuntimeError("404")
+                return 200, "application/json", json.dumps(models[mid]).encode()
+            mid = url.split("huggingface.co/")[1].split("/raw/")[0]
+            if mid not in cards:
+                raise RuntimeError("404")
+            return 200, "text/plain", cards[mid].encode()
+        return http
+
+    def test_card_rows_and_the_original_for_a_turbo_fine_tune(self):
+        models = {"N/Arete-27B": {"cardData": {"base_model": "Q/Qwen-27B"}}, "Q/Qwen-27B": {"cardData": {}}}
+        with mock.patch.object(agent, "http", side_effect=self.fake_http(models, {"Q/Qwen-27B": self.CARD})), \
+                mock.patch.object(agent, "search", side_effect=AssertionError("no search when the card has numbers")):
+            t = agent.research([{"id": "N/Arete-27B-Turbo", "name": "Arete-27B-Turbo"}])
+        self.assertIn("model card of Q/Qwen-27B (the model it was made from)", t)
+        self.assertIn("Benchmark | X-27B / GPQA | 71.2", t)
         self.assertNotIn("License", t)
-        self.assertLess(t.index("artificialanalysis.ai"), t.index("blog.example"))
+        self.assertNotIn("Params", t)
+        self.assertNotIn("Intro", t)
+
+    def test_results_as_data(self):
+        info = {"cardData": {"model-index": [{"results": [{"dataset": {"name": "GPQA"}, "metrics": [{"type": "accuracy", "value": 61.234}]}]}]}}
+        with mock.patch.object(agent, "http", side_effect=self.fake_http({"a/b": info}, {})):
+            t = agent.research([{"id": "a/b"}])
+        self.assertIn("results as data: GPQA 61.23", t)
+
+    def test_sites_only_and_only_sentences_with_numbers(self):
+        hits = [("Installer", "https://github.com/x/y", "Arete NVFP4"),
+                ("AA", "https://artificialanalysis.ai/models/x", "")]
+        page = "Arete 27B scores 61 on GPQA Diamond. Arete is nice. Other model scores 80 on GPQA."
+        with mock.patch.object(agent, "http", side_effect=RuntimeError("404")), \
+                mock.patch.object(agent, "search", return_value=(hits, "SearXNG")), \
+                mock.patch.object(agent, "read_page", return_value=page) as rp:
+            t = agent.research([{"id": "N/Arete-27B", "name": "Arete-27B"}])
+        self.assertIn("artificialanalysis.ai: Arete 27B scores 61 on GPQA Diamond.", t)
+        self.assertNotIn("github", t)
+        self.assertNotIn("Other model", t)
+        self.assertEqual(1, rp.call_count)
+
+    def test_nothing_found_is_said(self):
+        with mock.patch.object(agent, "http", side_effect=RuntimeError("404")), \
+                mock.patch.object(agent, "search", return_value=([], "")):
+            t = agent.research([{"id": "a/b"}])
+        self.assertIn("no benchmark numbers found", t)
+
+    def test_uncensored_models_are_left_out(self):
+        with mock.patch.object(agent, "http", side_effect=RuntimeError("404")), \
+                mock.patch.object(agent, "search", return_value=([], "")):
+            t = agent.research([{"id": "h/Ornith-35B-abliterated-Turbo"}, {"id": "t/Qwen-heretic"}, {"id": "a/b"}])
+        self.assertNotIn("abliterated", t)
+        self.assertNotIn("heretic", t)
+        self.assertIn("a/b:", t)
 
     def test_research_goes_before_the_question(self):
         seen = []
@@ -737,8 +789,9 @@ class FullToTheLastPercent(unittest.TestCase):
 
 class ResearchShare(unittest.TestCase):
     def test_each_model_gets_its_share(self):
-        long = "| GPQA | 61 |\n" * 400
-        with mock.patch.object(agent, "read_page", return_value=long), mock.patch.object(agent, "search", return_value=([], "")):
+        card = "| Benchmark | M |\n" + "| GPQA | 61 |\n" * 400
+        with mock.patch.object(agent, "http", return_value=(200, "", json.dumps({"cardData": {}}).encode())), \
+                mock.patch.object(agent, "hf_card", return_value=card):
             t = agent.research([{"id": f"a/M{i}"} for i in range(14)])
         for i in range(14):
             self.assertIn(f"a/M{i}:", t)

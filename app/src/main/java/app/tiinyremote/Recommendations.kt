@@ -105,7 +105,7 @@ object Recs {
     private fun file(ctx: Context) = File(ctx.filesDir, "recommendations.json")
 
     fun load(ctx: Context) {
-        runCatching { parse(JSONObject(file(ctx).readText())) }.getOrNull()?.let { _set.value = it }
+        runCatching { parse(JSONObject(file(ctx).readText())) }.getOrNull()?.let { _set.value = it.copy(recs = it.recs.filterNot { r -> uncensored(r.id) }) }
     }
 
     private fun parse(o: JSONObject): RecSet {
@@ -137,11 +137,12 @@ object Recs {
     internal const val SYSTEM = "You advise which AI models to install on a small home AI computer (a Tiiny, 48 GB NPU memory). " +
         "You get its model store as a list (id · type · size in parameters · share of the NPU it needs · download size · " +
         "context · abilities · version date · description), the tasks, and often what was measured on this very Tiiny and what " +
-        "the web says (model cards and benchmark comparison sites). For each task pick the best one or two models FROM THE LIST ONLY. " +
+        "benchmark numbers found on the web (model cards, the card of the model a fine-tune was made from, benchmark sites). For each task pick the best one or two models FROM THE LIST ONLY. " +
         "How to weigh: 1) Measurements from this Tiiny outrank everything else wherever a model was measured: they show how it " +
         "really runs here (a model measured weak or slow isn't recommended for that; one measured good is). 2) For models not " +
-        "measured here, the web's benchmarks decide: prefer specialist comparison sites and model cards, compare like with like " +
-        "(the same benchmark), and newer model generations usually beat older ones. 3) Two kinds of task. Tasks marked KEPT " +
+        "measured here, the benchmark numbers decide: compare like with like " +
+        "(the same benchmark); numbers of the model a fine-tune was made from are a hint, not proof; where none were found, " +
+        "judge by family, size and generation (newer usually beats older), and don't invent numbers. 3) Two kinds of task. Tasks marked KEPT " +
         "LOADED are for models that stay on the NPU in the background beside the main models, all day: there the NPU share " +
         "comes first (every percent is taken from the main models), then quality, then speed. But a model whose quality is poor " +
         "enough to be of no real use is skipped however small it is, and a model needing only 1–2 percentage points more that is " +
@@ -195,7 +196,13 @@ object Recs {
     data class Round(val keys: List<String>, val label: String, val prompt: String, val research: List<StoreModel> = emptyList())
 
     /** Put before the web's findings in a round's question. */
-    const val RESEARCH_HEAD = "Found on the web (model cards on Hugging Face and benchmark comparison sites; for models measured on this Tiiny, the measurements above outrank these):"
+    const val RESEARCH_HEAD = "Benchmark numbers found (from each model's Hugging Face card, or from the card of the model it was made " +
+        "from, then benchmark sites; \"no benchmark numbers found\" means the web has none: judge such a model by its family, " +
+        "size and your measurements; for models measured on this Tiiny, the measurements above outrank these):"
+
+    /** Models whose safety training was taken out on purpose: never recommended. */
+    fun uncensored(id: String) = UNCENSORED.containsMatchIn(id)
+    private val UNCENSORED = Regex("(?i)abliterat|heretic|uncensor")
 
     /**
      * The models of a round worth looking up on the web: the current picks for its tasks, those measured here, then the
@@ -209,37 +216,124 @@ object Recs {
         )).take(most)
     }
 
-    /**
-     * What the web says about [models] (on the phone; the NAS agent does the same): the benchmark lines of each one's
-     * Hugging Face model card (its id is its Hugging Face id) and the best few search hits, specialist sites first.
-     */
-    fun research(settings: AppSettings, models: List<StoreModel>, p: Progress?): String {
-        val sites = listOf("artificialanalysis.ai", "lmarena.ai", "livebench.ai", "llm-stats.com", "huggingface.co", "openrouter.ai",
-            "epoch.ai", "paperswithcode.com", "arxiv.org", "swebench.com", "aider.chat", "scale.com", "vellum.ai", "lmsys.org", "github.com")
-        val words = Regex("(?i)\\b(mmlu|gpqa|livebench|aime|math|swe-?bench|humaneval|livecodebench|ifeval|arena|elo|mt-?bench|bbh|hle|wer|cer|mos|fid|geneval|dpg|clip|ocr|docvqa|chartqa|mmmu|benchmark|score|leaderboard|tok/s|tokens/s)\\b")
-        val out = StringBuilder()
-        // Each model the same room (the first few filled a common 9000 before, and the newest were cut).
-        val share = RESEARCH_PER_MODEL
-        for ((n, m) in models.withIndex()) {
-            if (p?.cancelled() == true) break
-            p?.update("Looking up ${m.name} on the web (${n + 1} of ${models.size})", null)
-            val part = ArrayList<String>()
-            runCatching { WebSearch.read("https://huggingface.co/${m.id}/raw/main/README.md", 60000) }.getOrNull()?.let { card ->
-                val lines = card.lines().map { it.trim() }.filter { words.containsMatchIn(it) }
-                if (lines.isNotEmpty()) part.add("model card: " + lines.joinToString(" / ").take((share * 0.55).toInt()))
-            }
-            runCatching { WebSearch.search(settings, "${m.name} benchmark comparison", 8).hits }.getOrNull()?.let { hits ->
-                for (h in hits.sortedBy { h -> if (sites.any { it in (runCatching { java.net.URL(h.url).host }.getOrNull() ?: "") }) 0 else 1 }.take(3)) {
-                    part.add((runCatching { java.net.URL(h.url).host }.getOrNull() ?: "") + ": " + h.title + " — " + h.snippet.take(220))
+    /** Benchmark names only (a generic "score" or "benchmark" let a card's prose through as a finding). */
+    private val BENCH = Regex(
+        "(?i)\\b(?:mmlu(?:-pro|-redux)?|gpqa|livebench|aime\\s?\\d*|math-?500|swe-?bench|humaneval\\+?|mbpp|livecodebench|ifeval|" +
+            "arena[- ]?hard|elo|mt-?bench|bbh|hle|humanity.s last exam|tau2?-?bench|bfcl|aider|simpleqa|musr|" +
+            "wer|cer|utmos|mos|fid|geneval|dpg(?:-bench)?|hpsv?\\d|clip ?score|docvqa|chartqa|ocrbench|olmocr|omnidocbench|mmmu|" +
+            "mathvista|ai2d|mteb|beir|ndcg|seed-?tts|librispeech|fleurs|t2i|genai-?bench|vbench|intelligence index)(?![a-z])",
+    )
+    private val NUMBER = Regex("(?<![\\w.])\\d{1,3}(?:[.,]\\d+)?\\s?%?(?![\\w.])")
+    /** Sites that measure models themselves; not GitHub, Reddit, YouTube or spec-sheet copies. */
+    private val BENCH_SITES = listOf(
+        "artificialanalysis.ai", "lmarena.ai", "livebench.ai", "llm-stats.com", "epoch.ai", "swebench.com", "aider.chat",
+        "scale.com", "paperswithcode.com", "arxiv.org", "openlm.ai", "vellum.ai", "lmsys.org",
+        "huggingface.co/spaces/open-llm-leaderboard", "huggingface.co/papers",
+    )
+
+    /** A card's benchmark tables: the header row, then rows naming a benchmark with a number; "- GPQA: 71.2" lines too. */
+    internal fun cardRows(card: String): List<String> {
+        val out = ArrayList<String>()
+        var header: String? = null
+        for (line in card.replace(Regex("(?s)\\A---.*?\\n---\\s*\\n"), "").lines()) {
+            val l = line.trim()
+            if (l.startsWith("|")) {
+                val cells = l.trim('|').split('|').map { it.trim(' ', '*', '`') }
+                if (cells.all { it.isEmpty() || Regex(":?-{2,}:?").matches(it) }) continue
+                val row = cells.joinToString(" | ")
+                val hit = BENCH.containsMatchIn(row) && NUMBER.containsMatchIn(row)
+                if (header == null) { header = row; if (hit) out.add(row); continue }
+                if (hit) { if (header !in out) out.add(header); out.add(row) }
+            } else {
+                header = null
+                if (Regex("^[-*•]\\s").containsMatchIn(l) && BENCH.containsMatchIn(l) && NUMBER.containsMatchIn(l) && l.length < 200) {
+                    out.add(l.trimStart('-', '*', '•', ' '))
                 }
             }
-            if (part.isNotEmpty()) out.append((m.id + ":\n  " + part.joinToString("\n  ")).take(share)).append('\n')
+        }
+        return out
+    }
+
+    /**
+     * Benchmark numbers for [models], from where they're reliable (the NAS agent 2.6.1 does the same):
+     * the results its authors entered as data, then its card's benchmark rows, for the model itself or, for a
+     * fine-tune or quantization, the model it was made from (labelled so); only then sentences with the model, a
+     * benchmark and a number from benchmark sites; else "no benchmark numbers found", said plainly.
+     */
+    fun research(settings: AppSettings, models: List<StoreModel>, p: Progress?): String {
+        val info = HashMap<String, JSONObject?>()
+        fun hf(id: String) = info.getOrPut(id) {
+            runCatching { JSONObject(WebSearch.raw("https://huggingface.co/api/models/$id", 200_000)) }.getOrNull()
+        }
+        fun card(id: String) = runCatching { WebSearch.raw("https://huggingface.co/$id/raw/main/README.md", 400_000) }.getOrDefault("")
+        fun lineage(id: String): List<Pair<String, Boolean>> {
+            val out = ArrayList<Pair<String, Boolean>>()
+            var cur = listOf(id, id.replace(Regex("(?i)-turbo$"), "")).distinct().firstOrNull { hf(it) != null }
+            var base = false
+            while (cur != null && out.size < 3 && out.none { it.first == cur }) {
+                out.add(cur to base)
+                val b = hf(cur)?.optJSONObject("cardData")?.opt("base_model")
+                val next = (b as? String) ?: (b as? org.json.JSONArray)?.optString(0)
+                cur = next?.takeIf { it.isNotBlank() && hf(it) != null }
+                base = true
+            }
+            return out
+        }
+        fun evals(o: JSONObject?): List<String> {
+            val out = ArrayList<String>()
+            val idx = o?.optJSONObject("cardData")?.optJSONArray("model-index") ?: return out
+            for (i in 0 until idx.length()) {
+                val res = idx.optJSONObject(i)?.optJSONArray("results") ?: continue
+                for (k in 0 until res.length()) {
+                    val r = res.optJSONObject(k) ?: continue
+                    val ds = r.optJSONObject("dataset")?.let { it.optString("name").ifBlank { it.optString("type") } }.orEmpty()
+                    val ms = r.optJSONArray("metrics") ?: continue
+                    for (q in 0 until ms.length()) {
+                        val v = ms.optJSONObject(q)?.opt("value") as? Number ?: continue
+                        if (ds.isNotBlank()) out.add("$ds ${Math.round(v.toDouble() * 100) / 100.0}")
+                    }
+                }
+            }
+            return out.take(16)
+        }
+        fun sites(short: String): List<String> {
+            val want = Regex(Regex.escape(short).replace("-", "\\E[- ]?\\Q"), RegexOption.IGNORE_CASE)
+            val hits = runCatching { WebSearch.search(settings, "\"$short\" benchmark", 10).hits }.getOrDefault(emptyList())
+                .filter { h -> BENCH_SITES.any { it in h.url.substringAfter("://") } }
+            val out = ArrayList<String>()
+            for (h in hits.take(3)) {
+                val text = runCatching { WebSearch.read(h.url, 200_000) }.getOrDefault(h.snippet)
+                for (sent in text.split(Regex("(?<=[.!?])\\s+|\\s{2,}"))) {
+                    if (want.containsMatchIn(sent) && BENCH.containsMatchIn(sent) && NUMBER.containsMatchIn(sent) && sent.length < 400) {
+                        out.add((runCatching { java.net.URL(h.url).host }.getOrNull() ?: "") + ": " + sent.trim())
+                        if (out.size >= 4) return out
+                    }
+                }
+            }
+            return out
+        }
+        val out = StringBuilder()
+        val list = models.filterNot { uncensored(it.id) }
+        for ((n, m) in list.withIndex()) {
+            if (p?.cancelled() == true) break
+            p?.update("Looking up ${m.name} on the web (${n + 1} of ${list.size})", null)
+            var part = ArrayList<String>()
+            for ((src, base) in lineage(m.id)) {
+                val got = evals(hf(src))
+                val rows = cardRows(card(src))
+                val label = if (base) "model card of $src (the model it was made from)" else "its model card"
+                if (got.isNotEmpty()) part.add("$label, results as data: " + got.joinToString(", "))
+                if (rows.isNotEmpty()) part.add("$label, benchmark table: " + rows.joinToString(" / "))
+                if (got.isNotEmpty() || rows.isNotEmpty()) break
+            }
+            if (part.isEmpty()) part = ArrayList(sites(m.name.replace(Regex("(?i)-turbo$"), "")).ifEmpty {
+                listOf("no benchmark numbers found (model card, the model it was made from and benchmark sites checked)")
+            })
+            if (out.isNotEmpty()) out.append('\n')
+            out.append(("${m.id}:\n  " + part.joinToString("\n  ")).take(RESEARCH_PER_MODEL))
         }
         return out.toString()
     }
-
-    /** Characters of findings per model (as the NAS agent): its card's benchmark lines and three sites' hits. */
-    const val RESEARCH_PER_MODEL = 1500
 
     // ---------- what the web said, kept with the picks (shown in a pick's details) ----------
 
@@ -269,7 +363,9 @@ object Recs {
     fun rounds(store: List<StoreModel>, measured: String, measuredNames: Set<String> = emptySet()): List<Round> = ROUNDS.withIndex().mapNotNull { (n, round) ->
         val (keys, fits) = round
         val tasks = TASKS.filter { it.key in keys }
-        val part = store.filter(fits)
+        // Models made to drop their safety training (abliterated, heretic, uncensored) aren't candidates: you can still
+        // test and pick them by hand.
+        val part = store.filter(fits).filterNot { uncensored(it.id) }
         if (part.isEmpty()) null
         else Round(keys, tasks.joinToString(", ") { it.label },
             userPrompt("Store (${part.size} models of these kinds):\n${storeLines(part)}", if (n == 0) measured else "", tasks),
@@ -313,7 +409,7 @@ object Recs {
             arr ?: return@forEach
             (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
                 .map { Rec(it.optString("task"), it.optString("id"), it.optString("why").take(100)) }
-                .filter { it.task in r.keys && it.id in ids }
+                .filter { it.task in r.keys && it.id in ids && !uncensored(it.id) }
                 .groupBy { it.task }.forEach { (t, l) -> got[t] = l.distinctBy { it.id }.take(2) }
         }
         // Every list empty (nothing better found) isn't a failure; no list at all is.

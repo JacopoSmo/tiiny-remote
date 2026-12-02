@@ -345,6 +345,13 @@ object WebSearch {
         }
     }
 
+    /** A public address's answer as it is (JSON, markdown: lines kept), cut to `max` bytes. */
+    fun raw(url: String, max: Int = 400_000): String {
+        val (code, res) = get(url, 20, max, publicOnly = true)
+        if (code != 200) throw MediaException("The page answered HTTP $code.")
+        return String(res.second, Charsets.UTF_8)
+    }
+
     /** A web page as plain text, cut to `max` characters. */
     fun read(url: String, max: Int = 8000): String {
         if (!url.startsWith("http://") && !url.startsWith("https://")) throw MediaException("Only web addresses (http/https) can be opened.")

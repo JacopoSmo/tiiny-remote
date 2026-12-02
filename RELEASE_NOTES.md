@@ -7,8 +7,23 @@ Download the .apk below on your phone and open it to install or update (or in th
   session or creation picks the 👍 model for demanding work, not the one kept loaded in the background.
 - **Cleaner model menus:** Qwen-Image's prompt enhancers are no chat models any more; 👍 models first, then A–Z.
 - **Guides work offline:** "Set up temperatures" shows its steps without the NAS agent.
-- **Fairer web research** in the review: 1,500 characters of findings for each model looked up.
-- Update the NAS agent to **2.6.0** (Automate → Connectors → Set up NAS, step 5).
+- **Web research that finds numbers:** model cards' benchmark rows, the original's card for a fine-tune, benchmark
+  sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
+- Update the NAS agent to **2.6.1** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.5.1 (NAS agent 2.6.1)
+- **The review's web research finds numbers, not noise.** Before, a model card's description counted as a finding and
+  the search kept titles from spec-copying sites, installers, videos and other models' threads. Now, per model:
+  the results its authors entered as data and the benchmark rows (with numbers) of its Hugging Face card; for a
+  fine-tune or a Tiiny "-Turbo" version without numbers, the card of the model it was made from (labelled so); only
+  then sentences naming it with a benchmark and a number from benchmark sites (Artificial Analysis, LMArena,
+  LiveBench, Epoch AI, SWE-bench, Aider…; no GitHub, Reddit or YouTube); else "no benchmark numbers found", said
+  plainly, so the review judges by family, size and your measurements and doesn't invent numbers. 👍 shows the same.
+- **Abliterated, heretic and uncensored models aren't recommended** (their safety training was taken out on purpose,
+  often with some loss of quality, and the web has little on them). You can still test them and pick them by hand;
+  a current pick of one is dropped.
+- **NAS token:** a pasted command (with a space or line break) is caught below the field with a hint, and the log
+  never quotes it. Opening Automate asks the NAS for results once; an unchanged config isn't sent twice within a minute.
 
 ## What's new in 5.5.0 (NAS agent 2.6.0)
 - **Email: up to 5 accounts.** ＋ New beside Save and Test adds one; a tested, unchanged account folds to one line
