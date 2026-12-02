@@ -1,5 +1,12 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.4.6 (NAS agent 2.5.11)
+- **The recommended models reviewed on the NAS:** 🌙 Tonight beside "Back to the built-in set" (Models → 👍) puts the
+  review in the night shift, so the phone needn't stay on (an app update stopped one running on the phone). The app
+  writes the four rounds when you tap, with the speed and quality results so far; the NAS asks them one after the
+  other, each thought over (again without thinking if no list comes), and the answers are read into the
+  recommendations when the job comes back. Tap the queue entry to see the rounds.
+
 ## What's new in 5.4.5
 - **Tests by themselves wait for results to come in:** a test done on the NAS whose results the app hasn't fetched
   yet counts as running. At 07:39 Gaps sent the Reference again for 8 models whose new results (graded by today's

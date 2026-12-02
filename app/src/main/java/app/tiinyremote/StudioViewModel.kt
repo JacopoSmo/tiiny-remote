@@ -458,6 +458,28 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * The review on the NAS (🌙 Tonight): the rounds are written now, with what's measured so far, and the NAS asks
+     * them in the night shift; the answers are read into the recommendations when the job comes back.
+     */
+    fun reviewRecommendationsTonight(store: List<StoreModel>, models: List<ModelInfo>) {
+        val m = Recs.reviewer(models) ?: run { _recResult.value = "No chat model on the Tiiny to do the review."; return }
+        if (store.isEmpty()) { _recResult.value = "Open the Store first, so the list can be read."; return }
+        viewModelScope.launch {
+            _recResult.value = try {
+                withContext(Dispatchers.IO) {
+                    val rs = Recs.rounds(store, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value))
+                    NightShift.submit(getApplication(), "chat", "night", "$RECS_TITLE (by ${m.name})", NightShift.recsSpec(m, rs))
+                    Recs.sent(getApplication(), rs, store.map { it.id }.toSet())
+                    NightShift.queuedText(getApplication(), "${m.name} reviews the recommended models", "They're updated when it's done.")
+                }
+            } catch (e: Exception) {
+                "Couldn't queue the review on the NAS: ${e.message}"
+            }
+            syncNas()
+        }
+    }
+
     /** Runs a tool in the background; its result lands in the library. */
     fun run(tool: String, block: (DeviceClient, ResultStore, Progress, RemoteJob) -> ResultEntry) {
         // A job writes its result on the Tiiny first: under 2 GB free it can fail half-way (as Tiiny Studio checks).

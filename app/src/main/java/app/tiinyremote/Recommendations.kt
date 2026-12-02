@@ -177,46 +177,96 @@ object Recs {
         },
     )
 
+    /** One round of the review: its task keys, a label, and the question (the Store models of the kinds it needs). */
+    data class Round(val keys: List<String>, val label: String, val prompt: String)
+
+    /** The review's rounds for [store]; what was measured here (chat models) goes only in the first. */
+    fun rounds(store: List<StoreModel>, measured: String): List<Round> = ROUNDS.withIndex().mapNotNull { (n, round) ->
+        val (keys, fits) = round
+        val tasks = TASKS.filter { it.key in keys }
+        val part = store.filter(fits)
+        if (part.isEmpty()) null
+        else Round(keys, tasks.joinToString(", ") { it.label },
+            userPrompt("Store (${part.size} models of these kinds):\n${storeLines(part)}", if (n == 0) measured else "", tasks))
+    }
+
     fun update(ctx: Context, c: DeviceClient, model: ModelInfo, store: List<StoreModel>, p: Progress, measured: String = ""): String {
         ApiLog.add("Recommendation review started: ${model.name} reviews ${store.size} Store models for ${TASKS.size} tasks, in ${ROUNDS.size} rounds", "Models")
         val mode = Tools.thinkingMode(c, model.id)
-        val ids = store.map { it.id }.toSet()
-        val got = LinkedHashMap<String, List<Rec>>()
-        for ((n, round) in ROUNDS.withIndex()) {
+        val rs = rounds(store, measured)
+        val answers = rs.withIndex().map { (n, r) ->
             if (p.cancelled()) throw MediaException("Stopped")
-            val (keys, fits) = round
-            val tasks = TASKS.filter { it.key in keys }
-            val part = store.filter(fits)
-            if (part.isEmpty()) continue
-            val label = tasks.joinToString(", ") { it.label }
-            // What was measured here (speed, quality) is about chat models: only in the first round.
-            val user = userPrompt("Store (${part.size} models of these kinds):\n${storeLines(part)}", if (n == 0) measured else "", tasks)
-            val arr = try {
-                Work.labelled("Reviewing the recommended models (${n + 1} of ${ROUNDS.size}: $label)") {
-                    round(c, model, mode, user, "${n + 1} of ${ROUNDS.size}", p)
+            try {
+                Work.labelled("Reviewing the recommended models (${n + 1} of ${rs.size}: ${r.label})") {
+                    round(c, model, mode, r.prompt, "${n + 1} of ${rs.size}", p)
                 }
             } catch (e: MediaException) {
                 if (p.cancelled()) throw e
-                ApiLog.add("Recommendation review, round ${n + 1} ($label): ${e.message}; those picks stay", "Models", isProblem = true)
+                ApiLog.add("Recommendation review, round ${n + 1} (${r.label}): ${e.message}; those picks stay", "Models", isProblem = true)
                 null
-            } ?: continue
-            (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
-                .map { Rec(it.optString("task"), it.optString("id"), it.optString("why").take(60)) }
-                .filter { it.task in keys && it.id in ids }
-                .groupBy { it.task }.forEach { (t, l) -> got[t] = l.distinctBy { it.id }.take(2) }
+            }
         }
         if (p.cancelled()) throw MediaException("Stopped")
-        if (got.isEmpty()) throw MediaException("${model.name} named no model from the Store. Try again, or with another model.")
+        return apply(ctx, model.name, rs, answers, store.map { it.id }.toSet())
+    }
+
+    /**
+     * The rounds' answers into the set: only ids in the Store and the round's own tasks, at most two per task; a task
+     * not answered keeps its picks. Returns what changed. Used by the review on the phone and by one done on the NAS.
+     */
+    fun apply(ctx: Context, by: String, rs: List<Round>, answers: List<JSONArray?>, ids: Set<String>): String {
+        val got = LinkedHashMap<String, List<Rec>>()
+        rs.zip(answers).forEach { (r, arr) ->
+            arr ?: return@forEach
+            (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+                .map { Rec(it.optString("task"), it.optString("id"), it.optString("why").take(60)) }
+                .filter { it.task in r.keys && it.id in ids }
+                .groupBy { it.task }.forEach { (t, l) -> got[t] = l.distinctBy { it.id }.take(2) }
+        }
+        if (got.isEmpty()) throw MediaException("$by named no model from the Store. Try again, or with another model.")
         val old = _set.value.recs.groupBy { it.task }
         val merged = TASKS.flatMap { t -> got[t.key] ?: old[t.key].orEmpty() }
         val changed = TASKS.filter { t -> got[t.key]?.map { it.id } != null && got[t.key]!!.map { it.id } != old[t.key].orEmpty().map { it.id } }
         val date = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH))
-        save(ctx, RecSet(date, model.name, merged))
+        save(ctx, RecSet(date, by, merged))
         val summary = if (changed.isEmpty()) "No changes: the picks still stand." else "Changed: " + changed.joinToString("; ") { t ->
             t.label + " → " + got[t.key]!!.joinToString(", ") { it.id.substringAfterLast('/') }
         }
-        ApiLog.add("Recommendations reviewed by ${model.name} (${got.size} of ${TASKS.size} tasks answered). $summary", "Models")
+        ApiLog.add("Recommendations reviewed by $by (${got.size} of ${TASKS.size} tasks answered). $summary", "Models")
         return summary
+    }
+
+    /** The list in an answer: its JSON object's "recs" (thinking left out); null if there's none. */
+    fun recsOf(raw: String): JSONArray? {
+        val text = raw.withoutThinking()
+        val start = text.indexOf('{')
+        val end = text.lastIndexOf('}')
+        return if (start in 0 until end) runCatching { JSONObject(text.substring(start, end + 1)).getJSONArray("recs") }.getOrNull() else null
+    }
+
+    // ---------- on the NAS (🌙 Tonight): the rounds sent, the answers read when the job comes back ----------
+
+    private fun pending(ctx: Context) = File(ctx.filesDir, "recommendations-pending.json")
+
+    /** Sent to the NAS: the rounds and the Store's ids are kept, to read the answers by when they come back. */
+    fun sent(ctx: Context, rs: List<Round>, ids: Set<String>) {
+        val a = JSONArray()
+        rs.forEach { r -> a.put(JSONObject().put("keys", JSONArray(r.keys)).put("label", r.label)) }
+        pending(ctx).writeText(JSONObject().put("rounds", a).put("ids", JSONArray(ids.toList())).toString())
+    }
+
+    /** The NAS's answers ("texts", one per round) into the set. */
+    fun fromNas(ctx: Context, by: String, texts: JSONArray?): String {
+        val p = runCatching { JSONObject(pending(ctx).readText()) }.getOrNull()
+            ?: throw MediaException("The review came back, but the app no longer knows what it asked; nothing changed.")
+        val ra = p.getJSONArray("rounds")
+        val rs = (0 until ra.length()).map { ra.getJSONObject(it) }.map { o ->
+            Round((0 until o.getJSONArray("keys").length()).map { o.getJSONArray("keys").getString(it) }, o.optString("label"), "")
+        }
+        val ids = p.getJSONArray("ids").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
+        val answers = rs.indices.map { i -> texts?.optString(i).orEmpty().let { if (it.isBlank()) null else recsOf(it) } }
+        rs.zip(answers).forEachIndexed { i, (r, a) -> if (a == null) ApiLog.add("Recommendation review on the NAS, round ${i + 1} (${r.label}): no list; those picks stay", "Models", isProblem = true) }
+        return apply(ctx, by, rs, answers, ids).also { pending(ctx).delete() }
     }
 
     /**
@@ -241,12 +291,6 @@ object Recs {
                 p.update("${model.name}, round $which: " + if (think) "thinking it over (${thought / 1000}k characters)" else "writing the list", null)
             }
         }, { p.cancelled() })
-        fun recsOf(raw: String): JSONArray? {
-            val text = raw.withoutThinking()
-            val start = text.indexOf('{')
-            val end = text.lastIndexOf('}')
-            return if (start in 0 until end) runCatching { JSONObject(text.substring(start, end + 1)).getJSONArray("recs") }.getOrNull() else null
-        }
         val t0 = System.nanoTime()
         val first = try {
             ask(true).also { if (!it.ended) throw java.io.IOException("the answer stopped before its end") }

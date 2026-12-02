@@ -31,6 +31,7 @@ internal fun gradeRoom(answers: Int): Int = minOf(16000, GRADE_ROOM + 1500 * (an
 
 /** The title of a NAS job that writes a fresh set of quality tasks: its answer becomes the set (NightShift.import). */
 internal const val FRESH_TITLE = "Quality test: a new Quality set of tasks"
+internal const val RECS_TITLE = "Recommended models reviewed anew"
 
 class Tests(
     private val app: Application,
