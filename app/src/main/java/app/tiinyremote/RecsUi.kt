@@ -189,7 +189,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                 // The review on the NAS: waiting (the queued message), running (its step, read every 5 s), or done.
                 val note by Recs.nasNote.collectAsState()
                 val queue by st.nasQueue.collectAsState()
-                val job = queue.firstOrNull { it.title.startsWith(RECS_TITLE) }
+                val job = queue.firstOrNull { NightShift.isRecs(it.title) }
                 if (note != null || job != null) LaunchedEffect(job?.id) { while (true) { st.refreshQueue(); kotlinx.coroutines.delay(5000) } }
                 when {
                     job?.status == "running" -> SignText("🌙 On the NAS now: ${job.progress.ifBlank { "starting" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)

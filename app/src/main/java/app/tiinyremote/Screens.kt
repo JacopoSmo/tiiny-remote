@@ -806,17 +806,11 @@ internal fun TiinyCopiesDialog(st: StudioViewModel, onClose: () -> Unit) {
     val today = java.time.LocalDate.now().toString()
     val list = ask
     if (list != null) {
-        AlertDialog(
-            onDismissRequest = { ask = null },
-            title = { Text(if (list.size == 1) (if (list[0] == today) "Delete everything kept of today?" else "Delete everything kept of ${list[0]}?") else "Delete all ${list.size} days?") },
-            text = {
-                Text(
-                    "Everything the Tiiny kept of ${if (list.size == 1) "that day" else "those days"} goes: chats from all apps, and the texts " +
-                        "sent from Create, Gallery and Translate, with what it remembered from them. TiinyOS's own chat list stays. Can't be undone.",
-                )
-            },
-            confirmButton = { TextButton(onClick = { st.deleteTiinyChatDays(list); ask = null; onClose() }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { ask = null }) { Text("Cancel") } },
+        ConfirmDelete(
+            if (list.size == 1) (if (list[0] == today) "Delete everything kept of today?" else "Delete everything kept of ${list[0]}?") else "Delete all ${list.size} days?",
+            "Everything the Tiiny kept of ${if (list.size == 1) "that day" else "those days"} goes: chats from all apps, and the texts " +
+                "sent from Create, Gallery and Translate, with what it remembered from them. TiinyOS's own chat list stays. Can't be undone.",
+            onDelete = { st.deleteTiinyChatDays(list); ask = null; onClose() }, onCancel = { ask = null },
         )
         return
     }

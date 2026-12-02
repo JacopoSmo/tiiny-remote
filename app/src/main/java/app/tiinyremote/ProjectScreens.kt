@@ -86,12 +86,9 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
         }
     }
     if (renaming) ProjectNameDialog(p.name) { n -> renaming = false; if (n != null) st.renameProject(p.id, n) }
-    if (deleting) AlertDialog(
-        onDismissRequest = { deleting = false },
-        title = { Text("Delete ${p.name}?") },
-        text = { Text("The project's copies of its files go; your original files stay where they are. Its chats stay, as ordinary chats.") },
-        confirmButton = { TextButton(onClick = { deleting = false; st.deleteProject(p.id); onClose() }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } },
+    if (deleting) ConfirmDelete(
+        "Delete ${p.name}?", "The project's copies of its files go; your original files stay where they are. Its chats stay, as ordinary chats.",
+        onDelete = { deleting = false; st.deleteProject(p.id); onClose() }, onCancel = { deleting = false },
     )
     ScaledAlertDialog(
         onDismissRequest = onClose,

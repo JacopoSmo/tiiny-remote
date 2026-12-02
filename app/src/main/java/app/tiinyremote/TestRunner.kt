@@ -30,8 +30,15 @@ internal const val CHECKED_BY = "the app"
 internal fun gradeRoom(answers: Int): Int = minOf(16000, GRADE_ROOM + 1500 * (answers - 1).coerceAtLeast(0))
 
 /** The title of a NAS job that writes a fresh set of quality tasks: its answer becomes the set (NightShift.import). */
-internal const val FRESH_TITLE = "Quality test: a new Quality set of tasks"
-internal const val RECS_TITLE = "Recommended models reviewed anew"
+/** Job titles: "<what> · <details>", the same pattern for every job on the NAS. */
+internal const val FRESH_TITLE = "New Quality set"
+internal const val RECS_TITLE = "Recommended models"
+
+/** "1 model", "3 models". */
+internal fun count(n: Int, word: String) = "$n $word" + if (n != 1) "s" else ""
+
+/** The short name of a set of tasks for a job's title: "Reference" or "Quality set". */
+internal fun setShort(setId: String) = if (setId == QualityMath.REFERENCE) "Reference" else "Quality set"
 
 class Tests(
     private val app: Application,
@@ -149,7 +156,7 @@ class Tests(
      */
     fun speedOnNas(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int, night: Boolean) {
         if (pairs.isEmpty()) return
-        val title = if (pairs.size == 1) "Speed test ${pairs[0].first.name} + ${pairs[0].second.name}" else "Speed test of ${pairs.size} pairs"
+        val title = "Speed test · " + if (pairs.size == 1) "${pairs[0].first.name} + ${pairs[0].second.name}" else count(pairs.size, "pair")
         onNas(_speed, "speed", title, NightShift.speedSpec(pairs, runs), night, onSent = { id -> rememberRequested(id, pairs) }) {
             if (pairs.size == 1) speedTest(pairs[0].first, pairs[0].second, runs)
             else speedTestPairs(pairs, runs)
@@ -164,10 +171,10 @@ class Tests(
         if (models.isEmpty() && (again == null || judge2 == null)) return
         rememberIds(models + judge + listOfNotNull(judge2))
         val set = again?.let { taskSet(it.raw.set) } ?: chosenTaskSet()
-        val title = when {
-            models.isEmpty() -> "Grading ${judge.name}'s own answers by ${judge2!!.name}"
-            again != null -> "Quality test, asking ${models.size} model${if (models.size != 1) "s" else ""} again"
-            else -> "Quality test of ${models.size} model${if (models.size != 1) "s" else ""}"
+        val title = setShort(set.id) + " · " + when {
+            models.isEmpty() -> "${judge.name}'s own answers graded by ${judge2!!.name}"
+            again != null -> count(models.size, "model") + " asked again"
+            else -> count(models.size, "model")
         }
         onNas(_quality, "quality", title, NightShift.qualitySpec(models, judge, set, again?.raw, aside(), judge2), night,
             onSent = { id -> if (again != null) prefs.edit().putLong("quality_again_$id", again.at).apply() }) {
@@ -437,7 +444,7 @@ class Tests(
         NpuGate.testing = true
         _speed.value = "Testing…"
         val app = app
-        Background.set(app, "speed", "Speed test of ${pairs.size} pairs")
+        Background.set(app, "speed", "Speed test · " + count(pairs.size, "pair"))
         scope.launch {
             val lines = ArrayList<String>()
             val failed = ArrayList<Pair<ModelInfo, ModelInfo>>()
@@ -699,7 +706,7 @@ class Tests(
         if (night) {
             scope.launch {
                 _fresh.value = try {
-                    withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", "$FRESH_TITLE (by ${judge.name})", NightShift.freshSpec(judge, prompt)) }
+                    withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", "$FRESH_TITLE · by ${judge.name}", NightShift.freshSpec(judge, prompt)) }
                         .also { waitFor("fresh", it.id) }
                     prefs.edit().putLong("fresh_queued", System.currentTimeMillis()).apply()
                     NightShift.queuedText(app, "${judge.name} writes a new Quality set", "It's chosen for the quality test in the morning.")
@@ -1049,7 +1056,7 @@ class Tests(
                         for (m in todo) versions.put(m.id, m.versionLabel)
                         prefs.edit().putLong("auto_quick_at", now).putString("quick_versions", versions.toString()).apply()
                         markSent(QualityMath.QUICK, todo)
-                        NightShift.submit(app, "quality", "now", "Quick check of ${todo.size} model${if (todo.size != 1) "s" else ""}",
+                        NightShift.submit(app, "quality", "now", "Quick check · " + count(todo.size, "model"),
                             NightShift.qualitySpec(todo, todo.first(), QualityMath.QUICK_SET, aside = aside()))
                         ApiLog.add("Quick check: ${todo.joinToString(", ") { it.name }} sent to the NAS (runs when the Tiiny is free)", "Chat")
                         return@launch
@@ -1070,7 +1077,7 @@ class Tests(
                     prefs.edit().putString("auto_night_day", today).apply()
                     markSent(set.id, todo)
                     val grader = graderFor(set.id, models) ?: judge
-                    NightShift.submit(app, "quality", "night", "${set.title.substringBefore(',')} test of ${todo.size} model${if (todo.size != 1) "s" else ""}",
+                    NightShift.submit(app, "quality", "night", setShort(set.id) + " · " + count(todo.size, "model"),
                         NightShift.qualitySpec(todo, grader, set, aside = aside(), judge2 = secondGrader(models, grader, todo)))
                     ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${grader.name})", "Chat")
                     return@launch
@@ -1081,8 +1088,8 @@ class Tests(
                     incompleteGap(models)?.let { (lq, ask, judge2) ->
                         val (_, grader) = modelsOf(lq, models.filter { it.isChat })
                         grader ?: return@let
-                        val title = if (ask.isEmpty()) "Gaps: ${grader.name}'s own answers graded by ${judge2!!.name}"
-                        else "Gaps: ${ask.size} model${if (ask.size != 1) "s" else ""} asked again (test of ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(lq.at))})"
+                        val title = "Gaps · " + if (ask.isEmpty()) "${grader.name}'s own answers graded by ${judge2!!.name}"
+                        else count(ask.size, "model") + " asked again (test of ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(lq.at))})"
                         rememberIds(ask + grader + listOfNotNull(judge2))
                         prefs.edit().putString("auto_night_day", today).apply()
                         val key = "inc:${lq.at}"
@@ -1099,15 +1106,15 @@ class Tests(
                     val q = _sets.value.firstOrNull()
                     val (title, spec, which) = when {
                         ref.isNotEmpty() -> (referenceGrader(models) ?: judge).let { rg ->
-                            Triple("Gaps: Reference test of ${ref.size} model${if (ref.size != 1) "s" else ""} again",
+                            Triple("Gaps · Reference, " + count(ref.size, "model") + " again",
                                 NightShift.qualitySpec(ref, rg, QualityMath.REFERENCE_SET, aside = aside(), judge2 = secondGrader(models, rg, ref)), "reference")
                         }
                         g.quality.isNotEmpty() && q != null -> g.quality.take(4).let { l ->
-                            Triple("Gaps: ${q.title.substringBefore(',')} test of ${l.size} updated model${if (l.size != 1) "s" else ""}",
+                            Triple("Gaps · Quality set, " + count(l.size, "updated model"),
                                 NightShift.qualitySpec(l, judge, q, aside = aside(), judge2 = secondGrader(models, judge, l)), "quality")
                         }
                         g.pairs.isNotEmpty() -> g.pairs.take(8).let { l ->
-                            Triple("Gaps: speed test of ${l.size} pair${if (l.size != 1) "s" else ""} again",
+                            Triple("Gaps · Speed test, " + count(l.size, "pair") + " again",
                                 NightShift.speedSpec(l, Store(app).load().speedRuns), "speed")
                         }
                         else -> return@launch
@@ -1262,7 +1269,7 @@ class Tests(
         qualityStop = false
         NpuGate.testing = true
         _quality.value = "Testing…"
-        Background.set(app, "quality", if (models.isEmpty()) "Grading ${judge.name}'s own answers" else "Quality test of ${models.size} model${if (models.size != 1) "s" else ""}")
+        Background.set(app, "quality", "Quality test · " + if (models.isEmpty()) "${judge.name}'s own answers" else count(models.size, "model"))
         scope.launch {
             try {
                 val raw = withContext(Dispatchers.IO) {

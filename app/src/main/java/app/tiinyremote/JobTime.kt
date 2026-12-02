@@ -75,7 +75,8 @@ object JobTime {
 
     /** A job sent before the app noted its work: from its title ("Speed test of 4 pairs", "Reference … of 4 models"). */
     private fun fromTitle(j: NasAgent.NasJob): String? {
-        val n = Regex("of (\\d+) (pairs?|models?)").find(j.title)?.groupValues?.get(1)?.toDoubleOrNull() ?: return null
+        // "Speed test of 4 pairs" (before 5.4.10) or "Speed test · 4 pairs".
+        val n = Regex("(?:of |· |, )(\\d+) (pairs?|models?)").find(j.title)?.groupValues?.get(1)?.toDoubleOrNull() ?: return null
         return when {
             j.kind == "speed" -> "speed|$n"
             j.kind == "quality" && j.title.startsWith("Quick check") -> "quality-checked|${n * 3}"

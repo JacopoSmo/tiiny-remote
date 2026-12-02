@@ -884,3 +884,19 @@ fun Fold(key: String, title: String, summary: String, open: Boolean = true, cont
     }
     if (shown) content()
 }
+
+
+/**
+ * The one question before deleting or taking something out: what (title), what goes and whether it can come back
+ * (text), the red [deleteText] and Cancel. The same look and words everywhere (it was written out six times).
+ */
+@Composable
+fun ConfirmDelete(title: String, text: String, onDelete: () -> Unit, onCancel: () -> Unit, deleteText: String = "Delete", cancelText: String = "Cancel") {
+    ScaledAlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDelete) { Text(deleteText, color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onCancel) { Text(cancelText) } },
+    )
+}

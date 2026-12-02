@@ -51,11 +51,18 @@ jobs:
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
           mv app/build/outputs/apk/release/app-release.apk "TiinyRemote-$APP_VERSION.apk"
 
+      - name: The release text (this minor version's notes; the rest linked)
+        run: |
+          # Up to the first heading of an older minor version (e.g. "## What's new in 5.3." while on 5.4.x).
+          MINOR="${APP_VERSION%.*}"
+          awk -v m="$MINOR" '/^## What.s new in / && index($0, "in " m ".") == 0 { exit } { print }' RELEASE_NOTES.md > release_body.md
+          printf '\nEarlier versions: [all release notes](https://github.com/%s/blob/main/RELEASE_NOTES.md)\n' "$GITHUB_REPOSITORY" >> release_body.md
+
       - name: Publish it as a release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION }}
           name: Tiiny Remote ${{ env.APP_VERSION }}
           make_latest: "true"
-          body_path: RELEASE_NOTES.md
+          body_path: release_body.md
           files: TiinyRemote-*.apk

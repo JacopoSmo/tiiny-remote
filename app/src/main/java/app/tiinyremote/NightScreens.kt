@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package app.tiinyremote
 
 import androidx.compose.material.icons.automirrored.filled.List
@@ -268,12 +270,10 @@ internal fun NightQueue(st: StudioViewModel) {
             "\"${j.title}\"",
             "It's running: it stops at once and is taken out of the queue, unfinished. Your models are loaded back afterwards.",
             onStop = { takeOut() }, onClose = { out = null }, stopText = "Stop and take out",
-        ) else ScaledAlertDialog(
-            onDismissRequest = { out = null },
-            title = { Text("Take \"${j.title}\" out of the queue?") },
-            text = { Text(if (j.status == "failed") "It failed; taken out, it can't be tried again." else "It won't run" + (if (j.whenToRun == "night") " tonight" else "") + "; to run it later, send it again.") },
-            confirmButton = { TextButton(onClick = { takeOut(); out = null }) { Text("Take it out", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { out = null }) { Text("Keep it") } },
+        ) else ConfirmDelete(
+            "Take \"${j.title}\" out of the queue?",
+            if (j.status == "failed") "It failed; taken out, it can't be tried again." else "It won't run" + (if (j.whenToRun == "night") " tonight" else "") + "; to run it later, send it again.",
+            onDelete = { takeOut(); out = null }, onCancel = { out = null }, deleteText = "Take it out", cancelText = "Keep it",
         )
     }
 }
