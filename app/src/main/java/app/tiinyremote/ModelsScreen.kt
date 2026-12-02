@@ -88,6 +88,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     var workOf by remember { mutableStateOf<ModelInfo?>(null) }
     val recSet by Recs.set.collectAsState()
     var recsFocus by remember { mutableStateOf<List<String>?>(null) }
+    var recWhy by remember { mutableStateOf<ModelInfo?>(null) }
     workOf?.let { m -> WorkDialog(m, s.settings, onInterrupt = { vm.interruptAll() }) { workOf = null } }
     var renameM by remember { mutableStateOf<ModelInfo?>(null) }
     var deleteM by remember { mutableStateOf<ModelInfo?>(null) }
@@ -310,7 +311,8 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                     onWork = { workOf = m },
                     onUnload = { vm.unload(m) },
                     recommendedFor = if (s.settings.showRecs) recSet.recs.filter { it.id == m.id }.map { it.task }.distinct() else emptyList(),
-                    onRecs = { recsFocus = recSet.recs.filter { it.id == m.id }.map { it.task }.distinct() },
+                    // 👍 beside a model: why this one (all of them from there, or 👍 at the top).
+                    onRecs = { recWhy = m },
                 )
             }
             }
@@ -332,6 +334,11 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     }
     info?.let { m -> ModelInfoDialog(m, onReinstall = { vm.reinstall(m) }) { info = null } }
     recsFocus?.let { f -> RecsDialog(st, s.models, f) { recsFocus = null } }
+    recWhy?.let { m ->
+        RecWhyDialog(st, m, s.models, onClose = { recWhy = null }, onAll = {
+            recsFocus = recSet.recs.filter { it.id == m.id }.map { it.task }.distinct(); recWhy = null
+        })
+    }
     renameM?.let { m ->
         var name by remember(m.id) { mutableStateOf(m.name) }
         ScaledAlertDialog(
