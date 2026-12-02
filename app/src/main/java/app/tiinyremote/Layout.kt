@@ -838,3 +838,26 @@ private fun ZoomHint(modifier: Modifier) {
         drawLine(c, androidx.compose.ui.geometry.Offset(cx, cx - r * 0.5f), androidx.compose.ui.geometry.Offset(cx, cx + r * 0.5f), stroke)
     }
 }
+
+
+/** Why 🌙 Tonight can't be used: the NAS agent isn't set up, or the night shift is off; null when it can. */
+fun tonightWhyNot(ctx: android.content.Context): String? = when {
+    !NightShift.ready(ctx) -> "🌙 Tonight needs the NAS agent: Automate → Connectors → NAS agent."
+    !Store(ctx).load().nightShift -> "🌙 Tonight needs the night shift: Settings → Night shift."
+    else -> null
+}
+
+/**
+ * 🌙 Tonight, everywhere the same: without the NAS agent or the night shift it's shown greyed, and a tap says what
+ * it needs (hidden, it left people wondering where it went; disabled, it couldn't say why).
+ */
+@Composable
+fun TonightButton(onClick: () -> Unit, enabled: Boolean = true, outlined: Boolean = false, modifier: Modifier = Modifier) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val why = tonightWhyNot(ctx)
+    val grey = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    val act = { if (why != null) android.widget.Toast.makeText(ctx, why, android.widget.Toast.LENGTH_LONG).show() else onClick() }
+    val label: @Composable () -> Unit = { if (why != null) Text("🌙 Tonight", color = grey) else BtnLabel("Tonight", symbol = "🌙") }
+    if (outlined) androidx.compose.material3.OutlinedButton(onClick = act, enabled = enabled || why != null, modifier = modifier) { label() }
+    else androidx.compose.material3.TextButton(onClick = act, enabled = enabled || why != null, modifier = modifier) { label() }
+}

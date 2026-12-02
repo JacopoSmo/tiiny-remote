@@ -109,7 +109,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "📊" to "Statistics: speed tests with chat speeds and waits, quality tests (Test), load ahead (Settings), the Tiiny's own request counts (Activity)",
         "🎓" to "Test: the quality test (and Student mode in Chat)",
         "⚡" to "The fast helper model (Test), switched on or off in the chat's options",
-        "🌙" to "Tonight: into the NAS's night queue (Settings → Night shift)",
+        "🌙" to "Tonight: into the NAS's night queue (Settings → Night shift); greyed without the NAS agent or the night shift, a tap says which",
         "🕘" to "Load ahead: the model you usually use around now",
         "⚠" to "A problem, or an NPU fault (Test → NPU faults)",
         HistoryIcon to "History: earlier chats, past speed tests",

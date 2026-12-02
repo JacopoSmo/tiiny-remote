@@ -188,11 +188,10 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                 result?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // The review on the NAS in the night shift: the phone needn't stay on (an update stopped it once).
-                    val tonight = remember { NightShift.tonight(ctx, Store(ctx).load()) }
-                    if (tonight) TextButton(
+                    TonightButton(
                         enabled = busy == null && reviewer != null && shop?.store != null,
                         onClick = { st.reviewRecommendationsTonight(shop?.store.orEmpty(), models) },
-                    ) { BtnLabel("Tonight", symbol = "🌙") }
+                    )
                     if (set.by != "public benchmarks") TextButton(onClick = { Recs.reset(ctx) }) { Text("Back to the built-in set") }
                 }
             }

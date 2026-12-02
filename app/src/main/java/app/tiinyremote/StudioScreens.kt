@@ -455,7 +455,8 @@ internal fun RunPanel(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (night) OutlinedButton(
+            TonightButton(
+                outlined = true,
                 onClick = {
                     scope.launch {
                         sent = try {
@@ -474,7 +475,7 @@ internal fun RunPanel(
                 },
                 enabled = tonightReady,
                 modifier = Modifier.fillMaxWidth(),
-            ) { BtnLabel("Tonight", symbol = "🌙") }
+            )
             // While it waits: the message and the queue; running: its step; done: gone from the queue, so it says so.
             val queue by st.nasQueue.collectAsState()
             val job = queue.firstOrNull { it.id == sentId }

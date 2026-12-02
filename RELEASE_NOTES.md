@@ -10,6 +10,13 @@ Download the .apk below on your phone and open it to install or update (or in th
   your home network through WebSockets.
 - Update the NAS agent to **2.5.11** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.7
+- **What needs the NAS agent is greyed without it, instead of missing or failing:** every 🌙 Tonight (Create, the
+  tests, the recommended models) stays in place, greyed when the NAS agent isn't set up or the night shift is off, and
+  a tap says which and where to set it up. The night shift switch, Back up now and Refresh, and "Runs on: the NAS
+  agent" for automations are greyed too until the agent is set up; ✉️ Email (as an agent's tool or an input) until
+  email is set up under Connectors.
+
 ## What's new in 5.4.6 (NAS agent 2.5.11)
 - **The recommended models reviewed on the NAS:** 🌙 Tonight beside "Back to the built-in set" (Models → 👍) puts the
   review in the night shift, so the phone needn't stay on (an app update stopped one running on the phone). The app

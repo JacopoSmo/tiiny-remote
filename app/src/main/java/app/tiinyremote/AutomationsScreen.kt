@@ -876,16 +876,20 @@ private fun AutomationEditor(
                         )
                     }
                 }
-                SettingDropdown("Runs on", listOf("phone" to "This phone", "nas" to "The NAS agent (24/7)"), a.where) { a = a.copy(where = it) }
+                SettingDropdown("Runs on", listOf("phone" to "This phone", "nas" to "The NAS agent (24/7)" + if (conn.nasReady) "" else ": not set up"), a.where) {
+                    // Not set up: it can't be chosen (the line says so and where to set it up).
+                    if (it != "nas" || conn.nasReady) a = a.copy(where = it)
+                }
+                if (!conn.nasReady && a.where != "nas") Text("The NAS agent runs it with the phone off: set it up under Connectors.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (a.where == "nas" && !conn.nasReady) Text("Set up the NAS agent under Connectors first.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 // 2. Input or tools
                 if (a.kind == "process") {
                     Text("Input", style = MaterialTheme.typography.titleMedium)
                     SettingDropdown(
                         "Get",
-                        listOf("none" to "Nothing", "news" to "News", "web" to "Web search", "calendar" to "Calendar", "email" to "Email"),
+                        listOf("none" to "Nothing", "news" to "News", "web" to "Web search", "calendar" to "Calendar", "email" to "Email" + if (conn.emailReady) "" else ": not set up"),
                         a.source,
-                    ) { a = a.copy(source = it, sourceArg = if (it == "calendar") "today" else if (it == "email") "24" else "") }
+                    ) { if (it != "email" || conn.emailReady) a = a.copy(source = it, sourceArg = if (it == "calendar") "today" else if (it == "email") "24" else "") }
                     when (a.source) {
                         "news", "web" -> OutlinedTextField(a.sourceArg, { a = a.copy(sourceArg = it.take(200)) },
                             label = { Text(if (a.source == "news") "Topic (blank: top stories)" else "Search for") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -904,9 +908,12 @@ private fun AutomationEditor(
                     Text("Tools the agent may use", style = MaterialTheme.typography.titleMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         for ((k, label) in AGENT_TOOLS.map { (k, sign, name) -> k to "$sign $name" }) {
-                            FilterChip(selected = k in a.tools, onClick = { a = a.copy(tools = if (k in a.tools) a.tools - k else a.tools + k) }, label = { SignText(label) })
+                            // Email needs its connector: greyed until it's set up (one chosen before can still be taken off).
+                            val can = k != "email" || conn.emailReady || k in a.tools
+                            FilterChip(selected = k in a.tools, enabled = can, onClick = { a = a.copy(tools = if (k in a.tools) a.tools - k else a.tools + k) }, label = { SignText(label) })
                         }
                     }
+                    if (!conn.emailReady) Text("✉️ Email needs email set up under Connectors.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (a.tools.any { it in setOf("calendar", "email") } && a.tools.any { it in setOf("web", "news", "pages") }) {
                         Text(
                             "Safety: once the agent has read your calendar or email in a run, it can't search or open pages for the " +
