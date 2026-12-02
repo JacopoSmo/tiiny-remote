@@ -722,7 +722,7 @@ internal fun ChatHistoryMenu(
     var confirm by remember { mutableStateOf<String?>(null) }
     ScaledAlertDialog(
         onDismissRequest = { confirm = null; onDismiss() },
-        title = { Text("Chats") },
+        title = { ClosableTitle({ confirm = null; onDismiss() }) { Text("Chats") } },
         text = {
             Column {
                 // Projects first: a name, files and chats; each question in them gets the matching pieces of the files.
@@ -775,7 +775,7 @@ internal fun ChatHistoryMenu(
             }
         },
 
-        confirmButton = { TextButton(onClick = { confirm = null; onDismiss() }) { Text("Close") } },
+        confirmButton = {},
     )
 }
 
@@ -802,7 +802,7 @@ internal fun TiinyCopiesDialog(st: StudioViewModel, onClose: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Copies kept on the Tiiny") },
+        title = { ClosableTitle(onClose) { Text("Copies kept on the Tiiny") } },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -830,7 +830,6 @@ internal fun TiinyCopiesDialog(st: StudioViewModel, onClose: () -> Unit) {
                 if (d.isNotEmpty()) TextButton(onClick = { ask = d }) { Text("Delete all", color = MaterialTheme.colorScheme.error) }
             }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("Close") } },
     )
 }
 
@@ -889,7 +888,6 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
             val waiting = rows.filter { it.needUpdate && it.id !in downloads }
             if (waiting.size > 1) TextButton(onClick = { waiting.forEach { vm.updateModel(it) } }) { BtnLabel("Update all (${waiting.size})", symbol = "⟳") }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("Close") } },
     )
 }
 

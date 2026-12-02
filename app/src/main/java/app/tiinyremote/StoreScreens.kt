@@ -255,7 +255,7 @@ internal fun StoreList(s: UiState, vm: MainViewModel, freeGb: Double?, types: Se
 private fun StoreInfoDialog(m: StoreModel, onClose: () -> Unit) {
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { Text(m.name) },
+        title = { ClosableTitle(onClose) { Text(m.name) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("About this model", style = MaterialTheme.typography.titleSmall)
@@ -281,6 +281,6 @@ private fun StoreInfoDialog(m: StoreModel, onClose: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { BtnLabel("Close", Icons.Filled.Close) } },
+        confirmButton = {},
     )
 }

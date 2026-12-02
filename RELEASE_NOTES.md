@@ -12,6 +12,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   follow one pattern, and what needs the NAS agent is greyed without it.
 - Update the NAS agent to **2.5.13** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.16
+- **No more Close buttons:** a window closes with ✕ at its top right or a tap beside it. Gone from the NAS window (🌙),
+  What a model is doing, a queued job's details, the recommended models, the statistics (speed, quality, load ahead),
+  a project, Chats, Copies kept on the Tiiny, Update models, a Store model's details and Your audio; ✕ added where a
+  window had none. Full-screen views (a result, a 3D model, the web preview) close with ✕ instead of "Close".
+
 ## What's new in 5.4.15
 - **Sidebar order without extras:** the list (alphabetical at first) is all that's left in it; "Back to the usual
   order" and the line under it are gone.

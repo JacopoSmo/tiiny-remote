@@ -184,7 +184,7 @@ internal fun NasJobDialog(j: NasAgent.NasJob, onClose: () -> Unit) {
     val time = java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault())
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { SignText((if (j.whenToRun == "night") "🌙 " else "") + j.title) },
+        title = { ClosableTitle(onClose) { SignText((if (j.whenToRun == "night") "🌙 " else "") + j.title) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -203,7 +203,7 @@ internal fun NasJobDialog(j: NasAgent.NasJob, onClose: () -> Unit) {
                 Text(j.about.ifBlank { "What it will do wasn't kept for this job: it was sent before app 5.3.7 and agent 2.5.3." })
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+        confirmButton = {},
     )
 }
 
