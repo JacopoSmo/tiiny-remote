@@ -650,3 +650,23 @@ class FreshInstall(unittest.TestCase):
             self.assertEqual("", agent.tiiny_host())
         with mock.patch.object(agent, "configs", return_value={"exp": {"tiiny": {"url": "http://10.0.0.5"}}}):
             self.assertEqual("10.0.0.5", agent.tiiny_host())
+
+
+class ChatRounds(unittest.TestCase):
+    def test_rounds_answered_and_a_listless_one_asked_without_thinking(self):
+        calls = []
+
+        def fake(jid, model, body, say, *a, **k):
+            think = "chat_template_kwargs" not in body
+            calls.append((body["messages"][1]["content"], think))
+            if body["messages"][1]["content"] == "B" and think:
+                return "I thought and thought", 5
+            return '{"recs": []}', 3
+
+        spec = {"model": "m", "system": "S", "rounds": [{"label": "one", "prompt": "A"}, {"label": "two", "prompt": "B"}]}
+        with mock.patch.object(agent, "make_room"), mock.patch.object(agent, "chat_streamed_retry", side_effect=fake), \
+                mock.patch.object(agent, "thinking_mode", return_value="switch"):
+            out, summary = agent.run_chat({"id": "j1", "spec": spec}, lambda *_: None)
+        self.assertEqual(['{"recs": []}', '{"recs": []}'], out["texts"])
+        self.assertEqual([("A", True), ("B", True), ("B", False)], calls)
+        self.assertIn("2 of 2", summary)

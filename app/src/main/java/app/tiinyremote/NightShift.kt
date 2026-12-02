@@ -77,7 +77,11 @@ object NightShift {
                     "Unloaded meanwhile and loaded again afterwards: " + (aside + "the d3 decision model").joinToString(", ") + ".",
                 ).joinToString("\n")
             }
-            "chat" -> "Model: ${short(spec.optString("model"))}\nPrompt:\n" + prompt(spec.optString("prompt"))
+            "chat" -> spec.optJSONArray("rounds")?.let { r ->
+                "Model: ${short(spec.optString("model"))}, in ${r.length()} rounds, each thought over (asked again without thinking if no list comes):\n" +
+                    (0 until r.length()).joinToString("\n") { "• " + r.optJSONObject(it)?.optString("label").orEmpty() } +
+                    "\nWhat was measured here goes with the first round, as it was when this was sent."
+            } ?: ("Model: ${short(spec.optString("model"))}\nPrompt:\n" + prompt(spec.optString("prompt")))
             "image", "video" -> {
                 val b = spec.optJSONObject("body") ?: JSONObject()
                 val edits = if (b.has("images")) b.getJSONArray("images").length() else if (b.has("image")) 1 else 0
@@ -153,6 +157,11 @@ object NightShift {
     fun freshSpec(judge: ModelInfo, prompt: String): JSONObject = JSONObject().put("model", judge.id)
         .put("system", QualityMath.FRESH_SYSTEM).put("prompt", prompt).put("max_tokens", FRESH_TOKENS).put("thinking", "off")
 
+    /** The recommendation review's rounds for [model], one question after the other (agent 2.5.11). */
+    fun recsSpec(model: ModelInfo, rs: List<Recs.Round>): JSONObject = JSONObject().put("model", model.id)
+        .put("system", Recs.SYSTEM).put("max_tokens", 8000)
+        .put("rounds", JSONArray().also { a -> rs.forEach { r -> a.put(JSONObject().put("label", r.label).put("prompt", r.prompt)) } })
+
     /** Room for a fresh set's JSON. Thinking is off for it: Qwen3.8 thought for 50,000 characters and never got to the tasks. */
     const val FRESH_TOKENS = 12000
 
@@ -193,7 +202,14 @@ object NightShift {
                     (texts + lines).joinToString("\n")
             }
             "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id))
-            "chat" -> if (j.title.startsWith(FRESH_TITLE)) tests.keepFresh(res.optString("text"), j.title.substringAfter("(by ", "the strongest model").removeSuffix(")")) else {
+            "chat" -> if (j.title.startsWith(FRESH_TITLE)) tests.keepFresh(res.optString("text"), j.title.substringAfter("(by ", "the strongest model").removeSuffix(")"))
+            else if (j.title.startsWith(RECS_TITLE)) try {
+                "Recommendations updated on the NAS: " + Recs.fromNas(ctx, j.title.substringAfter("(by ", "the Tiiny's AI").removeSuffix(")"), res.optJSONArray("texts"))
+            } catch (e: MediaException) {
+                ApiLog.add("Recommendation review on the NAS: ${e.message}", "Models", isProblem = true)
+                "Recommendations not updated: ${e.message}"
+            }
+            else {
                 val e = ResultEntry(store.newId(), "answer", "Answer: ${j.title.take(60)}", emptyList(), res.optString("text"), "", System.currentTimeMillis())
                 add(e)
                 "${j.title}: in the Gallery"

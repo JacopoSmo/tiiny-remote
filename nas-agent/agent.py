@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.10"
+VERSION = "2.5.11"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1768,6 +1768,8 @@ def chat_streamed_retry(jid, model, body, say, timeout=1800, info=None):
 def run_chat(j, say):
     s, jid = j["spec"], j["id"]
     make_room(jid, s["model"], say)
+    if isinstance(s.get("rounds"), list):
+        return chat_rounds(jid, s, say)
     say("writing")
     body = {"model": s["model"], "max_tokens": int(s.get("max_tokens", 4000)),
             "messages": [{"role": "system", "content": s.get("system") or system()}, {"role": "user", "content": s["prompt"]}]}
@@ -1777,6 +1779,42 @@ def run_chat(j, say):
     if not text:
         raise RuntimeError("The model sent an empty answer (its thinking may have used up all its room).")
     return {"text": text, "secs": secs}, "an answer"
+
+
+def chat_rounds(jid, s, say):
+    """Several questions to one model, one after the other (the recommendation review's rounds): each thought over
+    first; an answer without a JSON object (it thought until its cap) asked again without thinking. The app reads
+    the answers; a round that fails gives "" (its picks stay)."""
+    texts = []
+    rounds = s["rounds"][:8]
+    for n, r in enumerate(rounds):
+        label = str(r.get("label", ""))[:120]
+        text = ""
+        for think in (True, False):
+            say(f"round {n + 1} of {len(rounds)}" + (f" ({label})" if label else "") + (": thinking it over" if think else ": writing the list"))
+            body = {"model": s["model"], "max_tokens": int(s.get("max_tokens", 8000)),
+                    "messages": [{"role": "system", "content": s.get("system") or system()},
+                                 {"role": "user", "content": str(r.get("prompt", ""))}]}
+            if not think:
+                thinking_off(body, s["model"])
+            check_stop(jid)
+            try:
+                got, secs = chat_streamed_retry(jid, s["model"], body, say)
+            except Stopped:
+                raise
+            except Exception as e:
+                check_stop(jid)
+                log(f"Chat job, round {n + 1}: {e}" + ("; asked again without thinking" if think else "; its picks stay"))
+                continue
+            got = clean(got)
+            log(f"Chat job, round {n + 1}: {len(got)} characters in {int(secs) // 60} min {int(secs) % 60} s" + ("" if think else " (without thinking)"))
+            if "{" in got and "}" in got:
+                text = got
+                break
+        texts.append(text)
+    if not any(texts):
+        raise RuntimeError("No round gave an answer in the expected form.")
+    return {"texts": texts}, f"{sum(1 for t in texts if t)} of {len(texts)} rounds answered"
 
 
 RUNNERS = {"speed": run_speed, "quality": run_quality, "image": run_image, "video": run_video,

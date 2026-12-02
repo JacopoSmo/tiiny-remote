@@ -159,7 +159,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 if (missing.isNotEmpty()) OutlinedButton(onClick = { ask = missing }) { Text("⤓ Download all missing (${missing.size})") }
                 Text(
-                    "Update with the Tiiny's AI: " + (reviewer?.let { "${it.name} reads the Store's list and decides anew, in the background (several minutes; other models are put back afterwards)." }
+                    "Update with the Tiiny's AI: " + (reviewer?.let { "${it.name} reads the Store's list and decides anew, in the background (several minutes; other models are put back afterwards), or 🌙 tonight on the NAS (the phone needn't stay on)." }
                         ?: "needs a chat model on the Tiiny."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
@@ -186,7 +186,15 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                 }
                 busy?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 result?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-                if (set.by != "public benchmarks") TextButton(onClick = { Recs.reset(ctx) }) { Text("Back to the built-in set") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The review on the NAS in the night shift: the phone needn't stay on (an update stopped it once).
+                    val tonight = remember { NightShift.tonight(ctx, Store(ctx).load()) }
+                    if (tonight) TextButton(
+                        enabled = busy == null && reviewer != null && shop?.store != null,
+                        onClick = { st.reviewRecommendationsTonight(shop?.store.orEmpty(), models) },
+                    ) { BtnLabel("Tonight", symbol = "🌙") }
+                    if (set.by != "public benchmarks") TextButton(onClick = { Recs.reset(ctx) }) { Text("Back to the built-in set") }
+                }
             }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onClose) { Text("Close") }
