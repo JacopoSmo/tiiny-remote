@@ -181,6 +181,8 @@ object ApiLog {
         "(\"(?:auth_key|authKey|attestation|token|access_token|refresh_token|id_token|password|api_key|apiKey|secret|sn|serial|serial_number|user_name|username|device_id|deviceId|device_name|pc_name|uuid|mac)\"\\s*:\\s*\")[^\"]*\"?",
     )
     private val bearer = Regex("(Bearer\\s+)[A-Za-z0-9._~+/=-]{8,}")
+    /** The HTTP library quotes a bad header whole, line breaks included ("…in header value: Bearer …"): all of it goes. */
+    private val headerValue = Regex("(in header value:\\s*)[\\s\\S]*")
     /** The same in plain text, as a command line prints it ("token: …", "password=…"), and any JWT-shaped token. */
     private val plainSecret = Regex("(?i)\\b(auth[_ ]?key|token|password|passwd|api[_ ]?key|secret)(\\s*[:=]\\s*)[^\\s\",}]+")
     private val jwt = Regex("eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]*")
@@ -199,6 +201,7 @@ object ApiLog {
     fun redact(text: String): String {
         var t = email.replace(text, "***@***")
         t = secretFields.replace(t, "$1***\"")
+        t = headerValue.replace(t, "$1***")
         t = bearer.replace(t, "$1***")
         t = plainSecret.replace(t, "$1$2***")
         t = jwt.replace(t, "***")

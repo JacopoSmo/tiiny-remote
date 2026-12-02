@@ -713,7 +713,10 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlinedTextField(nasUrl, { nasUrl = it }, label = { Text("Address, e.g. http://192.168.3.10:8765") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            SecretField(token, { token = it }, "Token (AGENT_TOKEN on the NAS)")
+            SecretField(token, { token = it.trim() }, "Token (AGENT_TOKEN on the NAS)")
+            if (token.any { it.code !in 0x21..0x7e }) Text(
+                NasAgent.TOKEN_WHY, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+            )
             Text(
                 "The NAS can't read this phone's calendar: give it your calendars' private iCal links instead (optional, one per " +
                     "calendar, up to 10).",

@@ -800,12 +800,25 @@ object NasAgent {
         conn.connectTimeout = 8_000
         conn.readTimeout = timeoutSec * 1000
         conn.requestMethod = method
-        conn.setRequestProperty("Authorization", "Bearer ${c.nasToken.trim()}")
+        conn.setRequestProperty("Authorization", "Bearer ${tokenOrWhy(c.nasToken)}")
         conn.setRequestProperty("Accept", "application/json")
         // Which app asks, in a header: agents before 1.5 ignore it (a ?app= in the address made them answer 404).
         conn.setRequestProperty("X-Tiiny-App", app)
         return conn
     }
+
+    /**
+     * The token as sent; one with a space or line break in it (a pasted command, two lines) stops here, so the
+     * HTTP library's error, which quotes the whole header, never puts it in the log.
+     */
+    fun tokenOrWhy(token: String): String {
+        val t = token.trim()
+        if (t.any { it.code !in 0x21..0x7e }) throw MediaException(TOKEN_WHY)
+        return t
+    }
+
+    const val TOKEN_WHY = "The token has a space or line break in it: that looks like the command, not the token. Run the " +
+        "command on the NAS and paste only the line it prints."
 
     /** Is this failure an agent that doesn't speak TLS (older than 1.7), with nothing pinned yet? Then ask plainly. */
     private fun plainAgent(c: Connectors, e: Exception): Boolean {
