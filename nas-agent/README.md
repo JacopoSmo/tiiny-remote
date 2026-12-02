@@ -1,11 +1,11 @@
-# Tiiny Remote NAS agent 2.5
+# Tiiny Remote NAS agent 2.6
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
 - **Automations** you mark "on the NAS", at their time; the results show under **Automate → Results** (and, if you
   like, come to your phone via ntfy: the whole result, or only its name if you choose; runs that read your email or
   calendar push only their name, as anyone who guesses a topic on ntfy.sh can read it; a topic with a login takes an
-  access token, agent 2.5.13).
+  access token, agent 2.5.13). Email is read from every account the app sends, up to 5 (agent 2.6).
 - **Tests** from the app's **Test** page (speed and quality), run now or tonight; the app turns what the agent measured
   into results exactly as it does for tests on the phone. With the app's switches (Test → Quality test) it also runs
   the quick check by itself whenever the Tiiny is free, and the Reference and Quality tests in an empty night shift
@@ -17,7 +17,7 @@ Works for Tiiny Remote around the clock, also when your phone is off or away:
   are in the app.
 - **The recommended models reviewed** by the Tiiny's AI in the night shift (agent 2.5.11): the app writes the
   questions with your measurements, the agent looks the candidates up on the web (model cards, benchmark sites;
-  agent 2.5.14), asks them round by round and the app reads the answers.
+  agent 2.5.14; 1,500 characters of findings per model, agent 2.6), asks them round by round and the app reads the answers.
 - **Stuck models** (agent 2.5): an answer that hangs is interrupted before it's tried again; a load that hangs for
   5 minutes unloads the biggest other model and tries again. Its requests carry the app name "Tiiny Remote NAS", so
   the Tiiny's own statistics count them apart.
@@ -104,7 +104,7 @@ line from `~/.ssh/authorized_keys` on the Tiiny.
   an NPU fault during a job, the app is told which models were on it.
 
 - **Processes:** news or web search (your SearXNG if set in the app, else DuckDuckGo), calendar (iCal link; daily and
-  weekly repeats included), email (IMAP, read-only) → the model → the result.
+  weekly repeats included), email (IMAP, read-only, every account the app sends) → the model → the result.
 - **Agents:** a goal and tools (web search, news, open pages, calendar, email) in a loop, up to 12 steps or 15 minutes.
 - **Models:** uses the chosen model, loads it if there's NPU room (never unloads another), or any loaded chat model.
 - It doesn't unlock the Tiiny after a restart; the app (or the NAS's `tiiny login`) does that.

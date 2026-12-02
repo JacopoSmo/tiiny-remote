@@ -53,7 +53,7 @@ object Recs {
 
     /** Which tasks a tool's model menu shows recommendations for. */
     fun tasksFor(tool: String): List<String> = when (tool) {
-        "chat", "describe" -> listOf("chat", "chatfast")
+        "chat", "describe", "translate" -> listOf("chat", "chatfast")
         "code" -> listOf("chatfast", "chat")
         "image" -> listOf("image")
         "edit" -> listOf("edit")
@@ -218,8 +218,8 @@ object Recs {
             "epoch.ai", "paperswithcode.com", "arxiv.org", "swebench.com", "aider.chat", "scale.com", "vellum.ai", "lmsys.org", "github.com")
         val words = Regex("(?i)\\b(mmlu|gpqa|livebench|aime|math|swe-?bench|humaneval|livecodebench|ifeval|arena|elo|mt-?bench|bbh|hle|wer|cer|mos|fid|geneval|dpg|clip|ocr|docvqa|chartqa|mmmu|benchmark|score|leaderboard|tok/s|tokens/s)\\b")
         val out = StringBuilder()
-        // Each model an equal share (the first few filled a common 9000 before, and the newest were cut).
-        val share = maxOf(500, RESEARCH_CAP / maxOf(1, models.size))
+        // Each model the same room (the first few filled a common 9000 before, and the newest were cut).
+        val share = RESEARCH_PER_MODEL
         for ((n, m) in models.withIndex()) {
             if (p?.cancelled() == true) break
             p?.update("Looking up ${m.name} on the web (${n + 1} of ${models.size})", null)
@@ -238,8 +238,8 @@ object Recs {
         return out.toString()
     }
 
-    /** Characters for a round's findings, shared equally by its models (as the NAS agent 2.5.16). */
-    const val RESEARCH_CAP = 14000
+    /** Characters of findings per model (as the NAS agent): its card's benchmark lines and three sites' hits. */
+    const val RESEARCH_PER_MODEL = 1500
 
     // ---------- what the web said, kept with the picks (shown in a pick's details) ----------
 

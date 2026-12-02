@@ -1,4 +1,4 @@
-# Tiiny Remote 5.4
+# Tiiny Remote 5.5
 
 An Android app to run a Tiiny AI Pocket Lab from your phone, at home or over WireGuard. It talks to the Tiiny
 the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
@@ -45,8 +45,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; files to
   edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser), Share as .zip and GitHub (import, push, new private
   repository).
-- **Automate:** agents and processes at set times (news, web, calendar, email via IMAP, read-only), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.5.11; the app says when it's older than the one it comes with). Results can be sorted,
+- **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only), on the phone or
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.6.0; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too.
 - **Translate:** typed text, a photo or speech.
 - **Create:** 3D · Audio · Image · Text · Video, each with its choices: (create, edit, read text), voice (built-in, described or cloned), transcription, loops and
@@ -80,7 +80,7 @@ Tiiny); a failing check stops the release. Work in progress is checked on the `w
 nothing released).
 
 Every push to `main` builds the app on GitHub. Open this repository's **Releases** on the phone, download the
-newest `TiinyRemote-5.4.x.apk` (the one marked Latest) and open it. Newer builds install over the old one and keep your settings.
+newest `TiinyRemote-5.5.x.apk` (the one marked Latest) and open it. Newer builds install over the old one and keep your settings.
 
 Pre-releases named "Tiiny Remote Experimental" come from the `experimental` branch and install as a separate app,
 "Tiiny Remote Exp", with its own settings; they're for trying new features and never marked Latest.

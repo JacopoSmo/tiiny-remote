@@ -742,4 +742,17 @@ class ResearchShare(unittest.TestCase):
             t = agent.research([{"id": f"a/M{i}"} for i in range(14)])
         for i in range(14):
             self.assertIn(f"a/M{i}:", t)
-        self.assertLessEqual(len(t), agent.RESEARCH_CAP + 14)
+        self.assertLessEqual(len(t), agent.RESEARCH_PER_MODEL * 14 + 14)
+
+
+class Mailboxes(unittest.TestCase):
+    """Up to five accounts from app 5.5 ("imaps"); the one account of older apps ("imap") still works."""
+
+    def test_list_and_fallback(self):
+        box = {"host": "imap.example.org", "user": "a@example.org", "password": "x"}
+        with mock.patch.object(agent, "config", return_value={"imaps": [box, {"host": "", "user": "b", "password": ""}]}):
+            self.assertEqual(agent.mailboxes(), [box])
+        with mock.patch.object(agent, "config", return_value={"imap": box}):
+            self.assertEqual(agent.mailboxes(), [box])
+        with mock.patch.object(agent, "config", return_value={}):
+            self.assertEqual(agent.mailboxes(), [])

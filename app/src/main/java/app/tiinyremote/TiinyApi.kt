@@ -73,7 +73,8 @@ data class ModelInfo(
     val activeParams: String?
         get() = moeName.find(id)?.groupValues?.get(1)?.let { "${it}B" } ?: if (id.contains("gpt-oss", true)) "~4B" else null
 
-    val isChat get() = type == "Text Generation" || type == "Image-Text-to-Text"
+    /** A model to chat with: text or image+text in, text out. Prompt enhancers (Qwen-Image-…-PE) only rewrite image prompts. */
+    val isChat get() = (type == "Text Generation" || type == "Image-Text-to-Text") && !isPromptEnhancer
     /** Qwen-Image's prompt enhancers (…-PE-T2I / -PE-I2I): chat models made to rewrite image prompts, not for tests. */
     val isPromptEnhancer get() = id.contains("-PE-") || supported.any { "Prompt Enhance" in it }
     val seesImages get() = type == "Image-Text-to-Text" || input.contains("Image")

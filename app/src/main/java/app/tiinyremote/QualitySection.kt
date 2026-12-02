@@ -64,7 +64,7 @@ internal data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, 
 @Composable
 internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val t = st.tests
-    val chatModels = s.models.filter { it.isChat && !it.isPromptEnhancer }.sortedBy { it.name.lowercase() }
+    val chatModels = s.models.filter { it.isChat }.sortedBy { it.name.lowercase() }
     val quality by t.quality.collectAsState()
     var chosen by remember { mutableStateOf(t.qualitySet().filter { id -> chatModels.any { it.id == id } }) }
     var results by remember { mutableStateOf(false) }
@@ -205,7 +205,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
 internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas: Boolean, tonight: Boolean, queued: NasAgent.NasJob?) {
     val (answers, grades) = remember(lq) { QualityMath.missing(lq.raw, t.taskSet(lq.raw.set).tasks) }
     // Prompt enhancers aren't asked again: they rewrite prompts instead of answering them (their chips stay off).
-    val (models, grader) = t.modelsOf(lq, s.models.filter { it.isChat }).let { (l, g) -> l.filter { !it.isPromptEnhancer } to g }
+    val (models, grader) = t.modelsOf(lq, s.models.filter { it.isChat })
     val tasks = t.taskSet(lq.raw.set).tasks
     val selfGraded = remember(lq) { QualityMath.selfGraded(lq.raw, tasks) }
     val second = if (selfGraded && grader != null) t.judge2Of(lq, s.models.filter { it.isChat }, grader) else null

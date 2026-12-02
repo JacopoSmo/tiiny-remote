@@ -62,7 +62,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var helper by remember(cur.helperModel) { mutableStateOf(cur.helperModel) }
     Text("Fast helper model", style = MaterialTheme.typography.bodyLarge)
     // Chat models without the prompt enhancers (they rewrite image prompts; a test of them says nothing).
-    val chatModels = s.models.filter { it.isChat && !it.isPromptEnhancer }
+    val chatModels = s.models.filter { it.isChat }
     // 👍 the recommended helpers (Settings → Display → Recommended models), a missing one offered below.
     val helperRecs = if (s.settings.showRecs) Recs.forTasks(listOf("helper")) else emptyList()
     // And those the speed tests found about as quick at a helper's job.

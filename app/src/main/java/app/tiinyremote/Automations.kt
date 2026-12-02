@@ -141,14 +141,34 @@ data class AutoRun(
     }
 }
 
+/** One email account, read over IMAP. [ok]: its last Test worked and it hasn't changed since. */
+data class Mailbox(
+    val host: String = "",
+    val port: Int = 993,
+    val user: String = "",
+    val password: String = "",
+    /** On: SSL/TLS from the start (port 993). Off: STARTTLS on port 143, never plain text. */
+    val ssl: Boolean = true,
+    val ok: Boolean = false,
+) {
+    val ready get() = host.isNotBlank() && user.isNotBlank() && password.isNotBlank()
+    /** Never the password, should one ever be logged. */
+    override fun toString() = "Mailbox($user on $host:$port)"
+    fun same(o: Mailbox) = host == o.host && port == o.port && user == o.user && password == o.password && ssl == o.ssl
+    fun json(): JSONObject = JSONObject().put("host", host).put("port", port).put("user", user).put("password", password)
+        .put("ssl", ssl).put("ok", ok)
+
+    companion object {
+        const val MAX = 5
+        fun from(o: JSONObject) = Mailbox(o.optString("host"), o.optInt("port", 993), o.optString("user"), o.optString("password"),
+            o.optBoolean("ssl", true), o.optBoolean("ok"))
+    }
+}
+
 /** Where the connectors' details live: email (IMAP), the NAS agent, and what only the NAS needs (calendar link, push). */
 data class Connectors(
-    val imapHost: String = "",
-    val imapPort: Int = 993,
-    val imapUser: String = "",
-    val imapPassword: String = "",
-    /** On: SSL/TLS from the start (port 993). Off: STARTTLS on port 143, never plain text. */
-    val imapSsl: Boolean = true,
+    /** Up to [Mailbox.MAX] email accounts. */
+    val mail: List<Mailbox> = emptyList(),
     /** For the NAS agent, which can't read the phone's calendar: private iCal (.ics) links, one per line (one per calendar). */
     val icsUrl: String = "",
     val nasUrl: String = "",
@@ -160,7 +180,8 @@ data class Connectors(
     /** The whole result in the push; off: only its name. Runs that read email or calendar push only their name anyway. */
     val ntfyFull: Boolean = true,
 ) {
-    val emailReady get() = imapHost.isNotBlank() && imapUser.isNotBlank() && imapPassword.isNotBlank()
+    val mailboxes get() = mail.filter { it.ready }
+    val emailReady get() = mailboxes.isNotEmpty()
     val nasReady get() = nasUrl.isNotBlank() && nasToken.isNotBlank()
     // webcal:// (as Apple and Outlook offer calendars) is the same link over https.
     val icsLinks get() = icsUrl.lines().map { it.trim().replace(Regex("^webcals?://", RegexOption.IGNORE_CASE), "https://") }
@@ -205,12 +226,20 @@ class AutoStore(context: Context) {
         write(File(dir, "automation_runs.json"), JSONArray(list.map { it.json() }).toString())
     }
 
+    /** The email accounts, kept as one encrypted list; before 5.5 there was one account in fields of its own. */
+    private fun mailboxes(): List<Mailbox> {
+        Crypto.decrypt(prefs.getString("imap_accounts", null))?.let { j ->
+            return runCatching { JSONArray(j).let { a -> (0 until a.length()).map { Mailbox.from(a.getJSONObject(it)) } } }.getOrDefault(emptyList())
+        }
+        val old = Mailbox(
+            prefs.getString("imap_host", "") ?: "", prefs.getInt("imap_port", 993), prefs.getString("imap_user", "") ?: "",
+            Crypto.decrypt(prefs.getString("imap_password", null)) ?: "", prefs.getBoolean("imap_ssl", true),
+        )
+        return if (old.host.isBlank() && old.user.isBlank()) emptyList() else listOf(old)
+    }
+
     fun connectors() = Connectors(
-        imapHost = prefs.getString("imap_host", "") ?: "",
-        imapPort = prefs.getInt("imap_port", 993),
-        imapUser = prefs.getString("imap_user", "") ?: "",
-        imapPassword = Crypto.decrypt(prefs.getString("imap_password", null)) ?: "",
-        imapSsl = prefs.getBoolean("imap_ssl", true),
+        mail = mailboxes(),
         icsUrl = Crypto.decrypt(prefs.getString("ics_url", null)) ?: "",
         nasUrl = prefs.getString("nas_url", "") ?: "",
         nasToken = Crypto.decrypt(prefs.getString("nas_token", null)) ?: "",
@@ -221,11 +250,8 @@ class AutoStore(context: Context) {
 
     fun saveConnectors(c: Connectors) {
         prefs.edit()
-            .putString("imap_host", c.imapHost.trim())
-            .putInt("imap_port", c.imapPort)
-            .putString("imap_user", c.imapUser.trim())
-            .putString("imap_password", Crypto.encrypt(c.imapPassword))
-            .putBoolean("imap_ssl", c.imapSsl)
+            .putString("imap_accounts", Crypto.encrypt(JSONArray(c.mail.take(Mailbox.MAX).map { it.json() }).toString()))
+            .remove("imap_host").remove("imap_port").remove("imap_user").remove("imap_password").remove("imap_ssl")
             // A private calendar link is as good as a password: encrypted too.
             .putString("ics_url", Crypto.encrypt(c.icsUrl.trim()))
             .putString("nas_url", c.nasUrl.trim().trimEnd('/'))
@@ -299,22 +325,45 @@ object PhoneCalendar {
 
 /** Reads recent mail over IMAP, read-only: nothing is marked as read, moved or deleted. */
 object Mail {
+    /** Every set-up account, newest first; with more than one, each email says which account it came to. */
     fun read(c: Connectors, hours: Int, unreadOnly: Boolean, max: Int = 25): String {
         if (!c.emailReady) throw MediaException("Email isn't set up: Automate → Connectors → Email.")
-        val proto = if (c.imapSsl) "imaps" else "imap"
+        val boxes = c.mailboxes
+        val found = mutableListOf<Pair<Long, String>>()
+        val failed = mutableListOf<String>()
+        for (b in boxes) {
+            try {
+                found += fetch(b, hours, unreadOnly, max, if (boxes.size > 1) b.user else null)
+            } catch (e: Exception) {
+                // One account that fails (password changed, server down) doesn't stop the others.
+                if (boxes.size == 1) throw e
+                failed += b.user
+            }
+        }
+        if (failed.size == boxes.size) throw MediaException("None of the email accounts answered: ${failed.joinToString()}.")
+        val note = if (failed.isEmpty()) "" else "\n\n(Couldn't read ${failed.joinToString()}.)"
+        val list = found.sortedByDescending { it.first }.take(max)
+        if (list.isEmpty()) return "No ${if (unreadOnly) "unread " else ""}emails in the last $hours hours.$note"
+        return "${list.size} email${if (list.size == 1) "" else "s"} from the last $hours hours (newest first):\n\n" +
+            list.joinToString("\n\n---\n\n") { it.second } + note
+    }
+
+    /** One account's mail: (received time, text) each; [to] names the account in each text. */
+    private fun fetch(b: Mailbox, hours: Int, unreadOnly: Boolean, max: Int, to: String?): List<Pair<Long, String>> {
+        val proto = if (b.ssl) "imaps" else "imap"
         val props = java.util.Properties().apply {
             put("mail.store.protocol", proto)
             put("mail.$proto.connectiontimeout", "15000")
             put("mail.$proto.timeout", "30000")
             put("mail.$proto.peek", "true")
             // Without SSL, STARTTLS is required: the password never goes over the network in plain text.
-            if (!c.imapSsl) {
+            if (!b.ssl) {
                 put("mail.imap.starttls.enable", "true")
                 put("mail.imap.starttls.required", "true")
             }
         }
         val store = javax.mail.Session.getInstance(props).getStore(proto)
-        store.connect(c.imapHost, c.imapPort, c.imapUser, c.imapPassword)
+        store.connect(b.host, b.port, b.user, b.password)
         try {
             val inbox = store.getFolder("INBOX")
             inbox.open(javax.mail.Folder.READ_ONLY)
@@ -328,16 +377,15 @@ object Mail {
                     .filter { (it.receivedDate?.time ?: 0L) >= since }
                     .sortedByDescending { it.receivedDate?.time ?: 0L }
                     .take(max)
-                if (found.isEmpty()) return "No ${if (unreadOnly) "unread " else ""}emails in the last $hours hours."
                 val fmt = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.ENGLISH)
-                return "${found.size} email${if (found.size == 1) "" else "s"} from the last $hours hours (newest first):\n\n" +
-                    found.joinToString("\n\n---\n\n") { m ->
+                return found.map { m ->
                         val from = m.from?.firstOrNull()?.let { a ->
                             (a as? javax.mail.internet.InternetAddress)?.let { it.personal ?: it.address } ?: a.toString()
                         } ?: "?"
                         val at = m.receivedDate?.let { fmt.format(it.toInstant().atZone(ZoneId.systemDefault())) } ?: ""
                         val body = textOf(m).replace(Regex("\\s+"), " ").trim().take(1200)
-                        "From: $from\nDate: $at\nSubject: ${m.subject ?: "(no subject)"}\n$body"
+                        (m.receivedDate?.time ?: 0L) to
+                            "From: $from\n${to?.let { "To: $it\n" } ?: ""}Date: $at\nSubject: ${m.subject ?: "(no subject)"}\n$body"
                     }
             } finally {
                 inbox.close(false)
@@ -369,10 +417,10 @@ object Mail {
         ""
     }
 
-    /** Settings' "Test": signs in and counts today's mail. */
-    fun test(c: Connectors): String {
-        read(c, 24, false, 1)
-        return "Email works: signed in to ${c.imapHost}."
+    /** Connectors' "Test" for one account: signs in and looks at today's mail. */
+    fun test(b: Mailbox): String {
+        fetch(b, 24, false, 1, null)
+        return "Works: signed in to ${b.host}."
     }
 }
 
@@ -936,8 +984,9 @@ object NasAgent {
             // The address as the app itself uses it (http:// added, a trailing /v1 taken off), else the NAS can't use it.
             .put("tiiny", JSONObject().put("url", TiinyApi.normalize(s.tiinyUrl)).put("api_key", s.apiKey))
             .put("searx_url", s.searxUrl)
-            .put("imap", JSONObject().put("host", c.imapHost).put("port", c.imapPort).put("user", c.imapUser)
-                .put("password", c.imapPassword).put("ssl", c.imapSsl))
+            // Every account; "imap" (the first) is for agents older than 2.6, which read only one.
+            .put("imaps", JSONArray(c.mailboxes.map { it.json().apply { remove("ok") } }))
+            .put("imap", c.mailboxes.firstOrNull()?.json()?.apply { remove("ok") } ?: JSONObject())
             // Every calendar link; ics_url (the first) is for agents older than 1.3, which read only one.
             .put("ics_urls", JSONArray(c.icsLinks))
             .put("ics_url", c.icsLinks.firstOrNull() ?: "")
@@ -1019,7 +1068,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.5.16"
+    const val NEWEST = "2.6.0"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)

@@ -103,10 +103,13 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
         _note.value = null
     }
 
+    private var asking: kotlinx.coroutines.Job? = null
+
     fun refresh() {
         _list.value = store.automations()
         _runs.value = store.runs()
-        if (_conn.value.nasReady) viewModelScope.launch {
+        // One question to the NAS at a time: opening the page twice in a row doesn't ask (and wait 8 s) twice.
+        if (_conn.value.nasReady && asking?.isActive != true) asking = viewModelScope.launch {
             _nasRuns.value = try {
                 withContext(Dispatchers.IO) { NasAgent.runs(_conn.value) }
             } catch (e: Exception) {
@@ -232,26 +235,38 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Saves; answerAt names the card ("email", "nas") whose Save was tapped: the answer shows right under its button. */
     fun saveConnectors(c: Connectors, answerAt: String? = null) {
-        store.saveConnectors(c)
+        // An account keeps "tested ✓" only while nothing in it changed.
+        val before = store.connectors().mail
+        store.saveConnectors(c.copy(mail = c.mail.map { m -> m.copy(ok = before.any { it.same(m) && it.ok }) }))
         _conn.value = store.connectors()
         if (c.nasReady) pushNas(answerAt)
         else answerAt?.let { _tests.value = _tests.value + (it to TestResult(true, "Saved.")) }
     }
 
-    fun testEmail(c: Connectors) = test("email", "Email") {
-        try {
-            Mail.test(c)
+    /** Tests every set-up account, one after another; each answer shows under its account (key "email:<user>"). */
+    fun testEmail(c: Connectors) = c.mailboxes.forEach { b -> test("email:${b.user}", "Email ${b.user}") { testMailbox(b) } }
+
+    private fun testMailbox(b: Mailbox): String {
+        val r = try {
+            Mail.test(b)
         } catch (e: Exception) {
             val why = generateSequence<Throwable>(e) { it.cause }.toList()
-            throw MediaException("Email didn't work: " + when {
-                why.any { it is java.net.UnknownHostException } -> "the server ${c.imapHost} wasn't found. Check its address."
+            throw MediaException("Didn't work: " + when {
+                why.any { it is java.net.UnknownHostException } -> "the server ${b.host} wasn't found. Check its address."
                 why.any { it is java.net.SocketTimeoutException || it is java.net.ConnectException } ->
-                    "no answer from ${c.imapHost} on port ${c.imapPort}. Check the address, port and SSL/TLS."
+                    "no answer from ${b.host} on port ${b.port}. Check the address, port and SSL/TLS."
                 why.any { it is javax.mail.AuthenticationFailedException } ->
                     "the server refused the user or password. Most services need an app password, not your normal one."
                 else -> e.message ?: e.javaClass.simpleName
             })
         }
+        // Worked: the account folds to one line from now on.
+        val now = store.connectors()
+        if (now.mail.any { it.same(b) && !it.ok }) {
+            store.saveConnectors(now.copy(mail = now.mail.map { if (it.same(b)) it.copy(ok = true) else it }))
+            _conn.value = store.connectors()
+        }
+        return r
     }
 
     /** A test's answer, shown under its Test button (ok: it worked). */
@@ -531,11 +546,9 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
     val tests by av.tests.collectAsState()
     var calOk by remember { mutableStateOf(PhoneCalendar.allowed(ctx)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { calOk = it }
-    var host by remember(conn) { mutableStateOf(conn.imapHost) }
-    var port by remember(conn) { mutableStateOf(conn.imapPort.toString()) }
-    var user by remember(conn) { mutableStateOf(conn.imapUser) }
-    var pw by remember(conn) { mutableStateOf(conn.imapPassword) }
-    var ssl by remember(conn) { mutableStateOf(conn.imapSsl) }
+    // The email accounts as typed (port 0: the field is empty); at least one form.
+    var boxes by remember(conn) { mutableStateOf(conn.mail.ifEmpty { listOf(Mailbox()) }) }
+    var removing by remember { mutableStateOf<Int?>(null) }
     var nasUrl by remember(conn) { mutableStateOf(conn.nasUrl) }
     var token by remember(conn) { mutableStateOf(conn.nasToken) }
     // One field per calendar; at least one (empty) field.
@@ -545,16 +558,22 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
     var ntfyToken by remember(conn) { mutableStateOf(conn.ntfyToken) }
     var ntfyFull by remember(conn) { mutableStateOf(conn.ntfyFull) }
     // An answer under Save/Test is about the fields as they were: it goes when one of them changes (not on coming back).
-    val emailFields = listOf(host, port, user, pw, ssl)
+    val emailFields = listOf(boxes)
     val nasFields = listOf(nasUrl, token, ics, ntfy, ntfyToken, ntfyFull)
     var seenEmail by remember(conn) { mutableStateOf(emailFields) }
     var seenNas by remember(conn) { mutableStateOf(nasFields) }
-    if (emailFields != seenEmail) androidx.compose.runtime.SideEffect { seenEmail = emailFields; av.clearTest("email") }
+    if (emailFields != seenEmail) androidx.compose.runtime.SideEffect {
+        (seenEmail.first() + boxes).forEach { av.clearTest("email:${it.user}") }
+        seenEmail = emailFields; av.clearTest("email")
+    }
     if (nasFields != seenNas) androidx.compose.runtime.SideEffect { seenNas = nasFields; av.clearTest("nas") }
     fun current() = Connectors(
-        host.filterNot { it.isWhitespace() }, port.toIntOrNull()?.takeIf { it in 1..65535 } ?: if (ssl) 993 else 143, user.trim(), pw, ssl,
-        ics.map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n"), nasUrl.trim(), token.trim(), ntfy.trim(),
-        ntfyToken.trim(), ntfyFull,
+        mail = boxes.map { b ->
+            b.copy(host = b.host.filterNot { it.isWhitespace() }, user = b.user.trim(),
+                port = b.port.takeIf { it in 1..65535 } ?: if (b.ssl) 993 else 143)
+        }.filter { it.host.isNotBlank() || it.user.isNotBlank() || it.password.isNotBlank() },
+        icsUrl = ics.map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n"), nasUrl = nasUrl.trim(),
+        nasToken = token.trim(), ntfyUrl = ntfy.trim(), ntfyToken = ntfyToken.trim(), ntfyFull = ntfyFull,
     )
     Text(
         "Choose how much to connect: nothing, the calendar, email, or both. Everything stays between your phone, your " +
@@ -581,30 +600,94 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
     androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
     Column(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Fold("conn_email", "Email (IMAP, read-only)", if (conn.emailReady) "${conn.imapUser} on ${conn.imapHost}" else "Not set up", open = !conn.emailReady) {
+            Fold(
+                "conn_email", "Email (IMAP, read-only)",
+                if (conn.emailReady) conn.mailboxes.joinToString(" · ") { it.user } else "Not set up", open = !conn.emailReady,
+            ) {
             Text(
-                "Your mail server's IMAP address and an app password (Gmail, Outlook, GMX, Bluewin… all offer one). Nothing is " +
-                    "marked as read, moved or deleted.",
+                "Up to ${Mailbox.MAX} accounts, each with its server's IMAP address and, for most services, an app password (see " +
+                    "Set up IMAP). Nothing is marked as read, moved or deleted.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            OutlinedTextField(host, { host = it }, label = { Text("IMAP server, e.g. imap.gmail.com") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(port, { port = it.filter(Char::isDigit).take(5) }, label = { Text("Port") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(110.dp))
-                Spacer(Modifier.width(12.dp))
-                Switch(checked = ssl, onCheckedChange = { ssl = it; port = if (it) "993" else "143" })
-                Spacer(Modifier.width(6.dp))
-                Text(if (ssl) "SSL/TLS" else "STARTTLS", style = MaterialTheme.typography.bodySmall)
-            }
-            OutlinedTextField(user, { user = it }, label = { Text("User (your email address)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            SecretField(pw, { pw = it }, "App password")
-            Row {
-                TextButton(onClick = { av.saveConnectors(current(), "email") }) { BtnLabel("Save", symbol = "✓") }
-                TextButton(onClick = { av.saveConnectors(current()); av.testEmail(current()) }, enabled = host.isNotBlank() && user.isNotBlank() && pw.isNotBlank()) {
-                    BtnLabel("Test", symbol = "🔌")
+            boxes.forEachIndexed { i, b ->
+                fun set(n: Mailbox) { boxes = boxes.toMutableList().also { it[i] = n } }
+                // Tested and unchanged: one line with its address, folded; a new or changed one stays open.
+                Fold(
+                    if (b.ok) "conn_mail_ok_${b.user}" else "conn_mail_$i",
+                    b.user.ifBlank { "New email account" },
+                    when {
+                        b.ok -> "${b.host} · tested ✓"
+                        b.ready -> "${b.host.ifBlank { "?" }} · not tested yet"
+                        else -> "Not filled in yet"
+                    },
+                    open = !b.ok, openNow = !b.ok && b.host.isBlank() && b.user.isBlank(),
+                    modifier = Modifier.padding(start = 8.dp),
+                ) {
+                    Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(b.host, { set(b.copy(host = it)) }, label = { Text("IMAP server, e.g. imap.gmail.com") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                if (b.port == 0) "" else b.port.toString(),
+                                { set(b.copy(port = it.filter(Char::isDigit).take(5).toIntOrNull() ?: 0)) },
+                                label = { Text("Port") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(110.dp),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Switch(checked = b.ssl, onCheckedChange = { set(b.copy(ssl = it, port = if (it) 993 else 143)) })
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (b.ssl) "SSL/TLS" else "STARTTLS", style = MaterialTheme.typography.bodySmall)
+                        }
+                        OutlinedTextField(b.user, { set(b.copy(user = it)) }, label = { Text("User (your email address)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        SecretField(b.password, { set(b.copy(password = it)) }, "App password")
+                        if (boxes.size > 1 || b.ready) TextButton(onClick = { removing = i }) { BtnLabel("Remove this account", symbol = "✕") }
+                    }
                 }
             }
+            removing?.let { i ->
+                val b = boxes.getOrNull(i)
+                if (b == null) removing = null
+                else ConfirmDelete(
+                    "Remove ${b.user.ifBlank { "this account" }}?",
+                    "Its address and password are deleted from this phone${if (conn.nasReady) " and the NAS agent" else ""}. " +
+                        "Automations stop reading its mail. To use it again, enter it anew.",
+                    deleteText = "Remove",
+                    onDelete = {
+                        removing = null
+                        boxes = boxes.filterIndexed { j, _ -> j != i }.ifEmpty { listOf(Mailbox()) }
+                        av.saveConnectors(current(), "email")
+                    },
+                    onCancel = { removing = null },
+                )
+            }
+            var imapGuide by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                    TextButton(onClick = { av.saveConnectors(current(), "email") }) { BtnLabel("Save", symbol = "✓") }
+                    TextButton(onClick = { av.saveConnectors(current()); av.testEmail(current()) }, enabled = boxes.any { it.ready }) {
+                        BtnLabel("Test", symbol = "🔌")
+                    }
+                    // Another account, while there's room and the last one has something in it.
+                    if (boxes.size < Mailbox.MAX) TextButton(
+                        onClick = { boxes = boxes + Mailbox() },
+                        enabled = boxes.last().let { it.host.isNotBlank() || it.user.isNotBlank() },
+                    ) { BtnLabel("New", symbol = "＋") }
+                }
+                TextButton(onClick = { imapGuide = true }) { Text("Set up IMAP") }
+            }
             TestAnswer("email", testing, tests, openLogs)
+            // Each account's test answer, named by its address.
+            current().mailboxes.forEach { b ->
+                val key = "email:${b.user}"
+                if (key in testing || tests[key] != null) {
+                    Text(b.user, style = MaterialTheme.typography.labelMedium)
+                    TestAnswer(key, testing, tests, openLogs)
+                }
+            }
+            if (imapGuide) TerminalGuide(
+                "Set up IMAP (email)", IMAP_STEPS,
+                "The app only reads: nothing is marked as read, moved or deleted. Passwords stay encrypted on this phone and go only to " +
+                    "your mail server (and to your NAS agent, if you use one).",
+            ) { imapGuide = false }
             }
         }
     }
@@ -723,7 +806,7 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                 TextButton(onClick = { guide = "ical" }) { Text("Set up iCal") }
                 TextButton(onClick = { guide = "nas" }) { Text("Set up NAS") }
                 TextButton(onClick = { guide = "ntfy" }) { Text("Set up ntfy") }
-                TextButton(onClick = { guide = "temps" }, enabled = nasUrl.isNotBlank() && token.isNotBlank()) { Text("Set up temperatures") }
+                TextButton(onClick = { guide = "temps" }) { Text("Set up temperatures") }
             }
             when (guide) {
                 "nas" -> TerminalGuide(
@@ -750,54 +833,100 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
 }
 
 /**
- * The Tiiny's temperatures through the NAS agent (2.1+): asks the agent how far it is, then shows either what it reads or
- * the one command that adds the agent's key to the Tiiny (with Tiiny support's log kit, from a computer).
+ * The Tiiny's temperatures through the NAS agent (2.1+). The steps show at once, also offline: the agent's key line from
+ * its last answer is kept on the phone (a public key, nothing secret). Meanwhile the agent is asked how far it is: what
+ * it reads, or what's wrong, shows on top when it answers.
  */
 @Composable
 private fun TempsGuide(c: Connectors, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("connectors", android.content.Context.MODE_PRIVATE) }
     var answer by remember { mutableStateOf<Result<NasTemps?>?>(null) }
     LaunchedEffect(Unit) {
+        if (!c.nasReady) return@LaunchedEffect
         answer = withContext(Dispatchers.IO) { runCatching { NasAgent.temps(c, log = true) } }
-        NasTempsCache.forget() // the status panel asks afresh
-    }
-    val title = "Set up temperatures"
-    val note = "Close and open this guide again to check. To stop it later: on the Tiiny, delete the line ending in " +
-        "tiiny-remote-nas-temperatures from ~/.ssh/authorized_keys."
-    val a = answer
-    val steps: List<Pair<String, String>> = when {
-        a == null -> listOf("Asking the NAS agent…" to "")
-        a.isFailure -> listOf("The NAS agent didn't answer: ${a.exceptionOrNull()?.message ?: "no reason given"}" to "")
-        a.getOrNull() == null -> listOf(
-            "This needs NAS agent 2.1 or newer: update it first (Set up NAS, step 5), then open this again." to "",
-        )
-        else -> {
-            val t = a.getOrNull()!!
-            if (t.state == "ready" && t.temps.isNotEmpty()) listOf(
-                "✓ The NAS reads ${t.temps.size} sensors on the Tiiny every minute. Hottest now: ${t.temps.first().first.replace('_', ' ')}, " +
-                    "${Math.round(t.temps.first().second)} °C. They show in the status panel (tap the status bar at the top)." to "",
-            ) else {
-                val host = t.host.ifBlank { "<Tiiny address>" }
-                listOfNotNull(
-                    (if (t.state == "error" && t.why.isNotBlank()) "Right now: ${t.why}" to "" else null),
-                    "## What this does" to "",
-                    "The Tiiny doesn't hand out its temperatures over the network, but anyone logged in to it can read them. The NAS " +
-                        "agent has made its own key for this; you add it to the Tiiny once. There, the key may only print the " +
-                        "temperatures: no shell, nothing else. The AI module's own sensor isn't read (that could upset a stuck NPU)." to "",
-                    "## Once, on your computer" to "",
-                    "1. Connect the computer and the Tiiny (same Wi-Fi, or the USB cable). You need Tiiny support's log kit: it works " +
-                        "until the date in its folder name." to "",
-                    "2. Windows: open the kit's folder, hold Shift, right-click in it → \"Open PowerShell window here\", paste this, Enter:" to
-                        NasTemps.addCommand(t.line, host, t.port, windows = true),
-                    "   Mac: in Terminal, go into the kit's folder (cd, then drag the folder in), paste this, Enter:" to
-                        NasTemps.addCommand(t.line, host, t.port, windows = false),
-                    "3. Asked \"Are you sure you want to continue connecting\"? Type yes. It ends with: Added." to "",
-                    "4. Within a minute the NAS reads the temperatures. Running it twice adds the key only once." to "",
-                )
-            }
+        answer?.getOrNull()?.takeIf { it.line.isNotBlank() }?.let {
+            prefs.edit().putString("temps_line", it.line).putString("temps_host", it.host).putInt("temps_port", it.port).apply()
         }
+        if (answer?.isSuccess == true) NasTempsCache.forget() // the status panel asks afresh (not while the agent is away)
     }
-    TerminalGuide(title, steps, note, onClose = onClose)
+    val a = answer
+    val t = a?.getOrNull()
+    val line = t?.line?.takeIf { it.isNotBlank() } ?: prefs.getString("temps_line", "") ?: ""
+    val host = t?.host?.takeIf { it.isNotBlank() } ?: prefs.getString("temps_host", null)?.takeIf { it.isNotBlank() }
+        ?: Store(ctx).load().tiinyUrl.substringAfter("://").substringBefore('/').substringBefore(':').ifBlank { "<Tiiny address>" }
+    val port = t?.port ?: prefs.getInt("temps_port", 3588)
+    val now: String = when {
+        !c.nasReady -> "This needs the NAS agent: set it up first (Set up NAS), then the steps below."
+        a == null -> "Asking the NAS agent… (the steps below work meanwhile)"
+        a.isFailure -> "The NAS agent didn't answer right now (${a.exceptionOrNull()?.message ?: "no reason given"}). The steps " +
+            "below still work; the NAS starts reading once it's back."
+        t == null -> "This needs NAS agent 2.1 or newer: update it first (Set up NAS, step 5), then open this again."
+        t.state == "ready" && t.temps.isNotEmpty() ->
+            "✓ Set up: the NAS reads ${t.temps.size} sensors on the Tiiny every minute. Hottest now: " +
+                "${t.temps.first().first.replace('_', ' ')}, ${Math.round(t.temps.first().second)} °C. They show in the status panel " +
+                "(tap the status bar at the top)."
+        t.state == "error" && t.why.isNotBlank() -> "Not set up yet. Right now: ${t.why}"
+        else -> "Not set up yet."
+    }
+    val key = { win: Boolean -> if (line.isBlank()) "" else NasTemps.addCommand(line, host, port, windows = win) }
+    val steps = listOf(
+        now to "",
+        "## What this does" to "",
+        "The Tiiny doesn't hand out its temperatures over the network, but anyone logged in to it can read them. The NAS " +
+            "agent has made its own key for this; you add it to the Tiiny once. There, the key may only print the " +
+            "temperatures: no shell, nothing else. The AI module's own sensor isn't read (that could upset a stuck NPU)." to "",
+        "## Once, on your computer" to "",
+        "1. Connect the computer and the Tiiny (same Wi-Fi, or the USB cable). You need Tiiny support's log kit: it works " +
+            "until the date in its folder name." to "",
+    ) + (if (line.isBlank()) listOf(
+        "2. The command holds the NAS agent's own key, which the app gets from the agent once: open this guide again when the " +
+            "agent answers (at home, or with WireGuard on)." to "",
+    ) else listOf(
+        "2. Windows: open the kit's folder, hold Shift, right-click in it → \"Open PowerShell window here\", paste this, Enter:" to key(true),
+        "   Mac: in Terminal, go into the kit's folder (cd, then drag the folder in), paste this, Enter:" to key(false),
+    )) + listOf(
+        "3. Asked \"Are you sure you want to continue connecting\"? Type yes. It ends with: Added." to "",
+        "4. Within a minute the NAS reads the temperatures. Running it twice adds the key only once." to "",
+    )
+    TerminalGuide(
+        "Set up temperatures", steps,
+        "Close and open this guide again to check. To stop it later: on the Tiiny, delete the line ending in " +
+            "tiiny-remote-nas-temperatures from ~/.ssh/authorized_keys.",
+        onClose = onClose,
+    )
 }
+
+/** IMAP for laymen: what it is, where the app password comes from, and each big service's settings. */
+private val IMAP_STEPS = listOf(
+    "IMAP is the standard way for an app to read a mailbox. The app needs three things per account: the server's address, " +
+        "your email address, and a password. Most services don't accept your normal password here but an \"app password\": a " +
+        "second password made only for this app, which you can delete at any time without changing your real one." to "",
+    "## Gmail" to "",
+    "1. 2-Step Verification must be on: myaccount.google.com → Security." to "",
+    "2. Open myaccount.google.com/apppasswords, type a name (e.g. Tiiny Remote) → Create. Copy the 16 letters (spaces don't matter)." to "",
+    "3. Here: server imap.gmail.com, port 993, SSL/TLS on, user your Gmail address, the app password." to "",
+    "## GMX (gmx.ch, gmx.net…)" to "",
+    "1. In GMX's webmail: Settings (⚙) → POP3 & IMAP → allow access via POP3 and IMAP → Save." to "",
+    "2. Server imap.gmx.net, port 993, SSL/TLS on, user your GMX address, your GMX password (or an app password if you use two-factor sign-in)." to "",
+    "## Bluewin (Swisscom)" to "",
+    "Server imaps.bluewin.ch, port 993, SSL/TLS on, user your full bluewin address, your email password." to "",
+    "## iCloud" to "",
+    "1. account.apple.com → Sign-In and Security → App-Specific Passwords → ＋, a name → Create, copy it." to "",
+    "2. Server imap.mail.me.com, port 993, SSL/TLS on, user your iCloud address, the app-specific password." to "",
+    "## Yahoo" to "",
+    "Account security → Generate app password. Server imap.mail.yahoo.com, port 993, SSL/TLS on." to "",
+    "## Outlook.com, Hotmail, Microsoft 365" to "",
+    "Microsoft no longer lets apps sign in with a password over IMAP, app passwords included. Way round: in Outlook's settings, " +
+        "forward your mail to an account that works here (e.g. Gmail or GMX) and add that one. Proton Mail works only through " +
+        "Proton's Bridge on a computer, so not here either." to "",
+    "## Then" to "",
+    "Save, then Test. Once the test works, the account folds to one line with its address. ＋ New adds another, up to ${Mailbox.MAX}. " +
+        "Automations that read email read all accounts and say which one each email came to." to "",
+    "## If Test fails" to "",
+    "\"Refused the user or password\": usually the normal password instead of an app password, or IMAP isn't allowed in the " +
+        "service's settings. \"No answer\": check the server's address and port (993 with SSL/TLS, 143 with STARTTLS)." to "",
+)
 
 /** Where to find a calendar's private iCal link: it comes from the service the calendar syncs with, not from Android. */
 private val ICAL_STEPS = listOf(
@@ -879,7 +1008,10 @@ private fun AutomationEditor(
         "The automation is removed${if (start.where == "nas") " from this app and the NAS" else ""}. This can't be undone; its results stay under Results.",
         onDelete = { confirmDelete = false; onDelete(start) }, onCancel = { confirmDelete = false },
     )
+    // Recommended (👍) first, then alphabetically, as in the other model menus.
+    val recIds = Recs.forTasks(Recs.tasksFor("chat")).map { it.id }.distinct()
     val chatModels = models.filter { it.isChat }
+        .sortedWith(compareBy({ recIds.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }, { it.name.lowercase() }))
     val dayNames = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
     ScaledAlertDialog(
         onDismissRequest = onClose,
@@ -962,7 +1094,7 @@ private fun AutomationEditor(
                 Text("Model", style = MaterialTheme.typography.titleMedium)
                 SettingDropdown(
                     "Use",
-                    listOf("" to "Whichever chat model is loaded") + chatModels.map { it.id to ((if (it.running) "● " else "") + it.name) },
+                    listOf("" to "Whichever chat model is loaded") + chatModels.map { it.id to ((if (it.running) "● " else "") + (if (it.id in recIds) "👍 " else "") + it.name) },
                     a.model,
                 ) { a = a.copy(model = it) }
                 if (a.model.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {

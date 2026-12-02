@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.16"
+VERSION = "2.6.0"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -352,23 +352,28 @@ def mail_text(msg):
     return strip_html(text) if msg.get_content_type() == "text/html" else text
 
 
-def read_email(hours=24, unread_only=False, limit=25):
-    c = config().get("imap", {})
-    if not (c.get("host") and c.get("user") and c.get("password")):
-        raise RuntimeError("Email isn't set up in the app (Automate → Connectors).")
+def mailboxes():
+    """Every email account the app sent ("imaps", app 5.5+), else the one of older apps ("imap")."""
+    boxes = config().get("imaps")
+    if not isinstance(boxes, list):
+        boxes = [config().get("imap", {})]
+    return [b for b in boxes if isinstance(b, dict) and b.get("host") and b.get("user") and b.get("password")]
+
+
+def fetch_mail(c, since, unread_only, limit):
+    """One account's mail since [since]: [(when, msg)], newest first."""
     if c.get("ssl", True):
         m = imaplib.IMAP4_SSL(c["host"], int(c.get("port", 993)), ssl_context=ssl.create_default_context(), timeout=30)
     else:
         m = imaplib.IMAP4(c["host"], int(c.get("port", 143)), timeout=30)
         m.starttls(ssl_context=ssl.create_default_context())  # never a password in plain text
+    found = []
     try:
         m.login(c["user"], c["password"])
         m.select("INBOX", readonly=True)  # read-only: nothing is marked as read
-        since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=max(1, min(int(hours), 336)))
         crit = ["SINCE", (since - dt.timedelta(days=1)).strftime("%d-%b-%Y")] + (["UNSEEN"] if unread_only else [])
         _, data = m.search(None, *crit)
         ids = data[0].split()[-120:]
-        found = []
         for i in reversed(ids):
             # One odd message (no body in the answer, a date that doesn't parse) is skipped or dated "unknown",
             # never the end of the whole summary.
@@ -391,14 +396,39 @@ def read_email(hours=24, unread_only=False, limit=25):
             m.logout()
         except Exception:
             pass
+    return found
+
+
+def read_email(hours=24, unread_only=False, limit=25):
+    """Every account, merged newest first; with more than one, each email says which account it came to."""
+    boxes = mailboxes()
+    if not boxes:
+        raise RuntimeError("Email isn't set up in the app (Automate → Connectors).")
+    since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=max(1, min(int(hours), 336)))
+    found, failed = [], []
+    for c in boxes:
+        try:
+            found += [(when, msg, c["user"] if len(boxes) > 1 else None) for when, msg in fetch_mail(c, since, unread_only, limit)]
+        except Exception:
+            # One account that fails (password changed, server down) doesn't stop the others.
+            if len(boxes) == 1:
+                raise
+            failed.append(c["user"])
+    if len(failed) == len(boxes):
+        raise RuntimeError("None of the email accounts answered: " + ", ".join(failed) + ".")
+    note = f"\n\n(Couldn't read {', '.join(failed)}.)" if failed else ""
+    oldest = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+    found.sort(key=lambda f: f[0] if f[0] and f[0].tzinfo else oldest, reverse=True)
+    found = found[:limit]
     if not found:
-        return f"No {'unread ' if unread_only else ''}emails in the last {hours} hours."
+        return f"No {'unread ' if unread_only else ''}emails in the last {hours} hours.{note}"
     out = []
-    for when, msg in found:
+    for when, msg, to in found:
         body = re.sub(r"\s+", " ", mail_text(msg)).strip()[:1200]
         at = when.astimezone(zone()).strftime("%a %d %b %H:%M") if when and when.tzinfo else ""
-        out.append(f"From: {decode(msg.get('From'))}\nDate: {at}\nSubject: {decode(msg.get('Subject'))}\n{body}")
-    return f"{len(out)} emails from the last {hours} hours (newest first):\n\n" + "\n\n---\n\n".join(out)
+        to_line = f"To: {to}\n" if to else ""
+        out.append(f"From: {decode(msg.get('From'))}\n{to_line}Date: {at}\nSubject: {decode(msg.get('Subject'))}\n{body}")
+    return f"{len(out)} emails from the last {hours} hours (newest first):\n\n" + "\n\n---\n\n".join(out) + note
 
 
 def ics_time(value, params, ZONE):
@@ -1841,16 +1871,16 @@ BENCH_WORDS = re.compile(r"(?i)\b(mmlu|gpqa|livebench|aime|math|swe-?bench|human
                          r"bbh|hle|wer|cer|mos|fid|geneval|dpg|clip|ocr|docvqa|chartqa|mmmu|benchmark|score|leaderboard|tok/s|tokens/s)\b")
 
 
-RESEARCH_CAP = 14000  # characters for a round's findings, shared equally by its models
+RESEARCH_PER_MODEL = 1500  # characters of findings per model: its card's benchmark lines and three sites' hits
 
 
 def research(models, say=lambda m: None):
     """What the web says about [models] ({"id", "name"}): the benchmark lines of each one's Hugging Face model card and
     the best few search hits, from specialist comparison sites first. A model's id is its Hugging Face id. Each model
-    gets an equal share of RESEARCH_CAP (2.5.16; before, the first few filled a common 9000 and the newest were cut)."""
+    gets RESEARCH_PER_MODEL (2.6.0; before, the first few filled a common 9000 and the newest were cut)."""
     out = []
     models = models[:14]
-    share = max(500, RESEARCH_CAP // max(1, len(models)))
+    share = RESEARCH_PER_MODEL
     for n, m in enumerate(models):
         mid, name = str(m.get("id", "")), str(m.get("name", "") or m.get("id", "")).split("/")[-1]
         if not mid:

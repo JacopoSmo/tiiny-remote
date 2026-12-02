@@ -851,7 +851,7 @@ class Tests(
     /** The chat models a test makes sense for (no prompt enhancers), the recommended ones first. */
     fun testable(models: List<ModelInfo>): List<ModelInfo> {
         val rec = Recs.set.value.recs.map { it.id }.toSet()
-        return models.filter { it.isChat && !it.isPromptEnhancer }
+        return models.filter { it.isChat }
             .sortedBy { if (it.id in rec) 0 else 1 }
     }
 

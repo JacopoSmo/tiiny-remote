@@ -172,7 +172,9 @@ internal fun ModelMenu(
                 onClick = { onDownload(r) },
             )
         }
-        for (m in choices) {
+        // The recommended ones first (in their order), then the rest alphabetically.
+        val recRank = recs.map { it.id }.distinct().withIndex().associate { (i, id) -> id to i }
+        for (m in choices.sortedWith(compareBy({ recRank[it.id] ?: Int.MAX_VALUE }, { it.name.lowercase() }))) {
             val chosen = m.id == selected
             DropdownMenuItem(
                 modifier = if (chosen) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)) else Modifier,
@@ -211,25 +213,38 @@ internal fun ModelMenu(
 }
 
 /**
- * Chat and Code, on opening with nothing written yet: the best recommended model for the page (👍, in the page's order
- * of tasks) shows in the model menu, as in Create. One already loaded comes first (no wait); none installed: your last
- * choice stays. A conversation under way keeps its model.
+ * New work starts with the best recommended model (👍) for the page: the one for demanding work, not the one kept loaded
+ * in the background (see [bestRecommended]); none installed: your last choice stays.
+ * Chat and Code: on opening with nothing written yet; a conversation under way keeps its model.
+ * Create ([oncePerSet]): once after each new set of recommendations, so a model you pick yourself afterwards stays.
  */
 @Composable
-internal fun PickRecommendedOnOpen(tool: String, fits: (ModelInfo) -> Boolean, s: UiState, st: StudioViewModel, fresh: Boolean) {
-    var done by remember { mutableStateOf(!fresh) }
+internal fun PickRecommendedOnOpen(
+    tool: String, fits: (ModelInfo) -> Boolean, s: UiState, st: StudioViewModel, fresh: Boolean, oncePerSet: Boolean = false,
+) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var done by remember(tool) { mutableStateOf(!fresh) }
     val recSet by Recs.set.collectAsState()
-    LaunchedEffect(s.models.isNotEmpty(), recSet) {
+    LaunchedEffect(tool, s.models.isNotEmpty(), recSet) {
         if (done || s.models.isEmpty() || !s.settings.showRecs) return@LaunchedEffect
-        bestRecommended(tool, s.models.filter { fits(it) && it.id !in s.unavailable })?.let { if (st.pick(tool) != it.id) st.setPick(tool, it.id) }
+        val prefs = ctx.getSharedPreferences("recs_applied", android.content.Context.MODE_PRIVATE)
+        val stamp = "${recSet.asOf}|${recSet.by}|${recSet.recs.hashCode()}"
+        if (oncePerSet && prefs.getString(tool, null) == stamp) { done = true; return@LaunchedEffect }
+        val best = bestRecommended(tool, s.models.filter { fits(it) && it.id !in s.unavailable }) ?: return@LaunchedEffect
+        if (st.pick(tool) != best.id) st.setPick(tool, best.id)
+        if (oncePerSet) prefs.edit().putString(tool, stamp).apply()
         done = true
     }
 }
 
-/** The installed recommended models for a tool, in its order of tasks; a loaded one first. */
+/**
+ * The recommended model for new work with a tool: installed, in the tool's order of tasks, the tasks for demanding work
+ * before those kept loaded in the background (Read aloud before Read aloud, tiny; Who said what before Speech to text).
+ */
 internal fun bestRecommended(tool: String, choices: List<ModelInfo>): ModelInfo? {
-    val recs = Recs.forTasks(Recs.tasksFor(tool)).mapNotNull { r -> choices.firstOrNull { it.id == r.id } }.distinct()
-    return recs.firstOrNull { it.running } ?: recs.firstOrNull()
+    val kept = Recs.TASKS.filter { it.kept }.map { it.key }.toSet()
+    return Recs.forTasks(Recs.tasksFor(tool)).sortedBy { it.task in kept }
+        .firstNotNullOfOrNull { r -> choices.firstOrNull { it.id == r.id } }
 }
 
 /** Picks the model for a tool and offers to load it. Returns the chosen model, or null if none fits. */
@@ -743,6 +758,7 @@ internal fun ToolScreen(tool: Tool, s: UiState, vm: MainViewModel, st: StudioVie
                 )
             }
         }
+        PickRecommendedOnOpen(tool.id, tool.fits, s, st, fresh = true, oncePerSet = true)
         val model = ModelPicker(tool.id, tool.fits, s, vm, st)
         val notReady = when {
             model == null -> "No model to use."
