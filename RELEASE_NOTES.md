@@ -12,6 +12,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   follow one pattern, and what needs the NAS agent is greyed without it.
 - Update the NAS agent to **2.5.13** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.15
+- **Sidebar order without extras:** the list (alphabetical at first) is all that's left in it; "Back to the usual
+  order" and the line under it are gone.
+- **Fixed:** six guide steps (?) added in 5.4.10–5.4.12 had their new sentence in the title instead of the text
+  (e.g. "First: connect your Tiiny Settings' parts fold…"); it's now at the end of the text.
+
 ## What's new in 5.4.14
 - **The VPN moved out of the Models page:** 🛡 beside "Online" in the status strip while it's on (tap to switch it
   off). The status panel's top line says "Tiiny online · VPN on/off", with where you are under it ("On your home

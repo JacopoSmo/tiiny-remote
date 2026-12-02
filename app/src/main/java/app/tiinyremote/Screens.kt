@@ -898,6 +898,7 @@ internal val ALL_TABS = 0..10
 
 /** The sidebar's top part, default order. */
 /** The middle part's sections, alphabetical (Automate, Chat, Code, Create, Gallery, Test, Translate) until you reorder them. */
+/** The sidebar's middle part, alphabetical at first: Automate, Chat, Code, Create, Gallery, Test, Translate. */
 internal val DEFAULT_TOP = listOf(5, 2, 8, 1, 6, 10, 7)
 
 /** The top part in the order saved in Settings (numbers missing there, new sections say, go at the end). */
@@ -958,12 +959,6 @@ internal fun NavSettingsDialog(s: UiState, vm: MainViewModel, onClose: () -> Uni
                         TextButton(onClick = { move(i, 1) }, enabled = i < order.lastIndex) { Text("↓") }
                     }
                 }
-                Text(
-                    "Start stays on top; Activity, Models and Settings stay at the bottom. On taller phones the bottom bar keeps its five.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (cur.navOrder.isNotBlank()) TextButton(onClick = { vm.setDisplay(cur.copy(navOrder = "")) }) { Text("Back to the usual order") }
             }
         },
         confirmButton = {},
