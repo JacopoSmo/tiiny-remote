@@ -12,6 +12,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   follow one pattern, and what needs the NAS agent is greyed without it.
 - Update the NAS agent to **2.5.13** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.14
+- **The VPN moved out of the Models page:** 🛡 beside "Online" in the status strip while it's on (tap to switch it
+  off). The status panel's top line says "Tiiny online · VPN on/off", with where you are under it ("On your home
+  network · automatic") and Turn VPN on / off. When the Tiiny is offline away from home with the VPN off, the strip
+  says "🛡 VPN off: tap to turn it on" and the Models page offers it too.
+
 ## What's new in 5.4.13
 - **Connectors look like Settings and Test:** a line between the parts, no card around them, the titles without
   pictograms.

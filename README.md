@@ -61,7 +61,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel.
 - **App updates:** Check for updates and Update app in Settings (the browser downloads the new version; open it to
   install), plus an optional daily check with a notification.
-- **VPN:** one-tap and automatic WireGuard switching (on away from home, off at home); another app's VPN (e.g.
+- **VPN:** automatic WireGuard switching (on away from home, off at home), 🛡 in the status strip while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.
   DuckDuckGo's App Tracking Protection) isn't taken for WireGuard.
 - **Activity:** one colour-coded log with filters and Share (secrets and the phone's own address removed).
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
