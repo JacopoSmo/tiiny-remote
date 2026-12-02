@@ -564,18 +564,20 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
     )
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("📅 Calendar", style = MaterialTheme.typography.titleSmall)
+            // Each connector folds, with a line of where it stands; open at first only while it isn't set up.
+            Fold("conn_calendar", "📅 Calendar", if (calOk) "Allowed: the phone's calendars, read-only" else "Not allowed yet", open = !calOk) {
             Text(
                 "Reads the calendars on this phone (Google, Exchange, … whatever is synced), read-only.",
                 style = MaterialTheme.typography.bodySmall,
             )
             if (calOk) Text("Allowed ✓", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
             else OutlinedButton(onClick = { ask.launch(Manifest.permission.READ_CALENDAR) }) { Text("Allow calendar access") }
+            }
         }
     }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("✉️ Email (IMAP, read-only)", style = MaterialTheme.typography.titleSmall)
+            Fold("conn_email", "✉️ Email (IMAP, read-only)", if (conn.emailReady) "${conn.imapUser} on ${conn.imapHost}" else "Not set up", open = !conn.emailReady) {
             Text(
                 "Your mail server's IMAP address and an app password (Gmail, Outlook, GMX, Bluewin… all offer one). Nothing is " +
                     "marked as read, moved or deleted.",
@@ -599,11 +601,19 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                 }
             }
             TestAnswer("email", testing, tests, openLogs)
+            }
         }
     }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("🖥 NAS agent (optional, runs 24/7)", style = MaterialTheme.typography.titleSmall)
+            Fold(
+                "conn_nas", "🖥 NAS agent (optional, runs 24/7)",
+                if (!conn.nasReady) "Not set up" else listOfNotNull(
+                    conn.nasUrl, conn.icsLinks.size.takeIf { it > 0 }?.let { "$it calendar link${if (it != 1) "s" else ""}" },
+                    "ntfy push".takeIf { conn.ntfyUrl.isNotBlank() },
+                ).joinToString(" · "),
+                open = !conn.nasReady,
+            ) {
             Text(
                 "A small service in Docker on your NAS runs automations marked \"on the NAS\" even when your phone is off. " +
                     "Set it up from nas-agent/ in the Tiiny Remote repository on GitHub, then enter its address and token here. " +
@@ -727,6 +737,7 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                         "failures too.",
                     link = "ntfy's own documentation →" to "https://docs.ntfy.sh/",
                 ) { guide = null }
+            }
             }
         }
     }

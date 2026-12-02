@@ -8,15 +8,18 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **More on the NAS:** the recommended models reviewed in the night shift (with room to think it over); the next test chosen while one runs.
 - **Safer:** ✕ in the NAS queue asks first, forgetting a kept test takes two taps, the Code preview can't reach
   your home network through WebSockets, and ntfy pushes of runs that read email or calendar carry only their name.
-- **Easier to find your way:** the Test page and Settings fold, 🌙 in the status strip shows the NAS in one place, job titles
+- **Easier to find your way:** the Test page, Settings and Connectors fold, 🌙 in the status strip shows the NAS in one place, job titles
   follow one pattern, and what needs the NAS agent is greyed without it.
 - Update the NAS agent to **2.5.13** (Automate → Connectors → Set up NAS, step 5).
 
-## What's new in 5.4.11
+## What's new in 5.4.12
 - **Settings fold too:** Display, Tiiny, Unlocking, WireGuard VPN, Web search, In the background, Always ready, Night
   shift, Privacy and backup and App updates, each with a line of where it stands (the address, "Tunnel tiiny ·
   switches by itself", "On, 19:00 to 18:00", "App lock on", the version…). Folded at first; open or folded is kept.
   "Open the queue →" opens the night shift by itself.
+- **Connectors fold too** (Automate → Connectors): 📅 Calendar, ✉️ Email and 🖥 NAS agent, each with a line of where
+  it stands ("Allowed", "you@… on imap.gmail.com", "http://192.168.3.194:8765 · ntfy push"). One not set up yet starts
+  open.
 
 ## What's new in 5.4.10 (NAS agent 2.5.13)
 - **ntfy pushes keep private things private:** a run that read your email or calendar pushes only its name ("open
