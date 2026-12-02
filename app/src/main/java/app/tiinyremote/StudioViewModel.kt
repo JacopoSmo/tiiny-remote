@@ -1517,6 +1517,19 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     val nasQueue: StateFlow<List<NasAgent.NasJob>> = _nasQueue.asStateFlow()
 
     /** Brings in what the NAS agent finished (the night's work, tests that ran on while the app was away). */
+    /**
+     * The queue's lines read again (a running job's step), cheaply: only the job list. When a job has left it
+     * (finished), the full [syncNas] brings it in.
+     */
+    fun refreshQueue() {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!NightShift.ready(getApplication())) return@launch
+            val all = try { NasAgent.jobs(NightShift.connectors(getApplication()), log = false) } catch (e: Exception) { return@launch }
+            val shown = all.filter { it.active || (it.status == "failed" && it.kind in NightShift.MADE) }
+            if (shown.map { it.id }.toSet() != _nasQueue.value.map { it.id }.toSet()) syncNas() else _nasQueue.value = shown
+        }
+    }
+
     fun syncNas() {
         viewModelScope.launch(Dispatchers.IO) {
             val (_, active) = NightShift.sync(getApplication(), this@StudioViewModel, skip = setOfNotNull(tests.followedJob))

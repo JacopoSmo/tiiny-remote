@@ -10,6 +10,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   your home network through WebSockets.
 - Update the NAS agent to **2.5.11** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.9 (NAS agent 2.5.12)
+- **The NAS queue keeps up:** its lines are read again every 5 s while shown (they were read once when the page
+  opened, so a running job showed "22k characters" while ⏳ in the status panel already showed the next round at "0k").
+- **The recommendation review says its round:** "round 2 of 4 (Image, …): writing (3k characters)", counting from 0
+  in each round (agent 2.5.12).
+
 ## What's new in 5.4.8
 - **A job the NAS agent is too old for isn't sent:** the app asks the agent's version first and says to update it.
   The recommendation review went to agent 2.5.10, which doesn't know its rounds yet, and failed twice with

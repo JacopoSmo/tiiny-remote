@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.11"
+VERSION = "2.5.12"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1790,8 +1790,13 @@ def chat_rounds(jid, s, say):
     for n, r in enumerate(rounds):
         label = str(r.get("label", ""))[:120]
         text = ""
+        head = f"round {n + 1} of {len(rounds)}" + (f" ({label})" if label else "")
+
+        def said(msg, head=head):
+            # The streamed progress ("writing (3k characters)") keeps the round in front: each round counts from 0.
+            say(f"{head}: {msg}")
         for think in (True, False):
-            say(f"round {n + 1} of {len(rounds)}" + (f" ({label})" if label else "") + (": thinking it over" if think else ": writing the list"))
+            said("thinking it over" if think else "writing the list")
             body = {"model": s["model"], "max_tokens": int(s.get("max_tokens", 8000)),
                     "messages": [{"role": "system", "content": s.get("system") or system()},
                                  {"role": "user", "content": str(r.get("prompt", ""))}]}
@@ -1799,7 +1804,7 @@ def chat_rounds(jid, s, say):
                 thinking_off(body, s["model"])
             check_stop(jid)
             try:
-                got, secs = chat_streamed_retry(jid, s["model"], body, say)
+                got, secs = chat_streamed_retry(jid, s["model"], body, said)
             except Stopped:
                 raise
             except Exception as e:
