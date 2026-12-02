@@ -12,6 +12,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   follow one pattern, and what needs the NAS agent is greyed without it.
 - Update the NAS agent to **2.5.13** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.17
+- **Storage beside CPU RAM** in the status panel ("Storage free 259 / 921 GB", red under 10 GB free), instead of a
+  line further down; NPU power, when the Tiiny reports it, goes beside the hottest sensor.
+- **The panel's last line is right again:** with the temperatures from the NAS agent it no longer says the Tiiny's
+  temperature is hidden, only its power.
+
 ## What's new in 5.4.16
 - **No more Close buttons:** a window closes with ✕ at its top right or a tap beside it. Gone from the NAS window (🌙),
   What a model is doing, a queued job's details, the recommended models, the statistics (speed, quality, load ahead),
