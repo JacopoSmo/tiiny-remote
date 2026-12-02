@@ -183,7 +183,6 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val ctx = LocalContext.current
         // On the NAS when it's set up (the phone can sleep meanwhile); 🌙 Tonight with the night shift on.
         val nas = remember(cur) { NightShift.ready(ctx) }
-        val tonight = remember(cur) { NightShift.tonight(ctx, cur) }
         // ✓ / ?: has this model been speed-tested in this role (as helper, as main model)?
         val speedLog by st.tests.speedHistory.collectAsState()
         val testedHelpers = remember(speedLog) { speedLog.map { it.small }.toSet() }
@@ -279,13 +278,13 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         if (speedInfo) ModelChoiceInfo { speedInfo = false }
         // 🌙 Tonight: the same test in the night shift's queue on the NAS.
-        if (tonight) TextButton(
+        TonightButton(
             onClick = {
                 val l = if (batch) pairList() else listOfNotNull(if (big != null && small != null) big to small else null)
                 st.tests.speedOnNas(l, cur.speedRuns, night = true)
             },
             enabled = if (batch) pairs > 0 else big != null && small != null,
-        ) { BtnLabel("Tonight", symbol = "🌙") }
+        )
         Text(
             when {
                 batch && pairs == 0 -> "Choose at least one helper and one other main model."
@@ -323,9 +322,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     else if (again.size == 1) st.tests.speedTest(again[0].first, again[0].second, cur.speedRuns)
                     else st.tests.speedTestPairs(again, cur.speedRuns)
                 }, enabled = again.isNotEmpty()) { BtnLabel("Test only these again", symbol = SIGN_REFRESH) }
-                if (tonight) TextButton(onClick = { st.tests.speedOnNas(again, cur.speedRuns, night = true) }, enabled = again.isNotEmpty()) {
-                    BtnLabel("Tonight", symbol = "🌙")
-                }
+                TonightButton(onClick = { st.tests.speedOnNas(again, cur.speedRuns, night = true) }, enabled = again.isNotEmpty())
                 ClearX(true, onClear = { st.tests.forgetSpeedFailed() }, what = "forget them")
             }
         }
@@ -508,7 +505,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val writer = remember(history, s.models) { t.bestModel(s.models) }
     if (writer != null) Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { t.makeFreshSet(writer, night = false) }, enabled = !writing && !testing) { BtnLabel("New Quality set", symbol = "✦") }
-        if (tonight) TextButton(onClick = { t.makeFreshSet(writer, night = true) }, enabled = !writing) { BtnLabel("Tonight", symbol = "🌙") }
+        TonightButton(onClick = { t.makeFreshSet(writer, night = true) }, enabled = !writing)
     }
     fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) { NasJobState(st, "fresh"); QueueLink() } }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -548,13 +545,13 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    if (tonight && judge != null) TextButton(
+    if (judge != null) TonightButton(
         onClick = {
             val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
             t.qualityOnNas(models, judge, night = true, judge2 = t.secondGrader(s.models, judge, models))
         },
         enabled = chosen.isNotEmpty(),
-    ) { BtnLabel("Tonight", symbol = "🌙") }
+    )
     quality?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "quality"); QueueLink() } }
     // The recent tests' missing answers and grades: asked again on their own, for the models you mark; the rest kept.
     val incomplete by t.incomplete.collectAsState()
@@ -632,7 +629,7 @@ private fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas: 
             TextButton(onClick = { if (nas) t.qualityOnNas(emptyList(), grader, night = false, again = lq, judge2 = second) else t.qualityTest(emptyList(), grader, lq, second) }) {
                 BtnLabel("Grade them by ${second.name}", symbol = SIGN_REFRESH)
             }
-            if (tonight) TextButton(onClick = { t.qualityOnNas(emptyList(), grader, night = true, again = lq, judge2 = second) }) { BtnLabel("Tonight", symbol = "🌙") }
+            TonightButton(onClick = { t.qualityOnNas(emptyList(), grader, night = true, again = lq, judge2 = second) })
         }
         return
     }
@@ -643,9 +640,7 @@ private fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas: 
                 if (nas) t.qualityOnNas(ask, grader, night = false, again = lq, judge2 = judge2) else t.qualityTest(ask, grader, lq, judge2)
             }
         }, enabled = grader != null && ask.isNotEmpty()) { BtnLabel("Ask only these again", symbol = SIGN_REFRESH) }
-        if (tonight && grader != null) TextButton(onClick = { t.qualityOnNas(ask, grader, night = true, again = lq, judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)) }, enabled = ask.isNotEmpty()) {
-            BtnLabel("Tonight", symbol = "🌙")
-        }
+        if (grader != null) TonightButton(onClick = { t.qualityOnNas(ask, grader, night = true, again = lq, judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)) }, enabled = ask.isNotEmpty())
     }
 }
 
@@ -895,8 +890,14 @@ internal fun NightShiftSettings(s: UiState, vm: MainViewModel, st: StudioViewMod
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = cur.nightShift, onCheckedChange = { vm.setDisplay(cur.copy(nightShift = it)) })
+        // Without the NAS agent there's no one to work at night: greyed (on still turns off).
+        Switch(checked = cur.nightShift, enabled = nas || cur.nightShift, onCheckedChange = { vm.setDisplay(cur.copy(nightShift = it)) })
     }
+    if (!cur.nightShift && !nas) Text(
+        "Needs the NAS agent: Automate → Connectors → NAS agent.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     if (cur.nightShift) {
         if (!nas) Text(
             "It needs the NAS agent (2.0 or newer): Automate → Connectors → NAS agent.",

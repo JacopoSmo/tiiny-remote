@@ -115,14 +115,13 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
             "backup password and kept by the NAS agent (the newest five). The NAS can't read it; without the password nobody can.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    if (!c.nasReady) {
-        Text("Needs the NAS agent: Automate → Connectors → NAS agent.", style = MaterialTheme.typography.bodySmall)
-        return
-    }
+    // Without the NAS agent the buttons stay, greyed, with where to set it up.
+    if (!c.nasReady) Text("Needs the NAS agent: Automate → Connectors → NAS agent.", style = MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { makeAsk = true }, enabled = busy == null) { BtnLabel("Back up now", symbol = "📦") }
-        OutlinedButton(onClick = { refresh() }, enabled = busy == null) { BtnLabel("Refresh", symbol = SIGN_REFRESH) }
+        OutlinedButton(onClick = { makeAsk = true }, enabled = busy == null && c.nasReady) { BtnLabel("Back up now", symbol = "📦") }
+        OutlinedButton(onClick = { refresh() }, enabled = busy == null && c.nasReady) { BtnLabel("Refresh", symbol = SIGN_REFRESH) }
     }
+    if (!c.nasReady) return
     busy?.let {
         Text(it, style = MaterialTheme.typography.bodySmall)
         if (progress > 0f) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
