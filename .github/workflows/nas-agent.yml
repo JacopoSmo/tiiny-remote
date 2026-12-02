@@ -3,7 +3,7 @@ name: NAS agent image
 on:
   push:
     branches: [main, experimental]
-    paths: ["nas-agent/**", ".github/workflows/nas-agent.yml"]
+    paths: ["nas-agent/**", "!nas-agent/README.md", ".github/workflows/nas-agent.yml"]
   workflow_dispatch:
 
 permissions:
