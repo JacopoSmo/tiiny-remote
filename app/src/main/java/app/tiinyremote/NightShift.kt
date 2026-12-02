@@ -292,7 +292,8 @@ object NightShift {
                 st.tests.jobDone(j.id, text)
                 NasAgent.deleteJob(c, j.id)
             } catch (e: Exception) {
-                ApiLog.add("Couldn't bring in \"${j.title}\" from the NAS: ${e.message}", "Automate", isProblem = true)
+                // Gone meanwhile (taken out with ✕ while it stopped): nothing to bring in, nothing to report.
+                if ("HTTP 404" !in (e.message ?: "")) ApiLog.add("Couldn't bring in \"${j.title}\" from the NAS: ${e.message}", "Automate", isProblem = true)
             }
         }
         if (texts.isNotEmpty()) ApiLog.add("From the NAS: " + texts.joinToString(" | ") { it.lineSequence().first() }, "Automate")

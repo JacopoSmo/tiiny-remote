@@ -12,6 +12,14 @@ Download the .apk below on your phone and open it to install or update (or in th
   follow one pattern, and what needs the NAS agent is greyed without it.
 - Update the NAS agent to **2.5.13** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.21 (NAS agent 2.5.15)
+- **A load never fills the NPU to the last percent:** at exactly 100% the Tiiny's load hangs (on 2 Dec, Arete 56%
+  into 56% free failed four times and loaded at once with 62% free; then Always ready tried MOSS every minute into the
+  last 6%). Now a model needs 1% to spare: loading by hand offers to unload the smallest model that gives it, a test
+  or the NAS unloads it by itself (and puts it back), and Always ready waits.
+- **Always ready waits while the NAS runs any job,** not only a test: a job loads its model itself.
+- **No "Couldn't bring in … HTTP 404"** for a job taken out with ✕ while it stopped.
+
 ## What's new in 5.4.20 (NAS agent 2.5.14)
 - **The review of the recommended models looks things up on the web:** before each round, the candidates (the current
   picks, the models measured on your Tiiny, then the newest; up to 14 chat models and 8 of each other kind) are looked

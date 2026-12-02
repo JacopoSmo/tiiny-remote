@@ -198,7 +198,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!st.keepAsr && !st.keepOcr && !st.keepEmbed && !st.keepRerank && !st.keepTts && !st.keepDecide) return
         val now = System.currentTimeMillis()
         if (now - readyTried < 60_000 || NpuGate.busy || NpuGate.testing || models.any { it.status == "loading" }) return
-        val free = 100 - models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
+        // Not to the last percent: filled to exactly 100%, a load hangs (MOSS was tried every minute beside Arete).
+        val free = 100 - NPU_MARGIN - models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
         val wanted = listOfNotNull(
             if (st.keepAsr) "speech-to-text" to { m: ModelInfo -> m.isAsr } else null,
             if (st.keepOcr) "OCR" to { m: ModelInfo -> m.isOcr } else null,
@@ -229,13 +230,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val test = withContext(Dispatchers.IO) {
                         if (!NightShift.ready(app)) null else runCatching {
                             NasAgent.jobs(NightShift.connectors(app), log = false)
-                                .firstOrNull { it.status == "running" && it.kind in setOf("speed", "quality") }
+                                // Any job: it loads its model itself (a review's Arete came, and MOSS went in beside it).
+                                .firstOrNull { it.status == "running" }
                         }.getOrElse { unsure }
                     }
                     if (test != null) {
                         if (readyNasWait != test.id) ApiLog.add(
                             if (test.id == "?") "Always ready: waiting, the NAS didn't answer (it may be running a test)"
-                            else "Always ready: waiting, the NAS is running a test (${test.title})", "Models",
+                            else "Always ready: waiting, the NAS is running a job (${test.title})", "Models",
                         )
                         readyNasWait = test.id
                         return@launch
@@ -318,9 +320,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             setWorking(model.id, true)
             try {
                 val plan = withContext(Dispatchers.IO) { api().plan(model.id) }
-                if (plan.unloadRequired && plan.candidateId != null) {
-                    _state.update { it.copy(swap = PendingSwap(model.id, model.name, plan, roomFor(model.id, plan))) }
-                    return@launch
+                if (plan.unloadRequired) {
+                    val room = roomFor(model.id, plan)
+                    if (plan.candidateId != null || room.isNotEmpty()) {
+                        _state.update { it.copy(swap = PendingSwap(model.id, model.name, plan, room)) }
+                        return@launch
+                    }
                 }
                 if (NpuGate.busy) toast("${model.name} loads once the answer being written is finished")
                 LoadAhead.note(getApplication(), model.id, model.name)
