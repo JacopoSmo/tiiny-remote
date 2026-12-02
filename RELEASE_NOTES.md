@@ -12,6 +12,15 @@ Download the .apk below on your phone and open it to install or update (or in th
   follow one pattern, and what needs the NAS agent is greyed without it.
 - Update the NAS agent to **2.5.13** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.18
+- **👍 beside a model says why that one:** for each task it's recommended for, what the task needs, the reason given
+  and by whom (the Tiiny's AI on which date, or public benchmarks), the other pick for the task with its numbers,
+  what your tests measured for the model (quality per set of tasks and who graded it, writing and code speed, helper
+  job), and how it fits (NPU share, size, load time, version). "All recommended models →" opens the whole table.
+- **The review weighs fairer numbers:** it gets each model's latest grade per set of tasks (Reference and Quality set
+  apart, the quick check left out) and a grade a model gave itself is marked "read with care". Before, one number
+  mixed the sets, and Qwen3.8-27B's pick read "9.1 quality (self-grade)" although Arete has graded it 8.6 since.
+
 ## What's new in 5.4.17
 - **Storage beside CPU RAM** in the status panel ("Storage free 259 / 921 GB", red under 10 GB free), instead of a
   line further down; NPU power, when the Tiiny reports it, goes beside the hottest sensor.

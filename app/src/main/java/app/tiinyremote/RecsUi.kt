@@ -242,3 +242,79 @@ private fun RecsPromptInfo(st: StudioViewModel, onClose: () -> Unit) {
     )
 }
 
+
+
+/**
+ * 👍 beside a model: why this one. For each task it's recommended for: the reason given and by whom, what was measured
+ * on this Tiiny (quality per set of tasks, speeds), how it fits (NPU share, size, load time), and the other pick for
+ * the task with its numbers, so the choice can be checked rather than taken on trust.
+ */
+@Composable
+internal fun RecWhyDialog(st: StudioViewModel, m: ModelInfo, models: List<ModelInfo>, onClose: () -> Unit, onAll: () -> Unit) {
+    val set by Recs.set.collectAsState()
+    val quality by st.tests.qualityHistory.collectAsState()
+    val speed by st.tests.speedHistory.collectAsState()
+    val mine = set.recs.filter { it.id == m.id }
+    fun short(id: String) = id.substringAfterLast('/')
+    fun nameOf(id: String) = models.firstOrNull { it.id == id }?.name ?: short(id)
+    fun keyOf(id: String) = models.firstOrNull { it.id == id }?.testKey ?: short(id)
+    /** What was measured for a model: quality per set (latest), speeds (medians). */
+    fun measured(id: String): List<String> {
+        val key = keyOf(id)
+        val q = quality.filter { it.model == key && !it.average.isNaN() }.groupBy { it.set }.mapNotNull { (setId, l) ->
+            val r = l.maxBy { it.at }
+            val name = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> "Quality set" }
+            "$name ${SpeedMath.f(r.average)} of 10 (" + (if (r.judge == CHECKED_BY) "checked by the app" else if (r.judge == key) "graded by itself" else "graded by ${r.judge}") + ")"
+        }
+        val writes = speed.flatMap { r -> listOfNotNull(r.bigRate.takeIf { r.big == key && !it.isNaN() }, r.smallRate.takeIf { r.small == key && !it.isNaN() }) }
+        val code = speed.filter { it.big == key && !it.bigCodeRate.isNaN() }.map { it.bigCodeRate }
+        val job = speed.flatMap { r -> listOfNotNull(r.smallJob.takeIf { r.small == key && !it.isNaN() }, r.bigJob.takeIf { r.big == key && !it.isNaN() }) }
+        return q + listOfNotNull(
+            writes.takeIf { it.isNotEmpty() }?.let { "writes ${SpeedMath.f(SpeedMath.median(it))} tok/s" },
+            code.takeIf { it.isNotEmpty() }?.let { "code ${SpeedMath.f(SpeedMath.median(it))} tok/s" },
+            job.takeIf { it.isNotEmpty() }?.let { "helper job ${SpeedMath.f(job.average())} s" },
+        )
+    }
+    ScaledAlertDialog(
+        onDismissRequest = onClose,
+        title = { ClosableTitle(onClose) { Text("👍 ${m.name}") } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (r in mine) {
+                    val task = Recs.TASKS.firstOrNull { it.key == r.task } ?: continue
+                    val picks = set.recs.filter { it.task == r.task }
+                    Text(task.label + if (picks.size > 1) " · pick ${picks.indexOf(r) + 1} of ${picks.size}" else "", style = MaterialTheme.typography.titleSmall)
+                    Text("What it's for: ${task.what}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Why: \u201c${r.why}\u201d — " + if (set.by == "public benchmarks") "from public benchmarks (${set.asOf})." else "${set.by}'s review, ${set.asOf}.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    // The other pick(s) for the same task, with their numbers, to compare.
+                    for (o in picks.filter { it.id != m.id }) {
+                        Text(
+                            "Also picked: ${nameOf(o.id)} (\u201c${o.why}\u201d)" + measured(o.id).takeIf { it.isNotEmpty() }?.joinToString("; ", prefix = ": ").orEmpty() + ".",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                HorizontalDivider()
+                val here = measured(m.id)
+                Text(
+                    "Measured on your Tiiny: " + if (here.isEmpty()) "nothing yet (the speed and quality tests on the Test page measure it)." else here.joinToString("; ") + ".",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    "How it fits: " + listOfNotNull(
+                        m.npuUsage?.let { "${Math.round(it)}% of the NPU" },
+                        m.sizeBytes.takeIf { it > 0 }?.let { "%.1f GB".format(java.util.Locale.ROOT, it / 1e9) },
+                        m.loadTimeSec?.let { "loads in about $it s" },
+                        m.versionLabel.ifBlank { null }?.let { "version $it" },
+                    ).joinToString(" · ") + ".",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = onAll) { Text("All recommended models →") }
+            }
+        },
+        confirmButton = {},
+    )
+}
