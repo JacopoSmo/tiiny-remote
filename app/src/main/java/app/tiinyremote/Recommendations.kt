@@ -273,7 +273,7 @@ object Recs {
         rs.zip(answers).forEach { (r, arr) ->
             arr ?: return@forEach
             (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
-                .map { Rec(it.optString("task"), it.optString("id"), it.optString("why").take(60)) }
+                .map { Rec(it.optString("task"), it.optString("id"), it.optString("why").take(100)) }
                 .filter { it.task in r.keys && it.id in ids }
                 .groupBy { it.task }.forEach { (t, l) -> got[t] = l.distinctBy { it.id }.take(2) }
         }
