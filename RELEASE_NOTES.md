@@ -12,6 +12,15 @@ Download the .apk below on your phone and open it to install or update (or in th
   follow one pattern, and what needs the NAS agent is greyed without it.
 - Update the NAS agent to **2.5.13** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.22
+- **Background models are judged by NPU share first:** the tasks for models that stay loaded (the helper, OCR, speech
+  to text, project search and its order, the tiny voice) are marked "kept loaded"; for them the review ranks by a small
+  NPU share first (every percent is taken from the main models), then good-enough quality, then speed. Everything
+  else is normal use, one model at a time: quality first, speed second, the NPU share hardly matters. 👍 shows
+  "kept loaded" in the table and says which way a pick was weighed.
+- **Always ready loads the recommended kept-loaded model** of its kind when it's on the Tiiny (before: always the
+  smallest of the kind).
+
 ## What's new in 5.4.21 (NAS agent 2.5.15)
 - **A load never fills the NPU to the last percent:** at exactly 100% the Tiiny's load hangs (on 2 Dec, Arete 56%
   into 56% free failed four times and loaded at once with 62% free; then Always ready tried MOSS every minute into the

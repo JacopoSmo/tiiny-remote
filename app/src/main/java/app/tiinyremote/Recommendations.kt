@@ -14,7 +14,11 @@ data class Rec(val task: String, val id: String, val why: String)
 data class RecSet(val asOf: String, val by: String, val recs: List<Rec>)
 
 /** A task recommendations are made for: its key, its name in the table, and what it means (for the model too). */
-class RecTask(val key: String, val label: String, val what: String)
+class RecTask(
+    val key: String, val label: String, val what: String,
+    /** Kept loaded in the background beside the main models (Settings → Always ready, the helper): NPU share comes first. */
+    val kept: Boolean = false,
+)
 
 /**
  * Recommended models: which Store model is best for each task, shown as 👍 in the model menus and as a table
@@ -25,7 +29,7 @@ object Recs {
     val TASKS = listOf(
         RecTask("chat", "Chat, careful", "general chat and reasoning where quality matters most; may be slower"),
         RecTask("chatfast", "Chat, fast · code", "quick everyday chat and writing code; speed matters"),
-        RecTask("helper", "Fast helper (Test)", "a quick chat model loaded beside the main one: names chats, condenses pages and long chats, writes prompts. Rank: it must fit beside a main chat model (low NPU share, a pass-or-fail test), then speed (no thinking first, fast replies), then good enough at following instructions"),
+        RecTask("helper", "Fast helper (Test)", "a quick chat model loaded beside the main one: names chats, condenses pages and long chats, writes prompts. Rank: it must fit beside a main chat model (low NPU share, a pass-or-fail test), then speed (no thinking first, fast replies), then good enough at following instructions", kept = true),
         RecTask("image", "Create images", "text-to-image quality, text in images"),
         RecTask("edit", "Edit images", "changing a photo with words"),
         RecTask("pe_t2i", "Prompts for Qwen-Image", "rewriting image prompts for Qwen-Image (prompt enhancer)"),
@@ -34,17 +38,17 @@ object Recs {
         RecTask("q_remove", "Remove an object", "removing a red-marked object"),
         RecTask("q_background", "Remove the background", "cutting out the subject"),
         RecTask("q_zoom", "Zoom into a part", "a close-up of a red-marked area"),
-        RecTask("ocr", "Read text (OCR)", "text, tables and formulas from photos and documents"),
-        RecTask("transcribe", "Speech to text", "accurate transcription, many languages incl. German"),
+        RecTask("ocr", "Read text (OCR)", "text, tables and formulas from photos and documents", kept = true),
+        RecTask("transcribe", "Speech to text", "dictation and transcription, many languages incl. German", kept = true),
         RecTask("meetings", "Who said what", "transcripts with speakers and times"),
         RecTask("speech", "Read aloud", "natural voices in many languages incl. German, voice cloning"),
-        RecTask("speechfast", "Read aloud, tiny", "a very small voice model to keep loaded (Always ready)"),
+        RecTask("speechfast", "Read aloud, tiny", "a very small voice model to keep loaded", kept = true),
         RecTask("song", "Songs", "full songs with vocals"),
         RecTask("loop", "Music loops", "short loops at a set tempo"),
         RecTask("mesh", "3D models", "a 3D model from one image"),
         RecTask("video", "Video", "short clips"),
-        RecTask("embed", "Project search", "embedding for searching files by meaning; small"),
-        RecTask("rerank", "Project search order", "reranking search results; small"),
+        RecTask("embed", "Project search", "embedding for searching files by meaning", kept = true),
+        RecTask("rerank", "Project search order", "reranking search results", kept = true),
     )
 
     /** Which tasks a tool's model menu shows recommendations for. */
@@ -137,10 +141,11 @@ object Recs {
         "How to weigh: 1) Measurements from this Tiiny outrank everything else wherever a model was measured: they show how it " +
         "really runs here (a model measured weak or slow isn't recommended for that; one measured good is). 2) For models not " +
         "measured here, the web's benchmarks decide: prefer specialist comparison sites and model cards, compare like with like " +
-        "(the same benchmark), and newer model generations usually beat older ones. 3) Quality first, speed second. 4) The NPU " +
-        "share matters mainly where models run side by side: the fast helper must fit beside a main chat model, and small models " +
-        "kept loaded should be small; for a main model a large share is fine (one at a time). For tasks marked small, prefer the " +
-        "smallest that does the job well. Where a task states how to rank, follow it. The why names the deciding fact briefly, " +
+        "(the same benchmark), and newer model generations usually beat older ones. 3) Two kinds of task. Tasks marked KEPT " +
+        "LOADED are for models that stay on the NPU in the background beside the main models, all day: there the NPU share " +
+        "comes first (the smallest that does the job well wins; every percent is taken from the main models), then good-enough " +
+        "quality, then speed. All other tasks are normal use, one model at a time: quality first, speed second, and the NPU " +
+        "share hardly matters (a large share is fine). Where a task states how to rank, follow it. The why names the deciding fact briefly, " +
         "with numbers where you have them (\"measured 8.6 quality, 22 tok/s\", \"GPQA 61 vs 55\"). Do not invent ids or numbers. " +
         "Answer with JSON only, no prose: {\"recs\":[{\"task\":\"<task key>\",\"id\":\"<exact id>\",\"why\":\"<at most 12 words>\"}]}"
 
@@ -163,7 +168,7 @@ object Recs {
     /** The review's question: the tasks, the current picks, the Store and what was measured here. */
     fun userPrompt(store: String, measured: String, of: List<RecTask> = TASKS): String {
         val keys = of.map { it.key }.toSet()
-        val tasks = of.joinToString("\n") { "${it.key}: ${it.label} (${it.what})" }
+        val tasks = of.joinToString("\n") { "${it.key}: ${it.label} (${it.what})" + if (it.kept) " — KEPT LOADED" else "" }
         val current = _set.value.recs.filter { it.task in keys }.joinToString("\n") { "${it.task}: ${it.id} (${it.why})" }
         return "Tasks:\n$tasks\n\nCurrent recommendations (keep a pick if nothing in the store is clearly better):\n$current\n\n" +
             store + (if (measured.isNotBlank()) "\n\n$measured" else "")

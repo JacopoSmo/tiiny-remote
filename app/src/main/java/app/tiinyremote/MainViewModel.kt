@@ -200,18 +200,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (now - readyTried < 60_000 || NpuGate.busy || NpuGate.testing || models.any { it.status == "loading" }) return
         // Not to the last percent: filled to exactly 100%, a load hangs (MOSS was tried every minute beside Arete).
         val free = 100 - NPU_MARGIN - models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
+        // What, its recommendation task (kept loaded: picked for a small NPU share), and which models are of its kind.
         val wanted = listOfNotNull(
-            if (st.keepAsr) "speech-to-text" to { m: ModelInfo -> m.isAsr } else null,
-            if (st.keepOcr) "OCR" to { m: ModelInfo -> m.isOcr } else null,
-            if (st.keepEmbed) "projects' search" to { m: ModelInfo -> m.isEmbedder } else null,
-            if (st.keepRerank) "projects' search order" to { m: ModelInfo -> m.isReranker } else null,
-            if (st.keepTts) "reading aloud" to { m: ModelInfo -> m.isSpeech } else null,
-            if (st.keepDecide) "Thinking on Auto" to { m: ModelInfo -> m.isDecider } else null,
+            if (st.keepAsr) Triple("speech-to-text", "transcribe") { m: ModelInfo -> m.isAsr } else null,
+            if (st.keepOcr) Triple("OCR", "ocr") { m: ModelInfo -> m.isOcr } else null,
+            if (st.keepEmbed) Triple("projects' search", "embed") { m: ModelInfo -> m.isEmbedder } else null,
+            if (st.keepRerank) Triple("projects' search order", "rerank") { m: ModelInfo -> m.isReranker } else null,
+            if (st.keepTts) Triple("reading aloud", "speechfast") { m: ModelInfo -> m.isSpeech } else null,
+            if (st.keepDecide) Triple("Thinking on Auto", "") { m: ModelInfo -> m.isDecider } else null,
         )
-        for ((what, kind) in wanted) {
+        for ((what, task, kind) in wanted) {
             if (models.any { it.running && kind(it) }) continue
-            // The smallest of its kind on the Tiiny, leaving the most room for the chat models (the one projects use).
-            val m = smallestOfKind(models.filter { kind(it) && it.id !in _state.value.unavailable }) ?: continue
+            // The recommended one for its task if it's on the Tiiny (picked for a small NPU share), else the smallest of
+            // its kind, leaving the most room for the chat models (the one projects use).
+            val mine = models.filter { kind(it) && it.id !in _state.value.unavailable }
+            val m = Recs.set.value.recs.filter { it.task == task }.firstNotNullOfOrNull { r -> mine.firstOrNull { it.id == r.id } }
+                ?: smallestOfKind(mine) ?: continue
             if ((m.npuUsage ?: 100.0) > free) {
                 if (readyNoRoom.add(m.id)) {
                     ApiLog.add("Always ready: no room for ${m.name} (${Math.round(m.npuUsage ?: 0.0)}% of the NPU) beside the loaded models; it loads once there is.", "Models")
