@@ -155,6 +155,10 @@ data class Connectors(
     val nasToken: String = "",
     /** Optional push for NAS results: an ntfy topic URL (ntfy app on the phone). */
     val ntfyUrl: String = "",
+    /** An ntfy access token (a topic that needs a login); encrypted. */
+    val ntfyToken: String = "",
+    /** The whole result in the push; off: only its name. Runs that read email or calendar push only their name anyway. */
+    val ntfyFull: Boolean = true,
 ) {
     val emailReady get() = imapHost.isNotBlank() && imapUser.isNotBlank() && imapPassword.isNotBlank()
     val nasReady get() = nasUrl.isNotBlank() && nasToken.isNotBlank()
@@ -211,6 +215,8 @@ class AutoStore(context: Context) {
         nasUrl = prefs.getString("nas_url", "") ?: "",
         nasToken = Crypto.decrypt(prefs.getString("nas_token", null)) ?: "",
         ntfyUrl = prefs.getString("ntfy_url", "") ?: "",
+        ntfyToken = Crypto.decrypt(prefs.getString("ntfy_token", null)) ?: "",
+        ntfyFull = prefs.getBoolean("ntfy_full", true),
     )
 
     fun saveConnectors(c: Connectors) {
@@ -225,6 +231,8 @@ class AutoStore(context: Context) {
             .putString("nas_url", c.nasUrl.trim().trimEnd('/'))
             .putString("nas_token", Crypto.encrypt(c.nasToken.trim()))
             .putString("ntfy_url", c.ntfyUrl.trim())
+            .putString("ntfy_token", Crypto.encrypt(c.ntfyToken.trim()))
+            .putBoolean("ntfy_full", c.ntfyFull)
             .apply()
     }
 
@@ -934,6 +942,8 @@ object NasAgent {
             .put("ics_urls", JSONArray(c.icsLinks))
             .put("ics_url", c.icsLinks.firstOrNull() ?: "")
             .put("ntfy_url", c.ntfyUrl)
+            .put("ntfy_token", c.ntfyToken)
+            .put("ntfy_full", c.ntfyFull)
             // The phone's time zone: "every day at 07:00" means 07:00 where you are, wherever the NAS's clock is set.
             .put("time_zone", java.time.ZoneId.systemDefault().id)
             .put("automations", JSONArray(store.automations().filter { it.where == "nas" }.map { it.json() }))

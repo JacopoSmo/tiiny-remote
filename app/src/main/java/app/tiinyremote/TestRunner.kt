@@ -797,6 +797,27 @@ class Tests(
     fun bestModel(models: List<ModelInfo>): ModelInfo? = bestModels(models).firstOrNull() ?: Recs.reviewer(models)
 
     /**
+     * The Reference's grader, kept (not the best model of the day): its grades compare over months only with one
+     * grader. The first time it's the one that graded most Reference results so far (else the best model); after that
+     * it changes only when you choose another, or when it's no longer on the Tiiny (then the best model, not kept).
+     */
+    fun referenceGrader(models: List<ModelInfo>): ModelInfo? {
+        val chats = testable(models)
+        val kept = prefs.getString("reference_grader", "").orEmpty()
+        if (kept.isNotBlank()) return chats.firstOrNull { it.testKey == kept } ?: bestModel(models)
+        val most = _qualityHistory.value.filter { it.set == QualityMath.REFERENCE && it.judge != CHECKED_BY && !it.average.isNaN() }
+            .groupingBy { it.judge }.eachCount().entries.sortedByDescending { it.value }
+            .firstNotNullOfOrNull { (j, _) -> chats.firstOrNull { it.testKey == j } }
+        return (most ?: bestModel(models))?.also { setReferenceGrader(it) }
+    }
+
+    fun setReferenceGrader(m: ModelInfo) = prefs.edit().putString("reference_grader", m.testKey).apply()
+
+    /** Who grades [setId]: the kept Reference grader for the Reference, the best model by quality for a Quality set. */
+    fun graderFor(setId: String, models: List<ModelInfo>): ModelInfo? =
+        if (setId == QualityMath.REFERENCE) referenceGrader(models) else bestModel(models)
+
+    /**
      * The grader for the grader's own answers, when the grader is among the tested ones: the best model by quality
      * after it (null: none known, then it grades itself, said in the result).
      */
@@ -850,6 +871,8 @@ class Tests(
     }
 
     @Volatile private var autoWaitSaid = ""
+    /** The NAS didn't answer the last round (said once until it answers again). */
+    @Volatile private var autoNasLost = false
 
     // ---------- Gaps: results out of date or incomplete, closed by themselves in an empty night shift ----------
 
@@ -890,7 +913,8 @@ class Tests(
             if (!seen.has(key)) { seed[key] = now; return false }
             return seen.optString(key) != now
         }
-        val judge = bestModel(models)
+        // The Reference is compared by its kept grader (not the day's best): only results by another one are gaps.
+        val judge = referenceGrader(models)?.takeIf { j -> prefs.getString("reference_grader", "") == j.testKey }
         val second = judge?.let { j -> bestModels(models).firstOrNull { it.id != j.id } }
         val history = _qualityHistory.value
         fun latest(set: String, m: ModelInfo) = history.filter { it.set == set && it.model == m.testKey && !it.average.isNaN() }.maxByOrNull { it.at }
@@ -926,11 +950,12 @@ class Tests(
         return Gaps(reference, quality, pairs)
     }
 
-    /** The gaps sent: each tried once (the same reasons as [gaps]). */
-    private fun gapsTried(models: List<ModelInfo>, g: Gaps, which: String) {
+    /** The gaps sent: each tried once (the same reasons as [gaps]). Returns the keys, so a job taken out gives them back. */
+    private fun gapsTried(models: List<ModelInfo>, g: Gaps, which: String): List<String> {
         val tried = json("gaps_tried")
+        val before = tried.keys().asSequence().toSet()
         val now = System.currentTimeMillis()
-        val judge = bestModel(models)
+        val judge = referenceGrader(models)
         val second = judge?.let { j -> bestModels(models).firstOrNull { it.id != j.id } }
         when (which) {
             "reference" -> for (m in g.reference) {
@@ -944,6 +969,47 @@ class Tests(
             }
         }
         prefs.edit().putString("gaps_tried", tried.toString()).apply()
+        return tried.keys().asSequence().filter { it !in before }.toList()
+    }
+
+    /** The gaps a job was sent for, by its id: taken out of the queue (✕), they're gaps again. */
+    private fun gapsSent(jobId: String, keys: List<String>) {
+        val m = json("gaps_jobs")
+        m.put(jobId, JSONArray(keys))
+        // Only the newest 30 kept: older jobs are long done.
+        while (m.length() > 30) m.remove(m.keys().next())
+        prefs.edit().putString("gaps_jobs", m.toString()).apply()
+    }
+
+    /** A job taken out of the queue (✕): if Gaps sent it, its gaps aren't "tried" any more. */
+    fun gapsUntry(jobId: String) {
+        val m = json("gaps_jobs")
+        val keys = m.optJSONArray(jobId) ?: return
+        val tried = json("gaps_tried")
+        for (i in 0 until keys.length()) tried.remove(keys.optString(i))
+        m.remove(jobId)
+        prefs.edit().putString("gaps_tried", tried.toString()).putString("gaps_jobs", m.toString()).apply()
+    }
+
+    /**
+     * Gaps' first kind: the tests kept with missing answers (asked again, the models that missed them) or with the
+     * grader's own answers graded by itself (graded again by the second, from the answers kept). One per night.
+     */
+    private fun incompleteGap(models: List<ModelInfo>): Triple<LastQuality, List<ModelInfo>, ModelInfo?>? {
+        val tried = json("gaps_tried")
+        val chats = models.filter { it.isChat }
+        for (lq in _incomplete.value.sortedBy { it.at }) {
+            if (tried.has("inc:${lq.at}")) continue
+            val tasks = taskSet(lq.raw.set).tasks
+            val (answers, _) = QualityMath.missing(lq.raw, tasks)
+            val (asked, grader) = modelsOf(lq, chats)
+            grader ?: continue
+            val missingBy = answers.map { it.first }.toSet()
+            val ask = asked.filter { !it.isPromptEnhancer && it.testKey in missingBy }
+            if (ask.isNotEmpty()) return Triple(lq, ask, judge2Of(lq, chats, grader))
+            if (QualityMath.selfGraded(lq.raw, tasks)) judge2Of(lq, chats, grader)?.let { return Triple(lq, emptyList(), it) }
+        }
+        return null
     }
 
     /**
@@ -962,6 +1028,7 @@ class Tests(
         scope.launch(Dispatchers.IO) {
             try {
                 val jobs = NasAgent.jobs(NightShift.connectors(app), log = false)
+                if (autoNasLost) { autoNasLost = false; ApiLog.add("Tests by themselves: the NAS answers again.", "Chat") }
                 // One of ours already waiting or running: nothing new until it's done.
                 // A test of ours waiting, running, or done with its results not yet in the app: nothing new until
                 // they're in (Gaps at 07:39 sent 8 Reference tests again whose new results came in 3 minutes later).
@@ -1002,19 +1069,39 @@ class Tests(
                     if (todo.isEmpty()) continue
                     prefs.edit().putString("auto_night_day", today).apply()
                     markSent(set.id, todo)
+                    val grader = graderFor(set.id, models) ?: judge
                     NightShift.submit(app, "quality", "night", "${set.title.substringBefore(',')} test of ${todo.size} model${if (todo.size != 1) "s" else ""}",
-                        NightShift.qualitySpec(todo, judge, set, aside = aside(), judge2 = secondGrader(models, judge, todo)))
-                    ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${judge.name})", "Chat")
+                        NightShift.qualitySpec(todo, grader, set, aside = aside(), judge2 = secondGrader(models, grader, todo)))
+                    ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${grader.name})", "Chat")
                     return@launch
                 }
                 // Gaps: nothing new to test tonight, so the results out of date or incomplete (one kind a night).
                 if (autoOn("gaps")) {
+                    // First what a kept test is missing (answers, or grades by a second grader).
+                    incompleteGap(models)?.let { (lq, ask, judge2) ->
+                        val (_, grader) = modelsOf(lq, models.filter { it.isChat })
+                        grader ?: return@let
+                        val title = if (ask.isEmpty()) "Gaps: ${grader.name}'s own answers graded by ${judge2!!.name}"
+                        else "Gaps: ${ask.size} model${if (ask.size != 1) "s" else ""} asked again (test of ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(lq.at))})"
+                        rememberIds(ask + grader + listOfNotNull(judge2))
+                        prefs.edit().putString("auto_night_day", today).apply()
+                        val key = "inc:${lq.at}"
+                        prefs.edit().putString("gaps_tried", json("gaps_tried").put(key, now).toString()).apply()
+                        val job = NightShift.submit(app, "quality", "night", title,
+                            NightShift.qualitySpec(ask, grader, taskSet(lq.raw.set), lq.raw, aside(), judge2))
+                        prefs.edit().putLong("quality_again_${job.id}", lq.at).apply()
+                        gapsSent(job.id, listOf(key))
+                        ApiLog.add("$title: queued for tonight", "Chat")
+                        return@launch
+                    }
                     val g = gaps(models)
                     val ref = g.reference.take(8)
                     val q = _sets.value.firstOrNull()
                     val (title, spec, which) = when {
-                        ref.isNotEmpty() -> Triple("Gaps: Reference test of ${ref.size} model${if (ref.size != 1) "s" else ""} again",
-                            NightShift.qualitySpec(ref, judge, QualityMath.REFERENCE_SET, aside = aside(), judge2 = secondGrader(models, judge, ref)), "reference")
+                        ref.isNotEmpty() -> (referenceGrader(models) ?: judge).let { rg ->
+                            Triple("Gaps: Reference test of ${ref.size} model${if (ref.size != 1) "s" else ""} again",
+                                NightShift.qualitySpec(ref, rg, QualityMath.REFERENCE_SET, aside = aside(), judge2 = secondGrader(models, rg, ref)), "reference")
+                        }
                         g.quality.isNotEmpty() && q != null -> g.quality.take(4).let { l ->
                             Triple("Gaps: ${q.title.substringBefore(',')} test of ${l.size} updated model${if (l.size != 1) "s" else ""}",
                                 NightShift.qualitySpec(l, judge, q, aside = aside(), judge2 = secondGrader(models, judge, l)), "quality")
@@ -1031,8 +1118,8 @@ class Tests(
                         "quality" -> g.copy(reference = emptyList(), quality = g.quality.take(4), pairs = emptyList())
                         else -> g.copy(reference = emptyList(), quality = emptyList(), pairs = g.pairs.take(8))
                     }
-                    gapsTried(models, sent, which)
-                    NightShift.submit(app, if (which == "speed") "speed" else "quality", "night", title, spec)
+                    val keys = gapsTried(models, sent, which)
+                    gapsSent(NightShift.submit(app, if (which == "speed") "speed" else "quality", "night", title, spec).id, keys)
                     ApiLog.add("$title: queued for tonight (" + when (which) {
                         "speed" -> sent.pairs.joinToString(", ") { "${it.first.name} + ${it.second.name}" }
                         "reference" -> sent.reference.joinToString(", ") { it.name }
@@ -1040,7 +1127,9 @@ class Tests(
                     } + ")", "Chat")
                 }
             } catch (e: Exception) {
-                ApiLog.add("Tests by themselves: couldn't ask the NAS (${e.message})", "Chat", isProblem = true)
+                // Said once, not every 10 minutes (15 lines in one night); "reachable again" when it answers.
+                if (!autoNasLost) ApiLog.add("Tests by themselves: couldn't ask the NAS (${e.message}). Said once; the next rounds try quietly.", "Chat", isProblem = true)
+                autoNasLost = true
             }
         }
     }

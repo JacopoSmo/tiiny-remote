@@ -447,9 +447,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     var results by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     val testing = quality?.startsWith("Testing") == true
-    // The same grader as the tests by themselves: the best model by quality so far.
     val history0 by t.qualityHistory.collectAsState()
-    val judge = remember(s.models, history0) { t.bestModel(s.models) }
+    var graderTick by remember { mutableStateOf(0) }
     val ctx = LocalContext.current
     val nas = remember(s.settings) { NightShift.ready(ctx) }
     val tonight = remember(s.settings) { NightShift.tonight(ctx, s.settings) }
@@ -457,6 +456,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val freshSets by t.freshSets.collectAsState()
     var setId by remember(freshSets) { mutableStateOf(t.chosenTaskSet().id) }
     val set = t.taskSet(setId)
+    // The same grader as the tests by themselves: the Reference's kept one, else the best model by quality so far.
+    val judge = remember(s.models, history0, setId, graderTick) { t.graderFor(setId, s.models) }
     val history by t.qualityHistory.collectAsState()
     // ✓ / ?: has this model been graded on the chosen set of tasks?
     val gradedHere = remember(history, setId) { history.filter { it.set == setId && !it.average.isNaN() }.map { it.model }.toSet() }
@@ -491,6 +492,17 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         t.taskSets().map { it.id to (it.title + if (it.id != QualityMath.REFERENCE) " · by ${it.by}" else "") },
         setId,
     ) { setId = it; t.chooseTaskSet(it) }
+    // The Reference keeps its grader, so its results compare over months; it can be changed here.
+    if (setId == QualityMath.REFERENCE && judge != null) {
+        val graders = remember(s.models) { t.testable(s.models) }
+        SettingDropdown("Reference graded by", graders.map { it.id to it.name }, judge.id) { id ->
+            graders.firstOrNull { it.id == id }?.let { t.setReferenceGrader(it); graderTick++ }
+        }
+        Text(
+            "Kept, so Reference results compare over months. Another grader: Gaps (if on) grades the Reference results again by it.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     val latestInSet = remember(history, setId) {
         history.filter { it.set == setId }.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.toList()
     }
@@ -1087,6 +1099,8 @@ internal fun NightQueue(st: StudioViewModel) {
         fun takeOut() = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 NasAgent.deleteJob(NightShift.connectors(ctx), j.id)
+                // Sent by Gaps: its gaps are open again (else they'd count as tried and never come back).
+                st.tests.gapsUntry(j.id)
             } catch (e: Exception) {
                 ApiLog.add("Couldn't take \"${j.title}\" out of the NAS queue: ${e.message}", "Automate", isProblem = true)
             }
