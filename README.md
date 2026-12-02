@@ -1,4 +1,4 @@
-# Tiiny Remote 5.3
+# Tiiny Remote 5.4
 
 An Android app to run a Tiiny AI Pocket Lab from your phone, at home or over WireGuard. It talks to the Tiiny
 the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
@@ -28,10 +28,11 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Night shift:** the NAS agent works through a night queue of tests, images, edits, videos and songs, sent with
   🌙 Tonight (planned any time, without loading the model); it waits when the Tiiny is hot, and a job starts only
   with at least 45 minutes of the night left. Tap a job in the queue for what it will do (models, tasks, prompt) and
-  about how long it takes, learnt from the jobs that finished. Results in the app and a report in the morning. **Load ahead** (Settings → In the background) learns when you use which model; Suggest offers
+  about how long it takes, learnt from the jobs that finished; ✕ asks before taking one out. While a test runs on the
+  NAS, the next one can be chosen and put in tonight's queue. Results in the app and a report in the morning. **Load ahead** (Settings → In the background) learns when you use which model; Suggest offers
   it, Automatic loads it into free room.
 - **Recommended models:** 👍 in every model menu and beside each model, a table with why, and ✦ a review by the
-  Tiiny's own AI that weighs your own speed and quality measurements. Chat, Code and Create open with theirs (one
+  Tiiny's own AI that weighs your own speed and quality measurements, now or 🌙 tonight on the NAS. Chat, Code and Create open with theirs (one
   already loaded first).
 - **Chat:** several chats side by side, saved on the phone; Send loads the model first if needed. A Thinking slider (Off, Auto, Low, Medium, High,
   Max), "Can make things" (images, voice, music from the chat), images and files attached with ＋ (PDF, Word, Excel,
@@ -40,10 +41,10 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and a jump-to-newest button.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; files to
-  edit, a web-page preview (cut off from your home network), Share as .zip and GitHub (import, push, new private
+  edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser), Share as .zip and GitHub (import, push, new private
   repository).
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP, read-only), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.5; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.5.11; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too.
 - **Translate:** typed text, a photo or speech.
 - **Create:** 3D · Audio · Image · Text · Video, each with its choices: (create, edit, read text), voice (built-in, described or cloned), transcription, loops and
@@ -77,7 +78,7 @@ Tiiny); a failing check stops the release. Work in progress is checked on the `w
 nothing released).
 
 Every push to `main` builds the app on GitHub. Open this repository's **Releases** on the phone, download the
-newest `TiinyRemote-5.3.x.apk` (the one marked Latest) and open it. Newer builds install over the old one and keep your settings.
+newest `TiinyRemote-5.4.x.apk` (the one marked Latest) and open it. Newer builds install over the old one and keep your settings.
 
 Pre-releases named "Tiiny Remote Experimental" come from the `experimental` branch and install as a separate app,
 "Tiiny Remote Exp", with its own settings; they're for trying new features and never marked Latest.

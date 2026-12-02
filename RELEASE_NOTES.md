@@ -1,5 +1,15 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## Tiiny Remote 5.4 at a glance
+- **Fairer quality tests:** no model grades itself (the second best grades the grader's answers, also afterwards for
+  an older test); prompt enhancers aren't tested; missing answers and grades can be asked again alone.
+- **Gaps:** results out of date or incomplete (updated models, another grader, speed pairs with "—" columns) are
+  tested again by themselves in an empty night shift, the recommended models first.
+- **More on the NAS:** the recommended models reviewed in the night shift; the next test chosen while one runs.
+- **Safer:** ✕ in the NAS queue asks first, forgetting a kept test takes two taps, and the Code preview can't reach
+  your home network through WebSockets.
+- Update the NAS agent to **2.5.11** (Automate → Connectors → Set up NAS, step 5).
+
 ## What's new in 5.4.6 (NAS agent 2.5.11)
 - **The recommended models reviewed on the NAS:** 🌙 Tonight beside "Back to the built-in set" (Models → 👍) puts the
   review in the night shift, so the phone needn't stay on (an app update stopped one running on the phone). The app

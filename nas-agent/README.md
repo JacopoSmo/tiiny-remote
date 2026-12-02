@@ -8,7 +8,13 @@ Works for Tiiny Remote around the clock, also when your phone is off or away:
   into results exactly as it does for tests on the phone. With the app's switches (Test → Quality test) it also runs
   the quick check by itself whenever the Tiiny is free, and the Reference and Quality tests in an empty night shift
   (agent 2.5). Answers to tasks with one right answer are checked by the app, not graded; during a quality test the
-  helper and the d3 decision model are unloaded and loaded again afterwards (agent 2.5.1).
+  helper and the d3 decision model are unloaded and loaded again afterwards (agent 2.5.1). When the grader is among the
+  tested models, the second best grades its answers, so no model grades itself; for an older test that can be done
+  afterwards from the answers kept (agent 2.5.9). **Gaps** (a switch in the app): what's out of date or incomplete is
+  tested again in an empty night shift. When a NAS test is done, the app's next automatic test waits until its results
+  are in the app.
+- **The recommended models reviewed** by the Tiiny's AI in the night shift (agent 2.5.11): the app writes the
+  questions with your measurements, the agent asks them round by round and the app reads the answers.
 - **Stuck models** (agent 2.5): an answer that hangs is interrupted before it's tried again; a load that hangs for
   5 minutes unloads the biggest other model and tries again. Its requests carry the app name "Tiiny Remote NAS", so
   the Tiiny's own statistics count them apart.
