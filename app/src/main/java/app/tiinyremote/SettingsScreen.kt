@@ -559,18 +559,18 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
 
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Fold("set_background", "In the background", listOfNotNull(
-            "connected".takeIf { cur.stayConnected }, "keeps working".takeIf { cur.keepRunning }, "notifies".takeIf { cur.notifyDone },
-            "load ahead: ${cur.loadAhead}".takeIf { cur.loadAhead.isNotBlank() && cur.loadAhead != "off" },
-        ).joinToString(" · ").ifBlank { "All off" }, open = false) {
         val bgCtx = LocalContext.current
-        // Android 13+ asks before an app may show notifications: asked when you turn either option on.
+        // Android 13+ (here, for both In the background and App updates) asks before an app may show notifications: asked when you turn either option on.
         val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
         fun askIfNeeded() {
             if (android.os.Build.VERSION.SDK_INT >= 33 &&
                 androidx.core.content.ContextCompat.checkSelfPermission(bgCtx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
             ) askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
+        Fold("set_background", "In the background", listOfNotNull(
+            "connected".takeIf { cur.stayConnected }, "keeps working".takeIf { cur.keepRunning }, "notifies".takeIf { cur.notifyDone },
+            "load ahead: ${cur.loadAhead}".takeIf { cur.loadAhead.isNotBlank() && cur.loadAhead != "off" },
+        ).joinToString(" · ").ifBlank { "All off" }, open = false) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Stay connected in the background", style = MaterialTheme.typography.bodyLarge)
