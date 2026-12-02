@@ -143,8 +143,10 @@ object Recs {
         "measured here, the web's benchmarks decide: prefer specialist comparison sites and model cards, compare like with like " +
         "(the same benchmark), and newer model generations usually beat older ones. 3) Two kinds of task. Tasks marked KEPT " +
         "LOADED are for models that stay on the NPU in the background beside the main models, all day: there the NPU share " +
-        "comes first (the smallest that does the job well wins; every percent is taken from the main models), then good-enough " +
-        "quality, then speed. All other tasks are normal use, one model at a time: quality first, speed second, and the NPU " +
+        "comes first (every percent is taken from the main models), then quality, then speed. But a model whose quality is poor " +
+        "enough to be of no real use is skipped however small it is, and a model needing only 1–2 percentage points more that is " +
+        "clearly better or faster beats the smallest (a small difference in share doesn't outweigh a clear difference in " +
+        "quality or speed). All other tasks are normal use, one model at a time: quality first, speed second, and the NPU " +
         "share hardly matters (a large share is fine). Where a task states how to rank, follow it. The why names the deciding fact briefly, " +
         "with numbers where you have them (\"measured 8.6 quality, 22 tok/s\", \"GPQA 61 vs 55\"). Do not invent ids or numbers. " +
         "Answer with JSON only, no prose: {\"recs\":[{\"task\":\"<task key>\",\"id\":\"<exact id>\",\"why\":\"<at most 12 words>\"}]}"
