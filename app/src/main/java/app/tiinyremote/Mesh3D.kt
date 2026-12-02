@@ -1,5 +1,6 @@
 package app.tiinyremote
 
+import androidx.compose.material.icons.filled.Close
 import android.annotation.SuppressLint
 import android.util.Base64
 import android.view.ViewGroup
@@ -35,7 +36,7 @@ fun MeshViewer(title: String, glb: File, render: File, onClose: () -> Unit) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(8.dp))
-                    TextButton(onClick = onClose) { Text("Close") }
+                    androidx.compose.material3.IconButton(onClick = onClose) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
                 }
                 Text(
                     "Turn it with a finger, pinch to zoom.",

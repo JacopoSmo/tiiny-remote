@@ -46,7 +46,7 @@ fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit,
                     asks = "Tap again: end every task on the Tiiny (chats, tests, NAS jobs)")
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { BtnLabel("Close", icon = androidx.compose.material.icons.Icons.Filled.Close) } },
+        confirmButton = {},
     )
 }
 

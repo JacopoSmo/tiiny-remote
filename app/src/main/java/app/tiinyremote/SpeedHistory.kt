@@ -143,7 +143,6 @@ internal fun StatsActions(title: String, text: () -> String, canClear: Boolean, 
             ctx.startActivity(android.content.Intent.createChooser(send, title).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
         if (canClear) DangerButton("Clear history", onClick = onClear, twice = true)
-        TextButton(onClick = onClose) { BtnLabel("Close", androidx.compose.material.icons.Icons.Filled.Close) }
     }
 }
 

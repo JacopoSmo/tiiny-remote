@@ -687,7 +687,7 @@ internal fun AudioResultPicker(st: StudioViewModel, wavOnly: Boolean, onClose: (
     }
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Your audio") },
+        title = { ClosableTitle(onClose) { Text("Your audio") } },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (files.isEmpty()) Text(if (wavOnly) "No WAV made yet." else "No audio made yet.")
@@ -702,7 +702,7 @@ internal fun AudioResultPicker(st: StudioViewModel, wavOnly: Boolean, onClose: (
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+        confirmButton = {},
     )
 }
 

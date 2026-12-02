@@ -520,6 +520,6 @@ private fun NasDialog(s: UiState, studio: StudioViewModel, onClose: () -> Unit) 
                 NightQueue(studio)
             }
         },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text("Close") } },
+        confirmButton = {},
     )
 }

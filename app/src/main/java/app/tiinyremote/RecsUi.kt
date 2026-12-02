@@ -116,7 +116,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
     BasicAlertDialog(onDismissRequest = onClose) {
       Surface(shape = AlertDialogDefaults.shape, color = AlertDialogDefaults.containerColor, tonalElevation = AlertDialogDefaults.TonalElevation) {
        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 6.dp)) {
-        Text("👍 Recommended models", style = MaterialTheme.typography.headlineSmall, color = AlertDialogDefaults.titleContentColor)
+        ClosableTitle(onClose) { Text("👍 Recommended models", style = MaterialTheme.typography.headlineSmall, color = AlertDialogDefaults.titleContentColor) }
         Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f, fill = false).heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
                 Text(
@@ -205,9 +205,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     if (set.by != "public benchmarks") TextButton(onClick = { Recs.reset(ctx) }) { Text("Back to the built-in set") }
                 }
             }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onClose) { Text("Close") }
-        }
+        Spacer(Modifier.size(12.dp))
        }
       }
     }

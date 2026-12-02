@@ -1,5 +1,6 @@
 package app.tiinyremote
 
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AssistChip
@@ -149,7 +150,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 // The project's actions in a small window: in a drop-down menu here, taps on its items got lost.
                 if (menu) ScaledAlertDialog(
                     onDismissRequest = { menu = false },
-                    title = { Text(current ?: "Project") },
+                    title = { ClosableTitle({ menu = false }) { Text(current ?: "Project") } },
                     text = {
                         Column {
                             @Composable
@@ -175,7 +176,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                             Act("$SIGN_DELETE Delete project", current != null && busy == null) { confirmDelete = true }
                         }
                     },
-                    confirmButton = { TextButton(onClick = { menu = false }) { Text("Close") } },
+                    confirmButton = {},
                 )
             }
         }
@@ -399,7 +400,7 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Preview: ${file.name}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(8.dp))
-                    TextButton(onClick = onClose) { Text("Close") }
+                    androidx.compose.material3.IconButton(onClick = onClose) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
                 }
                 AndroidView(
                     factory = { c ->

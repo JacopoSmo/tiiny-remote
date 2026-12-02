@@ -92,7 +92,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
     )
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { Text("📁 ${p.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { ClosableTitle(onClose) { Text("📁 ${p.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 Text("Chats", style = MaterialTheme.typography.titleMedium)
@@ -141,8 +141,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
-        dismissButton = {
+        confirmButton = {
             Row {
                 TextButton(onClick = { deleting = true }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
                 TextButton(onClick = { renaming = true }) { Text("Rename") }
