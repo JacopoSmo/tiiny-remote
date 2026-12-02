@@ -3,7 +3,9 @@
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
 - **Automations** you mark "on the NAS", at their time; the results show under **Automate → Results** (and, if you
-  like, come to your phone via ntfy).
+  like, come to your phone via ntfy: the whole result, or only its name if you choose; runs that read your email or
+  calendar push only their name, as anyone who guesses a topic on ntfy.sh can read it; a topic with a login takes an
+  access token, agent 2.5.13).
 - **Tests** from the app's **Test** page (speed and quality), run now or tonight; the app turns what the agent measured
   into results exactly as it does for tests on the phone. With the app's switches (Test → Quality test) it also runs
   the quick check by itself whenever the Tiiny is free, and the Reference and Quality tests in an empty night shift

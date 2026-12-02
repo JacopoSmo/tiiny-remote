@@ -110,6 +110,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🎓" to "Test: the quality test (and Student mode in Chat)",
         "⚡" to "The fast helper model (Test), switched on or off in the chat's options",
         "🌙" to "Tonight: into the NAS's night queue (Settings → Night shift); greyed without the NAS agent or the night shift, a tap says which",
+        "🌙 2" to "In the status strip: jobs on the NAS; tap for the queue, the agent and the night shift",
         "🕘" to "Load ahead: the model you usually use around now",
         "⚠" to "A problem, or an NPU fault (Test → NPU faults)",
         HistoryIcon to "History: earlier chats, past speed tests",

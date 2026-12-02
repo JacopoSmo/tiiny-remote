@@ -1060,6 +1060,8 @@ class Tests(
         }.map { it.model }.distinct()
         // The test it completes leaves the list of incomplete ones; this one joins it if it still misses something.
         setIncomplete(listOf(LastQuality(raw, at, by)) + _incomplete.value.filter { it.at != replaces })
+        // Tried by Gaps and still missing something: the same test, so Gaps doesn't try it again every night.
+        if (replaces > 0 && json("gaps_tried").has("inc:$replaces")) prefs.edit().putString("gaps_tried", json("gaps_tried").put("inc:$at", at).toString()).apply()
         prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
         _qualityHistory.value = list
         noteVersions(recs.mapNotNull { r -> versionOf(r.model)?.let { "${r.set}:${r.model}" to it } }.toMap())
