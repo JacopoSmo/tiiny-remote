@@ -12,6 +12,13 @@ Download the .apk below on your phone and open it to install or update (or in th
   follow one pattern, and what needs the NAS agent is greyed without it.
 - Update the NAS agent to **2.5.13** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.24 (NAS agent 2.5.16)
+- **Every looked-up model gets its say:** a round's web findings (now up to 14,000 characters) are shared equally by
+  its models. Before, the first few (the current picks) filled a common 9,000 and the newest, the ones that might beat
+  them, were cut: three of four rounds hit that cap in today's review, which kept every pick.
+- **What the web said is kept with the picks:** a pick's details (👍) show the model-card benchmarks and comparison
+  sites found about it in the last review, so a reason can be checked.
+
 ## What's new in 5.4.23
 - **Kept-loaded picks with judgement:** the NPU share still comes first, but a model of no real use is skipped however
   small, and one needing only 1–2% more that is clearly better or faster wins over the smallest.

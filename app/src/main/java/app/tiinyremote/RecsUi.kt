@@ -317,6 +317,13 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                     "Measured on your Tiiny: " + if (here.isEmpty()) "nothing yet (the speed and quality tests on the Test page measure it)." else here.joinToString("; ") + ".",
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                // What the web said about it in the last review that looked it up (model card, comparison sites).
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val web = remember(id, set) { Recs.findingsOf(ctx, id) }
+                if (web != null) {
+                    Text("What the web said (review of ${set.asOf})", style = MaterialTheme.typography.titleSmall)
+                    Text(web, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text(
                     "How it fits: " + listOfNotNull(
                         (m?.npuUsage ?: store?.npuUsage)?.let { "${Math.round(it)}% of the NPU" },
