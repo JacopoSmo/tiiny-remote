@@ -24,7 +24,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   the quick check whenever the Tiiny is free, the Reference and Quality in an empty night shift, and **Gaps** (results
   out of date or incomplete: updated models, another grader, speed pairs with "—" columns, the kept tests' missing
   answers) when nothing is new. The Reference keeps its grader, so its results compare over months. The Test page's
-  parts fold, each with a line of where it stands. The **NPU faults** seen per pair of models, with the temperature then (loading such a pair asks first).
+  parts fold (Settings' too), each with a line of where it stands. The **NPU faults** seen per pair of models, with the temperature then (loading such a pair asks first).
   📊 Statistics keeps every result, the waits in your chats and how much of a chat the Tiiny reused; ⓘ shows every
   prompt word for word. With the NAS agent, tests run on the NAS, now or tonight.
 - **Night shift:** the NAS agent works through a night queue of tests, images, edits, videos and songs, sent with
