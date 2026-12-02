@@ -1041,7 +1041,12 @@ internal fun NightQueue(st: StudioViewModel) {
     val queue by st.nasQueue.collectAsState()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { st.syncNas() }
+    // Read again every 5 s while shown: a running job's step and characters move on (read once, it lagged behind
+    // what ⏳ in the status panel showed, which reads every 3 s).
+    LaunchedEffect(Unit) {
+        st.syncNas()
+        while (true) { kotlinx.coroutines.delay(5000); st.refreshQueue() }
+    }
     SignText(
         if (queue.isEmpty()) "Queue on the NAS: empty." else "Queue on the NAS: ${queue.size} job${if (queue.size != 1) "s" else ""}" +
             queue.count { it.status == "failed" }.let { n -> if (n > 0) " ($n failed: $SIGN_REFRESH tries one again)" else "" },
