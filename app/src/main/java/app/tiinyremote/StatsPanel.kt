@@ -160,17 +160,25 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column {
-                Text(
-                    when (s.device) {
-                        DeviceState.ONLINE -> "Online"
-                        DeviceState.LOCKED -> "Locked"
-                        DeviceState.CHECKING -> "Checking"
-                        else -> "Offline"
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = hue,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        when (s.device) {
+                            DeviceState.ONLINE -> "Online"
+                            DeviceState.LOCKED -> "Locked"
+                            DeviceState.CHECKING -> "Checking"
+                            else -> "Offline"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = hue,
+                    )
+                    // 🛡 while the VPN is on: tap to switch it off (at home it switches by itself, so nothing shows there).
+                    if (s.vpn.active) Text(
+                        " 🛡",
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.clickable(onClickLabel = "Switch the VPN off") { vm.toggleVpn() },
+                    )
+                }
                 if (online) {
                     // With a helper chosen in Settings: whether it's at work beside a main model.
                     val helperState = if (s.settings.helperModel.isBlank()) "" else if (chatRoles(s, studio).second != null) " · helper on" else " · helper off"
@@ -179,7 +187,14 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                 }
             }
             if (!online) {
-                Text(if (s.device == DeviceState.CHECKING) "One moment…" else "Tap for details", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                // Offline away from home with the VPN off: the fix right here (switched at once when allowed already).
+                val v = s.vpn
+                if (s.device == DeviceState.UNREACHABLE && s.settings.vpnConfigured && !v.active && v.onHome != true) Text(
+                    if (v.switching) "Switching the VPN on…" else "🛡 VPN off: tap to turn it on",
+                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f).clickable { if (v.wireguardInstalled && v.permitted) vm.toggleVpn() else { open = true; vm.statsPanel(true) } },
+                )
+                else Text(if (s.device == DeviceState.CHECKING) "One moment…" else "Tap for details", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             } else {
                 val mu = st?.npuMemUsedMb
                 val mt = st?.npuMemTotalMb
@@ -276,7 +291,8 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
         val loadedN = running.size
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (on) "Tiiny online" else if (s.device == DeviceState.LOCKED) "Tiiny locked" else "Tiiny offline",
+                (if (on) "Tiiny online" else if (s.device == DeviceState.LOCKED) "Tiiny locked" else "Tiiny offline") +
+                    if (s.settings.vpnConfigured) " · VPN " + (if (s.vpn.active) "on" else if (s.vpn.other) "off (another VPN is on)" else "off") else "",
                 style = MaterialTheme.typography.titleSmall,
                 color = if (on) Color(0xFF2E7D32) else Color(0xFFC62828),
                 modifier = Modifier.weight(1f),
@@ -285,6 +301,11 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
             androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
                 Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close")
             }
+        }
+        // Under it: where the phone is and whether the VPN switches by itself, with its button.
+        if (s.settings.vpnConfigured) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(vpnWhere(s), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            VpnButton(s, vm, onSettings = { onClose(); Nav.request.value = "settings" })
         }
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 6.dp),

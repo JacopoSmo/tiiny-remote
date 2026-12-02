@@ -234,6 +234,7 @@ fun AppRoot(vm: MainViewModel) {
             "translate" -> goTab(7)
             "translate_clip" -> { goTab(7); Nav.translateClip.value = true }
             "nightqueue" -> { goTab(4); Nav.focus.value = "night" }
+            "settings" -> goTab(4)
         }
         Nav.request.value = null
     }
@@ -576,7 +577,7 @@ fun AppRoot(vm: MainViewModel) {
 }
 
 @Composable
-internal fun StatusCard(s: UiState, onUnlock: () -> Unit, onSettings: () -> Unit) {
+internal fun StatusCard(s: UiState, vm: MainViewModel, onUnlock: () -> Unit, onSettings: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val green = Color(0xFF2E7D32)
     val orange = Color(0xFFE65100)
@@ -604,8 +605,14 @@ internal fun StatusCard(s: UiState, onUnlock: () -> Unit, onSettings: () -> Unit
                 Text("NPU in use: ${pct(s.npuUsed)} · $loaded model${if (loaded == 1) "" else "s"} loaded")
             }
             if (s.deviceMessage.isNotBlank()) Text(s.deviceMessage, style = MaterialTheme.typography.bodyMedium)
+            // Offline with the VPN off and not at home: the fix offered right here.
             if (s.device == DeviceState.UNREACHABLE && s.settings.vpnConfigured && !s.vpn.active && s.vpn.onHome != true) {
-                Text("The VPN is off: away from home, switch it on below.", style = MaterialTheme.typography.bodyMedium)
+                Text("The VPN is off (${vpnWhere(s).replaceFirstChar { it.lowercase() }}): switch it on to reach the Tiiny.", style = MaterialTheme.typography.bodyMedium)
+                VpnButton(s, vm, onSettings)
+                if (s.vpn.other) Text(
+                    "Another app's VPN is on; Android runs one at a time, so switching WireGuard on stops the other one.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
             when (s.device) {
                 DeviceState.LOCKED ->
@@ -626,50 +633,29 @@ internal fun StatusCard(s: UiState, onUnlock: () -> Unit, onSettings: () -> Unit
     }
 }
 
+/** Where the phone is and whether the VPN switches by itself: "On your home network · automatic". */
+internal fun vpnWhere(s: UiState): String = when (s.vpn.onHome) {
+    true -> "On your home network"
+    false -> "Away from your home network"
+    null -> "Network: can't tell"
+} + if (s.settings.autoVpn) " · automatic" else ""
+
+/**
+ * The VPN's one button, wherever it's offered (the status panel, the Tiiny offline): Set up, Allow (asked once),
+ * Turn on or Turn off, a spinner while it switches.
+ */
 @Composable
-internal fun VpnCard(s: UiState, vm: MainViewModel, onSettings: () -> Unit) {
+internal fun VpnButton(s: UiState, vm: MainViewModel, onSettings: () -> Unit) {
     val v = s.vpn
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         vm.permissionResult(granted)
     }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (v.active) "VPN on" else if (v.other) "Another VPN is on" else "VPN off",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = if (v.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    )
-                    val where = when (v.onHome) {
-                        true -> "On your home network"
-                        false -> "Away from your home network"
-                        null -> "Network: can't tell"
-                    }
-                    val auto = if (s.settings.autoVpn) " · automatic" else ""
-                    Text("$where$auto", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                when {
-                    !v.wireguardInstalled -> TextButton(onClick = onSettings) { Text("Set up") }
-                    !v.permitted -> Button(onClick = { launcher.launch(Vpn.PERMISSION) }) { Text("Allow") }
-                    v.switching -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    v.active -> OutlinedButton(onClick = { vm.toggleVpn() }) { Text("Turn off") }
-                    else -> Button(onClick = { vm.toggleVpn() }) { Text("Turn on") }
-                }
-            }
-            if (v.other) {
-                Text(
-                    "Another app's VPN (DuckDuckGo's App Tracking Protection, say) is on; WireGuard isn't. Android runs one " +
-                        "VPN at a time, so switching WireGuard on stops the other one.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            if (!v.wireguardInstalled) {
-                Text("The WireGuard app isn't installed on this phone.", style = MaterialTheme.typography.bodySmall)
-            } else if (!v.permitted) {
-                Text("Allow Tiiny Remote to switch WireGuard tunnels (asked once).", style = MaterialTheme.typography.bodySmall)
-            }
-        }
+    when {
+        !v.wireguardInstalled -> TextButton(onClick = onSettings) { Text("Set up VPN") }
+        !v.permitted -> TextButton(onClick = { launcher.launch(Vpn.PERMISSION) }) { Text("Allow VPN") }
+        v.switching -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        v.active -> TextButton(onClick = { vm.toggleVpn() }) { Text("Turn VPN off") }
+        else -> TextButton(onClick = { vm.toggleVpn() }) { Text("Turn VPN on") }
     }
 }
 
