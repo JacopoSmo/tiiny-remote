@@ -36,7 +36,7 @@ object NightShift {
     /** Sends a job; blocking. */
     /** The agent version a job needs: what an older one doesn't know fails there (the review failed with KeyError: 'prompt' on 2.5.10). */
     private fun needs(kind: String, spec: JSONObject): String? = when {
-        kind == "chat" && spec.has("rounds") -> "2.5.14" // the web's findings (and think_tokens) need it
+        kind == "chat" && spec.has("rounds") -> "2.5.16" // the web's findings, shared fairly and sent back
         kind == "quality" && spec.optJSONArray("models")?.length() == 0 -> "2.5.9" // grade-only: the grader's own answers
         else -> null
     }
@@ -237,7 +237,7 @@ object NightShift {
             "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id))
             "chat" -> if (isFresh(j.title)) tests.keepFresh(res.optString("text"), byOf(j.title, "the strongest model"))
             else if (isRecs(j.title)) try {
-                "Recommendations updated on the NAS: " + Recs.fromNas(ctx, byOf(j.title, "the Tiiny's AI"), res.optJSONArray("texts"))
+                "Recommendations updated on the NAS: " + Recs.fromNas(ctx, byOf(j.title, "the Tiiny's AI"), res.optJSONArray("texts"), res.optJSONArray("research"))
             } catch (e: MediaException) {
                 ApiLog.add("Recommendation review on the NAS: ${e.message}", "Models", isProblem = true)
                 "Recommendations not updated: ${e.message}"

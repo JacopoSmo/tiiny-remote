@@ -218,24 +218,52 @@ object Recs {
             "epoch.ai", "paperswithcode.com", "arxiv.org", "swebench.com", "aider.chat", "scale.com", "vellum.ai", "lmsys.org", "github.com")
         val words = Regex("(?i)\\b(mmlu|gpqa|livebench|aime|math|swe-?bench|humaneval|livecodebench|ifeval|arena|elo|mt-?bench|bbh|hle|wer|cer|mos|fid|geneval|dpg|clip|ocr|docvqa|chartqa|mmmu|benchmark|score|leaderboard|tok/s|tokens/s)\\b")
         val out = StringBuilder()
+        // Each model an equal share (the first few filled a common 9000 before, and the newest were cut).
+        val share = maxOf(500, RESEARCH_CAP / maxOf(1, models.size))
         for ((n, m) in models.withIndex()) {
             if (p?.cancelled() == true) break
             p?.update("Looking up ${m.name} on the web (${n + 1} of ${models.size})", null)
             val part = ArrayList<String>()
             runCatching { WebSearch.read("https://huggingface.co/${m.id}/raw/main/README.md", 60000) }.getOrNull()?.let { card ->
                 val lines = card.lines().map { it.trim() }.filter { words.containsMatchIn(it) }
-                if (lines.isNotEmpty()) part.add("model card: " + lines.joinToString(" / ").take(900))
+                if (lines.isNotEmpty()) part.add("model card: " + lines.joinToString(" / ").take((share * 0.55).toInt()))
             }
             runCatching { WebSearch.search(settings, "${m.name} benchmark comparison", 8).hits }.getOrNull()?.let { hits ->
                 for (h in hits.sortedBy { h -> if (sites.any { it in (runCatching { java.net.URL(h.url).host }.getOrNull() ?: "") }) 0 else 1 }.take(3)) {
                     part.add((runCatching { java.net.URL(h.url).host }.getOrNull() ?: "") + ": " + h.title + " — " + h.snippet.take(220))
                 }
             }
-            if (part.isNotEmpty()) out.append(m.id).append(":\n  ").append(part.joinToString("\n  ")).append('\n')
-            if (out.length > 9000) break
+            if (part.isNotEmpty()) out.append((m.id + ":\n  " + part.joinToString("\n  ")).take(share)).append('\n')
         }
-        return out.toString().take(9000)
+        return out.toString()
     }
+
+    /** Characters for a round's findings, shared equally by its models (as the NAS agent 2.5.16). */
+    const val RESEARCH_CAP = 14000
+
+    // ---------- what the web said, kept with the picks (shown in a pick's details) ----------
+
+    private fun webFile(ctx: Context) = File(ctx.filesDir, "recommendations-web.json")
+
+    /** The findings of a review, per model id ("id:" then its indented lines), kept for the details window. */
+    fun keepFindings(ctx: Context, texts: List<String>) {
+        val o = JSONObject()
+        for (t in texts) {
+            var id: String? = null
+            val lines = ArrayList<String>()
+            fun flush() { id?.let { if (lines.isNotEmpty()) o.put(it, lines.joinToString("\n")) }; lines.clear() }
+            for (l in t.lines()) {
+                if (l.isNotBlank() && !l.startsWith(" ") && l.endsWith(":")) { flush(); id = l.removeSuffix(":") }
+                else if (l.isNotBlank()) lines.add(l.trim())
+            }
+            flush()
+        }
+        if (o.length() > 0) runCatching { webFile(ctx).writeText(o.toString()) }
+    }
+
+    /** What the web said about [id] in the last review that looked it up; null if nothing. */
+    fun findingsOf(ctx: Context, id: String): String? =
+        runCatching { JSONObject(webFile(ctx).readText()).optString(id).ifBlank { null } }.getOrNull()
 
     /** The review's rounds for [store]; what was measured here (chat models) goes only in the first. */
     fun rounds(store: List<StoreModel>, measured: String, measuredNames: Set<String> = emptySet()): List<Round> = ROUNDS.withIndex().mapNotNull { (n, round) ->
@@ -254,10 +282,11 @@ object Recs {
         ApiLog.add("Recommendation review started: ${model.name} reviews ${store.size} Store models for ${TASKS.size} tasks, in ${ROUNDS.size} rounds", "Models")
         val mode = Tools.thinkingMode(c, model.id)
         val rs = rounds(store, measured, measuredNames)
+        val allFound = ArrayList<String>()
         val answers = rs.withIndex().map { (n, r) ->
             if (p.cancelled()) throw MediaException("Stopped")
             // The web's findings on the round's candidates, before the question.
-            val found = if (settings == null) "" else research(settings, r.research, p)
+            val found = if (settings == null) "" else research(settings, r.research, p).also { allFound.add(it) }
             val prompt = if (found.isBlank()) r.prompt else r.prompt + "\n\n" + RESEARCH_HEAD + "\n" + found
             try {
                 Work.labelled("Reviewing the recommended models (${n + 1} of ${rs.size}: ${r.label})") {
@@ -270,6 +299,7 @@ object Recs {
             }
         }
         if (p.cancelled()) throw MediaException("Stopped")
+        keepFindings(ctx, allFound)
         return apply(ctx, model.name, rs, answers, store.map { it.id }.toSet())
     }
 
@@ -328,7 +358,8 @@ object Recs {
     }
 
     /** The NAS's answers ("texts", one per round) into the set. */
-    fun fromNas(ctx: Context, by: String, texts: JSONArray?): String {
+    fun fromNas(ctx: Context, by: String, texts: JSONArray?, research: JSONArray? = null): String {
+        research?.let { a -> keepFindings(ctx, (0 until a.length()).map { a.optString(it) }) }
         val p = runCatching { JSONObject(pending(ctx).readText()) }.getOrNull()
             ?: throw MediaException("The review came back, but the app no longer knows what it asked; nothing changed.")
         val ra = p.getJSONArray("rounds")

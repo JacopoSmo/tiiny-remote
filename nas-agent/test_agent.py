@@ -733,3 +733,13 @@ class FullToTheLastPercent(unittest.TestCase):
                 mock.patch.object(agent, "wait_loaded"):
             agent.make_room("j", "N/Arete", lambda *_: None)
         self.assertEqual(["/api/v1/models/a%2FTiny/stop"], stopped)
+
+
+class ResearchShare(unittest.TestCase):
+    def test_each_model_gets_its_share(self):
+        long = "| GPQA | 61 |\n" * 400
+        with mock.patch.object(agent, "read_page", return_value=long), mock.patch.object(agent, "search", return_value=([], "")):
+            t = agent.research([{"id": f"a/M{i}"} for i in range(14)])
+        for i in range(14):
+            self.assertIn(f"a/M{i}:", t)
+        self.assertLessEqual(len(t), agent.RESEARCH_CAP + 14)

@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.15"
+VERSION = "2.5.16"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1841,11 +1841,17 @@ BENCH_WORDS = re.compile(r"(?i)\b(mmlu|gpqa|livebench|aime|math|swe-?bench|human
                          r"bbh|hle|wer|cer|mos|fid|geneval|dpg|clip|ocr|docvqa|chartqa|mmmu|benchmark|score|leaderboard|tok/s|tokens/s)\b")
 
 
+RESEARCH_CAP = 14000  # characters for a round's findings, shared equally by its models
+
+
 def research(models, say=lambda m: None):
     """What the web says about [models] ({"id", "name"}): the benchmark lines of each one's Hugging Face model card and
-    the best few search hits, from specialist comparison sites first. A model's id is its Hugging Face id. Text, capped."""
+    the best few search hits, from specialist comparison sites first. A model's id is its Hugging Face id. Each model
+    gets an equal share of RESEARCH_CAP (2.5.16; before, the first few filled a common 9000 and the newest were cut)."""
     out = []
-    for n, m in enumerate(models[:14]):
+    models = models[:14]
+    share = max(500, RESEARCH_CAP // max(1, len(models)))
+    for n, m in enumerate(models):
         mid, name = str(m.get("id", "")), str(m.get("name", "") or m.get("id", "")).split("/")[-1]
         if not mid:
             continue
@@ -1855,7 +1861,7 @@ def research(models, say=lambda m: None):
             card = read_page(f"https://huggingface.co/{mid}/raw/main/README.md", 60000)
             lines = [l.strip() for l in re.split(r"(?<=\|)\s+(?=\|)|\n", card) if BENCH_WORDS.search(l)]
             if lines:
-                part.append("model card: " + " / ".join(lines)[:900])
+                part.append("model card: " + " / ".join(lines)[:int(share * 0.55)])  # room left for the sites' hits
         except Exception:
             pass
         try:
@@ -1866,15 +1872,15 @@ def research(models, say=lambda m: None):
         except Exception:
             pass
         if part:
-            out.append(f"{mid}:\n  " + "\n  ".join(part))
-    return "\n".join(out)[:9000]
+            out.append((f"{mid}:\n  " + "\n  ".join(part))[:share])
+    return "\n".join(out)
 
 
 def chat_rounds(jid, s, say):
     """Several questions to one model, one after the other (the recommendation review's rounds): each thought over
     first; an answer without a JSON object (it thought until its cap) asked again without thinking. The app reads
     the answers; a round that fails gives "" (its picks stay)."""
-    texts = []
+    texts, found_all = [], []
     rounds = s["rounds"][:8]
     for n, r in enumerate(rounds):
         label = str(r.get("label", ""))[:120]
@@ -1886,12 +1892,14 @@ def chat_rounds(jid, s, say):
             say(f"{head}: {msg}")
         # The web's findings on this round's candidates (from 2.5.14): before the question, so the model weighs them.
         prompt = str(r.get("prompt", ""))
+        found = ""
         if isinstance(r.get("research"), list) and r["research"]:
             check_stop(jid)
             found = research(r["research"], said)
             log(f"Chat job, round {n + 1}: looked up {len(r['research'])} models on the web, {len(found)} characters found")
             if found:
                 prompt += "\n\n" + str(r.get("research_head") or "Found on the web:") + "\n" + found
+        found_all.append(found)
         for think in (True, False):
             said("thinking it over" if think else "writing the list")
             # Thinking gets its own room (think_tokens): with 8000 a 27B model thought until the cap in every round.
@@ -1918,7 +1926,8 @@ def chat_rounds(jid, s, say):
         texts.append(text)
     if not any(texts):
         raise RuntimeError("No round gave an answer in the expected form.")
-    return {"texts": texts}, f"{sum(1 for t in texts if t)} of {len(texts)} rounds answered"
+    # The findings go back too: the app shows them with each pick (what the web said).
+    return {"texts": texts, "research": found_all}, f"{sum(1 for t in texts if t)} of {len(texts)} rounds answered"
 
 
 RUNNERS = {"speed": run_speed, "quality": run_quality, "image": run_image, "video": run_video,
