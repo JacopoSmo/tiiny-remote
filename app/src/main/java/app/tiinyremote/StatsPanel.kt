@@ -407,13 +407,19 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                             Stat("NPU memory", memGb, Modifier.weight(1f))
                             Stat("CPU", fmt(st?.cpuPct, "%"), Modifier.weight(1f))
                         }
+                        val df = st?.diskFreeGb
+                        val dt = st?.diskTotalGb
                         Row {
                             Stat("CPU RAM", st?.ramUsedGb?.let { u -> st?.ramTotalGb?.let { t -> "${gbText(u)} / ${gbText(t)} GB" } } ?: fmt(st?.memPct, "%"), Modifier.weight(1f))
-                            if (st?.npuPowerW != null) Stat("NPU power", fmt(st.npuPowerW, " W", 1), Modifier.weight(1f))
+                            // Beside it, the Tiiny's storage: what's free of all (under 10 GB free in red).
+                            if (df != null && dt != null) Stat("Storage free", "${Math.round(df)} / ${Math.round(dt)} GB", Modifier.weight(1f), hot = df < 10)
                             else Spacer(Modifier.weight(1f))
                         }
-                        if (st?.npuTempC != null) Row {
-                            Stat("Hottest sensor", fmt(st.npuTempC, " °C"), Modifier.weight(1f), hot = st.npuTempC > 80)
+                        if (st?.npuTempC != null || st?.npuPowerW != null) Row {
+                            if (st?.npuTempC != null) Stat("Hottest sensor", fmt(st.npuTempC, " °C"), Modifier.weight(1f), hot = st.npuTempC > 80)
+                            else Spacer(Modifier.weight(1f))
+                            if (st?.npuPowerW != null) Stat("NPU power", fmt(st.npuPowerW, " W", 1), Modifier.weight(1f))
+                            else Spacer(Modifier.weight(1f))
                         }
                         val temps = st?.temps.orEmpty()
                         if (temps.isNotEmpty()) {
@@ -446,19 +452,12 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                                 color = MaterialTheme.colorScheme.error,
                             )
                         }
-                        val df = st?.diskFreeGb
-                        val dt = st?.diskTotalGb
-                        if (df != null && dt != null) {
-                            Text(
-                                "Storage: ${Math.round(df)} GB free of ${Math.round(dt)} GB",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (df < 10) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                         Text(
                             when {
                                 st == null -> "Reading…"
                                 st.dashboard -> "Live from the on-device dashboard (port 9109) · every 3 s"
+                                // Temperatures may come from the NAS agent: then only power is missing.
+                                temps.isNotEmpty() -> "This TiinyOS doesn't report power, so it's hidden; the temperatures come through the NAS agent. NPU memory shows while a model is loaded."
                                 else -> "This TiinyOS doesn't report power or temperature, so they're hidden. NPU memory shows while a model is loaded."
                             },
                             style = MaterialTheme.typography.bodySmall,
