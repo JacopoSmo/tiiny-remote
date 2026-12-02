@@ -1012,9 +1012,12 @@ object NasAgent {
     const val NEWEST = "2.5.11"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
-    fun outdated(version: String): Boolean {
+    fun outdated(version: String): Boolean = older(version, NEWEST)
+
+    /** True when [version] is older than [than]; unknown ("") isn't. */
+    fun older(version: String, than: String): Boolean {
         val v = version.split('.').map { it.toIntOrNull() ?: return false }
-        val n = NEWEST.split('.').map { it.toInt() }
+        val n = than.split('.').map { it.toIntOrNull() ?: return false }
         for (i in 0 until maxOf(v.size, n.size)) {
             val a = v.getOrElse(i) { 0 }
             val b = n.getOrElse(i) { 0 }
@@ -1023,8 +1026,13 @@ object NasAgent {
         return false
     }
 
+    const val updateHow = "Update it: Automate → Connectors → Set up NAS, step 5."
+
     /** The line that says how to update an older agent. */
     fun updateLine(version: String) = "NAS agent $version is older than $NEWEST, which this app comes with: update it (Automate → Connectors → Set up NAS, step 5)."
+
+    /** The agent's version, from /status ("" when it doesn't say). */
+    fun version(c: Connectors): String = runCatching { JSONObject(call(c, "GET", "/status", log = false).second).optString("version") }.getOrDefault("")
 
     fun jobs(c: Connectors, log: Boolean = true): List<NasJob> {
         val a = JSONObject(call(c, "GET", "/jobs", log = log).second).optJSONArray("jobs") ?: JSONArray()

@@ -10,6 +10,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   your home network through WebSockets.
 - Update the NAS agent to **2.5.11** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.8
+- **A job the NAS agent is too old for isn't sent:** the app asks the agent's version first and says to update it.
+  The recommendation review went to agent 2.5.10, which doesn't know its rounds yet, and failed twice with
+  "KeyError: 'prompt'"; now it says "This needs NAS agent 2.5.11 or newer; it's 2.5.10. Update it: …". Grading the
+  grader's own answers afterwards needs 2.5.9.
+
 ## What's new in 5.4.7
 - **What needs the NAS agent is greyed without it, instead of missing or failing:** every 🌙 Tonight (Create, the
   tests, the recommended models) stays in place, greyed when the NAS agent isn't set up or the night shift is off, and
