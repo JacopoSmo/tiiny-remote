@@ -1,5 +1,6 @@
 package app.tiinyremote
 
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AssistChip

@@ -1,5 +1,6 @@
 package app.tiinyremote
 
+import androidx.compose.material.icons.filled.Close
 import android.annotation.SuppressLint
 import android.util.Base64
 import android.view.ViewGroup
