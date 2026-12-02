@@ -999,8 +999,16 @@ object NasAgent {
             // The night shift's hours, and the models to load ahead (Settings → Night shift, and In the background).
             .put("night", JSONObject().put("on", s.nightShift).put("from", s.nightFrom).put("to", s.nightTo))
             .put("preload", JSONObject().put("on", s.loadAhead == "auto").put("plan", LoadAhead.plan(ctx)))
+        // The same config again within a minute (Save, then Test) isn't sent twice; a change always is.
+        val sum = cfg.toString().hashCode()
+        if (sum == lastSent && System.currentTimeMillis() - lastSentAt < 60_000) return
         call(c, "PUT", "/config", cfg, 20)
+        lastSent = sum
+        lastSentAt = System.currentTimeMillis()
     }
+
+    @Volatile private var lastSent = 0
+    @Volatile private var lastSentAt = 0L
 
     // ---------- jobs: tests and the night shift (agent 2.0) ----------
 
