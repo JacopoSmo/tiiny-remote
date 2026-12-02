@@ -10,6 +10,15 @@ Download the .apk below on your phone and open it to install or update (or in th
   your home network through WebSockets.
 - Update the NAS agent to **2.5.11** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.10 (NAS agent 2.5.13)
+- **The review on the NAS thinks with more room:** 24,000 tokens per round instead of 8,000 (with 8,000, Qwen3.8-27B
+  thought until the cap in every round, about 9 minutes each, and the list came only from the quick answer without
+  thinking). About 1 to 1.5 hours at night; if it still runs out, the quick answer counts as before. On the phone it
+  stays as it was.
+- **"{}" counts as "nothing better":** a round that answers with an empty object keeps its picks without a warning.
+- **👍 follows the review on the NAS:** waiting (the queued message), running (its round and characters, read every
+  5 s), then done (what changed) or failed; the "Added to tonight's queue" line no longer stays after it ran.
+
 ## What's new in 5.4.9 (NAS agent 2.5.12)
 - **The NAS queue keeps up:** its lines are read again every 5 s while shown (they were read once when the page
   opened, so a running job showed "22k characters" while ⏳ in the status panel already showed the next round at "0k").

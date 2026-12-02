@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.5.12"
+VERSION = "2.5.13"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1797,7 +1797,9 @@ def chat_rounds(jid, s, say):
             say(f"{head}: {msg}")
         for think in (True, False):
             said("thinking it over" if think else "writing the list")
-            body = {"model": s["model"], "max_tokens": int(s.get("max_tokens", 8000)),
+            # Thinking gets its own room (think_tokens): with 8000 a 27B model thought until the cap in every round.
+            room = int(s.get("think_tokens") or s.get("max_tokens", 8000)) if think else int(s.get("max_tokens", 8000))
+            body = {"model": s["model"], "max_tokens": min(room, 32000),
                     "messages": [{"role": "system", "content": s.get("system") or system()},
                                  {"role": "user", "content": str(r.get("prompt", ""))}]}
             if not think:

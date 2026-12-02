@@ -186,6 +186,16 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                 }
                 busy?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 result?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                // The review on the NAS: waiting (the queued message), running (its step, read every 5 s), or done.
+                val note by Recs.nasNote.collectAsState()
+                val queue by st.nasQueue.collectAsState()
+                val job = queue.firstOrNull { it.title.startsWith(RECS_TITLE) }
+                if (note != null || job != null) LaunchedEffect(job?.id) { while (true) { st.refreshQueue(); kotlinx.coroutines.delay(5000) } }
+                when {
+                    job?.status == "running" -> SignText("🌙 On the NAS now: ${job.progress.ifBlank { "starting" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    job?.status == "failed" -> Text("The review on the NAS failed: ${job.summary.take(160)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    else -> note?.let { SignText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // The review on the NAS in the night shift: the phone needn't stay on (an update stopped it once).
                     TonightButton(

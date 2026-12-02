@@ -428,6 +428,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (!deviceBusy.compareAndSet(false, true)) { _recResult.value = "Something else is using the Tiiny's models. Try again when it's done."; return }
         _recBusy.value = "Starting…"
         _recResult.value = null
+        Recs.nasNote.value = null
         // Kept going with the app in the background ("Keep working in the background").
         Background.set(getApplication(), "recs", "Reviewing the recommended models")
         viewModelScope.launch {
@@ -471,8 +472,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     val rs = Recs.rounds(store, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value))
                     NightShift.submit(getApplication(), "chat", "night", "$RECS_TITLE (by ${m.name})", NightShift.recsSpec(m, rs))
                     Recs.sent(getApplication(), rs, store.map { it.id }.toSet())
-                    NightShift.queuedText(getApplication(), "${m.name} reviews the recommended models", "They're updated when it's done.")
+                    // Shown while it waits; once it runs, the queue's line shows its round, and when it's back, the outcome.
+                    Recs.nasNote.value = NightShift.queuedText(getApplication(), "${m.name} reviews the recommended models", "They're updated when it's done.")
                 }
+                null
             } catch (e: Exception) {
                 "Couldn't queue the review on the NAS: ${e.message}"
             }

@@ -223,7 +223,8 @@ object Recs {
                 .filter { it.task in r.keys && it.id in ids }
                 .groupBy { it.task }.forEach { (t, l) -> got[t] = l.distinctBy { it.id }.take(2) }
         }
-        if (got.isEmpty()) throw MediaException("$by named no model from the Store. Try again, or with another model.")
+        // Every list empty (nothing better found) isn't a failure; no list at all is.
+        if (got.isEmpty() && answers.none { it != null && it.length() == 0 }) throw MediaException("$by named no model from the Store. Try again, or with another model.")
         val old = _set.value.recs.groupBy { it.task }
         val merged = TASKS.flatMap { t -> got[t.key] ?: old[t.key].orEmpty() }
         val changed = TASKS.filter { t -> got[t.key]?.map { it.id } != null && got[t.key]!!.map { it.id } != old[t.key].orEmpty().map { it.id } }
@@ -236,13 +237,21 @@ object Recs {
         return summary
     }
 
-    /** The list in an answer: its JSON object's "recs" (thinking left out); null if there's none. */
+    /**
+     * The list in an answer: its JSON object's "recs" (thinking left out); null if there's none. An object without
+     * "recs" ("{}", as a review answered when it found nothing better) is an empty list: the picks stay.
+     */
     fun recsOf(raw: String): JSONArray? {
         val text = raw.withoutThinking()
         val start = text.indexOf('{')
         val end = text.lastIndexOf('}')
-        return if (start in 0 until end) runCatching { JSONObject(text.substring(start, end + 1)).getJSONArray("recs") }.getOrNull() else null
+        if (start !in 0 until end) return null
+        val o = runCatching { JSONObject(text.substring(start, end + 1)) }.getOrNull() ?: return null
+        return o.optJSONArray("recs") ?: if (o.length() == 0) JSONArray() else null
     }
+
+    /** The review on the NAS, for 👍: queued, then what came of it (the queue line shows it running meanwhile). */
+    val nasNote = MutableStateFlow<String?>(null)
 
     // ---------- on the NAS (🌙 Tonight): the rounds sent, the answers read when the job comes back ----------
 
@@ -266,7 +275,7 @@ object Recs {
         val ids = p.getJSONArray("ids").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
         val answers = rs.indices.map { i -> texts?.optString(i).orEmpty().let { if (it.isBlank()) null else recsOf(it) } }
         rs.zip(answers).forEachIndexed { i, (r, a) -> if (a == null) ApiLog.add("Recommendation review on the NAS, round ${i + 1} (${r.label}): no list; those picks stay", "Models", isProblem = true) }
-        return apply(ctx, by, rs, answers, ids).also { pending(ctx).delete() }
+        return apply(ctx, by, rs, answers, ids).also { pending(ctx).delete(); nasNote.value = "🌙 Done on the NAS: $it" }
     }
 
     /**
