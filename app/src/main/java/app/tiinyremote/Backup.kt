@@ -35,7 +35,7 @@ object Backup {
     /** The secrets, by preference file and key, that only this phone's key can read. */
     private val SECRETS = mapOf(
         "tiiny_remote" to listOf("api_key", "nas_password", "tiiny_password", "tavily_key", "auth_key"),
-        "connectors" to listOf("imap_password", "ics_url", "nas_token", "ntfy_token"),
+        "connectors" to listOf("imap_accounts", "imap_password", "ics_url", "nas_token", "ntfy_token"),
         "code" to listOf("gh_token"),
     )
 
