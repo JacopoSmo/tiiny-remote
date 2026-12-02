@@ -1,5 +1,10 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## What's new in 5.4.5
+- **Tests by themselves wait for results to come in:** a test done on the NAS whose results the app hasn't fetched
+  yet counts as running. At 07:39 Gaps sent the Reference again for 8 models whose new results (graded by today's
+  grader) arrived at 07:42, so the job it sent was needless. Speed tests on the NAS count too.
+
 ## What's new in 5.4.4
 - **✕ in the NAS queue asks first:** a running job asks "Stop and take out?", a waiting one "Take it out of the
   queue?" (a mistaken tap took out the night's quality test of 9 models).

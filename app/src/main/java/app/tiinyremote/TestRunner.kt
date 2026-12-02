@@ -962,9 +962,14 @@ class Tests(
             try {
                 val jobs = NasAgent.jobs(NightShift.connectors(app), log = false)
                 // One of ours already waiting or running: nothing new until it's done.
-                jobs.firstOrNull { it.active && it.kind == "quality" }?.let { j ->
+                // A test of ours waiting, running, or done with its results not yet in the app: nothing new until
+                // they're in (Gaps at 07:39 sent 8 Reference tests again whose new results came in 3 minutes later).
+                jobs.firstOrNull { (it.kind == "quality" || it.kind == "speed") && (it.active || it.status == "done") }?.let { j ->
                     // Said once per waiting job, not every 10 minutes.
-                    if (autoWaitSaid != j.id) ApiLog.add("Tests by themselves: \"${j.title}\" is queued or running on the NAS; the next round waits for it", "Chat")
+                    if (autoWaitSaid != j.id) ApiLog.add(
+                        "Tests by themselves: \"${j.title}\" " + (if (j.active) "is queued or running on the NAS" else "is done; its results aren't in the app yet") +
+                            "; the next round waits for it", "Chat",
+                    )
                     autoWaitSaid = j.id
                     return@launch
                 }
