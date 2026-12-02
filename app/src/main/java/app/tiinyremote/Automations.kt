@@ -800,12 +800,25 @@ object NasAgent {
         conn.connectTimeout = 8_000
         conn.readTimeout = timeoutSec * 1000
         conn.requestMethod = method
-        conn.setRequestProperty("Authorization", "Bearer ${c.nasToken.trim()}")
+        conn.setRequestProperty("Authorization", "Bearer ${tokenOrWhy(c.nasToken)}")
         conn.setRequestProperty("Accept", "application/json")
         // Which app asks, in a header: agents before 1.5 ignore it (a ?app= in the address made them answer 404).
         conn.setRequestProperty("X-Tiiny-App", app)
         return conn
     }
+
+    /**
+     * The token as sent; one with a space or line break in it (a pasted command, two lines) stops here, so the
+     * HTTP library's error, which quotes the whole header, never puts it in the log.
+     */
+    fun tokenOrWhy(token: String): String {
+        val t = token.trim()
+        if (t.any { it.code !in 0x21..0x7e }) throw MediaException(TOKEN_WHY)
+        return t
+    }
+
+    const val TOKEN_WHY = "The token has a space or line break in it: that looks like the command, not the token. Run the " +
+        "command on the NAS and paste only the line it prints."
 
     /** Is this failure an agent that doesn't speak TLS (older than 1.7), with nothing pinned yet? Then ask plainly. */
     private fun plainAgent(c: Connectors, e: Exception): Boolean {
@@ -999,8 +1012,16 @@ object NasAgent {
             // The night shift's hours, and the models to load ahead (Settings → Night shift, and In the background).
             .put("night", JSONObject().put("on", s.nightShift).put("from", s.nightFrom).put("to", s.nightTo))
             .put("preload", JSONObject().put("on", s.loadAhead == "auto").put("plan", LoadAhead.plan(ctx)))
+        // The same config again within a minute (Save, then Test) isn't sent twice; a change always is.
+        val sum = cfg.toString().hashCode()
+        if (sum == lastSent && System.currentTimeMillis() - lastSentAt < 60_000) return
         call(c, "PUT", "/config", cfg, 20)
+        lastSent = sum
+        lastSentAt = System.currentTimeMillis()
     }
+
+    @Volatile private var lastSent = 0
+    @Volatile private var lastSentAt = 0L
 
     // ---------- jobs: tests and the night shift (agent 2.0) ----------
 
@@ -1068,7 +1089,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.6.0"
+    const val NEWEST = "2.6.1"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)

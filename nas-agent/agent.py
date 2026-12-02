@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.6.0"
+VERSION = "2.6.1"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1864,45 +1864,162 @@ def run_chat(j, say):
 
 
 # Sites that compare models for a living: their findings come first (agent 2.5.14).
-BENCH_SITES = ("artificialanalysis.ai", "lmarena.ai", "livebench.ai", "llm-stats.com", "huggingface.co", "openrouter.ai",
-               "epoch.ai", "paperswithcode.com", "arxiv.org", "swebench.com", "aider.chat", "scale.com", "vellum.ai",
-               "openlm.ai", "klu.ai", "lmsys.org", "github.com")
-BENCH_WORDS = re.compile(r"(?i)\b(mmlu|gpqa|livebench|aime|math|swe-?bench|humaneval|livecodebench|ifeval|arena|elo|mt-?bench|"
-                         r"bbh|hle|wer|cer|mos|fid|geneval|dpg|clip|ocr|docvqa|chartqa|mmmu|benchmark|score|leaderboard|tok/s|tokens/s)\b")
+# Sites that measure models themselves (leaderboards, benchmark makers). Not GitHub, Reddit, YouTube or the sites that
+# copy spec sheets: in the review of 2 Dec their hits were installers, other models' videos and empty spec pages.
+BENCH_SITES = ("artificialanalysis.ai", "lmarena.ai", "livebench.ai", "llm-stats.com", "epoch.ai", "swebench.com",
+               "aider.chat", "scale.com", "paperswithcode.com", "arxiv.org", "openlm.ai", "vellum.ai", "lmsys.org",
+               "huggingface.co/spaces/open-llm-leaderboard", "huggingface.co/papers")
+# Benchmark names only: a generic word ("score", "benchmark", "math") let a card's description through as a "finding".
+BENCH_NAMES = re.compile(
+    r"(?i)\b(?:mmlu(?:-pro|-redux)?|gpqa|livebench|aime\s?\d*|math-?500|swe-?bench|humaneval\+?|mbpp|livecodebench|ifeval|"
+    r"arena[- ]?hard|elo|mt-?bench|bbh|hle|humanity.s last exam|tau2?-?bench|bfcl|aider|simpleqa|musr|"
+    r"wer|cer|utmos|mos|fid|geneval|dpg(?:-bench)?|hpsv?\d|clip ?score|docvqa|chartqa|ocrbench|olmocr|omnidocbench|mmmu|"
+    r"mathvista|ai2d|mteb|beir|ndcg|seed-?tts|librispeech|fleurs|t2i|genai-?bench|vbench|intelligence index)(?![a-z])")
+NUMBER = re.compile(r"(?<![\w.])\d{1,3}(?:[.,]\d+)?\s?%?(?![\w.])")
+# Models whose safety training was taken out on purpose: tested if you like, never recommended (2.6.1).
+UNCENSORED = re.compile(r"(?i)abliterat|heretic|uncensor")
+
+RESEARCH_PER_MODEL = 1500  # characters of findings per model
 
 
-RESEARCH_PER_MODEL = 1500  # characters of findings per model: its card's benchmark lines and three sites' hits
+def hf_model(mid, memo):
+    """A Hugging Face model's facts ({} if there's none of that name), each asked once per review."""
+    if mid not in memo:
+        try:
+            _, _, raw = http(f"https://huggingface.co/api/models/{urllib.parse.quote(mid, safe='/')}", timeout=20)
+            memo[mid] = json.loads(raw)
+        except Exception:
+            memo[mid] = {}
+    return memo[mid]
+
+
+def hf_card(mid, memo):
+    """A model card's markdown, with its lines (read_page would join them into one line, tables and all)."""
+    key = "card:" + mid
+    if key not in memo:
+        try:
+            _, _, raw = http(f"https://huggingface.co/{mid}/raw/main/README.md", timeout=20, max_bytes=400_000)
+            memo[key] = raw.decode("utf-8", "replace")
+        except Exception:
+            memo[key] = ""
+    return memo[key]
+
+
+def lineage(mid, memo):
+    """[(id, how)]: the model itself, then the model it was made from, up to two steps back (a fine-tune's or a
+    quantization's card rarely has numbers; its original's does). The Tiiny's "-Turbo" ids are tried without it too."""
+    out, seen = [], set()
+    first = [mid] + ([re.sub(r"(?i)-turbo$", "", mid)] if re.search(r"(?i)-turbo$", mid) else [])
+    cur = next((m for m in first if hf_model(m, memo)), None)
+    how = "itself" if cur == mid else "without -Turbo"
+    for _ in range(3):
+        if not cur or cur in seen:
+            break
+        seen.add(cur)
+        out.append((cur, how))
+        base = (hf_model(cur, memo).get("cardData") or {}).get("base_model")
+        base = base[0] if isinstance(base, list) and base else base
+        cur, how = (base if isinstance(base, str) and hf_model(base, memo) else None), "base model"
+    return out
+
+
+def evals(info):
+    """The evaluation results the authors entered as data (model-index): "GPQA 71.2" each."""
+    out = []
+    for entry in (info.get("cardData") or {}).get("model-index") or []:
+        if not isinstance(entry, dict):
+            continue
+        for r in entry.get("results") or []:
+            ds = (r.get("dataset") or {}).get("name") or (r.get("dataset") or {}).get("type") or ""
+            for m in r.get("metrics") or []:
+                v = m.get("value")
+                if isinstance(v, (int, float)) and ds:
+                    out.append(f"{ds} {round(v, 2)}" + (f" ({m.get('type')})" if m.get("type") not in (None, "", "accuracy", "acc") else ""))
+    return out[:16]
+
+
+def card_rows(card):
+    """A card's benchmark tables: their header row, then only rows that name a benchmark and hold a number. Bullet
+    lines like "- GPQA: 71.2" count too. The front matter, prose and licence stay out."""
+    card = re.sub(r"(?s)\A---.*?\n---\s*\n", "", card)
+    out, header = [], None
+    for line in card.splitlines():
+        l = line.strip()
+        if l.startswith("|"):
+            cells = [c.strip(" *`") for c in l.strip("|").split("|")]
+            if all(re.fullmatch(r":?-{2,}:?", c) or not c for c in cells):
+                continue
+            row = " | ".join(cells)
+            if header is None:
+                header = row
+                if BENCH_NAMES.search(row) and NUMBER.search(row):
+                    out.append(row)
+                continue
+            if BENCH_NAMES.search(row) and NUMBER.search(row):
+                if header not in out:
+                    out.append(header)  # which column is which
+                out.append(row)
+        else:
+            header = None
+            if re.match(r"^[-*•]\s", l) and BENCH_NAMES.search(l) and NUMBER.search(l) and len(l) < 200:
+                out.append(l.lstrip("-*• "))
+    return out
+
+
+def site_findings(name, short):
+    """Sentences about this model, with a benchmark and a number, from the benchmark sites only (a page is opened
+    only when a search hit is on one of them). Nothing found is fine: the review then knows the web has nothing."""
+    out = []
+    try:
+        hits, _ = search(f'"{short}" benchmark', count=10)
+    except Exception:
+        return out
+    hits = [h for h in hits if any(d in (urllib.parse.urlsplit(h[1]).netloc + urllib.parse.urlsplit(h[1]).path) for d in BENCH_SITES)]
+    want = re.compile(re.escape(short).replace(r"\-", "[- ]?"), re.I)
+    for t, u, c in hits[:3]:
+        try:
+            text = read_page(u, 200_000)
+        except Exception:
+            text = c or ""
+        for sent in re.split(r"(?<=[.!?])\s+|\s{2,}", text):
+            if want.search(sent) and BENCH_NAMES.search(sent) and NUMBER.search(sent) and len(sent) < 400:
+                out.append(f"{urllib.parse.urlsplit(u).netloc}: {sent.strip()}")
+                if len(out) >= 4:
+                    return out
+    return out
 
 
 def research(models, say=lambda m: None):
-    """What the web says about [models] ({"id", "name"}): the benchmark lines of each one's Hugging Face model card and
-    the best few search hits, from specialist comparison sites first. A model's id is its Hugging Face id. Each model
-    gets RESEARCH_PER_MODEL (2.6.0; before, the first few filled a common 9000 and the newest were cut)."""
-    out = []
-    models = models[:14]
+    """Benchmark numbers for [models] ({"id", "name"}), from where they're reliable (2.6.1):
+    1. the results the authors entered as data, then the benchmark rows of the model card, for the model itself and,
+       for a fine-tune or quantization, the model it was made from (labelled so);
+    2. only if those have no numbers: sentences naming the model with a benchmark and a number, from benchmark sites;
+    3. else "no benchmark numbers found", said plainly.
+    Each model gets RESEARCH_PER_MODEL; models made to drop their safety training are left out."""
+    out, memo = [], {}
+    models = [m for m in models if not UNCENSORED.search(str(m.get("id", "")))][:14]
     share = RESEARCH_PER_MODEL
     for n, m in enumerate(models):
-        mid, name = str(m.get("id", "")), str(m.get("name", "") or m.get("id", "")).split("/")[-1]
+        mid = str(m.get("id", ""))
+        name = str(m.get("name", "") or mid).split("/")[-1]
         if not mid:
             continue
-        say(f"looking up {name} ({n + 1} of {min(len(models), 14)})")
+        say(f"looking up {name} ({n + 1} of {len(models)})")
         part = []
-        try:
-            card = read_page(f"https://huggingface.co/{mid}/raw/main/README.md", 60000)
-            lines = [l.strip() for l in re.split(r"(?<=\|)\s+(?=\|)|\n", card) if BENCH_WORDS.search(l)]
-            if lines:
-                part.append("model card: " + " / ".join(lines)[:int(share * 0.55)])  # room left for the sites' hits
-        except Exception:
-            pass
-        try:
-            hits, _ = search(f"{name} benchmark comparison", count=8)
-            hits.sort(key=lambda h: 0 if any(d in urllib.parse.urlsplit(h[1]).netloc for d in BENCH_SITES) else 1)
-            for t, u, c in hits[:3]:
-                part.append(f"{urllib.parse.urlsplit(u).netloc}: {t} — {(c or '')[:220]}")
-        except Exception:
-            pass
-        if part:
-            out.append((f"{mid}:\n  " + "\n  ".join(part))[:share])
+        for src, how in lineage(mid, memo):
+            got = evals(hf_model(src, memo))
+            rows = card_rows(hf_card(src, memo))
+            label = "its model card" if how != "base model" else f"model card of {src} (the model it was made from)"
+            if got:
+                part.append(f"{label}, results as data: " + ", ".join(got))
+            if rows:
+                part.append(f"{label}, benchmark table: " + " / ".join(rows))
+            if got or rows:
+                break
+        if not part:
+            short = re.sub(r"(?i)-turbo$", "", name)
+            part = site_findings(name, short) or ["no benchmark numbers found (model card, the model it was made from and benchmark sites checked)"]
+        out.append((f"{mid}:\n  " + "\n  ".join(part))[:share])
     return "\n".join(out)
 
 

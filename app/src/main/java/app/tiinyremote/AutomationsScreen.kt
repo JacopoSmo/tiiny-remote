@@ -104,12 +104,15 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var asking: kotlinx.coroutines.Job? = null
+    private var askedAt = 0L
 
     fun refresh() {
         _list.value = store.automations()
         _runs.value = store.runs()
-        // One question to the NAS at a time: opening the page twice in a row doesn't ask (and wait 8 s) twice.
-        if (_conn.value.nasReady && asking?.isActive != true) asking = viewModelScope.launch {
+        // One question to the NAS at a time, and none again within 5 s: opening the page doesn't ask twice.
+        val now = System.currentTimeMillis()
+        if (_conn.value.nasReady && asking?.isActive != true && now - askedAt > 5_000) asking = viewModelScope.launch {
+            askedAt = now
             _nasRuns.value = try {
                 withContext(Dispatchers.IO) { NasAgent.runs(_conn.value) }
             } catch (e: Exception) {
@@ -710,7 +713,10 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlinedTextField(nasUrl, { nasUrl = it }, label = { Text("Address, e.g. http://192.168.3.10:8765") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            SecretField(token, { token = it }, "Token (AGENT_TOKEN on the NAS)")
+            SecretField(token, { token = it.trim() }, "Token (AGENT_TOKEN on the NAS)")
+            if (token.any { it.code !in 0x21..0x7e }) Text(
+                NasAgent.TOKEN_WHY, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+            )
             Text(
                 "The NAS can't read this phone's calendar: give it your calendars' private iCal links instead (optional, one per " +
                     "calendar, up to 10).",

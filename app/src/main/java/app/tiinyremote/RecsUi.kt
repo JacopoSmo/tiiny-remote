@@ -233,7 +233,7 @@ private fun RecsPromptInfo(st: StudioViewModel, onClose: () -> Unit) {
                 Text("Its question", style = MaterialTheme.typography.titleSmall)
                 PromptBox(Recs.userPrompt("Store (asked in 4 rounds: chat and text, images, voice and reading, music · 3D · video · search; each round gets its tasks and only the models of those kinds, one line each: id · type · size · NPU share · download size · context · abilities · date · description)", measured))
                 Text("Then, from the web", style = MaterialTheme.typography.titleSmall)
-                PromptBox(Recs.RESEARCH_HEAD + "\n<per model: the benchmark lines of its Hugging Face model card; the best three search hits for \u201c<name> benchmark comparison\u201d, comparison sites first>")
+                PromptBox(Recs.RESEARCH_HEAD + "\n<per model: the results entered as data and the benchmark table rows (with numbers) of its Hugging Face model card, or of the card of the model it was made from; if none, sentences naming it with a benchmark and a number from benchmark sites only (Artificial Analysis, LMArena, LiveBench…); else \u201cno benchmark numbers found\u201d. Abliterated, heretic and uncensored models are left out.>")
                 Text(
                     "Before each round the app (or the NAS, at night) looks up its candidates on the web: the current picks, the " +
                         "models measured here, then the newest, up to 14 chat models and 8 of each other kind. The model thinks it over " +
@@ -317,7 +317,7 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                     "Measured on your Tiiny: " + if (here.isEmpty()) "nothing yet (the speed and quality tests on the Test page measure it)." else here.joinToString("; ") + ".",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                // What the web said about it in the last review that looked it up (model card, comparison sites).
+                // The benchmark numbers found in the last review that looked it up (model card, its original's, benchmark sites).
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 val web = remember(id, set) { Recs.findingsOf(ctx, id) }
                 if (web != null) {
