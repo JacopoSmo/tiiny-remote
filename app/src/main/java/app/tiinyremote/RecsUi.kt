@@ -232,11 +232,14 @@ private fun RecsPromptInfo(st: StudioViewModel, onClose: () -> Unit) {
                 PromptBox(Recs.SYSTEM)
                 Text("Its question", style = MaterialTheme.typography.titleSmall)
                 PromptBox(Recs.userPrompt("Store (asked in 4 rounds: chat and text, images, voice and reading, music · 3D · video · search; each round gets its tasks and only the models of those kinds, one line each: id · type · size · NPU share · download size · context · abilities · date · description)", measured))
+                Text("Then, from the web", style = MaterialTheme.typography.titleSmall)
+                PromptBox(Recs.RESEARCH_HEAD + "\n<per model: the benchmark lines of its Hugging Face model card; the best three search hits for \u201c<name> benchmark comparison\u201d, comparison sites first>")
                 Text(
-                    "It thinks it over (several minutes) and answers in JSON; the app keeps only models that are in the Store and " +
-                        "tasks it knows, two per task at most. Staying useful: the instruction and tasks hold as long as they match " +
-                        "what you use the app for. A brand-new kind of model the AI doesn't know is judged by its description, so " +
-                        "your own speed and quality tests count for more over time: they come first in the question.",
+                    "Before each round the app (or the NAS, at night) looks up its candidates on the web: the current picks, the " +
+                        "models measured here, then the newest, up to 14 chat models and 8 of each other kind. The model thinks it over " +
+                        "and answers in JSON; the app keeps only models that are in the Store and tasks it knows, two per task at most. " +
+                        "Your own measurements outrank the web wherever a model was measured; quality comes first, speed second, and " +
+                        "the NPU share counts mainly for what runs side by side (the helper beside a main model).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

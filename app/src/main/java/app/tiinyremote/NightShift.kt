@@ -36,7 +36,7 @@ object NightShift {
     /** Sends a job; blocking. */
     /** The agent version a job needs: what an older one doesn't know fails there (the review failed with KeyError: 'prompt' on 2.5.10). */
     private fun needs(kind: String, spec: JSONObject): String? = when {
-        kind == "chat" && spec.has("rounds") -> "2.5.11" // think_tokens from 2.5.13; older ones think with 8000
+        kind == "chat" && spec.has("rounds") -> "2.5.14" // the web's findings (and think_tokens) need it
         kind == "quality" && spec.optJSONArray("models")?.length() == 0 -> "2.5.9" // grade-only: the grader's own answers
         else -> null
     }
@@ -177,7 +177,13 @@ object NightShift {
         // At night there's time to think it over: with 8000 tokens Qwen3.8-27B thought until the cap in every round
         // (about 9 minutes each) and never got to its list. Agent 2.5.13; older ones keep 8000.
         .put("think_tokens", RECS_THINK_TOKENS)
-        .put("rounds", JSONArray().also { a -> rs.forEach { r -> a.put(JSONObject().put("label", r.label).put("prompt", r.prompt)) } })
+        .put("rounds", JSONArray().also { a ->
+            rs.forEach { r ->
+                a.put(JSONObject().put("label", r.label).put("prompt", r.prompt).put("research_head", Recs.RESEARCH_HEAD)
+                    // Looked up on the web by the agent before the question (2.5.14): Hugging Face ids and names.
+                    .put("research", JSONArray(r.research.map { JSONObject().put("id", it.id).put("name", it.name) })))
+            }
+        })
 
     // Jobs sent before 5.4.10 carry the old titles ("Quality test: a new Quality set of tasks (by X)").
     fun isFresh(title: String) = title.startsWith(FRESH_TITLE) || title.startsWith("Quality test: a new Quality set")

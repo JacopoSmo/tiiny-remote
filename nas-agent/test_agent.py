@@ -697,3 +697,25 @@ class NtfyPrivacy(unittest.TestCase):
         self.assertTrue(agent.private_run({"source": "email"}))
         self.assertTrue(agent.private_run({"kind": "agent", "tools": ["web", "calendar"]}))
         self.assertFalse(agent.private_run({"source": "news", "tools": []}))
+
+
+class Research(unittest.TestCase):
+    def test_card_lines_and_specialist_hits_first(self):
+        card = "# Model\nSome intro.\n| Benchmark | Score |\n| GPQA | 61.2 |\n| MMLU-Pro | 78 |\nLicense: apache"
+        hits = [("A blog", "https://blog.example/x", "nice model"), ("AA", "https://artificialanalysis.ai/models/x", "Intelligence index 52")]
+        with mock.patch.object(agent, "read_page", return_value=card), mock.patch.object(agent, "search", return_value=(hits, "SearXNG")):
+            t = agent.research([{"id": "Q/X-27B", "name": "X-27B"}])
+        self.assertIn("GPQA | 61.2", t)
+        self.assertNotIn("License", t)
+        self.assertLess(t.index("artificialanalysis.ai"), t.index("blog.example"))
+
+    def test_research_goes_before_the_question(self):
+        seen = []
+        def fake(jid, model, body, say, *a, **k):
+            seen.append(body["messages"][1]["content"])
+            return '{"recs": []}', 1
+        spec = {"model": "m", "rounds": [{"prompt": "Q", "research": [{"id": "a/b"}], "research_head": "Web:"}]}
+        with mock.patch.object(agent, "make_room"), mock.patch.object(agent, "chat_streamed_retry", side_effect=fake), \
+                mock.patch.object(agent, "research", return_value="a/b:\n  found"), mock.patch.object(agent, "thinking_mode", return_value="switch"):
+            agent.run_chat({"id": "j", "spec": spec}, lambda *_: None)
+        self.assertEqual("Q\n\nWeb:\na/b:\n  found", seen[0])

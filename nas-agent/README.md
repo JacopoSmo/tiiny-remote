@@ -16,7 +16,8 @@ Works for Tiiny Remote around the clock, also when your phone is off or away:
   tested again in an empty night shift. When a NAS test is done, the app's next automatic test waits until its results
   are in the app.
 - **The recommended models reviewed** by the Tiiny's AI in the night shift (agent 2.5.11): the app writes the
-  questions with your measurements, the agent asks them round by round and the app reads the answers.
+  questions with your measurements, the agent looks the candidates up on the web (model cards, benchmark sites;
+  agent 2.5.14), asks them round by round and the app reads the answers.
 - **Stuck models** (agent 2.5): an answer that hangs is interrupted before it's tried again; a load that hangs for
   5 minutes unloads the biggest other model and tries again. Its requests carry the app name "Tiiny Remote NAS", so
   the Tiiny's own statistics count them apart.

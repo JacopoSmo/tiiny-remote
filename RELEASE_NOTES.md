@@ -12,6 +12,17 @@ Download the .apk below on your phone and open it to install or update (or in th
   follow one pattern, and what needs the NAS agent is greyed without it.
 - Update the NAS agent to **2.5.13** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.4.20 (NAS agent 2.5.14)
+- **The review of the recommended models looks things up on the web:** before each round, the candidates (the current
+  picks, the models measured on your Tiiny, then the newest; up to 14 chat models and 8 of each other kind) are looked
+  up: the benchmark lines of each one's Hugging Face model card and the best three search hits, from specialist
+  comparison sites first (Artificial Analysis, LMArena, LiveBench…). It's in the question as "Found on the web".
+- **Clearer weighing in its instruction:** your own measurements outrank the web wherever a model was measured; for
+  the others, the benchmarks decide (like with like, newer generations usually better); quality first, speed second;
+  the NPU share counts mainly for what runs side by side (the helper beside a main model). The why may be up to 12
+  words and names the deciding numbers. ⓘ beside "Update with the Tiiny's AI" shows it all.
+- On the NAS this needs agent **2.5.14** (the app says so if it's older).
+
 ## What's new in 5.4.19
 - **Tap a pick in the list of recommended models** (👍 at the top) for why that one: the same window as 👍 beside a
   model, also for a pick not on your Tiiny yet (its facts from the Store).

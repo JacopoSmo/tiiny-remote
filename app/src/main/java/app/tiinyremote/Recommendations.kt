@@ -132,13 +132,18 @@ object Recs {
 
     internal const val SYSTEM = "You advise which AI models to install on a small home AI computer (a Tiiny, 48 GB NPU memory). " +
         "You get its model store as a list (id · type · size in parameters · share of the NPU it needs · download size · " +
-        "context · abilities · version date · description) and a list of tasks. For each task pick the best one or two models " +
-        "FROM THE LIST ONLY. Judge by what the list says: model generation and version date (newer families usually beat older " +
-        "ones), size, abilities, description and known model families. When measurements from this very Tiiny are given, they outrank " +
-        "everything else: a model measured slow or weak here isn't recommended for that, one measured quick and good is (for the helper, " +
-        "the measured helper job time decides), and its why says so briefly (\"measured: 19 s per helper job\"). A model must fit beside others: prefer under 60% of the " +
-        "NPU unless the task needs more; for tasks marked small, prefer the smallest that does the job well. Where a task states how to rank, follow it. Do not invent ids. " +
-        "Answer with JSON only, no prose: {\"recs\":[{\"task\":\"<task key>\",\"id\":\"<exact id>\",\"why\":\"<at most 8 words>\"}]}"
+        "context · abilities · version date · description), the tasks, and often what was measured on this very Tiiny and what " +
+        "the web says (model cards and benchmark comparison sites). For each task pick the best one or two models FROM THE LIST ONLY. " +
+        "How to weigh: 1) Measurements from this Tiiny outrank everything else wherever a model was measured: they show how it " +
+        "really runs here (a model measured weak or slow isn't recommended for that; one measured good is). 2) For models not " +
+        "measured here, the web's benchmarks decide: prefer specialist comparison sites and model cards, compare like with like " +
+        "(the same benchmark), and newer model generations usually beat older ones. 3) Quality first, speed second. 4) The NPU " +
+        "share matters mainly where models run side by side: the fast helper must fit beside a main chat model, and small models " +
+        "kept loaded should be small; for a main model a large share is fine (one at a time). For tasks marked small, prefer the " +
+        "smallest that does the job well. Where a task states how to rank, follow it. The why names the deciding fact briefly, " +
+        "with numbers where you have them (\"measured 8.6 quality, 22 tok/s\", \"GPQA 61 vs 55\"). Do not invent ids or numbers. " +
+        "Answer with JSON only, no prose: {\"recs\":[{\"task\":\"<task key>\",\"id\":\"<exact id>\",\"why\":\"<at most 12 words>\"}]}"
+
 
     /** The store as lines for the model: short, one per model, the description cut. */
     private fun storeLines(store: List<StoreModel>): String = store.joinToString("\n") { m ->
@@ -178,27 +183,76 @@ object Recs {
     )
 
     /** One round of the review: its task keys, a label, and the question (the Store models of the kinds it needs). */
-    data class Round(val keys: List<String>, val label: String, val prompt: String)
+    data class Round(val keys: List<String>, val label: String, val prompt: String, val research: List<StoreModel> = emptyList())
+
+    /** Put before the web's findings in a round's question. */
+    const val RESEARCH_HEAD = "Found on the web (model cards on Hugging Face and benchmark comparison sites; for models measured on this Tiiny, the measurements above outrank these):"
+
+    /**
+     * The models of a round worth looking up on the web: the current picks for its tasks, those measured here, then the
+     * newest (by version date); at most [most].
+     */
+    fun candidates(part: List<StoreModel>, keys: List<String>, measured: Set<String>, most: Int): List<StoreModel> {
+        val picks = _set.value.recs.filter { it.task in keys }.map { it.id }.toSet()
+        return part.sortedWith(compareBy<StoreModel>(
+            { if (it.id in picks) 0 else if (it.id.substringAfterLast('/') in measured) 1 else 2 },
+            { -(it.versionLabel.filter(Char::isDigit).toLongOrNull() ?: 0L) },
+        )).take(most)
+    }
+
+    /**
+     * What the web says about [models] (on the phone; the NAS agent does the same): the benchmark lines of each one's
+     * Hugging Face model card (its id is its Hugging Face id) and the best few search hits, specialist sites first.
+     */
+    fun research(settings: AppSettings, models: List<StoreModel>, p: Progress?): String {
+        val sites = listOf("artificialanalysis.ai", "lmarena.ai", "livebench.ai", "llm-stats.com", "huggingface.co", "openrouter.ai",
+            "epoch.ai", "paperswithcode.com", "arxiv.org", "swebench.com", "aider.chat", "scale.com", "vellum.ai", "lmsys.org", "github.com")
+        val words = Regex("(?i)\\b(mmlu|gpqa|livebench|aime|math|swe-?bench|humaneval|livecodebench|ifeval|arena|elo|mt-?bench|bbh|hle|wer|cer|mos|fid|geneval|dpg|clip|ocr|docvqa|chartqa|mmmu|benchmark|score|leaderboard|tok/s|tokens/s)\\b")
+        val out = StringBuilder()
+        for ((n, m) in models.withIndex()) {
+            if (p?.cancelled() == true) break
+            p?.update("Looking up ${m.name} on the web (${n + 1} of ${models.size})", null)
+            val part = ArrayList<String>()
+            runCatching { WebSearch.read("https://huggingface.co/${m.id}/raw/main/README.md", 60000) }.getOrNull()?.let { card ->
+                val lines = card.lines().map { it.trim() }.filter { words.containsMatchIn(it) }
+                if (lines.isNotEmpty()) part.add("model card: " + lines.joinToString(" / ").take(900))
+            }
+            runCatching { WebSearch.search(settings, "${m.name} benchmark comparison", 8).hits }.getOrNull()?.let { hits ->
+                for (h in hits.sortedBy { h -> if (sites.any { it in (runCatching { java.net.URL(h.url).host }.getOrNull() ?: "") }) 0 else 1 }.take(3)) {
+                    part.add((runCatching { java.net.URL(h.url).host }.getOrNull() ?: "") + ": " + h.title + " — " + h.snippet.take(220))
+                }
+            }
+            if (part.isNotEmpty()) out.append(m.id).append(":\n  ").append(part.joinToString("\n  ")).append('\n')
+            if (out.length > 9000) break
+        }
+        return out.toString().take(9000)
+    }
 
     /** The review's rounds for [store]; what was measured here (chat models) goes only in the first. */
-    fun rounds(store: List<StoreModel>, measured: String): List<Round> = ROUNDS.withIndex().mapNotNull { (n, round) ->
+    fun rounds(store: List<StoreModel>, measured: String, measuredNames: Set<String> = emptySet()): List<Round> = ROUNDS.withIndex().mapNotNull { (n, round) ->
         val (keys, fits) = round
         val tasks = TASKS.filter { it.key in keys }
         val part = store.filter(fits)
         if (part.isEmpty()) null
         else Round(keys, tasks.joinToString(", ") { it.label },
-            userPrompt("Store (${part.size} models of these kinds):\n${storeLines(part)}", if (n == 0) measured else "", tasks))
+            userPrompt("Store (${part.size} models of these kinds):\n${storeLines(part)}", if (n == 0) measured else "", tasks),
+            // Chat models are the most and the most measured: more of them looked up.
+            candidates(part, keys, measuredNames, if (n == 0) 14 else 8))
     }
 
-    fun update(ctx: Context, c: DeviceClient, model: ModelInfo, store: List<StoreModel>, p: Progress, measured: String = ""): String {
+    fun update(ctx: Context, c: DeviceClient, model: ModelInfo, store: List<StoreModel>, p: Progress, measured: String = "",
+               measuredNames: Set<String> = emptySet(), settings: AppSettings? = null): String {
         ApiLog.add("Recommendation review started: ${model.name} reviews ${store.size} Store models for ${TASKS.size} tasks, in ${ROUNDS.size} rounds", "Models")
         val mode = Tools.thinkingMode(c, model.id)
-        val rs = rounds(store, measured)
+        val rs = rounds(store, measured, measuredNames)
         val answers = rs.withIndex().map { (n, r) ->
             if (p.cancelled()) throw MediaException("Stopped")
+            // The web's findings on the round's candidates, before the question.
+            val found = if (settings == null) "" else research(settings, r.research, p)
+            val prompt = if (found.isBlank()) r.prompt else r.prompt + "\n\n" + RESEARCH_HEAD + "\n" + found
             try {
                 Work.labelled("Reviewing the recommended models (${n + 1} of ${rs.size}: ${r.label})") {
-                    round(c, model, mode, r.prompt, "${n + 1} of ${rs.size}", p)
+                    round(c, model, mode, prompt, "${n + 1} of ${rs.size}", p)
                 }
             } catch (e: MediaException) {
                 if (p.cancelled()) throw e
