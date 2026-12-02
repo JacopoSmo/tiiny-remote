@@ -1,0 +1,486 @@
+package app.tiinyremote
+
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.DropdownMenuItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import android.content.Context
+import java.util.Locale
+
+// The quality test: models, tasks and grader, the tests still to finish, the switches, statistics.
+
+/** Four values in one, for a list of rows. */
+internal data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+/** The quality test: which models, who grades, start or stop, the latest result and 📊 Quality statistics. */
+@Composable
+internal fun QualitySection(s: UiState, st: StudioViewModel) {
+    val t = st.tests
+    val chatModels = s.models.filter { it.isChat && !it.isPromptEnhancer }.sortedBy { it.name.lowercase() }
+    val quality by t.quality.collectAsState()
+    var chosen by remember { mutableStateOf(t.qualitySet().filter { id -> chatModels.any { it.id == id } }) }
+    var results by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf(false) }
+    val testing = quality?.startsWith("Testing") == true
+    val history0 by t.qualityHistory.collectAsState()
+    var graderTick by remember { mutableStateOf(0) }
+    val ctx = LocalContext.current
+    val nas = remember(s.settings) { NightShift.ready(ctx) }
+    val tonight = remember(s.settings) { NightShift.tonight(ctx, s.settings) }
+    val recMains = if (s.settings.showRecs) Recs.forTasks(Recs.tasksFor("chat")).map { it.id }.toSet() else emptySet()
+    val freshSets by t.freshSets.collectAsState()
+    var setId by remember(freshSets) { mutableStateOf(t.chosenTaskSet().id) }
+    val set = t.taskSet(setId)
+    // The same grader as the tests by themselves: the Reference's kept one, else the best model by quality so far.
+    val judge = remember(s.models, history0, setId, graderTick) { t.graderFor(setId, s.models) }
+    val history by t.qualityHistory.collectAsState()
+    // ✓ / ?: has this model been graded on the chosen set of tasks?
+    val gradedHere = remember(history, setId) { history.filter { it.set == setId && !it.average.isNaN() }.map { it.model }.toSet() }
+    Box {
+        var pick by remember { mutableStateOf(false) }
+        // A test on the NAS leaves the phone free: the next one can be chosen meanwhile (for 🌙 Tonight).
+        OutlinedButton(onClick = { pick = true }, modifier = Modifier.fillMaxWidth(), enabled = !testing || nas) {
+            Text(
+                "Models: " + (if (chosen.isEmpty()) "choose up to 9" else "${chosen.size} chosen") + "  ▾",
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        ScaledDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
+            DropdownMenuItem(text = { Text("Clear the list") }, onClick = { chosen = emptyList(); t.setQualitySet(chosen); pick = false })
+            HorizontalDivider()
+            for (m in chatModels) {
+                val on = m.id in chosen
+                DropdownMenuItem(
+                    text = {
+                        MarkedModel(m.testKey in gradedHere, on, m.name + (if (m.id in recMains) "  👍" else ""))
+                    },
+                    enabled = on || chosen.size < 9,
+                    onClick = { chosen = if (on) chosen - m.id else chosen + m.id; t.setQualitySet(chosen) },
+                )
+            }
+        }
+    }
+    // Which tasks: the Reference (fixed, comparable over months) or the current Quality set the best model wrote.
+    SettingDropdown(
+        "Tasks",
+        t.taskSets().map { it.id to (it.title + if (it.id != QualityMath.REFERENCE) " · by ${it.by}" else "") },
+        setId,
+    ) { setId = it; t.chooseTaskSet(it) }
+    // The Reference keeps its grader, so its results compare over months; it can be changed here.
+    if (setId == QualityMath.REFERENCE && judge != null) {
+        val graders = remember(s.models) { t.testable(s.models) }
+        SettingDropdown("Reference graded by", graders.map { it.id to it.name }, judge.id) { id ->
+            graders.firstOrNull { it.id == id }?.let { t.setReferenceGrader(it); graderTick++ }
+        }
+        Text(
+            "Kept, so Reference results compare over months. Another grader: Gaps (if on) grades the Reference results again by it.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    val latestInSet = remember(history, setId) {
+        history.filter { it.set == setId }.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.toList()
+    }
+    val fresh by t.fresh.collectAsState()
+    val writing = fresh?.startsWith("Writing") == true
+    if (QualityMath.tooEasy(latestInSet)) Text(
+        "Most models score 9 or more on these tasks: they no longer tell the models apart. A new, harder Quality set helps.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
+    // The Quality set is written by the best model by quality (not the fastest).
+    val writer = remember(history, s.models) { t.bestModel(s.models) }
+    if (writer != null) Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { t.makeFreshSet(writer, night = false) }, enabled = !writing && !testing) { BtnLabel("New Quality set", symbol = "✦") }
+        TonightButton(onClick = { t.makeFreshSet(writer, night = true) }, enabled = !writing)
+    }
+    fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) { NasJobState(st, "fresh"); QueueLink() } }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (testing) StopAsking(
+            "the quality test",
+            "Nothing is graded yet, so nothing is kept. Models loaded before are loaded back.",
+            onStop = { t.stopQualityTest(now = true) },
+            modifier = Modifier.weight(1f),
+            text = "Stop the quality test",
+        ) else OutlinedButton(
+            onClick = {
+                val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
+                if (judge != null) {
+                    val judge2 = t.secondGrader(s.models, judge, models)
+                    if (nas) t.qualityOnNas(models, judge, night = false, judge2 = judge2) else t.qualityTest(models, judge, judge2 = judge2)
+                }
+            },
+            enabled = chosen.isNotEmpty() && judge != null,
+            modifier = Modifier.weight(1f),
+        ) { Text("Quality test: ${chosen.size} model${if (chosen.size != 1) "s" else ""}") }
+        TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊") }
+        IconButton(onClick = { info = true }) {
+            Icon(Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    Text(
+        when {
+            judge == null -> "No chat model on the Tiiny to grade the answers."
+            chosen.isEmpty() -> "Choose the models to compare. Each answers the same ${set.tasks.size} tasks; then ${judge.name} grades them."
+            else -> (if (nas) "On the NAS: " else "") + "Each model answers the same ${set.tasks.size} tasks; then ${judge.name} grades each task's " +
+                "answers side by side, without knowing who wrote which" + (if (chosen.any { it == judge.id }) {
+                    val j2 = t.secondGrader(s.models, judge, chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } })
+                    j2?.let { "; its own answers by ${it.name}" } ?: ""
+                } else "") + ". About ${Tools.fmtDuration((chosen.size * set.tasks.size * 60L) + set.tasks.size * 120L + chosen.size * 60L)}; " +
+                "it keeps going in the background, and your models are loaded back at the end."
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (judge != null) TonightButton(
+        onClick = {
+            val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
+            t.qualityOnNas(models, judge, night = true, judge2 = t.secondGrader(s.models, judge, models))
+        },
+        enabled = chosen.isNotEmpty(),
+    )
+    quality?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "quality"); QueueLink() } }
+    // The recent tests' missing answers and grades: asked again on their own, for the models you mark; the rest kept.
+    val incomplete by t.incomplete.collectAsState()
+    val nasQueue by st.nasQueue.collectAsState()
+    if (!testing || nas) for (lq in incomplete) IncompleteQuality(lq, s, t, nas, tonight, t.againJob(lq.at, nasQueue))
+    if (results) QualityResultsDialog(st) { results = false }
+    if (info) QualityTasksInfo(set) { info = false }
+}
+
+/**
+ * One quality test still missing answers or grades: which, a chip per model with missing answers (all marked at first),
+ * and "Ask only these again" for the marked ones (or Tonight); ✕ forgets it. Answers are independent of each other, so
+ * asking some again later doesn't bias them; a task with a new answer is graded again with all its answers side by
+ * side, by the same grader, so its grades stay comparable within the test.
+ */
+@Composable
+internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas: Boolean, tonight: Boolean, queued: NasAgent.NasJob?) {
+    val (answers, grades) = remember(lq) { QualityMath.missing(lq.raw, t.taskSet(lq.raw.set).tasks) }
+    // Prompt enhancers aren't asked again: they rewrite prompts instead of answering them (their chips stay off).
+    val (models, grader) = t.modelsOf(lq, s.models.filter { it.isChat }).let { (l, g) -> l.filter { !it.isPromptEnhancer } to g }
+    val tasks = t.taskSet(lq.raw.set).tasks
+    val selfGraded = remember(lq) { QualityMath.selfGraded(lq.raw, tasks) }
+    val second = if (selfGraded && grader != null) t.judge2Of(lq, s.models.filter { it.isChat }, grader) else null
+    val missingBy = answers.map { it.first }.distinct()
+    var marked by remember(lq.at) { mutableStateOf(missingBy.filter { n -> models.any { it.testKey == n } }.toSet()) }
+    // Grades only (no answer missing): the test's models as they were, for the grader to see all answers.
+    val ask = if (missingBy.isEmpty()) models else models.filter { it.testKey in marked }
+    val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH) }
+    val missing = listOfNotNull(
+        answers.takeIf { it.isNotEmpty() }?.let { "${it.size} answer${if (it.size != 1) "s" else ""}" },
+        grades.takeIf { it.isNotEmpty() }?.let { "${it.size} grade${if (it.size != 1) "s" else ""}" },
+    ).joinToString(" and ")
+    Row(verticalAlignment = Alignment.Top) {
+        Text(
+            "The test of ${fmt.format(java.util.Date(lq.at))} (${t.taskSet(lq.raw.set).title}) " + listOfNotNull(
+                missing.ifBlank { null }?.let {
+                    "is missing $it; missing ones count as 1 until asked again" + if (missingBy.isNotEmpty()) ". Mark the models to ask." else "."
+                },
+                if (selfGraded) "${lq.raw.judgeName} graded its own answers" + (second?.let { "; ${it.name} can grade them, from the answers kept." } ?: ".") else null,
+            ).joinToString(" "),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+        // Forgotten, its kept answers are gone (nothing can be asked or graded again): two taps.
+        ClearX(true, onClear = { t.forgetIncomplete(lq.at) }, what = "forget this test")
+    }
+    // Already asked again (queued or running on the NAS): said, and not offered a second time.
+    if (queued != null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SignText(
+                (if (queued.status == "running") "Being asked again on the NAS now" else "Asked again: in the NAS queue" +
+                    if (queued.whenToRun == "night") " (🌙 tonight)" else "") + ".",
+                modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+            )
+            QueueLink()
+        }
+        return
+    }
+    if (missingBy.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (name in missingBy) {
+            val n = answers.count { it.first == name }
+            FilterChip(
+                selected = name in marked,
+                onClick = { marked = if (name in marked) marked - name else marked + name },
+                label = { Text("$name ($n)") },
+                enabled = models.any { it.testKey == name },
+            )
+        }
+    }
+    // Only the grader's own answers to grade (nothing missing): by the second grader, nothing asked again.
+    if (missing.isEmpty() && selfGraded) {
+        if (second != null && grader != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { if (nas) t.qualityOnNas(emptyList(), grader, night = false, again = lq, judge2 = second) else t.qualityTest(emptyList(), grader, lq, second) }) {
+                BtnLabel("Grade them by ${second.name}", symbol = SIGN_REFRESH)
+            }
+            TonightButton(onClick = { t.qualityOnNas(emptyList(), grader, night = true, again = lq, judge2 = second) })
+        }
+        return
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = {
+            if (grader != null) {
+                val judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)
+                if (nas) t.qualityOnNas(ask, grader, night = false, again = lq, judge2 = judge2) else t.qualityTest(ask, grader, lq, judge2)
+            }
+        }, enabled = grader != null && ask.isNotEmpty()) { BtnLabel("Ask only these again", symbol = SIGN_REFRESH) }
+        if (grader != null) TonightButton(onClick = { t.qualityOnNas(ask, grader, night = true, again = lq, judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)) }, enabled = ask.isNotEmpty())
+    }
+}
+
+/**
+ * The three levels, by themselves on the NAS: Quick check (the floor: day or night, whenever the Tiiny is free; new
+ * and updated models too), Reference and Quality (models without results, in a night shift with nothing else queued).
+ */
+@Composable
+internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boolean) {
+    var on by remember { mutableStateOf(listOf(QualityMath.QUICK, QualityMath.REFERENCE, "quality", "gaps").associateWith { t.autoOn(it) }) }
+    val history by t.qualityHistory.collectAsState()
+    val freshSets by t.freshSets.collectAsState()
+    val chats = remember(s.models) { t.testable(s.models) }
+    val speedLog by t.speedHistory.collectAsState()
+    val gapCount = remember(s.models, history, speedLog, freshSets) { t.gaps(s.models).count }
+    fun open(set: String) = chats.count { m -> history.none { it.set == set && it.model == m.testKey && !it.average.isNaN() } }
+    for ((level, title, text, needsNight) in listOf(
+        Quad(QualityMath.QUICK, "Quick check", "The floor: 3 tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
+        Quad(QualityMath.REFERENCE, "Reference", "The 8 fixed tasks (strong or weak). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
+        Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). The same, up to 4 a night. ${open(q.id)} without results." }
+            ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
+        Quad("gaps", "Gaps", "Results out of date or incomplete, tested again in a night shift with nothing else queued, one kind a night, the recommended models first: Reference results of models updated since (up to 8) or graded by another grader than today's, Quality results of updated models (up to 4), speed pairs with \u201c—\u201d columns or an updated model (up to 8). Each gap is tried once. ${gapCount} open.", true),
+    )) {
+        val can = if (needsNight) tonight else nas
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text + if (!can) (if (needsNight) " Needs the NAS agent and the night shift (Settings)." else " Needs the NAS agent (Settings → Automate).") else "",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = on.getValue(level), enabled = can || on.getValue(level), onCheckedChange = {
+                t.setAuto(level, it)
+                on = on + (level to it)
+                // Switched on: asked at once, not at the next round (every 10 minutes).
+                if (it) t.autoTests(s.models, tonight, asked = true)
+            })
+        }
+    }
+}
+
+/** "graded by Qwen3.8-27B", or "checked by the app" for tasks with one right answer. */
+internal fun gradedBy(judge: String) = if (judge == CHECKED_BY) "checked by the app" else "graded by $judge"
+
+/** 📊 Quality statistics: each model's latest grades, per task, and every test. */
+@Composable
+internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
+    val all by st.tests.qualityHistory.collectAsState()
+    ScaledAlertDialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
+        title = { ClosableTitle(onClose) { Text("Quality statistics") } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (all.isEmpty()) Text("No quality test yet.", style = MaterialTheme.typography.bodyMedium)
+                // Per level (grades compare only within one set of tasks): each model's latest grade, a column per task.
+                for (set in st.tests.statSets()) {
+                    val inSet = all.filter { it.set == set.id }
+                    if (inSet.isEmpty()) continue
+                    val latest = inSet.groupBy { it.model }.values.map { l -> l.maxBy { it.at } }
+                    fun g(v: Double?) = v?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"
+                    StatsTable(
+                        set.title, latest,
+                        listOf(
+                            StatCol<QualityRecord>("Model", 150.dp, { it.model }),
+                            StatCol("Grade", 56.dp, { g(it.average) }, { it.average }),
+                        ) + set.tasks.map { t ->
+                            StatCol<QualityRecord>(t.title, 84.dp, { g(it.perTask[t.id]) + if (t.id in it.noThink) " ✱" else "" }, { it.perTask[t.id] })
+                        } + listOf(
+                            StatCol("s per answer", 80.dp, { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
+                            StatCol("Graded by", 120.dp, { it.judge }),
+                            StatCol("Where", 56.dp, { (if (it.by == "nas") "NAS" else "phone") + if (it.note.isNotBlank()) " ⚠" else "" }),
+                        ),
+                        listOf(
+                            StatSort("Best", compareByDescending<QualityRecord> { it.average.real() ?: -1.0 }),
+                            StatSort("Fastest", compareBy<QualityRecord> { it.secs.real() ?: Double.MAX_VALUE }),
+                        ),
+                    )
+                    if (set.id != QualityMath.QUICK && QualityMath.tooEasy(latest)) Text(
+                        "Too easy now: most score 9 or more. Make a new Quality set on the Test page.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                    )
+                    HorizontalDivider()
+                }
+                val latest = all.groupBy { it.model to it.set }.values.map { l -> l.maxBy { it.at } }
+                if (all.size > latest.size) {
+                    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
+                    StatsTable(
+                        "Every test", all,
+                        listOf(
+                            StatCol<QualityRecord>("When", 92.dp, { java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) }),
+                            StatCol("Model", 150.dp, { it.model }),
+                            StatCol("Tasks", 110.dp, { st.tests.taskSet(it.set).title }),
+                            StatCol("Grade", 56.dp, { if (it.average.isNaN()) "—" else SpeedMath.f(it.average) }),
+                            StatCol("Graded by", 120.dp, { it.judge }),
+                        ),
+                        listOf(
+                            StatSort("Newest", compareByDescending<QualityRecord> { it.at }),
+                            StatSort("By model", compareBy<QualityRecord> { it.model.lowercase() }.thenByDescending { it.at }),
+                        ),
+                    )
+                }
+                Text(
+                    "Grade: 1–10, the average of the tasks; 🏆 the best of a column. ✱ answered without thinking: the model's " +
+                        "thinking used up all its room without an answer, so it was asked once more with thinking off. Grades compare only within one set of tasks and " +
+                        "with the same grader. The grader sees each task's answers side by side as A, B, C… in a shuffled order, not who " +
+                        "wrote them; tasks with one right answer are checked by the app's code instead. One test is a small sample: " +
+                        "differences under about one point are within chance. A grader that is also among the tested models may favour " +
+                        "its own style. ⚠ an NPU fault or a hot Tiiny during the test.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            StatsActions("Quality statistics", { qualityText(st, all) }, all.isNotEmpty(), { st.tests.clearQualityHistory() }, onClose)
+        },
+    )
+}
+
+/** The quality statistics as text, to share: per set the latest grade per model with its tasks, then every test. */
+internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String = buildString {
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
+    for (set in st.tests.statSets()) {
+        val inSet = all.filter { it.set == set.id }
+        if (inSet.isEmpty()) continue
+        append(set.title).append(": latest grade per model (1–10)\n")
+        for (r in inSet.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.sortedByDescending { if (it.average.isNaN()) -1.0 else it.average }) {
+            append(r.model).append(": ").append(SpeedMath.f(r.average)).append(" · ${SpeedMath.f(r.secs)} s per answer · ${gradedBy(r.judge)}")
+                .append(if (r.note.isNotBlank()) " · ⚠ ${r.note}" else "").append('\n')
+            append("   ").append(set.tasks.joinToString(" · ") { t ->
+                "${t.title} ${r.perTask[t.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" + if (t.id in r.noThink) " ✱ (without thinking)" else ""
+            }).append('\n')
+        }
+        append('\n')
+    }
+    append("Every test\n")
+    for (r in all) append(java.time.Instant.ofEpochMilli(r.at).atZone(java.time.ZoneId.systemDefault()).format(fmt))
+        .append("  ${r.model}: ${SpeedMath.f(r.average)} · ${gradedBy(r.judge)}\n")
+    if (all.isEmpty()) append("(none yet)\n")
+}
+
+/** The ⓘ beside the quality test: the tasks, and how grading works. */
+@Composable
+internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
+    ScaledAlertDialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
+        title = { ClosableTitle(onClose) { Text("What the quality test asks") } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "${set.title}" + (if (set.id != QualityMath.REFERENCE) ", written by ${set.by}" else "") + ": ${set.tasks.size} tasks, word for word.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                for (task in set.tasks) {
+                    Text(task.title, style = MaterialTheme.typography.titleSmall)
+                    PromptBox(task.prompt)
+                    Text(
+                        if (task.check.isNotBlank()) "Checked by the app's code (one right answer, no grader): ${task.rubric}" else "What the grader checks: ${task.rubric}",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                HorizontalDivider()
+                Text("The grader's instruction", style = MaterialTheme.typography.titleSmall)
+                PromptBox(QualityMath.GRADE_INTRO.trim() + "\n\n[the task, what a good answer does, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
+                Text("For a new Quality set, the best model by quality is asked", style = MaterialTheme.typography.titleSmall)
+                PromptBox(QualityMath.freshPrompt(set.tasks))
+                Text(
+                    "Three levels. Quick check, the floor: the 3 tasks with one right answer (Arithmetic, Data extraction, Following " +
+                        "instructions), checked by the app's code, so no grader is loaded. Reference: those 3 and 5 graded tasks; it " +
+                        "never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
+                        "writes 5 harder graded tasks, and the app adds 3 harder ones with one right answer it makes itself, so their " +
+                        "answers are right by construction (the best among the strong). A new Quality set replaces the one before: when " +
+                        "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. Each model answers " +
+                        "as in a chat, with its own thinking; no answer (an error) counts as 1.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {},
+    )
+}
+
+/**
+ * One line of the tests' model lists: ✓/?, the box, the name. Each in its own column, so a long name wraps under
+ * itself (with the box and mark kept beside it) instead of pushing the box onto a line of its own.
+ */
+@Composable
+internal fun MarkedModel(known: Boolean, on: Boolean, name: String, color: Color = Color.Unspecified) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TestedMark(known)
+        Text(if (on) "☑" else "☐", color = color, modifier = Modifier.padding(end = 6.dp))
+        Text(name, color = color, modifier = Modifier.weight(1f, fill = false))
+    }
+}
+
+/** Before a model in the tests' model lists: green ✓ tested already, amber ? not tested yet (in this role, or set). */
+@Composable
+internal fun TestedMark(known: Boolean) {
+    Box(
+        Modifier.padding(end = 8.dp).size(18.dp).semantics { contentDescription = if (known) "tested" else "not tested yet" },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (known) Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF43A047), modifier = Modifier.size(18.dp))
+        else Text("?", color = Color(0xFFF9A825), fontWeight = FontWeight.Bold)
+    }
+}

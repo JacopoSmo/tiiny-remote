@@ -861,3 +861,26 @@ fun TonightButton(onClick: () -> Unit, enabled: Boolean = true, outlined: Boolea
     if (outlined) androidx.compose.material3.OutlinedButton(onClick = act, enabled = enabled || why != null, modifier = modifier) { label() }
     else androidx.compose.material3.TextButton(onClick = act, enabled = enabled || why != null, modifier = modifier) { label() }
 }
+
+
+/**
+ * A part of a page that folds: its title, a line of where it stands, ▾/▸; open or folded is kept per [key].
+ * [open]: how it starts the first time.
+ */
+@Composable
+fun Fold(key: String, title: String, summary: String, open: Boolean = true, content: @Composable () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val prefs = androidx.compose.runtime.remember { ctx.getSharedPreferences("folds", android.content.Context.MODE_PRIVATE) }
+    var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(prefs.getBoolean(key, open)) }
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().clickable { shown = !shown; prefs.edit().putBoolean(key, shown).apply() }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(if (shown) "▾" else "▸", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (shown) content()
+}
