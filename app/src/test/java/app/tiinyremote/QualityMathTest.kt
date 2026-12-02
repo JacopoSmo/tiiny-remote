@@ -104,7 +104,15 @@ class QualityMathTest {
         val chats = listOf(StudioViewModel.ChatSpeed(3, "Q/gpt-oss-20b", 21.0, true))
         val s = Measured.summary(speed, quality, chats)
         assertTrue(s, s.contains("Qwen3-4B: writes 17.0 tok/s alone, helper job 19.5 s"))
-        assertTrue(s, s.contains("Qwen3.8-27B: writes 9.5 tok/s alone, helper job 30.0 s, quality 8.3/10 (graded by Judge)"))
+        assertTrue(s, s.contains("Qwen3.8-27B: writes 9.5 tok/s alone, helper job 30.0 s, Reference quality 8.3/10 (graded by Judge)"))
+        // Per set of tasks, and a model's grade of itself marked.
+        val two = Measured.summary(emptyList(), listOf(
+            QualityRecord(2, "A", "A", 9.0, 40.0, emptyMap()),
+            QualityRecord(3, "A", "B", 7.0, 40.0, emptyMap(), set = "fresh-1"),
+            QualityRecord(4, "A", CHECKED_BY, 10.0, 5.0, emptyMap(), set = QualityMath.QUICK),
+        ))
+        assertTrue(two, two.contains("A: Reference quality 9.0/10 (graded by itself, read with care), harder Quality set quality 7.0/10 (graded by B)"))
+        assertTrue(two, !two.contains("10.0"))
         assertTrue(s, s.contains("gpt-oss-20b: writes 21.0 tok/s alone"))
     }
 
