@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Close
@@ -269,6 +270,31 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
+                        // Shares the list as it's shown: the filters, types and sort chosen, then each model.
+                        ShareListButton {
+                            val how = listOfNotNull(
+                                active.map { it.second }.plus(if (REC_FILTER in filters) listOf("👍 recommended") else emptyList())
+                                    .takeIf { it.isNotEmpty() }?.joinToString(", ", "Only: "),
+                                typeSel.takeIf { it.isNotEmpty() }?.sorted()?.joinToString(", ", "Types: "),
+                                "Sort: ${SORTS.first { it.first == sort }.second} ${if (descending) "↓" else "↑"}",
+                                if (favs.isNotEmpty()) "★ first" else null,
+                                if (loadedFirst) "loaded first" else null,
+                            ).joinToString(" · ")
+                            "Installed models on my Tiiny (${list.size} of ${s.models.size})\n$how\n\n" + list.joinToString("\n") { m ->
+                                listOfNotNull(
+                                    m.name + (if (m.id in favs) " ★" else "") + (if (m.id in recIds) " 👍" else ""),
+                                    m.type.takeIf { it.isNotBlank() },
+                                    m.npuUsage?.let { "${Math.round(it)}% NPU" },
+                                    m.sizeBytes.takeIf { it > 0 }?.let { gbSize(it) },
+                                    m.loadTimeSec?.let { "loads in ~$it s" },
+                                    if (m.running) "loaded" else "not loaded",
+                                    listOfNotNull(
+                                        "thinks".takeIf { m.thinks }, "makes things".takeIf { m.makesThings },
+                                        "sees images".takeIf { m.isChat && m.seesImages }, "mixture of experts".takeIf { m.isMoE },
+                                    ).joinToString(", ").ifBlank { null },
+                                ).joinToString(" · ")
+                            }
+                        }
                         Box {
                             TextButton(onClick = { sortOpen = true }) { Text("Sort: ${SORTS.first { it.first == sort }.second} ▾") }
                             ScaledDropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
@@ -571,3 +597,18 @@ internal fun ModelCard(
 
 /** The Models page's 👍 chip: only the recommended models. */
 private const val REC_FILTER = "rec"
+
+
+/** A share button for a list: [text] builds what's sent (the list as shown), handed to Android's share sheet. */
+@Composable
+internal fun ShareListButton(text: () -> String) {
+    val ctx = LocalContext.current
+    IconButton(onClick = {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(android.content.Intent.EXTRA_TEXT, text())
+        ctx.startActivity(android.content.Intent.createChooser(send, "Share the list"))
+    }) {
+        Icon(androidx.compose.material.icons.Icons.Filled.Share, contentDescription = "Share the list as shown",
+            tint = MaterialTheme.colorScheme.primary)
+    }
+}
