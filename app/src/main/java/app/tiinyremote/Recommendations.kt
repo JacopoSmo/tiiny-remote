@@ -165,11 +165,14 @@ object Recs {
         "model, and comparisons from leaderboards and papers that rank several of them. For each task pick the best one or " +
         "two models FROM THE LIST ONLY.\n" +
         "Method, step by step:\n" +
-        "1) Sort the candidates into families. A fine-tune, a quantization or a \"-Turbo\" build (the Tiiny's faster build " +
-        "of the same weights) shares its original's ability: compare families first, then pick the build that fits best. " +
+        "1) Sort the candidates into families. A fine-tune or a quantization shares its original's ability, mostly; a " +
+        "\"-Turbo\" build has the same weights plus a small draft model that speeds up writing (found inside the Tiiny's " +
+        "27B and 35B Turbo builds), and its NPU share can differ (take it from the list). Compare families first, then pick " +
+        "the build that fits best. " +
         "Models with \"abliterated\", \"heretic\" or \"uncensored\" in the id are never picked.\n" +
-        "2) Know the shapes. An MoE model (\"35B-A3B\": 35B in all, 3B working per word) answers several times faster than a " +
-        "dense model of similar size and is somewhat less capable; a dense 27B is slower and stronger. Newer generations " +
+        "2) Know the shapes. An MoE model (\"35B-A3B\": 35B in all, 3B working per word) answers faster than a dense model " +
+        "of similar size (on this Tiiny about twice as fast as a dense 27B when writing code) and is somewhat less capable; " +
+        "the measurements here say how much. Newer generations " +
         "usually beat older ones of the same size (Qwen3.8 > Qwen3.6 > Qwen3.5 > Qwen3).\n" +
         "3) Judge each task by its own benchmarks (named with the task), like with like. Trust, in this order: measurements " +
         "on this Tiiny; independent leaderboards (Artificial Analysis, LMArena, Open ASR Leaderboard, OmniDocBench, MTEB, " +

@@ -11,6 +11,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.5.9
+- **The review's instruction says only what's checked:** a "-Turbo" build has the same weights plus a small draft model
+  that speeds up writing (found inside the Tiiny's 27B and 35B Turbo builds), and its NPU share can differ; an MoE
+  model is about twice as fast as a dense 27B on this Tiiny (measured for code), not "several times".
+
 ## What's new in 5.5.8
 - **The review's NPU budget counts the decision model too:** with Always ready → Decision model on (d3-lite, 7%, for
   Thinking on Auto), what's left for a main model is now worked out with it, not only with the recommended
