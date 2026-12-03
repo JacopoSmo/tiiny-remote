@@ -234,19 +234,33 @@ object Recs {
         "huggingface.co/spaces/open-llm-leaderboard", "huggingface.co/papers",
     )
 
-    /** A card's benchmark tables: the header row, then rows naming a benchmark with a number; "- GPQA: 71.2" lines too. */
-    internal fun cardRows(card: String): List<String> {
+    /**
+     * A card's benchmark tables: the header row, then rows with numbers that name a benchmark ("| GPQA | 71.2 |") or,
+     * in a table whose header names the benchmarks ("| Model | WER | SIM |"), name this model ([want]) or are one of
+     * its first 6; "- GPQA: 71.2" lines too (the NAS agent 2.6.2 does the same).
+     */
+    internal fun cardRows(card: String, want: Regex? = null): List<String> {
         val out = ArrayList<String>()
         var header: String? = null
+        var benchCols = false
+        var kept = 0
         for (line in card.replace(Regex("(?s)\\A---.*?\\n---\\s*\\n"), "").lines()) {
             val l = line.trim()
             if (l.startsWith("|")) {
                 val cells = l.trim('|').split('|').map { it.trim(' ', '*', '`') }
                 if (cells.all { it.isEmpty() || Regex(":?-{2,}:?").matches(it) }) continue
                 val row = cells.joinToString(" | ")
-                val hit = BENCH.containsMatchIn(row) && NUMBER.containsMatchIn(row)
-                if (header == null) { header = row; if (hit) out.add(row); continue }
-                if (hit) { if (header !in out) out.add(header); out.add(row) }
+                if (header == null) {
+                    header = row; kept = 0
+                    benchCols = BENCH.containsMatchIn(row)
+                    if (benchCols && NUMBER.containsMatchIn(row)) out.add(row)
+                    continue
+                }
+                if (!NUMBER.containsMatchIn(row)) continue
+                if (BENCH.containsMatchIn(row) || (benchCols && (want?.containsMatchIn(row) == true || kept < 6))) {
+                    if (header !in out) out.add(header)
+                    out.add(row); kept++
+                }
             } else {
                 header = null
                 if (Regex("^[-*•]\\s").containsMatchIn(l) && BENCH.containsMatchIn(l) && NUMBER.containsMatchIn(l) && l.length < 200) {
@@ -256,6 +270,11 @@ object Recs {
         }
         return out
     }
+
+    /** The model's short name as tables and pages write it ("Arete-27B" also "Arete 27B"). */
+    internal fun namePattern(id: String) = Regex(
+        Regex.escape(id.substringAfterLast('/').replace(Regex("(?i)-turbo$"), "")).replace("-", "\\E[- ]?\\Q"), RegexOption.IGNORE_CASE,
+    )
 
     /**
      * Benchmark numbers for [models], from where they're reliable (the NAS agent 2.6.1 does the same):
@@ -300,7 +319,7 @@ object Recs {
             return out.take(16)
         }
         fun sites(short: String): List<String> {
-            val want = Regex(Regex.escape(short).replace("-", "\\E[- ]?\\Q"), RegexOption.IGNORE_CASE)
+            val want = namePattern(short)
             val hits = runCatching { WebSearch.search(settings, "\"$short\" benchmark", 10).hits }.getOrDefault(emptyList())
                 .filter { h -> BENCH_SITES.any { it in h.url.substringAfter("://") } }
             val out = ArrayList<String>()
@@ -323,7 +342,7 @@ object Recs {
             var part = ArrayList<String>()
             for ((src, base) in lineage(m.id)) {
                 val got = evals(hf(src))
-                val rows = cardRows(card(src))
+                val rows = cardRows(card(src), namePattern(src))
                 val label = if (base) "model card of $src (the model it was made from)" else "its model card"
                 if (got.isNotEmpty()) part.add("$label, results as data: " + got.joinToString(", "))
                 if (rows.isNotEmpty()) part.add("$label, benchmark table: " + rows.joinToString(" / "))

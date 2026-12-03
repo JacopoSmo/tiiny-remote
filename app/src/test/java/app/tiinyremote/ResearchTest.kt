@@ -15,6 +15,18 @@ class ResearchTest {
     }
 
     @Test
+    fun tablesWithBenchmarksAsColumns() {
+        val card = "| Model | WER | SIM |\n|---|---|---|\n" + (0 until 9).joinToString("") { "| Other$it | $it.1 | 0.6 |\n" } +
+            "| OmniVoice | 1.2 | 0.7 |\n| Note | n/a | n/a |"
+        val rows = Recs.cardRows(card, Recs.namePattern("k2-fsa/OmniVoice"))
+        assertEquals("Model | WER | SIM", rows[0])
+        assertTrue("OmniVoice | 1.2 | 0.7" in rows)
+        assertTrue("Other5 | 5.1 | 0.6" in rows)
+        assertFalse("Other6 | 6.1 | 0.6" in rows)
+        assertFalse("Note | n/a | n/a" in rows)
+    }
+
+    @Test
     fun proseIsNoFinding() {
         assertTrue(Recs.cardRows("Most models score well on this benchmark; the power of it is certain.").isEmpty())
     }
