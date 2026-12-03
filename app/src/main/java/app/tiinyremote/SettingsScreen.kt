@@ -652,7 +652,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Slot("🥇 Reranker (sorts what projects' search found)", cur.keepRerank, "rerank") { it.isReranker },
             Slot("👂 Speech-to-text (dictation, Translate speech, ASR)", cur.keepAsr, "transcribe") { it.isAsr },
         )) {
-            val mine = s.models.filter(slot.kind)
+            // As Always ready sees them: a model that keeps failing to load isn't offered.
+            val mine = s.models.filter { slot.kind(it) && it.id !in s.unavailable }
             val m = keptModel(slot.task, mine, cur.keepPicks)
             val recIds = Recs.forTasks(listOf(slot.task)).map { it.id }
             var menu by remember { mutableStateOf(false) }
