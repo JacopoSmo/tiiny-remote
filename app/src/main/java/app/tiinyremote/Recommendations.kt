@@ -230,10 +230,11 @@ object Recs {
      * The NPU budget as the review should see it: what the current kept-loaded picks take together, and what's left for
      * the main model with 5 points to spare (at 100 % a load can fail).
      */
-    internal fun budget(store: List<StoreModel>): String {
+    internal fun budget(store: List<StoreModel>, alsoKept: List<String> = emptyList()): String {
         val share = store.associate { it.id to it.npuUsage }
-        val kept = TASKS.filter { it.kept }.mapNotNull { t -> first(t.key)?.let { r -> Triple(t.label, r.id, share[r.id]) } }
-            .distinctBy { it.second }
+        // Plus what Always ready keeps besides the picks (the decision model, d3-lite, for Thinking on Auto).
+        val kept = (TASKS.filter { it.kept }.mapNotNull { t -> first(t.key)?.let { r -> Triple(t.label, r.id, share[r.id]) } } +
+            alsoKept.map { Triple("Always ready", it, share[it]) }).distinctBy { it.second }
         if (kept.isEmpty()) return ""
         val sum = kept.sumOf { it.third ?: 0.0 }
         return "NPU budget: the kept-loaded picks take ${Math.round(sum)}% together (" +
@@ -519,7 +520,7 @@ object Recs {
         runCatching { JSONObject(webFile(ctx).readText()).optString(id).ifBlank { null } }.getOrNull()
 
     /** The review's rounds for [store]; what was measured here (chat models) goes only in the first. */
-    fun rounds(store: List<StoreModel>, measured: String, measuredNames: Set<String> = emptySet()): List<Round> = ROUNDS.withIndex().mapNotNull { (n, round) ->
+    fun rounds(store: List<StoreModel>, measured: String, measuredNames: Set<String> = emptySet(), alsoKept: List<String> = emptyList()): List<Round> = ROUNDS.withIndex().mapNotNull { (n, round) ->
         val (keys, fits) = round
         val tasks = TASKS.filter { it.key in keys }
         // Models made to drop their safety training (abliterated, heretic, uncensored) aren't candidates: you can still
@@ -527,16 +528,16 @@ object Recs {
         val part = store.filter(fits).filterNot { uncensored(it.id) }
         if (part.isEmpty()) null
         else Round(keys, tasks.joinToString(", ") { it.label },
-            userPrompt("Store (${part.size} models of these kinds):\n${storeLines(part)}", if (n == 0) measured else "", tasks, budget(store)),
+            userPrompt("Store (${part.size} models of these kinds):\n${storeLines(part)}", if (n == 0) measured else "", tasks, budget(store, alsoKept)),
             // Chat models are the most and the most measured: more of them looked up.
             candidates(part, keys, measuredNames, if (n == 0) 14 else 8), compareQueries(tasks, part, keys, measuredNames))
     }
 
     fun update(ctx: Context, c: DeviceClient, model: ModelInfo, store: List<StoreModel>, p: Progress, measured: String = "",
-               measuredNames: Set<String> = emptySet(), settings: AppSettings? = null): String {
+               measuredNames: Set<String> = emptySet(), settings: AppSettings? = null, alsoKept: List<String> = emptyList()): String {
         ApiLog.add("Recommendation review started: ${model.name} reviews ${store.size} Store models for ${TASKS.size} tasks, in ${ROUNDS.size} rounds", "Models")
         val mode = Tools.thinkingMode(c, model.id)
-        val rs = rounds(store, measured, measuredNames)
+        val rs = rounds(store, measured, measuredNames, alsoKept)
         val allFound = ArrayList<String>()
         val answers = rs.withIndex().map { (n, r) ->
             if (p.cancelled()) throw MediaException("Stopped")

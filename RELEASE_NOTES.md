@@ -11,6 +11,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.5.8
+- **The review's NPU budget counts the decision model too:** with Always ready → Decision model on (d3-lite, 7%, for
+  Thinking on Auto), what's left for a main model is now worked out with it, not only with the recommended
+  kept-loaded picks.
+
 ## What's new in 5.5.7 (NAS agent 2.6.5)
 A review from three sides: leaner code, clearer limits, fewer ways in.
 - **Sites are matched exactly:** "x.com" no longer matches box.com, nor "scale.com" upscale.com, when the review
