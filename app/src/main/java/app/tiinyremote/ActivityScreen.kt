@@ -103,7 +103,8 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Logs", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             // The faults kept across restarts (the log forgets them): per pair, with the warning before loading such a pair.
-            val faultsN = remember(showFaults) { FaultLog.all(ctx).size }
+            // Counted anew when the window closes and when the log changes (a new fault is logged).
+            val faultsN = remember(showFaults, entries.firstOrNull()?.id) { FaultLog.all(ctx).size }
             TextButton(onClick = { showFaults = true }) { BtnLabel(if (faultsN > 0) "NPU faults $faultsN" else "NPU faults", symbol = "⚠") }
             OutlinedButton(onClick = { vm.unlock() }, enabled = !s.unlocking) {
                 BtnLabel(if (s.unlocking) "Unlocking…" else "Unlock Tiiny", androidx.compose.material.icons.Icons.Filled.Lock)

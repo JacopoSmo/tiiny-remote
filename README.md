@@ -43,7 +43,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and a jump-to-newest button.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; the same
-  Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); files to
+  Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room
+  to think is learnt per model and depth from its own answers (shown in the thinking menu, with Reset); files to
   edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser), Share as .zip and GitHub (import, push, new private
   repository).
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only), on the phone or
