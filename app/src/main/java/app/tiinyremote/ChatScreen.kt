@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.key
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -172,7 +173,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         when (sub) {
                             "depth" -> {
                                 DropdownMenuItem(text = { Text("◂ Back") }, onClick = { sub = null })
-                                DepthSlider(depth, model?.alwaysThinks == true) { setDepth(it) }
+                                DepthSlider(depth, model?.alwaysThinks == true, model?.id, listOf("chat")) { setDepth(it) }
                             }
                             "mode" -> {
                                 DropdownMenuItem(text = { Text("◂ Back") }, onClick = { sub = null })
@@ -223,7 +224,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     label = { Text("Thinking: ${if (thinks) DEPTH_LABELS[shownDepth] else "—"} ▾") },
                 )
                 ScaledDropdownMenu(expanded = sub == "depth", onDismissRequest = { sub = null }) {
-                    DepthSlider(depth, model?.alwaysThinks == true) { setDepth(it) }
+                    DepthSlider(depth, model?.alwaysThinks == true, model?.id, listOf("chat")) { setDepth(it) }
                 }
             }
             Spacer(Modifier.width(8.dp))
@@ -596,7 +597,7 @@ internal fun ChatBubble(m: ChatMsg, live: Boolean, st: StudioViewModel, question
 
 /** The thinking-depth slider: Off, Auto, Low, Medium, High, Max. A model that always thinks (gpt-oss) can't go to Off. */
 @Composable
-internal fun DepthSlider(stored: String, alwaysThinks: Boolean, onChange: (String) -> Unit) {
+internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? = null, places: List<String> = emptyList(), onChange: (String) -> Unit) {
     val depth = if (alwaysThinks && stored == "off") "low" else stored
     val i = DEPTHS.indexOf(depth).coerceAtLeast(0)
     Column(Modifier.width(300.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -627,6 +628,26 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, onChange: (Strin
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // Its room (thinking and answer together) per depth: learnt from its own answers once there are enough.
+        if (model != null && places.isNotEmpty()) {
+            val ctx = LocalContext.current
+            var tick by remember { mutableStateOf(0) }
+            Spacer(Modifier.height(6.dp))
+            Text("Room for ${model.substringAfterLast('/')}", style = MaterialTheme.typography.labelLarge)
+            for (place in places) key(tick) {
+                Text(
+                    (when (place) { "build" -> "Build: "; "ask" -> "Ask, Learn: "; else -> "" }) + ThinkRoom.line(ctx, place, model),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Text(
+                "* learnt from its own answers (after ${ThinkRoom.MIN_ANSWERS} at a depth: what 9 of 10 needed, plus half; " +
+                    "${ThinkRoom.FLOOR / 1024}k to ${ThinkRoom.CAP / 1024}k); the others are the fixed room.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (key(tick) { ThinkRoom.anyLearnt(ctx, model) }) DangerButton("Reset what it learnt", onClick = { ThinkRoom.reset(ctx, model); tick++ }, twice = true)
+        }
     }
 }
 

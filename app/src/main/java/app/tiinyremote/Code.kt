@@ -150,7 +150,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         label = { Text(sign("Thinking") + " " + DEPTH_LABELS[shown] + " ▾") },
                     )
                     ScaledDropdownMenu(expanded = depthOpen, onDismissRequest = { depthOpen = false }) {
-                        DepthSlider(depth, always) { depth = it; st.setSetting("code.depth", it) }
+                        DepthSlider(depth, always, model?.id, listOf("ask", "build")) { depth = it; st.setSetting("code.depth", it) }
                     }
                 }
                 FilterChip(selected = showFiles, onClick = { showFiles = !showFiles }, label = { Text("Files ${files.size}") })

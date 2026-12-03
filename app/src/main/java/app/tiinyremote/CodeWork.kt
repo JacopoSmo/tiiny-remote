@@ -281,11 +281,10 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     // Thinking gets room of its own: with 8192 tokens Qwen3.8-27B thought until the cap and stopped
                     // without a word or a file (issue #1). A model whose context is too small gets the usual room.
-                    var room = when (level) {
-                        "off" -> if (mode == "build") 8192 else 4096
-                        "low" -> if (mode == "build") 16384 else 8192
-                        else -> if (mode == "build") 32768 else 16384
-                    }
+                    // With thinking, the room this model needed at this depth so far (ThinkRoom), else the fixed one.
+                    val place = if (mode == "build") "build" else "ask"
+                    val (learntRoom, learntFrom) = ThinkRoom.room(getApplication(), place, model, level)
+                    var room = if (level == "off") (if (mode == "build") 8192 else 4096) else learntRoom
                     var thinkNow = level != "off"
                     // After a loop in its thinking: once with a presence penalty (Qwen's advice against repetition).
                     var penalty = 0.0
@@ -318,7 +317,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             // How long models really think, to set the room from measurements (logged every time).
                             if (d.reasoning.isNotEmpty()) ApiLog.add("Code: ${model.substringAfterLast('/')} thought ${d.reasoning.length} characters" +
                                 (if (d.tokens > 0) " (${d.tokens} tokens with the answer)" else "") + " in ${(System.currentTimeMillis() - t0) / 1000} s at ${DEPTH_LABELS[level]}" +
-                                (if (watch.looped) ", going round in circles: stopped" else if (d.finish == "length") ", until its limit" else ""), "Code", isProblem = watch.looped)
+                                (if (watch.looped) ", going round in circles: stopped" else if (d.finish == "length") ", until its limit" else "") +
+                                "; room ${room / 1024}k" + (if (learntFrom > 0) " (learnt from $learntFrom answers)" else ""), "Code", isProblem = watch.looped)
+                            if (thinkNow) ThinkRoom.note(getApplication(), place, model, level, d.tokens, d.finish == "length", watch.looped, halt.get())
                             return d
                         }
                         val before = _msgs.value.last().text.length

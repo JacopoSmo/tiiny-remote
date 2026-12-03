@@ -1892,11 +1892,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                             else -> ""
                         }
                     // Deeper thinking needs room: the reasoning comes out of the same budget as the answer.
-                    var maxTokens = when (level) {
-                        "high" -> 8192
-                        "max" -> 24576
-                        else -> 4096
-                    }
+                    // The room this model needed at this depth so far (ThinkRoom: learnt from its own answers), else the
+                    // fixed one: 4096, High 8192, Max 24576.
+                    val (learntRoom, learntFrom) = if (level == "off") 4096 to 0 else ThinkRoom.room(getApplication(), "chat", model, level)
+                    var maxTokens = learntRoom
                     val notes = helper?.let { condenseIfLong(id, c, it, shown) }
                     if (notes != null) {
                         system += "\n\nNotes on the earlier part of this conversation (condensed):\n" + notes.second
@@ -1988,7 +1987,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                             // How long models really think, to set the room from measurements (logged every time).
                             if (d.reasoning.isNotEmpty()) ApiLog.add("Chat: ${model.substringAfterLast('/')} thought ${d.reasoning.length} characters" +
                                 (if (d.tokens > 0) " (${d.tokens} tokens with the answer)" else "") + " in ${(System.currentTimeMillis() - t0) / 1000} s at ${DEPTH_LABELS[level]}" +
-                                (if (watch.looped) ", going round in circles: stopped" else if (d.finish == "length") ", until its limit" else ""), "Chat", isProblem = watch.looped)
+                                (if (watch.looped) ", going round in circles: stopped" else if (d.finish == "length") ", until its limit" else "") +
+                                "; room ${maxTokens / 1024}k" + (if (learntFrom > 0) " (learnt from $learntFrom answers)" else ""), "Chat", isProblem = watch.looped)
+                            if (level != "off" && mode != "none") ThinkRoom.note(getApplication(), "chat", model, level, d.tokens, d.finish == "length", watch.looped, chatStop.get())
                             return d
                         }
                         val before = _all.value[id]?.lastOrNull()?.let { it.text.length + it.reasoning.length }
