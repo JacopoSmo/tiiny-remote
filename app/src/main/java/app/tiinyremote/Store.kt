@@ -78,6 +78,8 @@ data class AppSettings(
     val keepTts: Boolean = false,
     /** Always ready: a d3 decision model, which picks the depth for Thinking on Auto (DecisionTest: right and quick). */
     val keepDecide: Boolean = false,
+    /** Always ready: the model you chose per slot (its recommendation task → model id); none: the first 👍 one. */
+    val keepPicks: Map<String, String> = emptyMap(),
     /** The screen the app opens on: "last" (where you left it) or a section's number. */
     val startScreen: String = "last",
     /** The sidebar's top part, in your order (section numbers, comma-separated); Activity, Models and Settings stay below. */
@@ -164,6 +166,9 @@ class Store(context: Context) {
         keepRerank = prefs.getBoolean("keep_rerank", false),
         keepTts = prefs.getBoolean("keep_tts", false),
         keepDecide = prefs.getBoolean("keep_decide", false),
+        keepPicks = runCatching {
+            org.json.JSONObject(prefs.getString("keep_picks", "{}") ?: "{}").let { o -> o.keys().asSequence().associateWith { o.getString(it) } }
+        }.getOrDefault(emptyMap()),
         startScreen = prefs.getString("start_screen", "last") ?: "last",
         navOrder = prefs.getString("nav_order", "") ?: "",
     )
@@ -219,6 +224,7 @@ class Store(context: Context) {
             .putBoolean("keep_rerank", s.keepRerank)
             .putBoolean("keep_tts", s.keepTts)
             .putBoolean("keep_decide", s.keepDecide)
+            .putString("keep_picks", org.json.JSONObject(s.keepPicks).toString())
             .putString("start_screen", s.startScreen)
             .putString("nav_order", s.navOrder)
             .apply()

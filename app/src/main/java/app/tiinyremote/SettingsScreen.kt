@@ -634,33 +634,63 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // In the alphabetical order of their names.
-        for ((label, on, kind) in listOf(
-            Triple("🔀 Decision model (with Thinking on Auto: how deeply to think, easy questions to the helper)", cur.keepDecide) { m: ModelInfo -> m.isDecider },
-            Triple("🔗 Embedding (searches projects' files by meaning)", cur.keepEmbed) { m: ModelInfo -> m.isEmbedder },
-            Triple("$SIGN_OCR OCR (text from photos)", cur.keepOcr) { m: ModelInfo -> m.isOcr },
-            Triple("🗣 Read aloud (Read a text, the chat's speak)", cur.keepTts) { m: ModelInfo -> m.isSpeech },
-            Triple("🥇 Reranker (sorts what projects' search found)", cur.keepRerank) { m: ModelInfo -> m.isReranker },
-            Triple("👂 Speech-to-text (dictation, Translate speech, ASR)", cur.keepAsr) { m: ModelInfo -> m.isAsr },
+        Text(
+            "Tap a model's name to choose another: the 👍 ones are recommended (the first for the smallest NPU share, the " +
+                "second often better). The careful chat models need room beside all of them.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        // In the alphabetical order of their names; the slot's recommendation task picks its 👍 models.
+        data class Slot(val label: String, val on: Boolean, val task: String, val kind: (ModelInfo) -> Boolean)
+        for (slot in listOf(
+            Slot("🔀 Decision model (with Thinking on Auto: how deeply to think, easy questions to the helper)", cur.keepDecide, "decide") { it.isDecider },
+            Slot("🔗 Embedding (searches projects' files by meaning)", cur.keepEmbed, "embed") { it.isEmbedder },
+            Slot("$SIGN_OCR OCR (text from photos)", cur.keepOcr, "ocr") { it.isOcr },
+            Slot("🗣 Read aloud (Read a text, the chat's speak)", cur.keepTts, "speechfast") { it.isSpeech },
+            Slot("🥇 Reranker (sorts what projects' search found)", cur.keepRerank, "rerank") { it.isReranker },
+            Slot("👂 Speech-to-text (dictation, Translate speech, ASR)", cur.keepAsr, "transcribe") { it.isAsr },
         )) {
-            val m = smallestOfKind(s.models.filter(kind))
+            val mine = s.models.filter(slot.kind)
+            val m = keptModel(slot.task, mine, cur.keepPicks)
+            val recIds = Recs.forTasks(listOf(slot.task)).map { it.id }
+            var menu by remember { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    SignText(label, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        m?.let { "${it.name} · ${Math.round(it.npuUsage ?: 0.0)}% of the NPU" + if (it.running) " · loaded" else "" }
-                            ?: "No such model on the Tiiny (Models → Store).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    SignText(slot.label, style = MaterialTheme.typography.bodyLarge)
+                    Box {
+                        Text(
+                            m?.let {
+                                (if (it.id in recIds) "👍 " else "") + "${it.name} · ${Math.round(it.npuUsage ?: 0.0)}% of the NPU" +
+                                    (if (it.running) " · loaded" else "") + if (mine.size > 1) " ▾" else ""
+                            } ?: "No such model on the Tiiny (Models → Store).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (m != null && mine.size > 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = if (mine.size > 1) Modifier.clickable { menu = true } else Modifier,
+                        )
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            // Recommended first (in their order), then the rest alphabetically.
+                            for (o in mine.sortedWith(compareBy({ recIds.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }, { it.name.lowercase() }))) {
+                                DropdownMenuItem(
+                                    text = { Text((if (o.id in recIds) "👍 " else "") + "${o.name} · ${Math.round(o.npuUsage ?: 0.0)}%" + if (o.id == m?.id) " ✓" else "") },
+                                    onClick = {
+                                        menu = false
+                                        // Choosing the first 👍 one again goes back to following the recommendations.
+                                        val picks = if (o.id == keptModel(slot.task, mine, emptyMap())?.id) cur.keepPicks - slot.task
+                                        else cur.keepPicks + (slot.task to o.id)
+                                        vm.setDisplay(cur.copy(keepPicks = picks))
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
-                Switch(checked = on, enabled = m != null || on, onCheckedChange = {
-                    vm.setDisplay(when {
-                        "Decision" in label -> cur.copy(keepDecide = it)
-                        "Speech" in label -> cur.copy(keepAsr = it)
-                        "OCR" in label -> cur.copy(keepOcr = it)
-                        "Embedding" in label -> cur.copy(keepEmbed = it)
-                        "Read aloud" in label -> cur.copy(keepTts = it)
+                Switch(checked = slot.on, enabled = m != null || slot.on, onCheckedChange = {
+                    vm.setDisplay(when (slot.task) {
+                        "decide" -> cur.copy(keepDecide = it)
+                        "transcribe" -> cur.copy(keepAsr = it)
+                        "ocr" -> cur.copy(keepOcr = it)
+                        "embed" -> cur.copy(keepEmbed = it)
+                        "speechfast" -> cur.copy(keepTts = it)
                         else -> cur.copy(keepRerank = it)
                     })
                 })

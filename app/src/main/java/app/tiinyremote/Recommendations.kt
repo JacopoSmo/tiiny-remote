@@ -76,13 +76,14 @@ object Recs {
      * set reviewed before it once (see [load]); later reviews start from it.
      */
     private val BUILT_IN = RecSet(
-        "3 Dec 2026, NPU budget", "Claude's analysis",
+        "3 Dec 2026, two picks", "Claude's analysis",
         listOf(
             Rec("chat", "Qwen/Qwen3.8-27B", "GPQA 89.2, LiveCodeBench 90.3; 52% beside 43% kept loaded"),
             Rec("chat", "NousResearch/Arete-27B-Turbo", "Qwen3.8 fine-tune, measured 8.3 here; 56%, fits at 99%"),
             Rec("chatfast", "Qwen/Qwen3.6-35B-A3B-Turbo", "MoE: about 2.7× faster, slightly less capable"),
             Rec("chatfast", "ornith-ai/Ornith-1.5-35B-A3B-Turbo", "code: SWE-bench Verified 79 vs 73.4"),
             Rec("helper", "Qwen/Qwen3.5-9B-Turbo", "GPQA 81.7, best under 10B; 24% NPU"),
+            Rec("helper", "Qwen/Qwen3-4B-Instruct-2507", "no thinking: replies at once; 25% NPU"),
             Rec("image", "Qwen/Qwen-Image-2.1", "#1 open model, Artificial Analysis image arena"),
             Rec("image", "HiDream-ai/HiDream-O1-Image-Dev", "near the top of open models, 16% NPU"),
             Rec("edit", "Qwen/Qwen-Image-2.1", "#1 open model for image editing"),
@@ -91,7 +92,9 @@ object Recs {
             Rec("pe_i2i", "Qwen/Qwen-Image-2.1-PE-I2I", "made for Qwen-Image's edits"),
             Rec("q_extend", "fal/FLUX.2-klein-4B-Outpaint", "trained for exactly this"),
             Rec("q_remove", "fal/FLUX.2-klein-4B-Object-Remove", "trained for exactly this"),
+            Rec("q_remove", "Qwen/Qwen-Image-2.1", "general editor: removes by instruction; 52% NPU"),
             Rec("q_background", "fal/FLUX.2-klein-4B-Background-Remove", "trained for exactly this"),
+            Rec("q_background", "Qwen/Qwen-Image-2.1", "general editor: removes by instruction; 52% NPU"),
             Rec("q_zoom", "fal/FLUX.2-klein-4B-Zoom", "trained for exactly this"),
             Rec("ocr", "zai-org/GLM-OCR", "OmniDocBench 94.6, #1; 4% NPU"),
             Rec("ocr", "baidu/Unlimited-Ocr", "long documents: 40+ pages in one pass"),

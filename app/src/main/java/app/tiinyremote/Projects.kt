@@ -13,6 +13,15 @@ import java.nio.ByteOrder
 fun smallestOfKind(models: List<ModelInfo>): ModelInfo? =
     models.sortedWith(compareBy<ModelInfo>({ "-vl-" in it.id.lowercase() || it.id.lowercase().contains("vl-") }, { it.npuUsage ?: 100.0 })).firstOrNull()
 
+/**
+ * The model Always ready keeps for a slot ([task]: its recommendation task, "decide" for the decision model): the one
+ * you chose if it's on the Tiiny, else the first 👍 one that is, else the smallest of its kind.
+ */
+fun keptModel(task: String, mine: List<ModelInfo>, picks: Map<String, String>): ModelInfo? =
+    picks[task]?.let { id -> mine.firstOrNull { it.id == id } }
+        ?: Recs.set.value.recs.filter { it.task == task }.firstNotNullOfOrNull { r -> mine.firstOrNull { it.id == r.id } }
+        ?: smallestOfKind(mine)
+
 /** A project in Chat: a name, its files, and the chats that belong to it. */
 data class Project(val id: String, val name: String, val created: Long)
 
