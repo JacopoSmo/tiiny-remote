@@ -233,7 +233,7 @@ object Tools {
     /** Was [e] the Tiiny refusing the sampling settings? Then they're left out for [model] from now on (true: ask again). */
     fun samplingRefused(e: Exception, model: String, body: JSONObject): Boolean {
         val sent = listOf("temperature", "top_p", "top_k", "presence_penalty").any { body.has(it) }
-        if (!sent || model in noSampling || !Regex("(?i)top_k|top_p|presence_penalty|temperature|unknown|unsupported|extra|not permitted")
+        if (!sent || model in noSampling || !Regex("(?i)top_k|top_p|presence_penalty|temperature")
                 .containsMatchIn(e.message ?: "")) return false
         noSampling.add(model)
         ApiLog.add("$model refused the sampling settings (${e.message?.take(120)}): asked without them from now on", "Chat", isProblem = true)

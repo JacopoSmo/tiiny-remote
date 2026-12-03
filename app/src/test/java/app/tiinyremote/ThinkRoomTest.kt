@@ -13,10 +13,20 @@ class ThinkRoomTest {
     }
 
     @Test
+    fun aCutBeforeTenAnswersAsksForMoreAtOnce() {
+        assertEquals(16384, ThinkRoom.learnt(seen(1000) + seen(8192, cut = true), fixed = 8192))
+    }
+
+    @Test
     fun ninthOfTenPlusHalf() {
         // 9 of 10 need at most 6000: 9000, rounded up to whole k: 9216.
-        val r = ThinkRoom.learnt(seen(1000, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6000, 20000))
-        assertEquals(9216, r)
+        assertEquals(9216, ThinkRoom.learnt(seen(1000, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6000, 20000)))
+    }
+
+    @Test
+    fun neverBelowHalfTheFixedRoom() {
+        // Short answers in Build (fixed 32k) keep at least 16k.
+        assertEquals(16384, ThinkRoom.learnt(seen(*IntArray(10) { 1000 }), fixed = 32768))
     }
 
     @Test
@@ -26,9 +36,8 @@ class ThinkRoomTest {
     }
 
     @Test
-    fun cutOffAnswersAskForMore() {
-        // Answers cut at 8192 count as needing 12288: room 18432.
-        val r = ThinkRoom.learnt(seen(*IntArray(10) { 8192 }, cut = true))
-        assertEquals(18432, r)
+    fun oneCutAmongManyStillGrowsTheRoom() {
+        // 19 short answers and one cut at 6144: the cut asks for 12288, more than the 90th percentile would.
+        assertEquals(12288, ThinkRoom.learnt(seen(*IntArray(19) { 2000 }) + seen(6144, cut = true)))
     }
 }

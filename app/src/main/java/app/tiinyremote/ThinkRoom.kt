@@ -27,13 +27,20 @@ object ThinkRoom {
 
     data class Seen(val tokens: Int, val cut: Boolean)
 
-    /** The learnt room from [seen] (null: too few answers yet). */
-    fun learnt(seen: List<Seen>): Int? {
-        if (seen.size < MIN_ANSWERS) return null
+    /**
+     * The learnt room from [seen] (null: too few answers yet): what 9 of 10 needed, plus half; never below half the
+     * fixed room ([fixed]) or [FLOOR]; and an answer cut off among the last 10 asks for twice the room it had, so the
+     * room grows back as soon as it's too small (a cut answer alone would hide among the top tenth).
+     */
+    fun learnt(seen: List<Seen>, fixed: Int = FLOOR): Int? {
+        val lastCut = seen.takeLast(10).filter { it.cut }.maxOfOrNull { it.tokens }
+        // Too few answers to learn from, but one was cut off: more room right away, the fixed room at least.
+        if (seen.size < MIN_ANSWERS) return lastCut?.let { maxOf(fixed, it * 2).coerceIn(FLOOR, CAP) }
         val needs = seen.map { if (it.cut) it.tokens * 1.5 else it.tokens.toDouble() }.sorted()
         val p90 = needs[(ceil(needs.size * 0.9).toInt() - 1).coerceIn(0, needs.lastIndex)]
-        val room = (ceil(p90 * 1.5 / 1024).toInt() * 1024)
-        return room.coerceIn(FLOOR, CAP)
+        var room = ceil(p90 * 1.5 / 1024).toInt() * 1024
+        lastCut?.let { room = maxOf(room, it * 2) }
+        return room.coerceIn(maxOf(FLOOR, fixed / 2), CAP)
     }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("think_room", Context.MODE_PRIVATE)
@@ -49,10 +56,13 @@ object ThinkRoom {
     /** The room to give, and from how many answers it was learnt (0: the fixed room). */
     fun room(ctx: Context, place: String, model: String, level: String): Pair<Int, Int> {
         val s = seen(ctx, place, model, level)
-        return learnt(s)?.let { it to s.size } ?: (default(place, level) to 0)
+        return learnt(s, default(place, level))?.let { it to s.size } ?: (default(place, level) to 0)
     }
 
-    /** One answer that finished (or was cut off at the limit); loops, stops and unknown counts aren't kept. */
+    /**
+     * One answer (a whole question in Chat, a whole request in Code: its largest step, not each tool step) that
+     * finished or was cut off at the limit; loops, stops, broken streams and unknown counts aren't kept.
+     */
     @Synchronized
     fun note(ctx: Context, place: String, model: String, level: String, tokens: Int, cut: Boolean, looped: Boolean, stopped: Boolean) {
         if (looped || stopped || tokens <= 0 || level !in LEVELS) return
@@ -63,6 +73,7 @@ object ThinkRoom {
     }
 
     /** Forgets what was learnt for [model] (every place and depth): back to the fixed room. */
+    @Synchronized
     fun reset(ctx: Context, model: String) {
         val p = prefs(ctx)
         p.edit().apply { p.all.keys.filter { it.split('|').getOrNull(1) == model }.forEach { remove(it) } }.apply()
@@ -74,6 +85,7 @@ object ThinkRoom {
         (if (l == "medium") "Mid" else DEPTH_LABELS.getValue(l)) + " ${r / 1024}k" + if (n > 0) "*" else ""
     }
 
-    fun anyLearnt(ctx: Context, model: String): Boolean =
+    /** Anything recorded for [model] yet (Reset is offered then). */
+    fun anyRecorded(ctx: Context, model: String): Boolean =
         prefs(ctx).all.keys.any { it.split('|').getOrNull(1) == model }
 }

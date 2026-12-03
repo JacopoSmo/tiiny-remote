@@ -147,12 +147,18 @@ internal fun shareLog(ctx: Context, s: UiState, types: Set<String>? = null, erro
         // A long log (up to 1200 entries) goes as a .txt file: text handed to another app must stay well under 1 MB,
         // or Android refuses it.
         if (report.length > 100_000) runCatching {
-            val f = java.io.File(java.io.File(ctx.cacheDir, "share").apply { mkdirs() }, "tiiny-remote-log.txt")
+            // A name of its own each time (an app that reads it later gets this log, not a newer one); older logs go.
+            val dir = java.io.File(ctx.cacheDir, "share").apply { mkdirs() }
+            dir.listFiles { f -> f.name.startsWith("tiiny-remote-log") }?.forEach { it.delete() }
+            val name = "tiiny-remote-log-" + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".txt"
+            val f = java.io.File(dir, name)
             f.writeText(report)
-            putExtra(Intent.EXTRA_STREAM, androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f))
-            putExtra(Intent.EXTRA_TEXT, "Tiiny Remote log: attached as tiiny-remote-log.txt")
+            val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = android.content.ClipData.newRawUri(name, uri)
+            putExtra(Intent.EXTRA_TEXT, "Tiiny Remote log: attached as $name")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }.onFailure { putExtra(Intent.EXTRA_TEXT, report.take(100_000)) }
+        }.onFailure { putExtra(Intent.EXTRA_TEXT, report.take(100_000) + "\n\n(cut here: the log was too long to send as text)") }
         else putExtra(Intent.EXTRA_TEXT, report)
     }
     ctx.startActivity(Intent.createChooser(send, "Share log"))

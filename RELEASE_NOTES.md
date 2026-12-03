@@ -20,12 +20,19 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
 ## What's new in 5.6.6
-- **Thinking room learnt from the model's own answers:** per model, depth and place (Chat, Code's Ask, Build). After
-  10 answers at a depth, the room is what 9 of 10 needed, plus half, between 4k and 32k tokens; answers cut off at
-  the limit count as needing more, loops and stopped answers don't count. Until then the fixed room (Chat 4k, High
-  8k, Max 24k; Code Build 32k, Ask 16k, Low half). A model that loops is stopped sooner; one that needs more gets it.
+- **Thinking room learnt from the model's own answers:** per model, depth and place (Chat, Code's Ask, Build), one
+  record per question or request (its largest step). After 10 answers at a depth, the room is what 9 of 10 needed,
+  plus half, between 4k and 32k tokens and never below half the fixed room. An answer cut off at the limit asks for
+  twice the room it had, right away (also before 10 answers), so the room grows back when it's too small. Loops,
+  stopped answers and broken streams don't count. Until then the fixed room (Chat 4k, High 8k, Max 24k; Code Build
+  32k, Ask 16k, Low half).
 - **Shown where you choose the depth:** the thinking menu in Chat and Code lists the model's room per depth (* =
   learnt), with Reset (tap twice). Each log line names the room used.
+- **Code:** a file cut off mid-write by the limit is written once more with twice the room; the penalty on repeating
+  is only used for the retry after a loop, never for the next steps (Qwen advises none for code).
+- **Fixes:** a refusal unrelated to the sampling settings no longer switches them off; a long log shared as a file
+  gets a name of its own each time (older ones are deleted); the NPU faults count in Activity updates when a fault
+  comes in.
 
 ## What's new in 5.6.5
 - **Thinking that doesn't run in circles (issue #1):** Qwen models now get Qwen's own sampling settings, in Chat and
@@ -35,7 +42,7 @@ Download the .apk below on your phone and open it to install or update (or in th
   repeating (presence_penalty 1.5, Qwen's advice); a second loop: Code goes on without thinking, Chat says so.
 - **Code: thinking depth as in Chat:** Off, Auto (d3-lite picks per request when loaded), Low, Medium, High, Max,
   instead of on/off (on became Auto). Room: Build 32k tokens, Ask 16k, Low half, Off 8k/4k.
-- **Code shows the thinking:** Show thinking under the answer, live.
+- **Code shows the thinking:** Show thinking above the answer, live.
 - **Chat Max: 24k tokens** (was 12k).
 - **Thinking measured:** every answer logs how long the model thought (characters, tokens, seconds, depth), so the
   room can be set from your measurements.

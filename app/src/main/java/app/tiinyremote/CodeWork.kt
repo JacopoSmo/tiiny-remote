@@ -247,6 +247,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         Background.set(getApplication(), "code", "Coding on the Tiiny")
         viewModelScope.launch {
             val steps = ArrayList<String>()
+            // Records what the request needed (ThinkRoom), once it's over: set where the request's figures live.
+            var record: (() -> Unit)? = null
             fun show(extra: String = "", thought: String = "") {
                 _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().let { it.copy(text = it.text + extra, steps = steps.toList(), reasoning = it.reasoning + thought) }
             }
@@ -286,10 +288,18 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     val (learntRoom, learntFrom) = ThinkRoom.room(getApplication(), place, model, level)
                     var room = if (level == "off") (if (mode == "build") 8192 else 4096) else learntRoom
                     var thinkNow = level != "off"
+                    var learntBy = learntFrom
                     // After a loop in its thinking: once with a presence penalty (Qwen's advice against repetition).
                     var penalty = 0.0
+                    // What this request needed, recorded once at its end (its largest step, not every tool step).
+                    var most = 0
+                    var cutOff = false
+                    var spoiled = false
+                    record = { if (!spoiled && !halt.get()) ThinkRoom.note(getApplication(), place, model, level, most, cutOff, false, false) }
                     for (round in 0..rounds) {
                         if (halt.get()) break
+                        // Each step starts without the penalty: Qwen advises none for code; it's only the way out of a loop.
+                        penalty = 0.0
                         fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", room).also { b ->
                             Tools.thinking(b, tm, thinkNow, effort)
                             Tools.sampling(b, model, thinkNow, penalty)
@@ -318,8 +328,12 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             if (d.reasoning.isNotEmpty()) ApiLog.add("Code: ${model.substringAfterLast('/')} thought ${d.reasoning.length} characters" +
                                 (if (d.tokens > 0) " (${d.tokens} tokens with the answer)" else "") + " in ${(System.currentTimeMillis() - t0) / 1000} s at ${DEPTH_LABELS[level]}" +
                                 (if (watch.looped) ", going round in circles: stopped" else if (d.finish == "length") ", until its limit" else "") +
-                                "; room ${room / 1024}k" + (if (learntFrom > 0) " (learnt from $learntFrom answers)" else ""), "Code", isProblem = watch.looped)
-                            if (thinkNow) ThinkRoom.note(getApplication(), place, model, level, d.tokens, d.finish == "length", watch.looped, halt.get())
+                                "; room ${room / 1024}k" + (if (learntBy > 0) " (learnt from $learntBy answers)" else ""), "Code", isProblem = watch.looped)
+                            if (thinkNow) {
+                                if (watch.looped || !d.ended) spoiled = true
+                                most = maxOf(most, d.tokens)
+                                if (d.finish == "length") cutOff = true
+                            }
                             return d
                         }
                         val before = _msgs.value.last().text.length
@@ -330,10 +344,19 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                                 !Regex("(?i)context|max_tokens|maximum|too long|too large").containsMatchIn(e.message ?: "")) throw e
                             ApiLog.add("Code: no room for $room tokens with this model; going on with 8192", "Code")
                             room = 8192
+                            learntBy = 0
+                            spoiled = true // the model's own limit, not a measurement of what it needs
                             ask()
                         }
+                        // A file cut off mid-write by the limit (its tool call incomplete): that step once more with twice the room.
+                        if (!halt.get() && done.finish == "length" && done.calls.isNotEmpty() && room < ThinkRoom.CAP) {
+                            room = minOf(ThinkRoom.CAP, room * 2)
+                            ApiLog.add("Code: a step reached its limit mid-call; once more with ${room / 1024}k", "Code", isProblem = true)
+                            withContext(Dispatchers.Main) { _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().copy(reasoning = "") }
+                            done = ask()
+                        }
                         // Going round in circles: once more with a presence penalty, then (below) without thinking.
-                        if (!halt.get() && watch.looped && done.calls.isEmpty() && penalty == 0.0) {
+                        if (!halt.get() && watch.looped && done.calls.isEmpty() && done.content.isBlank() && penalty == 0.0) {
                             withContext(Dispatchers.Main) {
                                 _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().copy(reasoning = "")
                                 show("(The thinking went round in circles: stopped, and once more with a penalty on repeating.)\n\n")
@@ -385,6 +408,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 show((if (_msgs.value.last().text.isEmpty()) "" else "\n\n") + "Error: ${e.message}")
             } finally {
+                record?.invoke()
                 _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().let { it.copy(text = it.text.trim(), steps = steps.toList()) }
                 saveMsgs(p)
                 refreshFiles()

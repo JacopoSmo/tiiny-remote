@@ -69,7 +69,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.key
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -632,21 +631,22 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
         if (model != null && places.isNotEmpty()) {
             val ctx = LocalContext.current
             var tick by remember { mutableStateOf(0) }
+            // Read once per model (and after Reset), not at every redraw of the slider.
+            val lines = remember(model, tick) { places.map { it to ThinkRoom.line(ctx, it, model) } }
+            val recorded = remember(model, tick) { ThinkRoom.anyRecorded(ctx, model) }
             Spacer(Modifier.height(6.dp))
             Text("Room for ${model.substringAfterLast('/')}", style = MaterialTheme.typography.labelLarge)
-            for (place in places) key(tick) {
-                Text(
-                    (when (place) { "build" -> "Build: "; "ask" -> "Ask, Learn: "; else -> "" }) + ThinkRoom.line(ctx, place, model),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+            for ((place, line) in lines) Text(
+                (when (place) { "build" -> "Build: "; "ask" -> "Ask, Learn: "; else -> "" }) + line,
+                style = MaterialTheme.typography.bodySmall,
+            )
             Text(
                 "* learnt from its own answers (after ${ThinkRoom.MIN_ANSWERS} at a depth: what 9 of 10 needed, plus half; " +
-                    "${ThinkRoom.FLOOR / 1024}k to ${ThinkRoom.CAP / 1024}k); the others are the fixed room.",
+                    "an answer cut off asks for twice its room; ${ThinkRoom.FLOOR / 1024}k to ${ThinkRoom.CAP / 1024}k); the others are the fixed room.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (key(tick) { ThinkRoom.anyLearnt(ctx, model) }) DangerButton("Reset what it learnt", onClick = { ThinkRoom.reset(ctx, model); tick++ }, twice = true)
+            if (recorded) DangerButton("Reset what it learnt", onClick = { ThinkRoom.reset(ctx, model); tick++ }, twice = true)
         }
     }
 }

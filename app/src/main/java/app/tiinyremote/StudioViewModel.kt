@@ -1896,6 +1896,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     // fixed one: 4096, High 8192, Max 24576.
                     val (learntRoom, learntFrom) = if (level == "off") 4096 to 0 else ThinkRoom.room(getApplication(), "chat", model, level)
                     var maxTokens = learntRoom
+                    var learntBy = learntFrom
                     val notes = helper?.let { condenseIfLong(id, c, it, shown) }
                     if (notes != null) {
                         system += "\n\nNotes on the earlier part of this conversation (condensed):\n" + notes.second
@@ -1959,125 +1960,140 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     val chatLabel = "Chat: " + (_chatList.value.firstOrNull { it.id == id }?.title ?: "a new chat")
                     // After a loop in its thinking: once with a presence penalty (Qwen's advice against repetition).
                     var penalty = 0.0
-                    for (round in 0..maxRounds) {
-                        fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", maxTokens).also { b ->
-                            Tools.thinking(b, mode, level != "off", effort)
-                            Tools.sampling(b, model, level != "off" && mode != "none", penalty)
-                            if (tools.length() > 0 && round < maxRounds) b.put("tools", tools)
-                        }
-                        setStatus(id, "")
-                        var watch = Tools.LoopWatch()
-                        val onText = { content: String, reasoning: String ->
-                            watch.feed(reasoning)
+                    // What this question needed, recorded once at its end (its largest step, not every tool step).
+                    var most = 0
+                    var cutOff = false
+                    var spoiled = false
+                    try {
+                        for (round in 0..maxRounds) {
+                            penalty = 0.0 // only the way out of a loop, never carried to the next step
+                            fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", maxTokens).also { b ->
+                                Tools.thinking(b, mode, level != "off", effort)
+                                Tools.sampling(b, model, level != "off" && mode != "none", penalty)
+                                if (tools.length() > 0 && round < maxRounds) b.put("tools", tools)
+                            }
+                            setStatus(id, "")
+                            var watch = Tools.LoopWatch()
+                            val onText = { content: String, reasoning: String ->
+                                watch.feed(reasoning)
+                                upd(id) { list ->
+                                    val last = list.lastOrNull() ?: return@upd list
+                                    list.dropLast(1) + last.copy(text = last.text + content, reasoning = last.reasoning + reasoning)
+                                }
+                            }
+                            fun stream(): DeviceClient.Completion {
+                                watch = Tools.LoopWatch()
+                                val sent = body()
+                                val t0 = System.currentTimeMillis()
+                                val d = try {
+                                    Work.labelled(chatLabel) { c.streamChat(sent, onText, { chatStop.get() || watch.looped }) }
+                                } catch (e: MediaException) {
+                                    if (!Tools.samplingRefused(e, model, sent)) throw e
+                                    Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() || watch.looped }) }
+                                }
+                                // How long models really think, to set the room from measurements (logged every time).
+                                if (d.reasoning.isNotEmpty()) ApiLog.add("Chat: ${model.substringAfterLast('/')} thought ${d.reasoning.length} characters" +
+                                    (if (d.tokens > 0) " (${d.tokens} tokens with the answer)" else "") + " in ${(System.currentTimeMillis() - t0) / 1000} s at ${DEPTH_LABELS[level]}" +
+                                    (if (watch.looped) ", going round in circles: stopped" else if (d.finish == "length") ", until its limit" else "") +
+                                    "; room ${maxTokens / 1024}k" + (if (learntBy > 0) " (learnt from $learntBy answers)" else ""), "Chat", isProblem = watch.looped)
+                                if (watch.looped || !d.ended) spoiled = true
+                                most = maxOf(most, d.tokens)
+                                if (d.finish == "length") cutOff = true
+                                return d
+                            }
+                            val before = _all.value[id]?.lastOrNull()?.let { it.text.length + it.reasoning.length }
+                            var done = try {
+                                stream()
+                            } catch (e: MediaException) {
+                                // The model's context can be too small for the bigger budget of High and Max: the usual one
+                                // then. Only when the Tiiny refused before writing anything, or the retry would repeat text.
+                                val wrote = _all.value[id]?.lastOrNull()?.let { it.text.length + it.reasoning.length } != before
+                                if (wrote || maxTokens <= 4096 || !Regex("(?i)context|max_tokens|maximum|too long|too large").containsMatchIn(e.message ?: "")) throw e
+                                ApiLog.add("No room for $maxTokens tokens with this model; answering with 4096", "Chat")
+                                maxTokens = 4096
+                                learntBy = 0
+                                spoiled = true // the model's own limit, not a measurement of what it needs
+                                stream()
+                            }
+                            // Going round in circles while thinking (nothing answered yet): its thinking is cleared and it
+                            // starts once more with a penalty on repeating; a second loop is said, not hidden.
+                            if (!chatStop.get() && watch.looped && done.calls.isEmpty() && done.content.isBlank()) {
+                                if (penalty == 0.0) {
+                                    upd(id) { list -> list.lastOrNull()?.let { list.dropLast(1) + it.copy(reasoning = "") } ?: list }
+                                    setStatus(id, "The thinking went round in circles: once more with a penalty on repeating…")
+                                    penalty = 1.5
+                                    done = stream()
+                                }
+                                if (watch.looped && done.content.isBlank()) throw MediaException(
+                                    "The model's thinking went round in circles twice, so it was stopped. Try again with Thinking lower or off, or ask in another way.")
+                            }
+                            recordChatSpeed(model, done, body().toString().length)
+                            LoadAhead.note(getApplication(), model, model.substringAfterLast('/'))
+                            if (chatStop.get() || done.calls.isEmpty()) {
+                                if (done.calls.isEmpty() && done.finish == "length" && (_all.value[id]?.lastOrNull()?.text ?: "").isBlank()) {
+                                    throw MediaException("The model reasoned until it ran out of room and gave no answer. Try again, or ask for less.")
+                                }
+                                // Cut off at the length limit: said so, instead of an answer that just stops mid-sentence.
+                                // Or the Tiiny stopped sending without saying it was done (another app's request, say).
+                                val cut = when {
+                                    done.calls.isNotEmpty() || chatStop.get() -> null
+                                    done.finish == "length" -> "Cut off: the answer reached the length limit. Say \"go on\" for the rest" +
+                                        if (maxTokens < ThinkRoom.CAP && level != "off") "; the next answers at this depth get more room." else ", or set Thinking higher for more room."
+                                    !done.ended && done.content.isNotBlank() -> "The Tiiny stopped sending before the answer was done. Say \"go on\" for the rest."
+                                    else -> null
+                                }
+                                if (cut != null) upd(id) { list ->
+                                    val last = list.lastOrNull() ?: return@upd list
+                                    list.dropLast(1) + last.copy(text = last.text.trimEnd() + "\n\n*($cut)*")
+                                }
+                                break
+                            }
+                            val calls = JSONArray()
+                            done.calls.forEachIndexed { i, call ->
+                                if (call.id.isBlank()) call.id = "call_$i"
+                                calls.put(JSONObject().put("id", call.id).put("type", "function").put("function",
+                                    JSONObject().put("name", call.name).put("arguments", call.args.toString().ifBlank { "{}" })))
+                            }
+                            convo.put(JSONObject().put("role", "assistant").put("content", done.content).put("tool_calls", calls))
+                            fun doCall(call: DeviceClient.ToolCall): Pair<ResultEntry?, String> {
+                                val args = try {
+                                    JSONObject(call.args.toString().ifBlank { "{}" })
+                                } catch (e: Exception) {
+                                    JSONObject()
+                                }
+                                return try {
+                                    if (call.name in WEB_TOOLS) null to webTool(id, call.name, args, cfg, c, pageHelper, question)
+                                    else runTool(id, c, call.name, args, models, p)
+                                } catch (e: Exception) {
+                                    if (chatStop.get()) throw e
+                                    null to "That didn't work: ${e.message}"
+                                }
+                            }
+                            val answers = arrayOfNulls<Pair<ResultEntry?, String>>(done.calls.size)
+                            coroutineScope {
+                                val pageJobs = done.calls.withIndex().filter { it.value.name in WEB_TOOLS }.map { (i, call) ->
+                                    async(Dispatchers.IO) { i to pages.withPermit { doCall(call) } }
+                                }
+                                for ((i, call) in done.calls.withIndex()) if (call.name !in WEB_TOOLS) answers[i] = doCall(call)
+                                for ((i, r) in pageJobs.awaitAll()) answers[i] = r
+                            }
+                            for ((i, call) in done.calls.withIndex()) {
+                                val (entry, answer) = answers[i] ?: (null to "No answer.")
+                                if (entry != null) {
+                                    _results.value = store.all()
+                                    upd(id) { list -> if (list.isEmpty()) list else list.dropLast(1) + list.last().let { it.copy(results = it.results + entry) } }
+                                }
+                                convo.put(JSONObject().put("role", "tool").put("tool_call_id", call.id).put("content", answer))
+                            }
+                            // keep what was said before the tool call on screen while the reply goes on
                             upd(id) { list ->
                                 val last = list.lastOrNull() ?: return@upd list
-                                list.dropLast(1) + last.copy(text = last.text + content, reasoning = last.reasoning + reasoning)
+                                list.dropLast(1) + last.copy(text = if (last.text.isBlank()) last.text else last.text + "\n\n")
                             }
                         }
-                        fun stream(): DeviceClient.Completion {
-                            watch = Tools.LoopWatch()
-                            val sent = body()
-                            val t0 = System.currentTimeMillis()
-                            val d = try {
-                                Work.labelled(chatLabel) { c.streamChat(sent, onText, { chatStop.get() || watch.looped }) }
-                            } catch (e: MediaException) {
-                                if (!Tools.samplingRefused(e, model, sent)) throw e
-                                Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() || watch.looped }) }
-                            }
-                            // How long models really think, to set the room from measurements (logged every time).
-                            if (d.reasoning.isNotEmpty()) ApiLog.add("Chat: ${model.substringAfterLast('/')} thought ${d.reasoning.length} characters" +
-                                (if (d.tokens > 0) " (${d.tokens} tokens with the answer)" else "") + " in ${(System.currentTimeMillis() - t0) / 1000} s at ${DEPTH_LABELS[level]}" +
-                                (if (watch.looped) ", going round in circles: stopped" else if (d.finish == "length") ", until its limit" else "") +
-                                "; room ${maxTokens / 1024}k" + (if (learntFrom > 0) " (learnt from $learntFrom answers)" else ""), "Chat", isProblem = watch.looped)
-                            if (level != "off" && mode != "none") ThinkRoom.note(getApplication(), "chat", model, level, d.tokens, d.finish == "length", watch.looped, chatStop.get())
-                            return d
-                        }
-                        val before = _all.value[id]?.lastOrNull()?.let { it.text.length + it.reasoning.length }
-                        var done = try {
-                            stream()
-                        } catch (e: MediaException) {
-                            // The model's context can be too small for the bigger budget of High and Max: the usual one
-                            // then. Only when the Tiiny refused before writing anything, or the retry would repeat text.
-                            val wrote = _all.value[id]?.lastOrNull()?.let { it.text.length + it.reasoning.length } != before
-                            if (wrote || maxTokens <= 4096 || !Regex("(?i)context|max_tokens|maximum|too long|too large").containsMatchIn(e.message ?: "")) throw e
-                            ApiLog.add("No room for $maxTokens tokens with this model; answering with 4096", "Chat")
-                            maxTokens = 4096
-                            stream()
-                        }
-                        // Going round in circles while thinking (nothing answered yet): its thinking is cleared and it
-                        // starts once more with a penalty on repeating; a second loop is said, not hidden.
-                        if (!chatStop.get() && watch.looped && done.calls.isEmpty() && done.content.isBlank()) {
-                            if (penalty == 0.0) {
-                                upd(id) { list -> list.lastOrNull()?.let { list.dropLast(1) + it.copy(reasoning = "") } ?: list }
-                                setStatus(id, "The thinking went round in circles: once more with a penalty on repeating…")
-                                penalty = 1.5
-                                done = stream()
-                            }
-                            if (watch.looped && done.content.isBlank()) throw MediaException(
-                                "The model's thinking went round in circles twice, so it was stopped. Try again with Thinking lower or off, or ask in another way.")
-                        }
-                        recordChatSpeed(model, done, body().toString().length)
-                        LoadAhead.note(getApplication(), model, model.substringAfterLast('/'))
-                        if (chatStop.get() || done.calls.isEmpty()) {
-                            if (done.calls.isEmpty() && done.finish == "length" && (_all.value[id]?.lastOrNull()?.text ?: "").isBlank()) {
-                                throw MediaException("The model reasoned until it ran out of room and gave no answer. Try again, or ask for less.")
-                            }
-                            // Cut off at the length limit: said so, instead of an answer that just stops mid-sentence.
-                            // Or the Tiiny stopped sending without saying it was done (another app's request, say).
-                            val cut = when {
-                                done.calls.isNotEmpty() || chatStop.get() -> null
-                                done.finish == "length" -> "Cut off: the answer reached the length limit. Say \"go on\" for the rest, or set Thinking higher for more room."
-                                !done.ended && done.content.isNotBlank() -> "The Tiiny stopped sending before the answer was done. Say \"go on\" for the rest."
-                                else -> null
-                            }
-                            if (cut != null) upd(id) { list ->
-                                val last = list.lastOrNull() ?: return@upd list
-                                list.dropLast(1) + last.copy(text = last.text.trimEnd() + "\n\n*($cut)*")
-                            }
-                            break
-                        }
-                        val calls = JSONArray()
-                        done.calls.forEachIndexed { i, call ->
-                            if (call.id.isBlank()) call.id = "call_$i"
-                            calls.put(JSONObject().put("id", call.id).put("type", "function").put("function",
-                                JSONObject().put("name", call.name).put("arguments", call.args.toString().ifBlank { "{}" })))
-                        }
-                        convo.put(JSONObject().put("role", "assistant").put("content", done.content).put("tool_calls", calls))
-                        fun doCall(call: DeviceClient.ToolCall): Pair<ResultEntry?, String> {
-                            val args = try {
-                                JSONObject(call.args.toString().ifBlank { "{}" })
-                            } catch (e: Exception) {
-                                JSONObject()
-                            }
-                            return try {
-                                if (call.name in WEB_TOOLS) null to webTool(id, call.name, args, cfg, c, pageHelper, question)
-                                else runTool(id, c, call.name, args, models, p)
-                            } catch (e: Exception) {
-                                if (chatStop.get()) throw e
-                                null to "That didn't work: ${e.message}"
-                            }
-                        }
-                        val answers = arrayOfNulls<Pair<ResultEntry?, String>>(done.calls.size)
-                        coroutineScope {
-                            val pageJobs = done.calls.withIndex().filter { it.value.name in WEB_TOOLS }.map { (i, call) ->
-                                async(Dispatchers.IO) { i to pages.withPermit { doCall(call) } }
-                            }
-                            for ((i, call) in done.calls.withIndex()) if (call.name !in WEB_TOOLS) answers[i] = doCall(call)
-                            for ((i, r) in pageJobs.awaitAll()) answers[i] = r
-                        }
-                        for ((i, call) in done.calls.withIndex()) {
-                            val (entry, answer) = answers[i] ?: (null to "No answer.")
-                            if (entry != null) {
-                                _results.value = store.all()
-                                upd(id) { list -> if (list.isEmpty()) list else list.dropLast(1) + list.last().let { it.copy(results = it.results + entry) } }
-                            }
-                            convo.put(JSONObject().put("role", "tool").put("tool_call_id", call.id).put("content", answer))
-                        }
-                        // keep what was said before the tool call on screen while the reply goes on
-                        upd(id) { list ->
-                            val last = list.lastOrNull() ?: return@upd list
-                            list.dropLast(1) + last.copy(text = if (last.text.isBlank()) last.text else last.text + "\n\n")
-                        }
+                    } finally {
+                        if (level != "off" && mode != "none" && !spoiled && !chatStop.get())
+                            ThinkRoom.note(getApplication(), "chat", model, level, most, cutOff, false, false)
                     }
                     // The helper's jobs come after the answer, so they don't slow it down (two models writing at once
                     // share the NPU's memory speed): follow-up ideas, the chat's name, a long file's summary.
