@@ -103,7 +103,7 @@ private const val STUDENT_PROMPT = "\n\nStudent mode: teach. Explain step by ste
     "one short question to check understanding, or a small practice task. Adapt to the user's level."
 
 /** Spoken to models that think when told to: there's no thinking budget to set, so the depth is asked for in words. */
-private fun depthPrompt(level: String): String = when (level) {
+internal fun depthPrompt(level: String): String = when (level) {
     "low" -> "\n\nThink only briefly before answering: as little as the question needs."
     "high" -> "\n\nReason carefully before answering: work step by step, consider other readings of the question, and check your result."
     "max" -> "\n\nTake all the time you need before answering: work step by step, explore alternatives, look for mistakes in " +
@@ -1894,7 +1894,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     // Deeper thinking needs room: the reasoning comes out of the same budget as the answer.
                     var maxTokens = when (level) {
                         "high" -> 8192
-                        "max" -> 12288
+                        "max" -> 24576
                         else -> 4096
                     }
                     val notes = helper?.let { condenseIfLong(id, c, it, shown) }
@@ -1958,21 +1958,42 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     } else wanted
                     if (mode == "always") keptEffort[id] = effort
                     val chatLabel = "Chat: " + (_chatList.value.firstOrNull { it.id == id }?.title ?: "a new chat")
+                    // After a loop in its thinking: once with a presence penalty (Qwen's advice against repetition).
+                    var penalty = 0.0
                     for (round in 0..maxRounds) {
                         fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", maxTokens).also { b ->
                             Tools.thinking(b, mode, level != "off", effort)
+                            Tools.sampling(b, model, level != "off" && mode != "none", penalty)
                             if (tools.length() > 0 && round < maxRounds) b.put("tools", tools)
                         }
                         setStatus(id, "")
+                        var watch = Tools.LoopWatch()
                         val onText = { content: String, reasoning: String ->
+                            watch.feed(reasoning)
                             upd(id) { list ->
                                 val last = list.lastOrNull() ?: return@upd list
                                 list.dropLast(1) + last.copy(text = last.text + content, reasoning = last.reasoning + reasoning)
                             }
                         }
+                        fun stream(): DeviceClient.Completion {
+                            watch = Tools.LoopWatch()
+                            val sent = body()
+                            val t0 = System.currentTimeMillis()
+                            val d = try {
+                                Work.labelled(chatLabel) { c.streamChat(sent, onText, { chatStop.get() || watch.looped }) }
+                            } catch (e: MediaException) {
+                                if (!Tools.samplingRefused(e, model, sent)) throw e
+                                Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() || watch.looped }) }
+                            }
+                            // How long models really think, to set the room from measurements (logged every time).
+                            if (d.reasoning.isNotEmpty()) ApiLog.add("Chat: ${model.substringAfterLast('/')} thought ${d.reasoning.length} characters" +
+                                (if (d.tokens > 0) " (${d.tokens} tokens with the answer)" else "") + " in ${(System.currentTimeMillis() - t0) / 1000} s at ${DEPTH_LABELS[level]}" +
+                                (if (watch.looped) ", going round in circles: stopped" else if (d.finish == "length") ", until its limit" else ""), "Chat", isProblem = watch.looped)
+                            return d
+                        }
                         val before = _all.value[id]?.lastOrNull()?.let { it.text.length + it.reasoning.length }
-                        val done = try {
-                            Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() }) }
+                        var done = try {
+                            stream()
                         } catch (e: MediaException) {
                             // The model's context can be too small for the bigger budget of High and Max: the usual one
                             // then. Only when the Tiiny refused before writing anything, or the retry would repeat text.
@@ -1980,7 +2001,19 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                             if (wrote || maxTokens <= 4096 || !Regex("(?i)context|max_tokens|maximum|too long|too large").containsMatchIn(e.message ?: "")) throw e
                             ApiLog.add("No room for $maxTokens tokens with this model; answering with 4096", "Chat")
                             maxTokens = 4096
-                            Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() }) }
+                            stream()
+                        }
+                        // Going round in circles while thinking (nothing answered yet): its thinking is cleared and it
+                        // starts once more with a penalty on repeating; a second loop is said, not hidden.
+                        if (!chatStop.get() && watch.looped && done.calls.isEmpty() && done.content.isBlank()) {
+                            if (penalty == 0.0) {
+                                upd(id) { list -> list.lastOrNull()?.let { list.dropLast(1) + it.copy(reasoning = "") } ?: list }
+                                setStatus(id, "The thinking went round in circles: once more with a penalty on repeating…")
+                                penalty = 1.5
+                                done = stream()
+                            }
+                            if (watch.looped && done.content.isBlank()) throw MediaException(
+                                "The model's thinking went round in circles twice, so it was stopped. Try again with Thinking lower or off, or ask in another way.")
                         }
                         recordChatSpeed(model, done, body().toString().length)
                         LoadAhead.note(getApplication(), model, model.substringAfterLast('/'))

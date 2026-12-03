@@ -34,7 +34,8 @@ val ModelInfo.codes get() = isChat && codesByName(id)
 internal const val CODING = "Coding"
 
 /** A message in a project's conversation; steps are what the model did with the files ("✎ wrote index.html"). */
-data class CodeMsg(val role: String, val text: String, val steps: List<String> = emptyList())
+/** [reasoning]: the model's thinking, shown folded (not kept with the project's chat). */
+data class CodeMsg(val role: String, val text: String, val steps: List<String> = emptyList(), val reasoning: String = "")
 
 data class CodeFile(val path: String, val size: Long)
 
@@ -231,9 +232,10 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Sends a message in [mode]: "ask" (answers, may read the files), "learn" (teaches step by step, may read the
-     * files) or "build" (changes the files itself). [think]: let the model reason first (slower, often better code).
+     * files) or "build" (changes the files itself). [depth]: how deeply to think first, as in Chat (off, auto, low,
+     * medium, high, max); on Auto, [decider] (a loaded d3 model) picks it, else the app's own rule.
      */
-    fun send(model: String, mode: String, think: Boolean, text: String, usesTools: Boolean = true) {
+    fun send(model: String, mode: String, depth: String, text: String, usesTools: Boolean = true, decider: String? = null) {
         val p = _current.value ?: run { _note.value = "Make a project first (⋮ → New project)."; return }
         if (_busy.value != null || text.isBlank()) return
         val before = _msgs.value
@@ -245,8 +247,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         Background.set(getApplication(), "code", "Coding on the Tiiny")
         viewModelScope.launch {
             val steps = ArrayList<String>()
-            fun show(extra: String = "") {
-                _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().let { it.copy(text = it.text + extra, steps = steps.toList()) }
+            fun show(extra: String = "", thought: String = "") {
+                _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().let { it.copy(text = it.text + extra, steps = steps.toList(), reasoning = it.reasoning + thought) }
             }
             try {
                 withContext(Dispatchers.IO) {
@@ -262,26 +264,63 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     val tools = toolSpecs(mode == "build")
                     // A model not marked for tool use answers in one go (with code to copy) instead of using the files.
                     val rounds = if (!usesTools) 0 else if (mode == "build") 30 else 8
+                    // How deeply to think, as in Chat: Auto asks a loaded d3 model (5 s at most), else the app's own rule.
+                    val level = when {
+                        tm == "none" -> "off"
+                        depth == "auto" -> (decider?.let { d -> runCatching { DecisionTest.d3(c, d, text, timeoutSec = 5).first }.getOrNull() }
+                            ?: autoDepth(text)).also { ApiLog.add("Code: thinking on Auto: ${DEPTH_LABELS[it]} for this request", "Code") }
+                        depth == "off" && tm == "always" -> "low"
+                        else -> depth
+                    }
+                    val effort = when (level) { "off", "low" -> "low"; "medium" -> "medium"; else -> "high" }
+                    // A model that thinks when told to is asked for the depth in words, with the request (not in the
+                    // system part, which the Tiiny's prompt cache keys on).
+                    depthPrompt(level).trim().takeIf { it.isNotEmpty() && (tm == "switch" || level == "max") }?.let { d ->
+                        val last = convo.getJSONObject(convo.length() - 1)
+                        last.put("content", last.optString("content") + "\n\n($d)")
+                    }
                     // Thinking gets room of its own: with 8192 tokens Qwen3.8-27B thought until the cap and stopped
                     // without a word or a file (issue #1). A model whose context is too small gets the usual room.
-                    var room = if (think) (if (mode == "build") 32768 else 16384) else (if (mode == "build") 8192 else 4096)
-                    var thinkNow = think
+                    var room = when (level) {
+                        "off" -> if (mode == "build") 8192 else 4096
+                        "low" -> if (mode == "build") 16384 else 8192
+                        else -> if (mode == "build") 32768 else 16384
+                    }
+                    var thinkNow = level != "off"
+                    // After a loop in its thinking: once with a presence penalty (Qwen's advice against repetition).
+                    var penalty = 0.0
                     for (round in 0..rounds) {
                         if (halt.get()) break
                         fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", room).also { b ->
-                            Tools.thinking(b, tm, thinkNow)
+                            Tools.thinking(b, tm, thinkNow, effort)
+                            Tools.sampling(b, model, thinkNow, penalty)
                             if (round < rounds) b.put("tools", tools)
                         }
-                        var thought = 0
+                        var watch = Tools.LoopWatch()
                         val onDelta = { content: String, reasoning: String ->
-                            if (content.isNotEmpty()) show(content)
-                            // While it thinks, the status says so (the thinking itself isn't shown here).
+                            if (content.isNotEmpty() || reasoning.isNotEmpty()) show(content, reasoning)
                             if (reasoning.isNotEmpty()) {
-                                thought += reasoning.length
-                                if (thought % 2000 < reasoning.length) _busy.value = "Thinking… (${thought / 1000}k characters)"
+                                val was = watch.length
+                                watch.feed(reasoning)
+                                if (was / 2000 != watch.length / 2000) _busy.value = "Thinking… (${watch.length / 1000}k characters)"
                             }
                         }
-                        fun ask() = Work.labelled("Code: working on a project") { c.streamChat(body(), onDelta, { halt.get() }) }
+                        fun ask(): DeviceClient.Completion {
+                            watch = Tools.LoopWatch()
+                            val sent = body()
+                            val t0 = System.currentTimeMillis()
+                            val d = try {
+                                Work.labelled("Code: working on a project") { c.streamChat(sent, onDelta, { halt.get() || watch.looped }) }
+                            } catch (e: MediaException) {
+                                if (!Tools.samplingRefused(e, model, sent)) throw e
+                                Work.labelled("Code: working on a project") { c.streamChat(body(), onDelta, { halt.get() || watch.looped }) }
+                            }
+                            // How long models really think, to set the room from measurements (logged every time).
+                            if (d.reasoning.isNotEmpty()) ApiLog.add("Code: ${model.substringAfterLast('/')} thought ${d.reasoning.length} characters" +
+                                (if (d.tokens > 0) " (${d.tokens} tokens with the answer)" else "") + " in ${(System.currentTimeMillis() - t0) / 1000} s at ${DEPTH_LABELS[level]}" +
+                                (if (watch.looped) ", going round in circles: stopped" else if (d.finish == "length") ", until its limit" else ""), "Code", isProblem = watch.looped)
+                            return d
+                        }
                         val before = _msgs.value.last().text.length
                         var done = try {
                             ask()
@@ -292,12 +331,25 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             room = 8192
                             ask()
                         }
+                        // Going round in circles: once more with a presence penalty, then (below) without thinking.
+                        if (!halt.get() && watch.looped && done.calls.isEmpty() && penalty == 0.0) {
+                            withContext(Dispatchers.Main) {
+                                _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().copy(reasoning = "")
+                                show("(The thinking went round in circles: stopped, and once more with a penalty on repeating.)\n\n")
+                            }
+                            penalty = 1.5
+                            done = ask()
+                        }
                         _busy.value = if (mode == "build") "Building…" else "Writing…"
-                        // Thought until the limit without answering or touching a file: once more without thinking,
-                        // and said so, instead of stopping silently.
-                        if (!halt.get() && done.calls.isEmpty() && done.content.isBlank() && thinkNow) {
-                            ApiLog.add("Code: the model thought until its limit (${done.reasoning.length} characters) without answering; once more without thinking", "Code", isProblem = true)
-                            withContext(Dispatchers.Main) { show("(Thought until its limit without an answer: going on without thinking.)\n\n") }
+                        // Thought until the limit (or in circles again) without answering or touching a file: once more
+                        // without thinking, and said so, instead of stopping silently.
+                        if (!halt.get() && done.calls.isEmpty() && (done.content.isBlank() || watch.looped) && thinkNow) {
+                            val why = if (watch.looped) "went round in circles again" else "thought until its limit"
+                            ApiLog.add("Code: the model $why (${done.reasoning.length} characters) without answering; once more without thinking", "Code", isProblem = true)
+                            withContext(Dispatchers.Main) {
+                                _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().copy(reasoning = "")
+                                show("(${why.replaceFirstChar { it.uppercase() }} without an answer: going on without thinking.)\n\n")
+                            }
                             thinkNow = false
                             done = ask()
                         }

@@ -91,7 +91,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val busy by cv.busy.collectAsState()
     val note by cv.note.collectAsState()
     var mode by rememberSaveable { mutableStateOf(st.setting("code.mode", "ask")) }
-    var think by rememberSaveable { mutableStateOf(st.setting("code.think", "0") == "1") }
+    // How deeply to think, as in Chat (Off … Max); from the old on/off switch: on became Auto.
+    var depth by rememberSaveable { mutableStateOf(st.setting("code.depth", if (st.setting("code.think", "0") == "1") "auto" else "off")) }
+    var depthOpen by remember { mutableStateOf(false) }
     // Kept when the first project is made (a question typed before it isn't lost); cleared when switching projects.
     var input by rememberSaveable { mutableStateOf("") }
     var inputFor by rememberSaveable { mutableStateOf(current) }
@@ -139,11 +141,18 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     onClick = { mode = key; st.setSetting("code.mode", key) },
                     label = { Text(choiceLabel(icon, word)) },
                 )
-                if (model?.thinks == true) FilterChip(
-                    selected = think,
-                    onClick = { think = !think; st.setSetting("code.think", if (think) "1" else "0") },
-                    label = { Text(sign("Thinking")) },
-                )
+                if (model?.thinks == true) Box {
+                    val always = model?.alwaysThinks == true
+                    val shown = if (always && depth == "off") "low" else depth
+                    FilterChip(
+                        selected = shown != "off",
+                        onClick = { depthOpen = true },
+                        label = { Text(sign("Thinking") + " " + DEPTH_LABELS[shown] + " ▾") },
+                    )
+                    ScaledDropdownMenu(expanded = depthOpen, onDismissRequest = { depthOpen = false }) {
+                        DepthSlider(depth, always) { depth = it; st.setSetting("code.depth", it) }
+                    }
+                }
                 FilterChip(selected = showFiles, onClick = { showFiles = !showFiles }, label = { Text("Files ${files.size}") })
             }
             Box {
@@ -221,7 +230,10 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val loadingIt = model != null && (model.id in s.working || model.status == "loading")
         fun doSend() {
             val m = model ?: return
-            if (m.running) { cv.send(m.id, mode, think, input, m.makesThings); input = "" }
+            if (m.running) {
+                val decider = s.models.firstOrNull { it.isDecider && it.running }?.id
+                cv.send(m.id, mode, if (m.thinks) depth else "off", input, m.makesThings, decider); input = ""
+            }
             else { sendWhenLoaded = m.id; if (!loadingIt) vm.load(m) }
         }
         LaunchedEffect(sendWhenLoaded, model?.id, model?.running, loadingIt) {
@@ -323,8 +335,18 @@ private fun CodeBubble(m: CodeMsg, live: Boolean) {
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        // The thinking, folded as in Chat: open it to follow along (a loop shows at once).
+        if (m.reasoning.isNotBlank()) {
+            var open by remember { mutableStateOf(false) }
+            TextButton(onClick = { open = !open }) {
+                Text(if (open) "Hide thinking" else if (live && m.text.isEmpty()) "Thinking… (show)" else "Show thinking")
+            }
+            if (open) SelectionContainer {
+                Text(m.reasoning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         for (step in m.steps) Text(step, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary)
-        if (m.text.isEmpty() && live) Text("…")
+        if (m.text.isEmpty() && m.reasoning.isEmpty() && live) Text("…")
         // Fenced code blocks shown apart, each with its own Copy.
         val parts = remember(m.text) { m.text.split(Regex("(?m)^```")).mapIndexed { i, t -> (i % 2 == 1) to t } }
         for ((isCode, t) in parts) {

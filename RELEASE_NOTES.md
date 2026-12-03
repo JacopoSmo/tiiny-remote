@@ -4,6 +4,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Recommendations planned around the NPU:** the careful chat models fit beside everything kept loaded, the helper
   and the decision model included.
 - **Downloads wait their turn:** at most 3 at a time, the rest in a line that survives a restart.
+- **Thinking without loops:** Qwen's own sampling settings, loops caught, and Code with Chat's thinking depth.
 - **A review that researches:** benchmarks per task, comparisons, its own lookups mid-round, the NPU budget.
 - Update the NAS agent to **2.6.6** (Automate → Connectors → Set up NAS, step 5).
 
@@ -17,6 +18,19 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Web research that finds numbers:** model cards' benchmark rows, the original's card for a fine-tune, benchmark
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.6.5
+- **Thinking that doesn't run in circles (issue #1):** Qwen models now get Qwen's own sampling settings, in Chat and
+  Code (thinking: temperature 0.6, top_p 0.95, top_k 20; without: 0.7, 0.8, 20). The app sent none before; Qwen warns
+  that greedy decoding makes thinking repeat endlessly. A model that refuses them is asked without them.
+- **Loops are caught:** when the thinking repeats itself, the app stops it and tries once more with a penalty on
+  repeating (presence_penalty 1.5, Qwen's advice); a second loop: Code goes on without thinking, Chat says so.
+- **Code: thinking depth as in Chat:** Off, Auto (d3-lite picks per request when loaded), Low, Medium, High, Max,
+  instead of on/off (on became Auto). Room: Build 32k tokens, Ask 16k, Low half, Off 8k/4k.
+- **Code shows the thinking:** Show thinking under the answer, live.
+- **Chat Max: 24k tokens** (was 12k).
+- **Thinking measured:** every answer logs how long the model thought (characters, tokens, seconds, depth), so the
+  room can be set from your measurements.
 
 ## What's new in 5.6.4
 - **NPU faults moved to Activity:** ⚠ NPU faults sits beside Unlock Tiiny, above the log it belongs with, and opens

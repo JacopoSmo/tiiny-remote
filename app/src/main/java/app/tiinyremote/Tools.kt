@@ -211,6 +211,60 @@ object Tools {
         else put("chat_template_kwargs", JSONObject().put("enable_thinking", on && mode == "switch"))
     }
 
+    /**
+     * Qwen's own sampling for its models (model card, "Best Practices"): thinking temperature 0.6, top_p 0.95, top_k 20;
+     * without thinking 0.7, 0.8, 20. Qwen warns that greedy decoding makes thinking repeat endlessly, and the app sent
+     * nothing before (whatever the Tiiny then used). [penalty] (presence_penalty, Qwen: 0 to 2) after a loop. Other
+     * models keep their own defaults; a model whose request refuses these is asked without them from then on.
+     */
+    fun sampling(body: JSONObject, model: String, thinking: Boolean, penalty: Double = 0.0): JSONObject = body.apply {
+        if (model in noSampling) return@apply
+        if (model.contains("qwen", ignoreCase = true)) {
+            put("temperature", if (thinking) 0.6 else 0.7)
+            put("top_p", if (thinking) 0.95 else 0.8)
+            put("top_k", 20)
+        }
+        if (penalty > 0) put("presence_penalty", penalty)
+    }
+
+    /** Models whose request refused the sampling settings (see [sampling]). */
+    private val noSampling = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** Was [e] the Tiiny refusing the sampling settings? Then they're left out for [model] from now on (true: ask again). */
+    fun samplingRefused(e: Exception, model: String, body: JSONObject): Boolean {
+        val sent = listOf("temperature", "top_p", "top_k", "presence_penalty").any { body.has(it) }
+        if (!sent || model in noSampling || !Regex("(?i)top_k|top_p|presence_penalty|temperature|unknown|unsupported|extra|not permitted")
+                .containsMatchIn(e.message ?: "")) return false
+        noSampling.add(model)
+        ApiLog.add("$model refused the sampling settings (${e.message?.take(120)}): asked without them from now on", "Chat", isProblem = true)
+        return true
+    }
+
+    /**
+     * Watches the thinking stream for a loop: once past 6,000 characters, every 1,500 more, the last 300 characters
+     * are looked up in all of it; found three times or more, the model is going round in circles ([looped]).
+     */
+    class LoopWatch {
+        private val text = StringBuilder()
+        private var next = 6_000
+        @Volatile var looped = false
+            private set
+
+        fun feed(piece: String) {
+            if (looped || piece.isEmpty()) return
+            text.append(piece)
+            if (text.length < next) return
+            next = text.length + 1_500
+            val tail = text.substring(text.length - 300)
+            var n = 0
+            var at = text.indexOf(tail)
+            while (at >= 0 && n < 3) { n++; at = text.indexOf(tail, at + tail.length) }
+            if (n >= 3) looped = true
+        }
+
+        val length get() = text.length
+    }
+
     /** What thinkingMode found per model, so helpers called several times at once don't each ask again. */
     private val thinkingModes = java.util.concurrent.ConcurrentHashMap<String, String>()
 
