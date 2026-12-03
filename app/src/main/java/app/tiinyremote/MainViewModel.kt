@@ -926,7 +926,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val st = _state.value
         if (st.queued.any { it.id == q.id }) { toast("${q.name} is already waiting its turn."); return }
         // A second tap before the Tiiny lists it (a few seconds) mustn't start it twice.
-        if (q.id in justStarted || st.downloads.any { it.id == q.id && !it.paused && !it.failed }) { toast("${q.name} is already downloading."); return }
+        if (justStarted.containsKey(q.id) || st.downloads.any { it.id == q.id && !it.paused && !it.failed }) { toast("${q.name} is already downloading."); return }
         if (running() < MAX_DOWNLOADS) { start(q); return }
         saveQueue(st.queued + q)
         val n = st.queued.size + 1
