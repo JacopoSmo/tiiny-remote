@@ -9,7 +9,13 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Guides work offline:** "Set up temperatures" shows its steps without the NAS agent.
 - **Web research that finds numbers:** model cards' benchmark rows, the original's card for a fine-tune, benchmark
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
-- Update the NAS agent to **2.6.1** (Automate → Connectors → Set up NAS, step 5).
+- Update the NAS agent to **2.6.2** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.5.2 (NAS agent 2.6.2)
+- **More benchmark numbers found:** many model cards (voices, speech to text, images) list benchmarks as columns
+  ("| Model | WER | SIM |") and models as rows; those rows count now: the model's own row and the table's first 6 for
+  comparison. Before, only rows naming a benchmark counted, so last night's review found numbers mostly for chat models.
+- The NAS log says per round for how many models numbers were found.
 
 ## What's new in 5.5.1 (NAS agent 2.6.1)
 - **The review's web research finds numbers, not noise.** Before, a model card's description counted as a finding and

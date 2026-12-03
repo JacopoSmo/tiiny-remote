@@ -728,6 +728,15 @@ class Research(unittest.TestCase):
         self.assertNotIn("Params", t)
         self.assertNotIn("Intro", t)
 
+    def test_tables_with_benchmarks_as_columns(self):
+        card = "| Model | WER | SIM |\n|---|---|---|\n" + "".join(f"| Other{i} | {i}.1 | 0.6 |\n" for i in range(9)) + "| OmniVoice | 1.2 | 0.7 |\n| Note | n/a | n/a |"
+        rows = agent.card_rows(card, agent.name_pattern("k2-fsa/OmniVoice"))
+        self.assertEqual("Model | WER | SIM", rows[0])
+        self.assertIn("OmniVoice | 1.2 | 0.7", rows)
+        self.assertIn("Other5 | 5.1 | 0.6", rows)
+        self.assertNotIn("Other6 | 6.1 | 0.6", rows)
+        self.assertNotIn("Note | n/a | n/a", rows)
+
     def test_results_as_data(self):
         info = {"cardData": {"model-index": [{"results": [{"dataset": {"name": "GPQA"}, "metrics": [{"type": "accuracy", "value": 61.234}]}]}]}}
         with mock.patch.object(agent, "http", side_effect=self.fake_http({"a/b": info}, {})):

@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.6.1"
+VERSION = "2.6.2"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1938,11 +1938,13 @@ def evals(info):
     return out[:16]
 
 
-def card_rows(card):
-    """A card's benchmark tables: their header row, then only rows that name a benchmark and hold a number. Bullet
-    lines like "- GPQA: 71.2" count too. The front matter, prose and licence stay out."""
+def card_rows(card, want=None):
+    """A card's benchmark tables: their header row, then the rows with numbers. A row counts if it names a benchmark
+    ("| GPQA | 71.2 |"), or, in a table whose header names the benchmarks ("| Model | WER | SIM |"), if it names this
+    model ([want]) or is one of the table's first 6 (the comparison it stands in). Bullet lines like "- GPQA: 71.2"
+    count too. The front matter, prose and licence stay out."""
     card = re.sub(r"(?s)\A---.*?\n---\s*\n", "", card)
-    out, header = [], None
+    out, header, bench_cols, kept = [], None, False, 0
     for line in card.splitlines():
         l = line.strip()
         if l.startswith("|"):
@@ -1951,19 +1953,29 @@ def card_rows(card):
                 continue
             row = " | ".join(cells)
             if header is None:
-                header = row
-                if BENCH_NAMES.search(row) and NUMBER.search(row):
+                header, kept = row, 0
+                bench_cols = bool(BENCH_NAMES.search(row))
+                if bench_cols and NUMBER.search(row):
                     out.append(row)
                 continue
-            if BENCH_NAMES.search(row) and NUMBER.search(row):
+            if not NUMBER.search(row):
+                continue
+            if BENCH_NAMES.search(row) or (bench_cols and ((want and want.search(row)) or kept < 6)):
                 if header not in out:
                     out.append(header)  # which column is which
                 out.append(row)
+                kept += 1
         else:
             header = None
             if re.match(r"^[-*•]\s", l) and BENCH_NAMES.search(l) and NUMBER.search(l) and len(l) < 200:
                 out.append(l.lstrip("-*• "))
     return out
+
+
+def name_pattern(name):
+    """The model's short name as it's written in tables and pages ("Arete-27B" also as "Arete 27B")."""
+    short = re.sub(r"(?i)-turbo$", "", name.split("/")[-1])
+    return re.compile(re.escape(short).replace(r"\-", "[- ]?"), re.I)
 
 
 def site_findings(name, short):
@@ -1975,7 +1987,7 @@ def site_findings(name, short):
     except Exception:
         return out
     hits = [h for h in hits if any(d in (urllib.parse.urlsplit(h[1]).netloc + urllib.parse.urlsplit(h[1]).path) for d in BENCH_SITES)]
-    want = re.compile(re.escape(short).replace(r"\-", "[- ]?"), re.I)
+    want = name_pattern(short)
     for t, u, c in hits[:3]:
         try:
             text = read_page(u, 200_000)
@@ -2008,7 +2020,7 @@ def research(models, say=lambda m: None):
         part = []
         for src, how in lineage(mid, memo):
             got = evals(hf_model(src, memo))
-            rows = card_rows(hf_card(src, memo))
+            rows = card_rows(hf_card(src, memo), name_pattern(src))
             label = "its model card" if how != "base model" else f"model card of {src} (the model it was made from)"
             if got:
                 part.append(f"{label}, results as data: " + ", ".join(got))
@@ -2043,7 +2055,9 @@ def chat_rounds(jid, s, say):
         if isinstance(r.get("research"), list) and r["research"]:
             check_stop(jid)
             found = research(r["research"], said)
-            log(f"Chat job, round {n + 1}: looked up {len(r['research'])} models on the web, {len(found)} characters found")
+            none = found.count("no benchmark numbers found")
+            log(f"Chat job, round {n + 1}: looked up {len(r['research'])} models on the web, numbers for "
+                f"{len(r['research']) - none} ({len(found)} characters)")
             if found:
                 prompt += "\n\n" + str(r.get("research_head") or "Found on the web:") + "\n" + found
         found_all.append(found)
