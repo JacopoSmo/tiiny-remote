@@ -469,7 +469,7 @@ class MakeThings(unittest.TestCase):
     def test_bad_jobs_refused(self):
         setup_app()
         for bad in ({"kind": "rm -rf", "spec": {}}, {"kind": "chat", "when": "later", "spec": {}},
-                    {"kind": "chat", "spec": {}, "id": "../x"}, {"kind": "chat", "spec": "x"}):
+                    {"kind": "chat", "spec": {}, "id": "../x"}, {"kind": "chat", "spec": "x"}, [], "x"):
             with self.assertRaises(ValueError):
                 agent.new_job(bad)
 

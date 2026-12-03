@@ -3,8 +3,9 @@ Download the .apk below on your phone and open it to install or update (or in th
 ## Tiiny Remote 5.6 at a glance
 - **Recommendations planned around the NPU:** the careful chat models fit beside everything kept loaded, the helper
   and the decision model included.
+- **Downloads wait their turn:** at most 3 at a time, the rest in a line that survives a restart.
 - **A review that researches:** benchmarks per task, comparisons, its own lookups mid-round, the NPU budget.
-- Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
+- Update the NAS agent to **2.6.6** (Automate → Connectors → Set up NAS, step 5).
 
 ## Tiiny Remote 5.5 at a glance
 - **Up to 5 email accounts** for automations, each folding to one line with its address once tested, and a
@@ -22,7 +23,22 @@ Download the .apk below on your phone and open it to install or update (or in th
   turn", with ✕ to take one out, asked first) and start by themselves as others finish, also after the app was closed,
   once the Tiiny answers. Updates and Resume count the same. On 3 Dec, 8 downloads started at once came right before
   the Tiiny dropped off the network (about 20 GB in an hour); whether they caused it isn't known, but fewer at a time
-  is gentler. The Store card says "Waiting to download (number n)".
+  is gentler. The Store card says "Waiting to download (number n)", Update models "Waiting its turn (number n)"; cancelling a paused download also takes it
+  out of the line.
+- **Always ready:** Settings offers the same models the app keeps loaded (a model that keeps failing isn't offered).
+  Unloading a second model of a kept kind (Qwen3-ASR for one careful transcription beside Parakeet) leaves the slot
+  on; only unloading the kept one switches it off. A NAS that stays away no longer stops it for good: after 15
+  minutes without an answer, it loads again. The review's NPU budget counts the decision model you chose.
+- **Project search uses the kept models:** the embedding model and reranker Always ready keeps (your choice, else the
+  👍 one, else the smallest), not always the smallest, so no second one loads beside it.
+- **Fixes:** a download stopped by an error no longer keeps "Downloading a model" in the notification; a second tap
+  before the Tiiny lists a download no longer starts it twice; a resumed download counts toward the 3; "Download
+  finished" comes once; the background service starts again after Android ended it.
+- **Safer link to the NAS agent:** before the first certificate is pinned, a passing encryption hiccup no longer
+  makes the app ask the agent unencrypted (with its token): agent 2.6.6 says on /health that it speaks the encrypted
+  link; with older agents only a second failure counts.
+- Update the NAS agent to **2.6.6** (Automate → Connectors → Set up NAS, step 5): /health says it speaks the
+  encrypted link; a job sent as something other than a JSON object gets a clear refusal.
 
 ## What's new in 5.6.1
 - **Choose what Always ready keeps:** Settings → Always ready shows the model each slot keeps; tap its name for the

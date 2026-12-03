@@ -427,7 +427,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     /** What Always ready keeps besides the recommended picks: the decision model (with Thinking on Auto), when on. */
     private fun alsoKept(models: List<ModelInfo>): List<String> =
-        if (Store(getApplication()).load().keepDecide) models.filter { it.isDecider }.map { it.id }.take(1) else emptyList()
+        Store(getApplication()).load().let { st ->
+            if (!st.keepDecide) emptyList() else listOfNotNull(keptModel("decide", models.filter { it.isDecider }, st.keepPicks)?.id)
+        }
 
     /** The models measured on this Tiiny (speed or quality), by their short names: looked up on the web first. */
     private fun measuredNames(): Set<String> =
@@ -1910,7 +1912,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         if (question.isBlank()) return@let
                         val before = shown.filter { it.role == "user" }.dropLast(1).lastOrNull()?.text.orEmpty().takeLast(300)
                         val found = try {
-                            projects.retrieve(c, pid, (before + "\n" + question).trim(), models, Progress({ m, _ -> setStatus(id, m) }, { chatStop.get() }))
+                            projects.retrieve(c, pid, (before + "\n" + question).trim(), models, Progress({ m, _ -> setStatus(id, m) }, { chatStop.get() }), Store(getApplication()).load().keepPicks)
                         } catch (e: Exception) {
                             ApiLog.add("Project search failed (${e.message}); answering without the files", "Chat", isProblem = true)
                             null

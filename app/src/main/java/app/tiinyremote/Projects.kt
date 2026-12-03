@@ -135,7 +135,6 @@ class Projects(filesDir: File) {
         return out.filter { it.isNotBlank() }
     }
 
-    private fun smallest(models: List<ModelInfo>, type: String): ModelInfo? = smallestOfKind(models.filter { it.type.equals(type, true) })
 
     /** Loads [m] if it fits beside what's loaded (never unloads anything for a search); true when it's ready. */
     private fun readyIfRoom(c: DeviceClient, m: ModelInfo, p: Progress): Boolean {
@@ -217,7 +216,7 @@ class Projects(filesDir: File) {
     }
 
     /** The pieces of [pid]'s files that best match [query]; null when the project has no files. */
-    fun retrieve(c: DeviceClient, pid: String, query: String, models: List<ModelInfo>, p: Progress): Retrieval? {
+    fun retrieve(c: DeviceClient, pid: String, query: String, models: List<ModelInfo>, p: Progress, picks: Map<String, String> = emptyMap()): Retrieval? {
         val docs = docs(pid)
         if (docs.isEmpty()) return null
         // (file name, piece, file index)
@@ -230,7 +229,8 @@ class Projects(filesDir: File) {
         if (all.isEmpty()) return null
         var how = "by words"
         var order: List<Int> = emptyList()
-        val emb = smallest(models, "Text Embedding")
+        // The one Always ready keeps (your pick, else the 👍 one, else the smallest): no second embedder loaded beside it.
+        val emb = keptModel("embed", models.filter { it.type.equals("Text Embedding", true) }, picks)
         if (emb != null && readyIfRoom(c, emb, p)) try {
             p.update("Searching the project's files", null)
             val vecs = docs.flatMapIndexed { di, d -> vectors(c, pid, d.id, emb.id, perDoc[di], p, d.name) }
@@ -244,7 +244,7 @@ class Projects(filesDir: File) {
         }
         if (order.isEmpty()) order = byWords(query, all)
         var top = order.take(CANDIDATES)
-        val rr = smallest(models, "Text Reranking")
+        val rr = keptModel("rerank", models.filter { it.type.equals("Text Reranking", true) }, picks)
         if (rr != null && top.size > 1 && readyIfRoom(c, rr, p)) try {
             val r = c.request("POST", "/v1/rerank", JSONObject().put("model", rr.id).put("query", query).put("documents", JSONArray(top.map { all[it].second })), 120, log = false)
             val list = r.json().let { it.optJSONArray("results") ?: it.optJSONArray("data") }

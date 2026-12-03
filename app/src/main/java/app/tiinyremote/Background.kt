@@ -46,6 +46,7 @@ object Background {
     @Synchronized
     fun serviceGone() {
         running = false
+        lastApplied = UNSET // the same label again must start it anew
     }
 
     /** Closing the app (sidebar ⏻): every reason dropped and the service stopped, its notification with it. */
@@ -68,6 +69,12 @@ object Background {
     @Volatile
     private var lastApplied: String? = null
 
+    /** The last start was refused (logged once until one works). */
+    private var refused = false
+
+    /** No label applied yet (differs from every label and from null). */
+    private const val UNSET = "\u0000unset"
+
     @Synchronized
     private fun apply(app: Context, label: String?) {
         lastApplied = label
@@ -79,9 +86,12 @@ object Background {
                 try {
                     ContextCompat.startForegroundService(app, intent.putExtra("label", label))
                     running = true
+                    refused = false
                 } catch (e: Exception) {
+                    lastApplied = UNSET // tried again with the next call, not only once the label changes
                     // Android refuses to start it while the app is in the background: the work goes on regardless.
-                    ApiLog.add("Couldn't keep working in the background: ${e.message}")
+                    if (!refused) ApiLog.add("Couldn't keep working in the background: ${e.message}")
+                    refused = true
                 }
             } else {
                 Notifier.updateWork(app, label)
