@@ -826,9 +826,36 @@ object NasAgent {
         if (pins?.getString(key, null) != null || !c.nasUrl.trim().startsWith("http://")) return false
         val tls = e is javax.net.ssl.SSLException || e.cause is javax.net.ssl.SSLException ||
             e is java.net.SocketException && e.message?.contains("reset", true) == true
-        if (tls) plainOnly.add(key)
-        return tls
+        if (!tls) return false
+        // Before the token goes out unencrypted: an agent that speaks TLS says so in its plain /health (2.6.6 on;
+        // no token needed there), so a passing hiccup isn't taken for an old agent. Older ones: only the second
+        // failure in ten minutes counts, not one reset by flaky Wi-Fi.
+        if (healthSaysTls(c)) return false
+        val now = System.currentTimeMillis()
+        val first = tlsFailedAt[key]
+        if (first == null || now - first > 10 * 60_000L) {
+            tlsFailedAt[key] = now
+            return false
+        }
+        tlsFailedAt.remove(key)
+        plainOnly.add(key)
+        return true
     }
+
+    /** First TLS failure per address (see [plainAgent]). */
+    private val tlsFailedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** The agent's plain /health, without the token: true when it says it speaks TLS. */
+    private fun healthSaysTls(c: Connectors): Boolean = runCatching {
+        val conn = URL(c.nasUrl.trim().trimEnd('/') + "/health").openConnection() as HttpURLConnection
+        conn.connectTimeout = 5_000
+        conn.readTimeout = 5_000
+        try {
+            JSONObject(conn.inputStream.bufferedReader().use { it.readText().take(2000) }).optBoolean("tls")
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrDefault(false)
 
     private fun call(c: Connectors, method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 15, log: Boolean = true): Pair<Int, String> =
         try {
@@ -1089,7 +1116,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.6.5"
+    const val NEWEST = "2.6.6"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)

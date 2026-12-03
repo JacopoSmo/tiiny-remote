@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.6.5"
+VERSION = "2.6.6"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -2453,6 +2453,8 @@ def worker():
 
 def new_job(spec_in):
     """A job from the app: checked, stored and woken; returns its record (or raises ValueError)."""
+    if not isinstance(spec_in, dict):
+        raise ValueError("a job must be a JSON object")
     kind = spec_in.get("kind")
     if kind not in JOB_KINDS:
         raise ValueError("unknown kind of job")
@@ -2866,7 +2868,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.route()
         if path == "/health":
-            return self.reply(200, {"ok": True})
+            # "tls": this agent speaks the encrypted link, so the app never falls back to plain HTTP (with its
+            # token) after a passing TLS hiccup. Nothing secret here: /health needs no token.
+            return self.reply(200, {"ok": True, "tls": True})
         if not self.authorized():
             return
         if path == "/status":

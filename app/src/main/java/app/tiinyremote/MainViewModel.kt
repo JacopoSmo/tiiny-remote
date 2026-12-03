@@ -41,7 +41,18 @@ data class UiState(
     val storeError: String? = null,
     val storeLoading: Boolean = false,
     val downloads: List<Download> = emptyList(),
+    /** Downloads and updates waiting their turn: the app starts at most [MAX_DOWNLOADS] at a time (5.6.2). */
+    val queued: List<QueuedDownload> = emptyList(),
 )
+
+/** A download (or an update, which deletes and downloads again) waiting in the app's queue. */
+data class QueuedDownload(val id: String, val name: String, val update: Boolean)
+
+/**
+ * Downloads the app starts at a time. The Tiiny takes 5; with 8 started at once on 3 Dec it fetched about 20 GB in an
+ * hour and then dropped off the network (Firewalla: offline; the NAS: no route to host). Fewer at a time is gentler.
+ */
+const val MAX_DOWNLOADS = 3
 
 data class VpnStatus(
     val wireguardInstalled: Boolean = false,
@@ -187,6 +198,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The models "no room" was said for: once each, until there's room for it again (not every minute). */
     private val readyNoRoom = HashSet<String>()
     @Volatile private var readyNasWait = ""
+    /** Since when the NAS hasn't answered Always ready's check (0: it answers). After [NAS_UNSURE_MAX], loading goes on. */
+    @Volatile private var nasUnsureSince = 0L
+    private val NAS_UNSURE_MAX = 15 * 60_000L
 
     /**
      * Settings → Always ready: a speech-to-text and/or OCR model loaded whenever there's room on the NPU, so dictation,
@@ -217,7 +231,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val m = keptModel(task, mine, st.keepPicks) ?: continue
             if ((m.npuUsage ?: 100.0) > free) {
                 if (readyNoRoom.add(m.id)) {
-                    ApiLog.add("Always ready: no room for ${m.name} (${Math.round(m.npuUsage ?: 0.0)}% of the NPU) beside the loaded models; it loads once there is.", "Models")
+                    ApiLog.add("Always ready: no room for ${m.name} (${m.npuUsage?.let { "${Math.round(it)}%" } ?: "an unknown share"} of the NPU) beside the loaded models; it loads once there is.", "Models")
                 }
                 continue
             }
@@ -237,7 +251,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 .firstOrNull { it.status == "running" }
                         }.getOrElse { unsure }
                     }
-                    if (test != null) {
+                    if (test?.id == "?") {
+                        if (nasUnsureSince == 0L) nasUnsureSince = System.currentTimeMillis()
+                    } else nasUnsureSince = 0L
+                    // A NAS that stays away (switched off, say) mustn't stop Always ready for good: after 15 minutes, on.
+                    val away = test?.id == "?" && System.currentTimeMillis() - nasUnsureSince > NAS_UNSURE_MAX
+                    if (away && readyNasWait != "away") {
+                        ApiLog.add("Always ready: the NAS hasn't answered for 15 minutes; loading again without asking it", "Models")
+                        readyNasWait = "away"
+                    }
+                    if (test != null && !away) {
                         if (readyNasWait != test.id) ApiLog.add(
                             if (test.id == "?") "Always ready: waiting, the NAS didn't answer (it may be running a test)"
                             else "Always ready: waiting, the NAS is running a job (${test.title})", "Models",
@@ -245,7 +268,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         readyNasWait = test.id
                         return@launch
                     }
-                    readyNasWait = ""
+                    if (!away) readyNasWait = ""
                     ApiLog.add("Always ready: loading ${m.name} ($what)", "Models")
                     withContext(Dispatchers.IO) { api().launch(m.id) }
                 } catch (e: Exception) {
@@ -416,8 +439,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun unload(model: ModelInfo) {
         // Unloading an "Always ready" model yourself means you don't want it kept: that setting goes off.
+        // Only the model the slot keeps: one of the same kind loaded for a single job (Qwen3-ASR beside Parakeet) leaves it on.
         val s0 = settings
-        if (s0.keepAsr && model.isAsr || s0.keepOcr && model.isOcr || s0.keepEmbed && model.isEmbedder || s0.keepRerank && model.isReranker || s0.keepTts && model.isSpeech || s0.keepDecide && model.isDecider) {
+        val mine = _state.value.models.filter { it.id !in _state.value.unavailable }
+        fun kept(task: String, kind: (ModelInfo) -> Boolean) = kind(model) && keptModel(task, mine.filter(kind), s0.keepPicks)?.id == model.id
+        val isKept = s0.keepAsr && kept("transcribe") { it.isAsr } || s0.keepOcr && kept("ocr") { it.isOcr } ||
+            s0.keepEmbed && kept("embed") { it.isEmbedder } || s0.keepRerank && kept("rerank") { it.isReranker } ||
+            s0.keepTts && kept("speechfast") { it.isSpeech } || s0.keepDecide && kept("decide") { it.isDecider }
+        if (isKept) {
             setDisplay(s0.copy(
                 keepAsr = s0.keepAsr && !model.isAsr, keepOcr = s0.keepOcr && !model.isOcr,
                 keepEmbed = s0.keepEmbed && !model.isEmbedder, keepRerank = s0.keepRerank && !model.isReranker,
@@ -863,15 +892,84 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         updatePrefs.edit().putStringSet("ids", ids).apply()
     }
 
+    // ---------- the download queue: at most MAX_DOWNLOADS at a time, the rest wait their turn ----------
+
+    private val queuePrefs by lazy { getApplication<Application>().getSharedPreferences("download_queue", 0) }
+
+    /** Started but not yet in the Tiiny's list (it shows a download a few seconds later): counted as running. */
+    private val justStarted = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private fun saveQueue(q: List<QueuedDownload>) {
+        _state.update { it.copy(queued = q) }
+        queuePrefs.edit().putString("queue", org.json.JSONArray(q.map { org.json.JSONObject().put("id", it.id).put("name", it.name).put("update", it.update) }).toString()).apply()
+    }
+
+    private fun loadQueue() {
+        val q = runCatching {
+            org.json.JSONArray(queuePrefs.getString("queue", "[]") ?: "[]").let { a ->
+                (0 until a.length()).map { a.getJSONObject(it) }.map { QueuedDownload(it.getString("id"), it.optString("name"), it.optBoolean("update")) }
+            }
+        }.getOrDefault(emptyList())
+        _state.update { it.copy(queued = q) }
+    }
+
+    /** Downloads running on the Tiiny now (not paused, not stopped by an error), and those just started. */
+    private fun running(): Int {
+        val now = System.currentTimeMillis()
+        justStarted.entries.removeIf { now - it.value > 60_000 }
+        val listed = _state.value.downloads.filter { !it.paused && !it.failed }.map { it.id }.toSet()
+        return listed.size + justStarted.keys.count { it !in listed }
+    }
+
+    /** Starts [q] if fewer than [MAX_DOWNLOADS] run, else puts it in the queue (once). */
+    private fun startOrQueue(q: QueuedDownload) {
+        val st = _state.value
+        if (st.queued.any { it.id == q.id }) { toast("${q.name} is already waiting its turn."); return }
+        // A second tap before the Tiiny lists it (a few seconds) mustn't start it twice.
+        if (justStarted.containsKey(q.id) || st.downloads.any { it.id == q.id && !it.paused && !it.failed }) { toast("${q.name} is already downloading."); return }
+        if (running() < MAX_DOWNLOADS) { start(q); return }
+        saveQueue(st.queued + q)
+        val n = st.queued.size + 1
+        toast("${q.name} waits its turn: $MAX_DOWNLOADS downloads run at a time (number $n in line).")
+        ApiLog.add("Download queue: ${q.id} waits (number $n; $MAX_DOWNLOADS run at a time)", "Models")
+    }
+
+    private fun start(q: QueuedDownload) {
+        justStarted[q.id] = System.currentTimeMillis()
+        // Refused (no room, the Tiiny away): its place is free again at once, not after a minute.
+        val failed = { justStarted.remove(q.id); Unit }
+        if (q.update) modelAction("Update", q.id, "Updating ${q.name} on the Tiiny…", failed) { this.update(q.id); setUpdates(_updates.value + q.id) }
+        else modelAction("Download", q.id, "Downloading ${q.name} on the Tiiny…", failed) { this.download(q.id) }
+    }
+
+    /** The next ones in line, while there's room. */
+    private fun pumpQueue() {
+        var q = _state.value.queued
+        while (q.isNotEmpty() && running() < MAX_DOWNLOADS) {
+            val next = q.first()
+            q = q.drop(1)
+            saveQueue(q)
+            ApiLog.add("Download queue: starting ${next.id} (${q.size} still waiting)", "Models")
+            start(next)
+        }
+    }
+
+    /** Takes a download out of the queue (nothing was downloaded for it yet). */
+    fun unqueue(id: String) = saveQueue(_state.value.queued.filterNot { it.id == id })
+
     private suspend fun readDownloads() {
-        val before = _state.value.downloads.map { it.id }.toSet()
         val now = try {
             withContext(Dispatchers.IO) { api().downloads() }
         } catch (e: Exception) {
             return
         }
+        // Read after the fetch (nothing suspends from here to the update): two reads at once see each finish only once.
+        val before = _state.value.downloads.map { it.id }.toSet()
         _state.update { it.copy(downloads = now) }
-        val active = now.count { !it.paused }
+        // Counted from the list once it runs there; a resumed one still listed as paused stays counted as just started.
+        now.filter { !it.paused && !it.failed }.forEach { justStarted.remove(it.id) }
+        pumpQueue()
+        val active = now.count { !it.paused && !it.failed }
         Background.set(getApplication(), "downloads", if (active > 0) "Downloading ${if (active == 1) "a model" else "$active models"}" else null)
         val gone = before - now.map { it.id }.toSet()
         if (_updates.value.isEmpty()) _updates.value = updatePrefs.getStringSet("ids", null)?.toSet() ?: emptySet()
@@ -891,7 +989,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun modelAction(what: String, id: String, done: String, block: TiinyApi.() -> Unit) {
+    private fun modelAction(what: String, id: String, done: String, failed: () -> Unit = {}, block: TiinyApi.() -> Unit) {
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { api().block() }
@@ -903,29 +1001,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 ApiLog.add("$what $id failed: ${e.message}", "Models")
                 toast("$what failed: ${e.message}")
+                failed()
             }
         }
     }
 
     fun download(id: String, name: String) {
         cancelledDownloads.remove(id)
-        modelAction("Download", id, "Downloading $name on the Tiiny…") { this.download(id) }
+        startOrQueue(QueuedDownload(id, name, update = false))
     }
 
     fun updateModel(m: ModelInfo) {
         cancelledDownloads.remove(m.id)
-        modelAction("Update", m.id, "Updating ${m.name} on the Tiiny…") { this.update(m.id); setUpdates(_updates.value + m.id) }
+        startOrQueue(QueuedDownload(m.id, m.name, update = true))
     }
     fun pauseDownload(d: Download) = modelAction("Pause download", d.id, "Paused ${d.name}") { this.pauseDownload(d.id) }
     fun resumeDownload(d: Download) {
         cancelledDownloads.remove(d.id)
-        modelAction("Resume download", d.id, "Resuming ${d.name}…") { this.download(d.id) }
+        // Resuming counts like a new download: it waits its turn if MAX_DOWNLOADS already run.
+        startOrQueue(QueuedDownload(d.id, d.name, update = false))
     }
 
     fun cancelDownload(d: Download) {
         // Cancelling deletes the model on the Tiiny. For a model that's installed (an update being fetched, or a
         // list that got it wrong), that would delete the installed copy too: pause instead and say why.
         val installed = _state.value.models.firstOrNull { it.id == d.id }
+        unqueue(d.id) // a paused one waiting to resume mustn't start again
         if (installed != null) {
             toast("${installed.name} is installed: cancelling would delete it. Pausing instead; to remove it, use the bin on its card.")
             ApiLog.add("Cancel refused for ${d.id}: it's installed (status ${installed.status}); paused instead", "Models")
@@ -960,6 +1061,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (!gone) throw TiinyException(TiinyException.Kind.HTTP, "the Tiiny still lists it after deleting; download it again from the Store")
             this.download(m.id)
         }
+    }
+
+    init {
+        // Downloads waiting from before (the app was closed, or the Tiiny away): they start once it answers.
+        loadQueue()
     }
 
     init {
@@ -1000,7 +1106,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             while (true) {
                 delay(15_000)
                 val s = _state.value
-                if (!Background.visible && s.settings.keepRunning && s.downloads.any { !it.paused }) readDownloads()
+                if (!Background.visible && s.settings.keepRunning && (s.downloads.any { !it.paused && !it.failed } || s.queued.isNotEmpty())) readDownloads()
             }
         }
     }
@@ -1009,7 +1115,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun downloadLoop() {
         while (true) {
             val s = _state.value
-            if (s.device == DeviceState.ONLINE && (s.downloads.isNotEmpty() || System.currentTimeMillis() < watchDownloadsUntil)) readDownloads()
+            if (s.device == DeviceState.ONLINE && (s.downloads.isNotEmpty() || s.queued.isNotEmpty() || System.currentTimeMillis() < watchDownloadsUntil)) readDownloads()
             delay(5_000)
         }
     }

@@ -185,7 +185,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                     }
                 }
             }
-            if (s.downloads.isNotEmpty()) item { DownloadsCard(s, vm) }
+            if (s.downloads.isNotEmpty() || s.queued.isNotEmpty()) item { DownloadsCard(s, vm) }
             if (storeView) {
                 item { StoreList(s, vm, stats?.diskFreeGb, typeSel) }
             } else {
