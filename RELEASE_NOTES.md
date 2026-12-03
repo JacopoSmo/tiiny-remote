@@ -17,6 +17,13 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.6.2
+- **Downloads wait their turn:** at most 3 run at a time; the rest wait in a line (Models, at the top: "Waiting their
+  turn", with ✕ to take one out, asked first) and start by themselves as others finish, also after the app was closed,
+  once the Tiiny answers. Updates and Resume count the same. On 3 Dec, 8 downloads started at once came right before
+  the Tiiny dropped off the network (about 20 GB in an hour); whether they caused it isn't known, but fewer at a time
+  is gentler. The Store card says "Waiting to download (number n)".
+
 ## What's new in 5.6.1
 - **Choose what Always ready keeps:** Settings → Always ready shows the model each slot keeps; tap its name for the
   models of its kind on the Tiiny, 👍 recommended first, then A–Z. Your choice stays until you pick the first 👍 one

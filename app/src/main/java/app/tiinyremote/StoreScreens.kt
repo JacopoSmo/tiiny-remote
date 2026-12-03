@@ -41,10 +41,19 @@ internal fun gbSize(bytes: Long): String = if (bytes <= 0) "?" else String.forma
 
 private val ORANGE = Color(0xFFE65100)
 
-/** Downloads in progress: name, progress, Pause/Resume and Cancel. */
+/** Downloads in progress: name, progress, Pause/Resume and Cancel; then the ones waiting their turn. */
 @Composable
 internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
-    if (s.downloads.isEmpty()) return
+    if (s.downloads.isEmpty() && s.queued.isEmpty()) return
+    var unqueue by remember { mutableStateOf<QueuedDownload?>(null) }
+    unqueue?.let { q ->
+        ConfirmDelete(
+            "Take ${q.name} out of the queue?",
+            "Nothing of it was downloaded yet. To get it later, start the ${if (q.update) "update" else "download"} again.",
+            onDelete = { vm.unqueue(q.id); unqueue = null }, onCancel = { unqueue = null },
+            deleteText = "Take out", cancelText = "Keep waiting",
+        )
+    }
     // Cancelling deletes what's downloaded so far on the Tiiny: asked first, never on one tap.
     var cancel by remember { mutableStateOf<Download?>(null) }
     val updates by vm.updates.collectAsState()
@@ -64,7 +73,7 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
     }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Downloading on the Tiiny", style = MaterialTheme.typography.titleSmall)
+            if (s.downloads.isNotEmpty()) Text("Downloading on the Tiiny", style = MaterialTheme.typography.titleSmall)
             for (d in s.downloads) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -88,8 +97,19 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
                     }
                 }
             }
+            if (s.queued.isNotEmpty()) {
+                Text("Waiting their turn ($MAX_DOWNLOADS run at a time)", style = MaterialTheme.typography.titleSmall)
+                s.queued.forEachIndexed { i, q ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${i + 1}. ${q.name}" + if (q.update) " (update)" else "", style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.weight(1f))
+                        StopButton(onClick = { unqueue = q })
+                    }
+                }
+            }
             Text(
-                "The Tiiny downloads over its own Wi-Fi (without internet there, a download stops with an error); the progress updates every 5 s.",
+                "The Tiiny downloads over its own Wi-Fi (without internet there, a download stops with an error); the progress " +
+                    "updates every 5 s. At most $MAX_DOWNLOADS run at a time: the rest wait here and start by themselves, also " +
+                    "after the app was closed, once the Tiiny answers.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -155,6 +175,7 @@ internal fun StoreList(s: UiState, vm: MainViewModel, freeGb: Double?, types: Se
     var confirm by remember { mutableStateOf<StoreModel?>(null) }
     val installed = s.models.associateBy { it.id }
     val downloading = s.downloads.map { it.id }.toSet()
+    val waiting = s.queued.withIndex().associate { (i, q) -> q.id to i + 1 }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -243,16 +264,17 @@ internal fun StoreList(s: UiState, vm: MainViewModel, freeGb: Double?, types: Se
                         Text(
                             when {
                                 m.id in downloading -> "Downloading…"
+                                m.id in waiting -> "Waiting to download (number ${waiting[m.id]})"
                                 have?.needUpdate == true -> "On your Tiiny · update available"
                                 have != null -> "On your Tiiny"
                                 else -> ""
                             },
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (have != null || m.id in downloading) ORANGE else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (have != null || m.id in downloading || m.id in waiting) ORANGE else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
                         when {
-                            m.id in downloading -> {}
+                            m.id in downloading || m.id in waiting -> {}
                             have?.needUpdate == true -> Button(onClick = { vm.updateModel(have) }) { BtnLabel("Update", symbol = "⟳") }
                             have == null -> Button(onClick = { confirm = m }) { BtnLabel("Download", symbol = "⤓") }
                         }
