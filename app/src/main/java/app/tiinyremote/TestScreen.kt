@@ -57,7 +57,7 @@ import java.util.Locale
 
 /*
  * The Test page (sidebar, between Automate and Translate): the speed test (with the fast helper model it's about),
- * the quality test, and the NPU faults seen per pair of models. Tests run on the NAS agent when it's set up (so the phone can
+ * and the quality test. Tests run on the NAS agent when it's set up (so the phone can
  * sleep), else on the phone.
  */
 
@@ -91,11 +91,6 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             .filter { t.autoOn(it.first) }.map { it.second }
         Fold("auto", "By themselves on the NAS", if (autoOn.isEmpty()) "All off" else "On: " + autoOn.joinToString(", "), open = false) {
             AutoTestSwitches(s, t, nas, tonight)
-        }
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        val faults = remember { FaultLog.all(ctx) }
-        Fold("faults", "NPU faults", if (faults.isEmpty()) "None seen" else "${faults.size} seen", open = false) {
-            FaultSection()
         }
     }
 }
@@ -216,7 +211,7 @@ internal fun PromptBox(text: String) {
     }
 }
 
-/** The NPU faults seen, per pair of models (Test page), and the warnings silenced. */
+/** The NPU faults seen, per pair of models (Activity → NPU faults), and the warnings silenced. */
 @Composable
 internal fun FaultSection() {
     val ctx = LocalContext.current
