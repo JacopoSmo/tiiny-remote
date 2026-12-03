@@ -17,6 +17,15 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.6.1
+- **Choose what Always ready keeps:** Settings → Always ready shows the model each slot keeps; tap its name for the
+  models of its kind on the Tiiny, 👍 recommended first, then A–Z. Your choice stays until you pick the first 👍 one
+  again. Before, the line showed the smallest model of its kind, while the recommended one was the one loaded.
+- **Two recommendations where there's a real second choice:** the helper (Qwen3-4B-Instruct-2507: no thinking,
+  replies at once, 25%), removing an object or the background (Qwen-Image-2.1, which does both by instruction).
+  Tasks with only one fitting model in the Store keep one: who said what, music loops, video, extending and zooming,
+  Qwen-Image's prompt helpers.
+
 ## What's new in 5.6.0
 - **Recommendations planned around the NPU:** the careful chat models (Qwen3.8-27B 52%, Arete-27B-Turbo 56%) now fit
   beside everything Always ready keeps, the helper and the decision model included: 43% together, 99% with Arete.

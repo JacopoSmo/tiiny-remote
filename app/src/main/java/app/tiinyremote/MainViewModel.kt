@@ -207,15 +207,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (st.keepEmbed) Triple("projects' search", "embed") { m: ModelInfo -> m.isEmbedder } else null,
             if (st.keepRerank) Triple("projects' search order", "rerank") { m: ModelInfo -> m.isReranker } else null,
             if (st.keepTts) Triple("reading aloud", "speechfast") { m: ModelInfo -> m.isSpeech } else null,
-            if (st.keepDecide) Triple("Thinking on Auto", "") { m: ModelInfo -> m.isDecider } else null,
+            if (st.keepDecide) Triple("Thinking on Auto", "decide") { m: ModelInfo -> m.isDecider } else null,
         )
         for ((what, task, kind) in wanted) {
             if (models.any { it.running && kind(it) }) continue
-            // The recommended one for its task if it's on the Tiiny (picked for a small NPU share), else the smallest of
-            // its kind, leaving the most room for the chat models (the one projects use).
+            // Your choice for the slot, else the recommended one (picked for a small NPU share), else the smallest of its
+            // kind, leaving the most room for the chat models.
             val mine = models.filter { kind(it) && it.id !in _state.value.unavailable }
-            val m = Recs.set.value.recs.filter { it.task == task }.firstNotNullOfOrNull { r -> mine.firstOrNull { it.id == r.id } }
-                ?: smallestOfKind(mine) ?: continue
+            val m = keptModel(task, mine, st.keepPicks) ?: continue
             if ((m.npuUsage ?: 100.0) > free) {
                 if (readyNoRoom.add(m.id)) {
                     ApiLog.add("Always ready: no room for ${m.name} (${Math.round(m.npuUsage ?: 0.0)}% of the NPU) beside the loaded models; it loads once there is.", "Models")
