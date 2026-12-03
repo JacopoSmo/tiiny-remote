@@ -262,13 +262,51 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     val tools = toolSpecs(mode == "build")
                     // A model not marked for tool use answers in one go (with code to copy) instead of using the files.
                     val rounds = if (!usesTools) 0 else if (mode == "build") 30 else 8
+                    // Thinking gets room of its own: with 8192 tokens Qwen3.8-27B thought until the cap and stopped
+                    // without a word or a file (issue #1). A model whose context is too small gets the usual room.
+                    var room = if (think) (if (mode == "build") 32768 else 16384) else (if (mode == "build") 8192 else 4096)
+                    var thinkNow = think
                     for (round in 0..rounds) {
                         if (halt.get()) break
-                        val body = JSONObject().put("model", model).put("messages", convo).put("stream", true)
-                            .put("max_tokens", if (mode == "build") 8192 else 4096)
-                        Tools.thinking(body, tm, think)
-                        if (round < rounds) body.put("tools", tools)
-                        val done = Work.labelled("Code: working on a project") { c.streamChat(body, { content, _ -> if (content.isNotEmpty()) show(content) }, { halt.get() }) }
+                        fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", room).also { b ->
+                            Tools.thinking(b, tm, thinkNow)
+                            if (round < rounds) b.put("tools", tools)
+                        }
+                        var thought = 0
+                        val onDelta = { content: String, reasoning: String ->
+                            if (content.isNotEmpty()) show(content)
+                            // While it thinks, the status says so (the thinking itself isn't shown here).
+                            if (reasoning.isNotEmpty()) {
+                                thought += reasoning.length
+                                if (thought % 2000 < reasoning.length) _busy.value = "Thinking… (${thought / 1000}k characters)"
+                            }
+                        }
+                        fun ask() = Work.labelled("Code: working on a project") { c.streamChat(body(), onDelta, { halt.get() }) }
+                        val before = _msgs.value.last().text.length
+                        var done = try {
+                            ask()
+                        } catch (e: MediaException) {
+                            if (_msgs.value.last().text.length != before || room <= 8192 ||
+                                !Regex("(?i)context|max_tokens|maximum|too long|too large").containsMatchIn(e.message ?: "")) throw e
+                            ApiLog.add("Code: no room for $room tokens with this model; going on with 8192", "Code")
+                            room = 8192
+                            ask()
+                        }
+                        _busy.value = if (mode == "build") "Building…" else "Writing…"
+                        // Thought until the limit without answering or touching a file: once more without thinking,
+                        // and said so, instead of stopping silently.
+                        if (!halt.get() && done.calls.isEmpty() && done.content.isBlank() && thinkNow) {
+                            ApiLog.add("Code: the model thought until its limit (${done.reasoning.length} characters) without answering; once more without thinking", "Code", isProblem = true)
+                            withContext(Dispatchers.Main) { show("(Thought until its limit without an answer: going on without thinking.)\n\n") }
+                            thinkNow = false
+                            done = ask()
+                        }
+                        if (!halt.get() && done.calls.isEmpty() && done.content.isBlank()) {
+                            withContext(Dispatchers.Main) {
+                                show("The model gave no answer" + (if (done.finish == "length") " (it reached its length limit)" else "") +
+                                    ". Try again, perhaps with Thinking off or a smaller step.")
+                            }
+                        }
                         if (halt.get() || done.calls.isEmpty()) break
                         val calls = JSONArray()
                         done.calls.forEachIndexed { i, call ->

@@ -11,6 +11,13 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.3** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.5.5
+- **Code with Thinking on works again** (issue #1): with Thinking on, a model like Qwen3.8-27B used up its whole room
+  (8,192 tokens) on thinking and stopped without a word or a changed file. Thinking now gets room of its own (32,768
+  tokens in Build, 16,384 in Ask and Learn; less if the model's context is smaller). Should it still think until the
+  limit, the step runs once more without thinking, and says so; if no answer comes at all, the chat says that too
+  instead of stopping silently. While the model thinks, the status shows "Thinking… (Nk characters)".
+
 ## What's new in 5.5.4 (NAS agent 2.6.3)
 - **The recommended-models review works like a careful researcher.** Its instruction now walks the Tiiny's AI through
   a method: sort the candidates into families (a fine-tune or "-Turbo" build shares its original's ability), know the
