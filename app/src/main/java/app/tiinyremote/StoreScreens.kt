@@ -178,12 +178,31 @@ internal fun StoreList(s: UiState, vm: MainViewModel, freeGb: Double?, types: Se
             types.isEmpty() || m.type in types ||
                 CODING in types && (m.type == "Text Generation" || m.type == "Image-Text-to-Text") && codesByName(m.id)
         }.let { all -> storeSearch(query, all) }
-        if (s.store != null) {
+        if (s.store != null) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${list.size} of ${s.store.size} models · ${s.store.count { it.id in installed }} on your Tiiny",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
             )
+            // Shares the Store as shown: the types and search chosen, then each model.
+            ShareListButton {
+                val how = listOfNotNull(
+                    types.takeIf { it.isNotEmpty() }?.sorted()?.joinToString(", ", "Types: "),
+                    query.trim().takeIf { it.isNotEmpty() }?.let { "Search: \u201c$it\u201d" },
+                ).joinToString(" · ")
+                "The Tiiny's Model Store (${list.size} of ${s.store.size} · ${s.store.count { it.id in installed }} on my Tiiny)\n" +
+                    (if (how.isNotEmpty()) "$how\n" else "") + "\n" + list.joinToString("\n") { m ->
+                    listOfNotNull(
+                        m.name + (if (m.id in installed) " (on my Tiiny)" else ""),
+                        m.type.takeIf { it.isNotBlank() },
+                        m.params.takeIf { it.isNotBlank() },
+                        gbSize(m.sizeBytes),
+                        m.npuUsage?.let { "${Math.round(it)}% NPU" },
+                        storeAbilities(m).takeIf { it.isNotBlank() },
+                    ).joinToString(" · ")
+                }
+            }
         }
         for (m in list) {
             val have = installed[m.id]

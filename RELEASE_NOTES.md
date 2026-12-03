@@ -11,6 +11,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.2** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.5.3
+- **Share a model list:** a share button above the installed models and above the Store sends the list as it's shown,
+  with the filters (the 7 buttons), types, search and sort chosen, then one line per model (type, NPU share, size,
+  loaded or not, abilities; ★ and 👍 marked; in the Store, which are on your Tiiny).
+
 ## What's new in 5.5.2 (NAS agent 2.6.2)
 - **More benchmark numbers found:** many model cards (voices, speech to text, images) list benchmarks as columns
   ("| Model | WER | SIM |") and models as rows; those rows count now: the model's own row and the table's first 6 for
