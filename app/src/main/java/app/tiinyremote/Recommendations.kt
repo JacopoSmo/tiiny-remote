@@ -76,10 +76,10 @@ object Recs {
      * set reviewed before it once (see [load]); later reviews start from it.
      */
     private val BUILT_IN = RecSet(
-        "3 Dec 2026", "Claude's analysis",
+        "3 Dec 2026, NPU budget", "Claude's analysis",
         listOf(
-            Rec("chat", "Qwen/Qwen3.8-27B", "GPQA 89.2, LiveCodeBench 90.3; fits beside the helpers"),
-            Rec("chat", "NousResearch/Arete-27B-Turbo", "Qwen3.8 fine-tune, measured 8.3 here; 56% NPU"),
+            Rec("chat", "Qwen/Qwen3.8-27B", "GPQA 89.2, LiveCodeBench 90.3; 52% beside 43% kept loaded"),
+            Rec("chat", "NousResearch/Arete-27B-Turbo", "Qwen3.8 fine-tune, measured 8.3 here; 56%, fits at 99%"),
             Rec("chatfast", "Qwen/Qwen3.6-35B-A3B-Turbo", "MoE: about 2.7× faster, slightly less capable"),
             Rec("chatfast", "ornith-ai/Ornith-1.5-35B-A3B-Turbo", "code: SWE-bench Verified 79 vs 73.4"),
             Rec("helper", "Qwen/Qwen3.5-9B-Turbo", "GPQA 81.7, best under 10B; 24% NPU"),
@@ -95,13 +95,13 @@ object Recs {
             Rec("q_zoom", "fal/FLUX.2-klein-4B-Zoom", "trained for exactly this"),
             Rec("ocr", "zai-org/GLM-OCR", "OmniDocBench 94.6, #1; 4% NPU"),
             Rec("ocr", "baidu/Unlimited-Ocr", "long documents: 40+ pages in one pass"),
-            Rec("transcribe", "Qwen/Qwen3-ASR-1.7B", "Open ASR WER 5.40, most accurate; 8% NPU"),
-            Rec("transcribe", "nvidia/Parakeet-TDT-0.6B-V3", "fastest, 5% NPU"),
+            Rec("transcribe", "nvidia/Parakeet-TDT-0.6B-V3", "25 languages incl. German, WER 6.34; 5% keeps room"),
+            Rec("transcribe", "Qwen/Qwen3-ASR-1.7B", "most accurate, 52 languages; 8%: too big kept loaded"),
             Rec("meetings", "OpenMOSS-Team/MOSS-Transcribe-Diarize", "won MLC-SLM 2026: speakers and times"),
             Rec("speech", "k2-fsa/OmniVoice", "9-language WER 3.25 (Qwen3-TTS 4.11), German"),
             Rec("speech", "openbmb/VoxCPM2", "best voice cloning: similarity 75.2"),
-            Rec("speechfast", "k2-fsa/OmniVoice", "German and far better than Kokoro; 2% NPU"),
-            Rec("speechfast", "hexgrad/Kokoro-82M", "tiniest, 0% NPU, no German"),
+            Rec("speechfast", "OpenMOSS-Team/MOSS-TTS-Nano-100M", "20 languages incl. German, ~0% NPU; Seed-EN WER 4.5"),
+            Rec("speechfast", "Supertone/supertonic-3", "31 languages incl. German, ~0% NPU; maker's claims"),
             Rec("song", "ACE-Step/AceStep-XL-Turbo", "fast and versatile: covers, repainting"),
             Rec("song", "m-a-p/YuE2-3B", "songs with lyrics; maker's claim, 14% NPU"),
             Rec("loop", "RoyalCities/Foundation-1", "loops at a set tempo, 5% NPU"),
@@ -182,8 +182,8 @@ object Recs {
         "4) Fit it to the Tiiny. Measured speed and quality here outrank everything wherever a model was measured: a model " +
         "measured weak or slow isn't recommended for that; one measured good is. KEPT LOADED tasks stay on the NPU all day " +
         "beside the main model: NPU share first, then quality, then speed; a useless model is skipped however small, and one " +
-        "needing 1–2 points more that is clearly better or faster beats the smallest. The main chat model must fit in the " +
-        "budget left beside the kept-loaded ones. Chat and code (chat, chatfast): quality first with speed a close second; " +
+        "needing 1–2 points more that is clearly better or faster beats the smallest, but only while the kept-loaded " +
+        "total stays within the NPU budget: the careful chat picks must fit beside all kept-loaded models together. Chat and code (chat, chatfast): quality first with speed a close second; " +
         "where two are of comparable quality and one is clearly faster, give both: the better one first, the faster one " +
         "second (its why says so). All other tasks run one at a time: quality first, speed second, the NPU share hardly " +
         "matters. Where a task needs German, a model without German isn't the first pick. Where a task states how to rank, " +
@@ -230,19 +230,28 @@ object Recs {
     }
 
     /**
-     * The NPU budget as the review should see it: what the current kept-loaded picks take together, and what's left for
-     * the main model with 5 points to spare (at 100 % a load can fail).
+     * The NPU budget as the review should see it, from facts measured here: a load that would fill the NPU to 100 %
+     * hangs (so 1 point stays free, NPU_MARGIN), and the Tiiny's share of 100 % is about 96 % of its memory (46.8 of
+     * 49 GB on 2 Dec). [shares]: the shares of the models on the Tiiny as it reports them (the Store's are rounded up
+     * at times: Qwen3-Embedding-0.6B 2 % in the Store, 1 % loaded).
      */
-    internal fun budget(store: List<StoreModel>, alsoKept: List<String> = emptyList()): String {
-        val share = store.associate { it.id to it.npuUsage }
+    internal fun budget(store: List<StoreModel>, alsoKept: List<String> = emptyList(), shares: Map<String, Double> = emptyMap()): String {
+        val share = store.associate { it.id to it.npuUsage } + shares.mapValues { it.value as Double? }
         // Plus what Always ready keeps besides the picks (the decision model, d3-lite, for Thinking on Auto).
         val kept = (TASKS.filter { it.kept }.mapNotNull { t -> first(t.key)?.let { r -> Triple(t.label, r.id, share[r.id]) } } +
             alsoKept.map { Triple("Always ready", it, share[it]) }).distinctBy { it.second }
         if (kept.isEmpty()) return ""
         val sum = kept.sumOf { it.third ?: 0.0 }
-        return "NPU budget: the kept-loaded picks take ${Math.round(sum)}% together (" +
+        val room = 100 - NPU_MARGIN
+        val chat = _set.value.recs.filter { it.task == "chat" }.mapNotNull { r -> share[r.id]?.let { r.id.substringAfterLast('/') to it } }
+        val need = chat.maxOfOrNull { it.second }
+        return "NPU budget: a load that fills the NPU to 100% hangs, so at most ${Math.round(room)}% may be used together. " +
+            "The kept-loaded models take ${Math.round(sum)}% together (" +
             kept.joinToString(", ") { "${it.first}: ${it.second.substringAfterLast('/')} ${it.third?.let { s -> "${Math.round(s)}%" } ?: "?"}" } +
-            "). A main model must fit in the rest with 5 points to spare: up to ${Math.round(95 - sum)}% NPU."
+            "), which leaves up to ${Math.round(room - sum)}% for a main model." +
+            (if (need != null) " The careful chat picks (${chat.joinToString { "${it.first} ${Math.round(it.second)}%" }}) must " +
+                "fit beside all of them: the kept-loaded models may take at most ${Math.round(room - need)}% together. Where a " +
+                "kept-loaded pick would take the total over that, the smaller good-enough model wins." else "")
     }
 
     /**
@@ -523,7 +532,10 @@ object Recs {
         runCatching { JSONObject(webFile(ctx).readText()).optString(id).ifBlank { null } }.getOrNull()
 
     /** The review's rounds for [store]; what was measured here (chat models) goes only in the first. */
-    fun rounds(store: List<StoreModel>, measured: String, measuredNames: Set<String> = emptySet(), alsoKept: List<String> = emptyList()): List<Round> = ROUNDS.withIndex().mapNotNull { (n, round) ->
+    fun rounds(
+        store: List<StoreModel>, measured: String, measuredNames: Set<String> = emptySet(), alsoKept: List<String> = emptyList(),
+        shares: Map<String, Double> = emptyMap(),
+    ): List<Round> = ROUNDS.withIndex().mapNotNull { (n, round) ->
         val (keys, fits) = round
         val tasks = TASKS.filter { it.key in keys }
         // Models made to drop their safety training (abliterated, heretic, uncensored) aren't candidates: you can still
@@ -531,16 +543,17 @@ object Recs {
         val part = store.filter(fits).filterNot { uncensored(it.id) }
         if (part.isEmpty()) null
         else Round(keys, tasks.joinToString(", ") { it.label },
-            userPrompt("Store (${part.size} models of these kinds):\n${storeLines(part)}", if (n == 0) measured else "", tasks, budget(store, alsoKept)),
+            userPrompt("Store (${part.size} models of these kinds):\n${storeLines(part)}", if (n == 0) measured else "", tasks, budget(store, alsoKept, shares)),
             // Chat models are the most and the most measured: more of them looked up.
             candidates(part, keys, measuredNames, if (n == 0) 14 else 8), compareQueries(tasks, part, keys, measuredNames))
     }
 
     fun update(ctx: Context, c: DeviceClient, model: ModelInfo, store: List<StoreModel>, p: Progress, measured: String = "",
-               measuredNames: Set<String> = emptySet(), settings: AppSettings? = null, alsoKept: List<String> = emptyList()): String {
+               measuredNames: Set<String> = emptySet(), settings: AppSettings? = null, alsoKept: List<String> = emptyList(),
+               shares: Map<String, Double> = emptyMap()): String {
         ApiLog.add("Recommendation review started: ${model.name} reviews ${store.size} Store models for ${TASKS.size} tasks, in ${ROUNDS.size} rounds", "Models")
         val mode = Tools.thinkingMode(c, model.id)
-        val rs = rounds(store, measured, measuredNames, alsoKept)
+        val rs = rounds(store, measured, measuredNames, alsoKept, shares)
         val allFound = ArrayList<String>()
         val answers = rs.withIndex().map { (n, r) ->
             if (p.cancelled()) throw MediaException("Stopped")

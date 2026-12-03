@@ -421,6 +421,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
      * The Store reviewed by the most capable chat model on the Tiiny (loaded for it, others put back afterwards), in
      * the background: it goes on when you leave the page, and a notice says when it's done.
      */
+    /** The NPU shares of the models on the Tiiny, as it reports them (for the review's budget). */
+    private fun shares(models: List<ModelInfo>): Map<String, Double> =
+        models.mapNotNull { m -> m.npuUsage?.let { m.id to it } }.toMap()
+
     /** What Always ready keeps besides the recommended picks: the decision model (with Thinking on Auto), when on. */
     private fun alsoKept(models: List<ModelInfo>): List<String> =
         if (Store(getApplication()).load().keepDecide) models.filter { it.isDecider }.map { it.id }.take(1) else emptyList()
@@ -448,7 +452,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     val unloaded = Tools.makeRoom(c, m.id, p)
                     try {
                         Recs.update(getApplication(), c, m, store, p, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value),
-                            measuredNames(), Store(getApplication()).load(), alsoKept(models))
+                            measuredNames(), Store(getApplication()).load(), alsoKept(models), shares(models))
                     } finally {
                         Tools.putBack(c, m.id, unloaded, Progress({ msg, _ -> _recBusy.value = msg }, { false }))
                     }
@@ -478,7 +482,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _recResult.value = try {
                 withContext(Dispatchers.IO) {
-                    val rs = Recs.rounds(store, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value), measuredNames(), alsoKept(models))
+                    val rs = Recs.rounds(store, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value), measuredNames(), alsoKept(models), shares(models))
                     NightShift.submit(getApplication(), "chat", "night", "$RECS_TITLE · reviewed by ${m.name}", NightShift.recsSpec(m, rs))
                     Recs.sent(getApplication(), rs, store.map { it.id }.toSet())
                     // Shown while it waits; once it runs, the queue's line shows its round, and when it's back, the outcome.
