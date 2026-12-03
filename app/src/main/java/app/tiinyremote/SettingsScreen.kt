@@ -631,8 +631,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         Fold("set_ready", "Always ready", if (keptN == 0) "None kept loaded" else "$keptN small model${if (keptN != 1) "s" else ""} kept loaded", open = false) {
         Text(
             "Small models kept loaded whenever there's room on the NPU, so they start at once instead of loading first. " +
-                "Nothing is unloaded for them; they come back by themselves once there's room again. Unloading one yourself " +
-                "switches it off here.",
+                "Nothing is unloaded for them; they come back by themselves once there's room again. Unloading a kept one yourself " +
+                "switches it off here; another of the same kind (loaded for one job) doesn't.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

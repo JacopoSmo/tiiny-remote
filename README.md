@@ -55,7 +55,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift
   without loading the model.
 - **NPU care:** no model is loaded while another one is writing; the log notes which models share the NPU, and a
-  new NPU fault makes the status strip pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, OCR, read aloud, reranker, speech-to-text), never while the NAS runs a test.
+  new NPU fault makes the status strip pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, OCR, read aloud, reranker, speech-to-text), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back).
 - **Unlock:** after a restart the app unlocks the Tiiny with its password (or through the NAS over SSH).
 - **Tiiny power:** Restart and Power off from Settings (to switch it on again, press the Tiiny's power button).
   NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel.
