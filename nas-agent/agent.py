@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.6.3"
+VERSION = "2.6.4"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1796,6 +1796,20 @@ def chat_streamed(jid, model, body, say, timeout=1800, info=None):
                     info["tokens"] = o["usage"]["completion_tokens"]
             if d.get("content"):
                 text.append(d["content"])
+            # Tool calls come in pieces (the review's lookups, 2.6.4): gathered per index into info["calls"].
+            if info is not None and isinstance(d.get("tool_calls"), list):
+                slots = info.setdefault("calls", {})
+                for tc in d["tool_calls"]:
+                    if not isinstance(tc, dict):
+                        continue
+                    slot = slots.setdefault(int(tc.get("index") or 0), {"id": "", "name": "", "args": ""})
+                    if tc.get("id"):
+                        slot["id"] = tc["id"]
+                    f = tc.get("function") or {}
+                    if f.get("name") and slot["name"] != f["name"]:
+                        slot["name"] += f["name"]
+                    if isinstance(f.get("arguments"), str):
+                        slot["args"] += f["arguments"]
             thought += len(d.get("reasoning_content") or d.get("reasoning") or "") + len(d.get("content") or "")
             if info is not None:
                 info["thought"] = thought
@@ -2077,6 +2091,121 @@ def research(models, say=lambda m: None):
     return "\n".join(out)
 
 
+# The review's lookups (2.6.4): the model asks for what decides a pick, and asks again when a result raises a question.
+LOOKUP_TOOLS = [
+    {"type": "function", "function": {"name": "web_search", "description":
+        "Search the web. Best with a benchmark or leaderboard and model names, e.g. 'OmniDocBench GLM-OCR Unlimited-OCR' "
+        "or 'Qwen3.8-27B GPQA Diamond'. Returns titles, addresses and snippets.",
+        "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
+    {"type": "function", "function": {"name": "read_page", "description":
+        "Read a page found by web_search: returns its sentences and table rows with numbers that name a model or a "
+        "benchmark (the rest is left out).",
+        "parameters": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}}},
+    {"type": "function", "function": {"name": "model_card", "description":
+        "A Hugging Face model's benchmark numbers: from its card, or from the card of the model it was made from. "
+        "Give the exact id, e.g. 'Qwen/Qwen3.8-27B'.",
+        "parameters": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}}},
+]
+# Not worth a lookup: videos and social posts.
+NO_LOOKUP = ("youtube.com", "youtu.be", "reddit.com", "x.com", "twitter.com", "facebook.com", "tiktok.com", "instagram.com")
+
+
+def lookup(name, args, names=()):
+    """One lookup for the review; returns what the model reads (at most 4000 characters)."""
+    if name == "web_search":
+        q = str(args.get("query", "")).strip()[:200]
+        if not q:
+            return "No query given."
+        hits, _ = search(q, count=10)
+        hits = [h for h in hits if not any(d in urllib.parse.urlsplit(h[1]).netloc for d in NO_LOOKUP)][:8]
+        return "\n".join(f"{n + 1}. {t} — {u}\n   {(c or '')[:300]}" for n, (t, u, c) in enumerate(hits)) or "Nothing found."
+    if name == "read_page":
+        url = str(args.get("url", "")).strip()
+        if not url.startswith(("http://", "https://")):
+            return "Give a full address from web_search."
+        text = read_page(url, 300_000)
+        want = [name_pattern(x) for x in names]
+        keep = []
+        for sent in re.split(r"(?<=[.!?])\s+|\s{2,}", text):
+            sent = sent.strip()
+            if 15 <= len(sent) <= 400 and NUMBER.search(sent) and (BENCH_NAMES.search(sent) or any(w.search(sent) for w in want)):
+                keep.append(sent)
+        out = "\n".join(dict.fromkeys(keep))
+        return (out or "No sentences with numbers on models or benchmarks. The page begins: " + text[:1200])[:4000]
+    if name == "model_card":
+        mid = str(args.get("id", "")).strip()
+        if not re.fullmatch(r"[\w.-]+/[\w.-]+", mid):
+            return "Give the exact id, e.g. Qwen/Qwen3.8-27B."
+        return research([{"id": mid}])[:4000]
+    return f"No tool {name}."
+
+
+def review_round(jid, s, prompt, names, n, said):
+    """One round of the review: the model thinks, looks things up as it decides (up to s["lookups"]), then answers
+    with its JSON. An answer without a JSON object is asked for again without thinking. Returns the text or ""."""
+    most = max(0, min(int(s.get("lookups") or 0), 20))
+    msgs = [{"role": "system", "content": s.get("system") or system()}, {"role": "user", "content": prompt}]
+    used, think = 0, True
+    for step in range(most + 3):
+        tools_on = used < most and think
+        said(("thinking it over" if think else "writing the list") + (f" ({used} lookups)" if used else ""))
+        room = int(s.get("think_tokens") or s.get("max_tokens", 8000)) if think else int(s.get("max_tokens", 8000))
+        body = {"model": s["model"], "max_tokens": min(room, 32000), "messages": msgs}
+        if tools_on:
+            body["tools"] = LOOKUP_TOOLS
+        if not think:
+            thinking_off(body, s["model"])
+        check_stop(jid)
+        info = {}
+        try:
+            got, secs = chat_streamed_retry(jid, s["model"], body, said, info=info)
+        except Stopped:
+            raise
+        except Exception as e:
+            check_stop(jid)
+            if not think:
+                log(f"Chat job, round {n + 1}: {e}; its picks stay")
+                return ""
+            log(f"Chat job, round {n + 1}: {e}; asked again without thinking")
+            think = False
+            continue
+        calls = [c for _, c in sorted((info.get("calls") or {}).items()) if c.get("name")]
+        if calls and tools_on:
+            for k, c in enumerate(calls):
+                c["id"] = c["id"] or f"call_{used + k}"
+            msgs.append({"role": "assistant", "content": got or "", "tool_calls": [
+                {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["args"] or "{}"}}
+                for c in calls]})
+            for c in calls:
+                try:
+                    args = json.loads(c["args"] or "{}")
+                    args = args if isinstance(args, dict) else {}
+                except ValueError:
+                    args = {}
+                check_stop(jid)
+                try:
+                    res = lookup(c["name"], args, names) if used < most else "No more lookups in this round: answer now."
+                except Exception as e:
+                    res = f"That didn't work: {e}"
+                used += 1
+                what = args.get("query") or args.get("url") or args.get("id") or ""
+                log(f"Chat job, round {n + 1}: lookup {used}: {c['name']} {str(what)[:90]}")
+                msgs.append({"role": "tool", "tool_call_id": c["id"], "content": res})
+            if used >= most:
+                msgs.append({"role": "user", "content": "That was the last lookup. Now answer with the JSON only."})
+            continue
+        got = clean(got)
+        log(f"Chat job, round {n + 1}: {len(got)} characters in {int(secs) // 60} min {int(secs) % 60} s"
+            + (f" after {used} lookups" if used else "") + ("" if think else " (without thinking)"))
+        if "{" in got and "}" in got:
+            return got
+        if not think:
+            return ""
+        think = False
+        msgs.append({"role": "user", "content": "Now answer with the JSON only."})
+    return ""
+
+
 def chat_rounds(jid, s, say):
     """Several questions to one model, one after the other (the recommendation review's rounds): each thought over
     first; an answer without a JSON object (it thought until its cap) asked again without thinking. The app reads
@@ -2109,6 +2238,11 @@ def chat_rounds(jid, s, say):
             if compared:
                 prompt += "\n\n" + str(r.get("compare_head") or "Comparisons found:") + "\n" + compared
         found_all.append(found)
+        if s.get("lookups"):
+            names = [str(m.get("name") or m.get("id", "")).split("/")[-1] for m in (r.get("research") or []) if isinstance(m, dict)]
+            text = review_round(jid, s, prompt, names, n, said)
+            texts.append(text)
+            continue
         for think in (True, False):
             said("thinking it over" if think else "writing the list")
             # Thinking gets its own room (think_tokens): with 8000 a 27B model thought until the cap in every round.

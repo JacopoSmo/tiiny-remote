@@ -9,7 +9,20 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Guides work offline:** "Set up temperatures" shows its steps without the NAS agent.
 - **Web research that finds numbers:** model cards' benchmark rows, the original's card for a fine-tune, benchmark
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
-- Update the NAS agent to **2.6.3** (Automate → Connectors → Set up NAS, step 5).
+- Update the NAS agent to **2.6.4** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.5.6 (NAS agent 2.6.4)
+- **The review looks things up itself while it decides.** Each round, the Tiiny's AI may search the web, read a
+  leaderboard or paper it found, and check a model's card (or its original's), up to 10 times, following up when a
+  result raises a new question. Its instruction tells it where to spend them: candidates without numbers, close calls,
+  claims from one source or the maker only, numbers that don't match. The log lists each lookup. At night this
+  needs NAS agent 2.6.4; on the phone it uses your search settings. Thinking now gets the same room on the phone as on
+  the NAS (24,000 tokens).
+- **A new built-in set of recommendations**, from Claude's analysis of 3 Dec 2026 (leaderboards and papers per task,
+  model families, the NPU budget), replaces the reviewed set once; the next review starts from it. Highlights:
+  Qwen3.8-27B for careful chat (fits beside the kept-loaded models), Qwen3.6-35B-A3B-Turbo and
+  Ornith-1.5-35B-A3B-Turbo for fast chat and code, Qwen3-ASR-1.7B for speech to text, OmniVoice for reading aloud
+  (German; also kept loaded instead of Kokoro), TRELLIS.2 first for 3D, and second picks for OCR, search and songs.
 
 ## What's new in 5.5.5
 - **Code with Thinking on works again** (issue #1): with Thinking on, a model like Qwen3.8-27B used up its whole room

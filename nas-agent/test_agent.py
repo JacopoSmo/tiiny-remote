@@ -830,3 +830,48 @@ class Mailboxes(unittest.TestCase):
             self.assertEqual(agent.mailboxes(), [box])
         with mock.patch.object(agent, "config", return_value={}):
             self.assertEqual(agent.mailboxes(), [])
+
+
+class ReviewLookups(unittest.TestCase):
+    """2.6.4: the review model looks things up mid-round, then answers; the lookups are capped."""
+
+    def test_lookups_then_answer(self):
+        replies = [
+            ("", {"calls": {0: {"id": "a", "name": "web_search", "args": '{"query": "OmniDocBench GLM-OCR"}'}}}),
+            ("", {"calls": {0: {"id": "b", "name": "model_card", "args": '{"id": "zai-org/GLM-OCR"}'}}}),
+            ('{"recs": [{"task": "ocr", "id": "zai-org/GLM-OCR", "why": "OmniDocBench 94.6"}]}', {}),
+        ]
+        seen = []
+
+        def fake(jid, model, body, say, timeout=1800, info=None):
+            seen.append(body)
+            text, inf = replies[len(seen) - 1]
+            info.update(inf)
+            return text, 1.0
+        with mock.patch.object(agent, "chat_streamed_retry", side_effect=fake), \
+                mock.patch.object(agent, "search", return_value=([("Board", "https://artificialanalysis.ai/x", "GLM-OCR 94.6")], "")), \
+                mock.patch.object(agent, "research", return_value="zai-org/GLM-OCR:\n  its model card ..."), \
+                mock.patch.object(agent, "check_stop"):
+            t = agent.review_round("j", {"model": "m", "lookups": 5}, "q", ["GLM-OCR"], 0, lambda m: None)
+        self.assertIn("zai-org/GLM-OCR", t)
+        self.assertIn("tools", seen[0])
+        tool_msgs = [m for m in seen[2]["messages"] if m["role"] == "tool"]
+        self.assertEqual(["a", "b"], [m["tool_call_id"] for m in tool_msgs])
+        self.assertIn("artificialanalysis.ai", tool_msgs[0]["content"])
+
+    def test_lookups_are_capped(self):
+        call = {"calls": {0: {"id": "", "name": "web_search", "args": '{"query": "x"}'}}}
+        n = []
+
+        def fake(jid, model, body, say, timeout=1800, info=None):
+            n.append(body)
+            if "tools" in body:
+                info.update({"calls": {0: dict(call["calls"][0])}})
+                return "", 1.0
+            return '{"recs": []}', 1.0
+        with mock.patch.object(agent, "chat_streamed_retry", side_effect=fake), \
+                mock.patch.object(agent, "search", return_value=([], "")), mock.patch.object(agent, "check_stop"):
+            t = agent.review_round("j", {"model": "m", "lookups": 2}, "q", [], 0, lambda m: None)
+        self.assertEqual('{"recs": []}', t)
+        self.assertEqual(3, len(n))
+        self.assertNotIn("tools", n[2])
