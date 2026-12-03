@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.6.2"
+VERSION = "2.6.3"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1874,8 +1874,12 @@ BENCH_NAMES = re.compile(
     r"(?i)\b(?:mmlu(?:-pro|-redux)?|gpqa|livebench|aime\s?\d*|math-?500|swe-?bench|humaneval\+?|mbpp|livecodebench|ifeval|"
     r"arena[- ]?hard|elo|mt-?bench|bbh|hle|humanity.s last exam|tau2?-?bench|bfcl|aider|simpleqa|musr|"
     r"wer|cer|utmos|mos|fid|geneval|dpg(?:-bench)?|hpsv?\d|clip ?score|docvqa|chartqa|ocrbench|olmocr|omnidocbench|mmmu|"
-    r"mathvista|ai2d|mteb|beir|ndcg|seed-?tts|librispeech|fleurs|t2i|genai-?bench|vbench|intelligence index)(?![a-z])")
+    r"mathvista|ai2d|mteb|mmteb|rteb|beir|ndcg|seed-?tts|librispeech|fleurs|common ?voice|t2i|genai-?bench|vbench|"
+    r"intelligence index|terminal-?bench|video-?mme|omniscience|songeval|songbench|mulan|sim|gedit|imgedit|rtfx|"
+    r"cpcer|cpwer|diarization error rate|aishell|tokens?/s|tok/s)(?![a-z])")
 NUMBER = re.compile(r"(?<![\w.])\d{1,3}(?:[.,]\d+)?\s?%?(?![\w.])")
+# For comparisons (several models on one page) also arena.ai and Hugging Face's leaderboard spaces and cards.
+COMPARE_SITES = BENCH_SITES + ("arena.ai", "huggingface.co", "opendatalab.com", "mteb")
 # Models whose safety training was taken out on purpose: tested if you like, never recommended (2.6.1).
 UNCENSORED = re.compile(r"(?i)abliterat|heretic|uncensor")
 
@@ -2001,6 +2005,44 @@ def site_findings(name, short):
     return out
 
 
+def compare(queries, say=lambda m: None):
+    """Comparisons for one round (2.6.3): per query ("OmniDocBench GLM-OCR Unlimited-OCR …"), sentences from
+    leaderboard or paper pages and their snippets that name one of the round's candidates and hold a number.
+    "site: sentence", at most 6 per query, 4000 characters. Such searches find the pages that rank several of them."""
+    out = []
+    for item in queries[:4]:
+        q = str(item.get("q", ""))[:200] if isinstance(item, dict) else ""
+        names = [str(x) for x in (item.get("names") or [])][:20] if isinstance(item, dict) else []
+        if not q or not names:
+            continue
+        say(f"looking for comparisons: {q[:60]}")
+        want = [name_pattern(x) for x in names]
+        try:
+            hits, _ = search(q, count=10)
+        except Exception:
+            continue
+        hits = [h for h in hits if any(d in (urllib.parse.urlsplit(h[1]).netloc + urllib.parse.urlsplit(h[1]).path) for d in COMPARE_SITES)]
+        n = 0
+        for t, u, c in hits[:3]:
+            host = urllib.parse.urlsplit(u).netloc.removeprefix("www.")
+            try:
+                text = (c or "") + "  " + read_page(u, 200_000)
+            except Exception:
+                text = c or ""
+            for sent in re.split(r"(?<=[.!?])\s+|\s{2,}", text):
+                sent = sent.strip()
+                line = f"{host}: {sent}"
+                if (20 <= len(sent) <= 300 and NUMBER.search(sent) and any(w.search(sent) for w in want)
+                        and (BENCH_NAMES.search(sent) or re.search(r"(?i)rank|score|elo|leaderboard", sent)) and line not in out):
+                    out.append(line)
+                    n += 1
+                if n >= 6:
+                    break
+            if n >= 6:
+                break
+    return "\n".join(out)[:4000]
+
+
 def research(models, say=lambda m: None):
     """Benchmark numbers for [models] ({"id", "name"}), from where they're reliable (2.6.1):
     1. the results the authors entered as data, then the benchmark rows of the model card, for the model itself and,
@@ -2060,6 +2102,12 @@ def chat_rounds(jid, s, say):
                 f"{len(r['research']) - none} ({len(found)} characters)")
             if found:
                 prompt += "\n\n" + str(r.get("research_head") or "Found on the web:") + "\n" + found
+        if isinstance(r.get("compare"), list) and r["compare"]:
+            check_stop(jid)
+            compared = compare(r["compare"], said)
+            log(f"Chat job, round {n + 1}: {len(r['compare'])} comparison searches, {compared.count(chr(10)) + 1 if compared else 0} lines found")
+            if compared:
+                prompt += "\n\n" + str(r.get("compare_head") or "Comparisons found:") + "\n" + compared
         found_all.append(found)
         for think in (True, False):
             said("thinking it over" if think else "writing the list")

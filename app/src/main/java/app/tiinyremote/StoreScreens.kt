@@ -105,6 +105,15 @@ private fun storeAbilities(m: StoreModel): String = buildList {
     addAll(m.supported.filter { it != "Tool Use" && it != "Reasoning" })
 }.distinct().joinToString(" · ")
 
+/** The Store's version label "20261029" as "29 Oct 2026"; anything else as it is, none if blank. */
+internal fun versionDate(v: String): String? {
+    if (v.isBlank()) return null
+    val d = Regex("^(\\d{4})(\\d{2})(\\d{2})$").find(v.trim()) ?: return v
+    val (y, mo, day) = d.destructured
+    val month = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec").getOrNull(mo.toInt() - 1) ?: return v
+    return "${day.toInt()} $month $y"
+}
+
 /** Everyday words for the Store's types, so "tts", "voice" or "ocr" find them. */
 private val TYPE_WORDS = mapOf(
     "Text-to-Speech" to "tts speech voice read aloud",
@@ -191,15 +200,18 @@ internal fun StoreList(s: UiState, vm: MainViewModel, freeGb: Double?, types: Se
                     types.takeIf { it.isNotEmpty() }?.sorted()?.joinToString(", ", "Types: "),
                     query.trim().takeIf { it.isNotEmpty() }?.let { "Search: \u201c$it\u201d" },
                 ).joinToString(" · ")
-                "The Tiiny's Model Store (${list.size} of ${s.store.size} · ${s.store.count { it.id in installed }} on my Tiiny)\n" +
-                    (if (how.isNotEmpty()) "$how\n" else "") + "\n" + list.joinToString("\n") { m ->
+                val rec = Recs.set.value.recs.map { it.id }.toSet()
+                "The Tiiny's Model Store (${list.size} of ${s.store.size} · ${s.store.count { it.id in installed }} on my Tiiny · " +
+                    "👍 recommended)\n" + (if (how.isNotEmpty()) "$how\n" else "") + "\n" + list.joinToString("\n") { m ->
                     listOfNotNull(
-                        m.name + (if (m.id in installed) " (on my Tiiny)" else ""),
+                        m.id + (if (m.id in rec) " 👍" else "") + (if (m.id in installed) " (on my Tiiny)" else ""),
                         m.type.takeIf { it.isNotBlank() },
                         m.params.takeIf { it.isNotBlank() },
                         gbSize(m.sizeBytes),
                         m.npuUsage?.let { "${Math.round(it)}% NPU" },
+                        m.contextWindow?.let { "${it / 1024}k context" },
                         storeAbilities(m).takeIf { it.isNotBlank() },
+                        versionDate(m.versionLabel),
                     ).joinToString(" · ")
                 }
             }

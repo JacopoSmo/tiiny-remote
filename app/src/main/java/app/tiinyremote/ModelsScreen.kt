@@ -282,7 +282,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             ).joinToString(" · ")
                             "Installed models on my Tiiny (${list.size} of ${s.models.size})\n$how\n\n" + list.joinToString("\n") { m ->
                                 listOfNotNull(
-                                    m.name + (if (m.id in favs) " ★" else "") + (if (m.id in recIds) " 👍" else ""),
+                                    m.id + (if (m.id in favs) " ★" else "") + (if (m.id in recIds) " 👍" else ""),
                                     m.type.takeIf { it.isNotBlank() },
                                     m.npuUsage?.let { "${Math.round(it)}% NPU" },
                                     m.sizeBytes.takeIf { it > 0 }?.let { gbSize(it) },

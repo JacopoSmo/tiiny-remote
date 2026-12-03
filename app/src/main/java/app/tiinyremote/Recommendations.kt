@@ -18,6 +18,8 @@ class RecTask(
     val key: String, val label: String, val what: String,
     /** Kept loaded in the background beside the main models (Settings → Always ready, the helper): NPU share comes first. */
     val kept: Boolean = false,
+    /** The benchmarks and leaderboards that measure this task: searched for and named in the question. */
+    val bench: String = "",
 )
 
 /**
@@ -27,28 +29,28 @@ class RecTask(
  */
 object Recs {
     val TASKS = listOf(
-        RecTask("chat", "Chat, careful", "general chat and reasoning: quality first, speed a close second"),
-        RecTask("chatfast", "Chat, fast · code", "quick everyday chat and writing code: speed close behind quality; quality must stay close to the best"),
-        RecTask("helper", "Fast helper (Test)", "a quick chat model loaded beside the main one: names chats, condenses pages and long chats, writes prompts. Rank: it must fit beside a main chat model (low NPU share, a pass-or-fail test), then speed (no thinking first, fast replies), then good enough at following instructions", kept = true),
-        RecTask("image", "Create images", "text-to-image quality, text in images"),
-        RecTask("edit", "Edit images", "changing a photo with words"),
+        RecTask("chat", "Chat, careful", "general chat and reasoning: quality first, speed a close second", bench = "GPQA Diamond, MMLU-Pro, Humanity's Last Exam, Artificial Analysis Intelligence Index, LMArena text Elo, IFEval"),
+        RecTask("chatfast", "Chat, fast · code", "quick everyday chat and writing code: speed close behind quality; quality must stay close to the best", bench = "SWE-bench Verified, LiveCodeBench, Terminal-Bench, Aider, output speed (tokens/s), GPQA Diamond"),
+        RecTask("helper", "Fast helper (Test)", "a quick chat model loaded beside the main one: names chats, condenses pages and long chats, writes prompts. Rank: it must fit beside a main chat model (low NPU share, a pass-or-fail test), then speed (no thinking first, fast replies), then good enough at following instructions", kept = true, bench = "IFEval, MMLU-Pro, GPQA Diamond, hallucination (AA-Omniscience), output speed"),
+        RecTask("image", "Create images", "text-to-image quality, text in images", bench = "Artificial Analysis text-to-image Elo, LMArena text-to-image, GenEval, DPG-Bench"),
+        RecTask("edit", "Edit images", "changing a photo with words", bench = "Artificial Analysis image editing Elo, LMArena image edit, GEdit-Bench, ImgEdit"),
         RecTask("pe_t2i", "Prompts for Qwen-Image", "rewriting image prompts for Qwen-Image (prompt enhancer)"),
         RecTask("pe_i2i", "Edit prompts for Qwen-Image", "rewriting edit instructions for Qwen-Image (prompt enhancer)"),
         RecTask("q_extend", "Extend the image", "outpainting over green borders"),
         RecTask("q_remove", "Remove an object", "removing a red-marked object"),
         RecTask("q_background", "Remove the background", "cutting out the subject"),
         RecTask("q_zoom", "Zoom into a part", "a close-up of a red-marked area"),
-        RecTask("ocr", "Read text (OCR)", "text, tables and formulas from photos and documents", kept = true),
-        RecTask("transcribe", "Speech to text", "dictation and transcription, many languages incl. German", kept = true),
-        RecTask("meetings", "Who said what", "transcripts with speakers and times"),
-        RecTask("speech", "Read aloud", "natural voices in many languages incl. German, voice cloning"),
-        RecTask("speechfast", "Read aloud, tiny", "a very small voice model to keep loaded", kept = true),
-        RecTask("song", "Songs", "full songs with vocals"),
+        RecTask("ocr", "Read text (OCR)", "text, tables and formulas from photos and documents", kept = true, bench = "OmniDocBench, OCRBench, olmOCR-Bench"),
+        RecTask("transcribe", "Speech to text", "dictation and transcription, many languages incl. German", kept = true, bench = "Open ASR Leaderboard WER, FLEURS, Common Voice, speed (RTFx)"),
+        RecTask("meetings", "Who said what", "transcripts with speakers and times", bench = "cpCER, cpWER, DER, AISHELL-4, AMI"),
+        RecTask("speech", "Read aloud", "natural voices in many languages incl. German, voice cloning", bench = "Seed-TTS WER, speaker similarity (SIM), TTS Arena Elo, languages"),
+        RecTask("speechfast", "Read aloud, tiny", "a very small voice model to keep loaded; German matters", kept = true, bench = "Seed-TTS WER, TTS Arena Elo, languages, real-time factor"),
+        RecTask("song", "Songs", "full songs with vocals", bench = "SongEval, SongBench, MuLan, human preference"),
         RecTask("loop", "Music loops", "short loops at a set tempo"),
-        RecTask("mesh", "3D models", "a 3D model from one image"),
-        RecTask("video", "Video", "short clips"),
-        RecTask("embed", "Project search", "embedding for searching files by meaning", kept = true),
-        RecTask("rerank", "Project search order", "reranking search results", kept = true),
+        RecTask("mesh", "3D models", "a 3D model from one image", bench = "user studies, ULIP, Uni3D, PBR materials"),
+        RecTask("video", "Video", "short clips", bench = "VBench, Artificial Analysis video arena Elo"),
+        RecTask("embed", "Project search", "embedding for searching files by meaning", kept = true, bench = "MTEB, MMTEB, RTEB retrieval"),
+        RecTask("rerank", "Project search order", "reranking search results", kept = true, bench = "MTEB reranking, BEIR nDCG@10"),
     )
 
     /** Which tasks a tool's model menu shows recommendations for. */
@@ -134,25 +136,37 @@ object Recs {
 
     // ---------- made anew by the Tiiny's own AI ----------
 
-    internal const val SYSTEM = "You advise which AI models to install on a small home AI computer (a Tiiny, 48 GB NPU memory). " +
-        "You get its model store as a list (id · type · size in parameters · share of the NPU it needs · download size · " +
-        "context · abilities · version date · description), the tasks, and often what was measured on this very Tiiny and what " +
-        "benchmark numbers found on the web (model cards, the card of the model a fine-tune was made from, benchmark sites). For each task pick the best one or two models FROM THE LIST ONLY. " +
-        "How to weigh: 1) Measurements from this Tiiny outrank everything else wherever a model was measured: they show how it " +
-        "really runs here (a model measured weak or slow isn't recommended for that; one measured good is). 2) For models not " +
-        "measured here, the benchmark numbers decide: compare like with like " +
-        "(the same benchmark); numbers of the model a fine-tune was made from are a hint, not proof; where none were found, " +
-        "judge by family, size and generation (newer usually beats older), and don't invent numbers. 3) Two kinds of task. Tasks marked KEPT " +
-        "LOADED are for models that stay on the NPU in the background beside the main models, all day: there the NPU share " +
-        "comes first (every percent is taken from the main models), then quality, then speed. But a model whose quality is poor " +
-        "enough to be of no real use is skipped however small it is, and a model needing only 1–2 percentage points more that is " +
-        "clearly better or faster beats the smallest (a small difference in share doesn't outweigh a clear difference in " +
-        "quality or speed). Chat and code (chat, chatfast): quality first with speed a close second; where two models are of " +
-        "comparable quality and one is clearly faster, give both: first the better one, second the faster one with a slight " +
-        "quality cost (its why says so). All other tasks are normal use, one model at a time: quality first, speed second, and the NPU " +
-        "share hardly matters (a large share is fine). Where a task states how to rank, follow it. The why names the deciding fact briefly, " +
-        "with numbers where you have them (\"measured 8.6 quality, 22 tok/s\", \"GPQA 61 vs 55\"). Do not invent ids or numbers. " +
-        "Answer with JSON only, no prose: {\"recs\":[{\"task\":\"<task key>\",\"id\":\"<exact id>\",\"why\":\"<at most 12 words>\"}]}"
+    internal const val SYSTEM = "You advise which AI models to use on a Tiiny: a small home AI computer whose NPU has 48 GB, " +
+        "shared by every loaded model. You get, per round: the tasks (each with the benchmarks that measure it), the current " +
+        "picks, the NPU budget, the Store models of these kinds (id · type · size in parameters · NPU share · download size · " +
+        "context · abilities · version date · description), often what was measured on this very Tiiny, benchmark numbers per " +
+        "model, and comparisons from leaderboards and papers that rank several of them. For each task pick the best one or " +
+        "two models FROM THE LIST ONLY.\n" +
+        "Method, step by step:\n" +
+        "1) Sort the candidates into families. A fine-tune, a quantization or a \"-Turbo\" build (the Tiiny's faster build " +
+        "of the same weights) shares its original's ability: compare families first, then pick the build that fits best. " +
+        "Models with \"abliterated\", \"heretic\" or \"uncensored\" in the id are never picked.\n" +
+        "2) Know the shapes. An MoE model (\"35B-A3B\": 35B in all, 3B working per word) answers several times faster than a " +
+        "dense model of similar size and is somewhat less capable; a dense 27B is slower and stronger. Newer generations " +
+        "usually beat older ones of the same size (Qwen3.8 > Qwen3.6 > Qwen3.5 > Qwen3).\n" +
+        "3) Judge each task by its own benchmarks (named with the task), like with like. Trust, in this order: measurements " +
+        "on this Tiiny; independent leaderboards (Artificial Analysis, LMArena, Open ASR Leaderboard, OmniDocBench, MTEB, " +
+        "Epoch AI, SWE-bench); papers; the maker's own claims, weakest, above all when only one source makes them. A " +
+        "fine-tune's original's numbers are a hint, not proof. Where nothing was found, judge by family, size and " +
+        "generation, and say so in the why. Never invent numbers.\n" +
+        "4) Fit it to the Tiiny. Measured speed and quality here outrank everything wherever a model was measured: a model " +
+        "measured weak or slow isn't recommended for that; one measured good is. KEPT LOADED tasks stay on the NPU all day " +
+        "beside the main model: NPU share first, then quality, then speed; a useless model is skipped however small, and one " +
+        "needing 1–2 points more that is clearly better or faster beats the smallest. The main chat model must fit in the " +
+        "budget left beside the kept-loaded ones. Chat and code (chat, chatfast): quality first with speed a close second; " +
+        "where two are of comparable quality and one is clearly faster, give both: the better one first, the faster one " +
+        "second (its why says so). All other tasks run one at a time: quality first, speed second, the NPU share hardly " +
+        "matters. Where a task needs German, a model without German isn't the first pick. Where a task states how to rank, " +
+        "follow it.\n" +
+        "5) Keep a current pick unless something in the list is clearly better by the steps above.\n" +
+        "The why names the deciding fact with its number and kind of source, at most 15 words (\"measured 8.3 quality, " +
+        "9 tok/s\", \"OmniDocBench 94.6, #1 open\", \"Open ASR WER 5.4 vs 6.3\", \"maker's claim, unconfirmed\"). " +
+        "Answer with JSON only, no prose: {\"recs\":[{\"task\":\"<task key>\",\"id\":\"<exact id>\",\"why\":\"<at most 15 words>\"}]}"
 
 
     /** The store as lines for the model: short, one per model, the description cut. */
@@ -171,12 +185,30 @@ object Recs {
      * Returns a short summary of what changed.
      */
     /** The review's question: the tasks, the current picks, the Store and what was measured here. */
-    fun userPrompt(store: String, measured: String, of: List<RecTask> = TASKS): String {
+    fun userPrompt(store: String, measured: String, of: List<RecTask> = TASKS, budget: String = ""): String {
         val keys = of.map { it.key }.toSet()
-        val tasks = of.joinToString("\n") { "${it.key}: ${it.label} (${it.what})" + if (it.kept) " — KEPT LOADED" else "" }
+        val tasks = of.joinToString("\n") {
+            "${it.key}: ${it.label} (${it.what})" + (if (it.kept) " — KEPT LOADED" else "") +
+                (if (it.bench.isNotBlank()) " — judged by: ${it.bench}" else "")
+        }
         val current = _set.value.recs.filter { it.task in keys }.joinToString("\n") { "${it.task}: ${it.id} (${it.why})" }
         return "Tasks:\n$tasks\n\nCurrent recommendations (keep a pick if nothing in the store is clearly better):\n$current\n\n" +
-            store + (if (measured.isNotBlank()) "\n\n$measured" else "")
+            (if (budget.isNotBlank()) "$budget\n\n" else "") + store + (if (measured.isNotBlank()) "\n\n$measured" else "")
+    }
+
+    /**
+     * The NPU budget as the review should see it: what the current kept-loaded picks take together, and what's left for
+     * the main model with 5 points to spare (at 100 % a load can fail).
+     */
+    internal fun budget(store: List<StoreModel>): String {
+        val share = store.associate { it.id to it.npuUsage }
+        val kept = TASKS.filter { it.kept }.mapNotNull { t -> first(t.key)?.let { r -> Triple(t.label, r.id, share[r.id]) } }
+            .distinctBy { it.second }
+        if (kept.isEmpty()) return ""
+        val sum = kept.sumOf { it.third ?: 0.0 }
+        return "NPU budget: the kept-loaded picks take ${Math.round(sum)}% together (" +
+            kept.joinToString(", ") { "${it.first}: ${it.second.substringAfterLast('/')} ${it.third?.let { s -> "${Math.round(s)}%" } ?: "?"}" } +
+            "). A main model must fit in the rest with 5 points to spare: up to ${Math.round(95 - sum)}% NPU."
     }
 
     /**
@@ -193,7 +225,30 @@ object Recs {
     )
 
     /** One round of the review: its task keys, a label, and the question (the Store models of the kinds it needs). */
-    data class Round(val keys: List<String>, val label: String, val prompt: String, val research: List<StoreModel> = emptyList())
+    data class Round(
+        val keys: List<String>, val label: String, val prompt: String, val research: List<StoreModel> = emptyList(),
+        /** Searches for leaderboards and papers that rank several candidates at once (5.5.4): query and names to look for. */
+        val compare: List<Pair<String, List<String>>> = emptyList(),
+    )
+
+    /**
+     * Per task with benchmarks, one search like "OmniDocBench GLM-OCR Unlimited-OCR PP-OCRv6-Medium": its two first
+     * benchmarks and its three likeliest candidates (current picks, measured, newest). Such searches find the
+     * leaderboards and papers that compare several of them, which per-model searches miss. At most 4 per round.
+     */
+    internal fun compareQueries(tasks: List<RecTask>, part: List<StoreModel>, keys: List<String>, measured: Set<String>): List<Pair<String, List<String>>> {
+        val names = candidates(part, keys, measured, 14).map { shortName(it.id) }.distinct()
+        return tasks.filter { it.bench.isNotBlank() }.map { t ->
+            val top = candidates(part, listOf(t.key), measured, 3).map { shortName(it.id) }
+            t.bench.split(',').take(2).joinToString(" ") { it.trim().substringBefore(" (") } + " " + top.joinToString(" ") to names
+        }.distinctBy { it.first }.take(4)
+    }
+
+    /** "Qwen/Qwen3.6-35B-A3B-Turbo" → "Qwen3.6-35B-A3B": the name leaderboards use. */
+    internal fun shortName(id: String) = id.substringAfterLast('/').replace(Regex("(?i)-turbo$"), "")
+
+    const val COMPARE_HEAD = "Comparisons found (leaderboards and papers ranking several of these models; each line: site: " +
+        "sentence; the same benchmark across models is the fairest comparison):"
 
     /** Put before the web's findings in a round's question. */
     const val RESEARCH_HEAD = "Benchmark numbers found (from each model's Hugging Face card, or from the card of the model it was made " +
@@ -224,7 +279,9 @@ object Recs {
         "(?i)\\b(?:mmlu(?:-pro|-redux)?|gpqa|livebench|aime\\s?\\d*|math-?500|swe-?bench|humaneval\\+?|mbpp|livecodebench|ifeval|" +
             "arena[- ]?hard|elo|mt-?bench|bbh|hle|humanity.s last exam|tau2?-?bench|bfcl|aider|simpleqa|musr|" +
             "wer|cer|utmos|mos|fid|geneval|dpg(?:-bench)?|hpsv?\\d|clip ?score|docvqa|chartqa|ocrbench|olmocr|omnidocbench|mmmu|" +
-            "mathvista|ai2d|mteb|beir|ndcg|seed-?tts|librispeech|fleurs|t2i|genai-?bench|vbench|intelligence index)(?![a-z])",
+            "mathvista|ai2d|mteb|mmteb|rteb|beir|ndcg|seed-?tts|librispeech|fleurs|common ?voice|t2i|genai-?bench|vbench|" +
+            "intelligence index|terminal-?bench|video-?mme|omniscience|songeval|songbench|mulan|sim|gedit|imgedit|rtfx|" +
+            "cpcer|cpwer|diarization error rate|aishell|tokens?/s|tok/s)(?![a-z])",
     )
     private val NUMBER = Regex("(?<![\\w.])\\d{1,3}(?:[.,]\\d+)?\\s?%?(?![\\w.])")
     /** Sites that measure models themselves; not GitHub, Reddit, YouTube or spec-sheet copies. */
@@ -233,6 +290,37 @@ object Recs {
         "scale.com", "paperswithcode.com", "arxiv.org", "openlm.ai", "vellum.ai", "lmsys.org",
         "huggingface.co/spaces/open-llm-leaderboard", "huggingface.co/papers",
     )
+    /** For comparisons also arena.ai and Hugging Face (leaderboard spaces, model cards that compare). */
+    private val COMPARE_SITES = BENCH_SITES + listOf("arena.ai", "huggingface.co", "opendatalab.com", "mteb")
+
+    /**
+     * Comparisons for one round: per query, sentences from leaderboard or paper pages (and their search snippets) that
+     * name one of the round's candidates and hold a number. "site: sentence", at most 6 per query, 4000 characters.
+     */
+    fun compare(settings: AppSettings, queries: List<Pair<String, List<String>>>, p: Progress?): String {
+        val out = LinkedHashSet<String>()
+        for ((q, names) in queries) {
+            if (p?.cancelled() == true) break
+            p?.update("Looking for comparisons: $q", null)
+            val want = names.map { namePattern(it) }
+            val hits = runCatching { WebSearch.search(settings, q, 10).hits }.getOrDefault(emptyList())
+                .filter { h -> COMPARE_SITES.any { it in h.url.substringAfter("://") } }
+            var n = 0
+            for (h in hits.take(3)) {
+                val host = runCatching { java.net.URL(h.url).host.removePrefix("www.") }.getOrNull() ?: ""
+                val text = h.snippet + "  " + runCatching { WebSearch.read(h.url, 200_000) }.getOrDefault("")
+                for (sent in text.split(Regex("(?<=[.!?])\\s+|\\s{2,}"))) {
+                    val t = sent.trim()
+                    if (t.length in 20..300 && NUMBER.containsMatchIn(t) && want.any { it.containsMatchIn(t) } &&
+                        (BENCH.containsMatchIn(t) || Regex("(?i)rank|score|elo|leaderboard").containsMatchIn(t)) && out.add("$host: $t")
+                    ) n++
+                    if (n >= 6) break
+                }
+                if (n >= 6) break
+            }
+        }
+        return out.joinToString("\n").take(4000)
+    }
 
     /**
      * A card's benchmark tables: the header row, then rows with numbers that name a benchmark ("| GPQA | 71.2 |") or,
@@ -390,9 +478,9 @@ object Recs {
         val part = store.filter(fits).filterNot { uncensored(it.id) }
         if (part.isEmpty()) null
         else Round(keys, tasks.joinToString(", ") { it.label },
-            userPrompt("Store (${part.size} models of these kinds):\n${storeLines(part)}", if (n == 0) measured else "", tasks),
+            userPrompt("Store (${part.size} models of these kinds):\n${storeLines(part)}", if (n == 0) measured else "", tasks, budget(store)),
             // Chat models are the most and the most measured: more of them looked up.
-            candidates(part, keys, measuredNames, if (n == 0) 14 else 8))
+            candidates(part, keys, measuredNames, if (n == 0) 14 else 8), compareQueries(tasks, part, keys, measuredNames))
     }
 
     fun update(ctx: Context, c: DeviceClient, model: ModelInfo, store: List<StoreModel>, p: Progress, measured: String = "",
@@ -405,7 +493,9 @@ object Recs {
             if (p.cancelled()) throw MediaException("Stopped")
             // The web's findings on the round's candidates, before the question.
             val found = if (settings == null) "" else research(settings, r.research, p).also { allFound.add(it) }
-            val prompt = if (found.isBlank()) r.prompt else r.prompt + "\n\n" + RESEARCH_HEAD + "\n" + found
+            val compared = if (settings == null) "" else compare(settings, r.compare, p)
+            val prompt = r.prompt + (if (found.isBlank()) "" else "\n\n$RESEARCH_HEAD\n$found") +
+                (if (compared.isBlank()) "" else "\n\n$COMPARE_HEAD\n$compared")
             try {
                 Work.labelled("Reviewing the recommended models (${n + 1} of ${rs.size}: ${r.label})") {
                     round(c, model, mode, prompt, "${n + 1} of ${rs.size}", p)

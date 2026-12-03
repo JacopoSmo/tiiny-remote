@@ -181,7 +181,10 @@ object NightShift {
             rs.forEach { r ->
                 a.put(JSONObject().put("label", r.label).put("prompt", r.prompt).put("research_head", Recs.RESEARCH_HEAD)
                     // Looked up on the web by the agent before the question (2.5.14): Hugging Face ids and names.
-                    .put("research", JSONArray(r.research.map { JSONObject().put("id", it.id).put("name", it.name) })))
+                    .put("research", JSONArray(r.research.map { JSONObject().put("id", it.id).put("name", it.name) }))
+                    // Searches for leaderboards that compare several (agent 2.6.3; older ones skip them).
+                    .put("compare", JSONArray(r.compare.map { (q, names) -> JSONObject().put("q", q).put("names", JSONArray(names)) }))
+                    .put("compare_head", Recs.COMPARE_HEAD))
             }
         })
 

@@ -9,7 +9,22 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Guides work offline:** "Set up temperatures" shows its steps without the NAS agent.
 - **Web research that finds numbers:** model cards' benchmark rows, the original's card for a fine-tune, benchmark
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
-- Update the NAS agent to **2.6.2** (Automate → Connectors → Set up NAS, step 5).
+- Update the NAS agent to **2.6.3** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.5.4 (NAS agent 2.6.3)
+- **The recommended-models review works like a careful researcher.** Its instruction now walks the Tiiny's AI through
+  a method: sort the candidates into families (a fine-tune or "-Turbo" build shares its original's ability), know the
+  shapes (an MoE "35B-A3B" answers several times faster than a dense 27B, which is stronger), judge each task by its
+  own benchmarks (now named with each task: GPQA and the Intelligence Index for chat, SWE-bench and LiveCodeBench for
+  code, OmniDocBench for OCR, the Open ASR Leaderboard for speech to text, Seed-TTS WER and speaker similarity for
+  voices, the image arenas, MTEB…), trust independent leaderboards over the makers' own claims, and fit it all to the
+  Tiiny: your measurements first, the NPU budget, German where a task needs it.
+- **The NPU budget is in the question:** what the kept-loaded picks take together and how much is left for a main
+  model with 5 points to spare.
+- **Comparisons:** per task one search for its benchmarks and its three likeliest candidates finds the leaderboards
+  and papers that rank several of them at once; the sentences naming a candidate with a number go into the question.
+- **Shared lists:** the full name with its maker ("NousResearch/Arete-27B-Turbo"), 👍 for recommended models, and in
+  the Store the context window and the release date.
 
 ## What's new in 5.5.3
 - **Share a model list:** a share button above the installed models and above the Store sends the list as it's shown,
