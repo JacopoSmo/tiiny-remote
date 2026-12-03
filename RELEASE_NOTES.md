@@ -37,6 +37,8 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Safer link to the NAS agent:** before the first certificate is pinned, a passing encryption hiccup no longer
   makes the app ask the agent unencrypted (with its token): agent 2.6.6 says on /health that it speaks the encrypted
   link; with older agents only a second failure counts.
+- **Texts:** the guides (Models → ? Update models, Settings → ? Always ready, Chat → ? Projects), Settings' Always ready
+  text and the README say what 5.6.2 does.
 - Update the NAS agent to **2.6.6** (Automate → Connectors → Set up NAS, step 5): /health says it speaks the
   encrypted link; a job sent as something other than a JSON object gets a clear refusal.
 
