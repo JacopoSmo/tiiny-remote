@@ -36,13 +36,14 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Recommended models:** 👍 in every model menu and beside each model, a table with why, and ✦ a review by the
   Tiiny's own AI that weighs your own speed and quality measurements, now or 🌙 tonight on the NAS. Chat, Code and Create open with theirs (one
   already loaded first).
-- **Chat:** several chats side by side, saved on the phone; Send loads the model first if needed. A Thinking slider (Off, Auto, Low, Medium, High,
+- **Chat:** several chats side by side, saved on the phone; Send loads the model first if needed. Qwen models get Qwen's own sampling settings (thinking: temperature 0.6, top_p 0.95, top_k 20). A Thinking slider (Off, Auto, Low, Medium, High,
   Max), "Can make things" (images, voice, music from the chat), images and files attached with ＋ (PDF, Word, Excel,
   PowerPoint, text, read on the phone), 🎤 dictation with the Tiiny's speech-to-text, History with each chat's last
   model, Save or incognito, web search (your SearXNG, else Tavily, Bing,
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and a jump-to-newest button.
-- **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; files to
+- **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; the same
+  Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); files to
   edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser), Share as .zip and GitHub (import, push, new private
   repository).
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only), on the phone or
