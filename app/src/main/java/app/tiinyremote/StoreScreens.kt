@@ -74,12 +74,14 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (s.downloads.isNotEmpty()) Text("Downloading on the Tiiny", style = MaterialTheme.typography.titleSmall)
+            val inLine = s.queued.map { it.id }.toSet()
             for (d in s.downloads) {
+                val waits = d.id in inLine && (d.paused || d.failed)
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(d.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.weight(1f))
                         Text(
-                            (d.progress?.let { "${Math.round(it)}%" } ?: "") + if (d.failed) " · stopped by an error" else if (d.paused) " · paused" else "",
+                            (d.progress?.let { "${Math.round(it)}%" } ?: "") + if (waits) " · waits its turn" else if (d.failed) " · stopped by an error" else if (d.paused) " · paused" else "",
                             style = MaterialTheme.typography.labelMedium,
                         )
                     }
@@ -89,7 +91,8 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     )
                     Row {
-                        if (d.failed) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Retry", Icons.Filled.Refresh) }
+                        if (waits) {}
+                        else if (d.failed) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Retry", Icons.Filled.Refresh) }
                         else if (d.paused) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Resume", Icons.Filled.PlayArrow) }
                         else TextButton(onClick = { vm.pauseDownload(d) }) { BtnLabel("Pause", symbol = "⏸") }
                         Spacer(Modifier.weight(1f))

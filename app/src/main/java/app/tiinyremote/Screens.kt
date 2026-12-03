@@ -840,6 +840,7 @@ internal fun TiinyCopiesDialog(st: StudioViewModel, onClose: () -> Unit) {
 @Composable
 internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
     val downloads = s.downloads.associateBy { it.id }
+    val inLine = s.queued.withIndex().associate { (i, q) -> q.id to i + 1 }
     // Models updated while this was open stay listed as "Updated" instead of vanishing.
     val seen = remember { mutableStateListOf<String>() }
     val now = s.models.filter { it.needUpdate || it.id in downloads }
@@ -860,6 +861,7 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
                                 Text(
                                     when {
                                         d == null && !m.needUpdate -> "Updated ✓"
+                                        d == null && m.id in inLine -> "Waiting its turn (number ${inLine[m.id]})"
                                         d == null -> "Update available" + (m.sizeBytes.takeIf { it > 0 }?.let { " · ${gbSize(it)}" } ?: "")
                                         d.failed -> "Stopped by a problem: Retry"
                                         d.paused -> "Paused" + (d.progress?.let { " at ${Math.round(it)}%" } ?: "")
@@ -870,6 +872,7 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
                                 )
                             }
                             when {
+                                d == null && m.id in inLine -> {}
                                 d == null && m.needUpdate -> TextButton(onClick = { vm.updateModel(m) }) { BtnLabel("Update", symbol = "⟳") }
                                 d != null && (d.paused || d.failed) -> TextButton(onClick = { vm.resumeDownload(d) }) { Text(if (d.failed) "Retry" else "Resume") }
                                 d != null -> TextButton(onClick = { vm.pauseDownload(d) }) { Text("⏸ Pause") }
@@ -885,7 +888,7 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            val waiting = rows.filter { it.needUpdate && it.id !in downloads }
+            val waiting = rows.filter { it.needUpdate && it.id !in downloads && it.id !in inLine }
             if (waiting.size > 1) TextButton(onClick = { waiting.forEach { vm.updateModel(it) } }) { BtnLabel("Update all (${waiting.size})", symbol = "⟳") }
         },
     )
@@ -894,8 +897,6 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
 /** Every section's number: 0 Models, 1 Create, 2 Chat, 3 Activity, 4 Settings, 5 Automate, 6 Gallery, 7 Translate, 8 Code, 9 Start, 10 Test. */
 internal val ALL_TABS = 0..10
 
-/** The sidebar's top part, default order. */
-/** The middle part's sections, alphabetical (Automate, Chat, Code, Create, Gallery, Test, Translate) until you reorder them. */
 /** The sidebar's middle part, alphabetical at first: Automate, Chat, Code, Create, Gallery, Test, Translate. */
 internal val DEFAULT_TOP = listOf(5, 2, 8, 1, 6, 10, 7)
 

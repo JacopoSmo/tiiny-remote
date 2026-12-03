@@ -916,8 +916,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun start(q: QueuedDownload) {
         justStarted[q.id] = System.currentTimeMillis()
-        if (q.update) modelAction("Update", q.id, "Updating ${q.name} on the Tiiny…") { this.update(q.id); setUpdates(_updates.value + q.id) }
-        else modelAction("Download", q.id, "Downloading ${q.name} on the Tiiny…") { this.download(q.id) }
+        // Refused (no room, the Tiiny away): its place is free again at once, not after a minute.
+        val failed = { justStarted.remove(q.id); Unit }
+        if (q.update) modelAction("Update", q.id, "Updating ${q.name} on the Tiiny…", failed) { this.update(q.id); setUpdates(_updates.value + q.id) }
+        else modelAction("Download", q.id, "Downloading ${q.name} on the Tiiny…", failed) { this.download(q.id) }
     }
 
     /** The next ones in line, while there's room. */
@@ -965,7 +967,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun modelAction(what: String, id: String, done: String, block: TiinyApi.() -> Unit) {
+    private fun modelAction(what: String, id: String, done: String, failed: () -> Unit = {}, block: TiinyApi.() -> Unit) {
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { api().block() }
@@ -977,6 +979,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 ApiLog.add("$what $id failed: ${e.message}", "Models")
                 toast("$what failed: ${e.message}")
+                failed()
             }
         }
     }
@@ -1008,6 +1011,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         cancelledDownloads.add(d.id)
+        unqueue(d.id) // a paused one waiting to resume mustn't start again
         modelAction("Cancel download", d.id, "Cancelled ${d.name}") { this.delete(d.id) }
     }
     fun deleteModel(m: ModelInfo) {
