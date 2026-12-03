@@ -226,10 +226,13 @@ object ApiLog {
     /** [isProblem] decides the ⚠ when the caller knows better than the wording (e.g. "0 errors" isn't one). */
     private val nextId = java.util.concurrent.atomic.AtomicLong()
 
+    /** Entries kept (in memory, newest first; gone after a restart). */
+    const val MAX = 1200
+
     fun add(line: String, type: String? = null, isProblem: Boolean? = null) {
         val text = redact(line)
         val e = LogEntry(System.currentTimeMillis(), type ?: classify(text), text, isProblem ?: problem.containsMatchIn(text), clock.format(java.time.LocalTime.now()), nextId.incrementAndGet())
-        synchronized(this) { _entries.value = (listOf(e) + _entries.value).take(400) }
+        synchronized(this) { _entries.value = (listOf(e) + _entries.value).take(MAX) }
     }
 
     fun clear() {

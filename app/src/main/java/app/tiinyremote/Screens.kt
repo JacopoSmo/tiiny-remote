@@ -140,10 +140,20 @@ internal fun buildReport(ctx: Context, s: UiState, types: Set<String>? = null, e
 }
 
 internal fun shareLog(ctx: Context, s: UiState, types: Set<String>? = null, errorsOnly: Boolean = false, picked: List<LogEntry>? = null) {
+    val report = buildReport(ctx, s, types, errorsOnly, picked)
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, "Tiiny Remote log")
-        putExtra(Intent.EXTRA_TEXT, buildReport(ctx, s, types, errorsOnly, picked))
+        // A long log (up to 1200 entries) goes as a .txt file: text handed to another app must stay well under 1 MB,
+        // or Android refuses it.
+        if (report.length > 100_000) runCatching {
+            val f = java.io.File(java.io.File(ctx.cacheDir, "share").apply { mkdirs() }, "tiiny-remote-log.txt")
+            f.writeText(report)
+            putExtra(Intent.EXTRA_STREAM, androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f))
+            putExtra(Intent.EXTRA_TEXT, "Tiiny Remote log: attached as tiiny-remote-log.txt")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }.onFailure { putExtra(Intent.EXTRA_TEXT, report.take(100_000)) }
+        else putExtra(Intent.EXTRA_TEXT, report)
     }
     ctx.startActivity(Intent.createChooser(send, "Share log"))
 }

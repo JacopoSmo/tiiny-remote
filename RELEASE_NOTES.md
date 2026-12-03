@@ -18,6 +18,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.6.4
+- **NPU faults moved to Activity:** ⚠ NPU faults sits beside Unlock Tiiny, above the log it belongs with, and opens
+  the per-pair list (with the warning before loading such a pair) in a window. The Test page is one part shorter.
+- **The log keeps 1200 entries** (was 400). Share sends a long log as a .txt file, since Android refuses text that
+  large handed to another app.
+
 ## What's new in 5.6.3
 - **Help pages follow 5.6.2:** ? on Models (Update models: waiting its turn, updates count among the 3), on Settings
   (Always ready: which unload switches a slot off, a NAS that doesn't answer) and on Chat (Projects: the kept embedding

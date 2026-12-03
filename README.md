@@ -24,7 +24,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   the quick check whenever the Tiiny is free, the Reference and Quality in an empty night shift, and **Gaps** (results
   out of date or incomplete: updated models, another grader, speed pairs with "—" columns, the kept tests' missing
   answers) when nothing is new. The Reference keeps its grader, so its results compare over months. The Test page's
-  parts fold (Settings' too), each with a line of where it stands. The **NPU faults** seen per pair of models, with the temperature then (loading such a pair asks first).
+  parts fold (Settings' too), each with a line of where it stands.
   📊 Statistics keeps every result, the waits in your chats and how much of a chat the Tiiny reused; ⓘ shows every
   prompt word for word. With the NAS agent, tests run on the NAS, now or tonight.
 - **Night shift:** the NAS agent works through a night queue of tests, images, edits, videos and songs, sent with
@@ -58,7 +58,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   new NPU fault makes the status strip pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, OCR, read aloud, reranker, speech-to-text), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back).
 - **Unlock:** after a restart the app unlocks the Tiiny with its password (or through the NAS over SSH).
 - **Tiiny power:** Restart and Power off from Settings (to switch it on again, press the Tiiny's power button).
-  NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel.
+  NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel; Activity →
+  **NPU faults** keeps them across restarts per pair of models, with the temperature then (loading such a pair asks first).
 - **App updates:** Check for updates and Update app in Settings (the browser downloads the new version; open it to
   install), plus an optional daily check with a notification.
 - **VPN:** automatic WireGuard switching (on away from home, off at home), 🛡 in the status strip while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.

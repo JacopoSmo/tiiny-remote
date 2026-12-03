@@ -34,6 +34,9 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -79,6 +82,17 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
     var picked by remember { mutableStateOf(setOf<Long>()) }
     val pickedEntries = entries.filter { it.id in picked }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var showFaults by remember { mutableStateOf(false) }
+    if (showFaults) ScaledAlertDialog(
+        onDismissRequest = { showFaults = false },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
+        title = { ClosableTitle({ showFaults = false }) { Text("NPU faults") } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { FaultSection() }
+        },
+        confirmButton = {},
+    )
 
     Column(
         Modifier
@@ -88,6 +102,9 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Logs", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            // The faults kept across restarts (the log forgets them): per pair, with the warning before loading such a pair.
+            val faultsN = remember(showFaults) { FaultLog.all(ctx).size }
+            TextButton(onClick = { showFaults = true }) { BtnLabel(if (faultsN > 0) "NPU faults $faultsN" else "NPU faults", symbol = "⚠") }
             OutlinedButton(onClick = { vm.unlock() }, enabled = !s.unlocking) {
                 BtnLabel(if (s.unlocking) "Unlocking…" else "Unlock Tiiny", androidx.compose.material.icons.Icons.Filled.Lock)
             }
