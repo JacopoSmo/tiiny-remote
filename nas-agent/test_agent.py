@@ -737,6 +737,18 @@ class Research(unittest.TestCase):
         self.assertNotIn("Other6 | 6.1 | 0.6", rows)
         self.assertNotIn("Note | n/a | n/a", rows)
 
+    def test_comparisons_name_a_candidate_and_a_number(self):
+        hits = [("Board", "https://artificialanalysis.ai/x", "GLM-OCR ranks #1 on OmniDocBench with 94.6."),
+                ("Blog", "https://someblog.example/x", "GLM-OCR scores 99 on OmniDocBench.")]
+        page = "Unlimited-OCR scores 93.2 on OmniDocBench v1.5. Other text without names 12. Some-Other-Model has 80 on OmniDocBench."
+        with mock.patch.object(agent, "search", return_value=(hits, "SearXNG")), \
+                mock.patch.object(agent, "read_page", return_value=page):
+            t = agent.compare([{"q": "OmniDocBench GLM-OCR", "names": ["GLM-OCR", "Unlimited-OCR"]}])
+        self.assertIn("artificialanalysis.ai: GLM-OCR ranks #1 on OmniDocBench with 94.6.", t)
+        self.assertIn("artificialanalysis.ai: Unlimited-OCR scores 93.2 on OmniDocBench v1.5.", t)
+        self.assertNotIn("someblog", t)
+        self.assertNotIn("Some-Other-Model", t)
+
     def test_results_as_data(self):
         info = {"cardData": {"model-index": [{"results": [{"dataset": {"name": "GPQA"}, "metrics": [{"type": "accuracy", "value": 61.234}]}]}]}}
         with mock.patch.object(agent, "http", side_effect=self.fake_http({"a/b": info}, {})):
