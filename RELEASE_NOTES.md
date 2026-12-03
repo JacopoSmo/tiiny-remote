@@ -1,5 +1,11 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## Tiiny Remote 5.6 at a glance
+- **Recommendations planned around the NPU:** the careful chat models fit beside everything kept loaded, the helper
+  and the decision model included.
+- **A review that researches:** benchmarks per task, comparisons, its own lookups mid-round, the NPU budget.
+- Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
+
 ## Tiiny Remote 5.5 at a glance
 - **Up to 5 email accounts** for automations, each folding to one line with its address once tested, and a
   "Set up IMAP" guide in plain words (app passwords for Gmail, GMX, Bluewin, iCloud, Yahoo; why Outlook.com can't).
@@ -10,6 +16,17 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Web research that finds numbers:** model cards' benchmark rows, the original's card for a fine-tune, benchmark
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.6.0
+- **Recommendations planned around the NPU:** the careful chat models (Qwen3.8-27B 52%, Arete-27B-Turbo 56%) now fit
+  beside everything Always ready keeps, the helper and the decision model included: 43% together, 99% with Arete.
+  Speech to text kept loaded is now Parakeet-TDT-0.6B-V3 (5%, 25 languages incl. German, WER 6.34); Qwen3-ASR-1.7B
+  (8%, most accurate) stays the second pick, for loading when it matters. Reading aloud kept loaded is now
+  MOSS-TTS-Nano-100M or Supertonic-3 (both under 1%, with German); OmniVoice stays the pick for reading aloud itself.
+  Download Parakeet and one of the two voices for the plan to work: until then Always ready keeps the smallest it has.
+- **The review's NPU budget uses the facts measured here:** at most 99% together (a load to 100% hangs), the shares as
+  the Tiiny reports them, and the room the careful chat picks need beside all kept-loaded models. A kept-loaded pick
+  that would take the total over it loses to a smaller good-enough one.
 
 ## What's new in 5.5.9
 - **The review's instruction says only what's checked:** a "-Turbo" build has the same weights plus a small draft model
