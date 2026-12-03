@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.6.4"
+VERSION = "2.6.5"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1893,11 +1893,22 @@ BENCH_NAMES = re.compile(
     r"cpcer|cpwer|diarization error rate|aishell|tokens?/s|tok/s)(?![a-z])")
 NUMBER = re.compile(r"(?<![\w.])\d{1,3}(?:[.,]\d+)?\s?%?(?![\w.])")
 # For comparisons (several models on one page) also arena.ai and Hugging Face's leaderboard spaces and cards.
-COMPARE_SITES = BENCH_SITES + ("arena.ai", "huggingface.co", "opendatalab.com", "mteb")
+COMPARE_SITES = BENCH_SITES + ("arena.ai", "huggingface.co", "opendatalab.com")
 # Models whose safety training was taken out on purpose: tested if you like, never recommended (2.6.1).
 UNCENSORED = re.compile(r"(?i)abliterat|heretic|uncensor")
 
 RESEARCH_PER_MODEL = 1500  # characters of findings per model
+
+
+HF_ID = re.compile(r"[A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*")
+
+
+def on_site(url, sites):
+    """Is [url] on one of [sites]? A plain domain matches itself and its subdomains ("x.com" isn't "box.com"); an entry
+    with a path ("huggingface.co/papers") matches addresses starting with it."""
+    u = urllib.parse.urlsplit(url)
+    host = (u.hostname or "").lower().removeprefix("www.")
+    return any((host + u.path).startswith(d) if "/" in d else host == d or host.endswith("." + d) for d in sites)
 
 
 def hf_model(mid, memo):
@@ -1927,6 +1938,8 @@ def lineage(mid, memo):
     """[(id, how)]: the model itself, then the model it was made from, up to two steps back (a fine-tune's or a
     quantization's card rarely has numbers; its original's does). The Tiiny's "-Turbo" ids are tried without it too."""
     out, seen = [], set()
+    if not HF_ID.fullmatch(mid):
+        return out
     first = [mid] + ([re.sub(r"(?i)-turbo$", "", mid)] if re.search(r"(?i)-turbo$", mid) else [])
     cur = next((m for m in first if hf_model(m, memo)), None)
     how = "itself" if cur == mid else "without -Turbo"
@@ -1937,7 +1950,8 @@ def lineage(mid, memo):
         out.append((cur, how))
         base = (hf_model(cur, memo).get("cardData") or {}).get("base_model")
         base = base[0] if isinstance(base, list) and base else base
-        cur, how = (base if isinstance(base, str) and hf_model(base, memo) else None), "base model"
+        # The base comes from a card anyone can write: only a well-formed id is followed.
+        cur, how = (base if isinstance(base, str) and HF_ID.fullmatch(base) and hf_model(base, memo) else None), "base model"
     return out
 
 
@@ -2004,7 +2018,7 @@ def site_findings(name, short):
         hits, _ = search(f'"{short}" benchmark', count=10)
     except Exception:
         return out
-    hits = [h for h in hits if any(d in (urllib.parse.urlsplit(h[1]).netloc + urllib.parse.urlsplit(h[1]).path) for d in BENCH_SITES)]
+    hits = [h for h in hits if on_site(h[1], BENCH_SITES)]
     want = name_pattern(short)
     for t, u, c in hits[:3]:
         try:
@@ -2035,7 +2049,7 @@ def compare(queries, say=lambda m: None):
             hits, _ = search(q, count=10)
         except Exception:
             continue
-        hits = [h for h in hits if any(d in (urllib.parse.urlsplit(h[1]).netloc + urllib.parse.urlsplit(h[1]).path) for d in COMPARE_SITES)]
+        hits = [h for h in hits if on_site(h[1], COMPARE_SITES)]
         n = 0
         for t, u, c in hits[:3]:
             host = urllib.parse.urlsplit(u).netloc.removeprefix("www.")
@@ -2117,7 +2131,7 @@ def lookup(name, args, names=()):
         if not q:
             return "No query given."
         hits, _ = search(q, count=10)
-        hits = [h for h in hits if not any(d in urllib.parse.urlsplit(h[1]).netloc for d in NO_LOOKUP)][:8]
+        hits = [h for h in hits if not on_site(h[1], NO_LOOKUP)][:8]
         return "\n".join(f"{n + 1}. {t} — {u}\n   {(c or '')[:300]}" for n, (t, u, c) in enumerate(hits)) or "Nothing found."
     if name == "read_page":
         url = str(args.get("url", "")).strip()
@@ -2134,7 +2148,7 @@ def lookup(name, args, names=()):
         return (out or "No sentences with numbers on models or benchmarks. The page begins: " + text[:1200])[:4000]
     if name == "model_card":
         mid = str(args.get("id", "")).strip()
-        if not re.fullmatch(r"[\w.-]+/[\w.-]+", mid):
+        if not HF_ID.fullmatch(mid):
             return "Give the exact id, e.g. Qwen/Qwen3.8-27B."
         return research([{"id": mid}])[:4000]
     return f"No tool {name}."
@@ -2214,7 +2228,6 @@ def chat_rounds(jid, s, say):
     rounds = s["rounds"][:8]
     for n, r in enumerate(rounds):
         label = str(r.get("label", ""))[:120]
-        text = ""
         head = f"round {n + 1} of {len(rounds)}" + (f" ({label})" if label else "")
 
         def said(msg, head=head):
@@ -2238,34 +2251,9 @@ def chat_rounds(jid, s, say):
             if compared:
                 prompt += "\n\n" + str(r.get("compare_head") or "Comparisons found:") + "\n" + compared
         found_all.append(found)
-        if s.get("lookups"):
-            names = [str(m.get("name") or m.get("id", "")).split("/")[-1] for m in (r.get("research") or []) if isinstance(m, dict)]
-            text = review_round(jid, s, prompt, names, n, said)
-            texts.append(text)
-            continue
-        for think in (True, False):
-            said("thinking it over" if think else "writing the list")
-            # Thinking gets its own room (think_tokens): with 8000 a 27B model thought until the cap in every round.
-            room = int(s.get("think_tokens") or s.get("max_tokens", 8000)) if think else int(s.get("max_tokens", 8000))
-            body = {"model": s["model"], "max_tokens": min(room, 32000),
-                    "messages": [{"role": "system", "content": s.get("system") or system()},
-                                 {"role": "user", "content": prompt}]}
-            if not think:
-                thinking_off(body, s["model"])
-            check_stop(jid)
-            try:
-                got, secs = chat_streamed_retry(jid, s["model"], body, said)
-            except Stopped:
-                raise
-            except Exception as e:
-                check_stop(jid)
-                log(f"Chat job, round {n + 1}: {e}" + ("; asked again without thinking" if think else "; its picks stay"))
-                continue
-            got = clean(got)
-            log(f"Chat job, round {n + 1}: {len(got)} characters in {int(secs) // 60} min {int(secs) % 60} s" + ("" if think else " (without thinking)"))
-            if "{" in got and "}" in got:
-                text = got
-                break
+        # Older apps send no "lookups": the same round without tools.
+        names = [str(m.get("name") or m.get("id", "")).split("/")[-1] for m in (r.get("research") or []) if isinstance(m, dict)]
+        text = review_round(jid, s, prompt, names, n, said)
         texts.append(text)
     if not any(texts):
         raise RuntimeError("No round gave an answer in the expected form.")
