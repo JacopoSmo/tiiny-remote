@@ -18,6 +18,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.6.3
+- **Help pages follow 5.6.2:** ? on Models (Update models: waiting its turn, updates count among the 3), on Settings
+  (Always ready: which unload switches a slot off, a NAS that doesn't answer) and on Chat (Projects: the kept embedding
+  model and reranker), Settings' Always ready text and the README.
+
 ## What's new in 5.6.2
 - **Downloads wait their turn:** at most 3 run at a time; the rest wait in a line (Models, at the top: "Waiting their
   turn", with ✕ to take one out, asked first) and start by themselves as others finish, also after the app was closed,
@@ -37,8 +42,6 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Safer link to the NAS agent:** before the first certificate is pinned, a passing encryption hiccup no longer
   makes the app ask the agent unencrypted (with its token): agent 2.6.6 says on /health that it speaks the encrypted
   link; with older agents only a second failure counts.
-- **Texts:** the guides (Models → ? Update models, Settings → ? Always ready, Chat → ? Projects), Settings' Always ready
-  text and the README say what 5.6.2 does.
 - Update the NAS agent to **2.6.6** (Automate → Connectors → Set up NAS, step 5): /health says it speaks the
   encrypted link; a job sent as something other than a JSON object gets a clear refusal.
 
