@@ -19,6 +19,14 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.6.6
+- **Thinking room learnt from the model's own answers:** per model, depth and place (Chat, Code's Ask, Build). After
+  10 answers at a depth, the room is what 9 of 10 needed, plus half, between 4k and 32k tokens; answers cut off at
+  the limit count as needing more, loops and stopped answers don't count. Until then the fixed room (Chat 4k, High
+  8k, Max 24k; Code Build 32k, Ask 16k, Low half). A model that loops is stopped sooner; one that needs more gets it.
+- **Shown where you choose the depth:** the thinking menu in Chat and Code lists the model's room per depth (* =
+  learnt), with Reset (tap twice). Each log line names the room used.
+
 ## What's new in 5.6.5
 - **Thinking that doesn't run in circles (issue #1):** Qwen models now get Qwen's own sampling settings, in Chat and
   Code (thinking: temperature 0.6, top_p 0.95, top_k 20; without: 0.7, 0.8, 20). The app sent none before; Qwen warns
