@@ -24,7 +24,7 @@ class RecTask(
 
 /**
  * Recommended models: which Store model is best for each task, shown as 👍 in the model menus and as a table
- * (Models → 👍). The built-in set comes from public benchmarks (as of 26 Nov 2026); "Update with the Tiiny's AI"
+ * (Models → 👍). The built-in set comes from Claude's analysis of public leaderboards (3 Dec 2026); "Update with the Tiiny's AI"
  * has the most capable chat model on the Tiiny read the Store list and decide anew, nothing from outside needed.
  */
 object Recs {
@@ -71,34 +71,47 @@ object Recs {
         else -> emptyList()
     }
 
+    /**
+     * Claude's analysis of 3 Dec 2026 (leaderboards and papers per task, families, the Tiiny's NPU budget): replaces a
+     * set reviewed before it once (see [load]); later reviews start from it.
+     */
     private val BUILT_IN = RecSet(
-        "26 Nov 2026", "public benchmarks",
+        "3 Dec 2026", "Claude's analysis",
         listOf(
-            Rec("chat", "Qwen/Qwen3.8-27B", "most capable (intelligence 52)"),
-            Rec("chatfast", "Qwen/Qwen3.6-35B-A3B-Turbo", "about 3× faster, strong at code"),
-            Rec("helper", "Qwen/Qwen3-4B-Instruct-2507", "no thinking: quickest replies"),
-            Rec("helper", "Qwen/Qwen3.5-9B-Turbo", "better summaries, thinks first"),
-            Rec("image", "Qwen/Qwen-Image-2.1", "best open image model here"),
-            Rec("edit", "HiDream-ai/HiDream-O1-Image-Dev", "top open editor, 16% NPU"),
-            Rec("edit", "Qwen/Qwen-Image-2.1", "edits too, text in images"),
+            Rec("chat", "Qwen/Qwen3.8-27B", "GPQA 89.2, LiveCodeBench 90.3; fits beside the helpers"),
+            Rec("chat", "NousResearch/Arete-27B-Turbo", "Qwen3.8 fine-tune, measured 8.3 here; 56% NPU"),
+            Rec("chatfast", "Qwen/Qwen3.6-35B-A3B-Turbo", "MoE: about 2.7× faster, slightly less capable"),
+            Rec("chatfast", "ornith-ai/Ornith-1.5-35B-A3B-Turbo", "code: SWE-bench Verified 79 vs 73.4"),
+            Rec("helper", "Qwen/Qwen3.5-9B-Turbo", "GPQA 81.7, best under 10B; 24% NPU"),
+            Rec("image", "Qwen/Qwen-Image-2.1", "#1 open model, Artificial Analysis image arena"),
+            Rec("image", "HiDream-ai/HiDream-O1-Image-Dev", "near the top of open models, 16% NPU"),
+            Rec("edit", "Qwen/Qwen-Image-2.1", "#1 open model for image editing"),
+            Rec("edit", "HiDream-ai/HiDream-O1-Image-Dev", "edits too, 16% NPU"),
             Rec("pe_t2i", "Qwen/Qwen-Image-2.1-PE-T2I", "made for Qwen-Image's prompts"),
             Rec("pe_i2i", "Qwen/Qwen-Image-2.1-PE-I2I", "made for Qwen-Image's edits"),
             Rec("q_extend", "fal/FLUX.2-klein-4B-Outpaint", "trained for exactly this"),
             Rec("q_remove", "fal/FLUX.2-klein-4B-Object-Remove", "trained for exactly this"),
             Rec("q_background", "fal/FLUX.2-klein-4B-Background-Remove", "trained for exactly this"),
             Rec("q_zoom", "fal/FLUX.2-klein-4B-Zoom", "trained for exactly this"),
-            Rec("ocr", "zai-org/GLM-OCR", "tops document benchmarks, 4% NPU"),
-            Rec("transcribe", "Qwen/Qwen3-ASR-1.7B", "most accurate open speech-to-text"),
-            Rec("meetings", "OpenMOSS-Team/MOSS-Transcribe-Diarize", "speakers and times in one pass"),
-            Rec("speech", "openbmb/VoxCPM2", "30 languages incl. German, cloning"),
-            Rec("speechfast", "hexgrad/Kokoro-82M", "tiny and fast (English)"),
-            Rec("song", "ACE-Step/AceStep-XL-Turbo", "beats Suno v5 on SongEval"),
+            Rec("ocr", "zai-org/GLM-OCR", "OmniDocBench 94.6, #1; 4% NPU"),
+            Rec("ocr", "baidu/Unlimited-Ocr", "long documents: 40+ pages in one pass"),
+            Rec("transcribe", "Qwen/Qwen3-ASR-1.7B", "Open ASR WER 5.40, most accurate; 8% NPU"),
+            Rec("transcribe", "nvidia/Parakeet-TDT-0.6B-V3", "fastest, 5% NPU"),
+            Rec("meetings", "OpenMOSS-Team/MOSS-Transcribe-Diarize", "won MLC-SLM 2026: speakers and times"),
+            Rec("speech", "k2-fsa/OmniVoice", "9-language WER 3.25 (Qwen3-TTS 4.11), German"),
+            Rec("speech", "openbmb/VoxCPM2", "best voice cloning: similarity 75.2"),
+            Rec("speechfast", "k2-fsa/OmniVoice", "German and far better than Kokoro; 2% NPU"),
+            Rec("speechfast", "hexgrad/Kokoro-82M", "tiniest, 0% NPU, no German"),
+            Rec("song", "ACE-Step/AceStep-XL-Turbo", "fast and versatile: covers, repainting"),
+            Rec("song", "m-a-p/YuE2-3B", "songs with lyrics; maker's claim, 14% NPU"),
             Rec("loop", "RoyalCities/Foundation-1", "loops at a set tempo, 5% NPU"),
-            Rec("mesh", "Tencent/Hunyuan3d-2.1", "most detailed"),
-            Rec("mesh", "microsoft/TRELLIS.2-4B", "faster, 6% NPU"),
+            Rec("mesh", "microsoft/TRELLIS.2-4B", "fast, PBR materials, 6% NPU"),
+            Rec("mesh", "Tencent/Hunyuan3d-2.1", "highest detail at most settings, 22% NPU"),
             Rec("video", "lightx2v/MiniMax-H3-Turbo", "the Store's video model"),
             Rec("embed", "Qwen/Qwen3-Embedding-0.6B", "small and good, 1% NPU"),
+            Rec("embed", "nvidia/Nemotron-3-Embed-1B-BF16", "better retrieval (RTEB 72.4), 7% NPU"),
             Rec("rerank", "Qwen/Qwen3-Reranker-0.6B", "small and good, 2% NPU"),
+            Rec("rerank", "Qwen/Qwen3-Reranker-4b", "better order, 10% NPU"),
         ),
     )
 
@@ -107,6 +120,12 @@ object Recs {
     private fun file(ctx: Context) = File(ctx.filesDir, "recommendations.json")
 
     fun load(ctx: Context) {
+        // A new built-in set replaces a reviewed one once, as asked (5.5.6); reviews after it start from it.
+        val mark = File(ctx.filesDir, "recommendations.builtin")
+        if (runCatching { mark.readText() }.getOrNull() != BUILT_IN.asOf) {
+            if (file(ctx).delete()) ApiLog.add("Recommendations: the built-in set of ${BUILT_IN.asOf} (${BUILT_IN.by}) replaces the reviewed one; the next review starts from it", "Models")
+            runCatching { mark.writeText(BUILT_IN.asOf) }
+        }
         runCatching { parse(JSONObject(file(ctx).readText())) }.getOrNull()?.let { _set.value = it.copy(recs = it.recs.filterNot { r -> uncensored(r.id) }) }
     }
 
@@ -122,6 +141,9 @@ object Recs {
             .renameTo(file(ctx))
         _set.value = s
     }
+
+    /** Is [s] the built-in set (not one the Tiiny's AI reviewed)? */
+    fun isBuiltIn(s: RecSet) = s.by == BUILT_IN.by && s.asOf == BUILT_IN.asOf
 
     /** Back to the built-in set. */
     fun reset(ctx: Context) {
@@ -163,7 +185,14 @@ object Recs {
         "second (its why says so). All other tasks run one at a time: quality first, speed second, the NPU share hardly " +
         "matters. Where a task needs German, a model without German isn't the first pick. Where a task states how to rank, " +
         "follow it.\n" +
-        "5) Keep a current pick unless something in the list is clearly better by the steps above.\n" +
+        "5) Look things up where it decides a pick. You may have the tools web_search, read_page and model_card. Before " +
+        "answering, list for yourself the gaps that could change a pick: a candidate without numbers, two candidates " +
+        "close together, a claim from one source only or from its maker only, numbers that don't match, a newer version " +
+        "you know nothing about. Close the biggest gaps first: search for the task's benchmark with the candidates' names " +
+        "(\"OmniDocBench GLM-OCR Unlimited-OCR\"), read the leaderboard or paper behind a promising result, check a " +
+        "fine-tune's original with model_card. When a result raises a new question, follow it up. Stop when further " +
+        "lookups couldn't change a pick.\n" +
+        "6) Keep a current pick unless something in the list is clearly better by the steps above.\n" +
         "The why names the deciding fact with its number and kind of source, at most 15 words (\"measured 8.3 quality, " +
         "9 tok/s\", \"OmniDocBench 94.6, #1 open\", \"Open ASR WER 5.4 vs 6.3\", \"maker's claim, unconfirmed\"). " +
         "Answer with JSON only, no prose: {\"recs\":[{\"task\":\"<task key>\",\"id\":\"<exact id>\",\"why\":\"<at most 15 words>\"}]}"
@@ -370,7 +399,11 @@ object Recs {
      * fine-tune or quantization, the model it was made from (labelled so); only then sentences with the model, a
      * benchmark and a number from benchmark sites; else "no benchmark numbers found", said plainly.
      */
-    fun research(settings: AppSettings, models: List<StoreModel>, p: Progress?): String {
+    fun research(settings: AppSettings, models: List<StoreModel>, p: Progress?): String =
+        researchIds(settings, models.map { it.id to it.name }, p)
+
+    /** [research] by (id, name): also for a lookup the review asks for by id. */
+    fun researchIds(settings: AppSettings, models: List<Pair<String, String>>, p: Progress?): String {
         val info = HashMap<String, JSONObject?>()
         fun hf(id: String) = info.getOrPut(id) {
             runCatching { JSONObject(WebSearch.raw("https://huggingface.co/api/models/$id", 200_000)) }.getOrNull()
@@ -423,12 +456,12 @@ object Recs {
             return out
         }
         val out = StringBuilder()
-        val list = models.filterNot { uncensored(it.id) }
+        val list = models.filterNot { uncensored(it.first) }
         for ((n, m) in list.withIndex()) {
             if (p?.cancelled() == true) break
-            p?.update("Looking up ${m.name} on the web (${n + 1} of ${list.size})", null)
+            p?.update("Looking up ${m.second} on the web (${n + 1} of ${list.size})", null)
             var part = ArrayList<String>()
-            for ((src, base) in lineage(m.id)) {
+            for ((src, base) in lineage(m.first)) {
                 val got = evals(hf(src))
                 val rows = cardRows(card(src), namePattern(src))
                 val label = if (base) "model card of $src (the model it was made from)" else "its model card"
@@ -436,11 +469,11 @@ object Recs {
                 if (rows.isNotEmpty()) part.add("$label, benchmark table: " + rows.joinToString(" / "))
                 if (got.isNotEmpty() || rows.isNotEmpty()) break
             }
-            if (part.isEmpty()) part = ArrayList(sites(m.name.replace(Regex("(?i)-turbo$"), "")).ifEmpty {
+            if (part.isEmpty()) part = ArrayList(sites(m.second.replace(Regex("(?i)-turbo$"), "")).ifEmpty {
                 listOf("no benchmark numbers found (model card, the model it was made from and benchmark sites checked)")
             })
             if (out.isNotEmpty()) out.append('\n')
-            out.append(("${m.id}:\n  " + part.joinToString("\n  ")).take(RESEARCH_PER_MODEL))
+            out.append(("${m.first}:\n  " + part.joinToString("\n  ")).take(RESEARCH_PER_MODEL))
         }
         return out.toString()
     }
@@ -498,7 +531,7 @@ object Recs {
                 (if (compared.isBlank()) "" else "\n\n$COMPARE_HEAD\n$compared")
             try {
                 Work.labelled("Reviewing the recommended models (${n + 1} of ${rs.size}: ${r.label})") {
-                    round(c, model, mode, prompt, "${n + 1} of ${rs.size}", p)
+                    round(c, model, mode, prompt, "${n + 1} of ${rs.size}", p, settings, r.research.map { shortName(it.id) })
                 }
             } catch (e: MediaException) {
                 if (p.cancelled()) throw e
@@ -584,45 +617,137 @@ object Recs {
      * One round: thinks first (high effort); streamed, so a long think keeps the line busy. No list (it thought until
      * its cap), or the line lost (a long silence): asked once more without thinking, which writes the list at once.
      */
-    private fun round(c: DeviceClient, model: ModelInfo, mode: String, user: String, which: String, p: Progress): JSONArray {
-        fun body(think: Boolean) = JSONObject().put("model", model.id).put("max_tokens", 8000).put("stream", true)
-            .put("messages", JSONArray()
-                .put(JSONObject().put("role", "system").put("content", SYSTEM))
-                .put(JSONObject().put("role", "user").put("content", user)))
-            .also { b ->
-                Tools.thinking(b, mode, think, effort = "high")
+    /** Lookups the review model may make per round (5.5.6): what decides a pick, and follow-ups. */
+    const val LOOKUPS = 10
+
+    /** The review's lookup tools (the NAS agent 2.6.4 offers the same). */
+    private fun lookupTools(): JSONArray {
+        fun fn(name: String, desc: String, arg: String, argDesc: String) = JSONObject().put("type", "function").put("function",
+            JSONObject().put("name", name).put("description", desc).put("parameters", JSONObject().put("type", "object")
+                .put("properties", JSONObject().put(arg, JSONObject().put("type", "string").put("description", argDesc)))
+                .put("required", JSONArray().put(arg))))
+        return JSONArray()
+            .put(fn("web_search", "Search the web. Best with a benchmark or leaderboard and model names, e.g. 'OmniDocBench " +
+                "GLM-OCR Unlimited-OCR' or 'Qwen3.8-27B GPQA Diamond'. Returns titles, addresses and snippets.", "query", "What to search for"))
+            .put(fn("read_page", "Read a page found by web_search: returns its sentences and table rows with numbers that " +
+                "name a model or a benchmark (the rest is left out).", "url", "The page's full address"))
+            .put(fn("model_card", "A Hugging Face model's benchmark numbers: from its card, or from the card of the model it " +
+                "was made from. Give the exact id, e.g. 'Qwen/Qwen3.8-27B'.", "id", "The exact model id"))
+    }
+
+    /** Videos and social posts aren't worth a lookup. */
+    private val NO_LOOKUP = listOf("youtube.com", "youtu.be", "reddit.com", "x.com", "twitter.com", "facebook.com", "tiktok.com", "instagram.com")
+
+    /** One lookup for the review; what the model reads (at most 4000 characters). */
+    internal fun lookup(settings: AppSettings, name: String, a: JSONObject, names: List<String>): String = when (name) {
+        "web_search" -> {
+            val q = a.optString("query").trim().take(200)
+            if (q.isEmpty()) "No query given."
+            else WebSearch.search(settings, q, 10).hits
+                .filter { h -> NO_LOOKUP.none { (runCatching { java.net.URL(h.url).host }.getOrNull() ?: "").endsWith(it) } }
+                .take(8).withIndex().joinToString("\n") { (n, h) -> "${n + 1}. ${h.title} — ${h.url}\n   ${h.snippet.take(300)}" }
+                .ifBlank { "Nothing found." }
+        }
+        "read_page" -> {
+            val url = a.optString("url").trim()
+            if (!url.startsWith("http://") && !url.startsWith("https://")) "Give a full address from web_search."
+            else {
+                val text = WebSearch.read(url, 300_000)
+                val want = names.map { namePattern(it) }
+                val keep = text.split(Regex("(?<=[.!?])\\s+|\\s{2,}")).map { it.trim() }.filter { t ->
+                    t.length in 15..400 && NUMBER.containsMatchIn(t) && (BENCH.containsMatchIn(t) || want.any { it.containsMatchIn(t) })
+                }.distinct().joinToString("\n")
+                keep.ifBlank { "No sentences with numbers on models or benchmarks. The page begins: " + text.take(1200) }.take(4000)
             }
+        }
+        "model_card" -> {
+            val id = a.optString("id").trim()
+            if (!Regex("[\\w.-]+/[\\w.-]+").matches(id)) "Give the exact id, e.g. Qwen/Qwen3.8-27B."
+            else researchIds(settings, listOf(id to id.substringAfterLast('/')), null).take(4000)
+        }
+        else -> "No tool $name."
+    }
+
+    /**
+     * One round: the model thinks, looks things up as it decides (up to [LOOKUPS], when [settings] allow searching),
+     * then answers with its JSON; no list after thinking: asked once more without thinking.
+     */
+    private fun round(
+        c: DeviceClient, model: ModelInfo, mode: String, user: String, which: String, p: Progress,
+        settings: AppSettings? = null, names: List<String> = emptyList(),
+    ): JSONArray {
+        val msgs = JSONArray()
+            .put(JSONObject().put("role", "system").put("content", SYSTEM))
+            .put(JSONObject().put("role", "user").put("content", user))
+        val most = if (settings == null) 0 else LOOKUPS
+        var used = 0
+        var think = true
         var thought = 0
         var lastShown = 0L
-        fun ask(think: Boolean): DeviceClient.Completion = c.streamChat(body(think), { content, reasoning ->
-            thought += content.length + reasoning.length
-            val now = System.currentTimeMillis()
-            if (now - lastShown > 1500) {
-                lastShown = now
-                p.update("${model.name}, round $which: " + if (think) "thinking it over (${thought / 1000}k characters)" else "writing the list", null)
+        repeat(most + 3) {
+            val toolsOn = used < most && think
+            // Thinking gets room of its own: with 8000 tokens a 27B model thought until the cap (as on the NAS).
+            val body = JSONObject().put("model", model.id).put("stream", true).put("messages", msgs)
+                .put("max_tokens", if (think) NightShift.RECS_THINK_TOKENS else 8000)
+                .also { b -> Tools.thinking(b, mode, think, effort = "high"); if (toolsOn) b.put("tools", lookupTools()) }
+            thought = 0
+            val t0 = System.nanoTime()
+            val done = try {
+                c.streamChat(body, { content, reasoning ->
+                    thought += content.length + reasoning.length
+                    val now = System.currentTimeMillis()
+                    if (now - lastShown > 1500) {
+                        lastShown = now
+                        p.update("${model.name}, round $which: " + (if (think) "thinking it over (${thought / 1000}k characters)" else "writing the list") +
+                            (if (used > 0) ", $used lookups" else ""), null)
+                    }
+                }, { p.cancelled() }).also { if (!it.ended) throw java.io.IOException("the answer stopped before its end") }
+            } catch (e: Exception) {
+                if (p.cancelled()) throw MediaException("Stopped")
+                if (!think) throw e
+                ApiLog.add("Recommendation review, round $which: ${e.message}; asking again without thinking", "Models")
+                think = false
+                msgs.put(JSONObject().put("role", "user").put("content", "Now answer with the JSON only."))
+                return@repeat
             }
-        }, { p.cancelled() })
-        val t0 = System.nanoTime()
-        val first = try {
-            ask(true).also { if (!it.ended) throw java.io.IOException("the answer stopped before its end") }
-        } catch (e: Exception) {
             if (p.cancelled()) throw MediaException("Stopped")
-            ApiLog.add("Recommendation review, round $which: ${e.message}; asking again without thinking", "Models")
-            null
+            val secs = (System.nanoTime() - t0) / 1_000_000_000L
+            if (done.calls.isNotEmpty() && toolsOn) {
+                val calls = JSONArray()
+                done.calls.forEachIndexed { k, call ->
+                    if (call.id.isBlank()) call.id = "call_${used + k}"
+                    calls.put(JSONObject().put("id", call.id).put("type", "function").put("function",
+                        JSONObject().put("name", call.name).put("arguments", call.args.toString().ifBlank { "{}" })))
+                }
+                msgs.put(JSONObject().put("role", "assistant").put("content", done.content).put("tool_calls", calls))
+                for (call in done.calls) {
+                    val a = runCatching { JSONObject(call.args.toString().ifBlank { "{}" }) }.getOrDefault(JSONObject())
+                    val what = a.optString("query").ifBlank { a.optString("url") }.ifBlank { a.optString("id") }
+                    p.update("${model.name}, round $which: looking up ${what.take(60)}", null)
+                    val res = if (used < most) runCatching { lookup(settings!!, call.name, a, names) }.getOrElse { "That didn't work: ${it.message}" }
+                    else "No more lookups in this round: answer now."
+                    used++
+                    ApiLog.add("Recommendation review, round $which: lookup $used: ${call.name} ${what.take(90)}", "Models")
+                    msgs.put(JSONObject().put("role", "tool").put("tool_call_id", call.id).put("content", res))
+                }
+                if (used >= most) msgs.put(JSONObject().put("role", "user").put("content", "That was the last lookup. Now answer with the JSON only."))
+                return@repeat
+            }
+            ApiLog.add(
+                "Recommendation review, round $which: ${model.name} wrote ${(done.reasoning.length + done.content.length) / 1000}k characters" +
+                    (if (done.tokens > 0) ", ${done.tokens} tokens" else "") + " in ${secs / 60} min ${secs % 60} s" +
+                    (if (used > 0) " after $used lookups" else "") + (if (think) "" else " (without thinking)") +
+                    (if (done.finish == "length") ", stopped at its cap" else ""),
+                "Models",
+            )
+            recsOf(done.content)?.let { return it }
+            if (!think) throw MediaException("${model.name} didn't answer in the expected form")
+            ApiLog.add("Recommendation review, round $which: no list came; asking again without thinking", "Models")
+            think = false
+            msgs.put(JSONObject().put("role", "assistant").put("content", done.content))
+            msgs.put(JSONObject().put("role", "user").put("content", "Now answer with the JSON only."))
         }
-        val secs = (System.nanoTime() - t0) / 1_000_000_000L
-        if (first != null) ApiLog.add(
-            "Recommendation review, round $which: ${model.name} thought ${(first.reasoning.length + first.content.length) / 1000}k characters" +
-                (if (first.tokens > 0) ", ${first.tokens} tokens" else "") + " in ${secs / 60} min ${secs % 60} s" +
-                (if (first.finish == "length") ", stopped at the cap (8000 tokens)" else ""),
-            "Models",
-        )
-        first?.let { recsOf(it.content) }?.let { return it }
-        if (first != null) ApiLog.add("Recommendation review, round $which: no list came; asking again without thinking", "Models")
-        thought = 0
-        val again = ask(false)
-        if (p.cancelled()) throw MediaException("Stopped")
-        return recsOf(again.content) ?: throw MediaException("${model.name} didn't answer in the expected form")
+        throw MediaException("${model.name} didn't answer in the expected form")
     }
 
     /** The model that reviews: the recommended careful chat model if it's on the Tiiny, else the biggest one that thinks. */

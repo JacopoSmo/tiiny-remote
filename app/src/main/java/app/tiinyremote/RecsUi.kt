@@ -206,7 +206,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                         enabled = busy == null && reviewer != null && shop?.store != null,
                         onClick = { st.reviewRecommendationsTonight(shop?.store.orEmpty(), models) },
                     )
-                    if (set.by != "public benchmarks") TextButton(onClick = { Recs.reset(ctx) }) { Text("Back to the built-in set") }
+                    if (!Recs.isBuiltIn(set)) TextButton(onClick = { Recs.reset(ctx) }) { Text("Back to the built-in set") }
                 }
             }
         Spacer(Modifier.size(12.dp))
@@ -238,7 +238,8 @@ private fun RecsPromptInfo(st: StudioViewModel, onClose: () -> Unit) {
                 Text(
                     "Before each round the app (or the NAS, at night) looks up its candidates on the web: the current picks, the " +
                         "models measured here, then the newest, up to 14 chat models and 8 of each other kind, and searches per task for " +
-                        "leaderboards and papers that compare several of them. The model thinks it over " +
+                        "leaderboards and papers that compare several of them. The model thinks it over, looks things up itself where " +
+                        "it decides a pick (searches, pages, model cards; up to ${Recs.LOOKUPS} per round, follow-ups included) " +
                         "and answers in JSON; the app keeps only models that are in the Store and tasks it knows, two per task at most. " +
                         "Your own measurements outrank the web wherever a model was measured; quality comes first, speed second, and " +
                         "the NPU share counts mainly for what runs side by side (the helper beside a main model).",
@@ -302,7 +303,7 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                     Text(task.label + (if (picks.size > 1) " · pick ${i + 1} of ${picks.size}$role" else ""), style = MaterialTheme.typography.titleSmall)
                     Text("What it's for: ${task.what}." + if (task.kept) " Kept loaded in the background beside the main models, so a small NPU share counts most, then quality and speed; a useless one is skipped however small, and one needing 1–2% more wins if clearly better or faster." else if (task.key in setOf("chat", "chatfast")) " Quality first, speed a close second: of two of comparable quality, the faster one is the second pick." else " Normal use, one model at a time: quality counts most, then speed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        "Why: \u201c${r.why}\u201d — " + if (set.by == "public benchmarks") "from public benchmarks (${set.asOf})." else "${set.by}'s review, ${set.asOf}.",
+                        "Why: \u201c${r.why}\u201d — " + if (Recs.isBuiltIn(set)) "${set.by}, ${set.asOf}." else "${set.by}'s review, ${set.asOf}.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     // The other pick(s) for the same task, with their numbers, to compare.

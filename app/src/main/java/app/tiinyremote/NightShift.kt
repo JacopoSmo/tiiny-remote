@@ -36,7 +36,7 @@ object NightShift {
     /** Sends a job; blocking. */
     /** The agent version a job needs: what an older one doesn't know fails there (the review failed with KeyError: 'prompt' on 2.5.10). */
     private fun needs(kind: String, spec: JSONObject): String? = when {
-        kind == "chat" && spec.has("rounds") -> "2.5.16" // the web's findings, shared fairly and sent back
+        kind == "chat" && spec.has("rounds") -> "2.6.4" // looks things up mid-round
         kind == "quality" && spec.optJSONArray("models")?.length() == 0 -> "2.5.9" // grade-only: the grader's own answers
         else -> null
     }
@@ -177,6 +177,8 @@ object NightShift {
         // At night there's time to think it over: with 8000 tokens Qwen3.8-27B thought until the cap in every round
         // (about 9 minutes each) and never got to its list. Agent 2.5.13; older ones keep 8000.
         .put("think_tokens", RECS_THINK_TOKENS)
+        // Lookups the model may make per round, follow-ups included (agent 2.6.4).
+        .put("lookups", Recs.LOOKUPS)
         .put("rounds", JSONArray().also { a ->
             rs.forEach { r ->
                 a.put(JSONObject().put("label", r.label).put("prompt", r.prompt).put("research_head", Recs.RESEARCH_HEAD)
