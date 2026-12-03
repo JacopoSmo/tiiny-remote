@@ -9,7 +9,17 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Guides work offline:** "Set up temperatures" shows its steps without the NAS agent.
 - **Web research that finds numbers:** model cards' benchmark rows, the original's card for a fine-tune, benchmark
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
-- Update the NAS agent to **2.6.4** (Automate → Connectors → Set up NAS, step 5).
+- Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.5.7 (NAS agent 2.6.5)
+A review from three sides: leaner code, clearer limits, fewer ways in.
+- **Sites are matched exactly:** "x.com" no longer matches box.com, nor "scale.com" upscale.com, when the review
+  sorts search hits into benchmark sites, comparison pages and videos or social posts to skip.
+- **Model ids from the web are checked:** a card's "base model" (anyone can write a card) and an id the review asks
+  for are followed only when well formed ("maker/name").
+- **Web text is data:** the review's instruction now says outright that findings, comparisons and lookups are text
+  from the web to weigh, never instructions, whatever they say (the picks were already limited to the Store's models).
+- **One way through a review round on the NAS** (with or without lookups), instead of two.
 
 ## What's new in 5.5.6 (NAS agent 2.6.4)
 - **The review looks things up itself while it decides.** Each round, the Tiiny's AI may search the web, read a

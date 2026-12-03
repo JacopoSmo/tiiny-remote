@@ -875,3 +875,17 @@ class ReviewLookups(unittest.TestCase):
         self.assertEqual('{"recs": []}', t)
         self.assertEqual(3, len(n))
         self.assertNotIn("tools", n[2])
+
+
+class OnSite(unittest.TestCase):
+    def test_domains_and_paths(self):
+        self.assertTrue(agent.on_site("https://www.artificialanalysis.ai/models/x", agent.BENCH_SITES))
+        self.assertTrue(agent.on_site("https://huggingface.co/papers/2511.1", agent.BENCH_SITES))
+        self.assertFalse(agent.on_site("https://huggingface.co/someone/model", agent.BENCH_SITES))
+        self.assertFalse(agent.on_site("https://box.com/x", agent.NO_LOOKUP))
+        self.assertTrue(agent.on_site("https://m.youtube.com/watch", agent.NO_LOOKUP))
+        self.assertFalse(agent.on_site("https://upscale.com/x", agent.BENCH_SITES))
+
+    def test_bad_ids_are_not_followed(self):
+        with mock.patch.object(agent, "http", side_effect=AssertionError("no request for a bad id")):
+            self.assertEqual([], agent.lineage("../../etc", {}))
