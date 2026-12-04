@@ -182,7 +182,7 @@ class QualityMathTest {
         val g = QualityMath.graded(r)
         val small = g.first { it.first.model == "Small" }
         assertEquals(3.0, small.first.perTask.getValue(t), 0.0)
-        assertEquals(QualityMath.PER_TASK, small.second)
+        assertEquals("Big", small.second) // its summary by Big as second grader, the rest by Big too
         // Big's grades all come from the first verdicts: its summary by Small, the rest by itself.
         assertEquals(8.0, g.first { it.first.model == "Big" }.first.perTask.getValue(t), 0.0)
         assertTrue(QualityMath.summary(r).contains("Graded per task by the model best at it"))

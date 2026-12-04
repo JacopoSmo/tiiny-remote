@@ -312,7 +312,8 @@ object QualityMath {
         } + if (allChecked(tasks)) "\nChecked by the app (each task has one right answer)." else if (raw.judges.values.any { it != raw.judgeName })
             "\nGraded per task by the model best at it: " + tasks.filter { it.check.isBlank() && raw.verdicts[it.id] != null }
                 .groupBy { raw.graderOf(it.id) }.entries.joinToString("; ") { (g, l) -> "$g (${l.joinToString(", ") { it.title }})" } +
-                ". A grader's own answer was graded by the second best at that task." else
+                (if (selfGraded(raw, tasks)) ". A grader without a second one graded its own answer: read those with care." else
+                    ". A grader's own answer was graded by the second best at that task.") else
             "\nGraded by ${raw.judgeName}" + when {
                 second != null -> "; its own answers by $second, so no model graded itself."
                 self -> " (it graded its own answers too, not knowing which were its own: read its score with care)."
@@ -355,9 +356,10 @@ object QualityMath {
      * The grader graded its own answers (it was among the tested models) and no second grader has graded them yet:
      * that can be done afterwards, from the answers kept, without asking anything again.
      */
-    fun selfGraded(raw: QualityRaw, tasks: List<QualityTask>): Boolean =
-        raw.judges.isEmpty() && raw.verdicts2.isEmpty() && tasks.any { it.check.isBlank() } &&
-            raw.answers.any { it.model == raw.judgeName && it.text.isNotBlank() }
+    fun selfGraded(raw: QualityRaw, tasks: List<QualityTask>): Boolean = tasks.any { t ->
+        t.check.isBlank() && raw.verdicts[t.id] != null && raw.verdicts2[t.id].isNullOrBlank() &&
+            raw.answers.any { it.model == raw.graderOf(t.id) && it.text.isNotBlank() }
+    }
 
     /** The tasks [model] answered without thinking (its thinking ran out of room; asked again with it off). */
     fun noThinkTasks(raw: QualityRaw, model: String): Set<String> =

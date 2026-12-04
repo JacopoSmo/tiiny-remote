@@ -118,12 +118,11 @@ internal fun <T> columnOrder(c: StatCol<T>, flipped: Boolean): Comparator<T> {
         }
     }
     // Text, and numbers written as text ("9.7", "—"): compared as numbers where both are, else A–Z.
-    val num = { t: T -> c.text(t).replace(',', '.').let { Regex("-?\\d+(\\.\\d+)?").find(it)?.value?.toDoubleOrNull() } }
-    val az = Comparator<T> { a, b ->
-        val x = num(a)
-        val y = num(b)
-        if (x != null && y != null) x.compareTo(y) else c.text(a).compareTo(c.text(b), ignoreCase = true)
-    }
+    // Only a whole cell that is a number ("9.7", "12 s", "15%", "1.8×"); "DaisyRose-27B" is text.
+    val whole = Regex("""^\s*(?:🏆\s*)?(-?\d+(?:\.\d+)?)\s*(?:s|%|×|x|\*)?\s*$""")
+    val num = { t: T -> whole.find(c.text(t).replace(',', '.'))?.groupValues?.get(1)?.toDoubleOrNull() }
+    // Numbers first (by value), then text A–Z: one consistent order (a mixed comparison could break the sort).
+    val az = compareBy<T>({ num(it) == null }, { num(it) }, { c.text(it).lowercase() })
     return if (flipped) az.reversed() else az
 }
 

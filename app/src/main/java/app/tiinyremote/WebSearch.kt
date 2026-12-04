@@ -286,6 +286,10 @@ object WebSearch {
         return out.take(count)
     }
 
+    /** The general category in any language: its hits (maybe none), for [searx]'s second try. */
+    private fun searxRetry(base: String, query: String, count: Int, connectSec: Int) =
+        searx(base, query, count, connectSec, "&categories=general&language=all")
+
     fun searx(base: String, query: String, count: Int = 6, connectSec: Int = 10, extra: String = ""): List<Hit> {
         if (base.isBlank()) throw MediaException("Set your SearXNG address in Settings → Web search first.")
         val root = base.trim().trimEnd('/').let { if (it.startsWith("http")) it else "http://$it" }
@@ -311,10 +315,11 @@ object WebSearch {
             out.add(Hit(r.optString("title").ifBlank { url }, url, r.optString("content").trim()))
             if (out.size >= count) break
         }
-        if (out.isNotEmpty()) return out
+        // News ranges (day, then week) take an empty answer as it is: the caller tries the next range.
+        if (out.isNotEmpty() || extra.isNotEmpty()) return out
         // Nothing: once more in the general category in any language (the instance's defaults may narrow a JSON
         // search more than the browser's), then say which of its engines didn't answer, instead of an empty list.
-        if (extra.isEmpty()) runCatching { return searx(base, query, count, connectSec, "&categories=general&language=all") }
+        runCatching { searxRetry(base, query, count, connectSec) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
         val engines = o.optJSONArray("unresponsive_engines")?.let { a ->
             (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.let { e -> "${e.optString(0)} (${e.optString(1)})" } }
         }.orEmpty()

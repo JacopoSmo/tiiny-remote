@@ -713,14 +713,10 @@ class Tests(
         if (_qualityHistory.value.none { it.set == base.id && !it.average.isNaN() }) return null
         val rewrite = LinkedHashMap<String, Pair<ModelInfo, MutableList<QualityTask>>>()
         for (t in base.tasks.filter { it.check.isBlank() }) {
-            val ranked = bestAtTask(models, base.id, t.id)
-            val top = ranked.firstOrNull() ?: continue
-            val author = t.by.ifBlank { knownModels.firstOrNull { it.name == base.by }?.testKey ?: base.by }
-            val topScore = _qualityHistory.value.filter { it.set == base.id && it.model == top.testKey }.maxByOrNull { it.at }?.perTask?.get(t.id)
-            val tied = ranked.filter { m ->
-                _qualityHistory.value.filter { it.set == base.id && it.model == m.testKey }.maxByOrNull { it.at }?.perTask?.get(t.id) == topScore
-            }
-            if (tied.any { it.testKey == author || it.name == author }) continue
+            val ranked = scoresAtTask(models, base.id, t.id)
+            val (top, topScore) = ranked.firstOrNull() ?: continue
+            val author = t.by.ifBlank { models.firstOrNull { it.name == base.by }?.testKey ?: base.by }
+            if (ranked.filter { it.second == topScore }.any { (m, _) -> m.testKey == author || m.name == author }) continue
             rewrite.getOrPut(top.id) { top to ArrayList() }.second.add(t)
         }
         return rewrite.values.map { (m, l) -> FreshPart(m, l) }
@@ -730,21 +726,31 @@ class Tests(
      * A new Quality set: as a whole by [judge] (the best model) when there's none with grades yet, else task by task
      * by the model best at each (freshPlan); now on the phone, or [night] on the NAS (one job per writer).
      */
-    fun makeFreshSet(judge: ModelInfo, night: Boolean) {
-        val plan = freshPlan(knownModels)
+    fun makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo> = knownModels) {
+        val plan = freshPlan(models)
         if (plan != null && plan.isEmpty()) {
             _fresh.value = "Every task was written by the model that's best at it: the Quality set stays as it is."
             return
         }
         val parts = plan ?: listOf(FreshPart(judge, emptyList()))
         fun promptOf(p: FreshPart) = QualityMath.freshPrompt(p.tasks.ifEmpty { chosenTaskSet().tasks })
-        fun titleOf(p: FreshPart) = FRESH_TITLE + (if (p.tasks.isEmpty()) "" else " · tasks ${p.tasks.joinToString(",") { it.id }}") + " · by ${p.writer.name}"
+        // A part names the set it renews ("for"), so a reply that comes after the set changed is dropped, and its
+        // writer by test name, which per-task grading matches.
+        val baseId = chosenTaskSet().id
+        fun titleOf(p: FreshPart) = FRESH_TITLE + (if (p.tasks.isEmpty()) "" else " · tasks ${p.tasks.joinToString(",") { it.id }} · for $baseId") +
+            " · by ${p.writer.testKey}"
         if (night) {
             scope.launch {
                 _fresh.value = try {
                     var last: String? = null
-                    for (p in parts) withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", titleOf(p), NightShift.freshSpec(p.writer, promptOf(p))) }
-                        .also { last = it.id }
+                    var sent = 0
+                    try {
+                        for (p in parts) withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", titleOf(p), NightShift.freshSpec(p.writer, promptOf(p))) }
+                            .also { last = it.id; sent++ }
+                    } catch (e: Exception) {
+                        if (sent == 0) throw e
+                        throw MediaException("${e.message} (${sent} of ${parts.size} parts are queued; the rest stay as they are)")
+                    }
                     last?.let { waitFor("fresh", it) }
                     prefs.edit().putLong("fresh_queued", System.currentTimeMillis()).apply()
                     if (plan == null) NightShift.queuedText(app, "${judge.name} writes a new Quality set", "It's chosen for the quality test in the morning.")
@@ -770,7 +776,7 @@ class Tests(
                 try {
                     for (p in parts) {
                         val text = withContext(Dispatchers.IO) { writeTasks(c, p.writer, promptOf(p), p.tasks.size) }
-                        said += keepFresh(text, p.writer.name, p.tasks.map { it.id }.ifEmpty { null })
+                        said += keepFresh(text, p.writer.testKey, p.tasks.map { it.id }.ifEmpty { null }, if (p.tasks.isEmpty()) null else baseId)
                     }
                 } finally {
                     // What was loaded before comes back, as after a test (best effort).
@@ -824,14 +830,21 @@ class Tests(
      * A fresh set from a model's reply (phone or NAS): kept and chosen; the text to show. [ids]: the tasks it wrote
      * anew (an update task by task); null: a whole set.
      */
-    fun keepFresh(reply: String, by: String, ids: List<String>? = null): String {
+    fun keepFresh(reply: String, by: String, ids: List<String>? = null, base: String? = null): String {
         val key = knownModels.firstOrNull { it.name == by || it.testKey == by }?.testKey ?: by
         if (ids != null) {
+            val now = chosenTaskSet().id
+            if (base != null && base != now && prefs.getString("fresh_parent_$now", null) != base) {
+                ApiLog.add("Quality test: $by's tasks were written for a set that has since been replaced: not used", "Chat")
+                return "$by's renewed tasks came for an earlier Quality set: not used."
+            }
             val tasks = QualityMath.parseFresh(reply, min = 1)
                 ?: return "$by's reply had no usable tasks (it should be a JSON list). The tasks stay as they are."
-            val set = addFreshPart(tasks.map { it.copy(by = key) }, by, ids)
-            ApiLog.add("Quality test: $by wrote ${ids.size} task(s) of the Quality set anew (${set.title})", "Chat")
-            return "$by (the best at ${ids.size} task${if (ids.size != 1) "s" else ""}) wrote ${if (ids.size != 1) "them" else "it"} anew and grades ${if (ids.size != 1) "them" else "it"} from now on."
+            val (set, n) = addFreshPart(tasks.map { it.copy(by = key) }, by, ids)
+            ApiLog.add("Quality test: $by wrote $n of ${ids.size} task(s) of the Quality set anew (${set.title})", "Chat")
+            if (n == 0) return "$by's reply matched none of its tasks: they stay as they are."
+            return "$by (the best at ${if (n != 1) "these $n tasks" else "this task"}) wrote ${if (n != 1) "them" else "it"} anew and grades ${if (n != 1) "them" else "it"} from now on" +
+                (if (n < ids.size) "; ${ids.size - n} stay as they were." else ".")
         }
         val tasks = QualityMath.parseFresh(reply)
             ?: return "$by's reply had no usable set of tasks (it should be a JSON list). Try again, or with another model."
@@ -844,24 +857,32 @@ class Tests(
      * Tasks written anew into the chosen Quality set: in place while it has no grades yet and is under a day old (the
      * other writers of the same update come in a little later), else as a new set with the rest of its tasks kept.
      */
-    private fun addFreshPart(tasks: List<QualityTask>, by: String, ids: List<String>): QualitySet {
-        val base = _sets.value.firstOrNull { it.id == chosenTaskSet().id } ?: return addFreshSet(tasks, by)
+    private fun addFreshPart(tasks: List<QualityTask>, by: String, ids: List<String>): Pair<QualitySet, Int> {
+        val base = _sets.value.firstOrNull { it.id == chosenTaskSet().id } ?: return addFreshSet(tasks, by) to tasks.size
         val byId = tasks.associateBy { it.id }
         val spare = ArrayDeque(tasks.filter { it.id !in ids })
+        var n = 0
         val replaced = base.tasks.map { t ->
-            if (t.id !in ids) t else (byId[t.id] ?: spare.removeFirstOrNull()?.copy(id = t.id))?.copy(title = t.title) ?: t
+            if (t.id !in ids) t else ((byId[t.id] ?: spare.removeFirstOrNull()?.copy(id = t.id))?.let { new ->
+                n++
+                new.copy(title = new.title.ifBlank { t.title })
+            } ?: t)
         }
+        if (n == 0) return base to 0
         val now = System.currentTimeMillis()
+        // Always a new id (a test queued meanwhile with the old tasks lands on the old set, not a mixed one); while the
+        // set before had no grades yet and is under a day old, it's the same update's next part: its date stays.
         val fresh = _qualityHistory.value.none { it.set == base.id } && now - base.made < 86_400_000L
-        val set = if (fresh) base.copy(tasks = replaced) else {
-            val day = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
-                .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH))
-            QualitySet("fresh$now", "Quality, $day", now, "the best per task", replaced.filter { it.check.isBlank() } + QualityGen.tasks(now))
-        }
+        val day = java.time.Instant.ofEpochMilli(if (fresh) base.made else now).atZone(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH))
+        val set = QualitySet("fresh$now", "Quality, $day", if (fresh) base.made else now, "the best per task",
+            if (fresh) replaced else replaced.filter { it.check.isBlank() } + QualityGen.tasks(now))
+        // The parts of one update name the set they renew: the newer set counts as that one too.
+        val root = prefs.getString("fresh_parent_${base.id}", null)?.takeIf { fresh } ?: base.id
         prefs.edit().putString("quality_sets", JSONArray(listOf(QualityMath.setJson(set))).toString())
-            .putString("quality_set", set.id).remove("fresh_queued").apply()
+            .putString("quality_set", set.id).putString("fresh_parent_${set.id}", root).remove("fresh_queued").apply()
         _sets.value = listOf(set)
-        return set
+        return set to n
     }
 
     /**
@@ -878,7 +899,7 @@ class Tests(
         if (!due) return
         val judge = bestModel(models) ?: return
         prefs.edit().putLong("fresh_queued", now).apply()
-        makeFreshSet(judge, night = true)
+        makeFreshSet(judge, night = true, models = models)
     }
 
     /**
@@ -937,13 +958,16 @@ class Tests(
      * The models best at one task of a set, best first: by their newest grade in that task, ties by their overall
      * grade in the set. Only chat models on the Tiiny.
      */
-    internal fun bestAtTask(models: List<ModelInfo>, setId: String, taskId: String): List<ModelInfo> {
+    internal fun bestAtTask(models: List<ModelInfo>, setId: String, taskId: String): List<ModelInfo> = scoresAtTask(models, setId, taskId).map { it.first }
+
+    /** [bestAtTask] with each model's grade in that task (the same records the ranking used). */
+    internal fun scoresAtTask(models: List<ModelInfo>, setId: String, taskId: String): List<Pair<ModelInfo, Double>> {
         val chats = testable(models)
         return _qualityHistory.value.filter { it.set == setId && !it.average.isNaN() }.groupBy { it.model }
             .mapValues { (_, l) -> l.maxBy { it.at } }.values
             .filter { r -> r.perTask[taskId]?.isNaN() == false }
             .sortedWith(compareByDescending<QualityRecord> { it.perTask.getValue(taskId) }.thenByDescending { it.average })
-            .mapNotNull { r -> chats.firstOrNull { it.testKey == r.model } }
+            .mapNotNull { r -> chats.firstOrNull { it.testKey == r.model }?.let { it to r.perTask.getValue(taskId) } }
     }
 
     /**
@@ -1360,6 +1384,8 @@ class Tests(
                         val verdicts2 = HashMap<String, String>()
                         val judges2 = HashMap<String, String>()
                         again?.raw?.verdicts2?.forEach { (id, v) -> if (id !in asked && v.isNotBlank()) verdicts2[id] = v }
+                        // A kept second grade keeps the name of who gave it.
+                        again?.raw?.judges2?.forEach { (id, n) -> if (id in verdicts2) judges2[id] = n }
                         val secondOf = { t: QualityTask -> if (graders[t.id] != null) graders[t.id]?.second else judge2 }
                         val todo2 = tasks.filter { t ->
                             val g = graderOf(t)
@@ -1389,9 +1415,12 @@ class Tests(
                         }
                         if (qualityStop) throw MediaException("Stopped")
                         val second = judge2?.takeIf { j2 -> j2.id != judge.id && answers.any { it.model == judge.testKey } }
-                        val judges = graders.mapValues { it.value.first.testKey }.filterKeys { it in verdicts }
+                        // A kept grade keeps its grader; the others: who graded them now.
+                        val judges = verdicts.keys.mapNotNull { id ->
+                            (if (keep.any { it.id == id }) again?.raw?.judges?.get(id) else graders[id]?.first?.testKey)?.let { id to it }
+                        }.toMap()
                         QualityRaw(judge.testKey, answers, order, verdicts, set.id, second?.testKey.orEmpty(), verdicts2, judges,
-                            judges2.filterKeys { graders[it] != null })
+                            judges2.filterKeys { it in judges })
                     } finally {
                         // What was loaded before comes back (best effort; a failure is only logged).
                         try {

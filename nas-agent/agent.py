@@ -276,9 +276,10 @@ def search(query, news=False, count=8):
                 _, _, raw = http(f"{searx}/search?q={urllib.parse.quote(query)}&format=json{extra}", timeout=15)
                 got = json.loads(raw)
                 hits = [(r.get("title", ""), r.get("url", ""), r.get("content", "")) for r in got.get("results", [])]
-                if not hits and got.get("unresponsive_engines"):
-                    log("SearXNG gave nothing; engines that didn't answer: " +
-                        ", ".join(f"{e[0]} ({e[1]})" for e in got["unresponsive_engines"][:6] if len(e) >= 2))
+                if not hits and isinstance(got.get("unresponsive_engines"), list):
+                    names = [" ".join(str(x) for x in e) if isinstance(e, (list, tuple)) else str(e)
+                             for e in got["unresponsive_engines"][:6]]
+                    log("SearXNG gave nothing; engines that didn't answer: " + ", ".join(names))
                 hits = [h for h in hits if h[1].startswith(("http://", "https://"))][:count]
                 if hits and (not news or len(hits) >= 4):
                     return hits, "SearXNG"
@@ -398,7 +399,13 @@ def fetch_mail(c, since, unread_only, limit):
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
         m.starttls(ssl_context=ctx)
-        check_mail_pin(f"{c['host'].strip().lower()}:{c.get('port', 143)}", m.sock.getpeercert(binary_form=True))
+        try:
+            # A new pin after "Forget certificate" in the app (agent 2.6.7): its count is part of the key.
+            check_mail_pin(f"{c['host'].strip().lower()}:{c.get('port', 143)}#{int(c.get('pin_reset', 0))}",
+                           m.sock.getpeercert(binary_form=True))
+        except Exception:
+            m.shutdown()
+            raise
     else:
         m = imaplib.IMAP4(c["host"], int(c.get("port", 143)), timeout=30)
         m.starttls(ssl_context=ssl.create_default_context())  # never a password in plain text
@@ -1387,15 +1394,17 @@ def speed_pair(jid, big, small, n, texts, say):
             log(f"Speed test: run {i} of {big['name']} + {small['name']} left out ({e})")
             # A model taken off the NPU meanwhile (unloaded in the app, 4 Dec: all 5 runs lost in 4 s): loaded again
             # before the next run, once per model and test.
-            gone = [m for m in (big, small) if "not loaded" in str(e) and m["id"] in str(e)]
-            for m in gone:
-                if m["id"] not in reloaded:
-                    reloaded.add(m["id"])
-                    log(f"Speed test: {m['name']} was taken off the NPU; loading it again")
-                    try:
-                        make_room(jid, m["id"], say)
-                    except Exception as e2:
-                        log(f"Speed test: couldn't load {m['name']} again ({e2})")
+            try:
+                gone = [m for m in (big, small) if m["id"] not in running_ids()]
+            except Exception:
+                gone = []
+            if gone and not reloaded:
+                reloaded.add("pair")
+                log(f"Speed test: {', '.join(m['name'] for m in gone)} taken off the NPU meanwhile; loading the pair again")
+                try:
+                    only_loaded(jid, [big["id"], small["id"]], say)
+                except Exception as e2:
+                    log(f"Speed test: couldn't load the pair again ({e2})")
             if isinstance(e, Lost):
                 lost_in_row += 1
                 if lost_in_row >= 2 or not wait_back(jid, say):
@@ -1464,8 +1473,8 @@ THINK_ROOM = 16384
 def set_aside(jid, s, say):
     """Before a quality test: the helper and the decision models (spec "aside", "aside_prefixes") unloaded, so nothing
     else works beside the tested model and the timing is clean. The ones that were loaded; load_aside puts them back."""
-    keep = {m["id"] for m in s["models"]} | {s["judge"]["id"]} | {
-        t["judge"]["id"] for t in s.get("tasks", []) if isinstance(t.get("judge"), dict) and t["judge"].get("id")}
+    graders = [s.get("judge"), s.get("judge2")] + [t.get(k) for t in s.get("tasks", []) for k in ("judge", "judge2")]
+    keep = {m["id"] for m in s["models"]} | {g["id"] for g in graders if isinstance(g, dict) and g.get("id")}
     ids, prefixes = set(s.get("aside") or []), tuple(s.get("aside_prefixes") or [])
     off = [m for m in running_ids() if m not in keep and (m in ids or (prefixes and m.startswith(prefixes)))]
     for m in off:
@@ -1565,7 +1574,8 @@ def quality_job(j, say):
 
     def second_of(t):
         g = t.get("judge2")
-        return g if isinstance(g, dict) and g.get("id") else (None if isinstance(t.get("judge"), dict) else default2)
+        g = g if isinstance(g, dict) and g.get("id") else default2
+        return g if g and g["id"] != grader_of(t)["id"] else None
     for gid in dict.fromkeys(grader_of(t)["id"] for t in regrade):
         g = next(grader_of(t) for t in regrade if grader_of(t)["id"] == gid)
         make_room(jid, gid, say)
@@ -1579,7 +1589,7 @@ def quality_job(j, say):
     tested = {m["name"] for m in models} | {a["model"] for a in given}
     again2 = [t for t in tasks if not t.get("check") and grader_of(t)["name"] in tested and second_of(t)
               and second_of(t)["id"] != grader_of(t)["id"] and (t["id"] in asked or t["id"] not in verdicts2)]
-    judges2 = {}
+    judges2 = {k: v for k, v in (s.get("given_judges2") or {}).items() if k in verdicts2 and isinstance(v, str)}
     for gid in dict.fromkeys(second_of(t)["id"] for t in again2):
         g2 = next(second_of(t) for t in again2 if second_of(t)["id"] == gid)
         make_room(jid, gid, say)
@@ -1587,9 +1597,18 @@ def quality_job(j, say):
             if t in again2 and second_of(t)["id"] == gid:
                 verdicts2[t["id"]] = grade_task(jid, g2, s, t, answers, k, len(tasks), say, own=grader_of(t)["name"])
                 judges2[t["id"]] = g2["name"]
-    judge2 = default2 if default2 and judge["name"] in tested else None
+    for t in tasks:
+        if not t.get("check") and grader_of(t)["name"] in tested and not second_of(t):
+            log(f"Quality test: {grader_of(t)['name']} graded its own answer to {t['title']} (no second grader known)")
+    # The set's second grader named only when it graded something of the set's grader.
+    judge2 = default2 if default2 and any(judges2.get(k) == default2["name"] or (k in verdicts2 and k not in judges2)
+                                          for k in verdicts2) else None
     raw = {"judge": judge["name"], "answers": answers, "order": s["order"], "verdicts": verdicts, "set": s.get("set", "reference")}
     per_task = {t["id"]: t["judge"]["name"] for t in tasks if isinstance(t.get("judge"), dict) and t["judge"].get("name")}
+    # A kept grade keeps who gave it (the app sends them back when it asks again).
+    for k, v in (s.get("given_judges") or {}).items():
+        if isinstance(v, str) and k in verdicts and not any(t["id"] == k for t in regrade):
+            per_task[k] = v
     if per_task:
         raw["judges"] = {k: v for k, v in per_task.items() if k in verdicts}
         raw["judges2"] = {k: v for k, v in judges2.items() if k in per_task}
@@ -1619,6 +1638,10 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
     # with less, long tasks (summary, code, the letter) came back without a grade.
     room = grade_room(len(shown))
     body = {"model": judge["id"], "temperature": 0.0, "max_tokens": room, "messages": [{"role": "user", "content": prompt}]}
+    if "qwen" in judge["id"].lower():
+        # Thinking at temperature 0 is what Qwen warns makes it repeat (grading that wrote nothing after 14 min).
+        del body["temperature"]
+        qwen_sampling(body, judge["id"], True)
     try:
         info = {}
         verdict, secs = chat_streamed_retry(jid, judge["id"], body, lambda _m: None, info=info)
@@ -2965,7 +2988,7 @@ class Handler(BaseHTTPRequestHandler):
                 log(f"Status check: the Tiiny isn't reachable: {err}")
             return self.reply(200, {"version": VERSION, "automations": len(config().get("automations", [])),
                                     "tiiny_ok": not err, "tiiny_error": err, "app": CTX.app, "encrypted": self.encrypted(),
-                                    "running": sorted(r.split(":", 1)[1] for r in RUNNING if r.startswith(CTX.app + ":")),
+                                    "running": sorted(r.split(":", 1)[1] for r in list(RUNNING) if r.startswith(CTX.app + ":")),
                                     "jobs": sum(1 for j in jobs_all() if j.get("app", "normal") == CTX.app and j.get("status") in ("queued", "running"))})
         if path == "/backups":
             return self.reply(200, {"backups": backups()})
@@ -2999,7 +3022,9 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 since = 0.0
             # Compared as sent (to the millisecond): else the app's "since" fell just below the line and it came again.
-            lines = [[round(t, 3), m] for t, m in LOG_BUF if round(t, 3) > since][-1000:]
+            with LOG_LOCK:
+                buf = list(LOG_BUF)
+            lines = [[round(t, 3), m] for t, m in buf if round(t, 3) > since][-1000:]
             return self.reply(200, {"lines": lines, "now": time.time(), "version": VERSION})
         if path == "/jobs":
             return self.reply(200, {"jobs": [public_job(j) for j in jobs_all() if j.get("app", "normal") == CTX.app]})

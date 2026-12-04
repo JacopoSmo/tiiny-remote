@@ -258,6 +258,8 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
                 why.any { it is java.net.UnknownHostException } -> "the server ${b.host} wasn't found. Check its address."
                 why.any { it is java.net.SocketTimeoutException || it is java.net.ConnectException } ->
                     "no answer from ${b.host} on port ${b.port}. Check the address, port and SSL/TLS."
+                why.any { "pinned certificate differs" in (it.message ?: "") } ->
+                    "the server's certificate differs from the pinned one. If you set the Bridge up anew, tap Forget certificate, then Test."
                 why.any { it is javax.mail.AuthenticationFailedException } ->
                     "the server refused the user or password. Most services need an app password, not your normal one."
                 else -> e.message ?: e.javaClass.simpleName
@@ -636,7 +638,7 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(110.dp),
                             )
                             Spacer(Modifier.width(12.dp))
-                            Switch(checked = b.ssl, onCheckedChange = { set(b.copy(ssl = it, port = if (it) 993 else 143)) })
+                            Switch(checked = b.ssl, onCheckedChange = { set(b.copy(ssl = it, port = if (it) 993 else 143, pin = if (it) false else b.pin)) })
                             Spacer(Modifier.width(6.dp))
                             Text(if (b.ssl) "SSL/TLS" else "STARTTLS", style = MaterialTheme.typography.bodySmall)
                         }
@@ -646,7 +648,7 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                             Spacer(Modifier.width(6.dp))
                             Text("Own certificate (Proton Bridge): pinned the first time", style = MaterialTheme.typography.bodySmall)
                         }
-                        if (b.pin) TextButton(onClick = { NasAgent.forgetMailPin(b); set(b.copy(ok = false)) }) {
+                        if (b.pin) TextButton(onClick = { NasAgent.forgetMailPin(b); set(b.copy(ok = false, pinReset = b.pinReset + 1)) }) {
                             BtnLabel("Forget certificate", symbol = "↺")
                         }
                         OutlinedTextField(b.user, { set(b.copy(user = it)) }, label = { Text("User (your email address)") }, singleLine = true, modifier = Modifier.fillMaxWidth())

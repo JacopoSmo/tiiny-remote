@@ -155,18 +155,20 @@ data class Mailbox(
      * first time (on the phone and on the NAS agent, 2.6.7) and must stay the same after.
      */
     val pin: Boolean = false,
+    /** Counts "Forget certificate": the NAS agent pins anew when it changes (its pin key includes it). */
+    val pinReset: Int = 0,
 ) {
     val ready get() = host.isNotBlank() && user.isNotBlank() && password.isNotBlank()
     /** Never the password, should one ever be logged. */
     override fun toString() = "Mailbox($user on $host:$port)"
-    fun same(o: Mailbox) = host == o.host && port == o.port && user == o.user && password == o.password && ssl == o.ssl && pin == o.pin
+    fun same(o: Mailbox) = host == o.host && port == o.port && user == o.user && password == o.password && ssl == o.ssl && pin == o.pin && pinReset == o.pinReset
     fun json(): JSONObject = JSONObject().put("host", host).put("port", port).put("user", user).put("password", password)
-        .put("ssl", ssl).put("ok", ok).put("pin", pin)
+        .put("ssl", ssl).put("ok", ok).put("pin", pin).put("pin_reset", pinReset)
 
     companion object {
         const val MAX = 5
         fun from(o: JSONObject) = Mailbox(o.optString("host"), o.optInt("port", 993), o.optString("user"), o.optString("password"),
-            o.optBoolean("ssl", true), o.optBoolean("ok"), o.optBoolean("pin"))
+            o.optBoolean("ssl", true), o.optBoolean("ok"), o.optBoolean("pin"), o.optInt("pin_reset"))
     }
 }
 

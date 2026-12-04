@@ -151,6 +151,9 @@ object NightShift {
                     put("given_answers", r.getJSONArray("answers"))
                     put("given_verdicts", r.getJSONObject("verdicts"))
                     r.optJSONObject("verdicts2")?.let { put("given_verdicts2", it) }
+                    // Who graded the kept tasks (agent 2.6.7), so a kept grade keeps its grader.
+                    r.optJSONObject("judges")?.let { put("given_judges", it) }
+                    r.optJSONObject("judges2")?.let { put("given_judges2", it) }
                 }
                 if (judge2 != null) put("judge2", m(judge2))
             }
@@ -248,7 +251,8 @@ object NightShift {
             }
             "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id))
             "chat" -> if (isFresh(j.title)) tests.keepFresh(res.optString("text"), byOf(j.title, "the strongest model"),
-                j.title.substringAfter(" · tasks ", "").substringBefore(" · ").split(',').filter { it.isNotBlank() }.ifEmpty { null })
+                j.title.substringAfter(" · tasks ", "").substringBefore(" · ").split(',').filter { it.isNotBlank() }.ifEmpty { null },
+                j.title.substringAfter(" · for ", "").substringBefore(" · ").ifBlank { null })
             else if (isRecs(j.title)) try {
                 "Recommendations updated on the NAS: " + Recs.fromNas(ctx, byOf(j.title, "the Tiiny's AI"), res.optJSONArray("texts"), res.optJSONArray("research"))
             } catch (e: MediaException) {
