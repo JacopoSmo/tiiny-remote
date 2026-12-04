@@ -8,13 +8,22 @@ class ThinkRoomTest {
     private fun seen(vararg t: Int, cut: Boolean = false) = t.map { ThinkRoom.Seen(it, cut) }
 
     @Test
+    fun fixedRoomPerPlaceAndDepth() {
+        assertEquals(listOf(4, 8, 16, 24, 48), ThinkRoom.LEVELS.map { ThinkRoom.default("chat", it) / 1024 })
+        assertEquals(listOf(8, 16, 24, 32, 64), ThinkRoom.LEVELS.map { ThinkRoom.default("ask", it) / 1024 })
+        assertEquals(listOf(16, 32, 48, 64, 128), ThinkRoom.LEVELS.map { ThinkRoom.default("build", it) / 1024 })
+        assertEquals(128 * 1024, ThinkRoom.cap("build"))
+    }
+
+    @Test
     fun tooFewAnswersKeepTheFixedRoom() {
         assertNull(ThinkRoom.learnt(seen(1000, 2000, 3000)))
     }
 
     @Test
     fun aCutBeforeTenAnswersAsksForMoreAtOnce() {
-        assertEquals(16384, ThinkRoom.learnt(seen(1000) + seen(8192, cut = true), fixed = 8192))
+        // Issue #1: a Build at Low cut at 16k gets 32k next time.
+        assertEquals(32768, ThinkRoom.learnt(seen(16384, cut = true), fixed = 16384, cap = 131072))
     }
 
     @Test
@@ -25,19 +34,17 @@ class ThinkRoomTest {
 
     @Test
     fun neverBelowHalfTheFixedRoom() {
-        // Short answers in Build (fixed 32k) keep at least 16k.
         assertEquals(16384, ThinkRoom.learnt(seen(*IntArray(10) { 1000 }), fixed = 32768))
     }
 
     @Test
     fun keptWithinFloorAndCap() {
         assertEquals(ThinkRoom.FLOOR, ThinkRoom.learnt(seen(*IntArray(10) { 300 })))
-        assertEquals(ThinkRoom.CAP, ThinkRoom.learnt(seen(*IntArray(10) { 30000 })))
+        assertEquals(49152, ThinkRoom.learnt(seen(*IntArray(10) { 40000 }), fixed = 4096, cap = 49152))
     }
 
     @Test
     fun oneCutAmongManyStillGrowsTheRoom() {
-        // 19 short answers and one cut at 6144: the cut asks for 12288, more than the 90th percentile would.
         assertEquals(12288, ThinkRoom.learnt(seen(*IntArray(19) { 2000 }) + seen(6144, cut = true)))
     }
 }

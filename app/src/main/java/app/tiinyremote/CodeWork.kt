@@ -269,8 +269,11 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     // How deeply to think, as in Chat: Auto asks a loaded d3 model (5 s at most), else the app's own rule.
                     val level = when {
                         tm == "none" -> "off"
+                        // Auto never thinks less than Mid here: work on code isn't small talk (issue #1: a Build picked
+                        // Low and thought past its 16k room).
                         depth == "auto" -> (decider?.let { d -> runCatching { DecisionTest.d3(c, d, text, timeoutSec = 5).first }.getOrNull() }
-                            ?: autoDepth(text)).also { ApiLog.add("Code: thinking on Auto: ${DEPTH_LABELS[it]} for this request", "Code") }
+                            ?: autoDepth(text)).let { if (it == "low" || it == "off") "medium" else it }
+                            .also { ApiLog.add("Code: thinking on Auto: ${DEPTH_LABELS[it]} for this request", "Code") }
                         depth == "off" && tm == "always" -> "low"
                         else -> depth
                     }
@@ -337,20 +340,24 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             return d
                         }
                         val before = _msgs.value.last().text.length
-                        var done = try {
+                        // The model's context can be too small for the room: half as much each time (128k → 64k → 32k
+                        // …, not straight down to 8k). Only when the Tiiny refused before writing anything.
+                        fun fitting(): DeviceClient.Completion = try {
                             ask()
                         } catch (e: MediaException) {
                             if (_msgs.value.last().text.length != before || room <= 8192 ||
                                 !Regex("(?i)context|max_tokens|maximum|too long|too large").containsMatchIn(e.message ?: "")) throw e
-                            ApiLog.add("Code: no room for $room tokens with this model; going on with 8192", "Code")
-                            room = 8192
+                            val was = room
+                            room = (room / 2).coerceAtLeast(8192)
+                            ApiLog.add("Code: no room for ${was / 1024}k tokens with this model; going on with ${room / 1024}k", "Code")
                             learntBy = 0
                             spoiled = true // the model's own limit, not a measurement of what it needs
-                            ask()
+                            fitting()
                         }
+                        var done = fitting()
                         // A file cut off mid-write by the limit (its tool call incomplete): that step once more with twice the room.
-                        if (!halt.get() && done.finish == "length" && done.calls.isNotEmpty() && room < ThinkRoom.CAP) {
-                            room = minOf(ThinkRoom.CAP, room * 2)
+                        if (!halt.get() && done.finish == "length" && done.calls.isNotEmpty() && room < ThinkRoom.cap(place)) {
+                            room = minOf(ThinkRoom.cap(place), room * 2)
                             ApiLog.add("Code: a step reached its limit mid-call; once more with ${room / 1024}k", "Code", isProblem = true)
                             withContext(Dispatchers.Main) { _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().copy(reasoning = "") }
                             done = ask()
