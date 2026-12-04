@@ -286,7 +286,7 @@ object QualityMath {
         val second = analyze(raw.copy(verdicts = raw.verdicts + raw.verdicts2), tasks).associateBy { it.model }
         val graded = tasks.filter { it.check.isBlank() }.map { it.id }
         return first.map { s ->
-            val own = graded.filter { t -> raw.graderOf(t) == s.model && raw.verdicts2[t].orEmpty().isNotBlank() }
+            val own = tasks.map { it.id }.filter { t -> raw.graderOf(t) == s.model && raw.verdicts2[t].orEmpty().isNotBlank() }
             val per = LinkedHashMap(s.perTask)
             for (t in own) second[s.model]?.perTask?.get(t)?.let { per[t] = it }
             val valid = per.values.filter { !it.isNaN() }
