@@ -65,6 +65,8 @@ internal data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, 
 internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val t = st.tests
     val chatModels = s.models.filter { it.isChat }.sortedBy { it.name.lowercase() }
+    // Who grades each task (taskGraders) is worked out from the models on the Tiiny.
+    androidx.compose.runtime.SideEffect { t.knownModels = chatModels }
     val quality by t.quality.collectAsState()
     var chosen by remember { mutableStateOf(t.qualitySet().filter { id -> chatModels.any { it.id == id } }) }
     var results by remember { mutableStateOf(false) }

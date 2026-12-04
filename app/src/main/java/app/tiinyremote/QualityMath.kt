@@ -15,7 +15,14 @@ import org.json.JSONObject
  * One task of the quality test. [check]: graded by the app's own code instead of the grader (a task with one right
  * answer: "math153", "extract", "bullets3"; see QualityCheck); blank: the grader grades it.
  */
-data class QualityTask(val id: String, val title: String, val prompt: String, val rubric: String, val maxTokens: Int = 1500, val check: String = "")
+data class QualityTask(
+    val id: String, val title: String, val prompt: String, val rubric: String, val maxTokens: Int = 1500, val check: String = "",
+    /**
+     * Who wrote this task (a model's test name; blank: the set's [QualitySet.by]). The model best at a task writes
+     * it and grades it for the others; its own answer is graded by the second best at that task.
+     */
+    val by: String = "",
+)
 
 /**
  * One model's answer to one task, and the seconds it took (thinking included). An empty text: no answer (an error).
@@ -40,7 +47,13 @@ data class QualityRaw(
      */
     val judge2Name: String = "",
     val verdicts2: Map<String, String> = emptyMap(),
-)
+    /** Per task, who graded it ([judges]) and who graded that grader's own answer ([judges2]); a task not named: [judgeName] / [judge2Name]. */
+    val judges: Map<String, String> = emptyMap(),
+    val judges2: Map<String, String> = emptyMap(),
+) {
+    fun graderOf(task: String) = judges[task] ?: judgeName
+    fun grader2Of(task: String) = judges2[task] ?: judge2Name
+}
 
 /**
  * A set of tasks. The reference set is built in and never changes, so its grades stay comparable over months; a fresh
@@ -268,11 +281,24 @@ object QualityMath {
      */
     fun graded(raw: QualityRaw, tasks: List<QualityTask> = TASKS): List<Pair<QualityScore, String>> {
         val first = analyze(raw, tasks)
-        if (raw.judge2Name.isBlank() || raw.verdicts2.isEmpty()) return first.map { it to raw.judgeName }
-        val own = analyze(raw.copy(verdicts = raw.verdicts + raw.verdicts2), tasks).firstOrNull { it.model == raw.judgeName }
-        return first.map { s -> if (s.model == raw.judgeName && own != null) own to raw.judge2Name else s to raw.judgeName }
-            .sortedByDescending { if (it.first.average.isNaN()) -1.0 else it.first.average }
+        if (raw.verdicts2.isEmpty() && raw.judges.isEmpty()) return first.map { it to raw.judgeName }
+        // Per task: a model's answer to a task it grades itself comes from the second grader's verdict, if there is one.
+        val second = analyze(raw.copy(verdicts = raw.verdicts + raw.verdicts2), tasks).associateBy { it.model }
+        val graded = tasks.filter { it.check.isBlank() }.map { it.id }
+        return first.map { s ->
+            val own = graded.filter { t -> raw.graderOf(t) == s.model && raw.verdicts2[t].orEmpty().isNotBlank() }
+            val per = LinkedHashMap(s.perTask)
+            for (t in own) second[s.model]?.perTask?.get(t)?.let { per[t] = it }
+            val valid = per.values.filter { !it.isNaN() }
+            val by = graded.filter { !per[it].let { v -> v == null || v.isNaN() } }
+                .map { t -> if (t in own) raw.grader2Of(t) else raw.graderOf(t) }.distinct()
+            s.copy(perTask = per, average = if (valid.isEmpty()) Double.NaN else valid.average()) to
+                (by.singleOrNull() ?: if (by.isEmpty()) raw.judgeName else PER_TASK)
+        }.sortedByDescending { if (it.first.average.isNaN()) -1.0 else it.first.average }
     }
+
+    /** Who graded a model whose tasks had different graders (each by the model best at it). */
+    const val PER_TASK = "the best per task"
 
     /** The text shown after a test: each model's average, best first, and who graded. */
     fun summary(raw: QualityRaw, tasks: List<QualityTask> = TASKS): String {
@@ -283,7 +309,10 @@ object QualityMath {
         return scores.joinToString("\n") { s ->
             "${s.model}: ${if (s.average.isNaN()) "—" else SpeedMath.f(s.average)} of 10" +
                 (if (s.secs.isNaN()) "" else " · ${SpeedMath.f(s.secs)} s per answer")
-        } + if (allChecked(tasks)) "\nChecked by the app (each task has one right answer)." else
+        } + if (allChecked(tasks)) "\nChecked by the app (each task has one right answer)." else if (raw.judges.values.distinct().size > 1)
+            "\nGraded per task by the model best at it: " + tasks.filter { it.check.isBlank() && raw.verdicts[it.id] != null }
+                .groupBy { raw.graderOf(it.id) }.entries.joinToString("; ") { (g, l) -> "$g (${l.joinToString(", ") { it.title }})" } +
+                ". A grader's own answer was graded by the second best at that task." else
             "\nGraded by ${raw.judgeName}" + when {
                 second != null -> "; its own answers by $second, so no model graded itself."
                 self -> " (it graded its own answers too, not knowing which were its own: read its score with care)."
@@ -301,6 +330,8 @@ object QualityMath {
         .apply {
             if (r.judge2Name.isNotBlank()) put("judge2", r.judge2Name)
             if (r.verdicts2.isNotEmpty()) put("verdicts2", JSONObject().apply { r.verdicts2.forEach { (k, v) -> put(k, v) } })
+            if (r.judges.isNotEmpty()) put("judges", JSONObject(r.judges as Map<*, *>))
+            if (r.judges2.isNotEmpty()) put("judges2", JSONObject(r.judges2 as Map<*, *>))
         }
 
     fun raw(o: JSONObject): QualityRaw {
@@ -315,6 +346,8 @@ object QualityMath {
             o.optString("set", REFERENCE).ifBlank { REFERENCE },
             o.optString("judge2"),
             o.optJSONObject("verdicts2")?.let { v -> v.keys().asSequence().associateWith { v.optString(it) } } ?: emptyMap(),
+            o.optJSONObject("judges")?.let { v -> v.keys().asSequence().associateWith { v.optString(it) } } ?: emptyMap(),
+            o.optJSONObject("judges2")?.let { v -> v.keys().asSequence().associateWith { v.optString(it) } } ?: emptyMap(),
         )
     }
 
@@ -323,7 +356,7 @@ object QualityMath {
      * that can be done afterwards, from the answers kept, without asking anything again.
      */
     fun selfGraded(raw: QualityRaw, tasks: List<QualityTask>): Boolean =
-        raw.verdicts2.isEmpty() && tasks.any { it.check.isBlank() } &&
+        raw.judges.isEmpty() && raw.verdicts2.isEmpty() && tasks.any { it.check.isBlank() } &&
             raw.answers.any { it.model == raw.judgeName && it.text.isNotBlank() }
 
     /** The tasks [model] answered without thinking (its thinking ran out of room; asked again with it off). */
@@ -333,7 +366,7 @@ object QualityMath {
     /** The tasks as sent to the NAS agent (so it asks exactly these). */
     fun tasksJson(tasks: List<QualityTask> = TASKS): JSONArray = JSONArray(tasks.map {
         JSONObject().put("id", it.id).put("title", it.title).put("prompt", it.prompt).put("rubric", it.rubric).put("max_tokens", it.maxTokens)
-            .also { o -> if (it.check.isNotBlank()) o.put("check", it.check) }
+            .also { o -> if (it.check.isNotBlank()) o.put("check", it.check); if (it.by.isNotBlank()) o.put("by", it.by) }
     })
 
     // ---------- the task sets: the fixed reference, and fresh ones the Tiiny's strongest model writes ----------
@@ -376,7 +409,7 @@ object QualityMath {
      * Reads a fresh set from the model's reply: the JSON array anywhere in it (after any thinking). Tasks without a
      * prompt or rubric are dropped; ids are made safe and unique. Null when fewer than ${GRADED.size - 2} usable tasks came.
      */
-    fun parseFresh(reply: String): List<QualityTask>? {
+    fun parseFresh(reply: String, min: Int = GRADED.size - 2): List<QualityTask>? {
         val text = reply.withoutThinking()
         val start = text.indexOf('[')
         val end = text.lastIndexOf(']')
@@ -397,7 +430,7 @@ object QualityMath {
             val title = o.optString("title").trim().take(40).ifBlank { id.replaceFirstChar { it.uppercase() } }
             QualityTask(id, title, prompt.take(8000), rubric.take(2000), o.optInt("max_tokens", 1500).coerceIn(300, 4000))
         }
-        return tasks.takeIf { it.size >= GRADED.size - 2 }
+        return tasks.takeIf { it.size >= min }
     }
 
     fun setJson(s: QualitySet): JSONObject = JSONObject().put("id", s.id).put("title", s.title).put("made", s.made).put("by", s.by)
@@ -406,7 +439,7 @@ object QualityMath {
     fun setFrom(o: JSONObject): QualitySet? {
         val a = o.optJSONArray("tasks") ?: return null
         val tasks = (0 until a.length()).mapNotNull { i ->
-            a.optJSONObject(i)?.let { QualityTask(it.optString("id"), it.optString("title"), it.optString("prompt"), it.optString("rubric"), it.optInt("max_tokens", 1500), it.optString("check")) }
+            a.optJSONObject(i)?.let { QualityTask(it.optString("id"), it.optString("title"), it.optString("prompt"), it.optString("rubric"), it.optInt("max_tokens", 1500), it.optString("check"), it.optString("by")) }
         }
         if (tasks.isEmpty() || o.optString("id").isBlank()) return null
         return QualitySet(o.optString("id"), o.optString("title"), o.optLong("made"), o.optString("by"), tasks)

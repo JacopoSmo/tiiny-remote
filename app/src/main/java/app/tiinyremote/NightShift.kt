@@ -138,6 +138,8 @@ object NightShift {
         aside: List<String> = emptyList(),
         /** Grades the grader's own answers when it's among [models] (agent 2.5.9); null: not needed. */
         judge2: ModelInfo? = null,
+        /** Per task: its own grader and the grader of that grader's answer (agent 2.6.7); absent: [judge] / [judge2]. */
+        graders: Map<String, Pair<ModelInfo, ModelInfo?>> = emptyMap(),
     ): JSONObject {
         val seed = System.currentTimeMillis()
         val names = models.map { it.testKey }
@@ -159,7 +161,12 @@ object NightShift {
             .put("aside", JSONArray(aside))
             .put("aside_prefixes", JSONArray(listOf("vllm-sr/d3")))
             .put("set", set.id)
-            .put("tasks", QualityMath.tasksJson(set.tasks))
+            .put("tasks", QualityMath.tasksJson(set.tasks).also { a ->
+                for (i in 0 until a.length()) {
+                    val o = a.getJSONObject(i)
+                    graders[o.optString("id")]?.let { (g, g2) -> o.put("judge", m(g)); g2?.let { o.put("judge2", m(it)) } }
+                }
+            })
             .put("answer_system", QualityMath.ANSWER_SYSTEM)
             .put("grade", JSONObject().put("intro", QualityMath.GRADE_INTRO).put("outro", QualityMath.GRADE_OUTRO))
             .put("order", JSONObject().apply {
@@ -240,7 +247,8 @@ object NightShift {
                     (texts + lines).joinToString("\n")
             }
             "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id))
-            "chat" -> if (isFresh(j.title)) tests.keepFresh(res.optString("text"), byOf(j.title, "the strongest model"))
+            "chat" -> if (isFresh(j.title)) tests.keepFresh(res.optString("text"), byOf(j.title, "the strongest model"),
+                j.title.substringAfter(" · tasks ", "").substringBefore(" · ").split(',').filter { it.isNotBlank() }.ifEmpty { null })
             else if (isRecs(j.title)) try {
                 "Recommendations updated on the NAS: " + Recs.fromNas(ctx, byOf(j.title, "the Tiiny's AI"), res.optJSONArray("texts"), res.optJSONArray("research"))
             } catch (e: MediaException) {

@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.6.6"
+VERSION = "2.6.7"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1411,7 +1411,8 @@ THINK_ROOM = 16384
 def set_aside(jid, s, say):
     """Before a quality test: the helper and the decision models (spec "aside", "aside_prefixes") unloaded, so nothing
     else works beside the tested model and the timing is clean. The ones that were loaded; load_aside puts them back."""
-    keep = {m["id"] for m in s["models"]} | {s["judge"]["id"]}
+    keep = {m["id"] for m in s["models"]} | {s["judge"]["id"]} | {
+        t["judge"]["id"] for t in s.get("tasks", []) if isinstance(t.get("judge"), dict) and t["judge"].get("id")}
     ids, prefixes = set(s.get("aside") or []), tuple(s.get("aside_prefixes") or [])
     off = [m for m in running_ids() if m not in keep and (m in ids or (prefixes and m.startswith(prefixes)))]
     for m in off:
@@ -1502,31 +1503,48 @@ def quality_job(j, say):
     for t in tasks:
         if t not in regrade and t["id"] in given_verdicts:
             verdicts[t["id"]] = given_verdicts[t["id"]]
-    if regrade:
-        make_room(jid, judge["id"], say)
-    for k, t in enumerate(tasks):
-        if t in regrade:
-            verdicts[t["id"]] = grade_task(jid, judge, s, t, answers, k, len(tasks), say)
-    # The grader among the tested models (agent 2.5.9): its own answers are graded by the second grader as well, in
+    # Each task by its own grader where the app names one (agent 2.6.7: the model best at it, which wrote it), else
+    # the set's grader; grouped so each grader loads once.
+    def grader_of(t):
+        g = t.get("judge")
+        return g if isinstance(g, dict) and g.get("id") else judge
+    default2 = s.get("judge2") if isinstance(s.get("judge2"), dict) and s["judge2"].get("id") else None
+
+    def second_of(t):
+        g = t.get("judge2")
+        return g if isinstance(g, dict) and g.get("id") else (None if isinstance(t.get("judge"), dict) else default2)
+    for gid in dict.fromkeys(grader_of(t)["id"] for t in regrade):
+        g = next(grader_of(t) for t in regrade if grader_of(t)["id"] == gid)
+        make_room(jid, gid, say)
+        for k, t in enumerate(tasks):
+            if t in regrade and grader_of(t)["id"] == gid:
+                verdicts[t["id"]] = grade_task(jid, g, s, t, answers, k, len(tasks), say)
+    # A grader among the tested models (agent 2.5.9): its own answers are graded by the second grader as well, in
     # the same side-by-side way; the app takes the grader's own grade from that, the others' from the first.
-    judge2 = s.get("judge2") if isinstance(s.get("judge2"), dict) else None
     verdicts2 = {k: v for k, v in (s.get("given_verdicts2") or {}).items() if v}
     # Its answers may be among the given ones only: grading the grader's own answers afterwards, nothing asked again.
     tested = {m["name"] for m in models} | {a["model"] for a in given}
-    if judge2 and judge2.get("id") and judge["name"] in tested:
-        again2 = [t for t in tasks if not t.get("check") and (t["id"] in asked or t["id"] not in verdicts2)]
-        if again2:
-            make_room(jid, judge2["id"], say)
+    again2 = [t for t in tasks if not t.get("check") and grader_of(t)["name"] in tested and second_of(t)
+              and second_of(t)["id"] != grader_of(t)["id"] and (t["id"] in asked or t["id"] not in verdicts2)]
+    judges2 = {}
+    for gid in dict.fromkeys(second_of(t)["id"] for t in again2):
+        g2 = next(second_of(t) for t in again2 if second_of(t)["id"] == gid)
+        make_room(jid, gid, say)
         for k, t in enumerate(tasks):
-            if t in again2:
-                verdicts2[t["id"]] = grade_task(jid, judge2, s, t, answers, k, len(tasks), say, own=judge["name"])
-    else:
-        judge2 = None
+            if t in again2 and second_of(t)["id"] == gid:
+                verdicts2[t["id"]] = grade_task(jid, g2, s, t, answers, k, len(tasks), say, own=grader_of(t)["name"])
+                judges2[t["id"]] = g2["name"]
+    judge2 = default2 if default2 and judge["name"] in tested else None
     raw = {"judge": judge["name"], "answers": answers, "order": s["order"], "verdicts": verdicts, "set": s.get("set", "reference")}
-    if judge2:
-        raw.update({"judge2": judge2["name"], "verdicts2": verdicts2})
+    per_task = {t["id"]: t["judge"]["name"] for t in tasks if isinstance(t.get("judge"), dict) and t["judge"].get("name")}
+    if per_task:
+        raw["judges"] = {k: v for k, v in per_task.items() if k in verdicts}
+        raw["judges2"] = {k: v for k, v in judges2.items() if k in per_task}
+    if judge2 or verdicts2:
+        raw.update({"judge2": judge2["name"] if judge2 else "", "verdicts2": verdicts2})
     graded = [t for t in tasks if not t.get("check")]
-    by = f"graded by {judge['name']}" if graded else "checked by the app"
+    by = (("graded per task by the model best at it" if len(set(per_task.values()) | ({judge["name"]} if len(per_task) < len(graded) else set())) > 1
+           else f"graded by {judge['name']}") if graded else "checked by the app")
     if graded and judge2:
         by += f" (its own answers by {judge2['name']})"
     if graded and len(graded) < len(tasks):

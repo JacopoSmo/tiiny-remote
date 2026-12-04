@@ -176,7 +176,7 @@ class Tests(
             again != null -> count(models.size, "model") + " asked again"
             else -> count(models.size, "model")
         }
-        onNas(_quality, "quality", title, NightShift.qualitySpec(models, judge, set, again?.raw, aside(), judge2), night,
+        onNas(_quality, "quality", title, qSpec(models, judge, set, again?.raw, aside(), judge2), night,
             onSent = { id -> if (again != null) prefs.edit().putLong("quality_again_$id", again.at).apply() }) {
             qualityTest(models, judge, again, judge2)
         }
@@ -700,16 +700,56 @@ class Tests(
     /** Making a fresh set on the phone: its progress, then what came of it. */
     val fresh: StateFlow<String?> = _fresh.asStateFlow()
 
-    /** A fresh set of tasks written by [judge] (the strongest chat model): now on the phone, or [night] on the NAS. */
+    /** Part of a Quality set's update: [writer] (the best at these tasks) writes them anew. */
+    data class FreshPart(val writer: ModelInfo, val tasks: List<QualityTask>)
+
+    /**
+     * How the Quality set is renewed. Null: as a whole, by the best model (there's no set with grades yet). Else per
+     * task: a task is written anew by the model best at it, unless the one that wrote it is still the best (or tied
+     * for it); then it stays. Empty: every task stays.
+     */
+    fun freshPlan(models: List<ModelInfo>): List<FreshPart>? {
+        val base = _sets.value.firstOrNull { it.id == chosenTaskSet().id } ?: return null
+        if (_qualityHistory.value.none { it.set == base.id && !it.average.isNaN() }) return null
+        val rewrite = LinkedHashMap<String, Pair<ModelInfo, MutableList<QualityTask>>>()
+        for (t in base.tasks.filter { it.check.isBlank() }) {
+            val ranked = bestAtTask(models, base.id, t.id)
+            val top = ranked.firstOrNull() ?: continue
+            val author = t.by.ifBlank { knownModels.firstOrNull { it.name == base.by }?.testKey ?: base.by }
+            val topScore = _qualityHistory.value.filter { it.set == base.id && it.model == top.testKey }.maxByOrNull { it.at }?.perTask?.get(t.id)
+            val tied = ranked.filter { m ->
+                _qualityHistory.value.filter { it.set == base.id && it.model == m.testKey }.maxByOrNull { it.at }?.perTask?.get(t.id) == topScore
+            }
+            if (tied.any { it.testKey == author || it.name == author }) continue
+            rewrite.getOrPut(top.id) { top to ArrayList() }.second.add(t)
+        }
+        return rewrite.values.map { (m, l) -> FreshPart(m, l) }
+    }
+
+    /**
+     * A new Quality set: as a whole by [judge] (the best model) when there's none with grades yet, else task by task
+     * by the model best at each (freshPlan); now on the phone, or [night] on the NAS (one job per writer).
+     */
     fun makeFreshSet(judge: ModelInfo, night: Boolean) {
-        val prompt = QualityMath.freshPrompt(chosenTaskSet().tasks)
+        val plan = freshPlan(knownModels)
+        if (plan != null && plan.isEmpty()) {
+            _fresh.value = "Every task was written by the model that's best at it: the Quality set stays as it is."
+            return
+        }
+        val parts = plan ?: listOf(FreshPart(judge, emptyList()))
+        fun promptOf(p: FreshPart) = QualityMath.freshPrompt(p.tasks.ifEmpty { chosenTaskSet().tasks })
+        fun titleOf(p: FreshPart) = FRESH_TITLE + (if (p.tasks.isEmpty()) "" else " · tasks ${p.tasks.joinToString(",") { it.id }}") + " · by ${p.writer.name}"
         if (night) {
             scope.launch {
                 _fresh.value = try {
-                    withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", "$FRESH_TITLE · by ${judge.name}", NightShift.freshSpec(judge, prompt)) }
-                        .also { waitFor("fresh", it.id) }
+                    var last: String? = null
+                    for (p in parts) withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", titleOf(p), NightShift.freshSpec(p.writer, promptOf(p))) }
+                        .also { last = it.id }
+                    last?.let { waitFor("fresh", it) }
                     prefs.edit().putLong("fresh_queued", System.currentTimeMillis()).apply()
-                    NightShift.queuedText(app, "${judge.name} writes a new Quality set", "It's chosen for the quality test in the morning.")
+                    if (plan == null) NightShift.queuedText(app, "${judge.name} writes a new Quality set", "It's chosen for the quality test in the morning.")
+                    else NightShift.queuedText(app, parts.joinToString("; ") { p -> "${p.writer.name} writes ${p.tasks.joinToString(", ") { it.title }} anew" },
+                        "Each is the best at those tasks; the other tasks stay. The updated set is chosen for the quality test.")
                 } catch (e: Exception) {
                     "Couldn't send it to the NAS: ${e.message}"
                 }
@@ -721,47 +761,30 @@ class Tests(
             note("The Tiiny is busy with a job: make the set when it's done.")
             return
         }
-        _fresh.value = "Writing: ${judge.name} is loading…"
+        _fresh.value = "Writing: ${parts.first().writer.name} is loading…"
         scope.launch {
             try {
-                val text = withContext(Dispatchers.IO) {
-                    val c = client()
-                    val before = Tools.runningIds(c)
-                    try {
-                    Tools.makeRoom(c, judge.id, Progress({ m, _ -> _fresh.value = "Writing: $m" }, { false }))
-                    _fresh.value = "Writing: ${judge.name} writes ${QualityMath.GRADED.size} new tasks (a few minutes)…"
-                    // Streamed: thinking it over takes longer than the Tiiny's gateway waits for a silent request
-                    // (about 10 minutes, then "Upstream model server timed out"); the pieces keep it going.
-                    val body = JSONObject().put("model", judge.id).put("stream", true).put("max_tokens", NightShift.FRESH_TOKENS)
-                        .put("messages", JSONArray()
-                            .put(JSONObject().put("role", "system").put("content", QualityMath.FRESH_SYSTEM))
-                            .put(JSONObject().put("role", "user").put("content", prompt)))
-                    // Thinking off: with it, Qwen3.8 thought for 50,000 characters and never got to the tasks.
-                    Tools.thinking(body, Tools.thinkingMode(c, judge.id), on = false)
-                    var written = 0
-                    var shown = 0L
-                    val done = Work.labelled("Writing a new Quality set") { c.streamChat(body, { content, reasoning ->
-                        written += content.length + reasoning.length
-                        val now = System.currentTimeMillis()
-                        if (now - shown > 1500) {
-                            shown = now
-                            _fresh.value = "Writing: ${judge.name} is writing the tasks (${written / 1000}k characters)…"
-                        }
-                    }, { false }) }
-                    if (!done.ended) throw MediaException("the answer stopped before its end; try again")
-                    done.content
-                    } finally {
-                        // What was loaded before comes back, as after a test (best effort).
+                val c = withContext(Dispatchers.IO) { client() }
+                val before = withContext(Dispatchers.IO) { Tools.runningIds(c) }
+                val said = ArrayList<String>()
+                try {
+                    for (p in parts) {
+                        val text = withContext(Dispatchers.IO) { writeTasks(c, p.writer, promptOf(p), p.tasks.size) }
+                        said += keepFresh(text, p.writer.name, p.tasks.map { it.id }.ifEmpty { null })
+                    }
+                } finally {
+                    // What was loaded before comes back, as after a test (best effort).
+                    withContext(Dispatchers.IO) {
                         try {
                             val now = Tools.runningIds(c, log = false)
-                            if (judge.id !in before) for (id in now - before) Tools.stop(c, id)
+                            for (id in now - before) Tools.stop(c, id)
                             for (id in before - now) Tools.launch(c, id, Progress({ _, _ -> }, { false }), wait = false)
                         } catch (e: Exception) {
                             ApiLog.add("New Quality set: couldn't load the earlier models back: ${e.message}", "Chat", isProblem = true)
                         }
                     }
                 }
-                _fresh.value = keepFresh(text, judge.name)
+                _fresh.value = said.joinToString("\n")
             } catch (e: Exception) {
                 ApiLog.add("New Quality set: none (${e.message})", "Chat", isProblem = true)
                 _fresh.value = "No new Quality set: ${e.message}"
@@ -771,13 +794,74 @@ class Tests(
         }
     }
 
-    /** A fresh set from a model's reply (phone or NAS): kept and chosen; the text to show. */
-    fun keepFresh(reply: String, by: String): String {
+    /** [writer] writes tasks for a Quality set ([count] of them; 0: a whole set): its reply. */
+    private fun writeTasks(c: DeviceClient, writer: ModelInfo, prompt: String, count: Int): String {
+        Tools.makeRoom(c, writer.id, Progress({ m, _ -> _fresh.value = "Writing: $m" }, { false }))
+        _fresh.value = "Writing: ${writer.name} writes ${if (count > 0) count else QualityMath.GRADED.size} new tasks (a few minutes)…"
+        // Streamed: thinking it over takes longer than the Tiiny's gateway waits for a silent request
+        // (about 10 minutes, then "Upstream model server timed out"); the pieces keep it going.
+        val body = JSONObject().put("model", writer.id).put("stream", true).put("max_tokens", NightShift.FRESH_TOKENS)
+            .put("messages", JSONArray()
+                .put(JSONObject().put("role", "system").put("content", QualityMath.FRESH_SYSTEM))
+                .put(JSONObject().put("role", "user").put("content", prompt)))
+        // Thinking off: with it, Qwen3.8 thought for 50,000 characters and never got to the tasks.
+        Tools.thinking(body, Tools.thinkingMode(c, writer.id), on = false)
+        var written = 0
+        var shown = 0L
+        val done = Work.labelled("Writing a new Quality set") { c.streamChat(body, { content, reasoning ->
+            written += content.length + reasoning.length
+            val now = System.currentTimeMillis()
+            if (now - shown > 1500) {
+                shown = now
+                _fresh.value = "Writing: ${writer.name} is writing the tasks (${written / 1000}k characters)…"
+            }
+        }, { false }) }
+        if (!done.ended) throw MediaException("the answer stopped before its end; try again")
+        return done.content
+    }
+
+    /**
+     * A fresh set from a model's reply (phone or NAS): kept and chosen; the text to show. [ids]: the tasks it wrote
+     * anew (an update task by task); null: a whole set.
+     */
+    fun keepFresh(reply: String, by: String, ids: List<String>? = null): String {
+        val key = knownModels.firstOrNull { it.name == by || it.testKey == by }?.testKey ?: by
+        if (ids != null) {
+            val tasks = QualityMath.parseFresh(reply, min = 1)
+                ?: return "$by's reply had no usable tasks (it should be a JSON list). The tasks stay as they are."
+            val set = addFreshPart(tasks.map { it.copy(by = key) }, by, ids)
+            ApiLog.add("Quality test: $by wrote ${ids.size} task(s) of the Quality set anew (${set.title})", "Chat")
+            return "$by (the best at ${ids.size} task${if (ids.size != 1) "s" else ""}) wrote ${if (ids.size != 1) "them" else "it"} anew and grades ${if (ids.size != 1) "them" else "it"} from now on."
+        }
         val tasks = QualityMath.parseFresh(reply)
             ?: return "$by's reply had no usable set of tasks (it should be a JSON list). Try again, or with another model."
-        val set = addFreshSet(tasks, by)
+        val set = addFreshSet(tasks.map { it.copy(by = key) }, by)
         ApiLog.add("Quality test: a new Quality set by $by (${set.title}): ${tasks.size} graded tasks + ${set.tasks.size - tasks.size} checked by the app", "Chat")
         return "A new Quality set: ${tasks.size} tasks by $by and ${set.tasks.size - tasks.size} harder ones the app checks. Chosen for the next quality tests; the Reference stays for comparing over time."
+    }
+
+    /**
+     * Tasks written anew into the chosen Quality set: in place while it has no grades yet and is under a day old (the
+     * other writers of the same update come in a little later), else as a new set with the rest of its tasks kept.
+     */
+    private fun addFreshPart(tasks: List<QualityTask>, by: String, ids: List<String>): QualitySet {
+        val base = _sets.value.firstOrNull { it.id == chosenTaskSet().id } ?: return addFreshSet(tasks, by)
+        val byId = tasks.associateBy { it.id }
+        val spare = ArrayDeque(tasks.filter { it.id !in ids })
+        val replaced = base.tasks.map { t ->
+            if (t.id !in ids) t else (byId[t.id] ?: spare.removeFirstOrNull()?.copy(id = t.id))?.copy(title = t.title) ?: t
+        }
+        val now = System.currentTimeMillis()
+        val fresh = _qualityHistory.value.none { it.set == base.id } && now - base.made < 86_400_000L
+        val set = if (fresh) base.copy(tasks = replaced) else {
+            val day = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH))
+            QualitySet("fresh$now", "Quality, $day", now, "the best per task", replaced.filter { it.check.isBlank() } + QualityGen.tasks(now))
+        }
+        prefs.edit().putString("quality_sets", JSONArray(listOf(QualityMath.setJson(set))).toString())
+            .putString("quality_set", set.id).remove("fresh_queued").apply()
+        _sets.value = listOf(set)
+        return set
     }
 
     /**
@@ -841,6 +925,40 @@ class Tests(
             if (ranked.isNotEmpty()) return ranked
         }
         return emptyList()
+    }
+
+    /** A quality job for the NAS, with each task's own grader where the set names one (taskGraders). */
+    private fun qSpec(
+        models: List<ModelInfo>, judge: ModelInfo, set: QualitySet = QualityMath.REFERENCE_SET, again: QualityRaw? = null,
+        aside: List<String> = emptyList(), judge2: ModelInfo? = null,
+    ) = NightShift.qualitySpec(models, judge, set, again, aside, judge2, taskGraders(set, knownModels))
+
+    /**
+     * The models best at one task of a set, best first: by their newest grade in that task, ties by their overall
+     * grade in the set. Only chat models on the Tiiny.
+     */
+    internal fun bestAtTask(models: List<ModelInfo>, setId: String, taskId: String): List<ModelInfo> {
+        val chats = testable(models)
+        return _qualityHistory.value.filter { it.set == setId && !it.average.isNaN() }.groupBy { it.model }
+            .mapValues { (_, l) -> l.maxBy { it.at } }.values
+            .filter { r -> r.perTask[taskId]?.isNaN() == false }
+            .sortedWith(compareByDescending<QualityRecord> { it.perTask.getValue(taskId) }.thenByDescending { it.average })
+            .mapNotNull { r -> chats.firstOrNull { it.testKey == r.model } }
+    }
+
+    /**
+     * Who grades each task of a Quality set: the model that wrote it (the best at it), when it's on the Tiiny; its own
+     * answer by the second best at that task (else the best model after it). Tasks not in the map: the set's grader.
+     */
+    fun taskGraders(set: QualitySet, models: List<ModelInfo>): Map<String, Pair<ModelInfo, ModelInfo?>> {
+        if (set.id == QualityMath.REFERENCE || set.id == QualityMath.QUICK) return emptyMap()
+        val chats = testable(models)
+        return set.tasks.filter { it.check.isBlank() && it.by.isNotBlank() }.mapNotNull { t ->
+            val author = chats.firstOrNull { it.testKey == t.by } ?: return@mapNotNull null
+            val second = bestAtTask(models, set.id, t.id).firstOrNull { it.id != author.id }
+                ?: bestModels(models).firstOrNull { it.id != author.id }
+            t.id to (author to second)
+        }.toMap()
     }
 
     // ---------- the switches: tests that run by themselves on the NAS ----------
@@ -942,7 +1060,7 @@ class Tests(
                         prefs.edit().putLong("auto_quick_at", now).putString("quick_versions", versions.toString()).apply()
                         markSent(QualityMath.QUICK, todo)
                         NightShift.submit(app, "quality", "now", "Quick check · " + count(todo.size, "model"),
-                            NightShift.qualitySpec(todo, todo.first(), QualityMath.QUICK_SET, aside = aside()))
+                            qSpec(todo, todo.first(), QualityMath.QUICK_SET, aside = aside()))
                         ApiLog.add("Quick check: ${todo.joinToString(", ") { it.name }} sent to the NAS (runs when the Tiiny is free)", "Chat")
                         return@launch
                     }
@@ -963,7 +1081,7 @@ class Tests(
                     markSent(set.id, todo)
                     val grader = graderFor(set.id, models) ?: judge
                     NightShift.submit(app, "quality", "night", setShort(set.id) + " · " + count(todo.size, "model"),
-                        NightShift.qualitySpec(todo, grader, set, aside = aside(), judge2 = secondGrader(models, grader, todo)))
+                        qSpec(todo, grader, set, aside = aside(), judge2 = secondGrader(models, grader, todo)))
                     ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${grader.name})", "Chat")
                     return@launch
                 }
@@ -980,7 +1098,7 @@ class Tests(
                         val key = "inc:${lq.at}"
                         prefs.edit().putString("gaps_tried", json("gaps_tried").put(key, now).toString()).apply()
                         val job = NightShift.submit(app, "quality", "night", title,
-                            NightShift.qualitySpec(ask, grader, taskSet(lq.raw.set), lq.raw, aside(), judge2))
+                            qSpec(ask, grader, taskSet(lq.raw.set), lq.raw, aside(), judge2))
                         prefs.edit().putLong("quality_again_${job.id}", lq.at).apply()
                         gapsSent(job.id, listOf(key))
                         ApiLog.add("$title: queued for tonight", "Chat")
@@ -992,11 +1110,11 @@ class Tests(
                     val (title, spec, which) = when {
                         ref.isNotEmpty() -> (referenceGrader(models) ?: judge).let { rg ->
                             Triple("Gaps · Reference, " + count(ref.size, "model") + " again",
-                                NightShift.qualitySpec(ref, rg, QualityMath.REFERENCE_SET, aside = aside(), judge2 = secondGrader(models, rg, ref)), "reference")
+                                qSpec(ref, rg, QualityMath.REFERENCE_SET, aside = aside(), judge2 = secondGrader(models, rg, ref)), "reference")
                         }
                         g.quality.isNotEmpty() && q != null -> g.quality.take(4).let { l ->
                             Triple("Gaps · Quality set, " + count(l.size, "updated model"),
-                                NightShift.qualitySpec(l, judge, q, aside = aside(), judge2 = secondGrader(models, judge, l)), "quality")
+                                qSpec(l, judge, q, aside = aside(), judge2 = secondGrader(models, judge, l)), "quality")
                         }
                         g.pairs.isNotEmpty() -> g.pairs.take(8).let { l ->
                             Triple("Gaps · Speed test, " + count(l.size, "pair") + " again",
@@ -1210,52 +1328,70 @@ class Tests(
                             order[t.id] = shown
                             verdicts[t.id] = QualityCheck.verdict(t, shown, answers)
                         }
-                        if (keep.size + checked.size < tasks.size) onlyLoaded(c, listOf(judge), ::show, p)
-                        for ((k, task) in tasks.withIndex()) {
-                            if (task in keep || task in checked) continue
+                        // Each task by its own grader where the set names one (the model best at it), else the set's
+                        // grader; grouped so each grader loads once.
+                        val graders = taskGraders(set, knownModels)
+                        val graderOf = { t: QualityTask -> graders[t.id]?.first ?: judge }
+                        val toGrade = tasks.filter { it !in keep && it !in checked }
+                        for ((g, its) in toGrade.groupBy { graderOf(it).id }.map { (_, l) -> graderOf(l.first()) to l }) {
                             if (qualityStop) break
-                            show("${judge.name} grades task ${k + 1} of ${tasks.size}: ${task.title}")
-                            val shown = again?.raw?.order?.get(task.id) ?: QualityMath.order(names, task.id, seed)
-                            val labels = QualityMath.labels(shown.size)
-                            val prompt = QualityMath.gradePrompt(task, shown.mapIndexed { j, m ->
-                                labels[j] to (answers.firstOrNull { it.task == task.id && it.model == m }?.text ?: "")
-                            })
-                            order[task.id] = shown
-                            verdicts[task.id] = try {
-                                grade(c, judge.id, prompt, task.title, shown.size)
-                            } catch (e: Exception) {
-                                if (qualityStop) throw e
-                                ApiLog.add("Quality test: grading ${task.title} failed (${e.message})", "Chat", isProblem = true)
-                                ""
+                            onlyLoaded(c, listOf(g), ::show, p)
+                            for (task in its) {
+                                if (qualityStop) break
+                                show("${g.name} grades task ${tasks.indexOf(task) + 1} of ${tasks.size}: ${task.title}")
+                                val shown = again?.raw?.order?.get(task.id) ?: QualityMath.order(names, task.id, seed)
+                                val labels = QualityMath.labels(shown.size)
+                                val prompt = QualityMath.gradePrompt(task, shown.mapIndexed { j, m ->
+                                    labels[j] to (answers.firstOrNull { it.task == task.id && it.model == m }?.text ?: "")
+                                })
+                                order[task.id] = shown
+                                verdicts[task.id] = try {
+                                    grade(c, g.id, prompt, task.title, shown.size)
+                                } catch (e: Exception) {
+                                    if (qualityStop) throw e
+                                    ApiLog.add("Quality test: grading ${task.title} failed (${e.message})", "Chat", isProblem = true)
+                                    ""
+                                }
                             }
                         }
                         if (qualityStop) throw MediaException("Stopped")
-                        // The grader among the tested models: its own answers graded by the second grader too (the same
+                        // A grader among the tested models: its own answers graded by a second grader too (the same
                         // tasks, side by side), so no model grades itself; tasks graded before and not asked again keep theirs.
                         val verdicts2 = HashMap<String, String>()
-                        val second = judge2?.takeIf { j2 -> j2.id != judge.id && answers.any { it.model == judge.testKey } }
-                        if (second != null) {
-                            again?.raw?.verdicts2?.forEach { (id, v) -> if (id !in asked && v.isNotBlank()) verdicts2[id] = v }
-                            val todo = tasks.filter { it.check.isBlank() && it.id !in verdicts2 && order[it.id] != null }
-                            if (todo.isNotEmpty()) onlyLoaded(c, listOf(second), ::show, p)
-                            for ((k, task) in tasks.withIndex()) {
-                                if (task !in todo || qualityStop) continue
-                                show("${second.name} grades task ${k + 1} of ${tasks.size}: ${task.title} (${judge.name}'s own answers)")
+                        val judges2 = HashMap<String, String>()
+                        again?.raw?.verdicts2?.forEach { (id, v) -> if (id !in asked && v.isNotBlank()) verdicts2[id] = v }
+                        val secondOf = { t: QualityTask -> if (graders[t.id] != null) graders[t.id]?.second else judge2 }
+                        val todo2 = tasks.filter { t ->
+                            val g = graderOf(t)
+                            val s2 = secondOf(t)
+                            t.check.isBlank() && t.id !in verdicts2 && order[t.id] != null && s2 != null && s2.id != g.id &&
+                                answers.any { it.model == g.testKey }
+                        }
+                        for ((s2, its) in todo2.groupBy { secondOf(it)!!.id }.map { (_, l) -> secondOf(l.first())!! to l }) {
+                            if (qualityStop) break
+                            onlyLoaded(c, listOf(s2), ::show, p)
+                            for (task in its) {
+                                if (qualityStop) break
+                                show("${s2.name} grades task ${tasks.indexOf(task) + 1} of ${tasks.size}: ${task.title} (${graderOf(task).name}'s own answers)")
                                 val shown = order.getValue(task.id)
                                 val labels = QualityMath.labels(shown.size)
                                 val prompt = QualityMath.gradePrompt(task, shown.mapIndexed { j, m ->
                                     labels[j] to (answers.firstOrNull { it.task == task.id && it.model == m }?.text ?: "")
                                 })
                                 verdicts2[task.id] = try {
-                                    grade(c, second.id, prompt, task.title, shown.size)
+                                    grade(c, s2.id, prompt, task.title, shown.size)
                                 } catch (e: Exception) {
                                     if (qualityStop) throw e
                                     ""
                                 }
+                                judges2[task.id] = s2.testKey
                             }
                         }
                         if (qualityStop) throw MediaException("Stopped")
-                        QualityRaw(judge.testKey, answers, order, verdicts, set.id, second?.testKey.orEmpty(), verdicts2)
+                        val second = judge2?.takeIf { j2 -> j2.id != judge.id && answers.any { it.model == judge.testKey } }
+                        val judges = graders.mapValues { it.value.first.testKey }.filterKeys { it in verdicts }
+                        QualityRaw(judge.testKey, answers, order, verdicts, set.id, second?.testKey.orEmpty(), verdicts2, judges,
+                            judges2.filterKeys { graders[it] != null })
                     } finally {
                         // What was loaded before comes back (best effort; a failure is only logged).
                         try {

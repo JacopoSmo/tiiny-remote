@@ -19,6 +19,17 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.0
+- **Statistics:** tap a column's heading to sort by it (numbers best first, text A–Z; again: the other way round, ▼/▲).
+  Long headings take two lines, so the columns are narrower.
+- **Quality sets written by the best at each task:** the first Quality set is written whole by the best model; after
+  that, ✦ New Quality set renews it task by task. A task is written anew by the model best at it, which then grades
+  it for all others; its own answer is graded by the second best at that task. A task whose writer is still the best
+  (or tied) stays. Needs NAS agent **2.6.7** for tests on the NAS (older agents grade every task by one model).
+- **SearXNG:** an empty answer is asked again in the general category in any language; if still nothing, the test
+  names the engines that didn't answer (often blocked or rate-limited). On Auto, the phone's search takes over, and the
+  test says that SearXNG gave nothing.
+
 ## What's new in 5.6.8
 - **Manual, after Max, in Chat and Code:** choose it and type the room below the slider, in k tokens (1 to 256): one
   value in Chat, one each for Ask/Learn and Build in Code. The model thinks as it usually does (like Mid), with that

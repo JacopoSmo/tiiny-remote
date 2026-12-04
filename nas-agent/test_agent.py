@@ -889,3 +889,22 @@ class OnSite(unittest.TestCase):
     def test_bad_ids_are_not_followed(self):
         with mock.patch.object(agent, "http", side_effect=AssertionError("no request for a bad id")):
             self.assertEqual([], agent.lineage("../../etc", {}))
+
+
+class PerTaskGraders(unittest.TestCase):
+    def test_each_task_by_its_own_grader_and_its_own_answer_by_the_second(self):
+        A, B, C = ({"id": f"x/{n}", "name": n} for n in "ABC")
+        tasks = [{"id": "sum", "title": "Summary", "prompt": "p", "rubric": "r", "judge": B, "judge2": C},
+                 {"id": "code", "title": "Code", "prompt": "p", "rubric": "r"}]
+        s = {"models": [A, B], "judge": C, "tasks": tasks, "answer_system": "", "order": {"sum": ["A", "B"], "code": ["A", "B"]}}
+        graded = []
+        with mock.patch.object(agent, "make_room"), mock.patch.object(agent, "check_stop"), \
+                mock.patch.object(agent, "thinking_mode", return_value="none"), mock.patch.object(agent, "call"), \
+                mock.patch.object(agent, "chat_streamed_retry", return_value=("an answer", 1.0)), \
+                mock.patch.object(agent, "grade_task", side_effect=lambda jid, g, s, t, *a, **k: graded.append((g["name"], t["id"], k.get("own"))) or "A: 9"):
+            out, _ = agent.quality_job({"id": "j", "spec": s}, lambda m: None)
+        self.assertIn(("B", "sum", None), graded)
+        self.assertIn(("C", "code", None), graded)
+        self.assertIn(("C", "sum", "B"), graded)  # B answered the task it grades: its own answer by C
+        self.assertEqual({"sum": "B"}, out["raw"]["judges"])
+        self.assertEqual({"sum": "C"}, out["raw"]["judges2"])
