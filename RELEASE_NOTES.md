@@ -19,6 +19,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.6.8
+- **Manual, after Max, in Chat and Code:** choose it and type the room below the slider, in k tokens (1 to 256): one
+  value in Chat, one each for Ask/Learn and Build in Code. The model thinks as it usually does (like Mid), with that
+  room. Learning still applies, starting from your value (never below half of it; a cut-off answer doubles the room,
+  up to your value or Max, whichever is larger).
+
 ## What's new in 5.6.7
 - **More room to think, and a new depth, Very high:** Off · Auto · Low · Mid · High · Very high · Max.
   - Chat: 4k · 8k · 16k · 24k · 48k tokens.

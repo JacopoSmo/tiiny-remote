@@ -9,10 +9,12 @@ class ThinkRoomTest {
 
     @Test
     fun fixedRoomPerPlaceAndDepth() {
-        assertEquals(listOf(4, 8, 16, 24, 48), ThinkRoom.LEVELS.map { ThinkRoom.default("chat", it) / 1024 })
-        assertEquals(listOf(8, 16, 24, 32, 64), ThinkRoom.LEVELS.map { ThinkRoom.default("ask", it) / 1024 })
-        assertEquals(listOf(16, 32, 48, 64, 128), ThinkRoom.LEVELS.map { ThinkRoom.default("build", it) / 1024 })
+        assertEquals(listOf(4, 8, 16, 24, 48), ThinkRoom.LEVELS.dropLast(1).map { ThinkRoom.default("chat", it) / 1024 })
+        assertEquals(listOf(8, 16, 24, 32, 64), ThinkRoom.LEVELS.dropLast(1).map { ThinkRoom.default("ask", it) / 1024 })
+        assertEquals(listOf(16, 32, 48, 64, 128), ThinkRoom.LEVELS.dropLast(1).map { ThinkRoom.default("build", it) / 1024 })
         assertEquals(128 * 1024, ThinkRoom.cap("build"))
+        // Manual before a value is typed: as Max.
+        assertEquals(48 * 1024, ThinkRoom.default("chat", "manual"))
     }
 
     @Test
