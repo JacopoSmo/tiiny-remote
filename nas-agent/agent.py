@@ -1115,6 +1115,16 @@ def thinking_mode(model):
     return mode
 
 
+def qwen_sampling(body, model, thinking=True):
+    """Qwen's own sampling for its models (model card), as the app does since 5.6.5: thinking temperature 0.6 and
+    top_p 0.95, without 0.7 and 0.8. Qwen warns that greedy decoding makes thinking repeat endlessly (agent 2.6.7). Other
+    models and a temperature already set (grading at 0) are left as they are."""
+    if "qwen" in model.lower() and "temperature" not in body:
+        # top_k left out: the Tiiny is known to pass temperature and top_p through (device notes); top_k isn't.
+        body.update({"temperature": 0.6 if thinking else 0.7, "top_p": 0.95 if thinking else 0.8})
+    return body
+
+
 def thinking_off(body, model):
     """As the app's Tools.thinking(on = false): gpt-oss by its effort, every other model by enable_thinking, "none"
     too (a model that reports it can't think may reason anyway, like Qwen-Image's prompt enhancers)."""
@@ -1333,6 +1343,7 @@ def both(fn_a, fn_b):
 def speed_pair(jid, big, small, n, texts, say):
     """[n] runs for a loaded pair; a run with an error is left out, not the pair (as on the phone)."""
     runs, checks, left, lost_in_row = [], [], 0, 0
+    reloaded = set()
 
     def pause():
         check_stop(jid)
@@ -1374,6 +1385,17 @@ def speed_pair(jid, big, small, n, texts, say):
         except Exception as e:
             left += 1
             log(f"Speed test: run {i} of {big['name']} + {small['name']} left out ({e})")
+            # A model taken off the NPU meanwhile (unloaded in the app, 4 Dec: all 5 runs lost in 4 s): loaded again
+            # before the next run, once per model and test.
+            gone = [m for m in (big, small) if "not loaded" in str(e) and m["id"] in str(e)]
+            for m in gone:
+                if m["id"] not in reloaded:
+                    reloaded.add(m["id"])
+                    log(f"Speed test: {m['name']} was taken off the NPU; loading it again")
+                    try:
+                        make_room(jid, m["id"], say)
+                    except Exception as e2:
+                        log(f"Speed test: couldn't load {m['name']} again ({e2})")
             if isinstance(e, Lost):
                 lost_in_row += 1
                 if lost_in_row >= 2 or not wait_back(jid, say):
@@ -1924,6 +1946,7 @@ def run_chat(j, say):
             "messages": [{"role": "system", "content": s.get("system") or system()}, {"role": "user", "content": s["prompt"]}]}
     if s.get("thinking") == "off":
         thinking_off(body, s["model"])  # a long answer (a fresh set of tasks) that long thinking left no room for
+    qwen_sampling(body, s["model"], s.get("thinking") != "off")
     text, secs = chat_streamed_retry(jid, s["model"], body, say)
     if not text:
         raise RuntimeError("The model sent an empty answer (its thinking may have used up all its room).")
@@ -2222,6 +2245,7 @@ def review_round(jid, s, prompt, names, n, said):
             body["tools"] = LOOKUP_TOOLS
         if not think:
             thinking_off(body, s["model"])
+        qwen_sampling(body, s["model"], think)
         check_stop(jid)
         info = {}
         try:
@@ -2747,6 +2771,11 @@ def temps_tick():
     except RuntimeError as e:
         why = str(e)
         state = "needs-key" if why == "needs-key" else "error"
+        # A busy Tiiny misses the odd minute (4 Dec: "not reachable" and "reading 17 sensors" in turn all evening):
+        # only three misses in a row count, and are logged; the readings so far stay until they're 5 minutes old.
+        TEMPS["fails"] = TEMPS.get("fails", 0) + 1
+        if state == "error" and TEMPS["state"] == "ready" and TEMPS["fails"] < 3:
+            return
         if TEMPS["state"] != state or TEMPS["why"] != why:
             log("Temperatures: " + ("the Tiiny doesn't know the agent's key yet." if state == "needs-key" else why))
         TEMPS.update(state=state, why="" if state == "needs-key" else why)
@@ -2755,6 +2784,7 @@ def temps_tick():
         TEMPS.update(state="error", why=str(e)[:200])
         return
     t = int(time.time())
+    TEMPS["fails"] = 0
     if TEMPS["state"] != "ready":
         log(f"Temperatures: reading {len(now)} sensors on the Tiiny.")
     if JOB_HEAT["max"] is not None or RUN_LOCK.locked():

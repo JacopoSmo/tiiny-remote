@@ -919,3 +919,11 @@ class MailPin(unittest.TestCase):
                 agent.check_mail_pin("nas:1143", b"cert-two")
             with self.assertRaises(RuntimeError):
                 agent.check_mail_pin("nas:1143", b"")
+
+
+class QwenSampling(unittest.TestCase):
+    def test_qwen_only_and_never_over_a_set_temperature(self):
+        self.assertEqual(0.6, agent.qwen_sampling({}, "Qwen/Qwen3.8-27B")["temperature"])
+        self.assertEqual(0.8, agent.qwen_sampling({}, "Qwen/Qwen3.8-27B", thinking=False)["top_p"])
+        self.assertEqual({}, agent.qwen_sampling({}, "openai/gpt-oss-20b"))
+        self.assertEqual(0.0, agent.qwen_sampling({"temperature": 0.0}, "Qwen/Qwen3.8-27B")["temperature"])

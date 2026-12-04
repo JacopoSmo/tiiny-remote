@@ -30,6 +30,13 @@ Download the .apk below on your phone and open it to install or update (or in th
   → Connectors → Email) shows the two commands; ＋ Add Proton fills in the NAS's address, port 1143 and STARTTLS with
   "Own certificate": the Bridge's certificate is pinned the first time, on the phone and on the NAS agent (2.6.7), and
   must stay the same after; Forget certificate after setting the Bridge up anew.
+- **Built-in recommendations of 5 Dec:** chat DaisyRose-27B-Turbo (Qwen3.8 with reinforcement learning on agent tasks;
+  the best here in both quality sets, 9.6 and 8.8; 56%, fits beside the kept models at 99%), then Qwen3.8-27B (52%,
+  the most room); fast chat Ornith-1.5-35B-A3B-Turbo, then Qwen3.6-35B-A3B-Turbo. NPU shares from the new Store list.
+- **NAS agent 2.6.7:** reviews and chat jobs on Qwen models get Qwen's temperature and top_p, as the app does; a speed
+  test whose model was unloaded meanwhile loads it again instead of losing every run; temperatures count as unreachable
+  only after three misses in a row (no more flapping lines in the log).
+- **Log:** a model you unload is logged ("unloaded by you"), so a NAS test that fails because of it can be traced.
 - **SearXNG:** an empty answer is asked again in the general category in any language; if still nothing, the test
   names the engines that didn't answer (often blocked or rate-limited). On Auto, the phone's search takes over, and the
   test says that SearXNG gave nothing.

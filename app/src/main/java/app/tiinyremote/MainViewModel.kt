@@ -466,6 +466,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             setWorking(model.id, true)
             try {
                 withContext(Dispatchers.IO) { api().stop(model.id) }
+                // Said in the log too: a NAS test using it then fails, and the log should say why (4 Dec).
+                ApiLog.add("${model.name} unloaded by you", "Models")
                 toast("${model.name} unloaded")
             } catch (e: TiinyException) {
                 ApiLog.add("Unloading ${model.id} failed: ${e.message}")
