@@ -26,6 +26,10 @@ Download the .apk below on your phone and open it to install or update (or in th
   that, ✦ New Quality set renews it task by task. A task is written anew by the model best at it, which then grades
   it for all others; its own answer is graded by the second best at that task. A task whose writer is still the best
   (or tied) stays. Needs NAS agent **2.6.7** for tests on the NAS (older agents grade every task by one model).
+- **Proton Mail:** through Proton's Bridge in Docker on your NAS (needs a paid Proton plan). "Set up Proton" (Automate
+  → Connectors → Email) shows the two commands; ＋ Add Proton fills in the NAS's address, port 1143 and STARTTLS with
+  "Own certificate": the Bridge's certificate is pinned the first time, on the phone and on the NAS agent (2.6.7), and
+  must stay the same after; Forget certificate after setting the Bridge up anew.
 - **SearXNG:** an empty answer is asked again in the general category in any language; if still nothing, the test
   names the engines that didn't answer (often blocked or rate-limited). On Auto, the phone's search takes over, and the
   test says that SearXNG gave nothing.

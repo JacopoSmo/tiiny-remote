@@ -640,8 +640,17 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                             Spacer(Modifier.width(6.dp))
                             Text(if (b.ssl) "SSL/TLS" else "STARTTLS", style = MaterialTheme.typography.bodySmall)
                         }
+                        // Proton's Bridge (or another server with its own certificate): STARTTLS with the certificate pinned.
+                        if (!b.ssl) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = b.pin, onCheckedChange = { set(b.copy(pin = it)) })
+                            Spacer(Modifier.width(6.dp))
+                            Text("Own certificate (Proton Bridge): pinned the first time", style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (b.pin) TextButton(onClick = { NasAgent.forgetMailPin(b); set(b.copy(ok = false)) }) {
+                            BtnLabel("Forget certificate", symbol = "↺")
+                        }
                         OutlinedTextField(b.user, { set(b.copy(user = it)) }, label = { Text("User (your email address)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        SecretField(b.password, { set(b.copy(password = it)) }, "App password")
+                        SecretField(b.password, { set(b.copy(password = it)) }, if (b.pin) "Bridge password (from info)" else "App password")
                         if (boxes.size > 1 || b.ready) TextButton(onClick = { removing = i }) { BtnLabel("Remove this account", symbol = "✕") }
                     }
                 }
@@ -677,6 +686,21 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                 }
                 TextButton(onClick = { imapGuide = true }) { Text("Set up IMAP") }
             }
+            // Proton Mail through Proton's Bridge on the NAS: a guide, and the account filled in for it.
+            var protonGuide by remember { mutableStateOf(false) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { protonGuide = true }) { Text("Set up Proton") }
+                val nasHost = conn.nasUrl.substringAfter("://").substringBefore('/').substringBefore(':')
+                if (nasHost.isNotBlank() && boxes.size <= Mailbox.MAX && boxes.none { it.pin }) TextButton(onClick = {
+                    val p = Mailbox(host = nasHost, port = 1143, ssl = false, pin = true)
+                    boxes = boxes.let { l -> if (l.last().host.isBlank() && l.last().user.isBlank()) l.dropLast(1) + p else if (l.size < Mailbox.MAX) l + p else l }
+                }) { BtnLabel("Add Proton (Bridge on the NAS)", symbol = "＋") }
+            }
+            if (protonGuide) TerminalGuide(
+                "Set up Proton (Bridge on the NAS)", PROTON_STEPS,
+                "Proton Mail can't be read over IMAP directly: its Bridge decrypts it and offers IMAP. Run on your NAS, it serves only " +
+                    "your home network; the app and the agent pin its certificate, read only, and never send the password unencrypted.",
+            ) { protonGuide = false }
             TestAnswer("email", testing, tests, openLogs)
             // Each account's test answer, named by its address.
             current().mailboxes.forEach { b ->
@@ -924,14 +948,38 @@ private val IMAP_STEPS = listOf(
     "Account security → Generate app password. Server imap.mail.yahoo.com, port 993, SSL/TLS on." to "",
     "## Outlook.com, Hotmail, Microsoft 365" to "",
     "Microsoft no longer lets apps sign in with a password over IMAP, app passwords included. Way round: in Outlook's settings, " +
-        "forward your mail to an account that works here (e.g. Gmail or GMX) and add that one. Proton Mail works only through " +
-        "Proton's Bridge on a computer, so not here either." to "",
+        "forward your mail to an account that works here (e.g. Gmail or GMX) and add that one. Proton Mail: through Proton's " +
+        "Bridge on your NAS, see Set up Proton." to "",
     "## Then" to "",
     "Save, then Test. Once the test works, the account folds to one line with its address. ＋ New adds another, up to ${Mailbox.MAX}. " +
         "Automations that read email read all accounts and say which one each email came to." to "",
     "## If Test fails" to "",
     "\"Refused the user or password\": usually the normal password instead of an app password, or IMAP isn't allowed in the " +
         "service's settings. \"No answer\": check the server's address and port (993 with SSL/TLS, 143 with STARTTLS)." to "",
+)
+
+/** Proton Mail through Proton's Bridge in Docker on the NAS (shenxn/protonmail-bridge), beside the agent. */
+private val PROTON_STEPS = listOf(
+    "Proton's Bridge needs a paid Proton plan. It runs in Docker on your NAS, logs in to Proton once, and then offers your " +
+        "mailbox over IMAP on your home network, decrypted on the NAS. The app and the NAS agent read it like any other account." to "",
+    "## 1. Log in once (SSH on the NAS)" to "",
+    "Open a terminal on the NAS (Ugreen: Control Panel → Terminal → SSH on, then ssh from your computer) and start the Bridge's " +
+        "set-up. It asks for your Proton address, password and two-factor code:" to
+        "sudo docker run --rm -it -v protonmail:/root shenxn/protonmail-bridge init",
+    "At its prompt type login and follow it. Then info shows the Bridge's own user and password (not your Proton password): " +
+        "note both. Then exit (Ctrl+C if it hangs)." to "info",
+    "## 2. Run it for good" to "",
+    "Start it in the background, with IMAP on the NAS's port 1143 (only in your home network: don't forward this port on the router):" to
+        "sudo docker run -d --name=protonmail-bridge -v protonmail:/root -p 1143:143/tcp --restart=unless-stopped shenxn/protonmail-bridge",
+    "## 3. Here" to "",
+    "Tap ＋ Add Proton (Bridge on the NAS): it fills in your NAS's address, port 1143 and STARTTLS with \"Own certificate\" on. " +
+        "Enter the user and password from info, then Save and Test. The first test pins the Bridge's certificate." to "",
+    "## If Test fails" to "",
+    "\"No answer\": is the container running (sudo docker ps)? \"Certificate differs\": you set the Bridge up anew: tap Forget " +
+        "certificate, then Test. \"Refused the user or password\": use the Bridge's password from info, not your Proton one." to "",
+    "## Updating" to "",
+    "Now and then, for Proton's latest Bridge:" to
+        "sudo docker pull shenxn/protonmail-bridge && sudo docker rm -f protonmail-bridge && sudo docker run -d --name=protonmail-bridge -v protonmail:/root -p 1143:143/tcp --restart=unless-stopped shenxn/protonmail-bridge",
 )
 
 /** Where to find a calendar's private iCal link: it comes from the service the calendar syncs with, not from Android. */

@@ -9,6 +9,7 @@ import datetime as dt
 import email
 import email.header
 import email.utils
+import hashlib
 import hmac
 import html
 import imaplib
@@ -364,10 +365,40 @@ def mailboxes():
     return [b for b in boxes if isinstance(b, dict) and b.get("host") and b.get("user") and b.get("password")]
 
 
+MAIL_PINS = os.path.join(DATA, "mail_pins.json")
+
+
+def check_mail_pin(key, der):
+    """A mail server's certificate ([der]) pinned on first contact; afterwards it must stay the same."""
+    if not der:
+        raise RuntimeError("the server showed no certificate")
+    fp = hashlib.sha256(der).hexdigest()
+    try:
+        with open(MAIL_PINS) as f:
+            pins = json.load(f)
+    except (OSError, ValueError):
+        pins = {}
+    if key not in pins:
+        pins[key] = fp
+        save(MAIL_PINS, pins)
+        log(f"Email: certificate of {key} pinned ({fp[:16]}…)")
+    elif pins[key] != fp:
+        raise RuntimeError(f"the certificate of {key} differs from the pinned one (set up anew? Forget certificate in the app)")
+
+
 def fetch_mail(c, since, unread_only, limit):
     """One account's mail since [since]: [(when, msg)], newest first."""
     if c.get("ssl", True):
         m = imaplib.IMAP4_SSL(c["host"], int(c.get("port", 993)), ssl_context=ssl.create_default_context(), timeout=30)
+    elif c.get("pin"):
+        # Its own certificate (Proton's Bridge, agent 2.6.7): STARTTLS without the usual check, then the certificate
+        # pinned the first time and required to stay the same, before the password is sent.
+        m = imaplib.IMAP4(c["host"], int(c.get("port", 143)), timeout=30)
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        m.starttls(ssl_context=ctx)
+        check_mail_pin(f"{c['host'].strip().lower()}:{c.get('port', 143)}", m.sock.getpeercert(binary_form=True))
     else:
         m = imaplib.IMAP4(c["host"], int(c.get("port", 143)), timeout=30)
         m.starttls(ssl_context=ssl.create_default_context())  # never a password in plain text

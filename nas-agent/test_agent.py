@@ -908,3 +908,14 @@ class PerTaskGraders(unittest.TestCase):
         self.assertIn(("C", "sum", "B"), graded)  # B answered the task it grades: its own answer by C
         self.assertEqual({"sum": "B"}, out["raw"]["judges"])
         self.assertEqual({"sum": "C"}, out["raw"]["judges2"])
+
+
+class MailPin(unittest.TestCase):
+    def test_pinned_first_then_must_match(self):
+        with mock.patch.object(agent, "MAIL_PINS", os.path.join(tempfile.mkdtemp(), "pins.json")):
+            agent.check_mail_pin("nas:1143", b"cert-one")
+            agent.check_mail_pin("nas:1143", b"cert-one")
+            with self.assertRaises(RuntimeError):
+                agent.check_mail_pin("nas:1143", b"cert-two")
+            with self.assertRaises(RuntimeError):
+                agent.check_mail_pin("nas:1143", b"")

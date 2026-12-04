@@ -150,18 +150,23 @@ data class Mailbox(
     /** On: SSL/TLS from the start (port 993). Off: STARTTLS on port 143, never plain text. */
     val ssl: Boolean = true,
     val ok: Boolean = false,
+    /**
+     * A server with its own (self-signed) certificate, as Proton's Bridge on the NAS: its certificate is pinned the
+     * first time (on the phone and on the NAS agent, 2.6.7) and must stay the same after.
+     */
+    val pin: Boolean = false,
 ) {
     val ready get() = host.isNotBlank() && user.isNotBlank() && password.isNotBlank()
     /** Never the password, should one ever be logged. */
     override fun toString() = "Mailbox($user on $host:$port)"
-    fun same(o: Mailbox) = host == o.host && port == o.port && user == o.user && password == o.password && ssl == o.ssl
+    fun same(o: Mailbox) = host == o.host && port == o.port && user == o.user && password == o.password && ssl == o.ssl && pin == o.pin
     fun json(): JSONObject = JSONObject().put("host", host).put("port", port).put("user", user).put("password", password)
-        .put("ssl", ssl).put("ok", ok)
+        .put("ssl", ssl).put("ok", ok).put("pin", pin)
 
     companion object {
         const val MAX = 5
         fun from(o: JSONObject) = Mailbox(o.optString("host"), o.optInt("port", 993), o.optString("user"), o.optString("password"),
-            o.optBoolean("ssl", true), o.optBoolean("ok"))
+            o.optBoolean("ssl", true), o.optBoolean("ok"), o.optBoolean("pin"))
     }
 }
 
@@ -360,6 +365,12 @@ object Mail {
             if (!b.ssl) {
                 put("mail.imap.starttls.enable", "true")
                 put("mail.imap.starttls.required", "true")
+            }
+            // Its own certificate (Proton Bridge): pinned the first time, the same one required after.
+            if (b.pin) {
+                val trust = NasAgent.PinTrust("imap:${b.host.trim().lowercase()}:${b.port}", "Email ${b.user}")
+                put("mail.$proto.ssl.socketFactory", javax.net.ssl.SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }.socketFactory)
+                put("mail.$proto.ssl.checkserveridentity", "false") // the pinned certificate is the check
             }
         }
         val store = javax.mail.Session.getInstance(props).getStore(proto)
@@ -749,13 +760,16 @@ object NasAgent {
     fun pinOf(c: Connectors): String? = runCatching { pins?.getString(hostKey(c.nasUrl.trim()), null) }.getOrNull()
         ?.chunked(2)?.take(8)?.joinToString(":")?.uppercase()
 
+    /** Forget an email server's pinned certificate (Proton Bridge set up anew): the next contact pins the new one. */
+    fun forgetMailPin(b: Mailbox) = runCatching { pins?.edit()?.remove("imap:${b.host.trim().lowercase()}:${b.port}")?.apply() }
+
     /** Forget the pinned certificate (after setting up the agent again): the next contact pins the new one. */
     fun forgetPin(c: Connectors) {
         runCatching { pins?.edit()?.remove(hostKey(c.nasUrl.trim()))?.apply() }
         plainOnly.clear()
     }
 
-    private class PinTrust(val key: String) : javax.net.ssl.X509TrustManager {
+    internal class PinTrust(val key: String, val label: String = "NAS agent") : javax.net.ssl.X509TrustManager {
         var changed = false
         override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) =
             throw java.security.cert.CertificateException("not a server")
@@ -765,7 +779,7 @@ object NasAgent {
             val known = p.getString(key, null)
             if (known == null) {
                 p.edit().putString(key, fp).apply()
-                ApiLog.add("NAS agent: encrypted link set up; certificate pinned (${fp.take(16)}…)", "Automate")
+                ApiLog.add("$label: encrypted link set up; certificate pinned (${fp.take(16)}…)", "Automate")
             } else if (known != fp) {
                 changed = true
                 throw java.security.cert.CertificateException("pinned certificate differs")
