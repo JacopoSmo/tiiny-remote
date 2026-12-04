@@ -1,6 +1,7 @@
 package app.tiinyremote
 
 import android.text.Html
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -300,7 +301,7 @@ object WebSearch {
         } catch (e: Exception) {
             throw MediaException("no JSON came back: is this the right address?")
         }
-        val list = o.optJSONArray("results") ?: return emptyList()
+        val list = o.optJSONArray("results") ?: JSONArray()
         val seen = HashSet<String>()
         val out = ArrayList<Hit>()
         for (i in 0 until list.length()) {
@@ -310,7 +311,18 @@ object WebSearch {
             out.add(Hit(r.optString("title").ifBlank { url }, url, r.optString("content").trim()))
             if (out.size >= count) break
         }
-        return out
+        if (out.isNotEmpty()) return out
+        // Nothing: once more in the general category in any language (the instance's defaults may narrow a JSON
+        // search more than the browser's), then say which of its engines didn't answer, instead of an empty list.
+        if (extra.isEmpty()) runCatching { return searx(base, query, count, connectSec, "&categories=general&language=all") }
+        val engines = o.optJSONArray("unresponsive_engines")?.let { a ->
+            (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.let { e -> "${e.optString(0)} (${e.optString(1)})" } }
+        }.orEmpty()
+        throw MediaException(
+            "reachable, but no results came back" + (if (engines.isNotEmpty()) "; engines that didn't answer: " + engines.take(6).joinToString(", ") +
+                " (they may block or rate-limit your SearXNG; turn them off or add others in its settings.yml)" else
+                " (${list.length()} raw results); check its engines in settings.yml")
+        )
     }
 
     /**

@@ -273,7 +273,11 @@ def search(query, news=False, count=8):
             # News: of the day, else of the week; a handful only (2 stray items, say) goes on to Google News.
             for extra in (["&categories=news&time_range=day", "&categories=news&time_range=week"] if news else [""]):
                 _, _, raw = http(f"{searx}/search?q={urllib.parse.quote(query)}&format=json{extra}", timeout=15)
-                hits = [(r.get("title", ""), r.get("url", ""), r.get("content", "")) for r in json.loads(raw).get("results", [])]
+                got = json.loads(raw)
+                hits = [(r.get("title", ""), r.get("url", ""), r.get("content", "")) for r in got.get("results", [])]
+                if not hits and got.get("unresponsive_engines"):
+                    log("SearXNG gave nothing; engines that didn't answer: " +
+                        ", ".join(f"{e[0]} ({e[1]})" for e in got["unresponsive_engines"][:6] if len(e) >= 2))
                 hits = [h for h in hits if h[1].startswith(("http://", "https://"))][:count]
                 if hits and (not news or len(hits) >= 4):
                     return hits, "SearXNG"

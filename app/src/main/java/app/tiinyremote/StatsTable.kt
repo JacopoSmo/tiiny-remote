@@ -1,5 +1,6 @@
 package app.tiinyremote
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,7 +49,11 @@ internal fun Double?.real(): Double? = this?.takeIf { !it.isNaN() }
 @Composable
 fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: List<StatSort<T>>) {
     var sortAt by rememberSaveable(title) { mutableStateOf(0) }
-    val sorted = sorts.getOrNull(sortAt)?.let { rows.sortedWith(it.comparator) } ?: rows
+    // A tapped heading sorts by that column (-1: a chip's order instead); tapped again, the other way round.
+    var byCol by rememberSaveable(title) { mutableStateOf(-1) }
+    var flipped by rememberSaveable(title) { mutableStateOf(false) }
+    val sorted = cols.getOrNull(byCol)?.let { c -> rows.sortedWith(columnOrder(c, flipped)) }
+        ?: sorts.getOrNull(sortAt)?.let { rows.sortedWith(it.comparator) } ?: rows
     // The best of each column (only when more than one row has a value: one alone isn't "best").
     val best = cols.map { c ->
         val v = c.value ?: return@map null
@@ -62,10 +67,20 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            for ((i, s) in sorts.withIndex()) FilterChip(selected = sortAt == i, onClick = { sortAt = i }, label = { Text(s.label) })
+            for ((i, s) in sorts.withIndex()) FilterChip(selected = byCol < 0 && sortAt == i, onClick = { sortAt = i; byCol = -1 }, label = { Text(s.label) })
         }
         Column(Modifier.horizontalScroll(rememberScrollState())) {
-            Row { for (c in cols) TableCell(c.title, c.width, bold = true) }
+            Row(verticalAlignment = Alignment.Bottom) {
+                for ((i, c) in cols.withIndex()) {
+                    val arrow = if (byCol != i) "" else if (flipped) " ▲" else " ▼"
+                    TableCell(
+                        c.title + arrow, c.width, bold = true, lines = 2,
+                        modifier = Modifier.clickable {
+                            if (byCol == i) flipped = !flipped else { byCol = i; flipped = false }
+                        },
+                    )
+                }
+            }
             HorizontalDivider()
             for (r in sorted) Row {
                 for ((i, c) in cols.withIndex()) {
@@ -77,12 +92,48 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
     }
 }
 
+/**
+ * A column's order: numbers best first (highest, or lowest where lower is better), text A–Z; [flipped] the other way
+ * round. Rows without a number go last either way.
+ */
+internal fun <T> columnOrder(c: StatCol<T>, flipped: Boolean): Comparator<T> {
+    val v = c.value
+    if (v != null) {
+        val bestFirst = Comparator<T> { a, b ->
+            val x = v(a).real()
+            val y = v(b).real()
+            when {
+                x == null && y == null -> 0
+                x == null -> 1
+                y == null -> -1
+                c.higherBetter -> y.compareTo(x)
+                else -> x.compareTo(y)
+            }
+        }
+        if (!flipped) return bestFirst
+        return Comparator { a, b ->
+            val x = v(a).real()
+            val y = v(b).real()
+            if (x == null || y == null) bestFirst.compare(a, b) else bestFirst.compare(b, a)
+        }
+    }
+    // Text, and numbers written as text ("9.7", "—"): compared as numbers where both are, else A–Z.
+    val num = { t: T -> c.text(t).replace(',', '.').let { Regex("-?\\d+(\\.\\d+)?").find(it)?.value?.toDoubleOrNull() } }
+    val az = Comparator<T> { a, b ->
+        val x = num(a)
+        val y = num(b)
+        if (x != null && y != null) x.compareTo(y) else c.text(a).compareTo(c.text(b), ignoreCase = true)
+    }
+    return if (flipped) az.reversed() else az
+}
+
+/** A table cell; headings take two lines ([lines]) so a long one is read whole without widening its column. */
 @Composable
-internal fun TableCell(text: String, width: Dp, bold: Boolean = false) = Text(
+internal fun TableCell(text: String, width: Dp, bold: Boolean = false, lines: Int = 1, modifier: Modifier = Modifier) = Text(
     text,
-    modifier = Modifier.width(width).padding(vertical = 3.dp, horizontal = 2.dp),
+    modifier = modifier.width(width).padding(vertical = 3.dp, horizontal = 2.dp),
     style = MaterialTheme.typography.bodySmall,
     fontWeight = if (bold) FontWeight.Bold else null,
-    maxLines = 1,
+    maxLines = lines,
     overflow = TextOverflow.Ellipsis,
 )
