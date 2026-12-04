@@ -48,8 +48,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   menu, with Reset); Auto never thinks less than Mid there; files to
   edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser), Share as .zip and GitHub (import, push, new private
   repository).
-- **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.6.6; the app says when it's older than the one it comes with). Results can be sorted,
+- **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.6.7; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too.
 - **Translate:** typed text, a photo or speech.
 - **Create:** 3D · Audio · Image · Text · Video, each with its choices: (create, edit, read text), voice (built-in, described or cloned), transcription, loops and

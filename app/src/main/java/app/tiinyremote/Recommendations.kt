@@ -72,16 +72,17 @@ object Recs {
     }
 
     /**
-     * Claude's analysis of 3 Dec 2026 (leaderboards and papers per task, families, the Tiiny's NPU budget): replaces a
+     * Claude's analysis of 5 Dec 2026 (leaderboards and papers per task, families, the Tiiny's NPU budget, and this
+     * Tiiny's own speed and quality tests): replaces a
      * set reviewed before it once (see [load]); later reviews start from it.
      */
     private val BUILT_IN = RecSet(
-        "3 Dec 2026, two picks", "Claude's analysis",
+        "5 Dec 2026, two picks", "Claude's analysis",
         listOf(
-            Rec("chat", "Qwen/Qwen3.8-27B", "GPQA 89.2, LiveCodeBench 90.3; 52% beside 43% kept loaded"),
-            Rec("chat", "NousResearch/Arete-27B-Turbo", "Qwen3.8 fine-tune, measured 8.3 here; 56%, fits at 99%"),
-            Rec("chatfast", "Qwen/Qwen3.6-35B-A3B-Turbo", "MoE: about 2.7× faster, slightly less capable"),
-            Rec("chatfast", "ornith-ai/Ornith-1.5-35B-A3B-Turbo", "code: SWE-bench Verified 79 vs 73.4"),
+            Rec("chat", "RadixArk/DaisyRose-27B-Turbo", "Qwen3.8 + RL on agent tasks; best here: 9.6 / 8.8; 56%, fits at 99%"),
+            Rec("chat", "Qwen/Qwen3.8-27B", "GPQA 89.2, LiveCodeBench 90.3; 52%: most room beside 43% kept"),
+            Rec("chatfast", "ornith-ai/Ornith-1.5-35B-A3B-Turbo", "MoE, 2.3× faster here; 8.6 / 8.0, SWE-bench V. 79"),
+            Rec("chatfast", "Qwen/Qwen3.6-35B-A3B-Turbo", "MoE, as fast; 8.0 / 8.0 here"),
             Rec("helper", "Qwen/Qwen3.5-9B-Turbo", "GPQA 81.7, best under 10B; 24% NPU"),
             Rec("helper", "Qwen/Qwen3-4B-Instruct-2507", "no thinking: replies at once; 25% NPU"),
             Rec("image", "Qwen/Qwen-Image-2.1", "#1 open model, Artificial Analysis image arena"),
@@ -99,7 +100,7 @@ object Recs {
             Rec("ocr", "zai-org/GLM-OCR", "OmniDocBench 94.6, #1; 4% NPU"),
             Rec("ocr", "baidu/Unlimited-Ocr", "long documents: 40+ pages in one pass"),
             Rec("transcribe", "nvidia/Parakeet-TDT-0.6B-V3", "25 languages incl. German, WER 6.34; 5% keeps room"),
-            Rec("transcribe", "Qwen/Qwen3-ASR-1.7B", "most accurate, 52 languages; 8%: too big kept loaded"),
+            Rec("transcribe", "Qwen/Qwen3-ASR-1.7B", "most accurate, 52 languages; 24%: too big kept loaded"),
             Rec("meetings", "OpenMOSS-Team/MOSS-Transcribe-Diarize", "won MLC-SLM 2026: speakers and times"),
             Rec("speech", "k2-fsa/OmniVoice", "9-language WER 3.25 (Qwen3-TTS 4.11), German"),
             Rec("speech", "openbmb/VoxCPM2", "best voice cloning: similarity 75.2"),
@@ -109,7 +110,7 @@ object Recs {
             Rec("song", "m-a-p/YuE2-3B", "songs with lyrics; maker's claim, 14% NPU"),
             Rec("loop", "RoyalCities/Foundation-1", "loops at a set tempo, 5% NPU"),
             Rec("mesh", "microsoft/TRELLIS.2-4B", "fast, PBR materials, 6% NPU"),
-            Rec("mesh", "Tencent/Hunyuan3d-2.1", "highest detail at most settings, 22% NPU"),
+            Rec("mesh", "Tencent/Hunyuan3d-2.1", "highest detail at most settings, 9% NPU"),
             Rec("video", "lightx2v/MiniMax-H3-Turbo", "the Store's video model"),
             Rec("embed", "Qwen/Qwen3-Embedding-0.6B", "small and good, 1% NPU"),
             Rec("embed", "nvidia/Nemotron-3-Embed-1B-BF16", "better retrieval (RTEB 72.4), 7% NPU"),

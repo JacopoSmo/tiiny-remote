@@ -173,4 +173,21 @@ class QualityMathTest {
         assertEquals(9000, gradeRoom(3))
         assertEquals(16000, gradeRoom(9))
     }
+
+    @Test fun eachTaskByItsOwnGrader() {
+        // "summary" is graded by Small (the best at it); Small's own summary answer by Big (verdicts2): 3 instead of 6.
+        val t = QualityMath.TASKS.first { it.check.isBlank() }.id
+        val r = raw().copy(judges = mapOf(t to "Small"), judges2 = mapOf(t to "Big"),
+            verdicts2 = mapOf(t to "{\"A\": {\"score\": 3}, \"B\": {\"score\": 8}}"))
+        val g = QualityMath.graded(r)
+        val small = g.first { it.first.model == "Small" }
+        assertEquals(3.0, small.first.perTask.getValue(t), 0.0)
+        assertEquals("Big", small.second) // its summary by Big as second grader, the rest by Big too
+        // Big's grades all come from the first verdicts: its summary by Small, the rest by itself.
+        assertEquals(8.0, g.first { it.first.model == "Big" }.first.perTask.getValue(t), 0.0)
+        assertTrue(QualityMath.summary(r).contains("Graded per task by the model best at it"))
+        val back = QualityMath.raw(QualityMath.rawJson(r))
+        assertEquals(r.judges, back.judges)
+        assertEquals(r.judges2, back.judges2)
+    }
 }

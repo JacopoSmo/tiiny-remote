@@ -551,7 +551,9 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 scope.launch {
                     searxTest = try {
                         val found = withContext(Dispatchers.IO) { WebSearch.search(cfg, "Tiiny AI", 3) }
-                        if (found.hits.isEmpty()) "Reachable, but no results came back." else "Works via ${found.via}: ${found.hits.size} results, e.g. ${found.hits.first().title}"
+                        if (found.hits.isEmpty()) "Reachable, but no results came back." else "Works via ${found.via}: ${found.hits.size} results, e.g. ${found.hits.first().title}" +
+                            // On Auto, a SearXNG that gave nothing is said, not hidden behind the phone's search.
+                            (found.skipped.firstOrNull { it.startsWith("SearXNG") }?.let { "\n(Not via $it)" } ?: "")
                     } catch (e: Exception) {
                         e.message ?: e.toString()
                     }

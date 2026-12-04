@@ -65,6 +65,8 @@ internal data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, 
 internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val t = st.tests
     val chatModels = s.models.filter { it.isChat }.sortedBy { it.name.lowercase() }
+    // Who grades each task (taskGraders) is worked out from the models on the Tiiny.
+    androidx.compose.runtime.SideEffect { t.knownModels = chatModels }
     val quality by t.quality.collectAsState()
     var chosen by remember { mutableStateOf(t.qualitySet().filter { id -> chatModels.any { it.id == id } }) }
     var results by remember { mutableStateOf(false) }
@@ -345,7 +347,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         ) + set.tasks.map { t ->
                             StatCol<QualityRecord>(t.title, 84.dp, { g(it.perTask[t.id]) + if (t.id in it.noThink) " ✱" else "" }, { it.perTask[t.id] })
                         } + listOf(
-                            StatCol("s per answer", 80.dp, { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
+                            StatCol("s per answer", 60.dp, { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
                             StatCol("Graded by", 120.dp, { it.judge }),
                             StatCol("Where", 56.dp, { (if (it.by == "nas") "NAS" else "phone") + if (it.note.isNotBlank()) " ⚠" else "" }),
                         ),

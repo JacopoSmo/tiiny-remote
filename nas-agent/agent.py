@@ -9,6 +9,7 @@ import datetime as dt
 import email
 import email.header
 import email.utils
+import hashlib
 import hmac
 import html
 import imaplib
@@ -29,7 +30,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.6.6"
+VERSION = "2.6.7"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -273,7 +274,12 @@ def search(query, news=False, count=8):
             # News: of the day, else of the week; a handful only (2 stray items, say) goes on to Google News.
             for extra in (["&categories=news&time_range=day", "&categories=news&time_range=week"] if news else [""]):
                 _, _, raw = http(f"{searx}/search?q={urllib.parse.quote(query)}&format=json{extra}", timeout=15)
-                hits = [(r.get("title", ""), r.get("url", ""), r.get("content", "")) for r in json.loads(raw).get("results", [])]
+                got = json.loads(raw)
+                hits = [(r.get("title", ""), r.get("url", ""), r.get("content", "")) for r in got.get("results", [])]
+                if not hits and isinstance(got.get("unresponsive_engines"), list):
+                    names = [" ".join(str(x) for x in e) if isinstance(e, (list, tuple)) else str(e)
+                             for e in got["unresponsive_engines"][:6]]
+                    log("SearXNG gave nothing; engines that didn't answer: " + ", ".join(names))
                 hits = [h for h in hits if h[1].startswith(("http://", "https://"))][:count]
                 if hits and (not news or len(hits) >= 4):
                     return hits, "SearXNG"
@@ -360,10 +366,46 @@ def mailboxes():
     return [b for b in boxes if isinstance(b, dict) and b.get("host") and b.get("user") and b.get("password")]
 
 
+MAIL_PINS = os.path.join(DATA, "mail_pins.json")
+
+
+def check_mail_pin(key, der):
+    """A mail server's certificate ([der]) pinned on first contact; afterwards it must stay the same."""
+    if not der:
+        raise RuntimeError("the server showed no certificate")
+    fp = hashlib.sha256(der).hexdigest()
+    try:
+        with open(MAIL_PINS) as f:
+            pins = json.load(f)
+    except (OSError, ValueError):
+        pins = {}
+    if key not in pins:
+        pins[key] = fp
+        save(MAIL_PINS, pins)
+        log(f"Email: certificate of {key} pinned ({fp[:16]}…)")
+    elif pins[key] != fp:
+        raise RuntimeError(f"the certificate of {key} differs from the pinned one (set up anew? Forget certificate in the app)")
+
+
 def fetch_mail(c, since, unread_only, limit):
     """One account's mail since [since]: [(when, msg)], newest first."""
     if c.get("ssl", True):
         m = imaplib.IMAP4_SSL(c["host"], int(c.get("port", 993)), ssl_context=ssl.create_default_context(), timeout=30)
+    elif c.get("pin"):
+        # Its own certificate (Proton's Bridge, agent 2.6.7): STARTTLS without the usual check, then the certificate
+        # pinned the first time and required to stay the same, before the password is sent.
+        m = imaplib.IMAP4(c["host"], int(c.get("port", 143)), timeout=30)
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        m.starttls(ssl_context=ctx)
+        try:
+            # A new pin after "Forget certificate" in the app (agent 2.6.7): its count is part of the key.
+            check_mail_pin(f"{c['host'].strip().lower()}:{c.get('port', 143)}#{int(c.get('pin_reset', 0))}",
+                           m.sock.getpeercert(binary_form=True))
+        except Exception:
+            m.shutdown()
+            raise
     else:
         m = imaplib.IMAP4(c["host"], int(c.get("port", 143)), timeout=30)
         m.starttls(ssl_context=ssl.create_default_context())  # never a password in plain text
@@ -1080,6 +1122,16 @@ def thinking_mode(model):
     return mode
 
 
+def qwen_sampling(body, model, thinking=True):
+    """Qwen's own sampling for its models (model card), as the app does since 5.6.5: thinking temperature 0.6 and
+    top_p 0.95, without 0.7 and 0.8. Qwen warns that greedy decoding makes thinking repeat endlessly (agent 2.6.7). Other
+    models and a temperature already set (grading at 0) are left as they are."""
+    if "qwen" in model.lower() and "temperature" not in body:
+        # top_k left out: the Tiiny is known to pass temperature and top_p through (device notes); top_k isn't.
+        body.update({"temperature": 0.6 if thinking else 0.7, "top_p": 0.95 if thinking else 0.8})
+    return body
+
+
 def thinking_off(body, model):
     """As the app's Tools.thinking(on = false): gpt-oss by its effort, every other model by enable_thinking, "none"
     too (a model that reports it can't think may reason anyway, like Qwen-Image's prompt enhancers)."""
@@ -1298,6 +1350,7 @@ def both(fn_a, fn_b):
 def speed_pair(jid, big, small, n, texts, say):
     """[n] runs for a loaded pair; a run with an error is left out, not the pair (as on the phone)."""
     runs, checks, left, lost_in_row = [], [], 0, 0
+    reloaded = set()
 
     def pause():
         check_stop(jid)
@@ -1339,6 +1392,19 @@ def speed_pair(jid, big, small, n, texts, say):
         except Exception as e:
             left += 1
             log(f"Speed test: run {i} of {big['name']} + {small['name']} left out ({e})")
+            # A model taken off the NPU meanwhile (unloaded in the app, 4 Dec: all 5 runs lost in 4 s): loaded again
+            # before the next run, once per model and test.
+            try:
+                gone = [m for m in (big, small) if m["id"] not in running_ids()]
+            except Exception:
+                gone = []
+            if gone and not reloaded:
+                reloaded.add("pair")
+                log(f"Speed test: {', '.join(m['name'] for m in gone)} taken off the NPU meanwhile; loading the pair again")
+                try:
+                    only_loaded(jid, [big["id"], small["id"]], say)
+                except Exception as e2:
+                    log(f"Speed test: couldn't load the pair again ({e2})")
             if isinstance(e, Lost):
                 lost_in_row += 1
                 if lost_in_row >= 2 or not wait_back(jid, say):
@@ -1407,7 +1473,8 @@ THINK_ROOM = 16384
 def set_aside(jid, s, say):
     """Before a quality test: the helper and the decision models (spec "aside", "aside_prefixes") unloaded, so nothing
     else works beside the tested model and the timing is clean. The ones that were loaded; load_aside puts them back."""
-    keep = {m["id"] for m in s["models"]} | {s["judge"]["id"]}
+    graders = [s.get("judge"), s.get("judge2")] + [t.get(k) for t in s.get("tasks", []) for k in ("judge", "judge2")]
+    keep = {m["id"] for m in s["models"]} | {g["id"] for g in graders if isinstance(g, dict) and g.get("id")}
     ids, prefixes = set(s.get("aside") or []), tuple(s.get("aside_prefixes") or [])
     off = [m for m in running_ids() if m not in keep and (m in ids or (prefixes and m.startswith(prefixes)))]
     for m in off:
@@ -1498,31 +1565,58 @@ def quality_job(j, say):
     for t in tasks:
         if t not in regrade and t["id"] in given_verdicts:
             verdicts[t["id"]] = given_verdicts[t["id"]]
-    if regrade:
-        make_room(jid, judge["id"], say)
-    for k, t in enumerate(tasks):
-        if t in regrade:
-            verdicts[t["id"]] = grade_task(jid, judge, s, t, answers, k, len(tasks), say)
-    # The grader among the tested models (agent 2.5.9): its own answers are graded by the second grader as well, in
+    # Each task by its own grader where the app names one (agent 2.6.7: the model best at it, which wrote it), else
+    # the set's grader; grouped so each grader loads once.
+    def grader_of(t):
+        g = t.get("judge")
+        return g if isinstance(g, dict) and g.get("id") else judge
+    default2 = s.get("judge2") if isinstance(s.get("judge2"), dict) and s["judge2"].get("id") else None
+
+    def second_of(t):
+        g = t.get("judge2")
+        g = g if isinstance(g, dict) and g.get("id") else default2
+        return g if g and g["id"] != grader_of(t)["id"] else None
+    for gid in dict.fromkeys(grader_of(t)["id"] for t in regrade):
+        g = next(grader_of(t) for t in regrade if grader_of(t)["id"] == gid)
+        make_room(jid, gid, say)
+        for k, t in enumerate(tasks):
+            if t in regrade and grader_of(t)["id"] == gid:
+                verdicts[t["id"]] = grade_task(jid, g, s, t, answers, k, len(tasks), say)
+    # A grader among the tested models (agent 2.5.9): its own answers are graded by the second grader as well, in
     # the same side-by-side way; the app takes the grader's own grade from that, the others' from the first.
-    judge2 = s.get("judge2") if isinstance(s.get("judge2"), dict) else None
     verdicts2 = {k: v for k, v in (s.get("given_verdicts2") or {}).items() if v}
     # Its answers may be among the given ones only: grading the grader's own answers afterwards, nothing asked again.
     tested = {m["name"] for m in models} | {a["model"] for a in given}
-    if judge2 and judge2.get("id") and judge["name"] in tested:
-        again2 = [t for t in tasks if not t.get("check") and (t["id"] in asked or t["id"] not in verdicts2)]
-        if again2:
-            make_room(jid, judge2["id"], say)
+    again2 = [t for t in tasks if not t.get("check") and grader_of(t)["name"] in tested and second_of(t)
+              and second_of(t)["id"] != grader_of(t)["id"] and (t["id"] in asked or t["id"] not in verdicts2)]
+    judges2 = {k: v for k, v in (s.get("given_judges2") or {}).items() if k in verdicts2 and isinstance(v, str)}
+    for gid in dict.fromkeys(second_of(t)["id"] for t in again2):
+        g2 = next(second_of(t) for t in again2 if second_of(t)["id"] == gid)
+        make_room(jid, gid, say)
         for k, t in enumerate(tasks):
-            if t in again2:
-                verdicts2[t["id"]] = grade_task(jid, judge2, s, t, answers, k, len(tasks), say, own=judge["name"])
-    else:
-        judge2 = None
+            if t in again2 and second_of(t)["id"] == gid:
+                verdicts2[t["id"]] = grade_task(jid, g2, s, t, answers, k, len(tasks), say, own=grader_of(t)["name"])
+                judges2[t["id"]] = g2["name"]
+    for t in tasks:
+        if not t.get("check") and grader_of(t)["name"] in tested and not second_of(t):
+            log(f"Quality test: {grader_of(t)['name']} graded its own answer to {t['title']} (no second grader known)")
+    # The set's second grader named only when it graded something of the set's grader.
+    judge2 = default2 if default2 and any(judges2.get(k) == default2["name"] or (k in verdicts2 and k not in judges2)
+                                          for k in verdicts2) else None
     raw = {"judge": judge["name"], "answers": answers, "order": s["order"], "verdicts": verdicts, "set": s.get("set", "reference")}
-    if judge2:
-        raw.update({"judge2": judge2["name"], "verdicts2": verdicts2})
+    per_task = {t["id"]: t["judge"]["name"] for t in tasks if isinstance(t.get("judge"), dict) and t["judge"].get("name")}
+    # A kept grade keeps who gave it (the app sends them back when it asks again).
+    for k, v in (s.get("given_judges") or {}).items():
+        if isinstance(v, str) and k in verdicts and not any(t["id"] == k for t in regrade):
+            per_task[k] = v
+    if per_task:
+        raw["judges"] = {k: v for k, v in per_task.items() if k in verdicts}
+        raw["judges2"] = {k: v for k, v in judges2.items() if k in per_task}
+    if judge2 or verdicts2:
+        raw.update({"judge2": judge2["name"] if judge2 else "", "verdicts2": verdicts2})
     graded = [t for t in tasks if not t.get("check")]
-    by = f"graded by {judge['name']}" if graded else "checked by the app"
+    by = (("graded per task by the model best at it" if len(set(per_task.values()) | ({judge["name"]} if len(per_task) < len(graded) else set())) > 1
+           else f"graded by {judge['name']}") if graded else "checked by the app")
     if graded and judge2:
         by += f" (its own answers by {judge2['name']})"
     if graded and len(graded) < len(tasks):
@@ -1544,6 +1638,10 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
     # with less, long tasks (summary, code, the letter) came back without a grade.
     room = grade_room(len(shown))
     body = {"model": judge["id"], "temperature": 0.0, "max_tokens": room, "messages": [{"role": "user", "content": prompt}]}
+    if "qwen" in judge["id"].lower():
+        # Thinking at temperature 0 is what Qwen warns makes it repeat (grading that wrote nothing after 14 min).
+        del body["temperature"]
+        qwen_sampling(body, judge["id"], True)
     try:
         info = {}
         verdict, secs = chat_streamed_retry(jid, judge["id"], body, lambda _m: None, info=info)
@@ -1871,6 +1969,7 @@ def run_chat(j, say):
             "messages": [{"role": "system", "content": s.get("system") or system()}, {"role": "user", "content": s["prompt"]}]}
     if s.get("thinking") == "off":
         thinking_off(body, s["model"])  # a long answer (a fresh set of tasks) that long thinking left no room for
+    qwen_sampling(body, s["model"], s.get("thinking") != "off")
     text, secs = chat_streamed_retry(jid, s["model"], body, say)
     if not text:
         raise RuntimeError("The model sent an empty answer (its thinking may have used up all its room).")
@@ -2169,6 +2268,7 @@ def review_round(jid, s, prompt, names, n, said):
             body["tools"] = LOOKUP_TOOLS
         if not think:
             thinking_off(body, s["model"])
+        qwen_sampling(body, s["model"], think)
         check_stop(jid)
         info = {}
         try:
@@ -2694,6 +2794,11 @@ def temps_tick():
     except RuntimeError as e:
         why = str(e)
         state = "needs-key" if why == "needs-key" else "error"
+        # A busy Tiiny misses the odd minute (4 Dec: "not reachable" and "reading 17 sensors" in turn all evening):
+        # only three misses in a row count, and are logged; the readings so far stay until they're 5 minutes old.
+        TEMPS["fails"] = TEMPS.get("fails", 0) + 1
+        if state == "error" and TEMPS["state"] == "ready" and TEMPS["fails"] < 3:
+            return
         if TEMPS["state"] != state or TEMPS["why"] != why:
             log("Temperatures: " + ("the Tiiny doesn't know the agent's key yet." if state == "needs-key" else why))
         TEMPS.update(state=state, why="" if state == "needs-key" else why)
@@ -2702,6 +2807,7 @@ def temps_tick():
         TEMPS.update(state="error", why=str(e)[:200])
         return
     t = int(time.time())
+    TEMPS["fails"] = 0
     if TEMPS["state"] != "ready":
         log(f"Temperatures: reading {len(now)} sensors on the Tiiny.")
     if JOB_HEAT["max"] is not None or RUN_LOCK.locked():
@@ -2882,7 +2988,7 @@ class Handler(BaseHTTPRequestHandler):
                 log(f"Status check: the Tiiny isn't reachable: {err}")
             return self.reply(200, {"version": VERSION, "automations": len(config().get("automations", [])),
                                     "tiiny_ok": not err, "tiiny_error": err, "app": CTX.app, "encrypted": self.encrypted(),
-                                    "running": sorted(r.split(":", 1)[1] for r in RUNNING if r.startswith(CTX.app + ":")),
+                                    "running": sorted(r.split(":", 1)[1] for r in list(RUNNING) if r.startswith(CTX.app + ":")),
                                     "jobs": sum(1 for j in jobs_all() if j.get("app", "normal") == CTX.app and j.get("status") in ("queued", "running"))})
         if path == "/backups":
             return self.reply(200, {"backups": backups()})
@@ -2916,7 +3022,9 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 since = 0.0
             # Compared as sent (to the millisecond): else the app's "since" fell just below the line and it came again.
-            lines = [[round(t, 3), m] for t, m in LOG_BUF if round(t, 3) > since][-1000:]
+            with LOG_LOCK:
+                buf = list(LOG_BUF)
+            lines = [[round(t, 3), m] for t, m in buf if round(t, 3) > since][-1000:]
             return self.reply(200, {"lines": lines, "now": time.time(), "version": VERSION})
         if path == "/jobs":
             return self.reply(200, {"jobs": [public_job(j) for j in jobs_all() if j.get("app", "normal") == CTX.app]})
