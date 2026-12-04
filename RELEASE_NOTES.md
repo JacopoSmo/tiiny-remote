@@ -36,6 +36,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **NAS agent 2.6.7:** reviews and chat jobs on Qwen models get Qwen's temperature and top_p, as the app does; a speed
   test whose model was unloaded meanwhile loads it again instead of losing every run; temperatures count as unreachable
   only after three misses in a row (no more flapping lines in the log).
+- **Fixes from the Slytherin:** news from SearXNG again tries the week when the day has nothing; statistics sort
+  numbers by value and names A–Z (a name like "DaisyRose-27B" no longer sorts as −27); Qwen graders grade with Qwen's
+  sampling instead of temperature 0 (phone and NAS); a grade kept on "ask again" keeps who gave it; a grader that had
+  to grade its own answer is said; renewed tasks that arrive after the set changed are dropped; Forget certificate
+  reaches the NAS agent too; a changed Bridge certificate gets a clear message.
 - **Log:** a model you unload is logged ("unloaded by you"), so a NAS test that fails because of it can be traced.
 - **SearXNG:** an empty answer is asked again in the general category in any language; if still nothing, the test
   names the engines that didn't answer (often blocked or rate-limited). On Auto, the phone's search takes over, and the

@@ -1264,8 +1264,11 @@ class Tests(
      */
     private fun grade(c: DeviceClient, judge: String, prompt: String, title: String = "", answers: Int = 1): String {
         val room = gradeRoom(answers)
-        val body = JSONObject().put("model", judge).put("stream", true).put("temperature", 0.0).put("max_tokens", room)
+        val body = JSONObject().put("model", judge).put("stream", true).put("max_tokens", room)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+        // Steady grades at temperature 0, except Qwen models: thinking at 0 is what Qwen warns makes them repeat (a
+        // grading that wrote nothing after 14 minutes); they get Qwen's own sampling.
+        if (judge.contains("qwen", ignoreCase = true)) Tools.sampling(body, judge, thinking = true) else body.put("temperature", 0.0)
         val t0 = System.nanoTime()
         val done = Work.labelled("Quality test: grading $title") { c.streamChat(body, { _, _ -> }, { qualityStop }) }
         val first = done.content
