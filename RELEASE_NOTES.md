@@ -19,6 +19,19 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.6.7
+- **More room to think, and a new depth, Very high:** Off · Auto · Low · Mid · High · Very high · Max.
+  - Chat: 4k · 8k · 16k · 24k · 48k tokens.
+  - Code, Ask and Learn: 8k · 16k · 24k · 32k · 64k.
+  - Code, Build: 16k · 32k · 48k · 64k · 128k.
+  The learnt room (5.6.6) works from these, up to each place's Max.
+- **Code on Auto never thinks less than Mid** (issue #1: a Build picked Low, thought past its 16k room in 18 minutes
+  and fell back to answering without thinking).
+- **A model whose memory is too small for the room** gets half as much, then half again, instead of straight down
+  to 8k (Code) or 4k (Chat).
+- **Room is time:** the thinking menu says so: about 15 tokens a second on Qwen3.8-27B (measured in issue #1), so 16k
+  take some 18 minutes and 128k over 2 hours.
+
 ## What's new in 5.6.6
 - **Thinking room learnt from the model's own answers:** per model, depth and place (Chat, Code's Ask, Build), one
   record per question or request (its largest step). After 10 answers at a depth, the room is what 9 of 10 needed,

@@ -594,12 +594,12 @@ internal fun ChatBubble(m: ChatMsg, live: Boolean, st: StudioViewModel, question
     }
 }
 
-/** The thinking-depth slider: Off, Auto, Low, Medium, High, Max. A model that always thinks (gpt-oss) can't go to Off. */
+/** The thinking-depth slider: Off, Auto, Low, Medium, High, Very high, Max. A model that always thinks (gpt-oss) can't go to Off. */
 @Composable
 internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? = null, places: List<String> = emptyList(), onChange: (String) -> Unit) {
     val depth = if (alwaysThinks && stored == "off") "low" else stored
     val i = DEPTHS.indexOf(depth).coerceAtLeast(0)
-    Column(Modifier.width(300.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.width(320.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text("Thinking: ${DEPTH_LABELS[depth]}", style = MaterialTheme.typography.titleSmall)
         Slider(
             value = i.toFloat(),
@@ -611,7 +611,7 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
             steps = DEPTHS.size - 2,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            for (d in DEPTHS) Text(if (d == "medium") "Mid" else DEPTH_LABELS.getValue(d), style = MaterialTheme.typography.labelSmall)
+            for (d in DEPTHS) Text(when (d) { "medium" -> "Mid"; "veryhigh" -> "V.high"; else -> DEPTH_LABELS.getValue(d) }, style = MaterialTheme.typography.labelSmall)
         }
         Spacer(Modifier.height(6.dp))
         Text(
@@ -621,8 +621,9 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
                 "low" -> "Thinks briefly. Good for simple questions and chat."
                 "medium" -> "Thinks as much as the model usually does."
                 "high" -> "Thinks carefully and checks its result. Slower; more room for the answer."
-                else -> "Thinks as long as it needs and double-checks every step. Slowest: on the 27B several minutes."
-            } + if (alwaysThinks) " This model always thinks: Off isn't possible, and its own Low, Medium and High are used." else
+                "veryhigh" -> "Thinks thoroughly, weighs alternatives and checks each step. Slower still."
+                else -> "Thinks as long as it needs and double-checks every step. Slowest."
+            } + (if (depth == "auto" && "build" in places) " Here never less than Mid: work on code isn't small talk." else "") + if (alwaysThinks) " This model always thinks: Off isn't possible, and its own Low, Medium and High are used." else
                 " The model is told how deeply to think; it mostly follows.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -642,7 +643,8 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
             )
             Text(
                 "* learnt from its own answers (after ${ThinkRoom.MIN_ANSWERS} at a depth: what 9 of 10 needed, plus half; " +
-                    "an answer cut off asks for twice its room; ${ThinkRoom.FLOOR / 1024}k to ${ThinkRoom.CAP / 1024}k); the others are the fixed room.",
+                    "never below half the fixed room; an answer cut off asks for twice its room, up to Max); the others are the fixed room. " +
+                    "Room is time: at about 15 tokens a second (Qwen3.8-27B thinking), 16k take some 18 minutes, 128k over 2 hours.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

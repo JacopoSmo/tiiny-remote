@@ -86,8 +86,8 @@ private const val PAGE_SYSTEM = "You condense a web page for another assistant w
     "NOTHING RELEVANT. Under 250 words, no preamble."
 
 /** Thinking depth on the chat's slider, shallowest first. */
-val DEPTHS = listOf("off", "auto", "low", "medium", "high", "max")
-val DEPTH_LABELS = mapOf("off" to "Off", "auto" to "Auto", "low" to "Low", "medium" to "Medium", "high" to "High", "max" to "Max")
+val DEPTHS = listOf("off", "auto", "low", "medium", "high", "veryhigh", "max")
+val DEPTH_LABELS = mapOf("off" to "Off", "auto" to "Auto", "low" to "Low", "medium" to "Medium", "high" to "High", "veryhigh" to "Very high", "max" to "Max")
 
 /** The chat's ways of answering: plain, Socratic (guides with questions), Student (teaches). */
 val CHAT_MODES = listOf("normal" to "Normal", "socratic" to "Socratic", "student" to "Student")
@@ -106,6 +106,7 @@ private const val STUDENT_PROMPT = "\n\nStudent mode: teach. Explain step by ste
 internal fun depthPrompt(level: String): String = when (level) {
     "low" -> "\n\nThink only briefly before answering: as little as the question needs."
     "high" -> "\n\nReason carefully before answering: work step by step, consider other readings of the question, and check your result."
+    "veryhigh" -> "\n\nReason thoroughly before answering: work step by step, weigh alternatives, and check each step and your result."
     "max" -> "\n\nTake all the time you need before answering: work step by step, explore alternatives, look for mistakes in " +
         "your own reasoning and verify every step and figure before you answer."
     else -> ""
@@ -2002,19 +2003,21 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 return d
                             }
                             val before = _all.value[id]?.lastOrNull()?.let { it.text.length + it.reasoning.length }
-                            var done = try {
+                            // The model's context can be too small for the room: half as much each time (48k → 24k → 12k
+                            // …, not straight down to 4k). Only when the Tiiny refused before writing anything.
+                            fun fitting(): DeviceClient.Completion = try {
                                 stream()
                             } catch (e: MediaException) {
-                                // The model's context can be too small for the bigger budget of High and Max: the usual one
-                                // then. Only when the Tiiny refused before writing anything, or the retry would repeat text.
                                 val wrote = _all.value[id]?.lastOrNull()?.let { it.text.length + it.reasoning.length } != before
                                 if (wrote || maxTokens <= 4096 || !Regex("(?i)context|max_tokens|maximum|too long|too large").containsMatchIn(e.message ?: "")) throw e
-                                ApiLog.add("No room for $maxTokens tokens with this model; answering with 4096", "Chat")
-                                maxTokens = 4096
+                                val was = maxTokens
+                                maxTokens = (maxTokens / 2).coerceAtLeast(4096)
+                                ApiLog.add("No room for ${was / 1024}k tokens with this model; answering with ${maxTokens / 1024}k", "Chat")
                                 learntBy = 0
                                 spoiled = true // the model's own limit, not a measurement of what it needs
-                                stream()
+                                fitting()
                             }
+                            var done = fitting()
                             // Going round in circles while thinking (nothing answered yet): its thinking is cleared and it
                             // starts once more with a penalty on repeating; a second loop is said, not hidden.
                             if (!chatStop.get() && watch.looped && done.calls.isEmpty() && done.content.isBlank()) {
@@ -2038,7 +2041,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 val cut = when {
                                     done.calls.isNotEmpty() || chatStop.get() -> null
                                     done.finish == "length" -> "Cut off: the answer reached the length limit. Say \"go on\" for the rest" +
-                                        if (maxTokens < ThinkRoom.CAP && level != "off") "; the next answers at this depth get more room." else ", or set Thinking higher for more room."
+                                        if (maxTokens < ThinkRoom.cap("chat") && level != "off") "; the next answers at this depth get more room." else ", or set Thinking higher for more room."
                                     !done.ended && done.content.isNotBlank() -> "The Tiiny stopped sending before the answer was done. Say \"go on\" for the rest."
                                     else -> null
                                 }
