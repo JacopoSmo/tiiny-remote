@@ -19,7 +19,7 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
-## What's new in 5.7.0
+## What's new in 5.6.9
 - **Statistics:** tap a column's heading to sort by it (numbers best first, text A–Z; again: the other way round, ▼/▲).
   Long headings take two lines, so the columns are narrower.
 - **Quality sets written by the best at each task:** the first Quality set is written whole by the best model; after
