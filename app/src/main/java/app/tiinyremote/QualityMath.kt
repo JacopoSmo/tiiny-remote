@@ -309,7 +309,7 @@ object QualityMath {
         return scores.joinToString("\n") { s ->
             "${s.model}: ${if (s.average.isNaN()) "—" else SpeedMath.f(s.average)} of 10" +
                 (if (s.secs.isNaN()) "" else " · ${SpeedMath.f(s.secs)} s per answer")
-        } + if (allChecked(tasks)) "\nChecked by the app (each task has one right answer)." else if (raw.judges.values.distinct().size > 1)
+        } + if (allChecked(tasks)) "\nChecked by the app (each task has one right answer)." else if (raw.judges.values.any { it != raw.judgeName })
             "\nGraded per task by the model best at it: " + tasks.filter { it.check.isBlank() && raw.verdicts[it.id] != null }
                 .groupBy { raw.graderOf(it.id) }.entries.joinToString("; ") { (g, l) -> "$g (${l.joinToString(", ") { it.title }})" } +
                 ". A grader's own answer was graded by the second best at that task." else
