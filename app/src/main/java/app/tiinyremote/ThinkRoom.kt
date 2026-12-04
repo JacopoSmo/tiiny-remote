@@ -15,7 +15,10 @@ object ThinkRoom {
     const val MIN_ANSWERS = 10
     const val KEEP = 30
     const val FLOOR = 4096
-    val LEVELS = listOf("low", "medium", "high", "veryhigh", "max")
+    val LEVELS = listOf("low", "medium", "high", "veryhigh", "max", "manual")
+    /** Manual: the room you type, in k tokens (learning still applies from it). */
+    const val MANUAL_MIN_K = 1
+    const val MANUAL_MAX_K = 256
 
     /**
      * The fixed room before enough answers (5.6.7, after issue #1: 16k wasn't enough for a Build at Low):
@@ -27,11 +30,27 @@ object ThinkRoom {
             "build" -> listOf(16, 32, 48, 64, 128)
             else -> listOf(8, 16, 24, 32, 64)
         }
-        return k[LEVELS.indexOf(level).coerceAtLeast(0)] * 1024
+        // Manual without a value typed yet: as Max.
+        return k[LEVELS.indexOf(level).coerceIn(0, k.lastIndex)] * 1024
     }
+
+    private fun manualPrefs(ctx: Context) = ctx.getSharedPreferences("think_room_manual", Context.MODE_PRIVATE)
+
+    /** The room typed for Manual in [place], in tokens (Max until one is typed). */
+    fun manual(ctx: Context, place: String): Int =
+        manualPrefs(ctx).getInt(place, 0).takeIf { it > 0 } ?: default(place, "max")
+
+    fun setManual(ctx: Context, place: String, k: Int) =
+        manualPrefs(ctx).edit().putInt(place, k.coerceIn(MANUAL_MIN_K, MANUAL_MAX_K) * 1024).apply()
+
+    /** The fixed room for [level] in [place]: Manual's is the one typed. */
+    fun fixed(ctx: Context, place: String, level: String): Int = if (level == "manual") manual(ctx, place) else default(place, level)
 
     /** The most a place ever gives: its Max. */
     fun cap(place: String): Int = default(place, "max")
+
+    /** The most [level] in [place] ever gets: Max, or the Manual room when that's larger. */
+    fun capFor(ctx: Context, place: String, level: String): Int = maxOf(cap(place), fixed(ctx, place, level))
 
     data class Seen(val tokens: Int, val cut: Boolean)
 
@@ -64,7 +83,9 @@ object ThinkRoom {
     /** The room to give, and from how many answers it was learnt (0: the fixed room). */
     fun room(ctx: Context, place: String, model: String, level: String): Pair<Int, Int> {
         val s = seen(ctx, place, model, level)
-        return learnt(s, default(place, level), cap(place))?.let { it to s.size } ?: (default(place, level) to 0)
+        val fixed = fixed(ctx, place, level)
+        // Manual may go past Max: its cap is the larger of the two.
+        return learnt(s, fixed, capFor(ctx, place, level))?.let { it to s.size } ?: (fixed to 0)
     }
 
     /**
@@ -90,7 +111,7 @@ object ThinkRoom {
     /** "Low 6k* · Mid 9k* · High 8k · Max 24k" for one place; * = learnt. */
     fun line(ctx: Context, place: String, model: String): String = LEVELS.joinToString(" · ") { l ->
         val (r, n) = room(ctx, place, model, l)
-        (when (l) { "medium" -> "Mid"; "veryhigh" -> "V.high"; else -> DEPTH_LABELS.getValue(l) }) + " ${r / 1024}k" + if (n > 0) "*" else ""
+        (when (l) { "medium" -> "Mid"; "veryhigh" -> "V.high"; "manual" -> "Manual"; else -> DEPTH_LABELS.getValue(l) }) + " ${r / 1024}k" + if (n > 0) "*" else ""
     }
 
     /** Anything recorded for [model] yet (Reset is offered then). */

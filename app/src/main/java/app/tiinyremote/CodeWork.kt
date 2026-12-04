@@ -277,7 +277,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                         depth == "off" && tm == "always" -> "low"
                         else -> depth
                     }
-                    val effort = when (level) { "off", "low" -> "low"; "medium" -> "medium"; else -> "high" }
+                    val effort = when (level) { "off", "low" -> "low"; "medium", "manual" -> "medium"; else -> "high" }
                     // A model that thinks when told to is asked for the depth in words, with the request (not in the
                     // system part, which the Tiiny's prompt cache keys on).
                     depthPrompt(level).trim().takeIf { it.isNotEmpty() && (tm == "switch" || level == "max") }?.let { d ->
@@ -356,8 +356,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         var done = fitting()
                         // A file cut off mid-write by the limit (its tool call incomplete): that step once more with twice the room.
-                        if (!halt.get() && done.finish == "length" && done.calls.isNotEmpty() && room < ThinkRoom.cap(place)) {
-                            room = minOf(ThinkRoom.cap(place), room * 2)
+                        if (!halt.get() && done.finish == "length" && done.calls.isNotEmpty() && room < ThinkRoom.capFor(getApplication(), place, level)) {
+                            room = minOf(ThinkRoom.capFor(getApplication(), place, level), room * 2)
                             ApiLog.add("Code: a step reached its limit mid-call; once more with ${room / 1024}k", "Code", isProblem = true)
                             withContext(Dispatchers.Main) { _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().copy(reasoning = "") }
                             done = ask()

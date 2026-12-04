@@ -86,8 +86,9 @@ private const val PAGE_SYSTEM = "You condense a web page for another assistant w
     "NOTHING RELEVANT. Under 250 words, no preamble."
 
 /** Thinking depth on the chat's slider, shallowest first. */
-val DEPTHS = listOf("off", "auto", "low", "medium", "high", "veryhigh", "max")
-val DEPTH_LABELS = mapOf("off" to "Off", "auto" to "Auto", "low" to "Low", "medium" to "Medium", "high" to "High", "veryhigh" to "Very high", "max" to "Max")
+val DEPTHS = listOf("off", "auto", "low", "medium", "high", "veryhigh", "max", "manual")
+/** Manual: thinks as the model usually does (like Medium), with the room you type. */
+val DEPTH_LABELS = mapOf("off" to "Off", "auto" to "Auto", "low" to "Low", "medium" to "Medium", "high" to "High", "veryhigh" to "Very high", "max" to "Max", "manual" to "Manual")
 
 /** The chat's ways of answering: plain, Socratic (guides with questions), Student (teaches). */
 val CHAT_MODES = listOf("normal" to "Normal", "socratic" to "Socratic", "student" to "Student")
@@ -1949,7 +1950,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     // chat (about 4,000 tokens on) the effort of the turn before is kept; short chats cost little to re-read.
                     val wanted = when (level) {
                         "off", "low" -> "low"
-                        "medium" -> "medium"
+                        "medium", "manual" -> "medium"
                         else -> "high"
                     }
                     val effort = if (mode == "always" && convo.toString().length > LONG_CHAT_CHARS) {
@@ -2041,7 +2042,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 val cut = when {
                                     done.calls.isNotEmpty() || chatStop.get() -> null
                                     done.finish == "length" -> "Cut off: the answer reached the length limit. Say \"go on\" for the rest" +
-                                        if (maxTokens < ThinkRoom.cap("chat") && level != "off") "; the next answers at this depth get more room." else ", or set Thinking higher for more room."
+                                        if (maxTokens < ThinkRoom.capFor(getApplication(), "chat", level) && level != "off") "; the next answers at this depth get more room." else ", or set Thinking higher for more room."
                                     !done.ended && done.content.isNotBlank() -> "The Tiiny stopped sending before the answer was done. Say \"go on\" for the rest."
                                     else -> null
                                 }

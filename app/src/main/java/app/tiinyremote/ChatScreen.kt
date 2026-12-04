@@ -599,7 +599,7 @@ internal fun ChatBubble(m: ChatMsg, live: Boolean, st: StudioViewModel, question
 internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? = null, places: List<String> = emptyList(), onChange: (String) -> Unit) {
     val depth = if (alwaysThinks && stored == "off") "low" else stored
     val i = DEPTHS.indexOf(depth).coerceAtLeast(0)
-    Column(Modifier.width(320.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.width(340.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text("Thinking: ${DEPTH_LABELS[depth]}", style = MaterialTheme.typography.titleSmall)
         Slider(
             value = i.toFloat(),
@@ -611,7 +611,7 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
             steps = DEPTHS.size - 2,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            for (d in DEPTHS) Text(when (d) { "medium" -> "Mid"; "veryhigh" -> "V.high"; else -> DEPTH_LABELS.getValue(d) }, style = MaterialTheme.typography.labelSmall)
+            for (d in DEPTHS) Text(when (d) { "medium" -> "Mid"; "veryhigh" -> "V.high"; "manual" -> "Man."; else -> DEPTH_LABELS.getValue(d) }, style = MaterialTheme.typography.labelSmall)
         }
         Spacer(Modifier.height(6.dp))
         Text(
@@ -622,6 +622,7 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
                 "medium" -> "Thinks as much as the model usually does."
                 "high" -> "Thinks carefully and checks its result. Slower; more room for the answer."
                 "veryhigh" -> "Thinks thoroughly, weighs alternatives and checks each step. Slower still."
+                "manual" -> "Thinks as the model usually does (like Mid), with the room you type below."
                 else -> "Thinks as long as it needs and double-checks every step. Slowest."
             } + (if (depth == "auto" && "build" in places) " Here never less than Mid: work on code isn't small talk." else "") + if (alwaysThinks) " This model always thinks: Off isn't possible, and its own Low, Medium and High are used." else
                 " The model is told how deeply to think; it mostly follows.",
@@ -632,6 +633,27 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
         if (model != null && places.isNotEmpty()) {
             val ctx = LocalContext.current
             var tick by remember { mutableStateOf(0) }
+            // Manual: the room typed here, per place (k tokens); learning still starts from it.
+            if (depth == "manual") for (place in places) {
+                var typed by remember(place) { mutableStateOf((ThinkRoom.manual(ctx, place) / 1024).toString()) }
+                val k = typed.toIntOrNull()
+                val ok = k != null && k in ThinkRoom.MANUAL_MIN_K..ThinkRoom.MANUAL_MAX_K
+                OutlinedTextField(
+                    value = typed,
+                    onValueChange = { v ->
+                        typed = v.filter { it.isDigit() }.take(3)
+                        typed.toIntOrNull()?.takeIf { it in ThinkRoom.MANUAL_MIN_K..ThinkRoom.MANUAL_MAX_K }?.let {
+                            ThinkRoom.setManual(ctx, place, it); tick++
+                        }
+                    },
+                    label = { Text((when (place) { "build" -> "Build"; "ask" -> "Ask, Learn"; else -> "Room" }) + " (k tokens)") },
+                    supportingText = { Text(if (ok) "${k!! * 1024} tokens" else "${ThinkRoom.MANUAL_MIN_K} to ${ThinkRoom.MANUAL_MAX_K}") },
+                    isError = !ok,
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                )
+            }
             // Read once per model (and after Reset), not at every redraw of the slider.
             val lines = remember(model, tick) { places.map { it to ThinkRoom.line(ctx, it, model) } }
             val recorded = remember(model, tick) { ThinkRoom.anyRecorded(ctx, model) }
