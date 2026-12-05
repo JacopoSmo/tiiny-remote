@@ -954,3 +954,24 @@ class LeftOverJobs(unittest.TestCase):
         self.assertTrue(agent.run_now("b"))
         self.assertEqual("now", next(j for j in agent.load(agent.JOBS_F, []) if j["id"] == "b")["when"])
         self.assertFalse(agent.run_now("a"))
+
+
+class JobFiles(unittest.TestCase):
+    def test_spec_in_its_own_file_and_progress_in_memory(self):
+        d = tempfile.mkdtemp()
+        with mock.patch.object(agent, "JOBS_F", os.path.join(d, "jobs.json")), mock.patch.object(agent, "JOBS_DIR", d):
+            agent.CTX.app = "normal"
+            j = agent.new_job({"kind": "chat", "spec": {"model": "m", "prompt": "p" * 1000}, "title": "t"})
+            self.assertNotIn("spec", agent.load(agent.JOBS_F, [])[0])
+            self.assertEqual("m", agent.load_spec(j)["model"])
+            before = os.path.getmtime(agent.JOBS_F)
+            agent.job_update(j["id"], progress="writing 3k")
+            self.assertEqual(before, os.path.getmtime(agent.JOBS_F))
+            self.assertEqual("writing 3k", agent.public_job(agent.jobs_all()[0])["progress"])
+            # An older agent's job, spec inline: moved out once.
+            lst = agent.load(agent.JOBS_F, [])
+            lst.append({"id": "old1", "status": "queued", "kind": "chat", "spec": {"model": "x"}})
+            agent.save(agent.JOBS_F, lst)
+            agent.move_specs()
+            self.assertNotIn("spec", agent.load(agent.JOBS_F, [])[-1])
+            self.assertEqual("x", agent.load_spec({"id": "old1"})["model"])

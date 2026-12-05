@@ -30,7 +30,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.6.9"
+VERSION = "2.7.0"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -942,7 +942,16 @@ def jobs_all():
         return load(JOBS_F, [])
 
 
+# A running job's progress line lives here, not in jobs.json (agent 2.7.0): rewriting the whole file (with every
+# queued job) on each line, every few seconds while a model writes, wore the NAS's disk and held the lock.
+PROGRESS = {}
+
+
 def job_update(jid, **kw):
+    if set(kw) == {"progress"}:
+        PROGRESS[jid] = kw["progress"]
+        return
+    PROGRESS.pop(jid, None) if "status" in kw else None
     with LOCK:
         lst = load(JOBS_F, [])
         for j in lst:
@@ -2449,6 +2458,7 @@ def run_job(j):
         cooled = 0
         try:
             cooled = cool_down(jid, say)
+            j = dict(j, spec=load_spec(j))
             result, summary = RUNNERS[j["kind"]](j, say)
             status = "done"
         except Stopped:
@@ -2606,13 +2616,15 @@ def new_job(spec_in):
     # queue entry is tapped (agent 2.5.3).
     j = {"id": jid, "app": CTX.app, "kind": kind, "when": when, "title": str(spec_in.get("title", kind))[:120],
          "about": str(spec_in.get("about", ""))[:4000],
-         "spec": spec, "status": "queued", "created": int(time.time() * 1000), "progress": "", "summary": "", "files": []}
+         "status": "queued", "created": int(time.time() * 1000), "progress": "", "summary": "", "files": []}
     with LOCK:
         lst = load(JOBS_F, [])
         if any(x.get("id") == jid for x in lst):
             raise ValueError("a job with this id exists")
         if sum(1 for x in lst if x.get("status") == "queued") >= 50:
             raise ValueError("the queue is full (50 jobs)")
+        # The spec (it can hold long texts and pictures) in the job's own file, not in jobs.json (agent 2.7.0).
+        save(spec_path(jid), spec)
         lst.append(j)
         save(JOBS_F, lst)
     JOB_WAKE.set()
@@ -2621,8 +2633,41 @@ def new_job(spec_in):
 
 
 def public_job(j):
-    """A job as the app sees it in lists: without its spec (that can hold long texts and images)."""
-    return {k: v for k, v in j.items() if k != "spec"}
+    """A job as the app sees it in lists: without its spec (that can hold long texts and images), with its progress."""
+    out = {k: v for k, v in j.items() if k != "spec"}
+    if j.get("id") in PROGRESS:
+        out["progress"] = PROGRESS[j["id"]]
+    return out
+
+
+def spec_path(jid):
+    return os.path.join(job_dir(jid), "spec.json")
+
+
+def load_spec(j):
+    """A job's spec: from its own file (agent 2.7.0), or still in the record (queued by an older agent)."""
+    if isinstance(j.get("spec"), dict):
+        return j["spec"]
+    try:
+        with open(spec_path(j["id"]), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        raise RuntimeError("the job's spec is missing (send it again)")
+
+
+def move_specs():
+    """Specs kept in jobs.json by an older agent moved to their own files, once at start."""
+    with LOCK:
+        lst = load(JOBS_F, [])
+        moved = 0
+        for j in lst:
+            if isinstance(j.get("spec"), dict):
+                save(spec_path(j["id"]), j.pop("spec"))
+                moved += 1
+        if moved:
+            save(JOBS_F, lst)
+    if moved:
+        log(f"Jobs: {moved} spec(s) moved to their own files")
 
 
 def stop_job(jid, now):
@@ -3246,6 +3291,7 @@ def main():
         raise SystemExit("Set AGENT_TOKEN to a random secret of at least 16 characters (e.g. openssl rand -hex 24).")
     os.makedirs(DATA, exist_ok=True)
     load_log()
+    move_specs()
     requeue_interrupted()
     threading.Thread(target=scheduler, daemon=True).start()
     threading.Thread(target=worker, daemon=True).start()
