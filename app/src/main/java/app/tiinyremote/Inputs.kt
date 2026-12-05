@@ -31,7 +31,8 @@ class PickedAudio(val bytes: ByteArray, val mime: String, val name: String, val 
 
 object Inputs {
     /** Larger files would run the phone out of memory (they're sent to the Tiiny in one piece). */
-    const val MAX_AUDIO = 300L * 1024 * 1024
+    /** An audio file in memory at most this big (a larger one ran the phone out of memory, and the app closed). */
+    const val MAX_AUDIO = 100L * 1024 * 1024
 
     /** Reads a stream, refusing more than `max` bytes instead of crashing on a huge file. */
     fun readCapped(input: java.io.InputStream, max: Long, what: String): ByteArray {
@@ -90,7 +91,13 @@ object Inputs {
         return PickedImage(out.toByteArray(), if (png) "image/png" else "image/jpeg", bmp)
     }
 
-    fun audio(ctx: Context, uri: Uri): PickedAudio {
+    fun audio(ctx: Context, uri: Uri): PickedAudio = try {
+        audioOrThrow(ctx, uri)
+    } catch (e: OutOfMemoryError) {
+        throw MediaException("That audio file is too big for the phone's memory: a shorter one, or MP3 instead of WAV or FLAC.")
+    }
+
+    private fun audioOrThrow(ctx: Context, uri: Uri): PickedAudio {
         val bytes = ctx.contentResolver.openInputStream(uri)?.use { readCapped(it, MAX_AUDIO, "That file") }
             ?: throw MediaException("Couldn't read that audio file.")
         var name = "audio"
@@ -119,10 +126,12 @@ object Inputs {
         return PickedAudio(bytes, mime, name, secs)
     }
 
-    /** An audio file decoded by the phone into a 16-bit WAV (at most ~10 minutes), or null if it can't be. */
+    /** An audio file decoded by the phone into a 16-bit WAV (at most ~5 minutes), or null if it can't be. */
     private fun decodeToWav(ctx: Context, uri: Uri): ByteArray? = try {
         decodeOrNull(ctx, uri)
     } catch (e: Exception) {
+        null
+    } catch (e: OutOfMemoryError) {
         null
     }
 
@@ -138,7 +147,7 @@ object Inputs {
             var rate = fmt.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE)
             var channels = fmt.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT)
             val pcm = java.io.ByteArrayOutputStream()
-            val limit = 600L * 48_000 * 2 * 2 // ~10 minutes of 48 kHz stereo
+            val limit = 300L * 48_000 * 2 * 2 // ~5 minutes of 48 kHz stereo (three copies of it fit in memory)
             try {
                 codec.configure(fmt, null, null, 0)
                 codec.start()

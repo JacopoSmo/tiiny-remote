@@ -122,13 +122,16 @@ class ResultStore(private val ctx: Context) {
 
     /** Puts trashed results back, files and all, in their place by date. */
     @Synchronized
-    fun untrash(list: List<ResultEntry>) {
-        for (e in list) {
+    fun untrash(list: List<ResultEntry>): Int {
+        // Only what is still waiting comes back: an Undo after the trash was emptied gives no cards without files.
+        val back = list.filter { File(trashDir, it.id).isDirectory }
+        for (e in back) {
             val box = File(trashDir, e.id)
             box.listFiles()?.forEach { f -> if (!f.renameTo(File(dir, f.name))) { f.copyTo(File(dir, f.name), true); f.delete() } }
             box.delete()
         }
-        write((all() + list).distinctBy { it.id }.sortedByDescending { it.created })
+        write((all() + back).distinctBy { it.id }.sortedByDescending { it.created })
+        return back.size
     }
 
     /** Deletes what's waiting for good (after the undo time, or when the app starts). */
@@ -218,7 +221,9 @@ class ResultStore(private val ctx: Context) {
         val resolver = ctx.contentResolver
         val target = resolver.insert(collection, values) ?: return null
         return try {
+            // No stream: nothing was written, so it isn't reported as saved (and the empty entry goes).
             resolver.openOutputStream(target)?.use { out -> File(dir, name).inputStream().use { it.copyTo(out) } }
+                ?: throw java.io.IOException("no stream")
             "$folder/Tiiny Remote"
         } catch (e: Exception) {
             resolver.delete(target, null, null)

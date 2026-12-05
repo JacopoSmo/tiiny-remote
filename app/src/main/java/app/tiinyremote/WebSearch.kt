@@ -412,13 +412,13 @@ object WebSearch {
     }
 
     /**
-     * The chat model chooses which pages to open, and a web page could talk it into trying addresses on your home
-     * network (the router, the NAS, the Tiiny). So open_page only goes to the public internet: names that resolve to
-     * private, local or loopback addresses are refused, at every redirect too.
+     * Whether [a] is in a home, local or special network (not the internet). The chat model chooses which pages to
+     * open, and a web page could talk it into trying addresses on your home network (the router, the NAS, the Tiiny):
+     * such addresses are refused, at every redirect too. A home network's public IPv6 addresses count as local: any
+     * address in the same /64 as one of the phone's own.
      */
-    /** Refuses addresses on the home network (and the phone itself): a page or a model mustn't reach the Tiiny or the NAS. */
-    /** Whether [a] is in a home, local or special network (not the internet). */
     internal fun isLocal(a: java.net.InetAddress): Boolean {
+        if (a is java.net.Inet6Address && ownPrefixes().any { p -> a.address.copyOfRange(0, 8).contentEquals(p) }) return true
         val b = a.address
         val ula = b.size == 16 && (b[0].toInt() and 0xFE) == 0xFC // IPv6 fc00::/7
         val cgnat = b.size == 4 && (b[0].toInt() and 0xFF) == 100 && (b[1].toInt() and 0xC0) == 64 // 100.64/10
@@ -429,6 +429,14 @@ object WebSearch {
         val innerLocal = inner != null && (inner.isLoopbackAddress || inner.isSiteLocalAddress || inner.isLinkLocalAddress || inner.isAnyLocalAddress)
         return a.isLoopbackAddress || a.isSiteLocalAddress || a.isLinkLocalAddress || a.isAnyLocalAddress || a.isMulticastAddress || ula || cgnat || innerLocal
     }
+
+    /** The /64 prefixes of the phone's own global IPv6 addresses (the home network's, on its Wi-Fi). */
+    private fun ownPrefixes(): List<ByteArray> = runCatching {
+        java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().flatMap { it.inetAddresses.toList() }
+            .filterIsInstance<java.net.Inet6Address>()
+            .filter { !it.isLoopbackAddress && !it.isLinkLocalAddress && !it.isSiteLocalAddress }
+            .map { it.address.copyOfRange(0, 8) }
+    }.getOrDefault(emptyList())
 
     /** The host's address when every address it has is public (the first); else refused. */
     internal fun checkPublic(u: URL): java.net.InetAddress {

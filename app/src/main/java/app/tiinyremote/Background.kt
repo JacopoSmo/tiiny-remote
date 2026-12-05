@@ -238,7 +238,9 @@ object Notifier {
                     .setContentTitle("Tiiny Remote: an automation finished").build(),
             )
             .build()
-        app.getSystemService(NotificationManager::class.java).notify(ids.incrementAndGet(), n)
+        // Its own number per run: each run starts the app afresh, and a counter from 100 made the evening's result
+        // replace the morning's.
+        app.getSystemService(NotificationManager::class.java).notify(0x4000_0000 or (run.id.hashCode() and 0x3FFF_FFFF), n)
     }
 
     /** "Done" notice, when that's turned on and the app isn't on screen (you'd see it there anyway). */
@@ -265,4 +267,10 @@ object Notifier {
             .build()
         app.getSystemService(NotificationManager::class.java).notify(ids.incrementAndGet(), n)
     }
+}
+
+
+/** Work that outlives a screen (a backup): the app's own scope, on the main thread like a screen's. */
+object AppScope : kotlinx.coroutines.CoroutineScope {
+    override val coroutineContext = kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main
 }

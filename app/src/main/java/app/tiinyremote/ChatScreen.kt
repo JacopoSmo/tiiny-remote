@@ -831,15 +831,19 @@ internal fun GalleryImagePicker(st: StudioViewModel, onClose: () -> Unit, onPick
                     TextButton(onClick = onClose) { Text("✕") }
                 }
                 if (pics.isEmpty()) Text("No images made yet.", style = MaterialTheme.typography.bodyMedium)
-                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (row in pics.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for ((e, name) in row) {
-                            val bmp = rememberThumbnail(st.store.file(name), 256)
-                            Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(8.dp)).clickable { onPick(name) }) {
-                                if (bmp != null) Image(bmp.asImageBitmap(), e.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                            }
+                // Only the rows on screen are drawn (and their images read): hundreds of images no longer fill the memory.
+                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
+                    modifier = Modifier.heightIn(max = 480.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(pics.size, key = { "$it:" + pics[it].second }) { i ->
+                        val (e, name) = pics[i]
+                        val bmp = rememberThumbnail(st.store.file(name), 256)
+                        Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp)).clickable { onPick(name) }) {
+                            if (bmp != null) Image(bmp.asImageBitmap(), e.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
@@ -874,8 +878,9 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
     // Asked from outside (Quick Settings tile, widget, shortcut): start recording right away.
     val quick by Nav.dictate.collectAsState()
     LaunchedEffect(quick, hasAsr) {
-        if (quick && hasAsr && !recording) {
-            Nav.dictate.value = false
+        if (quick > 0 && System.currentTimeMillis() - quick > 15_000) Nav.dictate.value = 0L
+        else if (quick > 0 && hasAsr && !recording) {
+            Nav.dictate.value = 0L
             if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
             ) start() else ask.launch(android.Manifest.permission.RECORD_AUDIO)

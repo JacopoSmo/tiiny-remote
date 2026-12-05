@@ -32,7 +32,9 @@ object Discover {
     private fun myNet(ctx: Context): Pair<IntArray, Int>? {
         val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return null
         // The Wi-Fi network itself, not a VPN on top of it.
-        val net = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
+        val net = cm.allNetworks.firstOrNull { n ->
+            cm.getNetworkCapabilities(n)?.let { it.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) && !it.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) } == true
+        }
             ?: return null
         val la = cm.getLinkProperties(net)?.linkAddresses?.firstOrNull { it.address is Inet4Address } ?: return null
         val b = la.address.address.map { it.toInt() and 0xFF }.toIntArray()
@@ -71,7 +73,7 @@ object Discover {
     private suspend fun findIn(ctx: Context, base: String, me: Int, step: (Float) -> Unit): List<String> = withContext(Dispatchers.IO) {
         // The address saved in Settings first: if it's the Tiiny, done without asking the whole network.
         val key0 = Store(ctx).load().let { it.tiinyUrl to it.apiKey.trim().takeIf { k -> k.isNotEmpty() } }
-        val savedIp = runCatching { URL(key0.first.trim()).host }.getOrNull()
+        val savedIp = runCatching { URL(TiinyApi.normalize(key0.first.trim())).host }.getOrNull()
         if (savedIp != null && savedIp.startsWith(base)) {
             val plain = ask(savedIp, null)?.second?.let(::looksTiiny) == true
             if (plain || key0.second != null && ask(savedIp, key0.second)?.second?.let(::looksTiiny) == true) {

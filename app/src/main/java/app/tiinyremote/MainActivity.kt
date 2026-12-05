@@ -33,6 +33,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         QuickAccess.open(this, intent)?.let { Nav.request.value = it }
     }
 
@@ -40,6 +41,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         super.onStart()
         Background.visible = true
         AppLock.onStart(vm.state.value.settings)
+    }
+
+    override fun onDestroy() {
+        AppLock.onDestroy(this)
+        super.onDestroy()
     }
 
     override fun onStop() {
@@ -59,7 +65,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         AppUpdate.schedule(this, Store(this).load().dailyUpdateCheck)
         // Scheduled automations stay queued (after an update, say); what's already waiting is kept.
         AutoScheduler.scheduleAll(this)
-        QuickAccess.open(this, intent)?.let { Nav.request.value = it }
+        // Only on a fresh start: rebuilt after a rotation or a theme change, the launch request isn't run again.
+        if (savedInstanceState == null) QuickAccess.open(this, intent)?.let { Nav.request.value = it }
         QuickAccess.shortcuts(this)
         // Check the Tiiny only while the app is on screen; stops in the background to save battery.
         lifecycleScope.launch {
@@ -75,7 +82,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             androidx.compose.runtime.SideEffect { if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!set.appLock) }
             AppTheme(set.theme, set.style, if (!set.designedFonts) "system" else if (set.oneFace) "one" else "pair", set.lineIcons, set.lineColour) {
                 val locked by AppLock.locked.collectAsState()
-                if (locked) LockScreen { AppLock.ask(this) } else AppRoot(vm)
+                // The app's saved state (page, tool, the way back) is kept while the lock screen shows.
+                val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+                if (locked) LockScreen { AppLock.ask(this) } else holder.SaveableStateProvider("app") { AppRoot(vm) }
             }
         }
     }
@@ -131,8 +140,9 @@ fun LockScreen(ask: () -> Unit) {
 /** A screen to open, asked from outside the UI (a notification): AppRoot goes there and clears it. */
 object Nav {
     val request = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
-    /** Start dictating in Chat at once (tile, widget, shortcut). */
-    val dictate = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Start dictating in Chat at once (tile, widget, shortcut): when it was asked (0: not). Older than 15 s it lapses,
+     *  so the microphone never starts by itself long after (a draft typed meanwhile, no speech model yet). */
+    val dictate = kotlinx.coroutines.flow.MutableStateFlow(0L)
     /** Put the copied text into Translate (tile, widget, shortcut). */
     val translateClip = kotlinx.coroutines.flow.MutableStateFlow(false)
     /** A part of a page to scroll to once it's open ("night": Settings → Night shift, with the queue). */

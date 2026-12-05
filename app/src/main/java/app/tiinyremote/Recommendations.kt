@@ -33,7 +33,7 @@ object Recs {
         RecTask("chatfast", "Chat, fast · code", "quick everyday chat and writing code: speed close behind quality; quality must stay close to the best", bench = "SWE-bench Verified, LiveCodeBench, Terminal-Bench, Aider, output speed (tokens/s), GPQA Diamond"),
         RecTask("helper", "Fast helper (Test)", "a quick chat model loaded beside the main one: names chats, condenses pages and long chats, writes prompts. Rank: it must fit beside a main chat model (low NPU share, a pass-or-fail test), then speed (no thinking first, fast replies), then good enough at following instructions", kept = true, bench = "IFEval, MMLU-Pro, GPQA Diamond, hallucination (AA-Omniscience), output speed"),
         RecTask("image", "Create images", "text-to-image quality, text in images", bench = "Artificial Analysis text-to-image Elo, LMArena text-to-image, GenEval, DPG-Bench"),
-        RecTask("edit", "Edit images", "changing a photo with words", bench = "Artificial Analysis image editing Elo, LMArena image edit, GEdit-Bench, ImgEdit"),
+        RecTask("edit", "Edit images", "changing an image with words", bench = "Artificial Analysis image editing Elo, LMArena image edit, GEdit-Bench, ImgEdit"),
         RecTask("pe_t2i", "Prompts for Qwen-Image", "rewriting image prompts for Qwen-Image (prompt enhancer)"),
         RecTask("pe_i2i", "Edit prompts for Qwen-Image", "rewriting edit instructions for Qwen-Image (prompt enhancer)"),
         RecTask("q_extend", "Extend the image", "outpainting over green borders"),

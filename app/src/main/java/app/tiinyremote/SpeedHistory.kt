@@ -107,7 +107,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                         "for writing alone (prose / code), without the wait for the first word, where the Tiiny reports it. " +
                         "First word: how long a 300-token answer waits before the first word (reading the prompt, the Tiiny's start); " +
                         "the time measured less the model's own writing time. Draft gain: code against prose by the model's own figures, " +
-                        "how much the speculative decoding's guesses pay off for code. Together: how much sooner " +
+                        "how much the speculative decoding's guesses pay off for code (1.0×: the main model has no draft, as models without \"-Turbo\"). Together: how much sooner " +
                         "both finished at once than one after the other. Helper ×2: the same for the helper twice (usually 0%: the Tiiny takes one " +
                         "model's requests in turn). Helper job / Main job: seconds until each condenses the same chat, as the app asks (with any " +
                         "thinking): the real wait for a side job. Condenses pages: yes when the helper writes at least 25% faster than the main " +
@@ -176,14 +176,14 @@ fun LoadAheadDialog(onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Load ahead statistics") } },
         confirmButton = {
-            StatsActions("Load ahead statistics", { learned.ifEmpty { listOf("Nothing learned yet.") }.joinToString("\n") }, learned.isNotEmpty(), {
+            StatsActions("Load ahead statistics", { learned.ifEmpty { listOf("Nothing learnt yet.") }.joinToString("\n") }, learned.isNotEmpty(), {
                 LoadAhead.clear(ctx)
                 onClose()
             }, onClose)
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("What it has learned", style = MaterialTheme.typography.titleMedium)
+                Text("What it has learnt", style = MaterialTheme.typography.titleMedium)
                 if (learned.isEmpty()) Text(
                     "Nothing yet: a model counts for a weekday and hour once you've used it then on two different days in the last four weeks.",
                     style = MaterialTheme.typography.bodySmall,

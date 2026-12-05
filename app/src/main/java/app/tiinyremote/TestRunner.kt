@@ -345,7 +345,9 @@ class Tests(
 
     private fun loadSpeedHistory(): List<SpeedRecord> = try {
         val a = JSONArray(prefs.getString("speed_history", "[]"))
+        // Prompt enhancers were tested before 5.4.0 by mistake: their old results are left out.
         (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> SpeedRecord.from(o) } }
+            .filter { !isPromptEnhancerName(it.big) && !isPromptEnhancerName(it.small) }
     } catch (e: Exception) {
         emptyList()
     }
@@ -565,8 +567,8 @@ class Tests(
     }
 
     /** A pair's raw measurements (from the phone or the NAS) analysed, remembered and kept for History; the text. */
-    fun keepSpeed(raw: SpeedRaw, by: String, note: String = ""): String {
-        val res = SpeedMath.analyze(raw, System.currentTimeMillis(), by).let { r -> if (note.isBlank()) r else r.copy(record = r.record.copy(note = note)) }
+    fun keepSpeed(raw: SpeedRaw, by: String, note: String = "", at: Long = 0L): String {
+        val res = SpeedMath.analyze(raw, at.takeIf { it > 0 } ?: System.currentTimeMillis(), by).let { r -> if (note.isBlank()) r else r.copy(record = r.record.copy(note = note)) }
         // Remembered per model (the average): the chat uses them to decide whether the helper condenses pages.
         prefs.edit().putFloat("speed_${raw.bigId}", res.bigRate.toFloat()).putFloat("speed_${raw.smallId}", res.smallRate.toFloat()).apply()
         addSpeedHistory(res.record)
@@ -595,6 +597,7 @@ class Tests(
     private fun loadQuality(): List<QualityRecord> = try {
         val a = JSONArray(prefs.getString("quality_history", "[]"))
         (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> QualityRecord.from(o) } }
+            .filter { !isPromptEnhancerName(it.model) }
     } catch (e: Exception) {
         emptyList()
     }
@@ -800,19 +803,53 @@ class Tests(
         }
     }
 
+    /** A renewed task: when, and the models that still owe a graded answer to the new version. */
+    data class Renewal(val at: Long, val owed: Set<String>)
+
+    /** The renewed tasks of [setId] still open (gaps), by task id. */
+    fun renewals(setId: String): Map<String, Renewal> {
+        val all = json("quality_renewed")
+        // 5.6.13–5.6.17 kept a plain list of task ids: owed then by every model with a result in the set.
+        all.optJSONArray(setId)?.let { a ->
+            val owed = _qualityHistory.value.filter { it.set == setId }.map { it.model }.toSet()
+            return (0 until a.length()).associate { a.optString(it) to Renewal(0L, owed) }
+        }
+        val o = all.optJSONObject(setId) ?: return emptyMap()
+        return o.keys().asSequence().associateWith { t ->
+            val r = o.optJSONObject(t) ?: JSONObject()
+            Renewal(r.optLong("at"), r.optJSONArray("owed")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }.orEmpty())
+        }
+    }
+
+    private fun saveRenewals(setId: String, map: Map<String, Renewal>) {
+        val all = json("quality_renewed")
+        if (map.isEmpty()) all.remove(setId) else all.put(setId, JSONObject().apply {
+            map.forEach { (t, r) -> put(t, JSONObject().put("at", r.at).put("owed", JSONArray(r.owed.toList()))) }
+        })
+        prefs.edit().putString("quality_renewed", all.toString()).apply()
+    }
+
     /** The tasks of [setId] renewed and not yet answered by every model again (gaps). */
-    fun renewed(setId: String): Set<String> = json("quality_renewed").optJSONArray(setId)?.let { a ->
-        (0 until a.length()).map { a.optString(it) }.toSet()
-    }.orEmpty()
+    fun renewed(setId: String): Set<String> = renewals(setId).keys
 
     /**
      * Renewed tasks become gaps: their old grades leave every result of the set (each model's average then counts the
-     * other tasks), until each model has answered the new version.
+     * other tasks), until each installed model that had a result has a graded answer to the new version.
      */
     private fun markRenewed(setId: String, ids: Set<String>) {
         if (ids.isEmpty()) return
-        val all = renewed(setId) + ids
-        prefs.edit().putString("quality_renewed", json("quality_renewed").put(setId, JSONArray(all.toList())).toString()).apply()
+        val now = System.currentTimeMillis()
+        val chats = knownModels.map { it.testKey }.toSet()
+        val owed = _qualityHistory.value.filter { it.set == setId && !it.average.isNaN() }.map { it.model }
+            .filter { chats.isEmpty() || it in chats }.toSet()
+        saveRenewals(setId, renewals(setId) + ids.associateWith { Renewal(now, owed) })
+        // Kept tests of this set lose their answers to the old versions: asked again, they'd be graded by the new task.
+        setIncomplete(_incomplete.value.map { lq ->
+            if (lq.raw.set != setId) lq else lq.copy(raw = lq.raw.copy(
+                answers = lq.raw.answers.filter { it.task !in ids },
+                verdicts = lq.raw.verdicts.filterKeys { it !in ids }, verdicts2 = lq.raw.verdicts2.filterKeys { it !in ids },
+            ))
+        })
         val list = _qualityHistory.value.map { r ->
             if (r.set != setId || r.perTask.keys.none { it in ids }) r else {
                 val per = r.perTask.filterKeys { it !in ids }
@@ -823,6 +860,23 @@ class Tests(
         prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
         _qualityHistory.value = list
         ApiLog.add("Quality set: ${ids.size} renewed task(s) are gaps until each model has answered them again", "Chat")
+    }
+
+    /**
+     * After a test of [setId]: the models that now have a graded answer to a renewed task leave its owed list; a task
+     * nobody installed owes any more is closed. Answers from a test that started before a renewal don't count.
+     */
+    private fun settleRenewals(setId: String, graded: Map<String, Map<String, Double>>, started: Long) {
+        val open = renewals(setId)
+        if (open.isEmpty()) return
+        val chats = knownModels.map { it.testKey }.toSet()
+        val left = open.mapValues { (t, r) ->
+            if (started in 1 until r.at) r
+            else r.copy(owed = r.owed.filter { m -> graded[m]?.get(t)?.isNaN() != false }.filter { chats.isEmpty() || it in chats }.toSet())
+        }.filterValues { it.owed.isNotEmpty() }
+        val closed = open.keys - left.keys
+        saveRenewals(setId, left)
+        if (closed.isNotEmpty()) ApiLog.add("Quality set: renewed task(s) ${closed.joinToString(", ")} answered and graded by every model again", "Chat")
     }
 
     /** The renewed tasks of [setId] alone, as a set with the same id: what a gap test asks. */
@@ -984,7 +1038,7 @@ class Tests(
         val chats = testable(models)
         for (set in _sets.value.map { it.id } + QualityMath.REFERENCE) {
             val ranked = _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.groupBy { it.model }
-                .mapValues { (_, l) -> l.maxBy { it.at }.average }.entries.sortedByDescending { it.value }
+                .mapValues { (_, l) -> l.maxBy { it.at }.average }.entries.sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
                 .mapNotNull { (name, _) -> chats.firstOrNull { it.testKey == name } }
             if (ranked.isNotEmpty()) return ranked
         }
@@ -1157,8 +1211,9 @@ class Tests(
                     // First renewed tasks of the Quality set: every model with a result answers them alone, each task
                     // graded by its writer (the model best at it).
                     _sets.value.firstOrNull()?.let { set -> renewedSet(set.id) }?.let { part ->
-                        val owed = _qualityHistory.value.filter { it.set == part.id }.map { it.model }.toSet()
-                        val ask = models.filter { it.isChat && it.testKey in owed }
+                        val owed = renewals(part.id).values.flatMap { it.owed }.toSet()
+                        // Up to 4 a night, as for Quality; the others the nights after (each leaves the list once graded).
+                        val ask = models.filter { it.isChat && it.testKey in owed }.take(4)
                         val grader = graderFor(part.id, models) ?: judge
                         if (ask.isEmpty()) return@let
                         prefs.edit().putString("auto_night_day", today).apply()
@@ -1236,35 +1291,43 @@ class Tests(
     }
 
     /** A quality test's raw results (from the phone or the NAS) graded, kept for History; the text. */
-    fun keepQuality(raw0: QualityRaw, by: String, note: String = "", replaces: Long = 0L): String {
+    fun keepQuality(raw0: QualityRaw, by: String, note: String = "", replaces: Long = 0L, ranAt: Long = 0L, started: Long = 0L): String {
+        // Answers to a task renewed after this test began were to its old version: left out (the task is a gap).
+        val open = renewals(raw0.set)
+        val stale = open.filterValues { started in 1 until it.at }.keys
+        val raw1 = if (stale.isEmpty()) raw0 else raw0.copy(
+            answers = raw0.answers.filter { it.task !in stale },
+            verdicts = raw0.verdicts.filterKeys { it !in stale }, verdicts2 = raw0.verdicts2.filterKeys { it !in stale },
+        )
         // A gap test: only renewed tasks answered. Judged on those alone, then merged into each model's latest result.
-        val gaps = renewed(raw0.set)
-        val gapTest = gaps.isNotEmpty() && raw0.answers.isNotEmpty() && raw0.answers.all { it.task in gaps }
-        val tasks = taskSet(raw0.set).tasks.ifEmpty { QualityMath.TASKS }.let { t -> if (gapTest) t.filter { it.id in gaps } else t }
-        val raw = QualityCheck.apply(raw0, tasks).let { if (QualityMath.allChecked(tasks)) it.copy(judgeName = CHECKED_BY) else it }
-        val at = System.currentTimeMillis()
+        val gaps = open.keys
+        val gapTest = gaps.isNotEmpty() && raw1.answers.isNotEmpty() && raw1.answers.all { it.task in gaps }
+        val tasks = taskSet(raw1.set).tasks.ifEmpty { QualityMath.TASKS }.let { t -> if (gapTest) t.filter { it.id in gaps } else t }
+        val raw = QualityCheck.apply(raw1, tasks).let { if (QualityMath.allChecked(tasks)) it.copy(judgeName = CHECKED_BY) else it }
+        // When the test ran (a NAS job's end), not when it was brought in: "latest" follows the tests' order.
+        val at = ranAt.takeIf { it > 0 } ?: System.currentTimeMillis()
         var recs = QualityMath.records(raw, at, by, tasks).map { it.copy(note = note, noThink = QualityMath.noThinkTasks(raw, it.model)) }
+        val graded = recs.associate { it.model to it.perTask }
         if (gapTest) {
-            recs = recs.map { r ->
-                val last = _qualityHistory.value.filter { it.set == raw.set && it.model == r.model }.maxByOrNull { it.at }
-                val per = (last?.perTask.orEmpty().filterKeys { it !in gaps }) + r.perTask
+            recs = recs.mapNotNull { r ->
+                // Merged into the model's latest result of the set; without one, there's nothing to complete.
+                val last = _qualityHistory.value.filter { it.set == raw.set && it.model == r.model }.maxByOrNull { it.at } ?: return@mapNotNull null
+                val per = last.perTask.filterKeys { it !in gaps } + r.perTask.filterValues { !it.isNaN() }
                 val valid = per.values.filter { !it.isNaN() }
-                r.copy(perTask = per, average = if (valid.isEmpty()) Double.NaN else valid.average(), secs = last?.secs ?: r.secs)
-            }
-            // A renewed task stays a gap until every model that had a result in this set has answered it.
-            val owed = _qualityHistory.value.filter { it.set == raw.set }.map { it.model }.toSet()
-            val done = gaps.filter { t -> owed.all { m -> raw.answers.any { it.model == m && it.task == t && it.text.isNotBlank() } } }
-            if (done.isNotEmpty()) {
-                val left = gaps - done.toSet()
-                prefs.edit().putString("quality_renewed", json("quality_renewed").apply {
-                    if (left.isEmpty()) remove(raw.set) else put(raw.set, JSONArray(left.toList()))
-                }.toString()).apply()
+                r.copy(
+                    perTask = per, average = if (valid.isEmpty()) Double.NaN else valid.average(), secs = last.secs,
+                    judge = if (last.judge == r.judge) r.judge else QualityMath.PER_TASK,
+                    noThink = (last.noThink - gaps) + r.noThink,
+                    note = listOf(last.note, note, "renewed tasks answered anew").filter { it.isNotBlank() }.distinct().joinToString(" · "),
+                )
             }
         }
+        if (open.isNotEmpty()) settleRenewals(raw.set, graded, started)
         // The Reference holds the quick check's three tasks: a model without a quick check gets one from them.
         if (raw.set == QualityMath.REFERENCE) {
             val quick = QualityMath.QUICK_SET.tasks
-            val checked = _qualityHistory.value.filter { it.set == QualityMath.QUICK }.map { it.model }.toSet()
+            // Checked by an earlier test (not the run this one replaces, whose quick records go with it).
+            val checked = _qualityHistory.value.filter { it.set == QualityMath.QUICK && (replaces <= 0 || it.at != replaces) }.map { it.model }.toSet()
             val sub = raw.copy(set = QualityMath.QUICK, judgeName = CHECKED_BY, answers = raw.answers.filter { a -> quick.any { it.id == a.task } })
             recs = recs + QualityMath.records(sub, at, by, quick).filter { it.model !in checked && !it.average.isNaN() }.map { it.copy(note = note) }
         }

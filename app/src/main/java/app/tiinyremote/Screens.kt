@@ -186,9 +186,10 @@ fun AppRoot(vm: MainViewModel) {
     // Where the Gallery opens (a tool or a kind, from Create's link), or everything.
     var galleryStart by rememberSaveable { mutableStateOf<String?>(null) }
     // Where you came from: ← and Android's back gesture go back through it; with nothing left, back closes the app.
-    val history = remember { mutableStateListOf<Pair<Int, String?>>() }
+    // Kept through a rotation, a theme change and the app lock (saveable), so Back still knows the way.
+    val history = rememberSaveable(saver = NAV_SAVER) { mutableStateListOf<Pair<Int, String?>>() }
     // Where Back came from: → (Next) goes there again; going somewhere new clears it, as in a browser.
-    val ahead = remember { mutableStateListOf<Pair<Int, String?>>() }
+    val ahead = rememberSaveable(saver = NAV_SAVER) { mutableStateListOf<Pair<Int, String?>>() }
     val pages = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     fun goTab(i: Int) {
         if (i == tab) {
@@ -245,7 +246,7 @@ fun AppRoot(vm: MainViewModel) {
         when (navRequest) {
             "automations" -> goTab(5)
             "chat" -> goTab(2)
-            "dictate" -> { goTab(2); Nav.dictate.value = true }
+            "dictate" -> { goTab(2); Nav.dictate.value = System.currentTimeMillis() }
             "gallery" -> goTab(6)
             "translate" -> goTab(7)
             "translate_clip" -> { goTab(7); Nav.translateClip.value = true }
@@ -324,6 +325,8 @@ fun AppRoot(vm: MainViewModel) {
     val textScale = s.settings.textScale.toFloatOrNull() ?: 1f
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    // The side menu open: Back closes it first (declared after the page's own Back, so it's asked first).
+    BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     val chats by st.chatList.collectAsState()
     val current by st.currentChat.collectAsState()
     val busyChats by st.busyChats.collectAsState()
@@ -879,7 +882,7 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
                                         d == null && !m.needUpdate -> "Updated ✓"
                                         d == null && m.id in inLine -> "Waiting its turn (number ${inLine[m.id]})"
                                         d == null -> "Update available" + (m.sizeBytes.takeIf { it > 0 }?.let { " · ${gbSize(it)}" } ?: "")
-                                        d.failed -> "Stopped by a problem: Retry"
+                                        d.failed -> "Stopped by a problem: Try again"
                                         d.paused -> "Paused" + (d.progress?.let { " at ${Math.round(it)}%" } ?: "")
                                         else -> "Updating" + (d.progress?.let { " · ${Math.round(it)}%" } ?: "…")
                                     },
@@ -890,7 +893,7 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
                             when {
                                 d == null && m.id in inLine -> {}
                                 d == null && m.needUpdate -> TextButton(onClick = { vm.updateModel(m) }) { BtnLabel("Update", symbol = "⟳") }
-                                d != null && (d.paused || d.failed) -> TextButton(onClick = { vm.resumeDownload(d) }) { Text(if (d.failed) "Retry" else "Resume") }
+                                d != null && (d.paused || d.failed) -> TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel(if (d.failed) "Try again" else "Resume", symbol = SIGN_PLAY) }
                                 d != null -> TextButton(onClick = { vm.pauseDownload(d) }) { Text("⏸ Pause") }
                             }
                         }
@@ -1045,4 +1048,11 @@ internal val SEARX_STEPS = listOf(
         "cd ~/searxng && sudo docker compose pull && sudo docker compose up -d",
     "6. Optional, after an update: delete the old images nothing uses any more, to free space on the NAS (images of " +
         "running containers stay):" to "sudo docker image prune -f",
+)
+
+
+/** The way back (and forward) as plain values a saved state can hold: tab, tool, tab, tool… */
+private val NAV_SAVER = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<Pair<Int, String?>>, Any?>(
+    save = { l -> l.flatMap { listOf(it.first, it.second) } },
+    restore = { l -> androidx.compose.runtime.mutableStateListOf<Pair<Int, String?>>().apply { l.chunked(2).forEach { add((it[0] as Int) to (it.getOrNull(1) as String?)) } } },
 )

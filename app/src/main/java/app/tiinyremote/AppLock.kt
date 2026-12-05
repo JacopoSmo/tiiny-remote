@@ -41,9 +41,18 @@ object AppLock {
         opened = true
     }
 
+    /** The activity that showed the prompt: rebuilt (rotation, dark mode) while it was up, its answer never comes. */
+    private var promptOwner: Int = 0
+
+    /** The activity is going away: a prompt it showed can't answer any more, so Unlock works again. */
+    fun onDestroy(activity: FragmentActivity) {
+        if (prompting && promptOwner == System.identityHashCode(activity)) prompting = false
+    }
+
     fun ask(activity: FragmentActivity) {
-        if (prompting) return
+        if (prompting && promptOwner == System.identityHashCode(activity)) return
         prompting = true
+        promptOwner = System.identityHashCode(activity)
         val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 unlockedAt = System.currentTimeMillis()

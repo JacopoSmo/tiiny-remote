@@ -43,6 +43,12 @@ object Tls {
     fun factory(trust: Array<TrustManager>? = null, label: String? = null): SSLSocketFactory =
         Recording(context(trust).socketFactory, provider != null, label)
 
+    /** The same factory again for the same pinned key ([key]): one TLS context, so sessions are resumed. */
+    private val cached = java.util.concurrent.ConcurrentHashMap<String, SSLSocketFactory>()
+
+    fun factoryFor(key: String, trust: TrustManager, label: String): SSLSocketFactory =
+        cached.getOrPut(key) { factory(arrayOf(trust), label) }
+
     /** Once at start: the app's https connections (web, GitHub, SearXNG over https) use it too. */
     fun install() {
         runCatching { HttpsURLConnection.setDefaultSSLSocketFactory(factory()) }
@@ -52,7 +58,7 @@ object Tls {
     /** Which key exchange each server took last ("X25519MLKEM768", "X25519"…), by host. */
     private val seen = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    fun groupOf(host: String): String? = seen[host.lowercase()]
+    fun groupOf(host: String, port: Int): String? = seen["${host.lowercase()}:$port"]
 
     /** "quantum-safe (X25519MLKEM768)" or "classical (X25519): the other side doesn't offer ML-KEM yet". */
     fun describe(group: String?): String = when {
@@ -71,11 +77,13 @@ object Tls {
         private fun prep(s: Socket, host: String?): Socket {
             val ssl = s as? SSLSocket ?: return s
             if (conscrypt && org.conscrypt.Conscrypt.isConscrypt(ssl)) {
-                // ML-KEM comes first by itself (Conscrypt 2.7 on). The server's name (SNI), not an address: the
-                // library doesn't take it from the system's HTTP client by itself.
+                // ML-KEM comes first by itself (Conscrypt 2.7 on). The server's name (SNI) set as well, never an address
+                // (harmless where the library already has it).
                 if (host != null && !LITERAL.containsMatchIn(host)) runCatching { org.conscrypt.Conscrypt.setHostname(ssl, host) }
-                val h = host ?: ssl.inetAddress?.hostAddress ?: "?"
+                // By address and port, worked out once connected (email makes its socket before it connects): Proton's
+                // Bridge and the agent share the NAS's address.
                 ssl.addHandshakeCompletedListener { ev ->
+                    val h = (host ?: ev.session?.peerHost ?: ev.socket.inetAddress?.hostAddress ?: "?") + ":" + ev.socket.port
                     note(h, runCatching { org.conscrypt.Conscrypt.getGroupName(ev.socket) }.getOrNull(), label)
                 }
             }

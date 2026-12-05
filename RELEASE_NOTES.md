@@ -6,7 +6,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Downloads wait their turn:** at most 3 at a time, the rest in a line that survives a restart.
 - **Thinking without loops:** Qwen's own sampling settings, loops caught, and Code with Chat's thinking depth.
 - **A review that researches:** benchmarks per task, comparisons, its own lookups mid-round, the NPU budget.
-- Update the NAS agent to **2.6.6** (Automate → Connectors → Set up NAS, step 5).
+- Update the NAS agent to **2.7.2** (Automate → Connectors → Set up NAS, step 5).
 
 ## Tiiny Remote 5.5 at a glance
 - **Up to 5 email accounts** for automations, each folding to one line with its address once tested, and a
@@ -19,7 +19,34 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
-## What's new in 5.6.15
+## What's new in 5.7.0
+Update the NAS agent to **2.7.2**.
+- **Connectors:** ⊘ Revoke beside "Allowed ✓" in Calendar (Android takes the access back when the app is next closed;
+  before Android 13 the app's settings open). Set-up guides with 📜, "Set up IMAP" beside "Set up Proton". Forgetting
+  the Proton Bridge's certificate asks first. Email Test: accounts one after another, sign-in and inbox only, one more
+  try after a slow answer; typing elsewhere is kept while a test runs; Test can't be started twice.
+- **Start:** "Write down a recording" (Transcribe) and "Make a music loop" (Loop).
+- **Tests:** a NAS result is brought in once (two syncs at once doubled it), dated when it ran; renewed Quality tasks
+  tracked per model, closed only once graded, answers to an old version left out; old prompt-enhancer results left
+  out; draft gain 1.0× explained ("no draft model").
+- **Security:** the agent link never falls back to plain HTTP; SSH answers only password prompts and logs the NAS key's
+  fingerprint; a home network's public IPv6 counts as home; the Code preview opens only tapped public links; the shared
+  log hides more kinds of secrets; nothing goes to Android's cloud backup or phone transfer; a restore leaves no plain
+  passwords on disk.
+- **Fixes:** Photo and Speech translation reach the translating step; Stop ends an answer at once; "busy" sent with
+  HTTP 200 is noticed; an update isn't started twice after a timeout; big audio files no longer close the app; backups
+  run on after leaving Settings; Undo only brings back what's still there; Back keeps its way after a rotation or the
+  app lock and closes the side menu first; the app lock prompt can't get stuck; automation notices each keep their own
+  place, ask for permission, and Run now keeps running in the background; summer-time changes keep scheduled times;
+  all-day events in the right day; a rendering video survives being away from home; the microphone is freed when busy.
+- **NAS agent 2.7.2:** stopped or deleted jobs never run, the final state is always written, a job interrupted by
+  three restarts fails instead of looping, /status answers without waiting, holds per app, models the phone uses aren't
+  unloaded, keys don't follow redirects to other hosts, unknown email charsets, the example token is refused, the
+  quantum-safe check is honest on older OpenSSL, the image is Debian trixie (OpenSSL 3.5).
+- **Texts:** About lists what the app talks to and its libraries; "status bar", "Medium", "Transcribe", "Try again",
+  "image" and British spelling throughout; menu paths match the screens.
+
+## What's new in 5.6.17 (5.6.15 and 5.6.16 weren't built)
 - **Quantum-safe key exchange:** the app's encrypted links (the NAS agent, email, the web) now offer X25519MLKEM768
   (ML-KEM-768 together with X25519: safe as long as either holds) through Conscrypt 2.9, which the app brings along,
   since Android's own TLS doesn't offer it yet. SSH to the NAS (Unlock) asks for the post-quantum key exchanges
@@ -171,7 +198,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Safer link to the NAS agent:** before the first certificate is pinned, a passing encryption hiccup no longer
   makes the app ask the agent unencrypted (with its token): agent 2.6.6 says on /health that it speaks the encrypted
   link; with older agents only a second failure counts.
-- Update the NAS agent to **2.6.6** (Automate → Connectors → Set up NAS, step 5): /health says it speaks the
+- Update the NAS agent to **2.7.2** (Automate → Connectors → Set up NAS, step 5): /health says it speaks the
   encrypted link; a job sent as something other than a JSON object gets a clear refusal.
 
 ## What's new in 5.6.1

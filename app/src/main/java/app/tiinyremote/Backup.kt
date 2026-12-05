@@ -181,7 +181,9 @@ object Backup {
                     if (!f.canonicalPath.startsWith(stage.canonicalPath + File.separator)) continue
                     step(name.substringAfter('/').substringBefore('/'))
                     f.parentFile?.mkdirs()
-                    f.outputStream().use { zip.copyTo(it, 1 shl 16) }
+                    // The passwords never lie on disk in plain text, not even while the restore waits for "Restore".
+                    if (name == "secrets.json") f.writeText(Crypto.encrypt(zip.readBytes().toString(Charsets.UTF_8)))
+                    else f.outputStream().use { zip.copyTo(it, 1 shl 16) }
                 }
                 // Read to the sealed end: a backup cut short (pieces missing at the end) is refused, not half restored.
                 val rest = ByteArray(1 shl 16)
@@ -201,7 +203,7 @@ object Backup {
      */
     fun swap(ctx: Context, stage: File) {
         val root = data(ctx)
-        val secrets = File(stage, "secrets.json").takeIf { it.exists() }?.readText()
+        val secrets = File(stage, "secrets.json").takeIf { it.exists() }?.readText()?.let { Crypto.decrypt(it) }
         for (top in listOf("files", "shared_prefs")) {
             val from = File(stage, top)
             if (!from.exists()) continue
@@ -215,6 +217,8 @@ object Backup {
 
     /** At the start after a restore: the backup's passwords and keys, sealed again with this phone's key. */
     fun applySecrets(ctx: Context) {
+        // A restore left waiting (the app closed while "Ready to restore" showed): its unpacked copy goes.
+        File(data(ctx), "restore_stage").takeIf { it.exists() }?.deleteRecursively()
         val f = File(ctx.filesDir, ".restore_secrets")
         if (!f.exists()) return
         runCatching {

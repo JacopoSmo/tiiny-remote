@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.6
+# Tiiny Remote NAS agent 2.7
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -7,7 +7,7 @@ Works for Tiiny Remote around the clock, also when your phone is off or away:
   calendar push only their name, as anyone who guesses a topic on ntfy.sh can read it; a topic with a login takes an
   access token, agent 2.5.13). Email is read from every account the app sends, up to 5 (agent 2.6).
 - **Tests** from the app's **Test** page (speed and quality), run now or tonight; the app turns what the agent measured
-  into results exactly as it does for tests on the phone. With the app's switches (Test → Quality test) it also runs
+  into results exactly as it does for tests on the phone. With the app's switches (Test → By themselves on the NAS) it also runs
   the quick check by itself whenever the Tiiny is free, and the Reference and Quality tests in an empty night shift
   (agent 2.5). Answers to tasks with one right answer are checked by the app, not graded; during a quality test the
   helper and the d3 decision model are unloaded and loaded again afterwards (agent 2.5.1). When the grader is among the

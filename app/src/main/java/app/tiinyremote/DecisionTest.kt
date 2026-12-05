@@ -102,7 +102,8 @@ object DecisionTest {
         var logged = false
         val easySent = ArrayList<Boolean>()
         val d = measure(d3Id.substringAfterLast('/')) { q ->
-            val dec = decide(c, d3Id, q)
+            // A failed call counts as "not sent": the list stays in step with the questions.
+            val dec = try { decide(c, d3Id, q) } catch (e: Exception) { easySent += false; throw e }
             if (!logged) { logged = true; ApiLog.add("Decision test: /v1/systemone answered: ${dec.raw}", "Chat") }
             easySent += dec.easy >= EASY
             dec.depth

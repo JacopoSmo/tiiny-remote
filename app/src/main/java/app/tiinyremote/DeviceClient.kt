@@ -305,10 +305,32 @@ class DeviceClient(url: String, private val key: String) {
                 throw MediaException(r.error())
             }
             ApiLog.add("POST /v1/chat/completions -> HTTP $code (streaming)")
-            conn.inputStream.bufferedReader().use { reader ->
+            // Stop works at once, also while the Tiiny is still reading before its first word: the connection is
+            // closed (the read below then ends), not only checked between lines.
+            val watcher = Thread {
+                try {
+                    while (!stop()) Thread.sleep(300)
+                    conn.disconnect()
+                } catch (_: InterruptedException) {
+                }
+            }.apply { isDaemon = true; start() }
+            try { conn.inputStream.bufferedReader().use { reader ->
                 while (true) {
                     if (stop()) break
                     val line = reader.readLine() ?: break
+                    // "Busy" or an error can come with HTTP 200, as a plain line or as data without choices.
+                    if (pieces == 0 && line.isNotBlank() && !line.startsWith(":")) {
+                        val raw = line.removePrefix("data:").trim()
+                        if (raw.startsWith("{") && !raw.contains("\"choices\"")) {
+                            val bytes = raw.toByteArray()
+                            if (busy(200, bytes)) throw Busy(Reply(200, bytes).error())
+                            val err = runCatching { JSONObject(raw).opt("error") }.getOrNull()
+                            if (err != null && err != JSONObject.NULL) {
+                                ApiLog.add("POST /v1/chat/completions -> HTTP 200 with an error: ${raw.take(400)}")
+                                throw MediaException(Reply(200, bytes).error())
+                            }
+                        }
+                    }
                     if (!line.startsWith("data:")) continue
                     val data = line.removePrefix("data:").trim()
                     if (data == "[DONE]") { sawDone = true; break }
@@ -357,6 +379,8 @@ class DeviceClient(url: String, private val key: String) {
                     }
                     if (c.isNotEmpty() || r.isNotEmpty()) onDelta(c, r)
                 }
+            } } finally {
+                watcher.interrupt()
             }
         } catch (e: MediaException) {
             throw e

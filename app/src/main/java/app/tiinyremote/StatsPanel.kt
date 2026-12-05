@@ -489,7 +489,7 @@ private fun Stat(label: String, value: String, modifier: Modifier, hot: Boolean 
 }
 
 
-/** 🌙 in the status strip: the NAS in one place: the agent (version, update), the night shift's hours, the queue. */
+/** 🌙 in the status bar: the NAS in one place: the agent (version, update), the night shift's hours, the queue. */
 @Composable
 private fun NasDialog(s: UiState, studio: StudioViewModel, onClose: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
