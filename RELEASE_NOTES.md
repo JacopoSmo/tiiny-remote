@@ -19,6 +19,13 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.6.11
+- **Set up Proton, step by step as it worked:** a clean start (old container and data removed), the maintained image,
+  login and info at the Bridge's prompt, the Bridge started for good, a check that it runs, then here; what each Test
+  failure means.
+- **NAS agent 2.6.8:** at least 4 seconds between two SearXNG searches (a review's dozen lookups in seconds made the
+  search engines behind SearXNG answer with CAPTCHAs and "too many requests").
+
 ## What's new in 5.6.10
 - **Set up Proton:** uses dancwilliams/protonmail-bridge, a maintained fork of the shenxn image. The shenxn image
   breaks once the Bridge updates itself ("libfido2.so.1: cannot open shared object file"); the guide says how to switch,
