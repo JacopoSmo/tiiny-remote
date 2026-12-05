@@ -38,6 +38,8 @@ object SshRunner {
         })
     }
 
+    /** One SSH run at a time: JSch's log (which key exchange was used) is shared by all of them. */
+    @Synchronized
     fun run(s: AppSettings, store: Store, command: String, timeoutSec: Int = 90): SshResult {
         val jsch = JSch()
         jsch.hostKeyRepository = TrustOnFirstUse(store, "${s.nasHost.trim()}:${s.nasPort}")
@@ -128,7 +130,10 @@ object SshRunner {
             instruction: String?,
             prompt: Array<String>?,
             echo: BooleanArray?,
-        ): Array<String> = Array(prompt?.size ?: 0) { pw }
+        ): Array<String> = Array(prompt?.size ?: 0) { i ->
+            // Only a prompt that asks for the password gets it (not a code or a name a strange server asks for).
+            if (prompt?.getOrNull(i)?.contains("password", ignoreCase = true) == true) pw else ""
+        }
     }
 
     /** Saves the NAS's host key the first time and refuses a different one afterwards. */
@@ -140,6 +145,9 @@ object SshRunner {
             return when {
                 known == null -> {
                     store.setHostKey(id, seen)
+                    // Its fingerprint in the log, to compare with the NAS (ssh-keygen -lf /etc/ssh/ssh_host_*.pub).
+                    val fp = Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(key), Base64.NO_WRAP or Base64.NO_PADDING)
+                    ApiLog.add("SSH: the NAS's key saved at the first connection (SHA256:$fp)", "Unlock", isProblem = false)
                     HostKeyRepository.OK
                 }
                 known == seen -> HostKeyRepository.OK

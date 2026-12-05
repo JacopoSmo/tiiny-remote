@@ -373,8 +373,8 @@ object Mail {
             // Else Android's certificate store, and the certificate must name the server (JavaMail doesn't check that
             // by itself). Either way the quantum-safe key exchange where the server offers it (Tls).
             if (b.pin) {
-                val trust = NasAgent.PinTrust("imap:${b.host.trim().lowercase()}:${b.port}", "Email ${b.user}")
-                put("mail.$proto.ssl.socketFactory", Tls.factory(arrayOf(trust), "Email ${b.host.trim()}"))
+                val pin = "imap:${b.host.trim().lowercase()}:${b.port}"
+                put("mail.$proto.ssl.socketFactory", Tls.factoryFor(pin, NasAgent.PinTrust(pin, "Email ${b.user}"), "Email ${b.host.trim()}"))
                 put("mail.$proto.ssl.checkserveridentity", "false") // the pinned certificate is the check
             } else {
                 put("mail.$proto.ssl.socketFactory", Tls.factory(label = "Email ${b.host.trim()}"))
@@ -772,8 +772,6 @@ object NasAgent {
     // ---- The encrypted link (agent 1.7+): the agent makes its own certificate; the app trusts the one it meets first
     // and from then on only that one (pinned), so the token and the settings travel encrypted on the home network.
     private var pins: android.content.SharedPreferences? = null
-    /** Agents that answered without encryption (older than 1.7) this session, by address: asked plainly from then on. */
-    private val plainOnly = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     private fun hostKey(base: String) = URL(base).let { "${it.host}:${if (it.port > 0) it.port else 8765}" }
 
@@ -787,11 +785,9 @@ object NasAgent {
     /** Forget the pinned certificate (after setting up the agent again): the next contact pins the new one. */
     fun forgetPin(c: Connectors) {
         runCatching { pins?.edit()?.remove(hostKey(c.nasUrl.trim()))?.apply() }
-        plainOnly.clear()
     }
 
     internal class PinTrust(val key: String, val label: String = "NAS agent") : javax.net.ssl.X509TrustManager {
-        var changed = false
         override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) =
             throw java.security.cert.CertificateException("not a server")
         override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {
@@ -802,7 +798,6 @@ object NasAgent {
                 p.edit().putString(key, fp).apply()
                 ApiLog.add("$label: encrypted link set up; certificate pinned (${fp.take(16)}…)", "Automate")
             } else if (known != fp) {
-                changed = true
                 throw java.security.cert.CertificateException("pinned certificate differs")
             }
         }
@@ -813,8 +808,8 @@ object NasAgent {
         "If you set the agent up again, tap \"Forget certificate\" under Automate → Connectors → NAS agent."
 
     /**
-     * A connection to the agent: encrypted when the agent offers it (pinned), else plain for agents before 1.7, but
-     * never plain again once a certificate is pinned for this address.
+     * A connection to the agent: always encrypted with its pinned certificate. (Agents before 1.7, without TLS, were
+     * asked plainly until 5.6; that fallback could be forced by someone in between and is gone.)
      */
     private fun open(c: Connectors, method: String, path: String, timeoutSec: Int): HttpURLConnection {
         if (!c.nasReady) throw MediaException("The NAS agent isn't set up: Automate → Connectors → NAS agent.")
@@ -822,12 +817,9 @@ object NasAgent {
         val base = c.nasUrl.trim().trimEnd('/')
         if (!base.startsWith("http://") && !base.startsWith("https://")) throw MediaException("The NAS agent's address must start with http:// (e.g. http://192.168.3.10:8765).")
         val key = hostKey(base)
-        val pinned = pins?.getString(key, null) != null
-        val plain = base.startsWith("http://") && key in plainOnly && !pinned
-        val conn = if (plain) URL(base + path).openConnection() as HttpURLConnection else {
-            val tm = PinTrust(key)
+        val conn = run {
             (URL("https://" + base.substringAfter("://") + path).openConnection() as javax.net.ssl.HttpsURLConnection).apply {
-                sslSocketFactory = Tls.factory(arrayOf(tm), "NAS agent")
+                sslSocketFactory = Tls.factoryFor(key, PinTrust(key), "NAS agent")
                 hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true } // the pinned certificate is the check
             }
         }
@@ -854,53 +846,7 @@ object NasAgent {
     const val TOKEN_WHY = "The token has a space or line break in it: that looks like the command, not the token. Run the " +
         "command on the NAS and paste only the line it prints."
 
-    /** Is this failure an agent that doesn't speak TLS (older than 1.7), with nothing pinned yet? Then ask plainly. */
-    private fun plainAgent(c: Connectors, e: Exception): Boolean {
-        val key = runCatching { hostKey(c.nasUrl.trim()) }.getOrNull() ?: return false
-        if (pins?.getString(key, null) != null || !c.nasUrl.trim().startsWith("http://")) return false
-        val tls = e is javax.net.ssl.SSLException || e.cause is javax.net.ssl.SSLException ||
-            e is java.net.SocketException && e.message?.contains("reset", true) == true
-        if (!tls) return false
-        // Before the token goes out unencrypted: an agent that speaks TLS says so in its plain /health (2.6.6 on;
-        // no token needed there), so a passing hiccup isn't taken for an old agent. Older ones: only the second
-        // failure in ten minutes counts, not one reset by flaky Wi-Fi.
-        if (healthSaysTls(c)) return false
-        val now = System.currentTimeMillis()
-        val first = tlsFailedAt[key]
-        if (first == null || now - first > 10 * 60_000L) {
-            tlsFailedAt[key] = now
-            return false
-        }
-        tlsFailedAt.remove(key)
-        plainOnly.add(key)
-        return true
-    }
-
-    /** First TLS failure per address (see [plainAgent]). */
-    private val tlsFailedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
-
-    /** The agent's plain /health, without the token: true when it says it speaks TLS. */
-    private fun healthSaysTls(c: Connectors): Boolean = runCatching {
-        val conn = URL(c.nasUrl.trim().trimEnd('/') + "/health").openConnection() as HttpURLConnection
-        conn.connectTimeout = 5_000
-        conn.readTimeout = 5_000
-        try {
-            JSONObject(conn.inputStream.bufferedReader().use { it.readText().take(2000) }).optBoolean("tls")
-        } finally {
-            conn.disconnect()
-        }
-    }.getOrDefault(false)
-
-    private fun call(c: Connectors, method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 15, log: Boolean = true): Pair<Int, String> =
-        try {
-            call1(c, method, path, body, timeoutSec, log)
-        } catch (e: TlsRetry) {
-            call1(c, method, path, body, timeoutSec, log)
-        }
-
-    private class TlsRetry : Exception()
-
-    private fun call1(c: Connectors, method: String, path: String, body: JSONObject?, timeoutSec: Int, log: Boolean = true): Pair<Int, String> {
+    private fun call(c: Connectors, method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 15, log: Boolean = true): Pair<Int, String> {
         val base = c.nasUrl.trim().trimEnd('/')
         val conn = open(c, method, path, timeoutSec)
         try {
@@ -922,10 +868,6 @@ object NasAgent {
                 ApiLog.add("NAS agent: the certificate differs from the pinned one: stopped", "Automate", isProblem = true)
                 throw MediaException(CHANGED)
             }
-            if (plainAgent(c, e)) {
-                ApiLog.add("NAS agent: no encrypted link (agent older than 1.7): asking without encryption", "Automate")
-                throw TlsRetry()
-            }
             // Android reports a 401 without a login challenge as an error of its own: it's the token, not the network.
             if (e.message?.contains("authentication challenge", true) == true) {
                 ApiLog.add("NAS agent: $method $path -> HTTP 401 (token refused)", "Automate", isProblem = true)
@@ -945,20 +887,9 @@ object NasAgent {
         val why = o.optString("tiiny_error").takeIf { it.isNotBlank() }
         val agentLine = "NAS agent ${o.optString("version")} works: ${o.optInt("automations").let { if (it == 1) "1 automation" else "$it automations" }}, Tiiny " +
             if (o.optBoolean("tiiny_ok")) "reachable from the NAS." else "not reachable from the NAS" + (why?.let { ": $it" } ?: ".")
-        val v = o.optString("version").split('.').mapNotNull { it.toIntOrNull() }
-        val offersTls = v.size >= 2 && (v[0] > 1 || v[0] == 1 && v[1] >= 7)
-        val link = when {
-            o.optBoolean("encrypted") -> "\nEncrypted link: on (certificate ${pinOf(c) ?: "pinned"}; the agent's log shows the same)."
-            // An agent that offers encryption answered without it: the encrypted try failed on the way (or was made to
-            // fail). Tried encrypted again next time, never settled for plain.
-            offersTls -> {
-                runCatching { plainOnly.remove(hostKey(c.nasUrl.trim())) }
-                "\nNot encrypted this time, although the agent offers it: tap Test again. If it stays, check the NAS's certificate (Docker → tiiny-agent → log)."
-            }
-            else -> "\nNot encrypted: update the agent for an encrypted link."
-        }
+        val link = "\nEncrypted link: on (certificate ${pinOf(c) ?: "pinned"}; the agent's log shows the same)."
         val agent = agentLine + link + (o.optString("version").takeIf { outdated(it) }?.let { "\n" + updateLine(it) } ?: "") +
-            (if (o.optBoolean("encrypted")) "\n" + encryptionReport(c) else "")
+            "\n" + encryptionReport(c)
         // With ntfy set: a test push, sent by the NAS itself, the way results go out.
         if (c.ntfyUrl.isBlank()) return agent
         val push = try {

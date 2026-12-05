@@ -268,6 +268,7 @@ class Store(context: Context) {
 internal object Crypto {
     private const val ALIAS = "tiiny_remote_secrets"
 
+    @Synchronized
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }

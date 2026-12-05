@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -889,8 +890,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val updatePrefs by lazy { getApplication<Application>().getSharedPreferences("model_updates", 0) }
     private val _updates = MutableStateFlow<Set<String>>(emptySet())
     val updates: StateFlow<Set<String>> = _updates
-    private fun setUpdates(ids: Set<String>) {
-        _updates.value = ids
+    /** Changed in one step (an update starting on one thread, finished ones leaving on another, at once). */
+    private fun setUpdates(change: (Set<String>) -> Set<String>) {
+        val ids = _updates.updateAndGet(change)
         updatePrefs.edit().putStringSet("ids", ids).apply()
     }
 
@@ -940,7 +942,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         justStarted[q.id] = System.currentTimeMillis()
         // Refused (no room, the Tiiny away): its place is free again at once, not after a minute.
         val failed = { justStarted.remove(q.id); Unit }
-        if (q.update) modelAction("Update", q.id, "Updating ${q.name} on the Tiiny…", failed) { this.update(q.id); setUpdates(_updates.value + q.id) }
+        if (q.update) modelAction("Update", q.id, "Updating ${q.name} on the Tiiny…", failed) { this.update(q.id); setUpdates { it + q.id } }
         else modelAction("Download", q.id, "Downloading ${q.name} on the Tiiny…", failed) { this.download(q.id) }
     }
 
@@ -975,7 +977,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Background.set(getApplication(), "downloads", if (active > 0) "Downloading ${if (active == 1) "a model" else "$active models"}" else null)
         val gone = before - now.map { it.id }.toSet()
         if (_updates.value.isEmpty()) _updates.value = updatePrefs.getStringSet("ids", null)?.toSet() ?: emptySet()
-        if (gone.isNotEmpty() && _updates.value.any { it in gone }) setUpdates(_updates.value - gone)
+        if (gone.isNotEmpty() && _updates.value.any { it in gone }) setUpdates { it - gone }
         if (gone.isNotEmpty()) {
             refresh()
             // Gone from the list means finished only if it's now installed: a cancelled download is gone too.

@@ -96,7 +96,7 @@ data class ModelInfo(
     val isLoopModel get() = isMusic && !isSongModel
     val isVideo get() = type == "Text-to-Video"
     val is3d get() = type == "Image-to-3D"
-    val isEmbedding get() = type == "Text Embedding"
+    val isEmbedding get() = isEmbedder
     /**
      * The name test results are kept under: the Tiiny's own name, not one you gave it in this app, so renaming a model
      * keeps its results (unique per model like its id, and the same as the results made before).
@@ -182,13 +182,20 @@ object ApiLog {
      * in the middle must still be hidden.
      */
     private val secretFields = Regex(
-        "(\"(?:auth_key|authKey|attestation|token|access_token|refresh_token|id_token|password|api_key|apiKey|secret|sn|serial|serial_number|user_name|username|device_id|deviceId|device_name|pc_name|uuid|mac)\"\\s*:\\s*\")[^\"]*\"?",
+        "(?i)(\"(?:auth_key|authKey|attestation|token|access_token|refresh_token|id_token|password|api_key|apiKey|secret|sn|serial|serial_number|user_name|username|device_id|deviceId|device_name|pc_name|uuid|mac|key|private_key|ntfy_token|[a-z_]*(?:token|secret|password|passwd)[a-z_]*)\"\\s*:\\s*\")(?:\\\\.|[^\"\\\\])*\"?",
     )
-    private val bearer = Regex("(Bearer\\s+)[A-Za-z0-9._~+/=-]{8,}")
+    /** The same names with a value that isn't text (a number, an object): the value goes, up to the next , or }. */
+    private val secretValues = Regex(
+        "(?i)(\"(?:auth_key|authKey|attestation|token|password|api_key|apiKey|secret|sn|serial|serial_number|device_id|deviceId|private_key)\"\\s*:\\s*)(?!\")(\\{[^}]*}|[^,}\\s]+)",
+    )
+    /** Basic logins in a header, and private keys (PEM). */
+    private val basic = Regex("(?i)(Basic\\s+)[A-Za-z0-9+/=]{6,}")
+    private val pem = Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)")
+    private val bearer = Regex("(?i)(Bearer\\s+)[A-Za-z0-9._~+/=-]{1,}")
     /** The HTTP library quotes a bad header whole, line breaks included ("…in header value: Bearer …"): all of it goes. */
     private val headerValue = Regex("(in header value:\\s*)[\\s\\S]*")
     /** The same in plain text, as a command line prints it ("token: …", "password=…"), and any JWT-shaped token. */
-    private val plainSecret = Regex("(?i)\\b(auth[_ ]?key|token|password|passwd|api[_ ]?key|secret)(\\s*[:=]\\s*)[^\\s\",}]+")
+    private val plainSecret = Regex("(?i)\\b(auth[_ ]?key|token|password|passwd|api[_ ]?key|secret)(\\s*[:=]\\s*)(?:\"[^\"]*\"|[^\\s\",}]+)")
     private val jwt = Regex("eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]*")
     /** GitHub tokens (Code → GitHub), by their own prefixes. */
     private val githubToken = Regex("\\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{10,}")
@@ -204,7 +211,10 @@ object ApiLog {
 
     fun redact(text: String): String {
         var t = email.replace(text, "***@***")
+        t = pem.replace(t, "[private key]")
         t = secretFields.replace(t, "$1***\"")
+        t = secretValues.replace(t, "$1***")
+        t = basic.replace(t, "$1***")
         t = headerValue.replace(t, "$1***")
         t = bearer.replace(t, "$1***")
         t = plainSecret.replace(t, "$1$2***")
@@ -608,13 +618,22 @@ class TiinyApi(url: String, private val key: String) {
         val answers = mutableListOf<String>()
         for ((route, body) in tries) {
             val (method, path) = route.split(' ', limit = 2)
-            val res = try { call(method, path, body, 60) } catch (e: Exception) { answers.add("$path: ${e.message}"); continue }
+            val res = try {
+                call(method, path, body, 60)
+            } catch (e: Exception) {
+                // Not answered (a timeout): the Tiiny may have started it all the same, so no second route is tried
+                // (that could start a second, or a forced, download). The downloads list shows what's going on.
+                ApiLog.add("Update $id: no answer from ${path.substringAfter("/models/$q")} (${e.message}); not trying other routes", "Models", isProblem = true)
+                throw IllegalStateException("The Tiiny didn't answer in time; the update may have started. Watch the downloads.")
+            }
             val already = res.second.contains("already downloaded", true)
             answers.add("${path.substringAfter("/models/$q")}: HTTP ${res.first}${if (already) " (already downloaded)" else ""}")
             if (res.first in 200..299 && !already) {
                 ApiLog.add("Update $id started via ${path.substringAfter("/models/$q")} (tried: ${answers.joinToString("; ")})", "Models")
                 return path
             }
+            // Only a route the Tiiny doesn't have (404, 405) or "already downloaded" moves on to the next.
+            if (!already && res.first != 404 && res.first != 405) break
         }
         ApiLog.add("Update $id: the Tiiny started no update (tried: ${answers.joinToString("; ")})", "Models", isProblem = true)
         throw IllegalStateException("The Tiiny didn't start the update (it says the model is already downloaded). Updating it in TiinyOS works meanwhile.")

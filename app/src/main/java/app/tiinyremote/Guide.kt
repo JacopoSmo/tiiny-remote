@@ -189,7 +189,8 @@ fun GuideOverlay(title: String, steps: List<GuideStep>, onClose: () -> Unit) {
     val step = steps[i.coerceIn(steps.indices)]
     // Its own window over the page (which stays visible, shaded); taps beside the card do nothing.
     androidx.compose.ui.window.Dialog(
-        onDismissRequest = onClose,
+        // Back goes to the step before; on the first step it closes the tour. A tap outside closes it too.
+        onDismissRequest = { if (i > 0) i-- else onClose() },
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) { AppScale {
     Box(

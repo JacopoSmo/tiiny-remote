@@ -476,8 +476,13 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                                     return when (u.scheme?.lowercase()) {
                                         // A link to the web opens in the phone's browser: a page from elsewhere doesn't
                                         // carry the rule above, and could reach the home network from in here.
+                                        // Only a link you tapped, and never to the home network: a script on the page
+                                        // can't make your browser (with its sign-ins) call your router.
                                         "http", "https" -> {
-                                            runCatching { view.context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, u)) }
+                                            if (request.hasGesture()) Thread {
+                                                val ok = runCatching { WebSearch.checkPublic(java.net.URL(u.toString())) }.isSuccess
+                                                if (ok) view.post { runCatching { view.context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, u)) } }
+                                            }.start()
                                             true
                                         }
                                         "about" -> false
@@ -499,6 +504,8 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth().weight(1f).navigationBarsPadding(),
+                    // Closed: the page stops (its timers, sounds and fetches), and the view is let go.
+                    onRelease = { it.stopLoading(); it.destroy() },
                 )
             }
     }

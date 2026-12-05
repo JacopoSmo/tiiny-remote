@@ -874,8 +874,9 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
     // Asked from outside (Quick Settings tile, widget, shortcut): start recording right away.
     val quick by Nav.dictate.collectAsState()
     LaunchedEffect(quick, hasAsr) {
-        if (quick && hasAsr && !recording) {
-            Nav.dictate.value = false
+        if (quick > 0 && System.currentTimeMillis() - quick > 15_000) Nav.dictate.value = 0L
+        else if (quick > 0 && hasAsr && !recording) {
+            Nav.dictate.value = 0L
             if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
             ) start() else ask.launch(android.Manifest.permission.RECORD_AUDIO)

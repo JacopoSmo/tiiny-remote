@@ -412,7 +412,8 @@ fun browsable(e: ResultEntry) = e.kind !in setOf("speech", "loop", "song") && (e
 @Composable
 fun FullView(entries: List<ResultEntry>, start: Int, st: StudioViewModel, onClose: () -> Unit) {
     var at by remember { mutableStateOf(start.coerceIn(0, (entries.size - 1).coerceAtLeast(0))) }
-    val e = entries.getOrNull(at) ?: run { onClose(); return }
+    // Nothing left to show (deleted meanwhile): closed after this frame, not while drawing it.
+    val e = entries.getOrNull(at) ?: run { androidx.compose.runtime.LaunchedEffect(Unit) { onClose() }; return }
     FullView(e, st, onClose, position = if (entries.size > 1) "${at + 1} / ${entries.size}" else null) { d ->
         at = (at + d).coerceIn(0, entries.size - 1)
     }

@@ -219,10 +219,29 @@ def tiiny(path, body=None, timeout=60, method=None, retries=True):
     return json.loads(text) if text.startswith(("{", "[")) else {}
 
 
+def own_prefixes():
+    """The /64 networks of this machine's global IPv6 addresses (a home network's public IPv6 range, from Linux's
+    list; empty in a container without IPv6)."""
+    nets = set()
+    try:
+        with open("/proc/net/if_inet6", encoding="ascii") as f:
+            for line in f:
+                hexaddr = line.split()[0]
+                ip = ipaddress.IPv6Address(int(hexaddr, 16))
+                if ip.is_global:
+                    nets.add(ipaddress.IPv6Network(f"{ip}/64", strict=False))
+    except (OSError, ValueError, IndexError):
+        pass
+    return nets
+
+
 def not_public(ip):
     ip = ipaddress.ip_address(str(ip).split("%")[0])
     if ip.version == 6 and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
+    # A home network's public IPv6 addresses are still the home network (2.7.2).
+    if ip.version == 6 and any(ip in n for n in own_prefixes()):
+        return True
     return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified \
         or (ip.version == 4 and ip in ipaddress.ip_network("100.64.0.0/10"))
 
