@@ -342,14 +342,14 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                     StatsTable(
                         set.title, latest,
                         listOf(
-                            StatCol<QualityRecord>("Model", 150.dp, { it.model }),
-                            StatCol("Grade", 56.dp, { g(it.average) }, { it.average }),
+                            StatCol<QualityRecord>("Model", { it.model }),
+                            StatCol("Grade", { g(it.average) }, { it.average }),
                         ) + set.tasks.map { t ->
-                            StatCol<QualityRecord>(t.title, 84.dp, { g(it.perTask[t.id]) + if (t.id in it.noThink) " ✱" else "" }, { it.perTask[t.id] })
+                            StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + if (t.id in it.noThink) " ✱" else "" }, { it.perTask[t.id] })
                         } + listOf(
-                            StatCol("s per answer", 60.dp, { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
-                            StatCol("Graded by", 120.dp, { it.judge }),
-                            StatCol("Where", 56.dp, { (if (it.by == "nas") "NAS" else "phone") + if (it.note.isNotBlank()) " ⚠" else "" }),
+                            StatCol("s per answer", { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
+                            StatCol("Graded by", { it.judge }),
+                            StatCol("Where", { (if (it.by == "nas") "NAS" else "phone") + if (it.note.isNotBlank()) " ⚠" else "" }),
                         ),
                         listOf(
                             StatSort("Best", compareByDescending<QualityRecord> { it.average.real() ?: -1.0 }),
@@ -368,11 +368,11 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                     StatsTable(
                         "Every test", all,
                         listOf(
-                            StatCol<QualityRecord>("When", 92.dp, { java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) }),
-                            StatCol("Model", 150.dp, { it.model }),
-                            StatCol("Tasks", 110.dp, { st.tests.taskSet(it.set).title }),
-                            StatCol("Grade", 56.dp, { if (it.average.isNaN()) "—" else SpeedMath.f(it.average) }),
-                            StatCol("Graded by", 120.dp, { it.judge }),
+                            StatCol<QualityRecord>("When", { java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) }),
+                            StatCol("Model", { it.model }),
+                            StatCol("Tasks", { st.tests.taskSet(it.set).title }),
+                            StatCol("Grade", { if (it.average.isNaN()) "—" else SpeedMath.f(it.average) }),
+                            StatCol("Graded by", { it.judge }),
                         ),
                         listOf(
                             StatSort("Newest", compareByDescending<QualityRecord> { it.at }),

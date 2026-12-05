@@ -19,6 +19,10 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.6
+- **Statistics show everything whole:** in Speed and Quality statistics each column is as wide as its widest
+  entry, so model names, "Graded by" and every number show in full (the table scrolls sideways).
+
 ## What's new in 5.7.5
 - **SSH algorithm names readable in the log:** names like sntrup761x25519-sha512@openssh.com looked like email
   addresses and were hidden as ***@***; real addresses still are.

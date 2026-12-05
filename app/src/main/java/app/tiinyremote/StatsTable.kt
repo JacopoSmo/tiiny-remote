@@ -19,18 +19,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * One column of a statistics table: its heading, width, the text of a row, and, for a column with a best value, the
+ * One column of a statistics table: its heading, the text of a row (the column is as wide as its widest cell), and, for a column with a best value, the
  * number and whether higher or lower is better (the best gets 🏆).
  */
 class StatCol<T>(
     val title: String,
-    val width: Dp,
     val text: (T) -> String,
     val value: ((T) -> Double?)? = null,
     val higherBetter: Boolean = true,
@@ -60,6 +61,21 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
         val vals = rows.mapNotNull { v(it).real() }
         if (vals.size < 2) null else if (c.higherBetter) vals.max() else vals.min()
     }
+    // Each column as wide as its widest cell (names and numbers are never cut); the heading may take more lines.
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val cellStyle = MaterialTheme.typography.bodySmall
+    val widths = cols.mapIndexed { i, c ->
+        fun w(t: String, bold: Boolean) = measurer.measure(t, cellStyle.copy(fontWeight = if (bold) FontWeight.Bold else null), softWrap = false, maxLines = 1).size.width
+        val cells = rows.maxOfOrNull { r ->
+            val top = best[i] != null && c.value?.invoke(r).real() == best[i]
+            w(if (top) "🏆 " + c.text(r) else c.text(r), top)
+        } ?: 0
+        // The heading: its longest word, or half of it on two lines, plus room for the sort arrow.
+        val words = (c.title + " ▼").split(' ').filter { it.isNotEmpty() }
+        val head = maxOf(words.maxOf { w(it, true) }, w(c.title + " ▼", true) / 2)
+        with(density) { maxOf(cells, head).toDp() } + CELL_PAD * 2 + 2.dp
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         if (sorts.size > 1) Row(
@@ -74,7 +90,7 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
                 for ((i, c) in cols.withIndex()) {
                     val arrow = if (byCol != i) "" else if (flipped) " ▲" else " ▼"
                     TableCell(
-                        c.title + arrow, c.width, bold = true, lines = 2,
+                        c.title + arrow, widths[i], bold = true, lines = 3,
                         modifier = Modifier.clickable {
                             if (byCol == i) flipped = !flipped else { byCol = i; flipped = false }
                         },
@@ -85,7 +101,7 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
             for (r in sorted) Row {
                 for ((i, c) in cols.withIndex()) {
                     val top = best[i] != null && c.value?.invoke(r).real() == best[i]
-                    TableCell(if (top) "🏆 " + c.text(r) else c.text(r), c.width, bold = top)
+                    TableCell(if (top) "🏆 " + c.text(r) else c.text(r), widths[i], bold = top)
                 }
             }
         }
@@ -129,13 +145,16 @@ internal fun <T> columnOrder(c: StatCol<T>, flipped: Boolean): Comparator<T> {
         .then(if (flipped) values.reversed() else values)
 }
 
-/** A table cell; headings take two lines ([lines]) so a long one is read whole without widening its column. */
+private val CELL_PAD = 2.dp
+
+/** A table cell, as wide as its column's widest cell (StatsTable measures them); headings may wrap ([lines]). */
 @Composable
 internal fun TableCell(text: String, width: Dp, bold: Boolean = false, lines: Int = 1, modifier: Modifier = Modifier) = Text(
     text,
-    modifier = modifier.width(width).padding(vertical = 3.dp, horizontal = 2.dp),
+    modifier = modifier.width(width).padding(vertical = 3.dp, horizontal = CELL_PAD),
     style = MaterialTheme.typography.bodySmall,
     fontWeight = if (bold) FontWeight.Bold else null,
     maxLines = lines,
-    overflow = TextOverflow.Ellipsis,
+    softWrap = lines > 1,
+    overflow = TextOverflow.Clip,
 )
