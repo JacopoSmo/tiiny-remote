@@ -78,11 +78,13 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     // Runs on when you leave Settings or turn the phone (the app's own scope, kept alive in the background); the
     // result is also in the log.
     fun make(pw: String) = AppScope.launch {
+        // The app's context, not the screen's: the screen may be gone (turned, left) while this runs on.
+        val app = ctx.applicationContext
         busy = "Packing"; progress = 0f; note = null
-        val file = java.io.File(ctx.cacheDir, "backup.trb")
-        Background.set(ctx.applicationContext, "backup", "Backing up to the NAS")
+        val file = java.io.File(app.cacheDir, "backup.trb")
+        Background.set(app, "backup", "Backing up to the NAS")
         try {
-            withContext(Dispatchers.IO) { Backup.create(ctx, pw.toCharArray()) { what -> busy = "Packing: $what" } }
+            withContext(Dispatchers.IO) { Backup.create(app, pw.toCharArray()) { what -> busy = "Packing: $what" } }
             busy = "Sending to the NAS"
             withContext(Dispatchers.IO) { NasAgent.uploadBackup(c, Backup.newName(), file) { progress = it } }
             note = "Backed up (${Backup.mb(file.length())}, encrypted)."
@@ -94,7 +96,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         } finally {
             file.delete() // also when sending failed: no copy left lying in the cache
             busy = null
-            Background.set(ctx.applicationContext, "backup", null)
+            Background.set(app, "backup", null)
         }
     }
 

@@ -60,11 +60,19 @@ object NasAgent {
         ?.chunked(2)?.take(8)?.joinToString(":")?.uppercase()
 
     /** Forget an email server's pinned certificate (Proton Bridge set up anew): the next contact pins the new one. */
-    fun forgetMailPin(b: Mailbox) = runCatching { pins?.edit()?.remove("imap:${b.host.trim().lowercase()}:${b.port}")?.apply() }
+    fun forgetMailPin(b: Mailbox) = runCatching {
+        val key = "imap:${b.host.trim().lowercase()}:${b.port}"
+        pins?.edit()?.remove(key)?.apply()
+        Tls.forget(key) // a new handshake (no reused session or connection), so the next Test pins anew
+    }
 
     /** Forget the pinned certificate (after setting up the agent again): the next contact pins the new one. */
     fun forgetPin(c: Connectors) {
-        runCatching { pins?.edit()?.remove(hostKey(c.nasUrl.trim()))?.apply() }
+        runCatching {
+            val key = hostKey(c.nasUrl.trim())
+            pins?.edit()?.remove(key)?.apply()
+            Tls.forget(key)
+        }
     }
 
     internal class PinTrust(val key: String, val label: String = "NAS agent") : javax.net.ssl.X509TrustManager {

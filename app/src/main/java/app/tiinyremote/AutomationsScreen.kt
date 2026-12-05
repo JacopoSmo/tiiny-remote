@@ -313,7 +313,7 @@ private fun AutomationEditor(
     val dayNames = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
     // Closing with changes not saved (✕, a tap outside, Back) asks first: a long goal isn't lost to a stray tap.
     var discardAsk by remember { mutableStateOf(false) }
-    val close = { if (a != start) discardAsk = true else onClose() }
+    val close = { if (a != start || timed != start.time.isNotBlank()) discardAsk = true else onClose() }
     if (discardAsk) ConfirmDelete(
         "Discard your changes?", "What you changed in this automation isn't saved.",
         onDelete = { discardAsk = false; onClose() }, onCancel = { discardAsk = false }, deleteText = "Discard", cancelText = "Keep editing",

@@ -129,6 +129,9 @@ object SshRunner {
         }
     }
 
+    /** "Password", "Passwort", "Mot de passe", "Contraseña", "Senha", "Wachtwoord", "密码"… */
+    private val PASSWORD_WORDS = Regex("(?i)pass|mot de passe|contrase|senha|wachtwoord|parol|hasło|haslo|密码|密碼|パスワード|암호|비밀번호")
+
     private class PasswordInfo(private val pw: String) : UserInfo, UIKeyboardInteractive {
         override fun getPassphrase(): String? = null
         override fun getPassword(): String = pw
@@ -143,8 +146,11 @@ object SshRunner {
             prompt: Array<String>?,
             echo: BooleanArray?,
         ): Array<String> = Array(prompt?.size ?: 0) { i ->
-            // Only a prompt that asks for the password gets it (not a code or a name a strange server asks for).
-            if (prompt?.getOrNull(i)?.contains("password", ignoreCase = true) == true) pw else ""
+            // Only a prompt that asks for the password gets it (not a code or a name a strange server asks for): a hidden
+            // answer (echo off) whose prompt names a password in a common language.
+            val p = prompt?.getOrNull(i).orEmpty()
+            val hidden = echo?.getOrNull(i) != true
+            if (hidden && PASSWORD_WORDS.containsMatchIn(p)) pw else ""
         }
     }
 

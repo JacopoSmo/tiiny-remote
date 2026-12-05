@@ -1519,7 +1519,7 @@ def speed_pair(jid, big, small, n, texts, say):
             runs.append({"big_alone": a, "small_alone": b, "big_both": a2, "small_both": b2, "help1": h1, "help2": h2,
                          "small_job": sj, "big_job": bj, **({"big_code": ac} if ac else {})})
             lost_in_row = 0
-        except Stopped:
+        except (Stopped, NightOver):
             raise
         except Exception as e:
             left += 1
@@ -1548,7 +1548,7 @@ def speed_pair(jid, big, small, n, texts, say):
                 try:
                     pause()
                     checks.append(speed_prefix(jid, m["id"], m["name"], texts, say))
-                except Stopped:
+                except (Stopped, NightOver):
                     raise
                 except Exception as e:
                     log(f"Speed test: repeated-start check of {m['name']} left out ({e})")
@@ -1575,7 +1575,7 @@ def run_speed(j, say):
                 raws.append(speed_pair(j["id"], big, small, int(s.get("runs", 1)), s["texts"], say_pair))
                 lines.append(f"{name}: measured")
                 break
-            except Stopped:
+            except (Stopped, NightOver):
                 raise
             except Exception as e:
                 log(f"Speed test, {name} failed: {e}")
@@ -1679,7 +1679,7 @@ def quality_job(j, say):
                 if not text:
                     raise RuntimeError("an empty answer" + (", also without thinking" if no_think else ""))
                 answers.append({"task": t["id"], "model": m["name"], "text": text, "secs": secs, **({"no_think": True} if no_think else {})})
-            except Stopped:
+            except (Stopped, NightOver):
                 raise
             except Exception as e:
                 log(f"Quality test: {m['name']}, {t['title']}: no answer ({e})")
@@ -1792,7 +1792,7 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
             if not verdict:
                 log(f"Quality test: grading {t['title']}: empty again, left ungraded")
         return verdict
-    except Stopped:
+    except (Stopped, NightOver):
         raise
     except Exception as e:
         log(f"Quality test: grading {t['title']} failed ({e})")
@@ -2403,7 +2403,7 @@ def review_round(jid, s, prompt, names, n, said):
         info = {}
         try:
             got, secs = chat_streamed_retry(jid, s["model"], body, said, info=info)
-        except Stopped:
+        except (Stopped, NightOver):
             raise
         except Exception as e:
             check_stop(jid)
@@ -2520,7 +2520,7 @@ def requeue_interrupted():
         lst = load(JOBS_F, [])
         hit = [j for j in lst if j.get("status") == "running"]
         for j in hit:
-            # Twice interrupted (a job that takes the agent down with it, out of memory say): failed, not a loop.
+            # Interrupted three times (a job that takes the agent down with it, out of memory say): failed, not a loop.
             j["restarts"] = j.get("restarts", 0) + 1
             if j["restarts"] > 2:
                 j.update(status="failed", progress="", finished=int(time.time() * 1000),
@@ -2537,7 +2537,6 @@ def requeue_interrupted():
 def run_job(j):
     jid, app = j["id"], j.get("app", "normal")
     CTX.app = app
-    night = j.get("when") == "night"
     if not RUN_LOCK.acquire(timeout=DEADLINE_S):
         return  # an automation keeps the Tiiny busy: tried again in a moment
     started = time.time()
@@ -2553,6 +2552,8 @@ def run_job(j):
         PROGRESS.pop(jid, None)
         cur.update(status="running", started=int(started * 1000), progress="")
         save(JOBS_F, lst)
+        # As it is now: "Run now" may have changed a night job while it waited.
+        night = cur.get("when") == "night"
     PROGRESS[jid] = "starting"
     status, summary, result, fault = "failed", "The agent stopped this job unexpectedly.", {}, None
     if night:
@@ -2612,7 +2613,10 @@ def run_job(j):
             load_back(before)
     finally:
         # Always the final state, even when something above failed (a full disk): never "running" for good.
-        deleting = JOB_STOP.get(jid) == "delete"
+        # Read and let go in one step with delete_job: a ✕ now is either seen here or removes the job itself.
+        with LOCK:
+            deleting = JOB_STOP.get(jid) == "delete"
+            CURRENT_JOB["id"] = None
         NIGHT_JOBS.pop(jid, None)
         if status == "queued":
             job_update(jid, status="queued", started=0, progress="", summary=summary)
@@ -2624,7 +2628,6 @@ def run_job(j):
                 lst = load(JOBS_F, [])
                 save(JOBS_F, [x for x in lst if x.get("id") != jid])
             remove_job_files(jid)
-        CURRENT_JOB["id"] = None
         JOB_STOP.pop(jid, None)
         with LOCK:
             JOB_CONNS.clear()
@@ -2890,8 +2893,17 @@ def delete_job(jid):
             save(JOBS_F, lst)
     if j.get("status") == "running":
         # Stopped now and removed when it has ended (run_job's finally), so it isn't brought in as "Stopped".
-        stop_job(jid, True)
-        JOB_STOP[jid] = "delete"
+        stop_job(jid, True)  # stops it now (and closes its connections)
+        with LOCK:
+            # Still running: removed by run_job's finally when it ends. Ended meanwhile, or a left-over: removed here.
+            if CURRENT_JOB["id"] == jid:
+                JOB_STOP[jid] = "delete"
+                return True
+            JOB_STOP.pop(jid, None)
+        with LOCK:
+            lst = load(JOBS_F, [])
+            save(JOBS_F, [x for x in lst if x.get("id") != jid])
+        remove_job_files(jid)
         return True
     remove_job_files(jid)
     return True

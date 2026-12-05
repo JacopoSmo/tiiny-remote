@@ -359,6 +359,8 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
  */
 fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQuality? = null, judge2: ModelInfo? = null) {
     if (_quality.value?.startsWith("Testing") == true || (models.isEmpty() && (again == null || judge2 == null))) return
+    // When it began: answers to a task renewed meanwhile were to its old version (keepQuality leaves them out).
+    val startedAt = System.currentTimeMillis()
     rememberIds(models + judge + listOfNotNull(judge2))
     if (!deviceBusy.compareAndSet(false, true)) {
         note("The Tiiny is busy with a job: run the test when it's done.")
@@ -502,7 +504,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                     }
                 }
             }
-            val out = keepQuality(raw, "phone", replaces = again?.at ?: 0L)
+            val out = keepQuality(raw, "phone", replaces = again?.at ?: 0L, started = startedAt)
             _quality.value = out
             ApiLog.add("Quality test: " + out.replace("\n", " | "), "Chat")
             Notifier.done(app, "Quality test finished", out)

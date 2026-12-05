@@ -960,6 +960,13 @@ class LeftOverJobs(unittest.TestCase):
         agent.requeue_interrupted()
         self.assertEqual("failed", next(j for j in agent.load(agent.JOBS_F, []) if j["id"] == "a")["status"])
 
+    def test_deleting_a_left_over_running_job_removes_it(self):
+        agent.CTX.app = "normal"
+        with mock.patch.object(agent, "JOBS_DIR", self.d):
+            self.assertTrue(agent.delete_job("a"))
+        self.assertNotIn("a", [j["id"] for j in agent.load(agent.JOBS_F, [])])
+        self.assertNotIn("a", agent.JOB_STOP)
+
     def test_a_job_stopped_while_waiting_doesnt_run(self):
         jobs = agent.load(agent.JOBS_F, [])
         next(j for j in jobs if j["id"] == "b")["status"] = "stopped"

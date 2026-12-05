@@ -485,12 +485,16 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val keepRef = java.util.concurrent.atomic.AtomicReference<ByteArray?>(null)
         chatDisk.execute { keepRef.set(chatFile(id).takeIf { it.exists() }?.readBytes()) }
         val custom = customTitles[id]
+        // Not saved yet (a brand-new chat): what's in memory comes back instead.
+        val inMemory = _all.value[id].orEmpty()
         deleteChatNow(id)
         if (info != null) _undo.value = Undo("\"${title.take(40)}\" deleted.") {
             // On the chats' own disk queue, after the deletion it undoes.
             chatDisk.execute {
-                val keep = keepRef.get() ?: return@execute
-                chatFile(id).writeBytes(keep)
+                val keep = keepRef.get()
+                if (keep != null) chatFile(id).writeBytes(keep)
+                else if (inMemory.isNotEmpty()) { _all.update { it + (id to inMemory) }; writeChat(id, inMemory) }
+                else return@execute
                 custom?.let { customTitles[id] = it }
                 viewModelScope.launch {
                     _chatList.value = loadChatList()
