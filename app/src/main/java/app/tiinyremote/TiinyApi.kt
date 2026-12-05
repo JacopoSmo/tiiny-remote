@@ -163,14 +163,16 @@ data class Plan(
     val candidateNpu: Double?,
 )
 
-/** One line of the unified log: when, which kind (see ApiLog.TYPES), the text, and whether it reports a problem. */
-/** One log line. [id] is unique: two identical lines can arrive in the same millisecond (parallel web searches). */
+/**
+ * One line of the unified log: when, which kind (see ApiLog.TYPES), the text, and whether it reports a problem. [id] is
+ * unique: two identical lines can arrive in the same millisecond (parallel web searches).
+ */
 data class LogEntry(val ms: Long, val type: String, val text: String, val error: Boolean, val time: String, val id: Long = 0)
 
 /** The app's one log: device API calls, models, unlocking, VPN, chat, web search and the creation tools. */
 object ApiLog {
-    /** The kinds of entries, in the order the Activity tab shows its filter buttons. */
-    val TYPES = listOf("Device", "Models", "Unlock", "VPN", "Chat", "Search", "Create", "Automate", "Code")
+    /** The kinds of entries, in the order the Activity page shows its filter buttons (alphabetical). */
+    val TYPES = listOf("Automate", "Chat", "Code", "Create", "Device", "Models", "Search", "Unlock", "VPN")
 
     private val _entries = kotlinx.coroutines.flow.MutableStateFlow<List<LogEntry>>(emptyList())
     val entries: kotlinx.coroutines.flow.StateFlow<List<LogEntry>> = _entries
@@ -696,12 +698,13 @@ class TiinyApi(url: String, private val key: String) {
 private val IMAGE_WORD = Regex("\\bImage\\b")
 private val SONG_WORDS = Regex("song|lyric", RegexOption.IGNORE_CASE)
 private val CREATE_CALL = Regex("^(GET|POST|DELETE|PUT) /v1/")
+private val THINK_BLOCK = Regex("(?s)<think>.*?</think>")
 
 /**
  * An answer without the model's thinking: <think>…</think> taken out, a closing </think> without its opening one (the
  * template opened it) with all before it, and an unclosed <think> (cut off) to the end.
  */
 internal fun String.withoutThinking(): String =
-    replace(Regex("(?s)<think>.*?</think>"), "")
+    replace(THINK_BLOCK, "")
         .let { t -> if ("</think>" in t) t.substringAfterLast("</think>") else t }
         .let { t -> t.indexOf("<think>").let { if (it >= 0) t.substring(0, it) else t } }

@@ -102,7 +102,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                     c.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().clickable { onOpenChat(c.id) }.padding(vertical = 6.dp),
                 )
-                OutlinedButton(onClick = { st.newChatIn(p.id); onClose() }, modifier = Modifier.padding(top = 4.dp)) { Text("＋ New chat in this project") } // with words always: two ＋ here
+                OutlinedButton(onClick = { st.newChatIn(p.id); onClose() }, modifier = Modifier.padding(top = 4.dp)) { BtnLabel("New chat in this project", symbol = SIGN_ADD) } // with words always: two ＋ here
                 HorizontalDivider(Modifier.padding(vertical = 10.dp))
                 Text("Files", style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -144,7 +144,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
         confirmButton = {
             Row {
                 TextButton(onClick = { deleting = true }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = { renaming = true }) { Text("Rename") }
+                TextButton(onClick = { renaming = true }) { BtnLabel("Rename", symbol = SIGN_EDIT) }
             }
         },
     )

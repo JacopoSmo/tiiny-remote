@@ -49,6 +49,14 @@ object Tls {
     fun factoryFor(key: String, trust: TrustManager, label: String): SSLSocketFactory =
         cached.getOrPut(key) { factory(arrayOf(trust), label) }
 
+    /**
+     * A pin forgotten: its context goes, and with it the sessions it could resume; the HTTP client keeps pooled
+     * connections per socket factory, so the next contact makes a new connection and a full handshake (and pins).
+     */
+    fun forget(key: String) {
+        cached.remove(key)
+    }
+
     /** Once at start: the app's https connections (web, GitHub, SearXNG over https) use it too. */
     fun install() {
         runCatching { HttpsURLConnection.setDefaultSSLSocketFactory(factory()) }

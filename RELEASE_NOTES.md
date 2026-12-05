@@ -43,8 +43,17 @@ Update the NAS agent to **2.7.2**.
   three restarts fails instead of looping, /status answers without waiting, holds per app, models the phone uses aren't
   unloaded, keys don't follow redirects to other hosts, unknown email charsets, the example token is refused, the
   quantum-safe check is honest on older OpenSSL, the image is Debian trixie (OpenSSL 3.5).
-- **Texts:** About lists what the app talks to and its libraries; "status bar", "Medium", "Transcribe", "Try again",
-  "image" and British spelling throughout; menu paths match the screens.
+- **More fixes:** a chat answer is shown in batches (a long thought no longer slows the screen), loops are caught in
+  answers that think inside <think>, an automation being edited asks before discarding changes, Code's "Clear this
+  conversation" asks first, the Gallery image picker reads only what's on screen, SSH keeps asking for the kind of key
+  the NAS showed before.
+- **NAS agent 2.7.2 also:** night jobs pause when the night ends and go on the next night (morning automations get the
+  Tiiny), its setup is read from disk only when it changed.
+- **Texts:** every action button has a pictogram and a word; the legend lists them all; About lists what the app talks
+  to and its libraries; "status bar", "Medium", "Transcribe", "Try again", "image" and British spelling throughout;
+  menu paths match the screens; lists of equal options are alphabetical; long tour steps are split.
+- **Code:** the largest files are split into smaller ones by topic (no behaviour changed), and CI also runs Android's
+  lint and checks the packaging.
 
 ## What's new in 5.6.17 (5.6.15 and 5.6.16 weren't built)
 - **Quantum-safe key exchange:** the app's encrypted links (the NAS agent, email, the web) now offer X25519MLKEM768

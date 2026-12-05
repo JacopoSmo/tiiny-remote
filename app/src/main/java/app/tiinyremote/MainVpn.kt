@@ -1,0 +1,181 @@
+package app.tiinyremote
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+
+// MainViewModel: the WireGuard VPN.
+
+internal fun MainViewModel.learnWireGuard(addrs: Set<String>, how: String) {
+    if (addrs.isEmpty() || addrs == wgAddrs) return
+    wgAddrs = addrs
+    otherAddrs = otherAddrs - addrs
+    vpnPrefs.edit().putStringSet("wg_addresses", addrs).putStringSet("other_addresses", otherAddrs).apply()
+    log("WireGuard recognised by its address (${addrs.joinToString(", ")}), $how: another app's VPN isn't taken for it any more.")
+}
+
+fun MainViewModel.updateVpnStatus() {
+    val ctx = app
+    val st = settings
+    val wg = Vpn.wireGuardOn(ctx, wgAddrs, otherAddrs)
+    val status = VpnStatus(
+        wireguardInstalled = Vpn.installed(ctx),
+        permitted = Vpn.permitted(ctx),
+        active = wg,
+        other = !wg && Vpn.active(ctx),
+        known = wgAddrs.isNotEmpty(),
+        onHome = if (st.tiinyUrl.isBlank()) null else Vpn.onHomeNetwork(ctx, st.tiinyUrl),
+        switching = _state.value.vpn.switching,
+    )
+    _state.update { it.copy(vpn = status) }
+}
+
+/** The one-tap button: switches the tunnel and pauses automatic switching for 10 minutes. */
+fun MainViewModel.toggleVpn() {
+    val v = _state.value.vpn
+    if (v.switching) return // a second tap mid-switch would start a second, crossing switch
+    vpnPausedUntil = System.currentTimeMillis() + 10 * 60_000
+    switchVpn(!v.active, reason = null)
+}
+
+/**
+ * Automatic VPN (only while the app is open): on when you're away from home (or, if the app can't tell, when the
+ * Tiiny can't be reached), off again at home if you chose that. At most one switch a minute.
+ */
+internal fun MainViewModel.autoVpn(reachable: Boolean) {
+    val st = settings
+    val v = _state.value.vpn
+    val now = System.currentTimeMillis()
+    if (!st.autoVpn || !st.vpnConfigured || !v.permitted || v.switching) return
+    if (now < vpnPausedUntil || now - lastVpnSwitch < 60_000) return
+    // "Find on my Wi-Fi" keeps the Wi-Fi busy: a missed answer then doesn't mean you've left home.
+    if (Discover.busySince(20_000)) return
+    // A new network (home, away, unknown) gives automatic switching a fresh try after it gave up.
+    val net = v.onHome.toString()
+    if (net != autoNet) {
+        autoNet = net
+        autoGaveUp = false
+    }
+    if (autoGaveUp) return
+    when {
+        v.onHome == true && v.active && st.vpnOffAtHome -> switchVpn(false, "you're on your home network")
+        v.onHome == false && !v.active -> switchVpn(true, "you're away from your home network")
+        v.onHome == null && !v.active && !reachable -> switchVpn(true, "the Tiiny isn't reachable directly")
+    }
+}
+
+internal fun MainViewModel.switchVpn(up: Boolean, reason: String?) {
+    val st = settings
+    if (!st.vpnConfigured) {
+        toast("Enter your WireGuard tunnel's name in Settings first.")
+        return
+    }
+    if (!Vpn.installed(app)) {
+        toast("The WireGuard app isn't installed.")
+        return
+    }
+    if (!Vpn.permitted(app)) {
+        toast("Allow Tiiny Remote to control WireGuard first (Settings → WireGuard VPN).")
+        return
+    }
+    if (_state.value.vpn.switching) return
+    lastVpnSwitch = System.currentTimeMillis()
+    viewModelScope.launch {
+        _state.update { it.copy(vpn = it.vpn.copy(switching = true)) }
+        val what = if (up) "on" else "off"
+        log("Switching the VPN $what" + (reason?.let { " because $it" } ?: "") + "…")
+        // WireGuard asleep in the background may miss the first command: send it up to three times.
+        var done = false
+        val before = Vpn.addresses(app)
+        for (attempt in 1..3) {
+            if (attempt > 1) log("  No reaction from WireGuard yet, asking again ($attempt/3)…")
+            Vpn.setTunnel(app, st.wgTunnel, up)
+            done = waitForVpn(up, before, seconds = 5)
+            if (done) break
+        }
+        // WireGuard is asleep: wake it by opening it, ask once more, then come back here.
+        if (!done) {
+            // Seen: a just-woken WireGuard ignored the first request after opening and took the next one. So ask
+            // up to three times over about 25 seconds before giving up.
+            log("  Opening WireGuard to wake it up, then asking again…")
+            Vpn.openApp(app)
+            delay(2_000)
+            for (again in 1..3) {
+                Vpn.setTunnel(app, st.wgTunnel, up)
+                done = waitForVpn(up, before, seconds = 8)
+                if (done) break
+                if (again < 3) log("  WireGuard is open but hasn't switched yet, asking again…")
+            }
+            if (reason != null) Vpn.backToApp(app)
+        }
+        _state.update { it.copy(vpn = it.vpn.copy(switching = false)) }
+        updateVpnStatus()
+        if (done) {
+            // Android runs one VPN at a time: what's up now at WireGuard's request is WireGuard (and what went away was).
+            if (up) learnWireGuard(Vpn.addresses(app), "now that it came on")
+            else if (wgAddrs.isEmpty() && Vpn.addresses(app).isEmpty()) learnWireGuard(before, "now that it went off")
+            log("VPN is $what.")
+            if (reason == null) toast("VPN $what")
+            refresh()
+        } else {
+            log(
+                "WireGuard didn't switch the VPN $what. Check that the tunnel name \"${st.wgTunnel}\" matches the " +
+                    "WireGuard app exactly and that \"Allow remote control apps\" is on in WireGuard's settings. " +
+                    "If it works only sometimes, Android is putting WireGuard to sleep: in Android's settings, " +
+                    "set WireGuard's battery use to \"Unrestricted\" (and allow Autostart, if your phone has it)."
+            )
+            // Asked to go off, and the same VPN is still there: it isn't WireGuard's (another app's VPN, DuckDuckGo's
+            // App Tracking Protection, say). Remembered, so it's left alone from now on.
+            val still = Vpn.addresses(app)
+            // Twice, so a WireGuard that merely slept through it once isn't mistaken for another VPN.
+            if (!up && wgAddrs.isEmpty() && still.isNotEmpty() && still == before && stuckOnce != still) stuckOnce = still
+            else if (!up && wgAddrs.isEmpty() && still.isNotEmpty() && still == before) {
+                otherAddrs = otherAddrs + still
+                vpnPrefs.edit().putStringSet("other_addresses", otherAddrs).apply()
+                log("The VPN that's on (${still.joinToString(", ")}) didn't go off with WireGuard: it's probably another app's VPN, so it's left alone from now on.")
+                updateVpnStatus()
+            }
+            if (reason != null) {
+                // Don't keep trying every minute: wait until the network changes, or a tap on the VPN button.
+                autoGaveUp = true
+                log("Automatic VPN switching is paused until your network changes. Tap the VPN button to switch it yourself.")
+            }
+            toast("VPN didn't switch: see the Activity tab")
+        }
+    }
+}
+
+/**
+ * Waits for WireGuard to come up or go down. With its address known, that's what's checked; until then, a change
+ * of the VPN's addresses from [before] counts (so another app's VPN already on isn't taken for WireGuard coming up).
+ */
+internal suspend fun MainViewModel.waitForVpn(up: Boolean, before: Set<String>, seconds: Int): Boolean {
+    for (i in 0 until seconds * 2) {
+        delay(500)
+        val now = Vpn.addresses(app)
+        val ok = if (wgAddrs.isNotEmpty()) Vpn.wireGuardOn(app, wgAddrs, otherAddrs) == up
+        else if (up) now.isNotEmpty() && now != before else now.isEmpty() || now != before
+        if (ok) return true
+    }
+    return false
+}
+
+fun MainViewModel.openWireGuard() {
+    Vpn.openApp(app)
+}
+
+fun MainViewModel.permissionResult(granted: Boolean) {
+    updateVpnStatus()
+    toast(if (granted) "Tiiny Remote may now switch WireGuard tunnels" else "Permission not given: VPN control stays off")
+}
+
+// ---------- Model Store, downloads, updates, deleting ----------

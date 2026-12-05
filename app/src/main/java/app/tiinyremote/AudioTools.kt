@@ -144,7 +144,7 @@ private fun SeedRow(seed: String, onSeed: (String) -> Unit) {
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(8.dp))
-        OutlinedButton(onClick = { onSeed(Random.nextLong(0, 1L shl 31).toString()) }) { Text("Roll") }
+        OutlinedButton(onClick = { onSeed(Random.nextLong(0, 1L shl 31).toString()) }) { BtnLabel("Roll", symbol = "🎲") }
     }
 }
 
@@ -506,7 +506,7 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Prompt", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
         Text("%.1f s loop".format(secs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (custom != null) TextButton(onClick = { custom = null }) { Text("Reset") }
+        if (custom != null) TextButton(onClick = { custom = null }) { BtnLabel("Reset", symbol = SIGN_REFRESH) }
     }
     OutlinedTextField(value = prompt, onValueChange = { custom = it }, minLines = 3, modifier = Modifier.fillMaxWidth())
     Hint("Foundation-1 works best with tag-style prompts at these exact tempos. No drums in this release.")
@@ -605,7 +605,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
                     lyrics = TextFieldValue(before + ins + tx.substring(at), TextRange(at + ins.length))
                 }) { Text("[$tag]") }
             }
-            TextButton(onClick = { lyrics = TextFieldValue(LYRICS_TEMPLATE) }) { Text("Example") }
+            TextButton(onClick = { lyrics = TextFieldValue(LYRICS_TEMPLATE) }) { BtnLabel("Example", symbol = "💡") }
         }
         Box {
             OutlinedTextField(

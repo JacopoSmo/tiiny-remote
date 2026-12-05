@@ -61,9 +61,7 @@ class ResultStore(private val ctx: Context) {
     private fun write(list: List<ResultEntry>) {
         val a = JSONArray()
         list.forEach { a.put(it.toJson()) }
-        val tmp = File(dir, "index.json.tmp")
-        tmp.writeText(a.toString())
-        tmp.renameTo(index)
+        atomicWrite(index, a.toString())
     }
 
     /** Date and time (so file managers sort them) plus a random tail, so two results in the same second can't collide. */
@@ -96,13 +94,6 @@ class ResultStore(private val ctx: Context) {
     fun posterOf(e: ResultEntry) = File(dir, "${e.id}-poster.png")
     /** What to show for a 3D model: its own picture, else the image it came from, else nothing. */
     fun pictureOf(e: ResultEntry): File? = listOf(renderOf(e), posterOf(e)).firstOrNull { it.exists() }
-
-    @Synchronized
-    fun delete(e: ResultEntry) {
-        e.files.forEach { runCatching { file(it).delete() } }
-        runCatching { renderOf(e).delete(); posterOf(e).delete() }
-        write(all().filter { it.id != e.id })
-    }
 
     // ---- Undo: a deleted result waits in the app's cache for a few seconds before it's gone for good.
     private val trashDir get() = File(ctx.cacheDir, "trash").apply { mkdirs() }

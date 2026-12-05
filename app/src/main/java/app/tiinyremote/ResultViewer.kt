@@ -1,0 +1,270 @@
+package app.tiinyremote
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
+import android.widget.MediaController
+import android.widget.VideoView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
+// Results on the whole screen: thumbnails, zoom, swiping through.
+/** Decodes a result picture off the main thread, so lists don't stutter; null until it's ready (or unreadable). */
+@Composable
+fun rememberThumbnail(file: java.io.File, maxSide: Int = 1024): android.graphics.Bitmap? =
+    androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, file.path, maxSide) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.thumbnail(file, maxSide) }
+    }.value
+
+/** A picture you can pinch to zoom, drag, and double-tap to reset. */
+@Composable
+fun ZoomImage(file: java.io.File, modifier: Modifier = Modifier, onSwipe: ((Int) -> Unit)? = null) {
+    val bmp = rememberThumbnail(file, 2048)
+    var scale by remember(file.path) { mutableFloatStateOf(1f) }
+    var offset by remember(file.path) { mutableStateOf(Offset.Zero) }
+    Box(
+        modifier
+            // Not zoomed in: a swipe goes to the next or previous one (zoomed in, a drag moves the picture).
+            .then(if (onSwipe != null) Modifier.swipeBetween(file.path) { if (scale == 1f) onSwipe(it) } else Modifier)
+            .pointerInput(file.path) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    scale = (scale * zoom).coerceIn(1f, 6f)
+                    offset = if (scale == 1f) Offset.Zero else offset + pan
+                }
+            }
+            .pointerInput("tap" + file.path) {
+                detectTapGestures(onDoubleTap = {
+                    if (scale > 1f) {
+                        scale = 1f
+                        offset = Offset.Zero
+                    } else scale = 2.5f
+                })
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        bmp?.let {
+            Image(
+                it.asImageBitmap(),
+                null,
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
+                contentScale = ContentScale.Fit,
+            )
+        }
+    }
+}
+
+/**
+ * Watches a one-finger swipe across [this] without taking it from what's inside (a video's controls, a scrolling
+ * text): left gives +1 (next), right -1 (previous). Mostly-vertical moves and two-finger gestures don't count.
+ */
+fun Modifier.swipeBetween(key: Any, onSwipe: (Int) -> Unit): Modifier = pointerInput(key) {
+    awaitEachGesture {
+        val pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial
+        val down = awaitFirstDown(requireUnconsumed = false, pass = pass)
+        var multi = false
+        var last = down.position
+        while (true) {
+            val ev = awaitPointerEvent(pass)
+            if (ev.changes.count { it.pressed } > 1) multi = true
+            val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+            last = c.position
+            if (!c.pressed) break
+        }
+        val dx = last.x - down.position.x
+        val dy = last.y - down.position.y
+        if (!multi && kotlin.math.abs(dx) > 80.dp.toPx() && kotlin.math.abs(dx) > 2 * kotlin.math.abs(dy)) onSwipe(if (dx < 0) 1 else -1)
+    }
+}
+
+/** Results that open in the full view (sound plays in its card, so it's left out when swiping through). */
+fun browsable(e: ResultEntry) = e.kind !in setOf("speech", "loop", "song") && (e.mainFile != null || e.text.isNotBlank())
+
+/** A result on the whole screen; swipe left or right through [entries] (the Gallery's order), starting at [start]. */
+@Composable
+fun FullView(entries: List<ResultEntry>, start: Int, st: StudioViewModel, onClose: () -> Unit) {
+    var at by remember { mutableStateOf(start.coerceIn(0, (entries.size - 1).coerceAtLeast(0))) }
+    // Nothing left to show (deleted meanwhile): closed after this frame, not while drawing it.
+    val e = entries.getOrNull(at) ?: run { androidx.compose.runtime.LaunchedEffect(Unit) { onClose() }; return }
+    FullView(e, st, onClose, position = if (entries.size > 1) "${at + 1} / ${entries.size}" else null) { d ->
+        at = (at + d).coerceIn(0, entries.size - 1)
+    }
+}
+
+/**
+ * A dialog over the whole screen, drawn edge to edge, with its content kept clear of the status bar and the phone's
+ * bottom buttons. (A plain full-size dialog is placed below the status bar but keeps the screen's full height, so its
+ * bottom ran off the screen.)
+ */
+@Composable
+fun FullScreenDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) { content() }
+        }
+    }
+}
+
+/** A result on the whole screen: pictures to zoom, a video, a 3D model's picture, or the text to read and copy. */
+@Composable
+fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position: String? = null, onSwipe: ((Int) -> Unit)? = null) {
+    FullScreenDialog(onClose) {
+            Column(Modifier.fillMaxSize()) {
+                var page by remember(e.id) { mutableStateOf(0) }
+                // A swipe turns the pages of a result with several images first, then goes to the next result.
+                val swipe: ((Int) -> Unit)? = if (onSwipe == null && e.files.size < 2 || e.kind != "image") onSwipe else { d ->
+                    val p = page + d
+                    if (p in e.files.indices) page = p else onSwipe?.invoke(d)
+                }
+                val name = if (e.kind == "image") e.files.getOrNull(page) else null
+                var view3d by remember(e.id) { mutableStateOf(false) }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                        Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                        if (position != null) Text("$position · swipe for more", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { onClose(); st.delete(e) }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
+                    if (name != null) TextButton(onClick = { onClose(); st.sendToChat(e, name) }) {
+                        BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send)
+                    } else if (e.kind != "image" && st.canSendToChat(e)) TextButton(onClick = { onClose(); st.sendToChat(e) }) {
+                        BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send)
+                    }
+                    if (name != null) TextButton(onClick = { onClose(); st.editThis(name) }) {
+                        BtnLabel("Edit", androidx.compose.material.icons.Icons.Filled.Edit)
+                    }
+                    if (e.kind == "mesh") TextButton(onClick = { view3d = true }) { BtnLabel("View in 3D", symbol = "🧊") }
+                    TextButton(onClick = { st.share(e) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
+                    androidx.compose.material3.IconButton(onClick = onClose) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
+                }
+                when (e.kind) {
+                    "image" -> {
+                        if (name != null) Box(Modifier.weight(1f).fillMaxWidth().then(if (e.files.size > 1) Modifier else Modifier.navigationBarsPadding())) {
+                            ZoomImage(st.store.file(name), Modifier.fillMaxSize(), onSwipe = swipe)
+                            ZoomHint(Modifier.align(Alignment.BottomEnd).padding(12.dp))
+                        }
+                        if (e.files.size > 1) Row(
+                            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TextButton(onClick = { page = (page - 1 + e.files.size) % e.files.size }) { BtnLabel("Previous", symbol = "‹") }
+                            Text("${page + 1} / ${e.files.size}")
+                            TextButton(onClick = { page = (page + 1) % e.files.size }) { BtnLabel("Next", symbol = "›") }
+                        }
+                    }
+                    "video" -> e.mainFile?.let { n ->
+                        val f = st.store.file(n)
+                        androidx.compose.runtime.key(e.id) { AndroidView(
+                            factory = { ctx ->
+                                VideoView(ctx).apply {
+                                    setVideoPath(f.absolutePath)
+                                    val mc = MediaController(ctx)
+                                    mc.setAnchorView(this)
+                                    setMediaController(mc)
+                                    setOnPreparedListener { it.isLooping = true; start() }
+                                }
+                            },
+                            modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()
+                                .then(if (swipe != null) Modifier.swipeBetween(e.id, swipe) else Modifier),
+                        ) }
+                    }
+                    "mesh" -> e.mainFile?.let { n ->
+                        // The 3D model's picture: tap it (or 🧊 at the top) to turn the model in the viewer.
+                        Box(
+                            Modifier.weight(1f).fillMaxWidth().clickable(onClick = { view3d = true })
+                                .then(if (swipe != null) Modifier.swipeBetween(e.id, swipe) else Modifier),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            st.store.pictureOf(e)?.let { p ->
+                                rememberThumbnail(p, 1024)?.let { Image(it.asImageBitmap(), e.title, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit) }
+                            }
+                        }
+                        if (view3d) MeshViewer(e.title, st.store.file(n), st.store.renderOf(e)) { view3d = false }
+                    }
+                    else -> SelectionContainer(Modifier.weight(1f).then(if (swipe != null) Modifier.swipeBetween(e.id, swipe) else Modifier)) {
+                        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                            if (e.kind == "description" || e.kind == "ocr" || e.kind == "answer") MarkdownText(e.text) else Text(e.text)
+                        }
+                    }
+                }
+            }
+    }
+}
+
+/** A faint magnifier in the image's corner: pinch or double-tap to zoom. */
+@Composable
+private fun ZoomHint(modifier: Modifier) {
+    val c = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.7f)
+    androidx.compose.foundation.Canvas(
+        modifier.size(36.dp).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.3f), androidx.compose.foundation.shape.CircleShape)
+            .padding(6.dp).semantics { contentDescription = "Pinch or double-tap to zoom" },
+    ) {
+        val w = size.minDimension
+        val r = w * 0.32f
+        val cx = w * 0.4f
+        val stroke = w * 0.09f
+        drawCircle(c, r, androidx.compose.ui.geometry.Offset(cx, cx), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+        drawLine(c, androidx.compose.ui.geometry.Offset(cx + r * 0.7f, cx + r * 0.7f), androidx.compose.ui.geometry.Offset(w * 0.95f, w * 0.95f), stroke * 1.3f, androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(c, androidx.compose.ui.geometry.Offset(cx - r * 0.5f, cx), androidx.compose.ui.geometry.Offset(cx + r * 0.5f, cx), stroke)
+        drawLine(c, androidx.compose.ui.geometry.Offset(cx, cx - r * 0.5f), androidx.compose.ui.geometry.Offset(cx, cx + r * 0.5f), stroke)
+    }
+}

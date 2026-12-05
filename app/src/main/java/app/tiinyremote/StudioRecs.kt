@@ -1,0 +1,173 @@
+package app.tiinyremote
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicBoolean
+import app.tiinyremote.StudioViewModel.Undo
+import app.tiinyremote.StudioViewModel.ToChat
+import app.tiinyremote.StudioViewModel.ChatSpeed
+
+// StudioViewModel: the recommendations, reviewed by the Tiiny's own AI.
+
+fun StudioViewModel.stopReview() { recStop = true }
+
+/**
+ * The Store reviewed by the most capable chat model on the Tiiny (loaded for it, others put back afterwards), in
+ * the background: it goes on when you leave the page, and a notice says when it's done.
+ */
+/** The NPU shares of the models on the Tiiny, as it reports them (for the review's budget). */
+internal fun StudioViewModel.shares(models: List<ModelInfo>): Map<String, Double> =
+    models.mapNotNull { m -> m.npuUsage?.let { m.id to it } }.toMap()
+
+/** What Always ready keeps besides the recommended picks: the decision model (with Thinking on Auto), when on. */
+internal fun StudioViewModel.alsoKept(models: List<ModelInfo>): List<String> =
+    Store(getApplication()).load().let { st ->
+        if (!st.keepDecide) emptyList() else listOfNotNull(keptModel("decide", models.filter { it.isDecider }, st.keepPicks)?.id)
+    }
+
+/** The models measured on this Tiiny (speed or quality), by their short names: looked up on the web first. */
+internal fun StudioViewModel.measuredNames(): Set<String> =
+    (tests.speedHistory.value.flatMap { listOf(it.big, it.small) } + tests.qualityHistory.value.map { it.model }).toSet()
+
+fun StudioViewModel.reviewRecommendations(store: List<StoreModel>, models: List<ModelInfo>) {
+    if (_recBusy.value != null) return
+    val m = Recs.reviewer(models) ?: run { _recResult.value = "No chat model on the Tiiny to do the review."; return }
+    if (store.isEmpty()) { _recResult.value = "Open the Store first, so the list can be read."; return }
+    if (!deviceBusy.compareAndSet(false, true)) { _recResult.value = "Something else is using the Tiiny's models. Try again when it's done."; return }
+    _recBusy.value = "Starting…"
+    _recResult.value = null
+    Recs.nasNote.value = null
+    // Kept going with the app in the background ("Keep working in the background").
+    Background.set(getApplication(), "recs", "Reviewing the recommended models")
+    viewModelScope.launch {
+        try {
+            val summary = withContext(Dispatchers.IO) {
+                val c = client()
+                recStop = false
+                val p = Progress(update = { msg, _ -> _recBusy.value = msg }, cancelled = { recStop })
+                val unloaded = Tools.makeRoom(c, m.id, p)
+                try {
+                    Recs.update(getApplication(), c, m, store, p, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value),
+                        measuredNames(), Store(getApplication()).load(), alsoKept(models), shares(models))
+                } finally {
+                    Tools.putBack(c, m.id, unloaded, Progress({ msg, _ -> _recBusy.value = msg }, { false }))
+                }
+            }
+            _recResult.value = summary
+            Notifier.done(getApplication(), "Recommendations updated", summary)
+        } catch (e: Exception) {
+            val msg = if (recStop) "Stopped: the recommendations are unchanged." else e.message ?: e.toString()
+            ApiLog.add(if (recStop) "Recommendation review stopped" else "Recommendation review failed: $msg", "Models", isProblem = !recStop)
+            _recResult.value = msg
+            Notifier.done(getApplication(), "Recommendations not updated", msg)
+        } finally {
+            _recBusy.value = null
+            deviceBusy.set(false)
+            Background.set(getApplication(), "recs", null)
+        }
+    }
+}
+
+/**
+ * The review on the NAS (🌙 Tonight): the rounds are written now, with what's measured so far, and the NAS asks
+ * them in the night shift; the answers are read into the recommendations when the job comes back.
+ */
+fun StudioViewModel.reviewRecommendationsTonight(store: List<StoreModel>, models: List<ModelInfo>) {
+    val m = Recs.reviewer(models) ?: run { _recResult.value = "No chat model on the Tiiny to do the review."; return }
+    if (store.isEmpty()) { _recResult.value = "Open the Store first, so the list can be read."; return }
+    viewModelScope.launch {
+        _recResult.value = try {
+            withContext(Dispatchers.IO) {
+                val rs = Recs.rounds(store, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value), measuredNames(), alsoKept(models), shares(models))
+                NightShift.submit(getApplication(), "chat", "night", "$RECS_TITLE · reviewed by ${m.name}", NightShift.recsSpec(m, rs))
+                Recs.sent(getApplication(), rs, store.map { it.id }.toSet())
+                // Shown while it waits; once it runs, the queue's line shows its round, and when it's back, the outcome.
+                Recs.nasNote.value = NightShift.queuedText(getApplication(), "${m.name} reviews the recommended models", "They're updated when it's done.")
+            }
+            null
+        } catch (e: Exception) {
+            "Couldn't queue the review on the NAS: ${e.message}"
+        }
+        syncNas()
+    }
+}
+
+/** Runs a tool in the background; its result lands in the library. */
+fun StudioViewModel.run(tool: String, block: (DeviceClient, ResultStore, Progress, RemoteJob) -> ResultEntry) {
+    // A job writes its result on the Tiiny first: under 2 GB free it can fail half-way (as Tiiny Studio checks).
+    Stats.freeGb?.let { free ->
+        if (free < 2.0) {
+            note("The Tiiny has only ${"%.1f".format(free)} GB free; a job needs about 2 GB. Delete a model you don't use (Models) first.")
+            return
+        }
+    }
+    if (_job.value?.running == true) {
+        note("Something is already running on the Tiiny. Wait for it, or cancel it.")
+        return
+    }
+    if (!deviceBusy.compareAndSet(false, true)) {
+        note("A chat or a helper is using the Tiiny's models right now. Wait for it to finish.")
+        return
+    }
+    cancelled.set(false)
+    val rj = RemoteJob()
+    remote = rj
+    _job.value = JobUi(tool, true, "Starting…")
+    viewModelScope.launch {
+        val progress = Progress(
+            update = { m, pct -> _job.update { it?.copy(message = m, percent = pct ?: it.percent) } },
+            cancelled = { cancelled.get() },
+        )
+        try {
+            // The result is stored right where it's made, so it's kept even if the screen goes away meanwhile.
+            val entry = withContext(Dispatchers.IO) { block(client(), store, progress, rj).also { store.add(it) } }
+            LoadAhead.note(getApplication(), entry.model, entry.model.substringAfterLast('/'))
+            _results.value = store.all()
+            _job.value = JobUi(tool, false, "Done", 100, null, entry)
+            Notifier.done(getApplication(), "${toolTitle(tool)} is ready", "It's in the Gallery in Tiiny Remote.")
+        } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            // Out of memory (a huge picture or file) ends this job, not the app.
+            val msg = if (e is OutOfMemoryError) "Not enough memory on the phone for this. Try a smaller file or size." else e.message ?: e.toString()
+            ApiLog.add("$tool failed: $msg", "Create")
+            _job.value = JobUi(tool, false, error = msg)
+            if (!cancelled.get()) Notifier.done(getApplication(), "${toolTitle(tool)} failed", msg)
+        } finally {
+            deviceBusy.set(false)
+        }
+    }
+}
+
+fun StudioViewModel.cancel() {
+    cancelled.set(true)
+    _job.update { it?.copy(message = "Cancelling…") }
+    val cp = remote.cancelPath ?: return
+    viewModelScope.launch(Dispatchers.IO) {
+        try {
+            client().request(cp.first, cp.second, null, 30)
+        } catch (e: Exception) {
+        }
+    }
+    if (_job.value?.tool == "video") prefs.edit().remove("pending_video").apply()
+}
+
+// ---------- video: survives the app being closed ----------

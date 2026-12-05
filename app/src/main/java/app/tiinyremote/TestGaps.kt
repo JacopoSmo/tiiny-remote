@@ -114,7 +114,7 @@ internal fun Tests.incompleteGap(models: List<ModelInfo>): Triple<Tests.LastQual
         val (asked, grader) = modelsOf(lq, chats)
         grader ?: continue
         val missingBy = answers.map { it.first }.toSet()
-        val ask = asked.filter { !it.isPromptEnhancer && it.testKey in missingBy }
+        val ask = asked.filter { it.testKey in missingBy }
         if (ask.isNotEmpty()) return Triple(lq, ask, judge2Of(lq, chats, grader))
         if (QualityMath.selfGraded(lq.raw, tasks)) judge2Of(lq, chats, grader)?.let { return Triple(lq, emptyList(), it) }
     }

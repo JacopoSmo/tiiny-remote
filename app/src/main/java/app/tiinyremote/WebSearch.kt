@@ -426,7 +426,8 @@ object WebSearch {
         val nat64 = b.size == 16 && b[0].toInt() == 0 && b[1].toInt() == 0x64 && (b[2].toInt() and 0xFF) == 0xFF &&
             (b[3].toInt() and 0xFF) == 0x9B && (4..11).all { b[it].toInt() == 0 }
         val inner = if (nat64) java.net.InetAddress.getByAddress(b.copyOfRange(12, 16)) else null
-        val innerLocal = inner != null && (inner.isLoopbackAddress || inner.isSiteLocalAddress || inner.isLinkLocalAddress || inner.isAnyLocalAddress)
+        val innerLocal = inner != null && (inner.isLoopbackAddress || inner.isSiteLocalAddress || inner.isLinkLocalAddress || inner.isAnyLocalAddress ||
+            (inner.address[0].toInt() and 0xFF) == 100 && (inner.address[1].toInt() and 0xC0) == 64) // 100.64/10 (Tailscale) inside too
         return a.isLoopbackAddress || a.isSiteLocalAddress || a.isLinkLocalAddress || a.isAnyLocalAddress || a.isMulticastAddress || ula || cgnat || innerLocal
     }
 

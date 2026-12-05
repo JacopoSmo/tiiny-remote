@@ -1,0 +1,237 @@
+package app.tiinyremote
+import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URL
+import app.tiinyremote.Tools.LoopWatch
+import app.tiinyremote.Tools.VoiceCaps
+import app.tiinyremote.Tools.SongInfo
+import app.tiinyremote.Tools.SongOut
+import app.tiinyremote.Tools.Question
+import app.tiinyremote.Tools.VideoInfo
+import app.tiinyremote.Tools.Artifact
+import app.tiinyremote.Tools.MeshCaps
+import app.tiinyremote.Tools.MeshOptions
+
+// Tools: images (make, edit, describe, read text).
+
+internal fun Tools.imageStreamed(c: DeviceClient, body: JSONObject, steps0: Int?, every: Int, p: Progress, again: Boolean = true): String? {
+    val steps = steps0 ?: modelSteps[body.optString("model")]
+    val (w, h) = body.optString("size").split("x").mapNotNull { it.trim().toIntOrNull() }.let { if (it.size == 2) it[0] to it[1] else return null }
+    val s = JSONObject(body.toString()).put("width", w).put("height", h).put("app_id", "tiinyremote")
+    s.remove("size"); s.remove("n"); s.remove("response_format")
+    // Which steps to show: every `every` up to the step count. The model's own isn't known until its first refusal
+    // names it; until then up to 30 (a model with fewer steps refuses, and the retry uses its count).
+    val last = steps ?: 30
+    val shown = (every until last step every).toList()
+    if (shown.isEmpty()) return null // too few steps for previews
+    s.put("stream_return_steps", JSONArray(shown))
+    var image: String? = null
+    var failed: String? = null
+    val seen = LinkedHashMap<String, Int>() // what the stream sent, for the log: kind → count
+    val fields = HashMap<String, String>() // kind → the fields of its first event
+    val r = c.sse("/v1/image/generate/stream", s, 3600, { p.cancelled() }) { event0, data ->
+        val o = try { JSONObject(data) } catch (e: Exception) { return@sse }
+        // The kind is the SSE event name, or a field in the data when the stream has no event lines.
+        val event = if (event0 != "message") event0 else o.optString("event").ifBlank { o.optString("type").ifBlank { o.optString("status") } }
+        if (event !in seen) fields[event] = o.keys().asSequence().joinToString(",")
+        seen[event] = (seen[event] ?: 0) + 1
+        when {
+            event == "preview" -> {
+                val step = o.optInt("step")
+                // Each preview names the model's step count: shown with the step, kept for its next images.
+                val total = o.optInt("total_steps").takeIf { it > 0 } ?: steps
+                if (steps0 == null && total != null) modelSteps[body.optString("model")] = total
+                o.optString("image").ifBlank { o.optString("preview") }.let { it.substringAfter("base64,", it) }.takeIf { it.length > 100 }
+                    ?.let { try { livePreview.value = unb64(it) to step } catch (e: Exception) { } }
+                p.update("Step $step" + (total?.let { " of $it" } ?: ""), total?.let { step * 100 / it })
+            }
+            event == "completed" -> image = o.optString("image").let { it.substringAfter("base64,", it) }.takeIf { it.length > 100 }
+            event == "error" || o.optString("status") == "error" -> {
+                ApiLog.add("image/generate/stream error: ${data.take(300)}", "Create")
+                failed = o.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: o.optString("error").takeIf { it.isNotBlank() && !it.startsWith("{") }
+                    ?: o.optString("message").ifBlank { o.optString("detail").ifBlank { "unknown" } }
+            }
+        }
+    }
+    if (seen.isNotEmpty()) ApiLog.add("image stream sent: " + seen.entries.joinToString(", ") { "${it.key.ifBlank { "?" }} ×${it.value} (${fields[it.key]})" }, "Create")
+    if (!r.ok) {
+        if (r.code == 404 || r.code == 405) return null // no such route on this TiinyOS: the normal one
+        throw MediaException(r.error())
+    }
+    // Whatever went wrong with the live route (just loaded: "backend fail"; something it doesn't take), the normal
+    // route still makes the image, only without previews.
+    failed?.let { f ->
+        // Without a step count the previews were guessed; the answer names the model's own: once more with it.
+        Regex("steps \\((\\d+)\\)").find(f)?.groupValues?.get(1)?.toIntOrNull()?.let { n ->
+            if (steps0 == null && again && modelSteps[body.optString("model")] != n) {
+                modelSteps[body.optString("model")] = n
+                return imageStreamed(c, body, null, every, p, again = false)
+            }
+        }
+        return null
+    }
+    return image
+}
+
+/** The image request (one image; the seed is added per image), the same on the phone and for the night shift. */
+fun Tools.imageBody(model: String, prompt: String, negative: String, size: String, steps: Int?, guidance: Double?, sources: List<String>): JSONObject {
+    val body = JSONObject().put("model", model).put("prompt", prompt).put("n", 1)
+        .put("response_format", "b64_json")
+    if (negative.isNotBlank()) body.put("negative_prompt", negative)
+    if (size.isNotBlank()) body.put("size", size)
+    steps?.let { body.put("steps", it) }
+    guidance?.let { body.put("guidance_scale", it) }
+    if (sources.size == 1) body.put("image", sources[0])
+    else if (sources.size > 1) body.put("images", JSONArray(sources))
+    return body
+}
+
+fun Tools.image(
+    c: DeviceClient, store: ResultStore, model: String, prompt: String, negative: String,
+    size: String, steps: Int?, seed: Long?, sources: List<String>, p: Progress,
+    count: Int = 1, guidance: Double? = null, previewEvery: Int = 0,
+): ResultEntry {
+    val body = imageBody(model, prompt, negative, size, steps, guidance, sources)
+    val n = count.coerceIn(1, 4)
+    val verb = if (sources.isEmpty()) "Generating" else "Editing"
+    val id = store.newId()
+    val files = ArrayList<String>()
+    // The device makes one image per request, so several are separate requests with consecutive seeds.
+    for (i in 0 until n) {
+        seed?.let { body.put("seed", it + i) }
+        var got: String? = null
+        if (previewEvery > 0) try {
+            p.update(if (n == 1) "$verb the image" else "$verb image ${i + 1} of $n", if (n > 1) i * 100 / n else null)
+            got = imageStreamed(c, body, steps, previewEvery, p)
+        } finally {
+            livePreview.value = null
+        }
+        if (got == null) for (attempt in 0..6) {
+            check(p)
+            p.update(
+                if (attempt > 0) "Waiting for the model to warm up" else if (n == 1) "$verb the image" else "$verb image ${i + 1} of $n",
+                if (n > 1) i * 100 / n else null,
+            )
+            val r = c.request("POST", "/v1/images/generations", body, 3600)
+            val data = r.json().optJSONArray("data")
+            if (r.ok && data != null && data.length() > 0) {
+                got = data.getJSONObject(0).optString("b64_json").takeIf { it.isNotEmpty() }
+                if (got == null) throw MediaException("The Tiiny sent no image back.")
+                break
+            }
+            // A freshly loaded image model answers "backend fail" for a while: wait and try again.
+            if (!r.error().contains("backend fail") || attempt == 6) {
+                if (files.isNotEmpty()) break // keep the images that did come out
+                throw MediaException(r.error())
+            }
+            Thread.sleep(10_000)
+        }
+        if (got == null) break
+        files.add(store.saveFile(id, if (n == 1) "image.png" else "image_${i + 1}.png", unb64(got)))
+    }
+    val mode = if (sources.isEmpty()) "Image" else "Edited image"
+    val details = listOfNotNull(
+        size.takeIf { it.isNotBlank() }?.replace("x", " × "),
+        steps?.let { "$it steps" }, guidance?.let { "cfg $it" }, seed?.let { "seed $it" },
+    ).joinToString(" · ")
+    return ResultEntry(id, "image", "$mode: ${prompt.take(60)}", files, "$prompt\n$details".trim(), model, System.currentTimeMillis())
+}
+
+/** Reads the text in a picture with an OCR model (Image-to-Text). */
+fun Tools.ocr(c: DeviceClient, store: ResultStore, model: String, image: String, p: Progress): ResultEntry {
+    p.update("Reading the text", null)
+    val r = c.request(
+        "POST", "/v1/ocr?model=${c.quote(model)}",
+        JSONObject().put("input", image).put("response_format", "json"), 300,
+    )
+    var text: String? = null
+    if (r.ok) {
+        text = r.json().optJSONArray("data")?.optJSONObject(0)?.optString("text")
+    } else if (r.code == 400 && "chat/completions" in r.error()) {
+        // TiinyOS 1.1.0: GLM-OCR answers through the chat route (/v1/ocr says so), over USB too.
+        text = ocrByChat(c, model, image)
+    } else if (r.error().contains("endpoint not found", ignoreCase = true)) {
+        // GLM-OCR isn't routed by the gateway: ask its own container (Wi-Fi/LAN only), as Tiiny Studio does.
+        text = ocrDirect(c, model, image)
+    }
+    if (text == null) throw MediaException(r.error())
+    val id = store.newId()
+    return ResultEntry(id, "ocr", "Text from image", emptyList(), text.trim(), model, System.currentTimeMillis())
+}
+
+/** Reads a PDF's rendered pages one by one into one text, with page markers. */
+fun Tools.ocrPages(c: DeviceClient, store: ResultStore, model: String, name: String, pages: List<String>, total: Int, p: Progress): ResultEntry {
+    val out = StringBuilder()
+    for ((i, page) in pages.withIndex()) {
+        check(p)
+        p.update("Reading page ${i + 1} of ${pages.size}", i * 100 / pages.size)
+        val e = ocr(c, store, model, page, Progress({ _, _ -> }, p.cancelled))
+        if (pages.size > 1) out.append("— Page ${i + 1} —\n")
+        out.append(e.text.trim()).append("\n\n")
+    }
+    if (total > pages.size) out.append("(Only the first ${pages.size} of $total pages were read.)")
+    val id = store.newId()
+    return ResultEntry(id, "ocr", "Text from $name", emptyList(), out.toString().trim(), model, System.currentTimeMillis())
+}
+
+/** OCR as a chat: the picture and GLM-OCR's own instruction ("Text Recognition:"). */
+internal fun Tools.ocrByChat(c: DeviceClient, model: String, image: String): String {
+    val url = if (image.startsWith("data:")) image else "data:image/png;base64,$image"
+    val body = JSONObject().put("model", model).put("max_tokens", 4096).put("temperature", 0.0)
+        .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", JSONArray()
+            .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", url)))
+            .put(JSONObject().put("type", "text").put("text", "Text Recognition:")))))
+    val r = c.request("POST", "/v1/chat/completions", body, 300)
+    if (!r.ok) throw MediaException(r.error())
+    return r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+}
+
+internal fun Tools.ocrDirect(c: DeviceClient, model: String, image: String): String {
+    val port = runningPort(c, model)
+        ?: throw MediaException("${short(model)} only works over Wi-Fi/LAN. Use PP-OCRv6 on this connection.")
+    val host = URL(c.base).host
+    val direct = DeviceClient("http://$host:$port", "")
+    val name = direct.request("GET", "/v1/models", null, 10).json()
+        .optJSONArray("data")?.optJSONObject(0)?.optString("id")?.takeIf { it.isNotBlank() } ?: short(model)
+    val content = JSONArray()
+        .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", image)))
+        .put(JSONObject().put("type", "text").put("text", "Text Recognition:"))
+    val body = JSONObject().put("model", name).put("temperature", 0).put("max_tokens", 4096)
+        .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+    val r = direct.request("POST", "/v1/chat/completions", body, 300)
+    if (!r.ok) throw MediaException(r.error())
+    return r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")
+        ?: throw MediaException("The OCR model sent no text back.")
+}
+
+internal fun Tools.runningPort(c: DeviceClient, model: String): Int? {
+    val run = c.request("GET", "/api/v1/models/running", null, 15).json()
+    val list = run.optJSONObject("instances")?.optJSONArray("running") ?: return null
+    for (i in 0 until list.length()) {
+        val r = list.optJSONObject(i) ?: continue
+        if (r.optString("model_id") == model) return r.optInt("port").takeIf { it > 0 }
+    }
+    return null
+}
+
+/** Describes a picture (or answers a question about it) with a chat model that sees images. */
+fun Tools.describe(c: DeviceClient, store: ResultStore, model: String, image: String, question: String, p: Progress): ResultEntry {
+    p.update("Looking at the image", null)
+    val q = question.ifBlank { "Describe this image in detail." }
+    val content = JSONArray()
+        .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", image)))
+        .put(JSONObject().put("type", "text").put("text", q))
+    val body = JSONObject().put("model", model).put("max_tokens", 4096)
+        .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+    val r = c.request("POST", "/v1/chat/completions", body, 900)
+    if (!r.ok) throw MediaException(r.error())
+    val text = r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")
+        ?.withoutThinking()?.trim()
+        ?: throw MediaException("The model sent no answer.")
+    val id = store.newId()
+    return ResultEntry(id, "description", "About the image: ${q.take(50)}", emptyList(), text, model, System.currentTimeMillis())
+}
+
+// ---------------- voice ----------------

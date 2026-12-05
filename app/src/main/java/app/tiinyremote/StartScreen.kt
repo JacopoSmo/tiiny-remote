@@ -194,7 +194,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
             if (order != original) TextButton(
                 onClick = { order = original; StartOrder.save(ctx, null) },
                 modifier = Modifier.padding(top = 6.dp),
-            ) { Text("Original order") }
+            ) { BtnLabel("Original order", symbol = SIGN_REFRESH) }
             Text(
                 "Long-press a card to move it.",
                 style = MaterialTheme.typography.bodySmall,

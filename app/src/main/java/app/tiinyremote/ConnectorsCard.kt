@@ -1,0 +1,454 @@
+package app.tiinyremote
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.Share
+import android.Manifest
+import android.app.Application
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+// Automate → Connectors: calendar, email, the NAS agent.
+@Composable
+internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> Unit) {
+    val ctx = LocalContext.current
+    val testing by av.testing.collectAsState()
+    val tests by av.tests.collectAsState()
+    var calOk by remember { mutableStateOf(PhoneCalendar.allowed(ctx)) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { calOk = it }
+    // The email accounts as typed (port 0: the field is empty); at least one form.
+    // The fields start again from what's saved only when something other than a test's "tested ✓" changed: a test
+    // that passes while you type in another account doesn't throw your typing away.
+    val connKey = remember(conn) { conn.copy(mail = conn.mail.map { it.copy(ok = false) }) }
+    var boxes by remember(connKey) { mutableStateOf(conn.mail.ifEmpty { listOf(Mailbox()) }) }
+    LaunchedEffect(conn) { boxes = boxes.map { b -> b.copy(ok = conn.mail.any { it.same(b) && it.ok }) } }
+    var removing by remember { mutableStateOf<Int?>(null) }
+    var nasUrl by remember(connKey) { mutableStateOf(conn.nasUrl) }
+    var token by remember(connKey) { mutableStateOf(conn.nasToken) }
+    // One field per calendar; at least one (empty) field.
+    var ics by remember(connKey) { mutableStateOf(conn.icsLinks.ifEmpty { listOf("") }) }
+    var dropped by remember(connKey) { mutableStateOf(0) }
+    var ntfy by remember(connKey) { mutableStateOf(conn.ntfyUrl) }
+    var ntfyToken by remember(connKey) { mutableStateOf(conn.ntfyToken) }
+    var ntfyFull by remember(connKey) { mutableStateOf(conn.ntfyFull) }
+    // An answer under Save/Test is about the fields as they were: it goes when one of them changes (not on coming back).
+    val emailFields = listOf(boxes.map { it.copy(ok = false) }) // "tested ✓" coming in isn't an edit
+    val nasFields = listOf(nasUrl, token, ics, ntfy, ntfyToken, ntfyFull)
+    var seenEmail by remember(connKey) { mutableStateOf(emailFields) }
+    var seenNas by remember(connKey) { mutableStateOf(nasFields) }
+    if (emailFields != seenEmail) androidx.compose.runtime.SideEffect {
+        (seenEmail.first() + boxes).forEach { av.clearTest("email:${it.user}") }
+        seenEmail = emailFields; av.clearTest("email")
+    }
+    if (nasFields != seenNas) androidx.compose.runtime.SideEffect { seenNas = nasFields; av.clearTest("nas") }
+    fun current() = Connectors(
+        mail = boxes.map { b ->
+            b.copy(host = b.host.filterNot { it.isWhitespace() }, user = b.user.trim(),
+                port = b.port.takeIf { it in 1..65535 } ?: if (b.ssl) 993 else 143)
+        }.filter { it.host.isNotBlank() || it.user.isNotBlank() || it.password.isNotBlank() },
+        icsUrl = ics.map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n"), nasUrl = nasUrl.trim(),
+        nasToken = token.trim(), ntfyUrl = ntfy.trim(), ntfyToken = ntfyToken.trim(), ntfyFull = ntfyFull,
+    )
+    Text(
+        "Choose how much to connect: nothing, the calendar, email, or both. Everything stays between your phone, your " +
+            "Tiiny and (if you use it) your NAS.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    // As the parts of Test and Settings: a line between, no card around.
+    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
+    Column(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Each connector folds, with a line of where it stands; open at first only while it isn't set up.
+            Fold("conn_calendar", "Calendar", if (calOk) "Allowed: the phone's calendars, read-only" else "Not allowed yet", open = !calOk) {
+            Text(
+                "Reads the calendars on this phone (Google, Exchange, … whatever is synced), read-only.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            var revoking by remember { mutableStateOf(false) }
+            var calRevoked by remember { mutableStateOf(false) }
+            if (calOk && calRevoked) Text(
+                "Revoked: Android takes the access back the next time the app is closed.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            else if (calOk) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Allowed ✓", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.width(12.dp))
+                TextButton(onClick = { revoking = true }) { BtnLabel("Revoke", symbol = "⊘") }
+            }
+            else OutlinedButton(onClick = { ask.launch(Manifest.permission.READ_CALENDAR) }) { BtnLabel("Allow calendar access", symbol = "✓") }
+            // Android lets an app give a permission back only as it closes (13 on); before that, in the app's settings.
+            // Nothing is closed by force: running work (a chat answer, a Create job, a test) isn't lost.
+            if (revoking) androidx.compose.material3.AlertDialog(
+                onDismissRequest = { revoking = false },
+                title = { ClosableTitle({ revoking = false }) { Text("Revoke calendar access?") } },
+                text = {
+                    Text(
+                        if (android.os.Build.VERSION.SDK_INT >= 33) "Automations then no longer see your calendar. Android takes the access back " +
+                            "the next time Tiiny Remote is closed (swipe it away in the recent apps, or restart the phone)."
+                        else "Android opens the app's settings: Permissions → Calendar → Don't allow.",
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        revoking = false
+                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                            ctx.revokeSelfPermissionOnKill(Manifest.permission.READ_CALENDAR)
+                            ApiLog.add("Calendar: access revoked; Android takes it back when the app is next closed", "Automate", isProblem = false)
+                            calRevoked = true
+                        } else ctx.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null)),
+                        )
+                    }) { BtnLabel(if (android.os.Build.VERSION.SDK_INT >= 33) "Revoke" else "Open app settings", symbol = "⊘") }
+                },
+                dismissButton = { TextButton(onClick = { revoking = false }) { Text("Cancel") } },
+            )
+            }
+        }
+    }
+    // As the parts of Test and Settings: a line between, no card around.
+    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
+    Column(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Fold(
+                "conn_email", "Email (IMAP, read-only)",
+                if (conn.emailReady) conn.mailboxes.joinToString(" · ") { it.user } else "Not set up", open = !conn.emailReady,
+            ) {
+            Text(
+                "Up to ${Mailbox.MAX} accounts, each with its server's IMAP address and, for most services, an app password (see " +
+                    "Set up IMAP). Nothing is marked as read, moved or deleted.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            boxes.forEachIndexed { i, b ->
+                fun set(n: Mailbox) { boxes = boxes.toMutableList().also { it[i] = n } }
+                // Tested and unchanged: one line with its address, folded; a new or changed one stays open.
+                Fold(
+                    if (b.ok) "conn_mail_ok_${b.user}" else "conn_mail_$i",
+                    b.user.ifBlank { "New email account" },
+                    when {
+                        b.ok -> "${b.host} · tested ✓"
+                        b.ready -> "${b.host.ifBlank { "?" }} · not tested yet"
+                        else -> "Not filled in yet"
+                    },
+                    open = !b.ok, openNow = !b.ok && b.host.isBlank() && b.user.isBlank(),
+                    modifier = Modifier.padding(start = 8.dp),
+                ) {
+                    Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(b.host, { set(b.copy(host = it)) }, label = { Text("IMAP server, e.g. imap.gmail.com") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                if (b.port == 0) "" else b.port.toString(),
+                                { set(b.copy(port = it.filter(Char::isDigit).take(5).toIntOrNull() ?: 0)) },
+                                label = { Text("Port") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(110.dp),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Switch(checked = b.ssl, onCheckedChange = { set(b.copy(ssl = it, port = if (it) 993 else 143, pin = if (it) false else b.pin)) })
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (b.ssl) "SSL/TLS" else "STARTTLS", style = MaterialTheme.typography.bodySmall)
+                        }
+                        // Proton's Bridge (or another server with its own certificate): STARTTLS with the certificate pinned.
+                        if (!b.ssl) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = b.pin, onCheckedChange = { set(b.copy(pin = it)) })
+                            Spacer(Modifier.width(6.dp))
+                            Text("Own certificate (Proton Bridge): pinned the first time", style = MaterialTheme.typography.bodySmall)
+                        }
+                        var forgetMail by remember { mutableStateOf(false) }
+                        if (b.pin) TextButton(onClick = { forgetMail = true }) { BtnLabel("Forget certificate", symbol = "🔐") }
+                        if (forgetMail) androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { forgetMail = false },
+                            title = { ClosableTitle({ forgetMail = false }) { Text("Forget the Bridge's certificate?") } },
+                            text = { Text("Only if you set the Bridge up again (its certificate is new then). The next Test trusts the certificate it meets, so do it at home on your own Wi-Fi.") },
+                            confirmButton = { TextButton(onClick = { forgetMail = false; NasAgent.forgetMailPin(b); set(b.copy(ok = false, pinReset = b.pinReset + 1)) }) { Text("Forget") } },
+                            dismissButton = { TextButton(onClick = { forgetMail = false }) { Text("Cancel") } },
+                        )
+                        OutlinedTextField(b.user, { set(b.copy(user = it)) }, label = { Text("User (your email address)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        SecretField(b.password, { set(b.copy(password = it)) }, if (b.pin) "Bridge password (from info)" else "App password")
+                        if (boxes.size > 1 || b.ready) TextButton(onClick = { removing = i }) { BtnLabel("Remove this account", symbol = "✕") }
+                    }
+                }
+            }
+            removing?.let { i ->
+                val b = boxes.getOrNull(i)
+                if (b == null) removing = null
+                else ConfirmDelete(
+                    "Remove ${b.user.ifBlank { "this account" }}?",
+                    "Its address and password are deleted from this phone${if (conn.nasReady) " and the NAS agent" else ""}. " +
+                        "Automations stop reading its mail. To use it again, enter it anew.",
+                    deleteText = "Remove",
+                    onDelete = {
+                        removing = null
+                        boxes = boxes.filterIndexed { j, _ -> j != i }.ifEmpty { listOf(Mailbox()) }
+                        av.saveConnectors(current(), "email")
+                    },
+                    onCancel = { removing = null },
+                )
+            }
+            var imapGuide by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                    TextButton(onClick = { av.saveConnectors(current(), "email") }) { BtnLabel("Save", symbol = "✓") }
+                    TextButton(onClick = { av.saveConnectors(current()); av.testEmail(current()) }, enabled = boxes.any { it.ready } && testing.none { it.startsWith("email") }) {
+                        BtnLabel("Test", symbol = "🔌")
+                    }
+                    // Another account, while there's room and the last one has something in it.
+                    if (boxes.size < Mailbox.MAX) TextButton(
+                        onClick = { boxes = boxes + Mailbox() },
+                        enabled = boxes.last().let { it.host.isNotBlank() || it.user.isNotBlank() },
+                    ) { BtnLabel("New", symbol = "＋") }
+                }
+            }
+            // Proton Mail through Proton's Bridge on the NAS: a guide, and the account filled in for it.
+            var protonGuide by remember { mutableStateOf(false) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { imapGuide = true }) { BtnLabel("Set up IMAP", symbol = "📜") }
+                TextButton(onClick = { protonGuide = true }) { BtnLabel("Set up Proton", symbol = "📜") }
+                val nasHost = conn.nasUrl.substringAfter("://").substringBefore('/').substringBefore(':')
+                if (nasHost.isNotBlank() && boxes.size <= Mailbox.MAX && boxes.none { it.pin }) TextButton(onClick = {
+                    val p = Mailbox(host = nasHost, port = 1143, ssl = false, pin = true)
+                    boxes = boxes.let { l -> if (l.last().host.isBlank() && l.last().user.isBlank()) l.dropLast(1) + p else if (l.size < Mailbox.MAX) l + p else l }
+                }) { BtnLabel("Add Proton (Bridge on the NAS)", symbol = "＋") }
+            }
+            if (protonGuide) TerminalGuide(
+                "Set up Proton (Bridge on the NAS)", PROTON_STEPS,
+                "Proton Mail can't be read over IMAP directly: its Bridge decrypts it and offers IMAP. Run on your NAS, it serves only " +
+                    "your home network; the app and the agent pin its certificate, read only, and never send the password unencrypted.",
+            ) { protonGuide = false }
+            TestAnswer("email", testing, tests, openLogs)
+            // Each account's test answer, named by its address.
+            current().mailboxes.forEach { b ->
+                val key = "email:${b.user}"
+                if (key in testing || tests[key] != null) {
+                    Text(b.user, style = MaterialTheme.typography.labelMedium)
+                    TestAnswer(key, testing, tests, openLogs)
+                }
+            }
+            if (imapGuide) TerminalGuide(
+                "Set up IMAP (email)", IMAP_STEPS,
+                "The app only reads: nothing is marked as read, moved or deleted. Passwords stay encrypted on this phone and go only to " +
+                    "your mail server (and to your NAS agent, if you use one).",
+            ) { imapGuide = false }
+            }
+        }
+    }
+    // As the parts of Test and Settings: a line between, no card around.
+    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
+    Column(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Fold(
+                "conn_nas", "NAS agent (optional, runs 24/7)",
+                if (!conn.nasReady) "Not set up" else listOfNotNull(
+                    conn.nasUrl, conn.icsLinks.size.takeIf { it > 0 }?.let { "$it calendar link${if (it != 1) "s" else ""}" },
+                    "ntfy push".takeIf { conn.ntfyUrl.isNotBlank() },
+                ).joinToString(" · "),
+                open = !conn.nasReady,
+            ) {
+            Text(
+                "A small service in Docker on your NAS runs automations marked \"on the NAS\" even when your phone is off. " +
+                    "Set it up from nas-agent/ in the Tiiny Remote repository on GitHub, then enter its address and token here. " +
+                    "The app sends it the NAS automations, the Tiiny's address and key, and the email details.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedTextField(nasUrl, { nasUrl = it }, label = { Text("Address, e.g. http://192.168.3.10:8765") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            SecretField(token, { token = it.trim() }, "Token (AGENT_TOKEN on the NAS)")
+            if (token.any { it.code !in 0x21..0x7e }) Text(
+                NasAgent.TOKEN_WHY, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                "The NAS can't read this phone's calendar: give it your calendars' private iCal links instead (optional, one per " +
+                    "calendar, up to 10).",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            ics.forEachIndexed { i, link ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SecretField(
+                        link,
+                        { v ->
+                            // Several links pasted at once (one per line) become several fields.
+                            val parts = v.split('\n', '\r', ' ').filter { it.isNotBlank() }
+                            if (parts.size > 1) {
+                                val all = ics.take(i) + parts + ics.drop(i + 1)
+                                dropped = (all.size - 10).coerceAtLeast(0)
+                                ics = all.take(10)
+                            } else ics = ics.toMutableList().also { it[i] = v.trim() }
+                        },
+                        if (ics.size > 1) "Private iCal (.ics) link ${i + 1}" else "Private iCal (.ics) link",
+                        Modifier.weight(1f),
+                    )
+                    // ✕ removes a field; on the last one left it empties it.
+                    if (ics.size > 1 || link.isNotBlank()) TextButton(onClick = {
+                        ics = if (ics.size > 1) ics.filterIndexed { j, _ -> j != i } else listOf("")
+                        dropped = 0
+                    }) { Text("✕") }
+                }
+            }
+            if (ics.size < 10 && ics.last().isNotBlank()) TextButton(onClick = { ics = ics + "" }) { BtnLabel("Another calendar", symbol = "＋") }
+            if (dropped > 0) Text(
+                "Up to 10 calendars: the last $dropped pasted link${if (dropped == 1) " was" else "s were"} left out.",
+                color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+            )
+            val icsBad = ics.any { it.isNotBlank() && !Regex("^(https?|webcals?)://", RegexOption.IGNORE_CASE).containsMatchIn(it.trim()) }
+            if (icsBad) Text(
+                "A calendar link starts with https:// (or webcal://).", color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            // ntfy needs the whole address and a topic at its end (http://192.168.3.10:8090/tiiny).
+            val nt = ntfy.trim()
+            val ntfyWhy = when {
+                nt.isBlank() -> null
+                !nt.startsWith("https://") && !nt.startsWith("http://") -> "The whole address, starting with https:// or http://"
+                Regex("^https?://[^/]+/?$").matches(nt) -> "Add the topic at the end, e.g. ${nt.trimEnd('/')}/tiiny"
+                else -> null
+            }
+            OutlinedTextField(
+                ntfy, { ntfy = it }, label = { Text("Push via ntfy (optional), e.g. https://ntfy.sh/your-topic") }, singleLine = true,
+                isError = ntfyWhy != null, modifier = Modifier.fillMaxWidth(),
+                supportingText = ntfyWhy?.let { w -> { Text(w) } },
+            )
+            if (nt.isNotBlank()) {
+                OutlinedTextField(
+                    ntfyToken, { ntfyToken = it }, label = { Text("ntfy access token (only for a topic with a login)") }, singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("The whole result in the push", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Off: only its name. On ntfy.sh anyone who guesses the topic can read a push, so runs that read your email or calendar push only their name either way.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = ntfyFull, onCheckedChange = { ntfyFull = it })
+                }
+            }
+            Row {
+                TextButton(onClick = { av.saveConnectors(current(), "nas") }) { BtnLabel("Save", symbol = "✓") }
+                TextButton(onClick = { av.saveConnectors(current()); av.testNas(current()) }, enabled = nasUrl.isNotBlank() && token.isNotBlank() && "nas" !in testing) {
+                    BtnLabel("Test", symbol = "🔌")
+                }
+                // The pinned certificate of the encrypted link (agent 1.7+): only needed after setting the agent up anew.
+                var forget by remember { mutableStateOf(false) }
+                if (NasAgent.pinOf(current()) != null) TextButton(onClick = { forget = true }) { BtnLabel("Forget certificate", symbol = "🔐") }
+                if (forget) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { forget = false },
+                    title = { Text("Forget the agent's certificate?") },
+                    text = {
+                        Text(
+                            "Only if you set the NAS agent up again (its certificate is new then). The next Test trusts the " +
+                                "certificate it meets, so do it at home on your own Wi-Fi.",
+                        )
+                    },
+                    confirmButton = { TextButton(onClick = { forget = false; NasAgent.forgetPin(current()) }) { Text("Forget") } },
+                    dismissButton = { TextButton(onClick = { forget = false }) { Text("Cancel") } },
+                )
+            }
+            TestAnswer("nas", testing, tests, openLogs)
+            var guide by remember { mutableStateOf<String?>(null) }
+            // The three set-up guides, side by side (scrolling sideways when the screen is narrow).
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                TextButton(onClick = { guide = "ical" }) { BtnLabel("Set up iCal", symbol = "📜") }
+                TextButton(onClick = { guide = "nas" }) { BtnLabel("Set up NAS", symbol = "📜") }
+                TextButton(onClick = { guide = "ntfy" }) { BtnLabel("Set up ntfy", symbol = "📜") }
+                TextButton(onClick = { guide = "temps" }) { BtnLabel("Set up temperatures", symbol = "📜") }
+            }
+            when (guide) {
+                "nas" -> TerminalGuide(
+                    "Set up the NAS agent", NAS_STEPS,
+                    "Keep port 8765 on your home network (don't forward it on the router); away from home you reach it through WireGuard.",
+                    link = "The same guide on GitHub →" to "https://github.com/JacopoSmo/tiiny-remote/tree/main/nas-agent",
+                ) { guide = null }
+                "ical" -> TerminalGuide(
+                    "Set up iCal (your calendar for the NAS)", ICAL_STEPS,
+                    "The link is as good as a password: anyone with it can read your calendar. The app keeps it encrypted and sends " +
+                        "it only to your NAS. Automations on the phone don't need it: they read the phone's calendar directly.",
+                ) { guide = null }
+                "temps" -> TempsGuide(current()) { guide = null }
+                "ntfy" -> TerminalGuide(
+                    "Set up ntfy (results as push messages)", NTFY_STEPS,
+                    "Without ntfy, NAS results are under Automate → Results; with it, they also come to your phone as a notification, " +
+                        "failures too.",
+                    link = "ntfy's own documentation →" to "https://docs.ntfy.sh/",
+                ) { guide = null }
+            }
+            }
+        }
+    }
+}
+
+/** Under a Test button: "Testing…" while it runs, then its answer (green if it worked, red if not) and a way to the log. */
+@Composable
+private fun TestAnswer(key: String, testing: Set<String>, tests: Map<String, AutoViewModel.TestResult?>, openLogs: () -> Unit) {
+    if (key in testing) {
+        Text("Testing…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        return
+    }
+    val r = tests[key] ?: return
+    Column(
+        Modifier.fillMaxWidth()
+            .background(
+                (if (r.ok) androidx.compose.ui.graphics.Color(0xFF43A047) else MaterialTheme.colorScheme.error).copy(alpha = 0.15f),
+                androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+            )
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Text((if (r.ok) "✓ " else "⚠ ") + r.text, style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = openLogs, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { BtnLabel("Open the log (Automate)", symbol = SIGN_ACTIVITY) }
+    }
+}

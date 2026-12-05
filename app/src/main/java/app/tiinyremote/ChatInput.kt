@@ -1,0 +1,265 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package app.tiinyremote
+
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.material3.SmallFloatingActionButton
+
+// Attaching, picking from the Gallery and dictating.
+/**
+ * The ＋ beside the message: an image (from the phone, or a new photo; only for models that see images) or a file
+ * (PDF, Word, Excel, PowerPoint, text), whose text is read on the phone and sent along.
+ */
+@Composable
+internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (PickedImage) -> Unit, onFile: (PickedFile) -> Unit, onError: (String) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var fromGallery by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    fun load(block: suspend () -> Unit) = scope.launch {
+        try {
+            block()
+        } catch (e: Exception) {
+            onError(e.message ?: "Couldn't read it.")
+        }
+    }
+    if (fromGallery) GalleryImagePicker(st, onClose = { fromGallery = false }) { name ->
+        fromGallery = false
+        load {
+            val img = withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.fromFile(st.store.file(name)) }
+            if (img != null) onImage(img) else onError("Couldn't read that image.")
+        }
+    }
+    val pickImage = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) load { onImage(withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.image(ctx, uri, 2048) }) }
+    }
+    val shot = remember { java.io.File(ctx.cacheDir, "camera").apply { mkdirs() }.let { java.io.File(it, "chat.jpg") } }
+    val shotUri = remember { androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", shot) }
+    val camera = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) load {
+            try {
+                onImage(withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.image(ctx, shotUri, 2048) })
+            } finally {
+                shot.delete()
+            }
+        }
+    }
+    // Several files at once (up to five per message); each read on its own, so one that can't be read doesn't stop the rest.
+    val pickFile = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) load {
+            for (u in uris.take(Docs.MAX_FILES)) try {
+                onFile(withContext(kotlinx.coroutines.Dispatchers.IO) { Docs.read(ctx, u) })
+            } catch (e: Exception) {
+                onError(e.message ?: "Couldn't read one of the files.")
+            }
+        }
+    }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(androidx.compose.material.icons.Icons.Filled.Add, contentDescription = "Attach an image or a file") }
+        ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)
+            if (!seesImages) Text(
+                "Images: pick a model that sees them (👁)",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+            DropdownMenuItem(
+                text = { Text("🖼 Image from the phone") },
+                enabled = seesImages,
+                contentPadding = pad,
+                onClick = {
+                    open = false
+                    runCatching { pickImage.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                        .onFailure { otherAppFailed(it); onError("The phone's image picker didn't open.") }
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("🖼 Image from the Gallery") },
+                enabled = seesImages,
+                contentPadding = pad,
+                onClick = { open = false; fromGallery = true },
+            )
+            DropdownMenuItem(
+                text = { Text("📷 Take a photo") },
+                enabled = seesImages,
+                contentPadding = pad,
+                onClick = { open = false; runCatching { camera.launch(shotUri) }.onFailure { otherAppFailed(it); onError("No camera app found.") } },
+            )
+            DropdownMenuItem(
+                text = { Text("📄 File: PDF, Office, text") },
+                contentPadding = pad,
+                onClick = { open = false; runCatching { pickFile.launch(Docs.MIMES) }.onFailure { otherAppFailed(it); onError("No file picker found.") } },
+            )
+        }
+    }
+}
+
+/** The app's own pictures (Create's results), newest first, to pick one. */
+@Composable
+internal fun GalleryImagePicker(st: StudioViewModel, onClose: () -> Unit, onPick: (String) -> Unit) {
+    val results by st.results.collectAsState()
+    val pics = results.filter { it.kind == "image" }.sortedByDescending { it.created }.flatMap { e -> e.files.map { e to it } }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        Card {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Pick an image from the Gallery", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onClose) { Text("✕") }
+                }
+                if (pics.isEmpty()) Text("No images made yet.", style = MaterialTheme.typography.bodyMedium)
+                // Only the rows on screen are drawn (and their images read): hundreds of images no longer fill the memory.
+                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
+                    modifier = Modifier.heightIn(max = 480.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(pics.size, key = { "$it:" + pics[it].second }) { i ->
+                        val (e, name) = pics[i]
+                        val bmp = rememberThumbnail(st.store.file(name), 256)
+                        Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp)).clickable { onPick(name) }) {
+                            if (bmp != null) Image(bmp.asImageBitmap(), e.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The microphone for dictating a message: tap to start, tap again to stop; the Tiiny's speech-to-text model writes it
+ * out (nothing goes to Google or anywhere else) and it lands in the message box to check before sending.
+ */
+@Composable
+internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: StudioViewModel, onText: (String) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val rec = remember { WavRecorder() }
+    var recording by remember { mutableStateOf(false) }
+    var seconds by remember { mutableStateOf(0) }
+    LaunchedEffect(recording) {
+        while (recording) {
+            kotlinx.coroutines.delay(500)
+            seconds = rec.seconds.toInt()
+        }
+    }
+    DisposableEffect(Unit) { onDispose { if (rec.recording) rec.stop() } }
+    fun start() {
+        seconds = 0
+        rec.start()
+        recording = true
+    }
+    val ask = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok -> if (ok) start() }
+    val hasAsr = models.any { it.isAsr }
+    // Asked from outside (Quick Settings tile, widget, shortcut): start recording right away.
+    val quick by Nav.dictate.collectAsState()
+    LaunchedEffect(quick, hasAsr) {
+        if (quick > 0 && System.currentTimeMillis() - quick > 15_000) Nav.dictate.value = 0L
+        else if (quick > 0 && hasAsr && !recording) {
+            Nav.dictate.value = 0L
+            if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) start() else ask.launch(android.Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    if (recording) {
+        Button(
+            onClick = {
+                recording = false
+                val wav = rec.stop()
+                if (wav.size > 16_000) st.dictate(wav, models, onText) // under half a second: nothing said
+            },
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+        ) { Text("■ ${seconds}s") }
+    } else {
+        IconButton(
+            onClick = {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) start() else ask.launch(android.Manifest.permission.RECORD_AUDIO)
+            },
+            enabled = enabled && hasAsr,
+        ) { Icon(MicIcon, contentDescription = if (hasAsr) "Dictate" else "Dictating needs a speech-to-text (ASR) model on the Tiiny") }
+    }
+}
+
+
+/** Another app (camera, file picker, image picker) didn't open: why, in the log. */
+private fun otherAppFailed(e: Throwable) =
+    ApiLog.add("Opening another app failed: ${e.javaClass.name}: ${e.message}\n" + e.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "App")

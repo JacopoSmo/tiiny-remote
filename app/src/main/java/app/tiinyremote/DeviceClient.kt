@@ -289,6 +289,9 @@ class DeviceClient(url: String, private val key: String) {
         val calls = java.util.TreeMap<Int, ToolCall>()
         var finish = ""
         var sawDone = false
+        val pendC = StringBuilder()
+        val pendR = StringBuilder()
+        var lastEmit = 0L
         try {
             val bytes = body.toString().toByteArray(Charsets.UTF_8)
             conn.doOutput = true
@@ -305,8 +308,8 @@ class DeviceClient(url: String, private val key: String) {
                 throw MediaException(r.error())
             }
             ApiLog.add("POST /v1/chat/completions -> HTTP $code (streaming)")
-            // Stop works at once, also while the Tiiny is still reading before its first word: the connection is
-            // closed (the read below then ends), not only checked between lines.
+            // Once the Tiiny has answered, Stop works at once, also while it's still reading before its first word: the
+            // connection is closed (the read below then ends), not only checked between lines.
             val watcher = Thread {
                 try {
                     while (!stop()) Thread.sleep(300)
@@ -377,10 +380,32 @@ class DeviceClient(url: String, private val key: String) {
                         pieces++
                         if (NpuGate.count > 1) alone = false
                     }
-                    if (c.isNotEmpty() || r.isNotEmpty()) onDelta(c, r)
+                    // Passed on in batches, at most every 80 ms: each piece on its own rebuilt the whole chat on screen
+                    // (and copied the whole answer) per token, which a long thought made slow.
+                    if (c.isNotEmpty() || r.isNotEmpty()) {
+                        pendC.append(c)
+                        pendR.append(r)
+                        val now = System.nanoTime()
+                        if (now - lastEmit >= 80_000_000L) {
+                            lastEmit = now
+                            // Taken before it's passed on: if passing it on fails, it isn't passed on again below.
+                            val dc = pendC.toString()
+                            val dr = pendR.toString()
+                            pendC.setLength(0)
+                            pendR.setLength(0)
+                            onDelta(dc, dr)
+                        }
+                    }
                 }
             } } finally {
                 watcher.interrupt()
+                if (pendC.isNotEmpty() || pendR.isNotEmpty()) {
+                    val dc = pendC.toString()
+                    val dr = pendR.toString()
+                    pendC.setLength(0)
+                    pendR.setLength(0)
+                    runCatching { onDelta(dc, dr) }
+                }
             }
         } catch (e: MediaException) {
             throw e

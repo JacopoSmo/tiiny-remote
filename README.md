@@ -3,7 +3,9 @@
 An Android app to run a Tiiny AI Pocket Lab from your phone, at home or over WireGuard. It talks to the Tiiny
 the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 
-- **Models:** installed models with filters (Chat, Makes things, Sees images, Thinks, Mixture of experts, 👍 only the
+- **Start:** tasks to pick from (Ask anything, Dictate, Translate, Make an image, Write down a recording, Make a music
+  loop, Make a song, Build a web page, Automate, tests…), each opening the right page and tool, in your own order.
+- **Models:** installed models with filters (Chat, Makes things, Mixture of experts, Sees images, Thinks, Translates, 👍 only the
   recommended), types, sorting (name, NPU load, recommended first, type), favourites, your own short names and "About
   this model" (with Reinstall). Mixture-of-experts models (…-A3B, gpt-oss) are tagged "MoE". Load and unload, with a
   swap offer when the NPU is full; a load that hangs is tried again once with the biggest other model unloaded.
@@ -23,7 +25,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   app makes; renewed once a month with the night shift, or when too easy). Switches let the NAS run them by itself:
   the quick check whenever the Tiiny is free, the Reference and Quality in an empty night shift, and **Gaps** (results
   out of date or incomplete: updated models, another grader, speed pairs with "—" columns, the kept tests' missing
-  answers) when nothing is new. The Reference keeps its grader, so its results compare over months. The Test page's
+  answers, renewed Quality-set tasks) when nothing is new. The Reference keeps its grader, so its results compare over months. The Test page's
   parts fold (Settings' too), each with a line of where it stands.
   📊 Statistics keeps every result, the waits in your chats and how much of a chat the Tiiny reused; ⓘ shows every
   prompt word for word. With the NAS agent, tests run on the NAS, now or tonight.
@@ -50,9 +52,11 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   repository).
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
   around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.7.2; the app says when it's older than the one it comes with). Results can be sorted,
-  marked, shared and deleted (Undo), on the NAS too.
-- **Translate:** typed text, a photo or speech.
-- **Create:** 3D · Audio · Image · Text · Video, each with its choices: (create, edit, read text), voice (built-in, described or cloned), transcription, loops and
+  marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
+  email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
+  and whether its key exchange is quantum-safe.
+- **Translate:** typed text, a photo (or any image) or speech.
+- **Create:** 3D · Audio · Image · Text · Video, each with its choices: images (create, edit, describe, read text), voice (built-in, described or cloned), transcription, loops and
   songs, video, 3D models, text embedding, reranking and classification. Results are kept in the Gallery (search,
   filters, grouped by day, month or year) and can be saved to the phone or shared. What you write stays while you're on
   other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift
@@ -73,7 +77,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Sidebar and navigation:** Start on top, the pages alphabetical (your own order and start screen with ⚙), ⏻ to shut the app down completely, ← Back and
   → Next (forward again after going back).
 - **Display:** a compact layout for square screens (e.g. Unihertz Titan 2), sizes (menus and dialogs included),
-  labels as words, pictograms or both (with a legend), and Enter-to-send for hardware keyboards.
+  styles (wallpaper colours or A · B · C), colourful emoji or line icons, typefaces, a quiet status bar, labels as
+  words, pictograms or both (with a legend), and Enter-to-send for hardware keyboards.
 - **In the background (optional):** keeps working while a job, chat answer, speed test or download runs with the
   app in the background, and notifies you when it's done.
 

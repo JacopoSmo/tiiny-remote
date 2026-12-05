@@ -78,11 +78,13 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     // Runs on when you leave Settings or turn the phone (the app's own scope, kept alive in the background); the
     // result is also in the log.
     fun make(pw: String) = AppScope.launch {
+        // The app's context, not the screen's: the screen may be gone (turned, left) while this runs on.
+        val app = ctx.applicationContext
         busy = "Packing"; progress = 0f; note = null
-        val file = java.io.File(ctx.cacheDir, "backup.trb")
-        Background.set(ctx.applicationContext, "backup", "Backing up to the NAS")
+        val file = java.io.File(app.cacheDir, "backup.trb")
+        Background.set(app, "backup", "Backing up to the NAS")
         try {
-            withContext(Dispatchers.IO) { Backup.create(ctx, pw.toCharArray()) { what -> busy = "Packing: $what" } }
+            withContext(Dispatchers.IO) { Backup.create(app, pw.toCharArray()) { what -> busy = "Packing: $what" } }
             busy = "Sending to the NAS"
             withContext(Dispatchers.IO) { NasAgent.uploadBackup(c, Backup.newName(), file) { progress = it } }
             note = "Backed up (${Backup.mb(file.length())}, encrypted)."
@@ -94,7 +96,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         } finally {
             file.delete() // also when sending failed: no copy left lying in the cache
             busy = null
-            Background.set(ctx.applicationContext, "backup", null)
+            Background.set(app, "backup", null)
         }
     }
 
@@ -140,7 +142,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
                 Text(fmt.format(java.util.Date(e.time * 1000)), style = MaterialTheme.typography.bodyMedium)
                 Text("${e.name.substringAfter('_').substringAfter('_')} · ${Backup.mb(e.size)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = { ask = e }, enabled = busy == null) { Text("Restore") }
+            TextButton(onClick = { ask = e }, enabled = busy == null) { BtnLabel("Restore", symbol = "⤓") }
             TextButton(onClick = { delAsk = e }, enabled = busy == null) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
         }
     }
@@ -207,7 +209,7 @@ private fun PasswordDialog(
     var keep by remember { mutableStateOf(remembered != null) }
     var visible by remember { mutableStateOf(false) } // Show / Hide while typing
     val mask = if (visible) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation()
-    val eye: @Composable () -> Unit = { TextButton(onClick = { visible = !visible }) { Text(if (visible) "Hide" else "Show") } }
+    val eye: @Composable () -> Unit = { TextButton(onClick = { visible = !visible }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁") } }
     val okEnabled = pw.length >= 8 && (!twice || pw == pw2)
     AlertDialog(
         onDismissRequest = onCancel,

@@ -311,6 +311,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                         var watch = Tools.LoopWatch()
                         val onDelta = { content: String, reasoning: String ->
                             if (content.isNotEmpty() || reasoning.isNotEmpty()) show(content, reasoning)
+                            watch.feedContent(content)
                             if (reasoning.isNotEmpty()) {
                                 val was = watch.length
                                 watch.feed(reasoning)

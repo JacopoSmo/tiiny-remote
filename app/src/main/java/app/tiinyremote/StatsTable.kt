@@ -122,8 +122,11 @@ internal fun <T> columnOrder(c: StatCol<T>, flipped: Boolean): Comparator<T> {
     val whole = Regex("""^\s*(?:🏆\s*)?(-?\d+(?:\.\d+)?)\s*(?:s|%|×|x|\*)?\s*$""")
     val num = { t: T -> whole.find(c.text(t).replace(',', '.'))?.groupValues?.get(1)?.toDoubleOrNull() }
     // Numbers first (by value), then text A–Z: one consistent order (a mixed comparison could break the sort).
-    val az = compareBy<T>({ num(it) == null }, { num(it) }, { c.text(it).lowercase() })
-    return if (flipped) az.reversed() else az
+    // Flipped: the values turn round, but cells without a value ("—") stay at the end, as for number columns.
+    val values = compareBy<T>({ num(it) }, { c.text(it).lowercase() })
+    return compareBy<T> { num(it) == null && c.text(it).trim() in setOf("", "—", "-") }
+        .then(compareBy<T> { num(it) == null }.let { if (flipped) it.reversed() else it })
+        .then(if (flipped) values.reversed() else values)
 }
 
 /** A table cell; headings take two lines ([lines]) so a long one is read whole without widening its column. */

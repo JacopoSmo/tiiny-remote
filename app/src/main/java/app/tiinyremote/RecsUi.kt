@@ -161,7 +161,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                if (missing.isNotEmpty()) OutlinedButton(onClick = { ask = missing }) { Text("⤓ Download all missing (${missing.size})") }
+                if (missing.isNotEmpty()) OutlinedButton(onClick = { ask = missing }) { BtnLabel("Download all missing (${missing.size})", symbol = "⤓") }
                 Text(
                     "Update with the Tiiny's AI: " + (reviewer?.let { "${it.name} reads the Store's list and decides anew, in the background (several minutes; other models are put back afterwards), or 🌙 tonight on the NAS (the phone needn't stay on)." }
                         ?: "needs a chat model on the Tiiny."),
@@ -172,7 +172,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     OutlinedButton(
                         enabled = busy == null && reviewer != null && shop?.store != null,
                         onClick = { st.reviewRecommendations(shop?.store.orEmpty(), models) },
-                    ) { Text("✦ Update with the Tiiny's AI") }
+                    ) { BtnLabel("Update with the Tiiny's AI", symbol = "✦") }
                     var prompt by remember { mutableStateOf(false) }
                     IconButton(onClick = { prompt = true }) {
                         Icon(Icons.Filled.Info, contentDescription = "What the Tiiny's AI is asked", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -341,7 +341,7 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                     ).joinToString(" · ") + "." + if (m == null) " Not on your Tiiny yet (⤓ in the list downloads it)." else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                onAll?.let { TextButton(onClick = it) { Text("All recommended models →") } }
+                onAll?.let { TextButton(onClick = it) { BtnLabel("All recommended models", symbol = "👍") } }
             }
         },
         confirmButton = {},

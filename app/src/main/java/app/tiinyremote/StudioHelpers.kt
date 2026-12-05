@@ -1,0 +1,300 @@
+package app.tiinyremote
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicBoolean
+import app.tiinyremote.StudioViewModel.Undo
+import app.tiinyremote.StudioViewModel.ToChat
+import app.tiinyremote.StudioViewModel.ChatSpeed
+
+// StudioViewModel: helpers (tags, lyrics, transcription, translation), "Edit this" and continuing songs.
+
+/**
+ * Runs a helper with a model of the given kind: a loaded one if there is one, else the one picked for that tool,
+ * loaded for the job (making room) with your models put back afterwards, like Tiiny Studio does.
+ */
+internal fun StudioViewModel.helperRun(label: String, tool: String, models: List<ModelInfo>, fits: (ModelInfo) -> Boolean, block: (DeviceClient, String) -> String, onDone: (String) -> Unit) {
+    if (_helper.value != null) { note("Wait a moment: ${_helper.value}"); return }
+    val fitting = models.filter(fits)
+    // Writing helpers use the fast helper model when it's loaded.
+    val cfgNow = settingsStore.load()
+    val fast = if (tool == "chat") cfgNow.activeHelper.ifBlank { null } else null
+    // Switched off in the chat menu: the helper isn't used even if it's loaded (unless it's the only model there is).
+    val off = cfgNow.helperModel.takeIf { !cfgNow.helperOn && it.isNotBlank() }
+    val ok = if (off != null && fitting.any { it.id != off }) fitting.filter { it.id != off } else fitting
+    val model = ok.firstOrNull { it.running && it.id == fast } ?: ok.firstOrNull { it.running && it.id == pick(tool) } ?: ok.firstOrNull { it.running }
+        ?: ok.firstOrNull { it.id == pick(tool) } ?: ok.firstOrNull()
+    if (model == null) {
+        note(
+            when (tool) {
+                "chat" -> "This needs a chat model loaded on the Tiiny."
+                "ocr" -> "Reading text from an image needs an OCR model (or a chat model that sees images) on the Tiiny."
+                "describe" -> "This needs a chat model that sees images, loaded on the Tiiny."
+                else -> "This needs a speech-to-text (ASR) model on the Tiiny."
+            },
+        )
+        return
+    }
+    // A helper whose model is already loaded swaps nothing; one that must load its model waits for the device.
+    val swaps = !model.running
+    if (swaps && !deviceBusy.compareAndSet(false, true)) {
+        note("Wait for the running job: the helper would have to swap models.")
+        return
+    }
+    _helper.value = label
+    if (!model.running) note("Loading ${model.name} for this, then your models go back.")
+    viewModelScope.launch {
+        var freed = false
+        fun free() {
+            if (freed) return
+            freed = true
+            _helper.value = null
+            if (swaps) deviceBusy.set(false)
+        }
+        try {
+            val out = withContext(Dispatchers.IO) {
+                val c = client()
+                val p = Progress(update = { m, _ -> _helper.value = m }, cancelled = { false })
+                val unloaded = Tools.makeRoom(c, model.id, p)
+                try {
+                    _helper.value = label
+                    block(c, model.id)
+                } finally {
+                    Tools.putBack(c, model.id, unloaded, p)
+                }
+            }
+            // Free before what comes next: a next step that is itself a helper (Photo → read, then translate)
+            // starts right away inside onDone, and found this one still marked busy, so it never ran.
+            free()
+            onDone(out)
+        } catch (e: Exception) {
+            ApiLog.add("helper failed: ${e.message}")
+            note(e.message ?: e.toString())
+        } finally {
+            free()
+        }
+    }
+}
+
+fun StudioViewModel.suggestTags(description: String, vocabulary: String, models: List<ModelInfo>, onDone: (String) -> Unit) =
+    helperRun("Suggesting tags…", "chat", models, { it.isChat }, { c, m ->
+        Tools.chatOnce(c, m, Tools.TAGS_SYSTEM, "$vocabulary\n\nDescription: ${description.trim()}", 120)
+    }, onDone)
+
+fun StudioViewModel.writeLyrics(request: String, models: List<ModelInfo>, onDone: (String) -> Unit) =
+    helperRun("Writing lyrics…", "chat", models, { it.isChat }, { c, m ->
+        Tools.cleanLyrics(Tools.chatOnce(c, m, Tools.LYRICS_SYSTEM, request, 900))
+    }, onDone)
+
+fun StudioViewModel.autoTranscribe(clip: PickedAudio, models: List<ModelInfo>, onDone: (String) -> Unit) =
+    helperRun("Transcribing the clip…", "transcribe", models, { it.isAsr }, { c, m ->
+        Tools.transcribe(c, store, m, clip.bytes, clip.mime, clip.name, "", Progress({ _, _ -> }, { false })).text
+    }, onDone)
+
+/**
+ * The prompt (or edit instruction) rewritten. A Qwen-Image prompt enhancer on the Tiiny is used first (-PE-T2I for
+ * prompts, -PE-I2I for edits; made for exactly this), loaded for it if needed; else the helper or a chat model.
+ */
+fun StudioViewModel.improvePrompt(text: String, edit: Boolean, models: List<ModelInfo>, onDone: (String) -> Unit) {
+    val kind = if (edit) "-PE-I2I" else "-PE-T2I"
+    val pe = models.firstOrNull { it.running && it.id.contains(kind, true) } ?: models.firstOrNull { it.id.contains(kind, true) }
+    helperRun(if (edit) "Improving the instruction…" else "Improving the prompt…", "chat", models, { if (pe != null) it.id == pe.id else it.isChat }, { c, m ->
+        unwrapEnhancer(Tools.chatOnce(c, m, if (edit) Tools.EDIT_SYSTEM else Tools.PROMPT_SYSTEM, text.trim(), if (edit) 160 else 200))
+    }, onDone)
+}
+
+/** PE-I2I answers an edit as a small JSON object ({"action", "description"}): only its text is kept. */
+internal fun StudioViewModel.unwrapEnhancer(text: String): String = try {
+    val o = JSONObject(text)
+    listOf("description", "prompt", "instruction", "text").firstNotNullOfOrNull { k -> o.optString(k).trim().takeIf { it.isNotEmpty() } } ?: text
+} catch (e: Exception) {
+    text
+}
+
+/** The current chat summarised by the helper (or the chat model), for a dialog. */
+fun StudioViewModel.summariseChat(models: List<ModelInfo>, onDone: (String) -> Unit) {
+    val msgs = _all.value[_currentChat.value].orEmpty().filter { it.text.isNotBlank() }
+    if (msgs.isEmpty()) return
+    val transcript = msgs.joinToString("\n\n") { m ->
+        (if (m.role == "user") "User: " else "Assistant: ") + m.text.take(4000) + (if (m.image != null) " [picture]" else "")
+    }.takeLast(60_000)
+    helperRun("Summarising the chat…", "chat", models, { it.isChat && it.running }, { c, m ->
+        Tools.chatOnce(c, m, SUMMARY_SYSTEM, transcript, 1200)
+    }, onDone)
+}
+
+/** An answer translated by the helper (or the chat model). */
+fun StudioViewModel.translateText(text: String, language: String, models: List<ModelInfo>, onDone: (String) -> Unit) =
+    helperRun("Translating into $language…", "chat", models, { it.isChat && it.running }, { c, m ->
+        Tools.chatOnce(c, m, translateSystem(language), text.take(16_000), 6000)
+    }, onDone)
+
+/**
+ * Translate tab: [text] into [to], from [from] or, blank, detected. onDone gets (the source language as the model
+ * named it, or "", and the translation).
+ */
+fun StudioViewModel.translateFull(text: String, from: String, to: String, models: List<ModelInfo>, onDone: (Pair<String, String>) -> Unit) {
+    val keep = " Keep the meaning, tone and layout (lines, lists, prices, Markdown); don't translate names, code or links."
+    val system = if (from.isBlank())
+        "Translate the user's text into $to.$keep First line: the language the text is written in, in English, in square brackets, " +
+            "e.g. [German]. Then the translation only, nothing else."
+    else "Translate the user's text from $from into $to.$keep Reply with the translation only."
+    helperRun("Translating into $to…", "chat", models, { it.isChat && it.running }, { c, m ->
+        Tools.chatOnce(c, m, system, text.take(16_000), 6000)
+    }) { out ->
+        val m = Regex("^\\s*\\[([^\\]]{2,40})]\\s*\\n?").find(out)
+        onDone(if (from.isBlank() && m != null) m.groupValues[1].trim() to out.substring(m.range.last + 1).trim() else from to out.trim())
+    }
+}
+
+/**
+ * The text in a photo (a menu, a sign) for Translate: read by a loaded chat model that sees images, else by an OCR
+ * model (loaded for it if needed, your models put back after). Then translated like any text.
+ */
+fun StudioViewModel.translatePhoto(image: String, to: String, models: List<ModelInfo>, onDone: (Pair<String, String>) -> Unit) {
+    val vision = models.any { it.isChat && it.seesImages && it.running }
+    val next: (String) -> Unit = { text ->
+        // After this helper has finished: one helper runs at a time.
+        viewModelScope.launch {
+            if (text.isBlank()) note("No text found in the photo.") else translateFull(text, "", to, models, onDone)
+        }
+    }
+    if (vision) helperRun("Reading the photo…", "describe", models, { it.isChat && it.seesImages && it.running }, { c, m ->
+        Tools.describe(c, store, m, image, "Write out all the text in this image exactly as it is, line by line, keeping the layout " +
+            "(e.g. a menu's dishes with their prices). Only the text, no comments.", Progress({ _, _ -> }, { false })).text
+    }, next)
+    else helperRun("Reading the photo…", "ocr", models, { it.isOcr }, { c, m ->
+        Tools.ocr(c, store, m, image, Progress({ _, _ -> }, { false })).text
+    }, next)
+}
+
+/** Speech for Translate: transcribed by the ASR model (loaded if needed, your models put back), then translated. */
+fun StudioViewModel.translateSpeech(audio: PickedAudio, to: String, models: List<ModelInfo>, onDone: (Pair<String, String>) -> Unit) {
+    helperRun("Listening…", "transcribe", models, { it.isAsr }, { c, m ->
+        Tools.transcribe(c, store, m, audio.bytes, audio.mime, audio.name, "", Progress({ _, _ -> }, { false })).text
+    }) { text ->
+        viewModelScope.launch {
+            if (text.isBlank()) note("No speech found in the recording.") else translateFull(text, "", to, models, onDone)
+        }
+    }
+}
+
+/**
+ * Dictation for the chat's message: recorded on the phone, written out by the Tiiny's own speech-to-text (ASR)
+ * model, so the voice never leaves home. The ASR model is loaded if needed and your models put back.
+ */
+fun StudioViewModel.dictate(wav: ByteArray, models: List<ModelInfo>, onDone: (String) -> Unit) =
+    helperRun("Writing out what you said…", "transcribe", models, { it.isAsr }, { c, m ->
+        Tools.transcribe(c, store, m, wav, "audio/wav", "dictation.wav", "", Progress({ _, _ -> }, { false })).text
+    }) { text -> if (text.isBlank()) note("Nothing was understood: try again a bit closer to the phone.") else onDone(text.trim()) }
+
+/** The message being written, shortened or reworded (DRAFT_ACTIONS) by the helper (or the chat model). */
+fun StudioViewModel.rewriteDraft(text: String, how: String, models: List<ModelInfo>, onDone: (String) -> Unit) {
+    val instruction = DRAFT_ACTIONS.firstOrNull { it.first == how }?.second ?: return
+    helperRun("$how…", "chat", models, { it.isChat && it.running }, { c, m ->
+        Tools.chatOnce(c, m, "$instruction Reply with the rewritten message only: no preamble, no quotes.", text.trim().take(8000), 1500)
+    }, onDone)
+}
+
+// ---------- "Edit this": a made picture goes to the Edit tool ----------
+
+/** Whether a result can go to the chat: a picture, or a result that is text (OCR, a transcript…). */
+fun StudioViewModel.canSendToChat(e: ResultEntry) = (e.kind == "image" && e.mainFile != null) || (e.files.isEmpty() && e.text.isNotBlank()) ||
+    (e.kind in setOf("ocr", "description", "transcript", "classification") && e.text.isNotBlank())
+
+/** Sends a result (or one of its pictures) to the chat; the app switches to Chat. */
+fun StudioViewModel.sendToChat(e: ResultEntry, file: String? = null) {
+    viewModelScope.launch {
+        val out = withContext(Dispatchers.IO) {
+            val name = file ?: e.mainFile
+            if (e.kind == "image" && name != null) Inputs.fromFile(store.file(name))?.let { ToChat(it, null) }
+            else if (e.text.isNotBlank()) ToChat(null, PickedFile(e.title.take(80), e.text.take(60_000), e.text.length > 60_000))
+            else null
+        }
+        if (out == null) note("This result can't go to the chat.") else _toChat.value = out
+    }
+}
+
+/** Opens Chat with a question in the message box, to finish and send (Models → Store → "Help me choose"). */
+fun StudioViewModel.askInChat(draft: String) {
+    _toChat.value = ToChat(null, null, draft)
+}
+
+fun StudioViewModel.toChatTaken() {
+    _toChat.value = null
+}
+
+fun StudioViewModel.editThis(file: String) {
+    _editSource.value = file
+    _openTool.value = "edit"
+}
+
+fun StudioViewModel.toolOpened() {
+    _openTool.value = null
+}
+
+fun StudioViewModel.editSourceTaken() {
+    _editSource.value = null
+}
+
+// ---------- songs: a preview can be continued to the full song ----------
+
+fun StudioViewModel.song(model: String, config: JSONObject, seconds: Int, preview: Boolean) {
+    run("song") { c, store, p, _ ->
+        val out = Tools.song(c, store, model, config, seconds, preview, null, p)
+        out.session?.let { sid ->
+            // Kept for "Continue to the full song", without the style reference's audio (megabytes; the session has it).
+            val keep = JSONObject(config.toString()).apply { remove("reference_audio_base64") }
+            prefs.edit().putString("resume_${out.entry.id}", JSONObject().put("session", sid).put("model", model).put("config", keep).toString()).apply()
+        }
+        out.entry
+    }
+}
+
+fun StudioViewModel.canContinue(e: ResultEntry): Boolean = prefs.contains("resume_${e.id}")
+
+fun StudioViewModel.continueSong(e: ResultEntry) {
+    val o = try {
+        JSONObject(prefs.getString("resume_${e.id}", null) ?: return)
+    } catch (x: Exception) {
+        return
+    }
+    if (_job.value?.running == true) {
+        note("Something is already running on the Tiiny. Wait for it, or cancel it.")
+        return
+    }
+    note("Continuing to the full song: this takes about 15 minutes.")
+    run("song") { c, store, p, _ ->
+        val model = o.getString("model")
+        val unloaded = Tools.makeRoom(c, model, p)
+        val entry = try {
+            Tools.song(c, store, model, o.getJSONObject("config"), 0, false, o.getString("session"), p).entry
+        } finally {
+            Tools.putBack(c, model, unloaded, p)
+        }
+        // Forgotten only once the full song is made, so a failed attempt can be tried again.
+        prefs.edit().remove("resume_${e.id}").apply()
+        entry
+    }
+}
+
+// ---------- the saved voice for "speak" (set by the Voice tool) ----------
