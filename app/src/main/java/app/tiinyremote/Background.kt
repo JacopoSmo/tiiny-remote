@@ -274,3 +274,14 @@ object Notifier {
 object AppScope : kotlinx.coroutines.CoroutineScope {
     override val coroutineContext = kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main
 }
+
+
+/** Written beside it first, then swapped in: an app or phone stopped mid-write can't leave a broken file behind. */
+internal fun atomicWrite(f: java.io.File, text: String) {
+    val tmp = java.io.File(f.parentFile, f.name + ".tmp")
+    tmp.writeText(text)
+    if (!tmp.renameTo(f)) {
+        f.delete()
+        if (!tmp.renameTo(f)) { f.writeText(text); tmp.delete() }
+    }
+}

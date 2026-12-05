@@ -311,11 +311,18 @@ private fun AutomationEditor(
     val chatModels = models.filter { it.isChat }
         .sortedWith(compareBy({ recIds.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }, { it.name.lowercase() }))
     val dayNames = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
+    // Closing with changes not saved (✕, a tap outside, Back) asks first: a long goal isn't lost to a stray tap.
+    var discardAsk by remember { mutableStateOf(false) }
+    val close = { if (a != start) discardAsk = true else onClose() }
+    if (discardAsk) ConfirmDelete(
+        "Discard your changes?", "What you changed in this automation isn't saved.",
+        onDelete = { discardAsk = false; onClose() }, onCancel = { discardAsk = false }, deleteText = "Discard", cancelText = "Keep editing",
+    )
     ScaledAlertDialog(
-        onDismissRequest = onClose,
+        onDismissRequest = close,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 640.dp),
-        title = { ClosableTitle(onClose) { SignText(if (a.kind == "agent") "$SIGN_AGENT Agent" else "$SIGN_PROCESS Process") } },
+        title = { ClosableTitle(close) { SignText(if (a.kind == "agent") "$SIGN_AGENT Agent" else "$SIGN_PROCESS Process") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(a.name, { a = a.copy(name = it.take(60)) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())

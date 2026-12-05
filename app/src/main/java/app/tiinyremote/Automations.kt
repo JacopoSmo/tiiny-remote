@@ -269,15 +269,7 @@ class AutoStore(context: Context) {
             .apply()
     }
 
-    /** Written beside it first, then swapped in: a phone switched off mid-write can't leave a broken file. */
-    private fun write(f: File, text: String) {
-        val tmp = File(f.parentFile, f.name + ".tmp")
-        tmp.writeText(text)
-        if (!tmp.renameTo(f)) {
-            f.delete()
-            tmp.renameTo(f)
-        }
-    }
+    private fun write(f: File, text: String) = atomicWrite(f, text)
 
     private companion object {
         val LOCK = Any()

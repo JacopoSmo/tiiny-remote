@@ -38,6 +38,13 @@ object SshRunner {
         })
     }
 
+    /** The kind of a saved host key ("ssh-ed25519", "rsa-sha2-512"…): its name is the blob's first field. */
+    private fun keyType(saved: String?): String? = runCatching {
+        val b = Base64.decode(saved ?: return null, Base64.NO_WRAP)
+        val n = java.nio.ByteBuffer.wrap(b, 0, 4).int
+        String(b, 4, n, Charsets.US_ASCII).let { if (it == "ssh-rsa") "rsa-sha2-512,rsa-sha2-256,ssh-rsa" else it }
+    }.getOrNull()
+
     /** One SSH run at a time: JSch's log (which key exchange was used) is shared by all of them. */
     @Synchronized
     fun run(s: AppSettings, store: Store, command: String, timeoutSec: Int = 90): SshResult {
@@ -55,6 +62,11 @@ object SshRunner {
             // the classical ones after it for older servers. Unknown ones JSch leaves out by itself.
             session.setConfig("kex", (PQ_KEX + JSch.getConfig("kex").split(',')).distinct().joinToString(","))
             kexSeen = null
+            // The host key of the kind saved before is asked for first: a newer JSch preferring another kind
+            // (ed25519 over RSA, say) would otherwise look like a changed NAS.
+            keyType(store.hostKey("${s.nasHost.trim()}:${s.nasPort}"))?.let { t ->
+                session.setConfig("server_host_key", (listOf(t) + JSch.getConfig("server_host_key").split(',')).distinct().joinToString(","))
+            }
             session.timeout = 20_000
             session.connect(15_000)
             kexSeen?.let { k ->

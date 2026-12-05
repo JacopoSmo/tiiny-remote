@@ -135,14 +135,7 @@ object Mail {
     }
 
     /** One account's mail: (received time, text) each; [to] names the account in each text. */
-    private fun fetch(b: Mailbox, hours: Int, unreadOnly: Boolean, max: Int, to: String?): List<Pair<Long, String>> {
-        val proto = if (b.ssl) "imaps" else "imap"
-        val store = session(b).getStore(proto)
-        store.connect(b.host, b.port, b.user, b.password)
-        try {
-            val inbox = store.getFolder("INBOX")
-            inbox.open(javax.mail.Folder.READ_ONLY)
-            try {
+    private fun fetch(b: Mailbox, hours: Int, unreadOnly: Boolean, max: Int, to: String?): List<Pair<Long, String>> = withInbox(b) { inbox ->
                 val since = System.currentTimeMillis() - hours.coerceIn(1, 24 * 14) * 3_600_000L
                 // IMAP's SINCE counts whole days: ask for a day more and filter to the hour here.
                 var term: javax.mail.search.SearchTerm =
@@ -156,7 +149,7 @@ object Mail {
                     .sortedByDescending { it.receivedDate?.time ?: 0L }
                     .take(max)
                 val fmt = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.ENGLISH)
-                return found.map { m ->
+                found.map { m ->
                         val from = m.from?.firstOrNull()?.let { a ->
                             (a as? javax.mail.internet.InternetAddress)?.let { it.personal ?: it.address } ?: a.toString()
                         } ?: "?"
@@ -165,6 +158,17 @@ object Mail {
                         (m.receivedDate?.time ?: 0L) to
                             "From: $from\n${to?.let { "To: $it\n" } ?: ""}Date: $at\nSubject: ${m.subject ?: "(no subject)"}\n$body"
                     }
+    }
+
+    /** Signed in, the inbox open read-only for [block], and everything closed again (also when it fails). */
+    private fun <T> withInbox(b: Mailbox, block: (javax.mail.Folder) -> T): T {
+        val store = session(b).getStore(if (b.ssl) "imaps" else "imap")
+        store.connect(b.host, b.port, b.user, b.password)
+        try {
+            val inbox = store.getFolder("INBOX")
+            inbox.open(javax.mail.Folder.READ_ONLY)
+            try {
+                return block(inbox)
             } finally {
                 inbox.close(false)
             }
@@ -197,15 +201,7 @@ object Mail {
 
     /** Connectors' "Test" for one account: signs in and opens the inbox (no search: that's what took long). */
     fun test(b: Mailbox): String {
-        val proto = if (b.ssl) "imaps" else "imap"
-        val n = session(b).getStore(proto).let { store ->
-            store.connect(b.host, b.port, b.user, b.password)
-            try {
-                store.getFolder("INBOX").let { f -> f.open(javax.mail.Folder.READ_ONLY); try { f.messageCount } finally { f.close(false) } }
-            } finally {
-                store.close()
-            }
-        }
+        val n = withInbox(b) { it.messageCount }
         return "Works: signed in to ${b.host} ($n emails in the inbox)."
     }
 }

@@ -263,6 +263,24 @@ object Tools {
         }
 
         val length get() = text.length
+
+        /** A model that thinks inside <think>…</think> in its answer (not as reasoning): that part is watched too. */
+        private var inThink = false
+        fun feedContent(piece: String) {
+            if (piece.isEmpty()) return
+            var rest = piece
+            while (rest.isNotEmpty()) {
+                if (inThink) {
+                    val end = rest.indexOf("</think>")
+                    if (end < 0) { feed(rest); return }
+                    feed(rest.substring(0, end)); inThink = false; rest = rest.substring(end + 8)
+                } else {
+                    val start = rest.indexOf("<think>")
+                    if (start < 0) return
+                    inThink = true; rest = rest.substring(start + 7)
+                }
+            }
+        }
     }
 
     /** What thinkingMode found per model, so helpers called several times at once don't each ask again. */

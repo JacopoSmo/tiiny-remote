@@ -29,8 +29,10 @@ internal const val GRADE_ROOM = 6000
 internal const val CHECKED_BY = "the app"
 internal fun gradeRoom(answers: Int): Int = minOf(16000, GRADE_ROOM + 1500 * (answers - 1).coerceAtLeast(0))
 
-/** The title of a NAS job that writes a fresh set of quality tasks: its answer becomes the set (NightShift.import). */
-/** Job titles: "<what> · <details>", the same pattern for every job on the NAS. */
+/**
+ * Job titles: "<what> · <details>", the same pattern for every job on the NAS. FRESH_TITLE: a job that writes a fresh
+ * set of quality tasks (its answer becomes the set, NightShift.import).
+ */
 internal const val FRESH_TITLE = "New Quality set"
 internal const val RECS_TITLE = "Recommended models"
 
@@ -303,7 +305,6 @@ class Tests(
         prefs.edit().putString("quality_ids", o.toString()).apply()
     }
 
-    /** The models of [last] (and its grader) among [chatModels], by the names its results use. */
     /** The second grader for asking [last] again: the one it had, if still there, else the best after the grader. */
     fun judge2Of(last: LastQuality, chatModels: List<ModelInfo>, judge: ModelInfo): ModelInfo? {
         val (tested, _) = modelsOf(last, chatModels)
@@ -311,6 +312,7 @@ class Tests(
         return chatModels.firstOrNull { it.testKey == last.raw.judge2Name && it.id != judge.id } ?: secondGrader(chatModels, judge, tested)
     }
 
+    /** The models of [last] (and its grader) among [chatModels], by the names its results use. */
     fun modelsOf(last: LastQuality, chatModels: List<ModelInfo>): Pair<List<ModelInfo>, ModelInfo?> {
         val ids = try { JSONObject(prefs.getString("quality_ids", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
         fun find(name: String) = chatModels.firstOrNull { it.id == ids.optString(name) } ?: chatModels.firstOrNull { it.testKey == name }

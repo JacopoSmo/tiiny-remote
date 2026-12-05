@@ -652,17 +652,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             a.put(o)
         }
         val now = System.currentTimeMillis()
-        // Written beside it first, then swapped in: an app killed mid-write can't leave a broken chat behind.
-        val tmp = java.io.File(chatsDir, "$id.json.tmp")
         val doc = JSONObject().put("title", title).put("custom", custom != null).put("updated", now).put("messages", a)
         if (auto != null) doc.put("auto_title", auto)
         lastModels[id]?.let { doc.put("model", it) }
         chatProject[id]?.let { doc.put("project", it) }
-        tmp.writeText(doc.toString())
-        if (!tmp.renameTo(f)) {
-            f.delete()
-            tmp.renameTo(f)
-        }
+        atomicWrite(f, doc.toString())
         _chatList.update { l -> (listOf(ChatInfo(id, title, now, lastModels[id] ?: "", chatProject[id])) + l.filter { it.id != id }).sortedByDescending { it.updated } }
     }
 
@@ -705,10 +699,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             if (!f.exists()) return@execute
             try {
                 customTitles[id] = name
-                // Written beside it and swapped in, as every chat save: a stop half-way can't leave it broken.
-                val tmp = java.io.File(f.parentFile, f.name + ".tmp")
-                tmp.writeText(JSONObject(f.readText()).put("title", name).put("custom", true).toString())
-                if (!tmp.renameTo(f)) { f.writeText(tmp.readText()); tmp.delete() }
+                atomicWrite(f, JSONObject(f.readText()).put("title", name).put("custom", true).toString())
                 _chatList.update { l -> l.map { if (it.id == id) it.copy(title = name) else it } }
             } catch (e: Exception) {
             }
@@ -719,12 +710,15 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteChat(id: String) {
         val info = _chatList.value.firstOrNull { it.id == id }
         val title = info?.title ?: "Chat"
-        val keep = chatFile(id).takeIf { it.exists() }?.readBytes()
+        // Read on the chats' own disk queue (off the main thread, after any save still waiting), then deleted there.
+        val keepRef = java.util.concurrent.atomic.AtomicReference<ByteArray?>(null)
+        chatDisk.execute { keepRef.set(chatFile(id).takeIf { it.exists() }?.readBytes()) }
         val custom = customTitles[id]
         deleteChatNow(id)
-        if (keep != null) _undo.value = Undo("\"${title.take(40)}\" deleted.") {
+        if (info != null) _undo.value = Undo("\"${title.take(40)}\" deleted.") {
             // On the chats' own disk queue, after the deletion it undoes.
             chatDisk.execute {
+                val keep = keepRef.get() ?: return@execute
                 chatFile(id).writeBytes(keep)
                 custom?.let { customTitles[id] = it }
                 viewModelScope.launch {
@@ -1794,6 +1788,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                             var watch = Tools.LoopWatch()
                             val onText = { content: String, reasoning: String ->
                                 watch.feed(reasoning)
+                                watch.feedContent(content)
                                 upd(id) { list ->
                                     val last = list.lastOrNull() ?: return@upd list
                                     list.dropLast(1) + last.copy(text = last.text + content, reasoning = last.reasoning + reasoning)

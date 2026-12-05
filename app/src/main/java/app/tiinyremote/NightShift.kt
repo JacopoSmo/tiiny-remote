@@ -33,7 +33,6 @@ object NightShift {
             "The night shift is on right now, so it starts as soon as the Tiiny is free (not while you use it)."
         else comes
 
-    /** Sends a job; blocking. */
     /** The agent version a job needs: what an older one doesn't know fails there (the review failed with KeyError: 'prompt' on 2.5.10). */
     private fun needs(kind: String, spec: JSONObject): String? = when {
         kind == "chat" && spec.has("rounds") -> "2.6.4" // looks things up mid-round
@@ -41,6 +40,7 @@ object NightShift {
         else -> null
     }
 
+    /** Sends a job; blocking. */
     fun submit(ctx: Context, kind: String, whenToRun: String, title: String, spec: JSONObject): NasAgent.NasJob {
         val c = connectors(ctx)
         // Asked before sending, so a job an older agent can't do isn't queued to fail at night.

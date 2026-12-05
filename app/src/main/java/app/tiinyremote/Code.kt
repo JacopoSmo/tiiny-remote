@@ -97,9 +97,12 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     // Kept when the first project is made (a question typed before it isn't lost); cleared when switching projects.
     var input by rememberSaveable { mutableStateOf("") }
     var inputFor by rememberSaveable { mutableStateOf(current) }
-    if (inputFor != current) {
-        if (inputFor != null) input = ""
-        inputFor = current
+    // Switching projects clears it, after the frame (not while drawing it).
+    LaunchedEffect(current) {
+        if (inputFor != current) {
+            if (inputFor != null) input = ""
+            inputFor = current
+        }
     }
     var showFiles by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }

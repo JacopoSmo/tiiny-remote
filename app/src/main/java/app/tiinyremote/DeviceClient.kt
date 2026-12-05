@@ -289,6 +289,9 @@ class DeviceClient(url: String, private val key: String) {
         val calls = java.util.TreeMap<Int, ToolCall>()
         var finish = ""
         var sawDone = false
+        val pendC = StringBuilder()
+        val pendR = StringBuilder()
+        var lastEmit = 0L
         try {
             val bytes = body.toString().toByteArray(Charsets.UTF_8)
             conn.doOutput = true
@@ -377,10 +380,23 @@ class DeviceClient(url: String, private val key: String) {
                         pieces++
                         if (NpuGate.count > 1) alone = false
                     }
-                    if (c.isNotEmpty() || r.isNotEmpty()) onDelta(c, r)
+                    // Passed on in batches, at most every 80 ms: each piece on its own rebuilt the whole chat on screen
+                    // (and copied the whole answer) per token, which a long thought made slow.
+                    if (c.isNotEmpty() || r.isNotEmpty()) {
+                        pendC.append(c)
+                        pendR.append(r)
+                        val now = System.nanoTime()
+                        if (now - lastEmit >= 80_000_000L) {
+                            lastEmit = now
+                            onDelta(pendC.toString(), pendR.toString())
+                            pendC.setLength(0)
+                            pendR.setLength(0)
+                        }
+                    }
                 }
             } } finally {
                 watcher.interrupt()
+                if (pendC.isNotEmpty() || pendR.isNotEmpty()) runCatching { onDelta(pendC.toString(), pendR.toString()) }
             }
         } catch (e: MediaException) {
             throw e

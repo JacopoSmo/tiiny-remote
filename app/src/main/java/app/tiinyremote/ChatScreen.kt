@@ -120,7 +120,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var attachError by remember { mutableStateOf<String?>(null) }
     val scroll = rememberScrollState()
     var lastCount by remember { mutableStateOf(0) }
-    val ideasNow = st.suggestions.collectAsState().value[st.currentChat.collectAsState().value]
+    val ideasNow = suggestions[current]
     LaunchedEffect(msgs.size, msgs.lastOrNull()?.text?.length, ideasNow) {
         // A new message always shows; a streaming answer follows only while you're near the end, so reading higher up stays put.
         val near = scroll.maxValue - scroll.value < scroll.viewportSize / 2 + 200
@@ -794,7 +794,7 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (Pi
                 onClick = {
                     open = false
                     runCatching { pickImage.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                        .onFailure { ApiLog.add("Opening another app failed: ${it.javaClass.name}: ${it.message}\n" + it.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "App"); onError("The phone's image picker didn't open.") }
+                        .onFailure { otherAppFailed(it); onError("The phone's image picker didn't open.") }
                 },
             )
             DropdownMenuItem(
@@ -807,12 +807,12 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (Pi
                 text = { Text("📷 Take a photo") },
                 enabled = seesImages,
                 contentPadding = pad,
-                onClick = { open = false; runCatching { camera.launch(shotUri) }.onFailure { ApiLog.add("Opening another app failed: ${it.javaClass.name}: ${it.message}\n" + it.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "App"); onError("No camera app found.") } },
+                onClick = { open = false; runCatching { camera.launch(shotUri) }.onFailure { otherAppFailed(it); onError("No camera app found.") } },
             )
             DropdownMenuItem(
                 text = { Text("📄 File: PDF, Office, text") },
                 contentPadding = pad,
-                onClick = { open = false; runCatching { pickFile.launch(Docs.MIMES) }.onFailure { ApiLog.add("Opening another app failed: ${it.javaClass.name}: ${it.message}\n" + it.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "App"); onError("No file picker found.") } },
+                onClick = { open = false; runCatching { pickFile.launch(Docs.MIMES) }.onFailure { otherAppFailed(it); onError("No file picker found.") } },
             )
         }
     }
@@ -906,3 +906,8 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
         ) { Icon(MicIcon, contentDescription = if (hasAsr) "Dictate" else "Dictating needs a speech-to-text (ASR) model on the Tiiny") }
     }
 }
+
+
+/** Another app (camera, file picker, image picker) didn't open: why, in the log. */
+private fun otherAppFailed(e: Throwable) =
+    ApiLog.add("Opening another app failed: ${e.javaClass.name}: ${e.message}\n" + e.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "App")
