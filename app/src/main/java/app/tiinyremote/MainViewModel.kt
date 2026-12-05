@@ -13,62 +13,6 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class DeviceState { NOT_CONFIGURED, CHECKING, ONLINE, LOCKED, UNAUTHORIZED, UNREACHABLE, ERROR }
-
-/** A load that needs room: [victims] are the models to unload (chosen by the app; empty: the Tiiny's own suggestion). */
-data class PendingSwap(val targetId: String, val targetName: String, val plan: Plan, val victims: List<ModelInfo> = emptyList())
-
-/** [model] would join [other], with which the NPU faulted [count] times (the last at [last]). */
-data class FaultWarn(val model: ModelInfo, val other: ModelInfo, val count: Int, val last: Long)
-
-data class UiState(
-    val settings: AppSettings,
-    val device: DeviceState = DeviceState.CHECKING,
-    val deviceMessage: String = "",
-    val models: List<ModelInfo> = emptyList(),
-    val npuUsed: Double = 0.0,
-    /** Models with a load or unload request in flight. */
-    val working: Set<String> = emptySet(),
-    val swap: PendingSwap? = null,
-    /** Loading this model beside one it faulted the NPU with before: asked first (FaultLog). */
-    val faultWarn: FaultWarn? = null,
-    /** Models the Tiiny lists but refuses to load ("not found"), remembered across app starts. */
-    val unavailable: Set<String> = emptySet(),
-    val unlocking: Boolean = false,
-    val toast: String? = null,
-    val vpn: VpnStatus = VpnStatus(),
-    /** The Model Store (null until opened), downloads in progress, and what the store tab is busy with. */
-    val store: List<StoreModel>? = null,
-    val storeError: String? = null,
-    val storeLoading: Boolean = false,
-    val downloads: List<Download> = emptyList(),
-    /** Downloads and updates waiting their turn: the app starts at most [MAX_DOWNLOADS] at a time (5.6.2). */
-    val queued: List<QueuedDownload> = emptyList(),
-)
-
-/** A download (or an update, which deletes and downloads again) waiting in the app's queue. */
-data class QueuedDownload(val id: String, val name: String, val update: Boolean)
-
-/**
- * Downloads the app starts at a time. The Tiiny takes 5; with 8 started at once on 3 Dec it fetched about 20 GB in an
- * hour and then dropped off the network (Firewalla: offline; the NAS: no route to host). Fewer at a time is gentler.
- */
-const val MAX_DOWNLOADS = 3
-
-data class VpnStatus(
-    val wireguardInstalled: Boolean = false,
-    val permitted: Boolean = false,
-    /** WireGuard's VPN is on (once its address is known; until then any VPN counts). */
-    val active: Boolean = false,
-    /** Another app's VPN is on instead (DuckDuckGo's App Tracking Protection, say): left alone. */
-    val other: Boolean = false,
-    /** WireGuard's address is known, so another VPN isn't mistaken for it. */
-    val known: Boolean = false,
-    /** True on the home network, false elsewhere, null when the app can't tell. */
-    val onHome: Boolean? = null,
-    val switching: Boolean = false,
-)
-
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
     private val _state = MutableStateFlow(UiState(store.load(), unavailable = store.unavailable()))
