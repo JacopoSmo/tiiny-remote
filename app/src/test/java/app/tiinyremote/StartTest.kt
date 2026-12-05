@@ -14,6 +14,8 @@ import org.robolectric.annotation.ConscryptMode
 class StartTest {
     @Test
     fun appStarts() {
+        // On a phone, AndroidX's startup provider sets WorkManager up; Robolectric doesn't run it.
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         try {
             Robolectric.buildActivity(MainActivity::class.java).setup()
         } catch (e: Throwable) {
