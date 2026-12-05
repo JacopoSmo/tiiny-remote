@@ -21,6 +21,8 @@ object CrashNote {
                         t.stackTrace.take(12).joinToString("\n") { "  at $it" }
                 }
                 file(app).writeText("$version · ${thread.name}\n$frames")
+                // When, by the same clock as the start's own note (a file's time can be rounded to the second).
+                app.getSharedPreferences("crash", Context.MODE_PRIVATE).edit().putLong("crashed", System.currentTimeMillis()).commit()
             }
             before?.uncaughtException(thread, e)
         }
@@ -32,10 +34,33 @@ object CrashNote {
      */
     fun startLoop(ctx: Context): String? {
         val f = file(ctx)
-        if (!f.exists() || System.currentTimeMillis() - f.lastModified() > 120_000L) return null
-        val started = ctx.getSharedPreferences("crash", Context.MODE_PRIVATE).getLong("started", 0L)
-        return if (f.lastModified() - started in 0..60_000L) runCatching { f.readText() }.getOrNull() else null
+        if (!f.exists()) return androidExit(ctx)
+        val p = ctx.getSharedPreferences("crash", Context.MODE_PRIVATE)
+        val crashed = p.getLong("crashed", 0L)
+        val started = p.getLong("started", 0L)
+        // A crash in the last 10 minutes, at most 2 minutes after a start (or before any start was noted).
+        val recent = System.currentTimeMillis() - crashed in 0..600_000L
+        val atStart = started == 0L || crashed - started in -5_000L..120_000L
+        return if (recent && atStart) runCatching { f.readText() }.getOrNull() else null
     }
+
+    /**
+     * What Android itself noted about the app's last end (Android 11 on), when it was a crash in the last 10 minutes:
+     * also a crash our own note can't catch (in native code, or before it was set up). Shown once.
+     */
+    private fun androidExit(ctx: Context): String? = runCatching {
+        if (android.os.Build.VERSION.SDK_INT < 30) return null
+        val am = ctx.getSystemService(android.app.ActivityManager::class.java) ?: return null
+        val e = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull() ?: return null
+        val p = ctx.getSharedPreferences("crash", Context.MODE_PRIVATE)
+        if (e.timestamp == p.getLong("shown_exit", 0L)) return null
+        val crash = e.reason == android.app.ApplicationExitInfo.REASON_CRASH || e.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE ||
+            e.reason == android.app.ApplicationExitInfo.REASON_ANR || e.reason == android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE
+        if (!crash || System.currentTimeMillis() - e.timestamp > 600_000L) return null
+        p.edit().putLong("shown_exit", e.timestamp).commit()
+        val trace = runCatching { e.traceInputStream?.bufferedReader()?.use { it.readText().take(6000) } }.getOrNull().orEmpty()
+        "Android: reason ${e.reason} (${e.description ?: "no description"}), status ${e.status}\n$trace"
+    }.getOrNull()
 
     /** When this start began (a crash soon after it counts as a crash at start). */
     fun started(ctx: Context) = ctx.getSharedPreferences("crash", Context.MODE_PRIVATE).edit().putLong("started", System.currentTimeMillis()).commit()

@@ -19,6 +19,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.2
+- **When the app stops as it starts, now really shown:** the moment of the crash is noted by the same clock as the
+  start (a file's time can be rounded to the second, so 5.7.1 missed a crash in the first second), and what Android
+  itself recorded about the app's end is shown too (also a crash in native code).
+
 ## What's new in 5.7.1
 - **When the app stops as it starts:** the next start shows why (with Share and Try to start again) instead of
   stopping again; the reason is written down from the very first moment of the start. A test in CI now starts the app
