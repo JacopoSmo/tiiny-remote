@@ -30,6 +30,9 @@ object SshRunner {
             override fun log(level: Int, message: String) {
                 // Only this line is kept: nothing else of JSch's goes anywhere.
                 if (message.startsWith("kex: algorithm:")) kexSeen = message.substringAfter(':').substringAfter(':').trim()
+                // What each side offered, and what JSch left out (no secrets in these): why a classical one was taken.
+                else if (message.startsWith("server proposal: KEX") || message.startsWith("client proposal: KEX") || "not available" in message)
+                    ApiLog.add("Encryption: SSH to the NAS: $message", "Automate", isProblem = false)
             }
         })
     }
