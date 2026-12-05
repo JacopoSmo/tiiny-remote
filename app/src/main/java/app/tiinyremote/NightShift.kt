@@ -219,7 +219,23 @@ object NightShift {
      */
     fun import(ctx: Context, st: StudioViewModel, j: NasAgent.NasJob): String = import(ctx, st.tests, { st.addResult(it) }, st.store, j)
 
-    fun import(ctx: Context, tests: Tests, add: (ResultEntry) -> Unit, store: ResultStore, j: NasAgent.NasJob): String {
+    fun import(ctx: Context, tests: Tests, add: (ResultEntry) -> Unit, store: ResultStore, j: NasAgent.NasJob): String = synchronized(lock) {
+        // Brought in already (its deletion on the NAS failed, or a second sync saw it): never twice.
+        val done = ctx.getSharedPreferences("nas_imported", Context.MODE_PRIVATE)
+        if (j.status == "done" && done.contains(j.id)) return "${j.title}: brought in already"
+        importOnce(ctx, tests, add, store, j).also {
+            if (j.status == "done") done.edit().putLong(j.id, System.currentTimeMillis()).apply {
+                // Kept for 30 days: a job id never comes back after that.
+                val old = System.currentTimeMillis() - 30 * 86_400_000L
+                done.all.forEach { (k, v) -> if ((v as? Long ?: 0L) < old) remove(k) }
+            }.apply()
+        }
+    }
+
+    /** One sync or import at a time: two at once brought the same finished job in twice. */
+    private val lock = Any()
+
+    private fun importOnce(ctx: Context, tests: Tests, add: (ResultEntry) -> Unit, store: ResultStore, j: NasAgent.NasJob): String {
         JobTime.finished(ctx, j)
         val c = connectors(ctx)
         val res = NasAgent.jobResult(c, j.id)
@@ -242,14 +258,14 @@ object NightShift {
                 val texts = (0 until raws.length()).mapNotNull { i ->
                     raws.optJSONObject(i)?.let { o ->
                         val raw = SpeedMath.raw(o)
-                        if (raw.runs.isEmpty()) null else "${raw.bigName} + ${raw.smallName}: " + tests.keepSpeed(raw, "nas", note).replace("\n", " ")
+                        if (raw.runs.isEmpty()) null else "${raw.bigName} + ${raw.smallName}: " + tests.keepSpeed(raw, "nas", note, at = j.finished).replace("\n", " ")
                     }
                 }
                 val lines = res.optJSONArray("lines")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { "failed" in it } } ?: emptyList()
                 "Speed test on the NAS: ${texts.size} pair${if (texts.size != 1) "s" else ""}. Results in 📊 Statistics.\n" +
                     (texts + lines).joinToString("\n")
             }
-            "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id))
+            "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id), ranAt = j.finished, started = j.started.takeIf { it > 0 } ?: j.created)
             "chat" -> if (isFresh(j.title)) tests.keepFresh(res.optString("text"), byOf(j.title, "the strongest model"),
                 j.title.substringAfter(" · tasks ", "").substringBefore(" · ").split(',').filter { it.isNotBlank() }.ifEmpty { null },
                 j.title.substringAfter(" · for ", "").substringBefore(" · ").ifBlank { null })
@@ -283,7 +299,7 @@ object NightShift {
      * Fetches every finished job not yet brought in (and deletes it on the NAS). Quietly does nothing without a NAS
      * agent, or with one older than 2.0. Returns the texts of what came in, and the jobs still waiting or running.
      */
-    fun sync(ctx: Context, st: StudioViewModel, skip: Set<String> = emptySet()): Pair<List<String>, List<NasAgent.NasJob>> {
+    fun sync(ctx: Context, st: StudioViewModel, skip: Set<String> = emptySet()): Pair<List<String>, List<NasAgent.NasJob>> = synchronized(lock) {
         if (!ready(ctx)) return emptyList<String>() to emptyList()
         val c = connectors(ctx)
         val all = try {

@@ -2,6 +2,9 @@ package app.tiinyremote
 
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** Qwen-Image's prompt enhancers ("…-PE-T2I", "…-PE-I2I"): chat models made to rewrite image prompts, never tested. */
+internal fun isPromptEnhancerName(name: String) = name.contains("-PE-", ignoreCase = true)
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -76,7 +79,7 @@ data class ModelInfo(
     /** A model to chat with: text or image+text in, text out. Prompt enhancers (Qwen-Image-…-PE) only rewrite image prompts. */
     val isChat get() = (type == "Text Generation" || type == "Image-Text-to-Text") && !isPromptEnhancer
     /** Qwen-Image's prompt enhancers (…-PE-T2I / -PE-I2I): chat models made to rewrite image prompts, not for tests. */
-    val isPromptEnhancer get() = id.contains("-PE-") || supported.any { "Prompt Enhance" in it }
+    val isPromptEnhancer get() = isPromptEnhancerName(id) || isPromptEnhancerName(name) || supported.any { "Prompt Enhance" in it }
     val seesImages get() = type == "Image-Text-to-Text" || input.contains("Image")
     val isImageGen get() = type == "Text-to-Image" || type == "Image-to-Image"
     /** Same test as Tiiny Studio: "Image Editing" listed, or images accepted as input. */
