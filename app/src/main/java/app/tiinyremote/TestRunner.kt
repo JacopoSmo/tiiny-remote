@@ -800,6 +800,38 @@ class Tests(
         }
     }
 
+    /** The tasks of [setId] renewed and not yet answered by every model again (gaps). */
+    fun renewed(setId: String): Set<String> = json("quality_renewed").optJSONArray(setId)?.let { a ->
+        (0 until a.length()).map { a.optString(it) }.toSet()
+    }.orEmpty()
+
+    /**
+     * Renewed tasks become gaps: their old grades leave every result of the set (each model's average then counts the
+     * other tasks), until each model has answered the new version.
+     */
+    private fun markRenewed(setId: String, ids: Set<String>) {
+        if (ids.isEmpty()) return
+        val all = renewed(setId) + ids
+        prefs.edit().putString("quality_renewed", json("quality_renewed").put(setId, JSONArray(all.toList())).toString()).apply()
+        val list = _qualityHistory.value.map { r ->
+            if (r.set != setId || r.perTask.keys.none { it in ids }) r else {
+                val per = r.perTask.filterKeys { it !in ids }
+                val valid = per.values.filter { !it.isNaN() }
+                r.copy(perTask = per, average = if (valid.isEmpty()) Double.NaN else valid.average())
+            }
+        }
+        prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
+        _qualityHistory.value = list
+        ApiLog.add("Quality set: ${ids.size} renewed task(s) are gaps until each model has answered them again", "Chat")
+    }
+
+    /** The renewed tasks of [setId] alone, as a set with the same id: what a gap test asks. */
+    fun renewedSet(setId: String): QualitySet? {
+        val ids = renewed(setId)
+        val set = _sets.value.firstOrNull { it.id == setId } ?: return null
+        return set.copy(tasks = set.tasks.filter { it.id in ids }).takeIf { it.tasks.isNotEmpty() }
+    }
+
     /** [writer] writes tasks for a Quality set ([count] of them; 0: a whole set): its reply. */
     private fun writeTasks(c: DeviceClient, writer: ModelInfo, prompt: String, count: Int): String {
         Tools.makeRoom(c, writer.id, Progress({ m, _ -> _fresh.value = "Writing: $m" }, { false }))
@@ -870,6 +902,17 @@ class Tests(
         }
         if (n == 0) return base to 0
         val now = System.currentTimeMillis()
+        // A set with grades keeps its id and its other results: the renewed tasks become gaps, which each model then
+        // answers alone (Gaps, tonight), graded by the task's writer; the other tasks' grades stay.
+        if (_qualityHistory.value.any { it.set == base.id && !it.average.isNaN() }) {
+            val ids2 = base.tasks.filter { it.id in ids && replaced.first { r -> r.id == it.id } != it }.map { it.id }.toSet()
+            val set = base.copy(tasks = replaced)
+            markRenewed(set.id, ids2)
+            prefs.edit().putString("quality_sets", JSONArray(listOf(QualityMath.setJson(set))).toString())
+                .putString("quality_set", set.id).remove("fresh_queued").apply()
+            _sets.value = listOf(set)
+            return set to n
+        }
         // Always a new id (a test queued meanwhile with the old tasks lands on the old set, not a mixed one); while the
         // set before had no grades yet and is under a day old, it's the same update's next part: its date stays.
         val fresh = _qualityHistory.value.none { it.set == base.id } && now - base.made < 86_400_000L
@@ -1111,7 +1154,20 @@ class Tests(
                 }
                 // Gaps: nothing new to test tonight, so the results out of date or incomplete (one kind a night).
                 if (autoOn("gaps")) {
-                    // First what a kept test is missing (answers, or grades by a second grader).
+                    // First renewed tasks of the Quality set: every model with a result answers them alone, each task
+                    // graded by its writer (the model best at it).
+                    _sets.value.firstOrNull()?.let { set -> renewedSet(set.id) }?.let { part ->
+                        val owed = _qualityHistory.value.filter { it.set == part.id }.map { it.model }.toSet()
+                        val ask = models.filter { it.isChat && it.testKey in owed }
+                        val grader = graderFor(part.id, models) ?: judge
+                        if (ask.isEmpty()) return@let
+                        prefs.edit().putString("auto_night_day", today).apply()
+                        NightShift.submit(app, "quality", "night", "Gaps · renewed: ${part.tasks.joinToString(", ") { it.title }} · " + count(ask.size, "model"),
+                            qSpec(ask, grader, part, aside = aside(), judge2 = secondGrader(models, grader, ask)))
+                        ApiLog.add("Quality set: the renewed task(s) ${part.tasks.joinToString(", ") { it.title }} queued for tonight for ${ask.size} models", "Chat")
+                        return@launch
+                    }
+                    // Then what a kept test is missing (answers, or grades by a second grader).
                     incompleteGap(models)?.let { (lq, ask, judge2) ->
                         val (_, grader) = modelsOf(lq, models.filter { it.isChat })
                         grader ?: return@let
@@ -1181,10 +1237,30 @@ class Tests(
 
     /** A quality test's raw results (from the phone or the NAS) graded, kept for History; the text. */
     fun keepQuality(raw0: QualityRaw, by: String, note: String = "", replaces: Long = 0L): String {
-        val tasks = taskSet(raw0.set).tasks.ifEmpty { QualityMath.TASKS }
+        // A gap test: only renewed tasks answered. Judged on those alone, then merged into each model's latest result.
+        val gaps = renewed(raw0.set)
+        val gapTest = gaps.isNotEmpty() && raw0.answers.isNotEmpty() && raw0.answers.all { it.task in gaps }
+        val tasks = taskSet(raw0.set).tasks.ifEmpty { QualityMath.TASKS }.let { t -> if (gapTest) t.filter { it.id in gaps } else t }
         val raw = QualityCheck.apply(raw0, tasks).let { if (QualityMath.allChecked(tasks)) it.copy(judgeName = CHECKED_BY) else it }
         val at = System.currentTimeMillis()
         var recs = QualityMath.records(raw, at, by, tasks).map { it.copy(note = note, noThink = QualityMath.noThinkTasks(raw, it.model)) }
+        if (gapTest) {
+            recs = recs.map { r ->
+                val last = _qualityHistory.value.filter { it.set == raw.set && it.model == r.model }.maxByOrNull { it.at }
+                val per = (last?.perTask.orEmpty().filterKeys { it !in gaps }) + r.perTask
+                val valid = per.values.filter { !it.isNaN() }
+                r.copy(perTask = per, average = if (valid.isEmpty()) Double.NaN else valid.average(), secs = last?.secs ?: r.secs)
+            }
+            // A renewed task stays a gap until every model that had a result in this set has answered it.
+            val owed = _qualityHistory.value.filter { it.set == raw.set }.map { it.model }.toSet()
+            val done = gaps.filter { t -> owed.all { m -> raw.answers.any { it.model == m && it.task == t && it.text.isNotBlank() } } }
+            if (done.isNotEmpty()) {
+                val left = gaps - done.toSet()
+                prefs.edit().putString("quality_renewed", json("quality_renewed").apply {
+                    if (left.isEmpty()) remove(raw.set) else put(raw.set, JSONArray(left.toList()))
+                }.toString()).apply()
+            }
+        }
         // The Reference holds the quick check's three tasks: a model without a quick check gets one from them.
         if (raw.set == QualityMath.REFERENCE) {
             val quick = QualityMath.QUICK_SET.tasks
@@ -1201,7 +1277,8 @@ class Tests(
             a.text.isNotBlank() && before.answers.none { it.task == a.task && it.model == a.model && it.text.isNotBlank() }
         }.map { it.model }.distinct()
         // The test it completes leaves the list of incomplete ones; this one joins it if it still misses something.
-        setIncomplete(listOf(LastQuality(raw, at, by)) + _incomplete.value.filter { it.at != replaces })
+        // (A gap test isn't kept as incomplete: a renewed task still unanswered stays a gap and is asked next time.)
+        setIncomplete((if (gapTest) emptyList() else listOf(LastQuality(raw, at, by))) + _incomplete.value.filter { it.at != replaces })
         // Tried by Gaps and still missing something: the same test, so Gaps doesn't try it again every night.
         if (replaces > 0 && json("gaps_tried").has("inc:$replaces")) prefs.edit().putString("gaps_tried", json("gaps_tried").put("inc:$at", at).toString()).apply()
         prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
