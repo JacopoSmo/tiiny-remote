@@ -355,7 +355,7 @@ object Tools {
 
     data class VideoInfo(val canvases: List<String>, val steps: List<Int>, val defaultSteps: Int, val fps: Int, val audio: Boolean)
 
-    private class Artifact(val name: String, val data: ByteArray, val mime: String)
+    internal class Artifact(val name: String, val data: ByteArray, val mime: String)
 
     /** What a loaded 3D model offers (its /v1/3d/capabilities); Hunyuan3D's options when it doesn't say. */
     data class MeshCaps(
