@@ -19,6 +19,18 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.6.15
+- **Quantum-safe key exchange:** the app's encrypted links (the NAS agent, email, the web) now offer X25519MLKEM768
+  (ML-KEM-768 together with X25519: safe as long as either holds) through Conscrypt 2.9, which the app brings along,
+  since Android's own TLS doesn't offer it yet. SSH to the NAS (Unlock) asks for the post-quantum key exchanges
+  first. A server that doesn't know them gets the classical exchange, as before. Certificates are checked as
+  before.
+- **Test (NAS agent) lists each link and its key exchange:** the phone's link to the agent, and the agent's to
+  ntfy, SearXNG, your email accounts, the web and the Tiiny's SSH; the same lines in the log.
+- **Email:** an account's certificate must now name its server (JavaMail didn't check that by itself); Proton
+  Bridge keeps its pinned certificate.
+- **NAS agent 2.7.1:** tests its links' key exchange (GET /tls) and logs its OpenSSL version at start.
+
 ## What's new in 5.6.14
 - **Texts:** the Gaps switch (Quality test) and its Guide step name renewed Quality-set tasks; the Preview Guide step
   and the Code model's instructions say a preview page can load from the web but not send to it.

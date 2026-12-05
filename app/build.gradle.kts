@@ -65,6 +65,8 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             // JavaMail and its activation library both bring these.
             excludes += "/META-INF/{LICENSE.md,NOTICE.md,LICENSE.txt,NOTICE.txt}"
+            // Bouncy Castle and JSch are multi-release jars: their Java-9 manifests collide.
+            excludes += "/META-INF/versions/9/OSGI-INF/MANIFEST.MF"
         }
     }
 }
@@ -95,7 +97,11 @@ dependencies {
     implementation("com.sun.mail:android-activation:1.6.7")
 
     // SSH client used to run "tiiny login" on the NAS.
-    implementation("com.github.mwiede:jsch:0.2.20")
+    implementation("com.github.mwiede:jsch:0.2.26")
+    // Bouncy Castle: JSch's quantum-safe SSH key exchanges (ML-KEM-768, NTRU Prime) need it on Android.
+    implementation("org.bouncycastle:bcprov-jdk18on:1.80")
+    // Conscrypt in a newer version than Android's own: TLS with the quantum-safe key exchange X25519MLKEM768 (Tls.kt).
+    implementation("org.conscrypt:conscrypt-android:2.9.0")
     // Reading PDFs attached in Chat (text only, on the phone).
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
