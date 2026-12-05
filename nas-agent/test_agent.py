@@ -984,3 +984,38 @@ class Rebinding(unittest.TestCase):
             self.assertEqual("93.184.216.34", agent.public_address("rebind.example"))
             with self.assertRaises(RuntimeError):
                 agent.public_address("rebind.example")
+
+
+class QuantumSafeProbe(unittest.TestCase):
+    """The probe: ML-KEM alone allowed gets through only where the server speaks it (OpenSSL 3.5+)."""
+
+    def test_probe_against_own_tls_server(self):
+        import ssl, socket, threading, subprocess, tempfile, os as _os
+        if ssl.OPENSSL_VERSION_INFO < (3, 5):
+            self.skipTest("OpenSSL older than 3.5 here")
+        d = tempfile.mkdtemp()
+        cert, key = _os.path.join(d, "c.pem"), _os.path.join(d, "k.pem")
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                        "-days", "1", "-subj", "/CN=t", "-keyout", key, "-out", cert], check=True, capture_output=True)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(cert, key)
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen()
+        port = srv.getsockname()[1]
+        def serve():
+            for _ in range(2):
+                c, _ = srv.accept()
+                try:
+                    ctx.wrap_socket(c, server_side=True).close()
+                except Exception:
+                    c.close()
+        threading.Thread(target=serve, daemon=True).start()
+        with mock.patch.object(agent, "TLS_DIR", d):
+            r = agent.pq_probe("127.0.0.1", port)
+        self.assertTrue(r.startswith("quantum-safe"), r)
+
+    def test_unreachable(self):
+        import tempfile
+        with mock.patch.object(agent, "TLS_DIR", tempfile.mkdtemp()):
+            self.assertTrue(agent.pq_probe("127.0.0.1", 1).startswith("unreachable"))

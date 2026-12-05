@@ -18,6 +18,21 @@ data class SshResult(
 
 /** Runs one command on the NAS over SSH with the saved username and password. */
 object SshRunner {
+    private val PQ_KEX = listOf("mlkem768x25519-sha256", "sntrup761x25519-sha512", "sntrup761x25519-sha512@openssh.com")
+
+    /** The key exchange JSch reports for the connection being made ("kex: algorithm: …"), and the last one logged. */
+    @Volatile private var kexSeen: String? = null
+    private var lastKex: String? = null
+
+    init {
+        JSch.setLogger(object : com.jcraft.jsch.Logger {
+            override fun isEnabled(level: Int) = level == com.jcraft.jsch.Logger.INFO
+            override fun log(level: Int, message: String) {
+                // Only this line is kept: nothing else of JSch's goes anywhere.
+                if (message.startsWith("kex: algorithm:")) kexSeen = message.substringAfter(':').substringAfter(':').trim()
+            }
+        })
+    }
 
     fun run(s: AppSettings, store: Store, command: String, timeoutSec: Int = 90): SshResult {
         val jsch = JSch()
@@ -30,8 +45,18 @@ object SshRunner {
             // "yes" makes JSch refuse a host key that differs from the one saved on first use.
             session.setConfig("StrictHostKeyChecking", "yes")
             session.setConfig("PreferredAuthentications", "password,keyboard-interactive")
+            // A quantum-safe key exchange first (ML-KEM-768 or NTRU Prime with X25519, OpenSSH 9.0 / 9.9 and newer),
+            // the classical ones after it for older servers. Unknown ones JSch leaves out by itself.
+            session.setConfig("kex", (PQ_KEX + JSch.getConfig("kex").split(',')).distinct().joinToString(","))
+            kexSeen = null
             session.timeout = 20_000
             session.connect(15_000)
+            kexSeen?.let { k ->
+                if (k != lastKex) {
+                    lastKex = k
+                    ApiLog.add("Encryption: SSH to the NAS: key exchange $k" + if (PQ_KEX.any { k.startsWith(it.substringBefore('@')) }) " (quantum-safe)" else " (classical: the NAS's SSH offers no post-quantum key exchange)", "Automate", isProblem = false)
+                }
+            }
 
             val ch = session.openChannel("exec") as ChannelExec
             val out = ByteArrayOutputStream()

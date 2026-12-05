@@ -20,6 +20,7 @@ import os
 import re
 import socket
 import ssl
+import sys
 import threading
 import time
 import traceback
@@ -31,7 +32,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.7.0"
+VERSION = "2.7.1"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -2889,6 +2890,9 @@ def parse_temps(text):
     return out
 
 
+SSH_KEX = {}  # the key exchange the Tiiny's SSH agreed to, read once (agent 2.7.0)
+
+
 def read_temps():
     """One reading; raises RuntimeError with a plain reason."""
     import subprocess
@@ -2898,14 +2902,21 @@ def read_temps():
     ssh_key()
     cmd = ["ssh", "-p", str(SSH_PORT), "-i", SSH_KEY, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
            "-o", "ConnectTimeout=6", "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=" + SSH_HOSTS,
-           "-o", "LogLevel=ERROR", "-T", "tiiny@" + host]
+           "-o", "LogLevel=" + ("ERROR" if SSH_KEX else "DEBUG1"), "-T", "tiiny@" + host]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         raise RuntimeError("The Tiiny didn't answer in time.")
     except FileNotFoundError:
         raise RuntimeError("This agent image has no SSH: update it (Set up NAS, step 5).")
-    err = (r.stderr or "").strip()
+    lines = (r.stderr or "").splitlines()
+    if not SSH_KEX:
+        kex = next((l.split("kex: algorithm:", 1)[1].strip() for l in lines if "kex: algorithm:" in l), "")
+        if kex:
+            SSH_KEX["kex"] = kex
+            log(f"Encryption: the Tiiny's SSH (temperatures) uses the key exchange {kex}"
+                + (" (quantum-safe)" if "mlkem" in kex or "sntrup" in kex else " (classical)"))
+    err = "\n".join(l for l in lines if not l.startswith("debug")).strip()
     if "Permission denied" in err:
         raise RuntimeError("needs-key")
     if "REMOTE HOST IDENTIFICATION HAS CHANGED" in err:
@@ -2978,6 +2989,106 @@ HTTPS_ONLY_F = os.path.join(TLS_DIR, "https-only")
 BACKUP_NAME = re.compile(r"[A-Za-z0-9._-]{1,80}")
 BACKUP_MAX = 20 * 1024 ** 3   # 20 GB
 BACKUP_KEEP = 5               # per app, the newest
+
+
+# Quantum-safe key exchange (agent 2.7.0): X25519MLKEM768 (ML-KEM-768 with X25519), which OpenSSL 3.5 and newer offer
+# and prefer by themselves. Python 3.12 can't say which key exchange a connection used, so a probe connects with
+# ML-KEM alone allowed (an OpenSSL setting, in its own process): it only gets through when the other side speaks it.
+PQ_GROUP = "X25519MLKEM768"
+PQ_PROBE = r"""
+import imaplib, socket, ssl, sys
+host, port, mode = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+ctx = ssl.create_default_context()
+ctx.check_hostname = False
+ctx.verify_mode = ssl.CERT_NONE  # only the key exchange is tested here; nothing is sent
+try:
+    if mode == "imap":
+        m = imaplib.IMAP4(host, port, timeout=12)
+        m.starttls(ssl_context=ctx)
+        v = m.sock.version()
+    elif mode == "imaps":
+        m = imaplib.IMAP4_SSL(host, port, ssl_context=ctx, timeout=12)
+        v = m.sock.version()
+    else:
+        with socket.create_connection((host, port), timeout=12) as s, ctx.wrap_socket(s, server_hostname=host) as t:
+            v = t.version()
+    print("ok", v)
+except ssl.SSLError as e:
+    print("tls", e)
+except Exception as e:
+    print("err", e)
+"""
+
+
+def pq_conf():
+    path = os.path.join(TLS_DIR, "pq-only.cnf")
+    if not os.path.exists(path):
+        os.makedirs(TLS_DIR, exist_ok=True)
+        with open(path, "w") as f:
+            f.write("openssl_conf = c\n[c]\nssl_conf = s\n[s]\nsystem_default = d\n[d]\nGroups = %s\n" % PQ_GROUP)
+    return path
+
+
+def pq_probe(host, port, mode="tls"):
+    """'quantum-safe', 'classical' (encrypted, without ML-KEM) or 'unreachable: …', for one server."""
+    import subprocess
+    def run(pq):
+        env = dict(os.environ, OPENSSL_CONF=pq_conf()) if pq else {k: v for k, v in os.environ.items() if k != "OPENSSL_CONF"}
+        try:
+            r = subprocess.run([sys.executable, "-I", "-c", PQ_PROBE, host, str(port), mode], capture_output=True,
+                               text=True, timeout=30, env=env)
+            return (r.stdout.strip() or r.stderr.strip()[-200:] or "err no answer").split(" ", 1) + [""]
+        except Exception as e:
+            return ["err", str(e)]
+    first = run(True)
+    if first[0] == "ok":
+        return f"quantum-safe ({PQ_GROUP}, {first[1].strip()})"
+    plain = run(False)
+    if plain[0] == "ok":
+        return f"classical ({plain[1].strip()}): the other side doesn't offer ML-KEM yet"
+    return "unreachable: " + (plain[1] or first[1]).strip()[:160]
+
+
+def tls_report():
+    """Each encrypted link of this agent and its key exchange, for the app's Test (GET /tls) and the log."""
+    import ssl
+    import urllib.parse
+    from concurrent.futures import ThreadPoolExecutor
+    pool = ThreadPoolExecutor(max_workers=6)  # the probes side by side: each may wait up to half a minute
+    links = [("App ↔ agent (this agent's encrypted link)", pool.submit(pq_probe, "127.0.0.1", PORT))]
+    cfg = config()
+    for name, url in (("ntfy", cfg.get("ntfy_url", "")), ("SearXNG", cfg.get("searx_url", "")),
+                      ("Tiiny API", cfg.get("tiiny", {}).get("url", ""))):
+        u = urllib.parse.urlparse(str(url or "").strip())
+        if not u.hostname:
+            continue
+        if u.scheme != "https":
+            links.append((name, "not encrypted (http): stays on your home network or in the VPN"))
+        else:
+            links.append((name, pool.submit(pq_probe, u.hostname, u.port or 443)))
+    for b in mailboxes():
+        port = int(b.get("port", 993))
+        links.append((f"Email {b.get('host')}:{port}", pool.submit(pq_probe, b["host"], port, "imaps" if b.get("ssl", True) else "imap")))
+    links.append(("Web (DuckDuckGo, as the web search uses)", pool.submit(pq_probe, "lite.duckduckgo.com", 443)))
+    links.append(("Tiiny over SSH (temperatures)", SSH_KEX.get("kex") and (
+        ("quantum-safe (%s)" if "mlkem" in SSH_KEX["kex"] or "sntrup" in SSH_KEX["kex"] else
+         "classical (%s): the Tiiny's SSH doesn't offer a post-quantum key exchange") % SSH_KEX["kex"])
+        or "not known yet (no temperature read since the start)"))
+    out = [{"name": n, "result": r.result() if hasattr(r, "result") else r} for n, r in links]
+    pool.shutdown(wait=False)
+    for o in out:
+        log(f"Encryption: {o['name']}: {o['result']}")
+    return {"openssl": ssl.OPENSSL_VERSION, "links": out}
+
+
+def tls_startup_check():
+    """Once at start: the OpenSSL version and whether this agent's own link is quantum-safe, in the log."""
+    import ssl
+    time.sleep(3)
+    try:
+        log(f"Encryption: {ssl.OPENSSL_VERSION}; the app's link to this agent: {pq_probe('127.0.0.1', PORT)}")
+    except Exception as e:
+        log(f"Encryption: couldn't test the link ({e})")
 
 
 def tls_context():
@@ -3110,6 +3221,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"ok": True, "tls": True})
         if not self.authorized():
             return
+        if path == "/tls":
+            return self.reply(200, tls_report())
         if path == "/status":
             err = ""
             try:
@@ -3332,6 +3445,8 @@ def main():
     log(f"Tiiny Remote NAS agent {VERSION} on port {PORT} (time zone: {zone().key}; the app sends the phone's)")
     srv = Server(("0.0.0.0", PORT), Handler)
     srv.tls = tls_context()
+    if srv.tls:
+        threading.Thread(target=tls_startup_check, daemon=True).start()
     srv.serve_forever()
 
 

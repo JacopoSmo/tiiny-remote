@@ -369,10 +369,15 @@ object Mail {
                 put("mail.imap.starttls.required", "true")
             }
             // Its own certificate (Proton Bridge): pinned the first time, the same one required after.
+            // Else Android's certificate store, and the certificate must name the server (JavaMail doesn't check that
+            // by itself). Either way the quantum-safe key exchange where the server offers it (Tls).
             if (b.pin) {
                 val trust = NasAgent.PinTrust("imap:${b.host.trim().lowercase()}:${b.port}", "Email ${b.user}")
-                put("mail.$proto.ssl.socketFactory", javax.net.ssl.SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }.socketFactory)
+                put("mail.$proto.ssl.socketFactory", Tls.factory(arrayOf(trust), "Email ${b.host.trim()}"))
                 put("mail.$proto.ssl.checkserveridentity", "false") // the pinned certificate is the check
+            } else {
+                put("mail.$proto.ssl.socketFactory", Tls.factory(label = "Email ${b.host.trim()}"))
+                put("mail.$proto.ssl.checkserveridentity", "true")
             }
         }
         val store = javax.mail.Session.getInstance(props).getStore(proto)
@@ -807,9 +812,8 @@ object NasAgent {
         val plain = base.startsWith("http://") && key in plainOnly && !pinned
         val conn = if (plain) URL(base + path).openConnection() as HttpURLConnection else {
             val tm = PinTrust(key)
-            val ssl = javax.net.ssl.SSLContext.getInstance("TLS").apply { init(null, arrayOf(tm), null) }
             (URL("https://" + base.substringAfter("://") + path).openConnection() as javax.net.ssl.HttpsURLConnection).apply {
-                sslSocketFactory = ssl.socketFactory
+                sslSocketFactory = Tls.factory(arrayOf(tm), "NAS agent")
                 hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true } // the pinned certificate is the check
             }
         }
@@ -939,7 +943,8 @@ object NasAgent {
             }
             else -> "\nNot encrypted: update the agent for an encrypted link."
         }
-        val agent = agentLine + link + (o.optString("version").takeIf { outdated(it) }?.let { "\n" + updateLine(it) } ?: "")
+        val agent = agentLine + link + (o.optString("version").takeIf { outdated(it) }?.let { "\n" + updateLine(it) } ?: "") +
+            (if (o.optBoolean("encrypted")) "\n" + encryptionReport(c) else "")
         // With ntfy set: a test push, sent by the NAS itself, the way results go out.
         if (c.ntfyUrl.isBlank()) return agent
         val push = try {
@@ -950,6 +955,27 @@ object NasAgent {
             if (e.message?.contains("HTTP 404") == true) "To test the push, update the agent." else "The push didn't work: ${e.message}"
         }
         return "$agent\n$push"
+    }
+
+    /**
+     * Each encrypted link and its key exchange: the app's own link to the agent (as this phone saw it) and the
+     * agent's links (ntfy, SearXNG, email, the web, the Tiiny's SSH), which the agent tests (2.7.1+, GET /tls).
+     * Also in the log, so it can be sent along.
+     */
+    private fun encryptionReport(c: Connectors): String {
+        val host = runCatching { URL(c.nasUrl.trim()).host }.getOrDefault("")
+        val own = "Phone ↔ agent: " + Tls.describe(Tls.groupOf(host))
+        ApiLog.add("Encryption: $own", "Automate", isProblem = false)
+        val rest = try {
+            val o = JSONObject(call(c, "GET", "/tls", timeoutSec = 90).second)
+            val a = o.optJSONArray("links") ?: JSONArray()
+            (0 until a.length()).map { a.getJSONObject(it) }.joinToString("\n") { l ->
+                "${l.optString("name")}: ${l.optString("result")}".also { ApiLog.add("Encryption (NAS agent): $it", "Automate", isProblem = false) }
+            }.let { "On the NAS (${o.optString("openssl")}):\n$it" }
+        } catch (e: MediaException) {
+            if (e.message?.contains("HTTP 404") == true) "The agent's own links: update the agent (2.7.1) to see them." else "The agent's own links: not tested (${e.message})"
+        }
+        return "Encryption:\n$own\n$rest"
     }
 
     // ---- Backups (agent 1.7+), each already encrypted on the phone (Backup.kt).
@@ -1132,7 +1158,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.7.0"
+    const val NEWEST = "2.7.1"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)
