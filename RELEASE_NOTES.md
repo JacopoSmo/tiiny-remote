@@ -19,6 +19,10 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.7
+- **Statistics, tidier:** model names (Model, Main, Helper, Graded by) show at most 25 characters (sorting still uses
+  the whole name); a heading on two lines is centred, and "t/s" is never split across lines.
+
 ## What's new in 5.7.6
 - **Statistics show everything whole:** in Speed and Quality statistics each column is as wide as its widest
   entry, so model names, "Graded by" and every number show in full (the table scrolls sideways).

@@ -342,13 +342,13 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                     StatsTable(
                         set.title, latest,
                         listOf(
-                            StatCol<QualityRecord>("Model", { it.model }),
+                            StatCol<QualityRecord>("Model", { it.model.substringAfterLast('/') }, cap = NAME_CAP),
                             StatCol("Grade", { g(it.average) }, { it.average }),
                         ) + set.tasks.map { t ->
                             StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + if (t.id in it.noThink) " ✱" else "" }, { it.perTask[t.id] })
                         } + listOf(
                             StatCol("s per answer", { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
-                            StatCol("Graded by", { it.judge }),
+                            StatCol("Graded by", { it.judge.substringAfterLast('/') }, cap = NAME_CAP),
                             StatCol("Where", { (if (it.by == "nas") "NAS" else "phone") + if (it.note.isNotBlank()) " ⚠" else "" }),
                         ),
                         listOf(
@@ -369,10 +369,10 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         "Every test", all,
                         listOf(
                             StatCol<QualityRecord>("When", { java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) }),
-                            StatCol("Model", { it.model }),
+                            StatCol("Model", { it.model.substringAfterLast('/') }, cap = NAME_CAP),
                             StatCol("Tasks", { st.tests.taskSet(it.set).title }),
                             StatCol("Grade", { if (it.average.isNaN()) "—" else SpeedMath.f(it.average) }),
-                            StatCol("Graded by", { it.judge }),
+                            StatCol("Graded by", { it.judge.substringAfterLast('/') }, cap = NAME_CAP),
                         ),
                         listOf(
                             StatSort("Newest", compareByDescending<QualityRecord> { it.at }),
