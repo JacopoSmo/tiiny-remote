@@ -19,6 +19,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.6.10
+- **Set up Proton:** uses dancwilliams/protonmail-bridge, a maintained fork of the shenxn image. The shenxn image
+  breaks once the Bridge updates itself ("libfido2.so.1: cannot open shared object file"); the guide says how to switch,
+  keeping the login.
+
 ## What's new in 5.6.9
 - **Statistics:** tap a column's heading to sort by it (numbers best first, text A–Z; again: the other way round, ▼/▲).
   Long headings take two lines, so the columns are narrower.
