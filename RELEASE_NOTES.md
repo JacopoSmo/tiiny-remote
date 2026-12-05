@@ -19,6 +19,10 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.6.14
+- **Texts:** the Gaps switch (Quality test) and its Guide step name renewed Quality-set tasks; the Preview Guide step
+  and the Code model's instructions say a preview page can load from the web but not send to it.
+
 ## What's new in 5.6.13
 - **A renewed task is a gap, not a new set:** when ✦ New Quality set renews tasks of a set that has results, the set
   keeps its id and every other grade. The renewed tasks' old grades leave each result (the average counts the other
