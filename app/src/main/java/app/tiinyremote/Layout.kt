@@ -72,7 +72,7 @@ import androidx.compose.ui.window.DialogProperties
  * always shows its word; with pictograms only, the word is still read out by TalkBack.
  */
 @Composable
-fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, symbol: String? = null) {
+fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, symbol: String? = null, tag: String? = null) {
     val style = LocalUi.current.labels
     val hasSign = icon != null || symbol != null
     val showSign = hasSign && style != "words"
@@ -88,6 +88,8 @@ fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector
             else SignText(symbol!!, modifier = gap) // SignText draws the SIGN_* pictograms; plain Text showed them as a stray glyph
         }
         if (showWord) Text(text, maxLines = 1)
+        // Signs only: a short word still says which one, where several buttons share a sign (📜 IMAP, 📜 iCal…).
+        else if (tag != null) Text(tag, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
     }
 }
 

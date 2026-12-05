@@ -258,8 +258,8 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             // Proton Mail through Proton's Bridge on the NAS: a guide, and the account filled in for it.
             var protonGuide by remember { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { imapGuide = true }) { BtnLabel("Set up IMAP", symbol = "📜") }
-                TextButton(onClick = { protonGuide = true }) { BtnLabel("Set up Proton", symbol = "📜") }
+                TextButton(onClick = { imapGuide = true }) { BtnLabel("Set up IMAP", symbol = "📜", tag = "IMAP") }
+                TextButton(onClick = { protonGuide = true }) { BtnLabel("Set up Proton", symbol = "📜", tag = "Proton") }
                 val nasHost = conn.nasUrl.substringAfter("://").substringBefore('/').substringBefore(':')
                 if (nasHost.isNotBlank() && boxes.size <= Mailbox.MAX && boxes.none { it.pin }) TextButton(onClick = {
                     val p = Mailbox(host = nasHost, port = 1143, ssl = false, pin = true)
@@ -403,10 +403,10 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             var guide by remember { mutableStateOf<String?>(null) }
             // The three set-up guides, side by side (scrolling sideways when the screen is narrow).
             Row(Modifier.horizontalScroll(rememberScrollState())) {
-                TextButton(onClick = { guide = "ical" }) { BtnLabel("Set up iCal", symbol = "📜") }
-                TextButton(onClick = { guide = "nas" }) { BtnLabel("Set up NAS", symbol = "📜") }
-                TextButton(onClick = { guide = "ntfy" }) { BtnLabel("Set up ntfy", symbol = "📜") }
-                TextButton(onClick = { guide = "temps" }) { BtnLabel("Set up temperatures", symbol = "📜") }
+                TextButton(onClick = { guide = "ical" }) { BtnLabel("Set up iCal", symbol = "📜", tag = "iCal") }
+                TextButton(onClick = { guide = "nas" }) { BtnLabel("Set up NAS", symbol = "📜", tag = "NAS") }
+                TextButton(onClick = { guide = "ntfy" }) { BtnLabel("Set up ntfy", symbol = "📜", tag = "ntfy") }
+                TextButton(onClick = { guide = "temps" }) { BtnLabel("Set up temperatures", symbol = "📜", tag = "Temperatures") }
             }
             when (guide) {
                 "nas" -> TerminalGuide(
