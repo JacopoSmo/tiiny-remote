@@ -7,6 +7,15 @@ class TiinyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashNote.install(this) // first: a crash anywhere after this is written down for the next start
-        Tls.install()
+        // The quantum-safe TLS loads a native library. If the last start ended while loading it (a crash no note can
+        // catch), this start goes without it (Android's own TLS), so the app opens and can say what happened.
+        val p = getSharedPreferences("crash", MODE_PRIVATE)
+        if (p.getBoolean("tls_loading", false)) {
+            p.edit().putBoolean("tls_loading", false).putBoolean("tls_skipped", true).commit()
+        } else {
+            p.edit().putBoolean("tls_loading", true).commit()
+            Tls.install()
+            p.edit().putBoolean("tls_loading", false).putBoolean("tls_skipped", false).commit()
+        }
     }
 }
