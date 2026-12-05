@@ -19,6 +19,10 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.5
+- **SSH algorithm names readable in the log:** names like sntrup761x25519-sha512@openssh.com looked like email
+  addresses and were hidden as ***@***; real addresses still are.
+
 ## What's new in 5.7.4
 - **Set-up guides say what they set up:** with buttons set to signs only, each 📜 now has its target beside it
   (IMAP, Proton, iCal, NAS, ntfy, Temperatures, SearXNG), so the guides are told apart at a glance.

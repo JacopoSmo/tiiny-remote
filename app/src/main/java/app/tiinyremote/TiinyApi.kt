@@ -177,7 +177,8 @@ object ApiLog {
     private val _entries = kotlinx.coroutines.flow.MutableStateFlow<List<LogEntry>>(emptyList())
     val entries: kotlinx.coroutines.flow.StateFlow<List<LogEntry>> = _entries
 
-    private val email = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
+    /** Email addresses; not SSH algorithm names (sntrup761x25519-sha512@openssh.com), which only look like one. */
+    private val email = Regex("[A-Za-z0-9._%+-]+@(?!(?:openssh\\.com|libssh\\.org)(?![A-Za-z0-9.-]))[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
     /**
      * Fields whose values never reach the log: login keys, tokens, passwords, the account's name, and what identifies
      * the device (serial number, device ID, its name, the phone's name, MAC address). The closing quote is optional: callers cut long answers before logging them, and a value cut
