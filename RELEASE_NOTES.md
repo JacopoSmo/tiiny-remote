@@ -19,6 +19,13 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.3
+- **The app opens again (fixes the stop at start since 5.7.0):** one of the log's privacy filters, new in 5.7.0, had a
+  pattern that Android's own regex engine refuses (a bare "}"), while the computer-side tests accept it. The log
+  couldn't load, so the app stopped as it started, and the crash screen, which uses the same log, stopped too.
+  The pattern is fixed, the crash screen no longer depends on the log, and CI now checks every pattern with
+  Android's engine (ICU).
+
 ## What's new in 5.7.2
 - **When the app stops as it starts, now really shown:** the moment of the crash is noted by the same clock as the
   start (a file's time can be rounded to the second, so 5.7.1 missed a crash in the first second), and what Android

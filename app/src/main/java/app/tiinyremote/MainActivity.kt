@@ -175,16 +175,19 @@ private fun CrashScreen(why: String, onShare: () -> Unit, onStart: () -> Unit) {
                     androidx.compose.material3.Button(onClick = onShare) { androidx.compose.material3.Text("Share") }
                     androidx.compose.material3.OutlinedButton(onClick = onStart) { androidx.compose.material3.Text("Try to start again") }
                 }
-                androidx.compose.material3.Text(ApiLog.redact(why), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                androidx.compose.material3.Text(safeRedact(why), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             }
         }
     }
 }
 
+/** The log's redaction; if the log itself is what fails to load, the text as it is (a crash trace), so the screen still shows. */
+private fun safeRedact(text: String) = runCatching { ApiLog.redact(text) }.getOrElse { text }
+
 private fun android.app.Activity.shareText(text: String) {
     runCatching {
         startActivity(android.content.Intent.createChooser(
-            android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "Tiiny Remote stopped at start:\n" + ApiLog.redact(text)),
+            android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "Tiiny Remote stopped at start:\n" + safeRedact(text)),
             "Share",
         ))
     }
