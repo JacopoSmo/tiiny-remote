@@ -181,8 +181,13 @@ private fun CrashScreen(why: String, onShare: () -> Unit, onStart: () -> Unit) {
     }
 }
 
-/** The log's redaction; if the log itself is what fails to load, the text as it is (a crash trace), so the screen still shows. */
-private fun safeRedact(text: String) = runCatching { ApiLog.redact(text) }.getOrElse { text }
+/**
+ * The log's redaction. If the log itself is what fails to load, only where it stopped: the code lines ("at …") and the
+ * kinds of error, without their messages (a message could hold an address or a key).
+ */
+private fun safeRedact(text: String) = runCatching { ApiLog.redact(text) }.getOrElse {
+    text.lines().joinToString("\n") { l -> if (l.trimStart().startsWith("at ")) l else l.substringBefore(':') }
+}
 
 private fun android.app.Activity.shareText(text: String) {
     runCatching {

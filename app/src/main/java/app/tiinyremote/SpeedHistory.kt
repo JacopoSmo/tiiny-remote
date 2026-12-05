@@ -56,7 +56,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                         listOf(
                             StatSort("Fastest", compareByDescending<ChatStats> { it.alone.real() ?: -1.0 }),
                             StatSort("Shortest wait", compareBy<ChatStats> { it.firstWord.real() ?: Double.MAX_VALUE }),
-                        ),
+                        ), centre = true
                     )
                     Text(
                         "Every chat answer of 50 tokens or more is measured; the middle value is shown, so one odd answer doesn't count much. " +
@@ -98,7 +98,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                         StatSort("Fastest main", compareByDescending<PairStats> { it.bigRate.real() ?: -1.0 }),
                         StatSort("Fastest at code", compareByDescending<PairStats> { it.bigCode.real() ?: -1.0 }),
                         StatSort("Quickest helper", compareBy<PairStats> { it.smallJob.real() ?: Double.MAX_VALUE }.thenByDescending { it.smallRate.real() ?: -1.0 }),
-                    ),
+                    ), centre = true
                 )
                 Text(
                     "Each pair over all its tests (averages). Main t/s / Helper t/s: tokens per second, each alone, writing a story. " +

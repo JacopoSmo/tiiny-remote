@@ -354,7 +354,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         listOf(
                             StatSort("Best", compareByDescending<QualityRecord> { it.average.real() ?: -1.0 }),
                             StatSort("Fastest", compareBy<QualityRecord> { it.secs.real() ?: Double.MAX_VALUE }),
-                        ),
+                        ), centre = true
                     )
                     if (set.id != QualityMath.QUICK && QualityMath.tooEasy(latest)) Text(
                         "Too easy now: most score 9 or more. Make a new Quality set on the Test page.",
