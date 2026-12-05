@@ -66,6 +66,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         CrashNote.started(this)
         CrashNote.report(this)
+        if (getSharedPreferences("crash", MODE_PRIVATE).getBoolean("tls_skipped", false))
+            ApiLog.add("Encryption: the last start ended while loading the quantum-safe TLS, so Android's own TLS is used this time", "App", isProblem = true)
         Recs.load(this)
         Backup.applySecrets(this) // after a restore: the backup's passwords, sealed again with this phone's key
         NasAgent.init(this) // which app this is for the NAS agent (normal or exp)
