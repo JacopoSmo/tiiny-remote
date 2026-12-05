@@ -12,6 +12,7 @@ import email.utils
 import hashlib
 import hmac
 import html
+import http.client as httpclient
 import imaplib
 import ipaddress
 import json
@@ -228,6 +229,38 @@ def peer_is_public(r):
         return True  # not knowable on this Python: the check before connecting stands
 
 
+def public_address(host):
+    """The one address a page is fetched from: looked up once, every answer public, and the connection goes to exactly
+    this one (agent 2.7.0). Looked up again at connect time, a name could point at the home network a moment after
+    the check (DNS rebinding)."""
+    infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    if not infos or any(not_public(i[4][0]) for i in infos):
+        raise RuntimeError("Pages on a private network can't be opened.")
+    return infos[0][4][0]
+
+
+class PinnedHTTP(httpclient.HTTPConnection):
+    def connect(self):
+        self.sock = socket.create_connection((public_address(self.host), self.port), self.timeout)
+
+
+class PinnedHTTPS(httpclient.HTTPSConnection):
+    def connect(self):
+        sock = socket.create_connection((public_address(self.host), self.port), self.timeout)
+        # The certificate is still checked against the name (SNI too): only the lookup is fixed.
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+
+
+class PinnedHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(PinnedHTTP, req)
+
+
+class PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(PinnedHTTPS, req, context=ssl.create_default_context())
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *a, **k):
         return None
@@ -239,7 +272,7 @@ def read_page(url, limit=8000):
         public_only(url)
         req = urllib.request.Request(url, headers={"User-Agent": UA})
         try:
-            with urllib.request.build_opener(NoRedirect).open(req, timeout=25) as r:
+            with urllib.request.build_opener(NoRedirect, PinnedHTTPHandler, PinnedHTTPSHandler).open(req, timeout=25) as r:
                 if not peer_is_public(r):
                     raise RuntimeError("Pages on a private network can't be opened.")
                 ctype = r.headers.get("Content-Type", "")

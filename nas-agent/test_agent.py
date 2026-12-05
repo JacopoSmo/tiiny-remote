@@ -975,3 +975,12 @@ class JobFiles(unittest.TestCase):
             agent.move_specs()
             self.assertNotIn("spec", agent.load(agent.JOBS_F, [])[-1])
             self.assertEqual("x", agent.load_spec({"id": "old1"})["model"])
+
+
+class Rebinding(unittest.TestCase):
+    def test_connects_to_the_checked_address_only(self):
+        answers = iter([[(2, 1, 6, "", ("93.184.216.34", 0))], [(2, 1, 6, "", ("192.168.1.1", 0))]])
+        with mock.patch.object(agent.socket, "getaddrinfo", side_effect=lambda *a, **k: next(answers)):
+            self.assertEqual("93.184.216.34", agent.public_address("rebind.example"))
+            with self.assertRaises(RuntimeError):
+                agent.public_address("rebind.example")
