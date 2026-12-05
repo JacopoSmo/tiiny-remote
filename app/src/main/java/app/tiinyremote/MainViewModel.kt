@@ -90,7 +90,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** When the Tiiny last answered the routine check. */
     @Volatile private var lastOnline = 0L
 
-    private suspend fun refresh() {
+    internal suspend fun refresh() {
         updateVpnStatus()
         val st = settings
         if (!st.tiinyConfigured) {

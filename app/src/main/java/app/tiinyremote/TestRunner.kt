@@ -393,4 +393,10 @@ class Tests(
     }
 
 
+
+    @Volatile internal var autoWaitSaid = ""
+    /** The NAS didn't answer the last round (said once until it answers again). */
+    @Volatile internal var autoNasLost = false
+    /** The chat models as last seen (autoTests, every few minutes): their versions go with each result kept. */
+    @Volatile internal var knownModels: List<ModelInfo> = emptyList()
 }

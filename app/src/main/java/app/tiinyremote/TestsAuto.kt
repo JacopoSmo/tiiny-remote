@@ -52,14 +52,9 @@ internal fun Tests.markSent(set: String, models: List<ModelInfo>) {
     prefs.edit().putString("auto_sent_$set", sent.toString()).apply()
 }
 
-@Volatile private var autoWaitSaid = ""
-/** The NAS didn't answer the last round (said once until it answers again). */
-@Volatile private var autoNasLost = false
 
 // ---------- Gaps: results out of date or incomplete, closed by themselves in an empty night shift ----------
 
-/** The chat models as last seen (autoTests, every few minutes): their versions go with each result kept. */
-@Volatile internal var knownModels: List<ModelInfo> = emptyList()
 
 internal fun Tests.json(key: String) = try { JSONObject(prefs.getString(key, "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
 
