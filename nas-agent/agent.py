@@ -30,7 +30,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.6.7"
+VERSION = "2.6.8"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -265,6 +265,21 @@ def strip_html(s):
 
 # ---------- sources ----------
 
+
+SEARX_GAP_S = 4  # between two SearXNG searches: a review's dozen lookups in seconds got the engines to answer with CAPTCHAs
+SEARX_PACE = {"last": 0.0}
+SEARX_PACE_LOCK = threading.Lock()
+
+
+def searx_pace():
+    """Waits until SEARX_GAP_S have passed since the last SearXNG search (the engines behind it rate-limit bursts)."""
+    with SEARX_PACE_LOCK:
+        wait = SEARX_PACE["last"] + SEARX_GAP_S - time.time()
+        if wait > 0:
+            time.sleep(wait)
+        SEARX_PACE["last"] = time.time()
+
+
 def search(query, news=False, count=8):
     cfg = config()
     searx = (cfg.get("searx_url") or "").rstrip("/")
@@ -273,6 +288,7 @@ def search(query, news=False, count=8):
         try:
             # News: of the day, else of the week; a handful only (2 stray items, say) goes on to Google News.
             for extra in (["&categories=news&time_range=day", "&categories=news&time_range=week"] if news else [""]):
+                searx_pace()
                 _, _, raw = http(f"{searx}/search?q={urllib.parse.quote(query)}&format=json{extra}", timeout=15)
                 got = json.loads(raw)
                 hits = [(r.get("title", ""), r.get("url", ""), r.get("content", "")) for r in got.get("results", [])]

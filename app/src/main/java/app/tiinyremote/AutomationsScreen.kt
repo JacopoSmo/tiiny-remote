@@ -963,27 +963,32 @@ private val IMAP_STEPS = listOf(
 /** Proton Mail through Proton's Bridge in Docker on the NAS (dancwilliams/protonmail-bridge, a maintained fork of shenxn's), beside the agent. */
 private val PROTON_STEPS = listOf(
     "Proton's Bridge needs a paid Proton plan. It runs in Docker on your NAS, logs in to Proton once, and then offers your " +
-        "mailbox over IMAP on your home network, decrypted on the NAS. The app and the NAS agent read it like any other account." to "",
-    "## 1. Log in once (SSH on the NAS)" to "",
-    "Open a terminal on the NAS (Ugreen: Control Panel → Terminal → SSH on, then ssh from your computer) and start the Bridge's " +
-        "set-up. It asks for your Proton address, password and two-factor code:" to
+        "mailbox over IMAP on your home network, decrypted on the NAS. The app and the NAS agent read it like any other account. " +
+        "Open a terminal on the NAS (Ugreen: Control Panel → Terminal → SSH on, then ssh from your computer)." to "",
+    "## On the NAS" to "",
+    "1. A clean start: remove an old Bridge container and its data (\"No such container/volume\" is fine)." to
+        "sudo docker rm -f protonmail-bridge; sudo docker volume rm protonmail",
+    "2. Get the Bridge (a maintained image; the older shenxn one breaks once the Bridge updates itself)." to
+        "sudo docker pull dancwilliams/protonmail-bridge",
+    "3. Start the one-time set-up and wait for the Bridge's >>> prompt (the first start prints some gpg lines and warnings: normal)." to
         "sudo docker run --rm -it -v protonmail:/root dancwilliams/protonmail-bridge init",
-    "At its prompt type login and follow it. Then info shows the Bridge's own user and password (not your Proton password): " +
-        "note both. Then exit (Ctrl+C if it hangs)." to "info",
-    "## 2. Run it for good" to "",
-    "Start it in the background, with IMAP on the NAS's port 1143 (only in your home network: don't forward this port on the router):" to
+    "4. At the >>> prompt: log in with your Proton address, password and two-factor code; wait until the account is added." to "login",
+    "5. Still at >>>: info shows the IMAP settings with the Bridge's own username and password (not your Proton password). Note both." to "info",
+    "6. Leave the set-up (Ctrl+C if it hangs); you're back at the NAS's own prompt." to "exit",
+    "7. Start the Bridge for good, with IMAP on the NAS's port 1143 (home network only: don't forward this port on the router)." to
         "sudo docker run -d --name=protonmail-bridge -v protonmail:/root -p 1143:143/tcp --restart=unless-stopped dancwilliams/protonmail-bridge",
-    "## 3. Here" to "",
-    "Tap ＋ Add Proton (Bridge on the NAS): it fills in your NAS's address, port 1143 and STARTTLS with \"Own certificate\" on. " +
-        "Enter the user and password from info, then Save and Test. The first test pins the Bridge's certificate." to "",
+    "8. After about 30 seconds: it should say Up, and its log shouldn't show FATA or \"Failed to launch\"." to
+        "sudo docker ps --filter name=protonmail-bridge; sudo docker logs --tail 15 protonmail-bridge",
+    "## Here" to "",
+    "9. Tap ＋ Add Proton (Bridge on the NAS) (or edit your Proton account): server = your NAS's address, port 1143, SSL/TLS off, " +
+        "\"Own certificate\" on; user and Bridge password from info." to "",
+    "10. Save, then Test: the first test pins the Bridge's certificate. Tested before with another Bridge? Tap Forget certificate first." to "",
     "## If Test fails" to "",
-    "\"No answer\": is the container running (sudo docker ps)? \"Certificate differs\": you set the Bridge up anew: tap Forget " +
-        "certificate, then Test. \"Refused the user or password\": use the Bridge's password from info, not your Proton one." to "",
-    "\"libfido2.so.1: cannot open shared object file\" in sudo docker logs protonmail-bridge: the Bridge updated itself to a " +
-        "version the older shenxn image can't run. Use this guide's image (a maintained fork with that library): remove the " +
-        "container, then step 2 again; your login stays in the protonmail volume." to "sudo docker rm -f protonmail-bridge",
+    "\"Connection dropped\" or \"No answer\": the Bridge isn't running: step 8 shows why. \"Certificate differs\": the Bridge " +
+        "was set up anew: Forget certificate, then Test. \"Refused the user or password\": use the password from info. " +
+        "\"libfido2.so.1\" or \"another instance is running\" in its log: start again at step 1." to "",
     "## Updating" to "",
-    "Now and then, for Proton's latest Bridge:" to
+    "Now and then, for Proton's latest Bridge (your login stays in the protonmail volume):" to
         "sudo docker pull dancwilliams/protonmail-bridge && sudo docker rm -f protonmail-bridge && sudo docker run -d --name=protonmail-bridge -v protonmail:/root -p 1143:143/tcp --restart=unless-stopped dancwilliams/protonmail-bridge",
 )
 
