@@ -105,7 +105,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
             // The faults kept across restarts (the log forgets them): per pair, with the warning before loading such a pair.
             // Counted anew when the window closes and when the log changes (a new fault is logged).
             val faultsN = remember(showFaults, entries.firstOrNull()?.id) { FaultLog.all(ctx).size }
-            TextButton(onClick = { showFaults = true }) { BtnLabel(if (faultsN > 0) "NPU faults $faultsN" else "NPU faults", symbol = "⚠") }
+            TextButton(onClick = { showFaults = true }) { BtnLabel(if (faultsN > 0) "NPU faults $faultsN" else "NPU faults", symbol = "⚠", tag = if (faultsN > 0) "$faultsN" else null) }
             OutlinedButton(onClick = { vm.unlock() }, enabled = !s.unlocking) {
                 BtnLabel(if (s.unlocking) "Unlocking…" else "Unlock Tiiny", androidx.compose.material.icons.Icons.Filled.Lock)
             }

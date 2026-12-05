@@ -134,7 +134,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
                 Text("Start from an example:", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (t in AUTOMATION_TEMPLATES) {
-                        TextButton(onClick = { editing = t }) { BtnLabel(t.name, symbol = SIGN_ADD) }
+                        TextButton(onClick = { editing = t }) { BtnLabel(t.name, symbol = SIGN_ADD, tag = t.name) }
                     }
                 }
                 if (list.isEmpty()) Text("No automations yet.", style = MaterialTheme.typography.bodyMedium)

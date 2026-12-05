@@ -59,7 +59,9 @@ internal fun Double?.real(): Double? = this?.takeIf { !it.isNaN() }
  * with a best (fastest, quickest, best grade) marked 🏆. It scrolls sideways on narrow screens.
  */
 @Composable
-fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: List<StatSort<T>>) {
+fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: List<StatSort<T>>, centre: Boolean = false) {
+    // [centre]: results centred in their columns; model names (columns with a cap) stay at the left.
+    fun centred(i: Int) = centre && cols[i].cap == 0
     var sortAt by rememberSaveable(title) { mutableStateOf(0) }
     // A tapped heading sorts by that column (-1: a chip's order instead); tapped again, the other way round.
     var byCol by rememberSaveable(title) { mutableStateOf(-1) }
@@ -106,7 +108,7 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
                     val arrow = if (byCol != i) "" else if (flipped) " ▲" else " ▼"
                     TableCell(
                         headText(c.title + arrow), widths[i], bold = true, lines = 3,
-                        centred = !headOneLine(i, c.title + arrow),
+                        centred = centred(i) || !headOneLine(i, c.title + arrow),
                         modifier = Modifier.clickable {
                             if (byCol == i) flipped = !flipped else { byCol = i; flipped = false }
                         },
@@ -117,7 +119,7 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
             for (r in sorted) Row {
                 for ((i, c) in cols.withIndex()) {
                     val top = best[i] != null && c.value?.invoke(r).real() == best[i]
-                    TableCell(if (top) "🏆 " + c.shown(r) else c.shown(r), widths[i], bold = top)
+                    TableCell(if (top) "🏆 " + c.shown(r) else c.shown(r), widths[i], bold = top, centred = centred(i))
                 }
             }
         }
