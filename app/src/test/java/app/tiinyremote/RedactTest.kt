@@ -31,5 +31,9 @@ class RedactTest {
     fun ordinaryTextStays() {
         assertTrue(clean("Quality test: grading Code: 0 min 39 s, 2k characters, 629 tokens").contains("629 tokens"))
         assertTrue(clean("""{"max_tokens":3000}""").contains("3000"))
+        // SSH algorithm names look like addresses but aren't; a real address still goes.
+        val kex = clean("KEX: sntrup761x25519-sha512@openssh.com,curve25519-sha256@libssh.org, from jane.doe@openssh.com.example")
+        assertTrue(kex.contains("sntrup761x25519-sha512@openssh.com") && kex.contains("curve25519-sha256@libssh.org"))
+        assertTrue(!kex.contains("jane.doe"))
     }
 }
