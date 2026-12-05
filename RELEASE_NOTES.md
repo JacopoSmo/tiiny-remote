@@ -19,6 +19,15 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.0
+- **Connectors:** 🔒 Revoke beside "Allowed ✓" in Calendar (Android 13 on: the app closes and Android takes the
+  access back; older: the app's settings open). "Set up IMAP" sits beside "Set up Proton".
+- **Email Test:** the accounts one after another (two Gmail accounts at once made one time out now and then),
+  sign-in and the inbox only (no search), one more try after a slow answer; the answer names the inbox's size.
+- **Start:** "Write down a recording" (Transcribe) and "Make a music loop" (Loop).
+- **Encryption in the log:** the key exchange per address and port (Proton's Bridge and the agent share the NAS's
+  address).
+
 ## What's new in 5.6.17 (5.6.15 and 5.6.16 weren't built)
 - **Quantum-safe key exchange:** the app's encrypted links (the NAS agent, email, the web) now offer X25519MLKEM768
   (ML-KEM-768 together with X25519: safe as long as either holds) through Conscrypt 2.9, which the app brings along,

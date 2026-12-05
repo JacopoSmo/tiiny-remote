@@ -247,16 +247,29 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Tests every set-up account, one after another; each answer shows under its account (key "email:<user>"). */
-    fun testEmail(c: Connectors) = c.mailboxes.forEach { b -> test("email:${b.user}", "Email ${b.user}") { testMailbox(b) } }
+    fun testEmail(c: Connectors) = viewModelScope.launch {
+        // Really one after another: two accounts on the same server at once (two Gmail ones) made one of them time out.
+        c.mailboxes.forEach { b -> _testing.value = _testing.value + "email:${b.user}"; _tests.value = _tests.value + ("email:${b.user}" to null) }
+        c.mailboxes.forEach { b -> runTest("email:${b.user}", "Email ${b.user}") { testMailbox(b) } }
+    }
 
     private fun testMailbox(b: Mailbox): String {
         val r = try {
-            Mail.test(b)
+            try {
+                Mail.test(b)
+            } catch (e: Exception) {
+                // A slow answer once (Gmail now and then): one more try before it counts.
+                if (generateSequence<Throwable>(e) { it.cause }.none { it is java.net.SocketTimeoutException || "timed out" in (it.message ?: "") }) throw e
+                ApiLog.add("Email ${b.user}: no answer in time, trying once more", "Automate", isProblem = false)
+                Mail.test(b)
+            }
         } catch (e: Exception) {
             val why = generateSequence<Throwable>(e) { it.cause }.toList()
             throw MediaException("Didn't work: " + when {
                 why.any { it is java.net.UnknownHostException } -> "the server ${b.host} wasn't found. Check its address."
-                why.any { it is java.net.SocketTimeoutException || it is java.net.ConnectException } ->
+                why.any { it is java.net.SocketTimeoutException || "timed out" in (it.message ?: "") } ->
+                    "${b.host} didn't answer in time, twice. Try again in a minute; if it stays, check the address and port."
+                why.any { it is java.net.ConnectException } ->
                     "no answer from ${b.host} on port ${b.port}. Check the address, port and SSL/TLS."
                 why.any { "pinned certificate differs" in (it.message ?: "") } ->
                     "the server's certificate differs from the pinned one. If you set the Bridge up anew, tap Forget certificate, then Test."
@@ -283,7 +296,9 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
     private val _testing = MutableStateFlow<Set<String>>(emptySet())
     val testing: StateFlow<Set<String>> = _testing.asStateFlow()
 
-    private fun test(key: String, label: String, block: () -> String) = viewModelScope.launch {
+    private fun test(key: String, label: String, block: () -> String) = viewModelScope.launch { runTest(key, label, block) }
+
+    private suspend fun runTest(key: String, label: String, block: () -> String) {
         _testing.value = _testing.value + key
         _tests.value = _tests.value + (key to null)
         val r = try {
@@ -596,8 +611,39 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                 "Reads the calendars on this phone (Google, Exchange, … whatever is synced), read-only.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            if (calOk) Text("Allowed ✓", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            var revoking by remember { mutableStateOf(false) }
+            if (calOk) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Allowed ✓", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.width(12.dp))
+                TextButton(onClick = { revoking = true }) { BtnLabel("Revoke", symbol = "🔒") }
+            }
             else OutlinedButton(onClick = { ask.launch(Manifest.permission.READ_CALENDAR) }) { Text("Allow calendar access") }
+            // Android lets an app give a permission back only when it closes (13 on); before that, in the app's settings.
+            if (revoking) androidx.compose.material3.AlertDialog(
+                onDismissRequest = { revoking = false },
+                title = { Text("Revoke calendar access?") },
+                text = {
+                    Text(
+                        if (android.os.Build.VERSION.SDK_INT >= 33) "Automations then no longer see your calendar. Android takes the access back when " +
+                            "the app closes: Revoke closes Tiiny Remote now."
+                        else "Android opens the app's settings: Permissions → Calendar → Don't allow.",
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        revoking = false
+                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                            ApiLog.add("Calendar: access revoked (Android takes it back as the app closes)", "Automate", isProblem = false)
+                            ctx.revokeSelfPermissionOnKill(Manifest.permission.READ_CALENDAR)
+                            (ctx as? android.app.Activity)?.finishAffinity()
+                            android.os.Process.killProcess(android.os.Process.myPid())
+                        } else ctx.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null)),
+                        )
+                    }) { Text("Revoke") }
+                },
+                dismissButton = { TextButton(onClick = { revoking = false }) { Text("Cancel") } },
+            )
             }
         }
     }
@@ -686,11 +732,11 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                         enabled = boxes.last().let { it.host.isNotBlank() || it.user.isNotBlank() },
                     ) { BtnLabel("New", symbol = "＋") }
                 }
-                TextButton(onClick = { imapGuide = true }) { Text("Set up IMAP") }
             }
             // Proton Mail through Proton's Bridge on the NAS: a guide, and the account filled in for it.
             var protonGuide by remember { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { imapGuide = true }) { Text("Set up IMAP") }
                 TextButton(onClick = { protonGuide = true }) { Text("Set up Proton") }
                 val nasHost = conn.nasUrl.substringAfter("://").substringBefore('/').substringBefore(':')
                 if (nasHost.isNotBlank() && boxes.size <= Mailbox.MAX && boxes.none { it.pin }) TextButton(onClick = {

@@ -52,7 +52,7 @@ object Tls {
     /** Which key exchange each server took last ("X25519MLKEM768", "X25519"…), by host. */
     private val seen = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    fun groupOf(host: String): String? = seen[host.lowercase()]
+    fun groupOf(host: String, port: Int): String? = seen["${host.lowercase()}:$port"]
 
     /** "quantum-safe (X25519MLKEM768)" or "classical (X25519): the other side doesn't offer ML-KEM yet". */
     fun describe(group: String?): String = when {
@@ -74,7 +74,8 @@ object Tls {
                 // ML-KEM comes first by itself (Conscrypt 2.7 on). The server's name (SNI), not an address: the
                 // library doesn't take it from the system's HTTP client by itself.
                 if (host != null && !LITERAL.containsMatchIn(host)) runCatching { org.conscrypt.Conscrypt.setHostname(ssl, host) }
-                val h = host ?: ssl.inetAddress?.hostAddress ?: "?"
+                // By address and port: Proton's Bridge and the agent share the NAS's address.
+                val h = (host ?: ssl.inetAddress?.hostAddress ?: "?") + ":" + ssl.port
                 ssl.addHandshakeCompletedListener { ev ->
                     note(h, runCatching { org.conscrypt.Conscrypt.getGroupName(ev.socket) }.getOrNull(), label)
                 }

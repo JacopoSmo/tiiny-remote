@@ -356,7 +356,8 @@ object Mail {
     }
 
     /** One account's mail: (received time, text) each; [to] names the account in each text. */
-    private fun fetch(b: Mailbox, hours: Int, unreadOnly: Boolean, max: Int, to: String?): List<Pair<Long, String>> {
+    /** The account's mail session: timeouts, STARTTLS required, the certificate checked (or pinned for Proton). */
+    private fun session(b: Mailbox): javax.mail.Session {
         val proto = if (b.ssl) "imaps" else "imap"
         val props = java.util.Properties().apply {
             put("mail.store.protocol", proto)
@@ -380,7 +381,12 @@ object Mail {
                 put("mail.$proto.ssl.checkserveridentity", "true")
             }
         }
-        val store = javax.mail.Session.getInstance(props).getStore(proto)
+        return javax.mail.Session.getInstance(props)
+    }
+
+    private fun fetch(b: Mailbox, hours: Int, unreadOnly: Boolean, max: Int, to: String?): List<Pair<Long, String>> {
+        val proto = if (b.ssl) "imaps" else "imap"
+        val store = session(b).getStore(proto)
         store.connect(b.host, b.port, b.user, b.password)
         try {
             val inbox = store.getFolder("INBOX")
@@ -435,10 +441,18 @@ object Mail {
         ""
     }
 
-    /** Connectors' "Test" for one account: signs in and looks at today's mail. */
+    /** Connectors' "Test" for one account: signs in and opens the inbox (no search: that's what took long). */
     fun test(b: Mailbox): String {
-        fetch(b, 24, false, 1, null)
-        return "Works: signed in to ${b.host}."
+        val proto = if (b.ssl) "imaps" else "imap"
+        val n = session(b).getStore(proto).let { store ->
+            store.connect(b.host, b.port, b.user, b.password)
+            try {
+                store.getFolder("INBOX").let { f -> f.open(javax.mail.Folder.READ_ONLY); try { f.messageCount } finally { f.close(false) } }
+            } finally {
+                store.close()
+            }
+        }
+        return "Works: signed in to ${b.host} ($n emails in the inbox)."
     }
 }
 
@@ -963,8 +977,8 @@ object NasAgent {
      * Also in the log, so it can be sent along.
      */
     private fun encryptionReport(c: Connectors): String {
-        val host = runCatching { URL(c.nasUrl.trim()).host }.getOrDefault("")
-        val own = "Phone ↔ agent: " + Tls.describe(Tls.groupOf(host))
+        val u = runCatching { URL(c.nasUrl.trim()) }.getOrNull()
+        val own = "Phone ↔ agent: " + Tls.describe(u?.let { Tls.groupOf(it.host, if (it.port > 0) it.port else 8765) })
         ApiLog.add("Encryption: $own", "Automate", isProblem = false)
         val rest = try {
             val o = JSONObject(call(c, "GET", "/tls", timeoutSec = 90).second)

@@ -89,6 +89,8 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
         Task("ocr", SIGN_OCR, "Read text from a photo", "OCR: a receipt, a sign, a page") { tool("ocr") },
         Task("song", "🎵", "Make a song", "Style and lyrics, with vocals") { tool("song") },
         Task("speech", "🗣", "Read a text aloud", "In a voice, or your own") { tool("speech") },
+        Task("transcribe", "👂", "Write down a recording", "Speech to text from a recording or file") { tool("transcribe") },
+        Task("loop", "➰", "Make a music loop", "Short loops at a set tempo and key") { tool("loop") },
         Task("video", "🎬", "Make a short video", "From a scene or a photo") { tool("video") },
         Task("mesh", "🧊", "Make a 3D model", "From a photo") { tool("mesh") },
         Task("code", SIGN_CODE, "Build a web page", "The model writes it; preview it here") { goTab(8) },
