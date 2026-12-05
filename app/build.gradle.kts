@@ -71,6 +71,11 @@ android {
     }
 }
 
+// pdfbox-android brings an older Bouncy Castle (bcprov-jdk15to18): the newer one (for JSch's quantum-safe SSH) serves both.
+configurations.all {
+    exclude(group = "org.bouncycastle", module = "bcprov-jdk15to18")
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
