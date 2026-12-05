@@ -66,7 +66,7 @@ android {
             // JavaMail and its activation library both bring these.
             excludes += "/META-INF/{LICENSE.md,NOTICE.md,LICENSE.txt,NOTICE.txt}"
             // Bouncy Castle and JSch are multi-release jars: their Java-9 manifests collide.
-            excludes += "/META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            excludes += "/META-INF/versions/*/OSGI-INF/MANIFEST.MF"
         }
     }
 }
