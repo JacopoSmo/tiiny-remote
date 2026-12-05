@@ -6,6 +6,7 @@ import android.app.Application
 class TiinyApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        CrashNote.install(this) // first: a crash anywhere after this is written down for the next start
         Tls.install()
     }
 }
