@@ -62,8 +62,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -81,7 +81,7 @@ fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector
     Row(
         verticalAlignment = Alignment.CenterVertically,
         // The word for TalkBack when only the sign shows (when the word shows, it's read already).
-        modifier = if (showWord) Modifier else Modifier.semantics(mergeDescendants = true) { contentDescription = text },
+        modifier = if (showWord) Modifier else Modifier.clearAndSetSemantics { contentDescription = text },
     ) {
         if (showSign) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = gap.size(18.dp))

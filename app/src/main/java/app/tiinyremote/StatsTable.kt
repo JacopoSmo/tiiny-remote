@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -39,7 +40,12 @@ class StatCol<T>(
     val cap: Int = 0,
 ) {
     /** The row's text as shown: cut to [cap] characters, the last of them "…". */
-    fun shown(row: T): String = text(row).let { t -> if (cap in 1 until t.length) t.take(cap - 1) + "…" else t }
+    fun shown(row: T): String = text(row).let { t ->
+        if (cap !in 1 until t.length) return t
+        // Not halfway through an emoji (a pair of UTF-16 halves).
+        val keep = if (Character.isHighSurrogate(t[cap - 2])) cap - 2 else cap - 1
+        t.take(keep) + "…"
+    }
 }
 
 /** At most this many characters of a model's name show in a statistics table. */
@@ -78,7 +84,8 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val cellStyle = MaterialTheme.typography.bodySmall
-    val widthsPx = cols.mapIndexed { i, c ->
+    // Measured once per set of rows and columns (not on every recomposition or sort tap).
+    val widthsPx = remember(rows, best, density, cellStyle, cols.map { it.title to it.cap }) { cols.mapIndexed { i, c ->
         fun w(t: String, bold: Boolean) = measurer.measure(t, cellStyle.copy(fontWeight = if (bold) FontWeight.Bold else null), softWrap = false, maxLines = 1).size.width
         val cells = rows.maxOfOrNull { r ->
             val top = best[i] != null && c.value?.invoke(r).real() == best[i]
@@ -88,7 +95,7 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
         val words = headText(c.title + " ▼").split(' ').filter { it.isNotEmpty() }
         val head = maxOf(words.maxOf { w(it, true) }, w(headText(c.title + " ▼"), true) / 2)
         maxOf(cells, head)
-    }
+    } }
     val widths = widthsPx.map { with(density) { it.toDp() } + CELL_PAD * 2 + 2.dp }
     // A heading on more than one line is centred over its column; one on a single line starts at the left, as the cells.
     fun headOneLine(i: Int, t: String) =
