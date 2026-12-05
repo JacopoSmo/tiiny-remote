@@ -1,5 +1,5 @@
 # Tiiny Remote NAS agent: runs your NAS automations around the clock. Standard library only (plus Python's time-zone data).
-FROM python:3.12-slim
+FROM python:3.12-slim-trixie
 ENV PYTHONUNBUFFERED=1 DATA_DIR=/data PORT=8765
 # Time zones: the slim image may come without the system's zone database; Python's own copy is the fallback.
 # openssl makes the agent's own certificate once (the encrypted link to the app); openssh-client reads the Tiiny's

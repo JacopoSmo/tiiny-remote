@@ -949,6 +949,27 @@ class LeftOverJobs(unittest.TestCase):
         self.assertTrue(agent.stop_job("a", False))
         self.assertEqual("stopped", next(j for j in agent.load(agent.JOBS_F, []) if j["id"] == "a")["status"])
 
+    def test_interrupted_three_times_fails(self):
+        for _ in range(3):
+            agent.requeue_interrupted()
+            jobs = agent.load(agent.JOBS_F, [])
+            for j in jobs:
+                if j["id"] == "a" and j["status"] == "queued":
+                    j["status"] = "running"
+            agent.save(agent.JOBS_F, jobs)
+        agent.requeue_interrupted()
+        self.assertEqual("failed", next(j for j in agent.load(agent.JOBS_F, []) if j["id"] == "a")["status"])
+
+    def test_a_job_stopped_while_waiting_doesnt_run(self):
+        jobs = agent.load(agent.JOBS_F, [])
+        next(j for j in jobs if j["id"] == "b")["status"] = "stopped"
+        agent.save(agent.JOBS_F, jobs)
+        ran = []
+        with mock.patch.dict(agent.RUNNERS, {"speed": lambda j, say: ran.append(1) or ({}, "x")}):
+            agent.run_job({"id": "b", "kind": "speed", "app": "normal", "when": "now"})
+        self.assertEqual([], ran)
+        self.assertEqual("stopped", next(j for j in agent.load(agent.JOBS_F, []) if j["id"] == "b")["status"])
+
     def test_run_now(self):
         agent.CTX.app = "normal"
         self.assertTrue(agent.run_now("b"))
@@ -1019,3 +1040,24 @@ class QuantumSafeProbe(unittest.TestCase):
         import tempfile
         with mock.patch.object(agent, "TLS_DIR", tempfile.mkdtemp()):
             self.assertTrue(agent.pq_probe("127.0.0.1", 1).startswith("unreachable"))
+
+
+class Hardening(unittest.TestCase):
+    def test_unknown_charset_falls_back(self):
+        self.assertEqual("abc", agent.text_of(b"abc", "x-bogus"))
+
+    def test_key_not_sent_to_another_host(self):
+        h = agent.KeyStaysHome()
+        req = agent.urllib.request.Request("http://tiiny.local/x", headers={"Authorization": "Bearer s"})
+        new = h.redirect_request(req, None, 302, "Found", {}, "http://elsewhere.example/y")
+        self.assertNotIn("Authorization", dict(new.header_items()))
+        same = h.redirect_request(req, None, 302, "Found", {}, "http://tiiny.local/z")
+        self.assertIn("Authorization", dict(same.header_items()))
+
+    def test_holds_per_app(self):
+        agent.HOLD.clear()
+        agent.HOLD["exp"] = agent.time.time() + 60
+        agent.HOLD.pop("normal", None)
+        self.assertTrue(agent.held())
+        agent.HOLD.clear()
+        self.assertFalse(agent.held())
