@@ -101,6 +101,11 @@ and the NAS login for the SSH unlock fallback.
 
 - Keys and passwords are stored encrypted with a key in the Android Keystore; app backups are off.
 - The NAS's SSH key is saved at the first connection; a different key later is refused.
+- Quantum-safe key exchange where the other side offers it: the app's TLS (NAS agent, email, web) uses Conscrypt
+  2.9 with X25519MLKEM768 (ML-KEM-768 with X25519); SSH to the NAS asks for mlkem768x25519 / sntrup761x25519 first;
+  the agent (OpenSSL 3.5+) offers ML-KEM by itself. The agent's Test lists each link and its key exchange, as does
+  the log. Backups and stored keys use AES-256-GCM, which a quantum computer doesn't break. Other email servers'
+  certificates must name the server.
 - Builds are signed with a key kept only in this repository's Actions secrets (`SIGNING_KEYSTORE_B64`,
   `SIGNING_PASSWORD`). Without them the build stops.
 - Pages the chat opens can only be on the public internet, never on your home network, and only addresses from
