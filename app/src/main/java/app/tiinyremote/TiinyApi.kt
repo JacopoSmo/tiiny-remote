@@ -186,9 +186,12 @@ object ApiLog {
     private val secretFields = Regex(
         "(?i)(\"(?:auth_key|authKey|attestation|token|access_token|refresh_token|id_token|password|api_key|apiKey|secret|sn|serial|serial_number|user_name|username|device_id|deviceId|device_name|pc_name|uuid|mac|key|private_key|ntfy_token|[a-z_]*(?:token|secret|password|passwd)[a-z_]*)\"\\s*:\\s*\")(?:\\\\.|[^\"\\\\])*\"?",
     )
-    /** The same names with a value that isn't text (a number, an object): the value goes, up to the next , or }. */
+    /**
+     * The same names with a value that isn't text (a number, an object): the value goes, up to the next , or }.
+     * Every { and } outside […] is escaped: Android's regex engine (ICU) refuses a bare one, where the JVM's accepts it.
+     */
     private val secretValues = Regex(
-        "(?i)(\"(?:auth_key|authKey|attestation|token|password|api_key|apiKey|secret|sn|serial|serial_number|device_id|deviceId|private_key)\"\\s*:\\s*)(?!\")(\\{[^}]*}|[^,}\\s]+)",
+        "(?i)(\"(?:auth_key|authKey|attestation|token|password|api_key|apiKey|secret|sn|serial|serial_number|device_id|deviceId|private_key)\"\\s*:\\s*)(?!\")(\\{[^}]*\\}|[^,}\\s]+)",
     )
     /** Basic logins in a header, and private keys (PEM). */
     private val basic = Regex("(?i)(Basic\\s+)[A-Za-z0-9+/=]{6,}")
