@@ -47,6 +47,11 @@ android {
         }
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -121,6 +126,9 @@ dependencies {
     // build: a failing check stops the release. org.json for real (Android's own is only a stub off the phone).
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    // Starting the app in a test (Robolectric): a crash at start shows in CI, not on the phone.
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
 }
 
 // Each automated check by name in the build log, and the full reason when one fails.
