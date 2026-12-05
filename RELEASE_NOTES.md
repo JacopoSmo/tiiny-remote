@@ -19,6 +19,14 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.6.12
+- **A job stuck at "running" after the NAS agent restarted (fixed in agent 2.6.9):** a job that was running when the
+  agent restarted (an update, say) stayed "running" for ever: nothing ran it, ✕ couldn't stop it, and Always ready
+  kept waiting for that "test" (5 Dec: Arete's quality test at task 3 of 8 for hours, d3-lite and the helper not
+  loaded back). Now such a job is queued again when the agent starts, and ✕ stops a left-over one at once.
+- **Night queue: ▶ Run now** beside ✕ starts a waiting night job at once (agent 2.6.9).
+- **Always ready: ▶ Load** beside a slot whose model isn't loaded loads it with one tap.
+
 ## What's new in 5.6.11
 - **Set up Proton, step by step as it worked:** a clean start (old container and data removed), the maintained image,
   login and info at the Bridge's prompt, the Bridge started for good, a check that it runs, then here; what each Test

@@ -30,7 +30,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.6.8"
+VERSION = "2.6.9"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -2396,6 +2396,23 @@ def npu_fault(since):
     return None
 
 
+CURRENT_JOB = {"id": None}  # the job this agent is running right now (None: none)
+
+
+def requeue_interrupted():
+    """Jobs left "running" by an agent that stopped (restart, update: 5 Dec, a quality test stuck at "task 3 of 8" for
+    hours, which no ✕ could stop) are queued again from the start, and said so."""
+    with LOCK:
+        lst = load(JOBS_F, [])
+        hit = [j for j in lst if j.get("status") == "running"]
+        for j in hit:
+            j.update(status="queued", progress="", started=0)
+        if hit:
+            save(JOBS_F, lst)
+    for j in hit:
+        log(f"Job {j['id']} ({j.get('kind')}): interrupted by the agent's restart; queued again")
+
+
 def run_job(j):
     jid, app = j["id"], j.get("app", "normal")
     CTX.app = app
@@ -2423,6 +2440,7 @@ def run_job(j):
             except Exception:
                 before = None
         job_update(jid, status="running", started=int(started * 1000), progress="starting")
+        CURRENT_JOB["id"] = jid
         log(f"Job {jid} ({j.get('kind')}, {app}): started")
 
         def say(msg):
@@ -2455,6 +2473,7 @@ def run_job(j):
         if before is not None:
             load_back(before)
     finally:
+        CURRENT_JOB["id"] = None
         JOB_STOP.pop(jid, None)
         with LOCK:
             JOB_CONNS.clear()
@@ -2616,6 +2635,10 @@ def stop_job(jid, now):
             j.update(status="stopped", summary="Taken out of the queue.", finished=int(time.time() * 1000))
             save(JOBS_F, lst)
             return True
+    if j.get("status") == "running" and CURRENT_JOB["id"] != jid:
+        # Marked running but nothing runs it (left over): stopped at once.
+        job_update(jid, status="stopped", summary="Stopped (it wasn't running anymore).", finished=int(time.time() * 1000))
+        return True
     if j.get("status") == "running":
         JOB_STOP[jid] = "now" if now else "step"
         if now:
@@ -2627,6 +2650,20 @@ def stop_job(jid, now):
                         c.sock.shutdown(socket.SHUT_RDWR)
                 except OSError:
                     pass
+    return True
+
+
+def run_now(jid):
+    """A queued night job runs now instead (agent 2.6.9): its time becomes "now" and the worker wakes."""
+    with LOCK:
+        lst = load(JOBS_F, [])
+        j = next((x for x in lst if x.get("id") == jid and x.get("app", "normal") == CTX.app), None)
+        if not j or j.get("status") != "queued":
+            return False
+        j["when"] = "now"
+        save(JOBS_F, lst)
+    log(f"Job {jid}: runs now (asked in the app)")
+    JOB_WAKE.set()
     return True
 
 
@@ -3184,6 +3221,9 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/retry", path)
         if m:
             return self.reply(200 if retry_job(m.group(1)) else 404, {"ok": True})
+        m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/now", path)
+        if m:
+            return self.reply(200 if run_now(m.group(1)) else 404, {"ok": True})
         m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/stop", path)
         if m:
             try:
@@ -3206,6 +3246,7 @@ def main():
         raise SystemExit("Set AGENT_TOKEN to a random secret of at least 16 characters (e.g. openssl rand -hex 24).")
     os.makedirs(DATA, exist_ok=True)
     load_log()
+    requeue_interrupted()
     threading.Thread(target=scheduler, daemon=True).start()
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=temps_loop, daemon=True).start()

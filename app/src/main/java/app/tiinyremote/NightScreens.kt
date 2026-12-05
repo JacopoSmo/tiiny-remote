@@ -252,6 +252,19 @@ internal fun NightQueue(st: StudioViewModel) {
                 st.syncNas()
             }
         }) { SignText(SIGN_REFRESH, color = MaterialTheme.colorScheme.primary) }
+        // A night job waiting: run it now instead of tonight (agent 2.6.9).
+        if (j.status == "queued" && j.whenToRun == "night") IconButton(onClick = {
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    NasAgent.runJobNow(NightShift.connectors(ctx), j.id)
+                    ApiLog.add("\"${j.title}\" runs now instead of tonight", "Automate")
+                } catch (e: Exception) {
+                    ApiLog.add("Couldn't run \"${j.title}\" now: ${e.message}" +
+                        if ("404" in (e.message ?: "")) " (needs NAS agent 2.6.9)" else "", "Automate", isProblem = true)
+                }
+                st.syncNas()
+            }
+        }) { Icon(Icons.Filled.PlayArrow, contentDescription = "Run now", tint = MaterialTheme.colorScheme.primary) }
         IconButton(onClick = { out = j }) { Icon(Icons.Filled.Close, contentDescription = "Take it out", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     // ✕ asks first: a job taken out by mistake (a night's quality test) can't be put back.
