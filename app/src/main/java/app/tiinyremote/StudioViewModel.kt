@@ -1042,7 +1042,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             note(
                 when (tool) {
                     "chat" -> "This needs a chat model loaded on the Tiiny."
-                    "ocr" -> "Reading text from a photo needs an OCR model (or a chat model that sees images) on the Tiiny."
+                    "ocr" -> "Reading text from an image needs an OCR model (or a chat model that sees images) on the Tiiny."
                     "describe" -> "This needs a chat model that sees images, loaded on the Tiiny."
                     else -> "This needs a speech-to-text (ASR) model on the Tiiny."
                 },

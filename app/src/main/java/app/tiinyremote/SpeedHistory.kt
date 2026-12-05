@@ -176,14 +176,14 @@ fun LoadAheadDialog(onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Load ahead statistics") } },
         confirmButton = {
-            StatsActions("Load ahead statistics", { learned.ifEmpty { listOf("Nothing learned yet.") }.joinToString("\n") }, learned.isNotEmpty(), {
+            StatsActions("Load ahead statistics", { learned.ifEmpty { listOf("Nothing learnt yet.") }.joinToString("\n") }, learned.isNotEmpty(), {
                 LoadAhead.clear(ctx)
                 onClose()
             }, onClose)
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("What it has learned", style = MaterialTheme.typography.titleMedium)
+                Text("What it has learnt", style = MaterialTheme.typography.titleMedium)
                 if (learned.isEmpty()) Text(
                     "Nothing yet: a model counts for a weekday and hour once you've used it then on two different days in the last four weeks.",
                     style = MaterialTheme.typography.bodySmall,

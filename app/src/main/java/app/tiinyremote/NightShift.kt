@@ -104,7 +104,7 @@ object NightShift {
                     b.optString("size").ifBlank { null }?.let { "Size: $it" },
                     if (kind == "video") b.optString("seconds").ifBlank { null }?.let { "Length: $it s" } else null,
                     if (kind == "image" && spec.optInt("count", 1) > 1) "Images: ${spec.optInt("count")}" else null,
-                    if (edits > 0) "From $edits picture${if (edits != 1) "s" else ""} you gave" else null,
+                    if (edits > 0) "From $edits image${if (edits != 1) "s" else ""} you gave" else null,
                     "Prompt:\n" + prompt(b.optString("prompt")),
                     b.optString("negative_prompt").ifBlank { null }?.let { "Not wanted: " + prompt(it) },
                 ).joinToString("\n")

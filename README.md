@@ -9,7 +9,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   swap offer when the NPU is full; a load that hangs is tried again once with the biggest other model unloaded.
 - **Store:** browse TiinyOS's Model Store, download models (at most 3 at a time, the rest wait in line; progress, pause, cancel), update models with a newer
   version, and delete models from the Tiiny.
-- **Live strip:** online/offline, models loaded, helper on/off, NPU and CPU load (colour-coded), NPU memory and RAM
+- **Status bar:** online/offline, models loaded, helper on/off, NPU and CPU load (colour-coded), NPU memory and RAM
   in GB, power and temperature (temperatures via the NAS agent); tap it for the full panel (main and helper model,
   Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt).
 - **Test:** the **speed test** with the fast helper model it's about (a small chat model beside the main one that names
@@ -29,7 +29,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   prompt word for word. With the NAS agent, tests run on the NAS, now or tonight.
 - **Night shift:** the NAS agent works through a night queue of tests, images, edits, videos and songs, sent with
   🌙 Tonight (planned any time, without loading the model); it waits when the Tiiny is hot, and a job starts only
-  with at least 45 minutes of the night left. 🌙 with a number in the status strip opens the queue, the agent's version and the night shift's hours. Tap a job in the queue for what it will do (models, tasks, prompt) and
+  with at least 45 minutes of the night left. 🌙 with a number in the status bar opens the queue, the agent's version and the night shift's hours. Tap a job in the queue for what it will do (models, tasks, prompt) and
   about how long it takes, learnt from the jobs that finished; ✕ asks before taking one out. While a test runs on the
   NAS, the next one can be chosen and put in tonight's queue. Results in the app and a report in the morning. **Load ahead** (Settings → In the background) learns when you use which model; Suggest offers
   it, Automatic loads it into free room.
@@ -45,7 +45,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; the same
   Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room
   to think (Ask, Learn 8k–64k; Build 16k–128k) is learnt per model and depth from its own answers (shown in the thinking
-  menu, with Reset); Auto never thinks less than Mid there; files to
+  menu, with Reset); Auto never thinks less than Medium there; files to
   edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser), Share as .zip and GitHub (import, push, new private
   repository).
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
@@ -58,14 +58,14 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift
   without loading the model.
 - **NPU care:** no model is loaded while another one is writing; the log notes which models share the NPU, and a
-  new NPU fault makes the status strip pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, OCR, read aloud, reranker, speech-to-text), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back).
+  new NPU fault makes the status bar pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, OCR, read aloud, reranker, speech-to-text), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back).
 - **Unlock:** after a restart the app unlocks the Tiiny with its password (or through the NAS over SSH).
 - **Tiiny power:** Restart and Power off from Settings (to switch it on again, press the Tiiny's power button).
   NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel; Activity →
   **NPU faults** keeps them across restarts per pair of models, with the temperature then (loading such a pair asks first).
 - **App updates:** Check for updates and Update app in Settings (the browser downloads the new version; open it to
   install), plus an optional daily check with a notification.
-- **VPN:** automatic WireGuard switching (on away from home, off at home), 🛡 in the status strip while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.
+- **VPN:** automatic WireGuard switching (on away from home, off at home), 🛡 in the status bar while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.
   DuckDuckGo's App Tracking Protection) isn't taken for WireGuard.
 - **Activity:** one colour-coded log with filters and Share (secrets and the phone's own address removed).
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.

@@ -66,8 +66,8 @@ import org.json.JSONObject
  * The image workspace, laid out like Tiiny Studio's (static/image.js): Create, Edit and Text.
  */
 
-private val CREATE_CHIPS = listOf("35mm photo", "cinematic lighting", "golden hour", "isometric 3D", "studio product shot", "watercolor")
-private val EDIT_CHIPS = listOf("Change the background to ", "Make it night time", "Turn it into a watercolor painting", "Remove the ", "Add ", "Change the color of the ")
+private val CREATE_CHIPS = listOf("35mm photo", "cinematic lighting", "golden hour", "isometric 3D", "studio product shot", "watercolour")
+private val EDIT_CHIPS = listOf("Change the background to ", "Make it night time", "Turn it into a watercolour painting", "Remove the ", "Add ", "Change the colour of the ")
 
 // ---------------- size math (Tiiny Studio's) ----------------
 
@@ -253,7 +253,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     }
 
     if (edit) {
-        LabelRow("Source image", if (refs > 1) "source + up to ${refs - 1} references" else "pick a photo or one of yours")
+        LabelRow("Source image", if (refs > 1) "source + up to ${refs - 1} references" else "pick an image or one of yours")
         ImagePickerRow(images, refs, if (refs > 1) "Choose image(s)" else "Choose an image") { images = it }
         RecentImages(st) { img -> images = (if (refs > 1) images + img else listOf(img)).take(refs) }
         if (refs > 1 && images.size > 1) Hint("Call them “image 1”, “image 2” … in the instruction.")

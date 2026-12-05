@@ -882,7 +882,7 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
                                         d == null && !m.needUpdate -> "Updated ✓"
                                         d == null && m.id in inLine -> "Waiting its turn (number ${inLine[m.id]})"
                                         d == null -> "Update available" + (m.sizeBytes.takeIf { it > 0 }?.let { " · ${gbSize(it)}" } ?: "")
-                                        d.failed -> "Stopped by a problem: Retry"
+                                        d.failed -> "Stopped by a problem: Try again"
                                         d.paused -> "Paused" + (d.progress?.let { " at ${Math.round(it)}%" } ?: "")
                                         else -> "Updating" + (d.progress?.let { " · ${Math.round(it)}%" } ?: "…")
                                     },
@@ -893,7 +893,7 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
                             when {
                                 d == null && m.id in inLine -> {}
                                 d == null && m.needUpdate -> TextButton(onClick = { vm.updateModel(m) }) { BtnLabel("Update", symbol = "⟳") }
-                                d != null && (d.paused || d.failed) -> TextButton(onClick = { vm.resumeDownload(d) }) { Text(if (d.failed) "Retry" else "Resume") }
+                                d != null && (d.paused || d.failed) -> TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel(if (d.failed) "Try again" else "Resume", symbol = SIGN_PLAY) }
                                 d != null -> TextButton(onClick = { vm.pauseDownload(d) }) { Text("⏸ Pause") }
                             }
                         }

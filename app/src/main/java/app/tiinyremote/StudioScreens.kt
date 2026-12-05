@@ -92,7 +92,7 @@ internal class Tool(val id: String, val type: String, val title: String, val wha
 internal val TOOLS = listOf(
     Tool("describe", "Image-Text-to-Text", "Describe image", "Have an image described, or ask a question about it", { it.seesImages }),
     Tool("image", "Text-to-Image", "Create image", "An image from a description", { it.isImageGen }),
-    Tool("edit", "Text-to-Image", "Edit image", "Change a photo with words", { it.canEditImages }),
+    Tool("edit", "Text-to-Image", "Edit image", "Change an image with words", { it.canEditImages }),
     Tool("transcribe", "ASR", "Transcribe", "Speech to text from a recording or file", { it.isAsr }),
     Tool("speech", "Text-to-Speech", "Voice", "Text to speech, built-in, described or cloned voices", { it.isSpeech }),
     Tool("ocr", "Image-to-Text", "Read text (OCR)", "Copy the text out of a photo or screenshot", { it.isOcr }),
@@ -1084,7 +1084,7 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         SwitchRow(
             checked = texture,
             title = "PBR texture",
-            detail = "Paint color, metal and roughness maps · adds ~${if (t.family == "trellis2") "2.5" else "5"} min",
+            detail = "Paint colour, metal and roughness maps · adds ~${if (t.family == "trellis2") "2.5" else "5"} min",
         ) { texture = it; st.setSetting("mesh.texture", it.toString()) }
         if (texture && nFaces == 0) {
             Text("Texturing a full-resolution mesh is slow: a 40k budget is recommended.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

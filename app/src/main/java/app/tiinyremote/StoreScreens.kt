@@ -92,7 +92,7 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
                     )
                     Row {
                         if (waits) {}
-                        else if (d.failed) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Retry", Icons.Filled.Refresh) }
+                        else if (d.failed) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Try again", Icons.Filled.Refresh) }
                         else if (d.paused) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Resume", Icons.Filled.PlayArrow) }
                         else TextButton(onClick = { vm.pauseDownload(d) }) { BtnLabel("Pause", symbol = "⏸") }
                         Spacer(Modifier.weight(1f))

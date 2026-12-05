@@ -765,7 +765,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (!Vpn.permitted(app)) {
-            toast("Allow Tiiny Remote to control WireGuard first (Settings → VPN).")
+            toast("Allow Tiiny Remote to control WireGuard first (Settings → WireGuard VPN).")
             return
         }
         if (_state.value.vpn.switching) return

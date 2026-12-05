@@ -124,7 +124,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     if (!c.nasReady) Text("Needs the NAS agent: Automate → Connectors → NAS agent.", style = MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { makeAsk = true }, enabled = busy == null && c.nasReady) { BtnLabel("Back up now", symbol = "📦") }
-        OutlinedButton(onClick = { refresh() }, enabled = busy == null && c.nasReady) { BtnLabel("Refresh", symbol = SIGN_REFRESH) }
+        OutlinedButton(onClick = { refresh() }, enabled = busy == null && c.nasReady) { BtnLabel("Reload", symbol = SIGN_REFRESH) }
     }
     if (!c.nasReady) return
     busy?.let {

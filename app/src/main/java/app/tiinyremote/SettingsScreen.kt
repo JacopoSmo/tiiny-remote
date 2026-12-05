@@ -112,8 +112,8 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🎓" to "Test: the quality test (and Student mode in Chat)",
         "⚡" to "The fast helper model (Test), switched on or off in the chat's options",
         "🌙" to "Tonight: into the NAS's night queue (Settings → Night shift); greyed without the NAS agent or the night shift, a tap says which",
-        "🌙 2" to "In the status strip: jobs on the NAS; tap for the queue, the agent and the night shift",
-        "🛡" to "In the status strip: the VPN is on (tap to switch it off)",
+        "🌙 2" to "In the status bar: jobs on the NAS; tap for the queue, the agent and the night shift",
+        "🛡" to "In the status bar: the VPN is on (tap to switch it off)",
         "🕘" to "Load ahead: the model you usually use around now",
         "⚠" to "A problem, or an NPU fault (Activity → NPU faults)",
         HistoryIcon to "History: earlier chats, past speed tests",
@@ -624,7 +624,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         }
         LoadAheadSettings(s, vm)
         Text(
-            "The log (with Share) is in the Activity tab.",
+            "The log (with Share) is on the Activity page.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -849,16 +849,18 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                 AboutLink("Report a problem or suggest an idea") { open("$REPO/issues") }
                 AboutLink("Licence: MIT (free to use, change and share; no warranty)") { open("$REPO/blob/main/LICENSE") }
                 AboutHead("Your data")
-                AboutBody("• Talks only to your Tiiny (and your NAS, if you unlock over SSH), over your Wi-Fi or your WireGuard tunnel. No account, no ads, no tracking, no analytics.\n" +
+                AboutBody("• Talks to your Tiiny and, if you set them up, your NAS (the NAS agent; SSH for unlocking), your email servers (IMAP, read-only) and GitHub (Code), over your Wi-Fi or your WireGuard tunnel. Push messages go from the NAS agent to your ntfy. No account, no ads, no tracking, no analytics.\n" +
                     "• Web search, when you turn it on, goes from the phone to the search service you chose (SearXNG, Tavily, Bing, DuckDuckGo or Wikipedia), and the pages the model opens are fetched by the phone.\n" +
                     "• The update check asks GitHub for the newest version; nothing about you is sent.\n" +
-                    "• Passwords and keys are stored encrypted on this phone. Chats and results stay on the phone; the log hides keys, e-mail addresses and device IDs.")
+                    "• Passwords and keys are stored encrypted on this phone. Chats and results stay on the phone; the log hides keys, email addresses and device IDs.\n" +
+                    "• Encrypted links offer the quantum-safe key exchange (ML-KEM) where the other side does; the NAS agent's Test lists each link.")
                 AboutHead("Good to know")
                 AboutBody("• Not made by or affiliated with Tiiny AI. Tiiny and TiinyOS are theirs.\n" +
                     "• Installed from GitHub, not Google Play: updates come through Settings → App updates.\n" +
                     "• AI answers can be wrong. Check what matters, especially facts, figures and medical, legal or financial advice.")
                 AboutHead("Built with")
-                AboutBody("Kotlin and Jetpack Compose (Android), AndroidX WorkManager, Kotlin coroutines (Apache 2.0), JSch (BSD) for SSH, " +
+                AboutBody("Kotlin and Jetpack Compose (Android), AndroidX WorkManager, Kotlin coroutines (Apache 2.0), Conscrypt (Apache 2.0) for the " +
+                    "quantum-safe TLS, JSch (BSD) with Bouncy Castle (MIT) for SSH, PdfBox-Android (Apache 2.0) for PDFs, " +
                     "and JavaMail (EPL 2.0 / GPL 2.0 with Classpath Exception) for reading email. The NAS agent is Python's standard library only. " +
                     "Made by JacopoSmo, built with Claude (Anthropic), supported by his home Tiiny AI.")
             }
