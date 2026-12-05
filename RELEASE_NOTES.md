@@ -19,6 +19,10 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.4
+- **Set-up guides say what they set up:** with buttons set to signs only, each 📜 now has its target beside it
+  (IMAP, Proton, iCal, NAS, ntfy, Temperatures, SearXNG), so the guides are told apart at a glance.
+
 ## What's new in 5.7.3
 - **The app opens again (fixes the stop at start since 5.7.0):** one of the log's privacy filters, new in 5.7.0, had a
   pattern that Android's own regex engine refuses (a bare "}"), while the computer-side tests accept it. The log
