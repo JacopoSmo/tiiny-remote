@@ -60,6 +60,13 @@ android {
         compose = true
     }
 
+    // Android's own checks (a separate CI job): a report, not a stop.
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+        textReport = true
+        textOutput = file("build/lint.txt")
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
