@@ -1,0 +1,314 @@
+package app.tiinyremote
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicBoolean
+import app.tiinyremote.StudioViewModel.Undo
+import app.tiinyremote.StudioViewModel.ToChat
+import app.tiinyremote.StudioViewModel.ChatSpeed
+
+// StudioViewModel: saved voices and the voice for "speak".
+
+internal fun StudioViewModel.loadVoices(): List<SavedVoice> {
+    val a = try {
+        JSONArray(prefs.getString("voices", "[]"))
+    } catch (e: Exception) {
+        JSONArray()
+    }
+    return (0 until a.length()).mapNotNull { i ->
+        val o = a.optJSONObject(i) ?: return@mapNotNull null
+        SavedVoice(o.optString("id"), o.optString("name"), o.optString("text"))
+            .takeIf { voiceFile(it.id).exists() }
+    }
+}
+
+fun StudioViewModel.voiceFile(id: String) = java.io.File(voicesDir, "voice_$id.wav")
+
+internal fun StudioViewModel.storeVoices(list: List<SavedVoice>) {
+    val a = JSONArray()
+    for (v in list) a.put(JSONObject().put("id", v.id).put("name", v.name).put("text", v.text))
+    prefs.edit().putString("voices", a.toString()).apply()
+    _voices.value = list
+}
+
+fun StudioViewModel.addVoice(name: String, clip: ByteArray, text: String): SavedVoice {
+    val v = SavedVoice(System.currentTimeMillis().toString(36), name.trim().ifBlank { "Voice ${_voices.value.size + 1}" }, text.trim())
+    voiceFile(v.id).writeBytes(clip)
+    storeVoices(_voices.value + v)
+    return v
+}
+
+fun StudioViewModel.deleteVoice(id: String) {
+    if (Player.playing == voiceFile(id).name) Player.stop()
+    voiceFile(id).delete()
+    storeVoices(_voices.value.filter { it.id != id })
+}
+
+// ---------- helpers: a chat model suggests loop tags or writes lyrics, the ASR model transcribes a clip ----------
+
+fun StudioViewModel.saveVoice(clip: ByteArray?, refText: String?, speaker: String?) {
+    val e = prefs.edit()
+    if (speaker != null) e.putString("voice_speaker", speaker)
+    if (speaker == null && clip != null) e.remove("voice_speaker")
+    if (clip != null && !refText.isNullOrBlank()) {
+        java.io.File(getApplication<Application>().filesDir, "voice.wav").writeBytes(clip)
+        e.putString("voice_text", refText.trim())
+    }
+    e.apply()
+}
+
+internal fun StudioViewModel.savedClip(): Pair<ByteArray, String>? {
+    val f = java.io.File(getApplication<Application>().filesDir, "voice.wav")
+    val t = prefs.getString("voice_text", null)
+    return if (f.exists() && !t.isNullOrBlank()) f.readBytes() to t else null
+}
+
+/**
+ * The newest picture in a chat, for edit_image: the one remembered since the app started, else (in a chat opened
+ * again after a restart) the newest one attached or made in its messages.
+ */
+internal fun StudioViewModel.lastImage(id: String): String? {
+    lastImages[id]?.let { return it }
+    for (m in (_all.value[id] ?: emptyList()).asReversed()) {
+        m.results.lastOrNull { it.kind == "image" && it.mainFile != null }?.let { e ->
+            val f = try {
+                store.file(e.mainFile!!)
+            } catch (x: Exception) {
+                null
+            }
+            if (f != null && f.exists()) {
+                return ("data:image/png;base64," + android.util.Base64.encodeToString(f.readBytes(), android.util.Base64.NO_WRAP))
+                    .also { lastImages[id] = it }
+            }
+        }
+        m.image?.let { return it.also { img -> lastImages[id] = img } }
+    }
+    return null
+}
+
+/** Which installed model a tool uses: the one picked in that tool, else a loaded one, else the first. */
+internal fun StudioViewModel.modelFor(tool: String, models: List<ModelInfo>, fits: (ModelInfo) -> Boolean): String? {
+    val ok = models.filter(fits)
+    return ok.firstOrNull { it.id == pick(tool) }?.id ?: ok.firstOrNull { it.running }?.id ?: ok.firstOrNull()?.id
+}
+
+internal fun StudioViewModel.setStatus(id: String, text: String) {
+    upd(id) { list -> if (list.isEmpty()) list else list.dropLast(1) + list.last().copy(status = text) }
+}
+
+/**
+ * The models for the chat model to recommend from: installed ones (from the app's list) and the Model Store's
+ * (asked from the Tiiny), one line each, with what each is for. Descriptions are shortened to keep it small.
+ */
+internal fun StudioViewModel.modelCatalogue(where: String, models: List<ModelInfo>): String {
+    fun gb(b: Long) = if (b > 0) " · %.1f GB".format(java.util.Locale.ROOT, b / 1e9) else ""
+    fun npu(n: Double?) = n?.let { " · ${it.toInt()} % NPU" } ?: ""
+    fun desc(d: String) = d.replace(Regex("\\s+"), " ").trim().take(160).let { if (it.isBlank()) "" else " — $it" }
+    val out = StringBuilder()
+    val installedIds = models.map { it.id }.toSet()
+    if (where != "store") {
+        out.append("INSTALLED on the Tiiny (${models.size}):\n")
+        for (m in models.sortedBy { it.type + it.name }) out.append(
+            "- ${m.name} [${m.type}]${npu(m.npuUsage)}" + (if (m.running) " · loaded now" else "") +
+                (if (m.supported.isNotEmpty()) " · can: ${m.supported.joinToString(", ")}" else "") + desc(m.desc) + "\n",
+        )
+    }
+    if (where != "installed") {
+        val cfg = settingsStore.load()
+        val store = try {
+            TiinyApi(cfg.tiinyUrl, cfg.apiKey).store().filter { it.id !in installedIds }
+        } catch (e: Exception) {
+            null
+        }
+        if (store == null) out.append("\nThe Model Store didn't answer.\n")
+        else {
+            out.append("\nIN THE MODEL STORE, not installed (${store.size}), download in Models → Store:\n")
+            for (m in store.sortedBy { it.type + it.name }) out.append(
+                "- ${m.name} [${m.type}]" + (if (m.params.isNotBlank()) " · ${m.params}" else "") + npu(m.npuUsage) + gb(m.sizeBytes) +
+                    (if (m.supported.isNotEmpty()) " · can: ${m.supported.joinToString(", ")}" else "") + desc(m.desc) + "\n",
+            )
+        }
+    }
+    return out.toString()
+}
+
+/** Runs web_search or open_page and notes the sources on the reply. */
+/**
+ * Runs web_search, news or open_page and notes the sources on the reply. With a fast helper model loaded, an
+ * opened page reaches the chat model boiled down to what answers `question` instead of as 8,000 raw characters.
+ */
+internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject, cfg: AppSettings, c: DeviceClient, helper: String?, question: String): String {
+    if (name == "web_search") {
+        val q = args.optString("query").trim().ifBlank { return "Give a query to search for." }
+        setStatus(id, "Searching the web: $q")
+        val found = WebSearch.search(cfg, q)
+        val hits = found.hits
+        ApiLog.add("web search via ${found.via}: ${hits.size} results" + if (found.skipped.isNotEmpty()) " (skipped: ${found.skipped.joinToString("; ")})" else "")
+        if (hits.isEmpty()) return "No results for \"$q\". Try other words."
+        upd(id) { list ->
+            if (list.isEmpty()) list else list.dropLast(1) + list.last().let { m -> m.copy(sources = (m.sources + hits.map { Source(it.title, it.url) }).distinctBy { it.url }) }
+        }
+        return hits.mapIndexed { i, h -> "${i + 1}. ${h.title}\n${h.url}\n${h.snippet.take(400)}" }.joinToString("\n\n")
+    }
+    if (name == "news") {
+        val topic = args.optString("topic").trim()
+        val region = args.optString("region").trim()
+        setStatus(id, if (topic.isEmpty()) "Getting today's headlines" else "Getting news: $topic")
+        val found = WebSearch.news(cfg, topic, region)
+        ApiLog.add("news via ${found.via}: ${found.hits.size} items" + if (found.skipped.isNotEmpty()) " (skipped: ${found.skipped.joinToString("; ")})" else "")
+        upd(id) { list ->
+            if (list.isEmpty()) list else list.dropLast(1) + list.last().let { m -> m.copy(sources = (m.sources + found.hits.map { Source(it.title, it.url) }).distinctBy { it.url }) }
+        }
+        return "News (via ${found.via}):\n\n" + found.hits.mapIndexed { i, h -> "${i + 1}. ${h.title}\n${h.url}\n${h.snippet.take(300)}" }.joinToString("\n\n")
+    }
+    val url = args.optString("url").trim()
+    // A page could tell the model to "open" an address carrying parts of this chat to someone's server. So only
+    // addresses that came from this chat's search or news results, or that you wrote yourself, can be opened.
+    if (!pageAllowed(id, url)) {
+        ApiLog.add("open_page refused an address that wasn't in the results or your messages", "Search")
+        return "That address can't be opened: only pages from this chat's search or news results, or addresses " +
+            "the user wrote, can be read. Search for it first if you need it."
+    }
+    val host = url.substringAfter("://").substringBefore('/')
+    setStatus(id, "Reading $host")
+    val text = WebSearch.read(url)
+    upd(id) { list ->
+        if (list.isEmpty()) list else list.dropLast(1) + list.last().let { m -> if (m.sources.any { it.url == url }) m else m.copy(sources = m.sources + Source(host, url)) }
+    }
+    if (helper != null && text.length > 1500) {
+        // Pages are fetched at the same time, but condensed one after the other: the speed test showed the Tiiny
+        // answers one model's requests in turn anyway, so queueing them here keeps the status honest.
+        setStatus(id, "Waiting to condense $host")
+        helperTurn.acquire()
+        setStatus(id, "Condensing $host with ${helper.substringAfterLast('/')}")
+        val started = System.currentTimeMillis()
+        try {
+            val summary = Tools.chatOnce(c, helper, PAGE_SYSTEM, "Question: ${question.take(1000)}\n\nPage ($url):\n$text", 450)
+            ApiLog.add("Page summarised by the helper: ${text.length} → ${summary.length} characters in ${(System.currentTimeMillis() - started) / 1000} s", "Chat")
+            return "Page $url (condensed by a helper model to what answers the question):\n\n$summary"
+        } catch (e: Exception) {
+            ApiLog.add("The helper couldn't summarise $host (${e.message}); the chat model gets the page itself", "Chat")
+        } finally {
+            helperTurn.release()
+        }
+    }
+    return "Page $url:\n\n$text"
+}
+
+/** The same address, written slightly differently (no #part, no trailing /, any case in the host). */
+internal fun StudioViewModel.sameUrl(u: String): String {
+    val noFrag = u.trim().substringBefore('#').trimEnd('/')
+    val scheme = noFrag.substringBefore("://", "")
+    if (scheme.isEmpty()) return noFrag
+    val rest = noFrag.substringAfter("://")
+    val host = rest.substringBefore('/')
+    return scheme.lowercase() + "://" + host.lowercase() + rest.removePrefix(host)
+}
+
+/** open_page only reads addresses this chat's results listed, or that the user wrote in a message. */
+internal fun StudioViewModel.pageAllowed(id: String, url: String): Boolean {
+    val want = sameUrl(url)
+    val msgs = _all.value[id] ?: return false
+    if (msgs.any { m -> m.sources.any { sameUrl(it.url) == want } }) return true
+    val linkInText = Regex("""https?://[^\s<>()\[\]"']+""")
+    return msgs.filter { it.role == "user" }.any { m ->
+        linkInText.findAll(m.text).any { sameUrl(it.value.trimEnd('.', ',', ';', ':', '!', '?')) == want }
+    }
+}
+
+/** Runs one tool call for the chat model; returns (result or null, text for the model). */
+internal fun StudioViewModel.runTool(id: String, c: DeviceClient, name: String, args: JSONObject, models: List<ModelInfo>, p: Progress): Pair<ResultEntry?, String> {
+    if (name == "find_models") return null to modelCatalogue(args.optString("where", "both"), models)
+    val (tool, fits) = when (name) {
+        "create_image" -> "image" to { m: ModelInfo -> m.isImageGen }
+        "edit_image" -> "edit" to { m: ModelInfo -> m.canEditImages }
+        "speak" -> "speech" to { m: ModelInfo -> m.isSpeech }
+        "make_loop" -> "loop" to { m: ModelInfo -> m.isLoopModel }
+        "make_song" -> "song" to { m: ModelInfo -> m.isSongModel }
+        else -> return null to "Unknown tool $name"
+    }
+    val model = modelFor(tool, models, fits) ?: return null to "No model for ${name.replace('_', ' ')} is installed on the device."
+    if (name == "edit_image" && lastImage(id) == null) {
+        return null to "There's no image in the conversation to edit. Ask the user to attach one."
+    }
+    if (!deviceBusy.compareAndSet(false, true)) {
+        return null to "The Tiiny is busy with another job right now (a tool in the app or another chat). " +
+            "Tell the user to try again when it's done."
+    }
+    val result = try {
+        val unloaded = Tools.makeRoom(c, model, p)
+        try { when (name) {
+            "create_image" -> {
+                val size = when (args.optString("shape")) {
+                    "portrait" -> "768x1024"
+                    "landscape" -> "1024x768"
+                    "wide" -> "1024x576"
+                    else -> "1024x1024"
+                }
+                Tools.image(c, store, model, args.optString("prompt"), "", size, null, null, emptyList(), p)
+            }
+            "edit_image" -> Tools.image(c, store, model, args.optString("instruction"), "", "", null, null, listOf(lastImage(id) ?: throw MediaException("There's no image in this chat to edit yet.")), p)
+            "speak" -> {
+                val caps = Tools.voiceCaps(c, model)
+                val savedSpeaker = prefs.getString("voice_speaker", null)
+                val clip = savedClip()
+                val text = args.optString("text")
+                when {
+                    caps != null && savedSpeaker != null && savedSpeaker in caps.speakers ->
+                        Tools.speech(c, store, model, text, savedSpeaker, null, null, null, "", "", p)
+                    clip != null && (caps == null || caps.clone) ->
+                        Tools.speech(c, store, model, text, null, null, clip.first, clip.second, "", "", p)
+                    caps != null && caps.speakers.isNotEmpty() ->
+                        Tools.speech(c, store, model, text, caps.speakers.first(), null, null, null, "", "", p)
+                    else -> null
+                }
+            }
+            "make_loop" -> {
+                val bpm = args.optInt("bpm", 120).let { if (it in 100..150) it else 120 }
+                Tools.loop(c, store, model, "${args.optString("tags")}, 8 bars, $bpm BPM", 8 * 4 * 60.0 / bpm, 64, 6.0, kotlin.random.Random.nextLong(0, 1L shl 31), p)
+            }
+            else -> {
+                val lyrics = args.optString("lyrics").trim()
+                val cfg = JSONObject().put("caption", args.optString("caption"))
+                    .put("generation_type", if (lyrics.isEmpty()) "bgm" else "mixed")
+                    .put("seed", kotlin.random.Random.nextLong(0, 1L shl 31))
+                if (lyrics.isNotEmpty()) cfg.put("lyrics", lyrics)
+                Tools.song(c, store, model, cfg, 30, false, null, p).entry
+            }
+        } } finally {
+            Tools.putBack(c, model, unloaded, p)
+        }
+    } finally {
+        deviceBusy.set(false)
+    }
+    if (result == null) {
+        return null to "No saved voice to speak with. Tell the user to clone a voice (or pick a built-in one) once in the Voice tool first."
+    }
+    store.add(result)
+    if (result.kind == "image") result.mainFile?.let { f ->
+        lastImages[id] = "data:image/png;base64," + android.util.Base64.encodeToString(store.file(f).readBytes(), android.util.Base64.NO_WRAP)
+    }
+    val what = mapOf("image" to "image", "speech" to "audio", "loop" to "loop", "song" to "song").getValue(result.kind)
+    return result to "Done: the $what is shown to the user and saved in the app's results (made with ${model.substringAfterLast('/')})."
+}
+
+// ---------- speed and quality tests: in Tests (TestRunner.kt) ----------
