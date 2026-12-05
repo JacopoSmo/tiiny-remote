@@ -2,12 +2,13 @@ package app.tiinyremote
 
 import org.json.JSONArray
 import org.json.JSONObject
-
-/** Qwen-Image's prompt enhancers ("…-PE-T2I", "…-PE-I2I"): chat models made to rewrite image prompts, never tested. */
-internal fun isPromptEnhancerName(name: String) = name.contains("-PE-", ignoreCase = true)
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+
+
+/** Qwen-Image's prompt enhancers ("…-PE-T2I", "…-PE-I2I"): chat models made to rewrite image prompts, never tested. */
+internal fun isPromptEnhancerName(name: String) = name.contains("-PE-", ignoreCase = true)
 
 /** [busy]: the Tiiny took the connection but didn't answer in time (a test or a long answer keeps it busy). */
 class TiinyException(val kind: Kind, message: String, val busy: Boolean = false) : Exception(message) {

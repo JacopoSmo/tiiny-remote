@@ -81,8 +81,6 @@ android {
 // pdfbox-android brings an older Bouncy Castle (bcprov-jdk15to18): the newer one (for JSch's quantum-safe SSH) serves both.
 configurations.all {
     exclude(group = "org.bouncycastle", module = "bcprov-jdk15to18")
-    exclude(group = "org.bouncycastle", module = "bcpkix-jdk15to18")
-    exclude(group = "org.bouncycastle", module = "bcutil-jdk15to18")
 }
 
 dependencies {
@@ -114,8 +112,6 @@ dependencies {
     implementation("com.github.mwiede:jsch:0.2.26")
     // Bouncy Castle: JSch's quantum-safe SSH key exchanges (ML-KEM-768, NTRU Prime) need it on Android.
     implementation("org.bouncycastle:bcprov-jdk18on:1.80")
-    // pdfbox's encrypted PDFs: the matching Bouncy Castle parts in the same version (its own older ones left out).
-    implementation("org.bouncycastle:bcpkix-jdk18on:1.80")
     // Conscrypt in a newer version than Android's own: TLS with the quantum-safe key exchange X25519MLKEM768 (Tls.kt).
     implementation("org.conscrypt:conscrypt-android:2.9.0")
     // Reading PDFs attached in Chat (text only, on the phone).
