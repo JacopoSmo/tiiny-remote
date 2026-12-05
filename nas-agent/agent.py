@@ -5,6 +5,8 @@ Runs the automations you mark "on the NAS" in the Tiiny Remote app around the cl
 The app sends it the automations and what they need (Tiiny address and key, search, email, calendar link, push);
 it keeps the results for the app to fetch. Standard library only: nothing to install.
 """
+import base64
+import copy
 import datetime as dt
 import email
 import email.header
@@ -18,8 +20,10 @@ import ipaddress
 import json
 import os
 import re
+import shutil
 import socket
 import ssl
+import subprocess
 import sys
 import threading
 import time
@@ -124,9 +128,19 @@ def save(path, data):
 def configs():
     """Each app's own setup: the normal app and the experimental one ("exp") share the NAS without overwriting each
     other. A setup saved by agents before 1.5 (one for everybody) counts as the normal app's."""
+    # Read from disk only when the file changed (2.7.2): it was read whole on every request to the Tiiny.
+    try:
+        stamp = os.stat(CONFIG_F).st_mtime_ns
+    except OSError:
+        stamp = None
     with LOCK:
-        raw = load(CONFIG_F, {})
+        if CONFIG_CACHE.get("stamp") != stamp or stamp is None or CONFIG_CACHE.get("path") != CONFIG_F:
+            CONFIG_CACHE.update(stamp=stamp, path=CONFIG_F, raw=load(CONFIG_F, {}))
+        raw = copy.deepcopy(CONFIG_CACHE["raw"])  # a caller changing what it got can't change the cache
     return raw["apps"] if isinstance(raw.get("apps"), dict) else ({"normal": raw} if raw else {})
+
+
+CONFIG_CACHE = {}
 
 
 def app_of(value):
@@ -1007,6 +1021,13 @@ class Stopped(Exception):
     pass
 
 
+class NightOver(Exception):
+    """The night window closed while a night job ran: it stops between steps and waits for the next night."""
+
+
+NIGHT_JOBS = {}  # running night jobs: id -> app (their window is checked between steps)
+
+
 def jobs_all():
     with LOCK:
         return load(JOBS_F, [])
@@ -1126,6 +1147,14 @@ def check_stop(jid, step_ok=True):
     s = JOB_STOP.get(jid)
     if s in ("now", "delete") or (s == "step" and step_ok):
         raise Stopped()
+    # A night job past the window's end: morning automations get the Tiiny (2.7.2); it goes on the next night.
+    if step_ok and jid in NIGHT_JOBS:
+        try:
+            closed = not night_open(configs().get(NIGHT_JOBS[jid]) or {})
+        except Exception:
+            closed = False
+        if closed:
+            raise NightOver()
 
 
 # --- talking to the Tiiny without the automations' retries (tests must time each request) ---
@@ -1846,7 +1875,6 @@ def audio_ext(b):
 
 
 def run_image(j, say):
-    import base64
     s, jid = j["spec"], j["id"]
     make_room(jid, s["model"], say)
     body = dict(s["body"])
@@ -1923,7 +1951,6 @@ def run_speech(j, say):
 
 
 def run_music(j, say):
-    import base64
     s, jid = j["spec"], j["id"]
     model = s["model"]
     make_room(jid, model, say)
@@ -1962,7 +1989,7 @@ def run_music(j, say):
 STREAM_IDLE_S = 240
 
 
-def chat_streamed(jid, model, body, say, timeout=1800, info=None):
+def chat_streamed(jid, model, body, say, info=None):
     """A long answer, streamed: the Tiiny's gateway cuts a request that sends nothing for about 10 minutes (a long
     think, a long text), so the pieces keep the line busy. Returns (the answer without its thinking, seconds).
     [info], if given, gets "thought" (characters of thinking and answer), "finish" (why it ended: "length" = at
@@ -2042,11 +2069,11 @@ def interrupt_stuck():
         log(f"Interrupting failed ({e}); asking again anyway.")
 
 
-def chat_streamed_retry(jid, model, body, say, timeout=1800, info=None):
+def chat_streamed_retry(jid, model, body, say, info=None):
     """chat_streamed with two tries more on a 5xx (a just-loaded model, the Tiiny busy for a moment)."""
     for retry in range(3):
         try:
-            return chat_streamed(jid, model, body, say, timeout, info)
+            return chat_streamed(jid, model, body, say, info)
         except Lost as e:
             # Stuck once: asked again (the model reloaded if it's gone); stuck twice: given up, the test goes on.
             if "seems stuck" not in str(e) or retry >= 1:
@@ -2528,6 +2555,8 @@ def run_job(j):
         save(JOBS_F, lst)
     PROGRESS[jid] = "starting"
     status, summary, result, fault = "failed", "The agent stopped this job unexpectedly.", {}, None
+    if night:
+        NIGHT_JOBS[jid] = app
     try:
         before = None
         if night:
@@ -2560,6 +2589,8 @@ def run_job(j):
             status = "done"
         except Stopped:
             result, summary, status = {}, "Stopped.", "stopped"
+        except NightOver:
+            result, summary, status = {}, "The night ended before it finished: it starts again the next night.", "queued"
         except Exception as e:
             result, summary, status = {}, str(e) if isinstance(e, RuntimeError) else f"{e.__class__.__name__}: {e}", "failed"
             if not isinstance(e, RuntimeError):
@@ -2582,8 +2613,12 @@ def run_job(j):
     finally:
         # Always the final state, even when something above failed (a full disk): never "running" for good.
         deleting = JOB_STOP.get(jid) == "delete"
-        job_update(jid, status=status, finished=int(time.time() * 1000), progress="", summary=summary,
-                   files=result.get("files", []), fault=bool(fault))
+        NIGHT_JOBS.pop(jid, None)
+        if status == "queued":
+            job_update(jid, status="queued", started=0, progress="", summary=summary)
+        else:
+            job_update(jid, status=status, finished=int(time.time() * 1000), progress="", summary=summary,
+                       files=result.get("files", []), fault=bool(fault))
         if deleting:
             with LOCK:
                 lst = load(JOBS_F, [])
@@ -2639,7 +2674,6 @@ def tidy_jobs():
 
 
 def remove_job_files(jid):
-    import shutil
     if JOB_ID.fullmatch(jid or ""):
         shutil.rmtree(os.path.join(JOBS_DIR, jid), ignore_errors=True)
 
@@ -2916,7 +2950,6 @@ def cool_down(jid, say):
 
 def ssh_key():
     """The agent's public key, made on first use (kept in /data/ssh; the private part never leaves the NAS)."""
-    import subprocess
     os.makedirs(SSH_DIR, mode=0o700, exist_ok=True)
     if not os.path.exists(SSH_KEY):
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "tiiny-remote-nas-temperatures", "-f", SSH_KEY],
@@ -2974,7 +3007,6 @@ SSH_KEX = {}  # the key exchange the Tiiny's SSH agreed to, read once (agent 2.7
 
 def read_temps():
     """One reading; raises RuntimeError with a plain reason."""
-    import subprocess
     host = tiiny_host()
     if not host:
         raise RuntimeError("The app hasn't sent the Tiiny's address yet.")
@@ -3123,7 +3155,6 @@ def pq_conf():
 
 def pq_probe(host, port, mode="tls"):
     """'quantum-safe', 'classical' (encrypted, without ML-KEM) or 'unreachable: …', for one server."""
-    import subprocess
     def run(pq):
         env = dict(os.environ, OPENSSL_CONF=pq_conf()) if pq else {k: v for k, v in os.environ.items() if k != "OPENSSL_CONF"}
         try:
@@ -3208,8 +3239,6 @@ def tls_startup_check():
 def tls_context():
     """The agent's own certificate (made once, kept in /data/tls): the app pins it the first time it connects, so the
     token and the settings (an email password, say) travel encrypted on the home network. None without openssl."""
-    import ssl
-    import subprocess
     os.makedirs(TLS_DIR, exist_ok=True)
     cert, key = os.path.join(TLS_DIR, "cert.pem"), os.path.join(TLS_DIR, "key.pem")
     if not (os.path.exists(cert) and os.path.exists(key)):
@@ -3226,7 +3255,6 @@ def tls_context():
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     ctx.load_cert_chain(cert, key)
     # The fingerprint as the app's Test shows it: the same here means the app pinned this agent, not an impostor.
-    import hashlib
     with open(cert, encoding="ascii") as f:
         fp = hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).hexdigest()
     log("Certificate fingerprint (compare with the app's Test): " + ":".join(fp[i:i + 2] for i in range(0, 16, 2)).upper())

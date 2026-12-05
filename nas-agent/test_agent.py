@@ -1061,3 +1061,27 @@ class Hardening(unittest.TestCase):
         self.assertTrue(agent.held())
         agent.HOLD.clear()
         self.assertFalse(agent.held())
+
+
+class NightAndCache(unittest.TestCase):
+    def test_night_job_stops_after_the_window(self):
+        agent.NIGHT_JOBS["n1"] = "normal"
+        try:
+            with mock.patch.object(agent, "configs", return_value={"normal": {"night": {"on": False}}}):
+                with self.assertRaises(agent.NightOver):
+                    agent.check_stop("n1", step_ok=True)
+                agent.check_stop("n1", step_ok=False)  # not in the middle of a step
+        finally:
+            agent.NIGHT_JOBS.pop("n1", None)
+
+    def test_config_read_again_when_the_file_changes(self):
+        d = tempfile.mkdtemp()
+        f = os.path.join(d, "config.json")
+        with mock.patch.object(agent, "CONFIG_F", f):
+            agent.save(f, {"apps": {"normal": {"x": 1}}})
+            self.assertEqual(1, agent.configs()["normal"]["x"])
+            agent.configs()["normal"]["x"] = 5  # a caller changing its copy
+            self.assertEqual(1, agent.configs()["normal"]["x"])
+            os.utime(f, ns=(1, 1))
+            agent.save(f, {"apps": {"normal": {"x": 2}}})
+            self.assertEqual(2, agent.configs()["normal"]["x"])
