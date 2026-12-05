@@ -26,6 +26,20 @@ object CrashNote {
         }
     }
 
+    /**
+     * A crash within two minutes of the previous start (the app stops each time it opens): its text, to show instead of
+     * starting the app again into the same crash. Null otherwise.
+     */
+    fun startLoop(ctx: Context): String? {
+        val f = file(ctx)
+        if (!f.exists() || System.currentTimeMillis() - f.lastModified() > 120_000L) return null
+        val started = ctx.getSharedPreferences("crash", Context.MODE_PRIVATE).getLong("started", 0L)
+        return if (f.lastModified() - started in 0..60_000L) runCatching { f.readText() }.getOrNull() else null
+    }
+
+    /** When this start began (a crash soon after it counts as a crash at start). */
+    fun started(ctx: Context) = ctx.getSharedPreferences("crash", Context.MODE_PRIVATE).edit().putLong("started", System.currentTimeMillis()).commit()
+
     /** Puts the last crash, if any, into the log once. */
     fun report(ctx: Context) {
         val f = file(ctx)

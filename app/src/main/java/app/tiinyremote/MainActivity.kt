@@ -15,6 +15,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +59,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashNote.install(this)
+        // Stopped at its last start: the reason is shown (to share) instead of starting into the same crash again.
+        CrashNote.startLoop(this)?.let { why ->
+            setContent { CrashScreen(why, onShare = { shareText(why) }, onStart = { CrashNote.report(this); recreate() }) }
+            return
+        }
+        CrashNote.started(this)
         CrashNote.report(this)
         Recs.load(this)
         Backup.applySecrets(this) // after a restore: the backup's passwords, sealed again with this phone's key
@@ -147,4 +155,35 @@ object Nav {
     val translateClip = kotlinx.coroutines.flow.MutableStateFlow(false)
     /** A part of a page to scroll to once it's open ("night": Settings → Night shift, with the queue). */
     val focus = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+}
+
+
+/** The app stopped as it started: what happened, to share, and a way to try again. */
+@androidx.compose.runtime.Composable
+private fun CrashScreen(why: String, onShare: () -> Unit, onStart: () -> Unit) {
+    androidx.compose.material3.MaterialTheme {
+        androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize()) {
+            androidx.compose.foundation.layout.Column(
+                androidx.compose.ui.Modifier.fillMaxSize().padding(16.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+            ) {
+                androidx.compose.material3.Text("Tiiny Remote stopped as it started", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+                androidx.compose.material3.Text("Please share this with the developer (GitHub issue or the chat you use): it says where it stopped. Nothing private is in it.")
+                androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.Button(onClick = onShare) { androidx.compose.material3.Text("Share") }
+                    androidx.compose.material3.OutlinedButton(onClick = onStart) { androidx.compose.material3.Text("Try to start again") }
+                }
+                androidx.compose.material3.Text(ApiLog.redact(why), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+private fun android.app.Activity.shareText(text: String) {
+    runCatching {
+        startActivity(android.content.Intent.createChooser(
+            android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "Tiiny Remote stopped at start:\n" + ApiLog.redact(text)),
+            "Share",
+        ))
+    }
 }

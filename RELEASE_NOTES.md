@@ -19,6 +19,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.1
+- **When the app stops as it starts:** the next start shows why (with Share and Try to start again) instead of
+  stopping again; the reason is written down from the very first moment of the start. A test in CI now starts the app
+  and opens every page.
+
 ## What's new in 5.7.0
 Update the NAS agent to **2.7.2**.
 - **Connectors:** ⊘ Revoke beside "Allowed ✓" in Calendar (Android takes the access back when the app is next closed;
