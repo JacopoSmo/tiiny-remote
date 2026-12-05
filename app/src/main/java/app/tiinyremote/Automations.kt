@@ -1132,7 +1132,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.6.8"
+    const val NEWEST = "2.6.9"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)
@@ -1163,6 +1163,11 @@ object NasAgent {
     }
 
     fun jobResult(c: Connectors, id: String): JSONObject = JSONObject(call(c, "GET", "/jobs/$id/result", timeoutSec = 60).second)
+
+    /** A queued night job runs now instead (agent 2.6.9). */
+    fun runJobNow(c: Connectors, id: String) {
+        call(c, "POST", "/jobs/$id/now", JSONObject())
+    }
 
     /** A failed or stopped job queued again on the NAS, as it was (agent 2.2.2). */
     fun retryJob(c: Connectors, id: String) {

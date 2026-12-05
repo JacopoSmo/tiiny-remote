@@ -689,6 +689,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                         }
                     }
                 }
+                // Not loaded: loaded with one tap now (makes room as a load from Models does), without waiting.
+                if (m != null && !m.running) TextButton(onClick = { vm.load(m) }) { BtnLabel("Load", symbol = "▶") }
                 Switch(checked = slot.on, enabled = m != null || slot.on, onCheckedChange = {
                     vm.setDisplay(when (slot.task) {
                         "decide" -> cur.copy(keepDecide = it)

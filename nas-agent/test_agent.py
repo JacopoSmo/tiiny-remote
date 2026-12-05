@@ -927,3 +927,30 @@ class QwenSampling(unittest.TestCase):
         self.assertEqual(0.8, agent.qwen_sampling({}, "Qwen/Qwen3.8-27B", thinking=False)["top_p"])
         self.assertEqual({}, agent.qwen_sampling({}, "openai/gpt-oss-20b"))
         self.assertEqual(0.0, agent.qwen_sampling({"temperature": 0.0}, "Qwen/Qwen3.8-27B")["temperature"])
+
+
+class LeftOverJobs(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.p = mock.patch.object(agent, "JOBS_F", os.path.join(self.d, "jobs.json"))
+        self.p.start()
+        agent.save(agent.JOBS_F, [{"id": "a", "status": "running", "kind": "quality", "app": "normal", "when": "night"},
+                                  {"id": "b", "status": "queued", "kind": "speed", "app": "normal", "when": "night"}])
+
+    def tearDown(self):
+        self.p.stop()
+
+    def test_running_after_restart_is_queued_again(self):
+        agent.requeue_interrupted()
+        self.assertEqual("queued", next(j for j in agent.load(agent.JOBS_F, []) if j["id"] == "a")["status"])
+
+    def test_a_left_over_running_job_stops_at_once(self):
+        agent.CTX.app = "normal"
+        self.assertTrue(agent.stop_job("a", False))
+        self.assertEqual("stopped", next(j for j in agent.load(agent.JOBS_F, []) if j["id"] == "a")["status"])
+
+    def test_run_now(self):
+        agent.CTX.app = "normal"
+        self.assertTrue(agent.run_now("b"))
+        self.assertEqual("now", next(j for j in agent.load(agent.JOBS_F, []) if j["id"] == "b")["when"])
+        self.assertFalse(agent.run_now("a"))
