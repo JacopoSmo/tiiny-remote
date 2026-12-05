@@ -44,7 +44,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                     StatsTable(
                         "Your chats", mine,
                         listOf(
-                            StatCol("Model", { short(it.model) }),
+                            StatCol("Model", { short(it.model) }, cap = NAME_CAP),
                             StatCol("Alone t/s", { n1(it.alone) }, { it.alone }),
                             StatCol("Beside t/s", { n1(it.beside) }, { it.beside }),
                             StatCol("First word", { secs(it.firstWord) }, { it.firstWord }, higherBetter = false),
@@ -78,8 +78,8 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                 StatsTable(
                     "Speed tests", pairs,
                     listOf(
-                        StatCol("Main", { short(it.big) }),
-                        StatCol("Helper", { short(it.small) }),
+                        StatCol("Main", { short(it.big) }, cap = NAME_CAP),
+                        StatCol("Helper", { short(it.small) }, cap = NAME_CAP),
                         StatCol("Main t/s", { n1(it.bigRate) }, { it.bigRate }),
                         StatCol("Main code t/s", { n1(it.bigCode) }, { it.bigCode }),
                         StatCol("Main writes", { n1(it.bigDecode) + if (it.bigCodeDecode.isNaN()) "" else " / " + n1(it.bigCodeDecode) }, { it.bigDecode }),

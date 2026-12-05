@@ -28,14 +28,25 @@ import androidx.compose.ui.unit.dp
 
 /**
  * One column of a statistics table: its heading, the text of a row (the column is as wide as its widest cell), and, for a column with a best value, the
- * number and whether higher or lower is better (the best gets 🏆).
+ * number and whether higher or lower is better (the best gets 🏆). [cap]: at most that many characters show (model
+ * names: 25, the rest as "…"); sorting still goes by the whole text.
  */
 class StatCol<T>(
     val title: String,
     val text: (T) -> String,
     val value: ((T) -> Double?)? = null,
     val higherBetter: Boolean = true,
-)
+    val cap: Int = 0,
+) {
+    /** The row's text as shown: cut to [cap] characters, the last of them "…". */
+    fun shown(row: T): String = text(row).let { t -> if (cap in 1 until t.length) t.take(cap - 1) + "…" else t }
+}
+
+/** At most this many characters of a model's name show in a statistics table. */
+const val NAME_CAP = 25
+
+/** A heading as shown: "t/s" and the like stay whole on one line (word joiners around the slash). */
+private fun headText(t: String) = t.replace("/", "\u2060/\u2060")
 
 /** A named order of the rows ("Best together"): the chip above the table. */
 class StatSort<T>(val label: String, val comparator: Comparator<T>)
@@ -65,17 +76,21 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val cellStyle = MaterialTheme.typography.bodySmall
-    val widths = cols.mapIndexed { i, c ->
+    val widthsPx = cols.mapIndexed { i, c ->
         fun w(t: String, bold: Boolean) = measurer.measure(t, cellStyle.copy(fontWeight = if (bold) FontWeight.Bold else null), softWrap = false, maxLines = 1).size.width
         val cells = rows.maxOfOrNull { r ->
             val top = best[i] != null && c.value?.invoke(r).real() == best[i]
-            w(if (top) "🏆 " + c.text(r) else c.text(r), top)
+            w(if (top) "🏆 " + c.shown(r) else c.shown(r), top)
         } ?: 0
         // The heading: its longest word, or half of it on two lines, plus room for the sort arrow.
-        val words = (c.title + " ▼").split(' ').filter { it.isNotEmpty() }
-        val head = maxOf(words.maxOf { w(it, true) }, w(c.title + " ▼", true) / 2)
-        with(density) { maxOf(cells, head).toDp() } + CELL_PAD * 2 + 2.dp
+        val words = headText(c.title + " ▼").split(' ').filter { it.isNotEmpty() }
+        val head = maxOf(words.maxOf { w(it, true) }, w(headText(c.title + " ▼"), true) / 2)
+        maxOf(cells, head)
     }
+    val widths = widthsPx.map { with(density) { it.toDp() } + CELL_PAD * 2 + 2.dp }
+    // A heading on more than one line is centred over its column; one on a single line starts at the left, as the cells.
+    fun headOneLine(i: Int, t: String) =
+        measurer.measure(headText(t), cellStyle.copy(fontWeight = FontWeight.Bold), softWrap = false, maxLines = 1).size.width <= widthsPx[i]
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         if (sorts.size > 1) Row(
@@ -90,7 +105,8 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
                 for ((i, c) in cols.withIndex()) {
                     val arrow = if (byCol != i) "" else if (flipped) " ▲" else " ▼"
                     TableCell(
-                        c.title + arrow, widths[i], bold = true, lines = 3,
+                        headText(c.title + arrow), widths[i], bold = true, lines = 3,
+                        centred = !headOneLine(i, c.title + arrow),
                         modifier = Modifier.clickable {
                             if (byCol == i) flipped = !flipped else { byCol = i; flipped = false }
                         },
@@ -101,7 +117,7 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
             for (r in sorted) Row {
                 for ((i, c) in cols.withIndex()) {
                     val top = best[i] != null && c.value?.invoke(r).real() == best[i]
-                    TableCell(if (top) "🏆 " + c.text(r) else c.text(r), widths[i], bold = top)
+                    TableCell(if (top) "🏆 " + c.shown(r) else c.shown(r), widths[i], bold = top)
                 }
             }
         }
@@ -149,12 +165,13 @@ private val CELL_PAD = 2.dp
 
 /** A table cell, as wide as its column's widest cell (StatsTable measures them); headings may wrap ([lines]). */
 @Composable
-internal fun TableCell(text: String, width: Dp, bold: Boolean = false, lines: Int = 1, modifier: Modifier = Modifier) = Text(
+internal fun TableCell(text: String, width: Dp, bold: Boolean = false, lines: Int = 1, centred: Boolean = false, modifier: Modifier = Modifier) = Text(
     text,
     modifier = modifier.width(width).padding(vertical = 3.dp, horizontal = CELL_PAD),
     style = MaterialTheme.typography.bodySmall,
     fontWeight = if (bold) FontWeight.Bold else null,
     maxLines = lines,
+    textAlign = if (centred) androidx.compose.ui.text.style.TextAlign.Center else null,
     softWrap = lines > 1,
     overflow = TextOverflow.Clip,
 )
