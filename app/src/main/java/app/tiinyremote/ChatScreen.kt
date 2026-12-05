@@ -248,7 +248,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 onClick = { st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
                 enabled = msgs.isNotEmpty() && !busy && helperBusy == null,
             ) { Text("Summarise") }
-            TextButton(onClick = { st.newChat() }, enabled = msgs.isNotEmpty()) { Text("New chat") }
+            TextButton(onClick = { st.newChat() }, enabled = msgs.isNotEmpty()) { BtnLabel("New chat", symbol = SIGN_ADD) }
         }
         val hint = when {
             model == null -> null
@@ -328,7 +328,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         if (last != null && model?.id != last.id) TextButton(onClick = {
                             st.setPick("chat", last.id)
                             if (!last.running) vm.load(last)
-                        }) { Text(if (last.running) "Use it" else "Load it") }
+                        }) { BtnLabel(if (last.running) "Use it" else "Load it", symbol = SIGN_PLAY) }
                         TextButton(onClick = { st.resumedSeen() }) { Text("✕") }
                     }
                 }

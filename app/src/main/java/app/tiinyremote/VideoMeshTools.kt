@@ -188,7 +188,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { Text("Roll") }
+                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { BtnLabel("Roll", symbol = "🎲") }
                 }
             }
         }
@@ -367,7 +367,7 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { Text("Roll") }
+                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { BtnLabel("Roll", symbol = "🎲") }
                 }
             }
         }

@@ -546,7 +546,7 @@ fun AppRoot(vm: MainViewModel) {
             onDismissRequest = { renaming = null },
             title = { Text("Rename chat") },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { st.renameChat(c.id, name); renaming = null }) { Text("Save") } },
+            confirmButton = { TextButton(onClick = { st.renameChat(c.id, name); renaming = null }) { BtnLabel("Save", symbol = "✓") } },
             dismissButton = { TextButton(onClick = { renaming = null }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },
         )
     }
@@ -670,20 +670,20 @@ internal fun VpnButton(s: UiState, vm: MainViewModel, onSettings: () -> Unit) {
         vm.permissionResult(granted)
     }
     when {
-        !v.wireguardInstalled -> TextButton(onClick = onSettings) { Text("Set up VPN") }
-        !v.permitted -> TextButton(onClick = { launcher.launch(Vpn.PERMISSION) }) { Text("Allow VPN") }
+        !v.wireguardInstalled -> TextButton(onClick = onSettings) { BtnLabel("Set up VPN", symbol = "🛡") }
+        !v.permitted -> TextButton(onClick = { launcher.launch(Vpn.PERMISSION) }) { BtnLabel("Allow VPN", symbol = "🛡") }
         v.switching -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        v.active -> TextButton(onClick = { vm.toggleVpn() }) { Text("Turn VPN off") }
-        else -> TextButton(onClick = { vm.toggleVpn() }) { Text("Turn VPN on") }
+        v.active -> TextButton(onClick = { vm.toggleVpn() }) { BtnLabel("Turn VPN off", symbol = "🛡") }
+        else -> TextButton(onClick = { vm.toggleVpn() }) { BtnLabel("Turn VPN on", symbol = "🛡") }
     }
 }
 
 internal val FILTERS = listOf<Triple<String, String, (ModelInfo) -> Boolean>>(
     Triple("chat", "Chat", { it.isChat }),
     Triple("makes", "Makes things", { it.makesThings }),
+    Triple("moe", "Mixture of experts", { it.isMoE }),
     Triple("sees", "Sees images", { it.isChat && it.seesImages }),
     Triple("thinks", "Thinks", { it.thinks }),
-    Triple("moe", "Mixture of experts", { it.isMoE }),
     Triple("translate", "Translates", { it.isChat }),
 )
 
@@ -701,7 +701,7 @@ internal fun SecretField(value: String, onChange: (String) -> Unit, label: Strin
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = {
-            TextButton(onClick = { visible = !visible }) { Text(if (visible) "Hide" else "Show") }
+            TextButton(onClick = { visible = !visible }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁") }
         },
     )
 }
@@ -753,7 +753,7 @@ internal fun ChatHistoryMenu(
                     Text(chats.count { it.project == p.id }.let { n -> if (n == 1) "1 chat" else "$n chats" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // Always with its word: a lone ＋ here could mean a new chat as well.
-                TextButton(onClick = onNewProject) { Text("＋ New project") }
+                TextButton(onClick = onNewProject) { BtnLabel("New project", symbol = SIGN_ADD) }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
                 if (loose.isEmpty()) Text("No saved chats yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LazyColumn(Modifier.heightIn(max = 380.dp)) {
@@ -894,7 +894,7 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
                                 d == null && m.id in inLine -> {}
                                 d == null && m.needUpdate -> TextButton(onClick = { vm.updateModel(m) }) { BtnLabel("Update", symbol = "⟳") }
                                 d != null && (d.paused || d.failed) -> TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel(if (d.failed) "Try again" else "Resume", symbol = SIGN_PLAY) }
-                                d != null -> TextButton(onClick = { vm.pauseDownload(d) }) { Text("⏸ Pause") }
+                                d != null -> TextButton(onClick = { vm.pauseDownload(d) }) { BtnLabel("Pause", symbol = "⏸") }
                             }
                         }
                         if (d != null && !d.paused && !d.failed) {

@@ -140,7 +140,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
                 Text(fmt.format(java.util.Date(e.time * 1000)), style = MaterialTheme.typography.bodyMedium)
                 Text("${e.name.substringAfter('_').substringAfter('_')} · ${Backup.mb(e.size)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = { ask = e }, enabled = busy == null) { Text("Restore") }
+            TextButton(onClick = { ask = e }, enabled = busy == null) { BtnLabel("Restore", symbol = "⤓") }
             TextButton(onClick = { delAsk = e }, enabled = busy == null) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
         }
     }
@@ -207,7 +207,7 @@ private fun PasswordDialog(
     var keep by remember { mutableStateOf(remembered != null) }
     var visible by remember { mutableStateOf(false) } // Show / Hide while typing
     val mask = if (visible) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation()
-    val eye: @Composable () -> Unit = { TextButton(onClick = { visible = !visible }) { Text(if (visible) "Hide" else "Show") } }
+    val eye: @Composable () -> Unit = { TextButton(onClick = { visible = !visible }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁") } }
     val okEnabled = pw.length >= 8 && (!twice || pw == pw2)
     AlertDialog(
         onDismissRequest = onCancel,

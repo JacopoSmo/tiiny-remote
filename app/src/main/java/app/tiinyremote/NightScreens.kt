@@ -80,7 +80,7 @@ internal fun NasJobState(st: StudioViewModel, line: String) {
 /** "Open the queue →": to Settings → Night shift, where the queue is listed. */
 @Composable
 internal fun QueueLink() {
-    TextButton(onClick = { Nav.request.value = "nightqueue" }) { Text("Open the queue →") }
+    TextButton(onClick = { Nav.request.value = "nightqueue" }) { BtnLabel("Open the queue", symbol = "🌙") }
 }
 
 /** Settings → Night shift: the NAS agent works the night queue in the hours set here; the queue itself. */
@@ -148,7 +148,7 @@ internal fun LoadAheadSettings(s: UiState, vm: MainViewModel) {
 
 /**
  * Load ahead's Suggest line (Chat and Start): a model you usually use in the coming hour, not loaded yet, offered
- * with ▶ Load; ✕ hides it for this hour.
+ * with Load; ✕ hides it for this hour.
  */
 @Composable
 internal fun LoadAheadLine(s: UiState, vm: MainViewModel) {
@@ -170,7 +170,7 @@ internal fun LoadAheadLine(s: UiState, vm: MainViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = { vm.load(m) }) { BtnLabel("Load", symbol = "▶") }
+        TextButton(onClick = { vm.load(m) }) { BtnLabel("Load", symbol = SIGN_PLAY) }
         IconButton(onClick = { LoadAhead.dismiss(ctx, m.id); tick++ }) {
             Icon(Icons.Filled.Close, contentDescription = "Not now", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

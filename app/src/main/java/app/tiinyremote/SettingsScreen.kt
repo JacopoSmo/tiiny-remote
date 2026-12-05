@@ -87,10 +87,10 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         Icons.AutoMirrored.Filled.ArrowBack to "Back to where you were",
         Icons.AutoMirrored.Filled.ArrowForward to "Next: forward again, after going back",
         "?" to "Help for this page; amber, before a model in Test's model lists: not tested yet",
-        Icons.Filled.PlayArrow to "Load a model, resume a download",
+        Icons.Filled.PlayArrow to "Load a model, resume or try a download again, use a model, run a night job now, preview a web page (Code)",
         "■" to "Unload a model; Stop (it asks first)",
         "⤓" to "Download, save to the phone",
-        "⟳" to "Update a model",
+        "⟳" to "Update a model; Reinstall (About this model)",
         "⏸" to "Pause a download",
         Icons.Filled.Close to "Cancel, remove, close; in a prompt's corner clear the text, beside a kept test forget it (tap twice, red the first time); in the NAS queue it asks first",
         Icons.Filled.Edit to "Edit, rename; in the chat: improve your message",
@@ -102,10 +102,10 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         Icons.Filled.MoreVert to "More actions (Code: the project's)",
         Icons.Filled.Info to "About this, what it can do",
         PowerIcon to "Power off the Tiiny; in the sidebar: shut the app down",
-        Icons.Filled.Refresh to "Try again, check again, restart the Tiiny",
+        Icons.Filled.Refresh to "Try again, check again, reload, reset to the original, restart the Tiiny",
         Icons.Filled.Lock to "Unlock the Tiiny",
         Icons.Filled.Settings to "Open Settings",
-        "▶" to "Run an automation now; Code: preview a web page",
+        "▶" to "Run an automation now; play a sound",
         "🔌" to "Test a connection (email, NAS agent)",
         Icons.Filled.Delete to "Delete",
         "📊" to "Statistics: speed tests with chat speeds and waits, quality tests (Test), load ahead (Settings), the Tiiny's own request counts (Activity)",
@@ -113,9 +113,9 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⚡" to "The fast helper model (Test), switched on or off in the chat's options",
         "🌙" to "Tonight: into the NAS's night queue (Settings → Night shift); greyed without the NAS agent or the night shift, a tap says which",
         "🌙 2" to "In the status bar: jobs on the NAS; tap for the queue, the agent and the night shift",
-        "🛡" to "In the status bar: the VPN is on (tap to switch it off)",
+        "🛡" to "The VPN: in the status bar it's on (tap to switch it off); set it up, allow it, turn it on or off",
         "🕘" to "Load ahead: the model you usually use around now",
-        "⚠" to "A problem, or an NPU fault (Activity → NPU faults)",
+        "⚠" to "A problem, or an NPU fault (Activity → NPU faults); Test: warn again for every pair",
         HistoryIcon to "History: earlier chats, past speed tests",
         Icons.Filled.Add to "New chat; beside the message: attach an image or a file",
         MicIcon to "Dictate a message (needs a speech-to-text model)",
@@ -136,6 +136,22 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🌡" to "The Tiiny's hottest sensor (status bar; read by the NAS agent, Connectors → Set up temperatures)",
         "🗃" to "Copies the Tiiny keeps of texts and chats (Chat's history, Create, Gallery)",
         "↩" to "Undo a delete (the bar at the bottom)",
+        "✎" to "Change an image (Create, Start)",
+        "💬" to "Continue in chat (Automate's results)",
+        "🎲" to "Roll: a new random seed or example",
+        "🔒" to "Seed kept (tap: a new one each time, 🔓)",
+        "💡" to "An example to start from",
+        "🎧" to "Audio you made before (Create)",
+        "🎵" to "Continue a song to its full length",
+        "⛶" to "Full view of a result",
+        "⤴" to "Push to GitHub (Code)",
+        "🧹" to "Clear this conversation (Code; asks first)",
+        "⇄" to "Swap the languages (Translate)",
+        "📷" to "Take a photo (Translate)",
+        "👁" to "Show or hide (a password, a token)",
+        "👋" to "The welcome tour again (About)",
+        "‹ ›" to "Previous, next (in the full view)",
+        "↑ ↓" to "Move up or down; sort direction",
     )
     ScaledAlertDialog(
         onDismissRequest = onClose,
@@ -446,16 +462,16 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
         )
-        TextButton(onClick = { cmd = DEFAULT_UNLOCK_COMMAND }) { Text("Reset unlock command") }
+        TextButton(onClick = { cmd = DEFAULT_UNLOCK_COMMAND }) { BtnLabel("Reset unlock command", symbol = SIGN_REFRESH) }
 
-        Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
+        Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓") }
         OutlinedButton(
             onClick = {
                 vm.saveSettings(current())
                 vm.testNas()
             },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Save and test NAS login") }
+        ) { BtnLabel("Save and test NAS login", symbol = "🔌") }
         DangerButton("Forget saved NAS key", onClick = { vm.forgetHostKey() }, twice = true)
 
         }
@@ -481,7 +497,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             when {
                 !s.vpn.wireguardInstalled -> Text("WireGuard app not found on this phone.", style = MaterialTheme.typography.bodyMedium)
                 s.vpn.permitted -> Text("Control of WireGuard: allowed", style = MaterialTheme.typography.bodyMedium)
-                else -> OutlinedButton(onClick = { permLauncher.launch(Vpn.PERMISSION) }) { Text("Allow controlling WireGuard") }
+                else -> OutlinedButton(onClick = { permLauncher.launch(Vpn.PERMISSION) }) { BtnLabel("Allow controlling WireGuard", symbol = "🛡") }
             }
             Spacer(Modifier.weight(1f))
             if (s.vpn.wireguardInstalled) TextButton(onClick = { vm.openWireGuard() }) { BtnLabel("Open WireGuard", androidx.compose.material.icons.Icons.AutoMirrored.Filled.ExitToApp) }
@@ -692,7 +708,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     }
                 }
                 // Not loaded: loaded with one tap now (makes room as a load from Models does), without waiting.
-                if (m != null && !m.running) TextButton(onClick = { vm.load(m) }) { BtnLabel("Load", symbol = "▶") }
+                if (m != null && !m.running) TextButton(onClick = { vm.load(m) }) { BtnLabel("Load", symbol = SIGN_PLAY) }
                 Switch(checked = slot.on, enabled = m != null || slot.on, onCheckedChange = {
                     vm.setDisplay(when (slot.task) {
                         "decide" -> cur.copy(keepDecide = it)
@@ -796,7 +812,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { Guides.request.value = -1 }) { Text("Welcome tour") }
+            TextButton(onClick = { Guides.request.value = -1 }) { BtnLabel("Welcome tour", symbol = "👋") }
             IconButton(onClick = { about = true }) {
                 Icon(Icons.Filled.Info, contentDescription = "About this app", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }

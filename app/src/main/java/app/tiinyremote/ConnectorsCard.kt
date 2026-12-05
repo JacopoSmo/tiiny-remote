@@ -133,7 +133,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 Spacer(Modifier.width(12.dp))
                 TextButton(onClick = { revoking = true }) { BtnLabel("Revoke", symbol = "⊘") }
             }
-            else OutlinedButton(onClick = { ask.launch(Manifest.permission.READ_CALENDAR) }) { Text("Allow calendar access") }
+            else OutlinedButton(onClick = { ask.launch(Manifest.permission.READ_CALENDAR) }) { BtnLabel("Allow calendar access", symbol = "✓") }
             // Android lets an app give a permission back only as it closes (13 on); before that, in the app's settings.
             // Nothing is closed by force: running work (a chat answer, a Create job, a test) isn't lost.
             if (revoking) androidx.compose.material3.AlertDialog(
@@ -449,6 +449,6 @@ private fun TestAnswer(key: String, testing: Set<String>, tests: Map<String, Aut
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         Text((if (r.ok) "✓ " else "⚠ ") + r.text, style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = openLogs, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Open the log (Automate) →") }
+        TextButton(onClick = openLogs, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { BtnLabel("Open the log (Automate)", symbol = SIGN_ACTIVITY) }
     }
 }

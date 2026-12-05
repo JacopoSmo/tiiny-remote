@@ -140,7 +140,7 @@ internal fun ImagePickerRow(images: List<PickedImage>, max: Int, label: String, 
             }) { Text(if (images.isEmpty()) label else "Choose again") }
             if (st != null) {
                 Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { fromGallery = true }) { Text("From the Gallery") }
+                OutlinedButton(onClick = { fromGallery = true }) { BtnLabel("From the Gallery", symbol = SIGN_GALLERY) }
             }
             if (images.isNotEmpty()) {
                 Spacer(Modifier.width(8.dp))
@@ -217,21 +217,22 @@ internal fun AudioInput(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (recording) {
-                Button(onClick = {
+                // The same red ■ Stop as everything else that runs.
+                StopButton(onClick = {
                     val wav = recorder.stop()
                     recording = false
                     onAudio(PickedAudio(wav, "audio/wav", "recording.wav", wav.size / 32000.0))
-                }) { Text("Stop (%.0f s)".format(seconds)) }
+                }, text = "Stop (%.0f s)".format(seconds))
             } else {
                 OutlinedButton(onClick = {
                     if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
                     else perm.launch(Manifest.permission.RECORD_AUDIO)
-                }) { Text("Record") }
+                }) { BtnLabel("Record", symbol = SIGN_MIC) }
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = { pick.launch(mimes) }) { Text(pickLabel) }
                 if (st != null) {
                     Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = { fromResults = true }) { Text("From your audio") }
+                    OutlinedButton(onClick = { fromResults = true }) { BtnLabel("From your audio", symbol = "🎧") }
                 }
             }
         }

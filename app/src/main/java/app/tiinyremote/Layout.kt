@@ -474,9 +474,9 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            TextButton(onClick = { page = (page - 1 + e.files.size) % e.files.size }) { Text("‹ Previous") }
+                            TextButton(onClick = { page = (page - 1 + e.files.size) % e.files.size }) { BtnLabel("Previous", symbol = "‹") }
                             Text("${page + 1} / ${e.files.size}")
-                            TextButton(onClick = { page = (page + 1) % e.files.size }) { Text("Next ›") }
+                            TextButton(onClick = { page = (page + 1) % e.files.size }) { BtnLabel("Next", symbol = "›") }
                         }
                     }
                     "video" -> e.mainFile?.let { n ->

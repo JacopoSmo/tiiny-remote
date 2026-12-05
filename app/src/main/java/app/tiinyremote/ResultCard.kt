@@ -113,7 +113,7 @@ fun ResultCard(
         Column(Modifier.padding(if (LocalUi.current.compact) 10.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = if (open) 4 else 1, modifier = Modifier.weight(1f))
-                if (canFull && open) TextButton(onClick = { if (onFull != null) onFull() else full = true }) { Text("⛶ Full") }
+                if (canFull && open) TextButton(onClick = { if (onFull != null) onFull() else full = true }) { BtnLabel("Full", symbol = "⛶") }
             }
             Text(
                 "${dateFmt.format(Date(e.created))} · ${e.model.substringAfterLast('/')}",
@@ -155,7 +155,7 @@ fun ResultCard(
                         }
                     }
                     if (e.kind == "song" && st.canContinue(e)) {
-                        OutlinedButton(onClick = { st.continueSong(e) }) { Text("Continue to full song") }
+                        OutlinedButton(onClick = { st.continueSong(e) }) { BtnLabel("Continue to full song", symbol = "🎵") }
                         Text("Takes about 15 minutes; the Tiiny keeps the preview's session only for a while.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

@@ -134,7 +134,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
                 Text("Start from an example:", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (t in AUTOMATION_TEMPLATES) {
-                        TextButton(onClick = { editing = t }) { Text("+ ${t.name}") }
+                        TextButton(onClick = { editing = t }) { BtnLabel(t.name, symbol = SIGN_ADD) }
                     }
                 }
                 if (list.isEmpty()) Text("No automations yet.", style = MaterialTheme.typography.bodyMedium)
@@ -226,7 +226,7 @@ private fun ResultsList(all: List<AutoRun>, st: StudioViewModel, av: AutoViewMod
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
             Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("$n result${if (n != 1) "s" else ""} deleted", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { av.undoDelete() }) { Text("Undo") }
+                TextButton(onClick = { av.undoDelete() }) { BtnLabel("Undo", symbol = "↩") }
             }
         }
     }
@@ -351,7 +351,7 @@ private fun AutomationEditor(
                     Text("Input", style = MaterialTheme.typography.titleMedium)
                     SettingDropdown(
                         "Get",
-                        listOf("none" to "Nothing", "news" to "News", "web" to "Web search", "calendar" to "Calendar", "email" to "Email" + if (conn.emailReady) "" else ": not set up"),
+                        listOf("calendar" to "Calendar", "email" to "Email" + if (conn.emailReady) "" else ": not set up", "news" to "News", "none" to "Nothing", "web" to "Web search"),
                         a.source,
                     ) { if (it != "email" || conn.emailReady) a = a.copy(source = it, sourceArg = if (it == "calendar") "today" else if (it == "email") "24" else "") }
                     when (a.source) {

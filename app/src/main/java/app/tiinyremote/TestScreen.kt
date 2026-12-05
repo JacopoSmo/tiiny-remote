@@ -242,7 +242,7 @@ internal fun FaultSection() {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (silenced.isNotEmpty() || faults.isNotEmpty()) Row {
-        if (silenced.isNotEmpty()) TextButton(onClick = { FaultLog.unsilenceAll(ctx); tick++ }) { Text("Warn again for every pair") }
+        if (silenced.isNotEmpty()) TextButton(onClick = { FaultLog.unsilenceAll(ctx); tick++ }) { BtnLabel("Warn again for every pair", symbol = "⚠") }
         if (faults.isNotEmpty()) DangerButton("Forget the faults", onClick = { FaultLog.clear(ctx); tick++ }, twice = true)
     }
 }

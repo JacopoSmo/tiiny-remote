@@ -299,8 +299,8 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                         ": it writes ${if (edit) "edit instructions" else "prompts"} the way Qwen-Image understands them best.",
                 )
             },
-            confirmButton = { TextButton(enabled = rec != null, onClick = { peOffer = false; peAsk = true }) { Text("⤓ Download it") } },
-            dismissButton = { TextButton(onClick = { peOffer = false; improve() }) { Text("Use the chat model now") } },
+            confirmButton = { TextButton(enabled = rec != null, onClick = { peOffer = false; peAsk = true }) { BtnLabel("Download it", symbol = "⤓") } },
+            dismissButton = { TextButton(onClick = { peOffer = false; improve() }) { BtnLabel("Use the chat model now", symbol = SIGN_CHAT) } },
         )
     }
     if (peAsk) Recs.first(peTask)?.let { r -> DownloadAsk(listOf(r.id), "👍 " + r.why) { peAsk = false } }
@@ -313,7 +313,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         }
         before?.let { old ->
             Spacer(Modifier.width(8.dp))
-            TextButton(onClick = { prompt = TextFieldValue(old, TextRange(old.length)); before = null }) { Text("Undo") }
+            TextButton(onClick = { prompt = TextFieldValue(old, TextRange(old.length)); before = null }) { BtnLabel("Undo", symbol = "↩") }
         }
     }
     if (qwenImage && pe != null) Hint("✦ uses ${pe.name}, made for Qwen-Image's ${if (edit) "edits" else "prompts"}.")

@@ -107,6 +107,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var newProject by remember { mutableStateOf(false) }
     var github by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<String?>(null) } // a file's path ("" = a new file)
     var preview by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
@@ -181,7 +182,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 }
                             }
                             Act("🐙 GitHub…") { github = true }
-                            Act("🧹 Clear this conversation", msgs.isNotEmpty() && busy == null) { cv.clearChat() }
+                            Act("🧹 Clear this conversation", msgs.isNotEmpty() && busy == null) { confirmClear = true }
                             Act("$SIGN_DELETE Delete project", current != null && busy == null) { confirmDelete = true }
                         }
                     },
@@ -208,7 +209,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
-                if (current == null) Button(onClick = { newProject = true }) { Text("＋ New project") }
+                if (current == null) Button(onClick = { newProject = true }) { BtnLabel("New project", symbol = SIGN_ADD) }
             }
             for ((i, m) in msgs.withIndex()) CodeBubble(m, live = busy != null && i == msgs.lastIndex)
         }
@@ -306,10 +307,14 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     Text("Letters, digits, - and _ (the same name works for a GitHub repository).", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { if (cv.newProject(name)) newProject = false }) { Text("Make it") } },
+            confirmButton = { TextButton(onClick = { if (cv.newProject(name)) newProject = false }) { BtnLabel("Make it", symbol = SIGN_ADD) } },
             dismissButton = { TextButton(onClick = { newProject = false }) { Text("Cancel") } },
         )
     }
+    if (confirmClear) ConfirmDelete(
+        "Clear this conversation?", "The project's files stay; the conversation about them goes for good.",
+        onDelete = { cv.clearChat(); confirmClear = false }, onCancel = { confirmClear = false }, deleteText = "Clear",
+    )
     if (confirmDelete) current?.let { p ->
         ConfirmDelete(
             "Delete $p?", "Its files and conversation are deleted from this phone. A copy on GitHub stays.",
@@ -356,7 +361,7 @@ private fun CodeBubble(m: CodeMsg, live: Boolean) {
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp)).padding(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(lang.ifBlank { "code" }, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) { Text("⧉ Copy") }
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) { BtnLabel("Copy", symbol = "⧉") }
                     }
                     SelectionContainer {
                         Text(code, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.horizontalScroll(rememberScrollState()))
@@ -552,8 +557,8 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = { uri.openUri("https://github.com/settings/personal-access-tokens/new") }) { Text("Make a token on github.com") }
-                if (token != cv.githubToken()) TextButton(onClick = { cv.setGithubToken(token) }) { Text("Save the token") }
+                TextButton(onClick = { uri.openUri("https://github.com/settings/personal-access-tokens/new") }) { BtnLabel("Make a token on github.com", symbol = SIGN_WEB) }
+                if (token != cv.githubToken()) TextButton(onClick = { cv.setGithubToken(token) }) { BtnLabel("Save the token", symbol = SIGN_SAVE) }
                 HorizontalDivider()
                 if (project != null) {
                     Text("This project: $project", style = MaterialTheme.typography.titleSmall)
@@ -567,8 +572,8 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                         Button(
                             onClick = { cv.setGithubToken(token); cv.setGitTarget(owner, repo, branch); cv.push(message) },
                             enabled = busy == null && owner.isNotBlank() && repo.isNotBlank() && token.isNotBlank(),
-                        ) { Text("⤴ Push") }
-                        OutlinedButton(onClick = { cv.setGithubToken(token); cv.createRepo() }, enabled = busy == null && token.isNotBlank()) { Text("New private repository") }
+                        ) { BtnLabel("Push", symbol = "⤴") }
+                        OutlinedButton(onClick = { cv.setGithubToken(token); cv.createRepo() }, enabled = busy == null && token.isNotBlank()) { BtnLabel("New private repository", symbol = SIGN_ADD) }
                     }
                     Text(
                         "Push sends the project's files in one commit; files only on GitHub stay, unless they came from here and " +
@@ -580,7 +585,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                 }
                 Text("Copy a repository into a new project", style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(value = from, onValueChange = { from = it }, singleLine = true, label = { Text("owner/repository or its link") }, modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = { if (token.isNotBlank()) cv.setGithubToken(token); cv.importRepo(from, "") }, enabled = busy == null && from.isNotBlank()) { Text("⤓ Copy it here") }
+                OutlinedButton(onClick = { if (token.isNotBlank()) cv.setGithubToken(token); cv.importRepo(from, "") }, enabled = busy == null && from.isNotBlank()) { BtnLabel("Copy it here", symbol = "⤓") }
                 Text("Text files up to 300 KB (at most 400); images and other binary files are left out.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 busy?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             }

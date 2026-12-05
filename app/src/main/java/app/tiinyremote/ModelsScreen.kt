@@ -379,7 +379,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
             confirmButton = { TextButton(onClick = { vm.renameModel(m.id, name); renameM = null }) { BtnLabel("Save", Icons.Filled.Check) } },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { vm.renameModel(m.id, ""); renameM = null }) { Text("Use original") }
+                    TextButton(onClick = { vm.renameModel(m.id, ""); renameM = null }) { BtnLabel("Use original", symbol = SIGN_REFRESH) }
                     TextButton(onClick = { renameM = null }) { BtnLabel("Cancel", Icons.Filled.Close) }
                 }
             },
