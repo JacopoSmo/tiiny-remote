@@ -5,10 +5,12 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 
 /** The app starts: its Application and the main screen are built without a crash. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
+@ConscryptMode(ConscryptMode.Mode.OFF) // the test machine has no Conscrypt native library; the app falls back as on a phone without it
 class StartTest {
     @Test
     fun appStarts() {
