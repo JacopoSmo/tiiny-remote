@@ -316,7 +316,12 @@ object PhoneCalendar {
         ctx.contentResolver.query(uri, cols, null, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
             while (c.moveToNext() && lines.size < 80) {
                 val allDay = c.getInt(4) == 1
-                // All-day events are stored in UTC midnight-to-midnight.
+                // All-day events are stored in UTC midnight-to-midnight: one that starts before the range's first day
+                // (yesterday's, which the local window still touches east of UTC) is left out.
+                if (allDay) {
+                    val d = Instant.ofEpochMilli(c.getLong(0)).atZone(ZoneId.of("UTC")).toLocalDate()
+                    if (d < from || !d.isBefore(to)) continue
+                }
                 val z = if (allDay) ZoneId.of("UTC") else zone
                 val b = Instant.ofEpochMilli(c.getLong(0)).atZone(z)
                 val e = Instant.ofEpochMilli(c.getLong(1)).atZone(z)
@@ -342,9 +347,10 @@ object Mail {
             try {
                 found += fetch(b, hours, unreadOnly, max, if (boxes.size > 1) b.user else null)
             } catch (e: Exception) {
-                // One account that fails (password changed, server down) doesn't stop the others.
+                // One account that fails (password changed, server down) doesn't stop the others; why, in the log.
                 if (boxes.size == 1) throw e
                 failed += b.user
+                ApiLog.add("Email ${b.user}: couldn't read it (${e.message ?: e.javaClass.simpleName})", "Automate", isProblem = true)
             }
         }
         if (failed.size == boxes.size) throw MediaException("None of the email accounts answered: ${failed.joinToString()}.")
@@ -355,7 +361,6 @@ object Mail {
             list.joinToString("\n\n---\n\n") { it.second } + note
     }
 
-    /** One account's mail: (received time, text) each; [to] names the account in each text. */
     /** The account's mail session: timeouts, STARTTLS required, the certificate checked (or pinned for Proton). */
     private fun session(b: Mailbox): javax.mail.Session {
         val proto = if (b.ssl) "imaps" else "imap"
@@ -384,6 +389,7 @@ object Mail {
         return javax.mail.Session.getInstance(props)
     }
 
+    /** One account's mail: (received time, text) each; [to] names the account in each text. */
     private fun fetch(b: Mailbox, hours: Int, unreadOnly: Boolean, max: Int, to: String?): List<Pair<Long, String>> {
         val proto = if (b.ssl) "imaps" else "imap"
         val store = session(b).getStore(proto)
@@ -397,7 +403,10 @@ object Mail {
                 var term: javax.mail.search.SearchTerm =
                     javax.mail.search.ReceivedDateTerm(javax.mail.search.ComparisonTerm.GE, java.util.Date(since - 86_400_000L))
                 if (unreadOnly) term = javax.mail.search.AndTerm(term, javax.mail.search.FlagTerm(javax.mail.Flags(javax.mail.Flags.Flag.SEEN), false))
-                val found = inbox.search(term)
+                val hits = inbox.search(term)
+                // Dates, senders and subjects of all of them in one request (one each took a round trip per message).
+                inbox.fetch(hits, javax.mail.FetchProfile().apply { add(javax.mail.FetchProfile.Item.ENVELOPE) })
+                val found = hits
                     .filter { (it.receivedDate?.time ?: 0L) >= since }
                     .sortedByDescending { it.receivedDate?.time ?: 0L }
                     .take(max)
@@ -714,7 +723,8 @@ object AutoScheduler {
             wm.cancelUniqueWork(name(a.id))
             return
         }
-        val delay = java.time.Duration.between(LocalDateTime.now(), at).toMillis().coerceAtLeast(0)
+        // In the phone's time zone: across a change to or from summer time, 07:00 stays 07:00.
+        val delay = java.time.Duration.between(java.time.ZonedDateTime.now(), at.atZone(ZoneId.systemDefault())).toMillis().coerceAtLeast(0)
         val req = OneTimeWorkRequestBuilder<AutoWorker>()
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())

@@ -206,7 +206,12 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                         enabled = busy == null && reviewer != null && shop?.store != null,
                         onClick = { st.reviewRecommendationsTonight(shop?.store.orEmpty(), models) },
                     )
-                    if (!Recs.isBuiltIn(set)) TextButton(onClick = { Recs.reset(ctx) }) { Text("Back to the built-in set") }
+                    var resetAsk by remember { mutableStateOf(false) }
+                    if (!Recs.isBuiltIn(set)) TextButton(onClick = { resetAsk = true }, enabled = busy == null) { BtnLabel("Back to the built-in set", symbol = SIGN_REFRESH) }
+                    if (resetAsk) ConfirmDelete(
+                        "Back to the built-in recommendations?", "The reviewed set (and why each model was picked) goes for good; the built-in one comes back.",
+                        onDelete = { resetAsk = false; Recs.reset(ctx) }, onCancel = { resetAsk = false }, deleteText = "Back to built-in",
+                    )
                 }
             }
         Spacer(Modifier.size(12.dp))

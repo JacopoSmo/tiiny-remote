@@ -574,15 +574,32 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             p.update("Sending the clip to the Tiiny", null)
             val started = System.currentTimeMillis()
             val vid = Tools.videoStart(c, model, prompt, size, seconds, steps, seed, image)
+            // Cancelled while it was being sent: the Tiiny already has it, so it's taken back there too.
+            if (cancelled.get()) {
+                runCatching { c.request("DELETE", "/v1/videos/${c.quote(vid)}", null, 30) }
+                throw MediaException("Cancelled.")
+            }
             prefs.edit().putString(
                 "pending_video",
                 JSONObject().put("id", vid).put("model", model).put("title", title).put("details", details).put("started", started).toString(),
             ).apply()
-            try {
-                Tools.videoFinish(c, store, model, vid, title, rj, p, details, started)
-            } finally {
-                prefs.edit().remove("pending_video").apply()
-            }
+            keepPendingOnLoss { Tools.videoFinish(c, store, model, vid, title, rj, p, details, started) }
+        }
+    }
+
+    /**
+     * The clip's note is kept when the Tiiny was only out of reach (away from home): it renders on and is picked up
+     * at the next start, within its hour. Done, failed, cancelled or gone: the note goes.
+     */
+    private inline fun <T> keepPendingOnLoss(block: () -> T): T {
+        var keep = false
+        try {
+            return block()
+        } catch (e: MediaException) {
+            keep = e.message?.startsWith("Lost the Tiiny") == true
+            throw e
+        } finally {
+            if (!keep) prefs.edit().remove("pending_video").apply()
         }
     }
 
@@ -595,14 +612,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             null
         } ?: return
         val vid = o.optString("id")
-        if (vid.isBlank()) return
+        // Older than the hour the Tiiny keeps a clip: nothing to pick up.
+        if (vid.isBlank() || System.currentTimeMillis() - o.optLong("started", 0) > 3_600_000L) { prefs.edit().remove("pending_video").apply(); return }
         run("video") { c, store, p, rj ->
             p.update("Picking up the video that was still rendering", null)
-            try {
-                Tools.videoFinish(c, store, o.optString("model"), vid, o.optString("title"), rj, p, o.optString("details"), o.optLong("started", 0))
-            } finally {
-                prefs.edit().remove("pending_video").apply()
-            }
+            keepPendingOnLoss { Tools.videoFinish(c, store, o.optString("model"), vid, o.optString("title"), rj, p, o.optString("details"), o.optLong("started", 0)) }
         }
     }
 
@@ -700,11 +714,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         var undone = false
         _undo.value = Undo(if (list.size == 1) "\"${list[0].title.take(40)}\" deleted." else "${list.size} results deleted.") {
             undone = true
-            store.untrash(list)
+            if (store.untrash(list) < list.size) note("Too late for some: they were deleted for good.")
             _results.value = store.all()
         }
+        // Longer than the Undo bar can show (it may wait behind another note): emptied after 30 s.
         viewModelScope.launch(Dispatchers.IO) {
-            kotlinx.coroutines.delay(12_000)
+            kotlinx.coroutines.delay(30_000)
             if (!undone) store.emptyTrash(ids)
         }
     }
@@ -901,7 +916,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             if (!f.exists()) return@execute
             try {
                 customTitles[id] = name
-                f.writeText(JSONObject(f.readText()).put("title", name).put("custom", true).toString())
+                // Written beside it and swapped in, as every chat save: a stop half-way can't leave it broken.
+                val tmp = java.io.File(f.parentFile, f.name + ".tmp")
+                tmp.writeText(JSONObject(f.readText()).put("title", name).put("custom", true).toString())
+                if (!tmp.renameTo(f)) { f.writeText(tmp.readText()); tmp.delete() }
                 _chatList.update { l -> l.map { if (it.id == id) it.copy(title = name) else it } }
             } catch (e: Exception) {
             }
@@ -1010,7 +1028,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
      * loaded for the job (making room) with your models put back afterwards, like Tiiny Studio does.
      */
     private fun helperRun(label: String, tool: String, models: List<ModelInfo>, fits: (ModelInfo) -> Boolean, block: (DeviceClient, String) -> String, onDone: (String) -> Unit) {
-        if (_helper.value != null) return
+        if (_helper.value != null) { note("Wait a moment: ${_helper.value}"); return }
         val fitting = models.filter(fits)
         // Writing helpers use the fast helper model when it's loaded.
         val cfgNow = settingsStore.load()
@@ -1040,6 +1058,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         _helper.value = label
         if (!model.running) note("Loading ${model.name} for this, then your models go back.")
         viewModelScope.launch {
+            var freed = false
+            fun free() {
+                if (freed) return
+                freed = true
+                _helper.value = null
+                if (swaps) deviceBusy.set(false)
+            }
             try {
                 val out = withContext(Dispatchers.IO) {
                     val c = client()
@@ -1052,13 +1077,15 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         Tools.putBack(c, model.id, unloaded, p)
                     }
                 }
+                // Free before what comes next: a next step that is itself a helper (Photo → read, then translate)
+                // starts right away inside onDone, and found this one still marked busy, so it never ran.
+                free()
                 onDone(out)
             } catch (e: Exception) {
                 ApiLog.add("helper failed: ${e.message}")
                 note(e.message ?: e.toString())
             } finally {
-                _helper.value = null
-                if (swaps) deviceBusy.set(false)
+                free()
             }
         }
     }

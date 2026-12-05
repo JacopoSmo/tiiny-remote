@@ -75,20 +75,26 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     // Asked once when Settings opens, then again only after 5 minutes, a backup made or deleted, or Refresh.
     LaunchedEffect(c.nasReady) { if (c.nasReady && list == null) refresh() }
 
-    fun make(pw: String) = scope.launch {
+    // Runs on when you leave Settings or turn the phone (the app's own scope, kept alive in the background); the
+    // result is also in the log.
+    fun make(pw: String) = AppScope.launch {
         busy = "Packing"; progress = 0f; note = null
         val file = java.io.File(ctx.cacheDir, "backup.trb")
+        Background.set(ctx.applicationContext, "backup", "Backing up to the NAS")
         try {
             withContext(Dispatchers.IO) { Backup.create(ctx, pw.toCharArray()) { what -> busy = "Packing: $what" } }
             busy = "Sending to the NAS"
             withContext(Dispatchers.IO) { NasAgent.uploadBackup(c, Backup.newName(), file) { progress = it } }
             note = "Backed up (${Backup.mb(file.length())}, encrypted)."
+            ApiLog.add("Backup: $note", "Automate", isProblem = false)
             refresh()
         } catch (e: Exception) {
             note = e.message ?: e.javaClass.simpleName
+            ApiLog.add("Backup failed: $note", "Automate", isProblem = true)
         } finally {
             file.delete() // also when sending failed: no copy left lying in the cache
             busy = null
+            Background.set(ctx.applicationContext, "backup", null)
         }
     }
 
@@ -172,9 +178,11 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         )
     }
     restored?.let { stage ->
+        val cancelRestore = { stage.deleteRecursively(); restored = null; note = "Not restored." }
         AlertDialog(
-            onDismissRequest = {},
-            title = { Text("Ready to restore") },
+            // ✕ or a tap outside cancels, as Cancel does: the unpacked copy goes.
+            onDismissRequest = cancelRestore,
+            title = { ClosableTitle(cancelRestore) { Text("Ready to restore") } },
             text = { Text("The backup is checked. Tiiny Remote puts it in place and closes; open it again: everything is as it was in the backup.") },
             confirmButton = {
                 TextButton(onClick = {
@@ -184,7 +192,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
                 }) { Text("Restore and close") }
             },
             dismissButton = {
-                TextButton(onClick = { stage.deleteRecursively(); restored = null; note = "Not restored." }) { Text("Cancel") }
+                TextButton(onClick = cancelRestore) { Text("Cancel") }
             },
         )
     }

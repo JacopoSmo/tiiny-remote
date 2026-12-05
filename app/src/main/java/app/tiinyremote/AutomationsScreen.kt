@@ -178,10 +178,13 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         _running.update { it + (a.id to "Starting…") }
+        // Kept alive in the background (the app may be left while the model loads and writes).
+        Background.set(getApplication(), "auto-${a.id}", "Running \"${a.name.take(40)}\"")
         viewModelScope.launch {
             try {
                 AutoRunner.run(getApplication(), a) { what -> _running.update { it + (a.id to what) } }
             } finally {
+                Background.set(getApplication(), "auto-${a.id}", null)
                 _running.update { it - a.id }
                 _runs.value = store.runs()
             }
@@ -567,21 +570,25 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
     var calOk by remember { mutableStateOf(PhoneCalendar.allowed(ctx)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { calOk = it }
     // The email accounts as typed (port 0: the field is empty); at least one form.
-    var boxes by remember(conn) { mutableStateOf(conn.mail.ifEmpty { listOf(Mailbox()) }) }
+    // The fields start again from what's saved only when something other than a test's "tested ✓" changed: a test
+    // that passes while you type in another account doesn't throw your typing away.
+    val connKey = remember(conn) { conn.copy(mail = conn.mail.map { it.copy(ok = false) }) }
+    var boxes by remember(connKey) { mutableStateOf(conn.mail.ifEmpty { listOf(Mailbox()) }) }
+    LaunchedEffect(conn) { boxes = boxes.map { b -> b.copy(ok = conn.mail.any { it.same(b) && it.ok }) } }
     var removing by remember { mutableStateOf<Int?>(null) }
-    var nasUrl by remember(conn) { mutableStateOf(conn.nasUrl) }
-    var token by remember(conn) { mutableStateOf(conn.nasToken) }
+    var nasUrl by remember(connKey) { mutableStateOf(conn.nasUrl) }
+    var token by remember(connKey) { mutableStateOf(conn.nasToken) }
     // One field per calendar; at least one (empty) field.
-    var ics by remember(conn) { mutableStateOf(conn.icsLinks.ifEmpty { listOf("") }) }
-    var dropped by remember(conn) { mutableStateOf(0) }
-    var ntfy by remember(conn) { mutableStateOf(conn.ntfyUrl) }
-    var ntfyToken by remember(conn) { mutableStateOf(conn.ntfyToken) }
-    var ntfyFull by remember(conn) { mutableStateOf(conn.ntfyFull) }
+    var ics by remember(connKey) { mutableStateOf(conn.icsLinks.ifEmpty { listOf("") }) }
+    var dropped by remember(connKey) { mutableStateOf(0) }
+    var ntfy by remember(connKey) { mutableStateOf(conn.ntfyUrl) }
+    var ntfyToken by remember(connKey) { mutableStateOf(conn.ntfyToken) }
+    var ntfyFull by remember(connKey) { mutableStateOf(conn.ntfyFull) }
     // An answer under Save/Test is about the fields as they were: it goes when one of them changes (not on coming back).
-    val emailFields = listOf(boxes)
+    val emailFields = listOf(boxes.map { it.copy(ok = false) }) // "tested ✓" coming in isn't an edit
     val nasFields = listOf(nasUrl, token, ics, ntfy, ntfyToken, ntfyFull)
-    var seenEmail by remember(conn) { mutableStateOf(emailFields) }
-    var seenNas by remember(conn) { mutableStateOf(nasFields) }
+    var seenEmail by remember(connKey) { mutableStateOf(emailFields) }
+    var seenNas by remember(connKey) { mutableStateOf(nasFields) }
     if (emailFields != seenEmail) androidx.compose.runtime.SideEffect {
         (seenEmail.first() + boxes).forEach { av.clearTest("email:${it.user}") }
         seenEmail = emailFields; av.clearTest("email")
@@ -612,20 +619,26 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                 style = MaterialTheme.typography.bodySmall,
             )
             var revoking by remember { mutableStateOf(false) }
-            if (calOk) Row(verticalAlignment = Alignment.CenterVertically) {
+            var calRevoked by remember { mutableStateOf(false) }
+            if (calOk && calRevoked) Text(
+                "Revoked: Android takes the access back the next time the app is closed.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            else if (calOk) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Allowed ✓", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.width(12.dp))
-                TextButton(onClick = { revoking = true }) { BtnLabel("Revoke", symbol = "🔒") }
+                TextButton(onClick = { revoking = true }) { BtnLabel("Revoke", symbol = "⊘") }
             }
             else OutlinedButton(onClick = { ask.launch(Manifest.permission.READ_CALENDAR) }) { Text("Allow calendar access") }
-            // Android lets an app give a permission back only when it closes (13 on); before that, in the app's settings.
+            // Android lets an app give a permission back only as it closes (13 on); before that, in the app's settings.
+            // Nothing is closed by force: running work (a chat answer, a Create job, a test) isn't lost.
             if (revoking) androidx.compose.material3.AlertDialog(
                 onDismissRequest = { revoking = false },
-                title = { Text("Revoke calendar access?") },
+                title = { ClosableTitle({ revoking = false }) { Text("Revoke calendar access?") } },
                 text = {
                     Text(
-                        if (android.os.Build.VERSION.SDK_INT >= 33) "Automations then no longer see your calendar. Android takes the access back when " +
-                            "the app closes: Revoke closes Tiiny Remote now."
+                        if (android.os.Build.VERSION.SDK_INT >= 33) "Automations then no longer see your calendar. Android takes the access back " +
+                            "the next time Tiiny Remote is closed (swipe it away in the recent apps, or restart the phone)."
                         else "Android opens the app's settings: Permissions → Calendar → Don't allow.",
                     )
                 },
@@ -633,14 +646,13 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                     TextButton(onClick = {
                         revoking = false
                         if (android.os.Build.VERSION.SDK_INT >= 33) {
-                            ApiLog.add("Calendar: access revoked (Android takes it back as the app closes)", "Automate", isProblem = false)
                             ctx.revokeSelfPermissionOnKill(Manifest.permission.READ_CALENDAR)
-                            (ctx as? android.app.Activity)?.finishAffinity()
-                            android.os.Process.killProcess(android.os.Process.myPid())
+                            ApiLog.add("Calendar: access revoked; Android takes it back when the app is next closed", "Automate", isProblem = false)
+                            calRevoked = true
                         } else ctx.startActivity(
                             android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null)),
                         )
-                    }) { Text("Revoke") }
+                    }) { BtnLabel(if (android.os.Build.VERSION.SDK_INT >= 33) "Revoke" else "Open app settings", symbol = "⊘") }
                 },
                 dismissButton = { TextButton(onClick = { revoking = false }) { Text("Cancel") } },
             )
@@ -694,9 +706,15 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
                             Spacer(Modifier.width(6.dp))
                             Text("Own certificate (Proton Bridge): pinned the first time", style = MaterialTheme.typography.bodySmall)
                         }
-                        if (b.pin) TextButton(onClick = { NasAgent.forgetMailPin(b); set(b.copy(ok = false, pinReset = b.pinReset + 1)) }) {
-                            BtnLabel("Forget certificate", symbol = "↺")
-                        }
+                        var forgetMail by remember { mutableStateOf(false) }
+                        if (b.pin) TextButton(onClick = { forgetMail = true }) { BtnLabel("Forget certificate", symbol = "🔐") }
+                        if (forgetMail) androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { forgetMail = false },
+                            title = { ClosableTitle({ forgetMail = false }) { Text("Forget the Bridge's certificate?") } },
+                            text = { Text("Only if you set the Bridge up again (its certificate is new then). The next Test trusts the certificate it meets, so do it at home on your own Wi-Fi.") },
+                            confirmButton = { TextButton(onClick = { forgetMail = false; NasAgent.forgetMailPin(b); set(b.copy(ok = false, pinReset = b.pinReset + 1)) }) { Text("Forget") } },
+                            dismissButton = { TextButton(onClick = { forgetMail = false }) { Text("Cancel") } },
+                        )
                         OutlinedTextField(b.user, { set(b.copy(user = it)) }, label = { Text("User (your email address)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         SecretField(b.password, { set(b.copy(password = it)) }, if (b.pin) "Bridge password (from info)" else "App password")
                         if (boxes.size > 1 || b.ready) TextButton(onClick = { removing = i }) { BtnLabel("Remove this account", symbol = "✕") }
@@ -723,7 +741,7 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
                     TextButton(onClick = { av.saveConnectors(current(), "email") }) { BtnLabel("Save", symbol = "✓") }
-                    TextButton(onClick = { av.saveConnectors(current()); av.testEmail(current()) }, enabled = boxes.any { it.ready }) {
+                    TextButton(onClick = { av.saveConnectors(current()); av.testEmail(current()) }, enabled = boxes.any { it.ready } && testing.none { it.startsWith("email") }) {
                         BtnLabel("Test", symbol = "🔌")
                     }
                     // Another account, while there's room and the last one has something in it.
@@ -736,8 +754,8 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
             // Proton Mail through Proton's Bridge on the NAS: a guide, and the account filled in for it.
             var protonGuide by remember { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { imapGuide = true }) { Text("Set up IMAP") }
-                TextButton(onClick = { protonGuide = true }) { Text("Set up Proton") }
+                TextButton(onClick = { imapGuide = true }) { BtnLabel("Set up IMAP", symbol = "📜") }
+                TextButton(onClick = { protonGuide = true }) { BtnLabel("Set up Proton", symbol = "📜") }
                 val nasHost = conn.nasUrl.substringAfter("://").substringBefore('/').substringBefore(':')
                 if (nasHost.isNotBlank() && boxes.size <= Mailbox.MAX && boxes.none { it.pin }) TextButton(onClick = {
                     val p = Mailbox(host = nasHost, port = 1143, ssl = false, pin = true)
@@ -858,7 +876,7 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
             }
             Row {
                 TextButton(onClick = { av.saveConnectors(current(), "nas") }) { BtnLabel("Save", symbol = "✓") }
-                TextButton(onClick = { av.saveConnectors(current()); av.testNas(current()) }, enabled = nasUrl.isNotBlank() && token.isNotBlank()) {
+                TextButton(onClick = { av.saveConnectors(current()); av.testNas(current()) }, enabled = nasUrl.isNotBlank() && token.isNotBlank() && "nas" !in testing) {
                     BtnLabel("Test", symbol = "🔌")
                 }
                 // The pinned certificate of the encrypted link (agent 1.7+): only needed after setting the agent up anew.
@@ -881,10 +899,10 @@ private fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () -> 
             var guide by remember { mutableStateOf<String?>(null) }
             // The three set-up guides, side by side (scrolling sideways when the screen is narrow).
             Row(Modifier.horizontalScroll(rememberScrollState())) {
-                TextButton(onClick = { guide = "ical" }) { Text("Set up iCal") }
-                TextButton(onClick = { guide = "nas" }) { Text("Set up NAS") }
-                TextButton(onClick = { guide = "ntfy" }) { Text("Set up ntfy") }
-                TextButton(onClick = { guide = "temps" }) { Text("Set up temperatures") }
+                TextButton(onClick = { guide = "ical" }) { BtnLabel("Set up iCal", symbol = "📜") }
+                TextButton(onClick = { guide = "nas" }) { BtnLabel("Set up NAS", symbol = "📜") }
+                TextButton(onClick = { guide = "ntfy" }) { BtnLabel("Set up ntfy", symbol = "📜") }
+                TextButton(onClick = { guide = "temps" }) { BtnLabel("Set up temperatures", symbol = "📜") }
             }
             when (guide) {
                 "nas" -> TerminalGuide(
@@ -1217,8 +1235,16 @@ private fun AutomationEditor(
                 OutlinedTextField(a.instruction, { a = a.copy(instruction = it.take(2000)) }, minLines = 3, modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text(if (a.kind == "agent") "e.g. Find this week's best offers for a wing foil board under 900 CHF" else "e.g. Summarise in 5 bullet points") })
                 // 5. Result
+                // Android 13 on: notices need the permission, asked here (without it, no result and no failure showed).
+                val notifyCtx = LocalContext.current
+                val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = a.notify, onCheckedChange = { a = a.copy(notify = it) })
+                    Switch(checked = a.notify, onCheckedChange = {
+                        a = a.copy(notify = it)
+                        if (it && android.os.Build.VERSION.SDK_INT >= 33 &&
+                            androidx.core.content.ContextCompat.checkSelfPermission(notifyCtx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                        ) askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    })
                     Spacer(Modifier.width(8.dp))
                     Text("Notify me with the result (failures always notify)", style = MaterialTheme.typography.bodyMedium)
                 }
@@ -1226,7 +1252,7 @@ private fun AutomationEditor(
         },
         confirmButton = {
             val valid = a.name.isNotBlank() && a.instruction.isNotBlank() &&
-                (!timed || normTime(a.time) != null) &&
+                (!timed || normTime(a.time) != null && a.days.isNotEmpty()) &&
                 (a.kind != "agent" || a.tools.isNotEmpty()) && (a.where != "nas" || conn.nasReady)
             TextButton(onClick = { onSave(a.copy(time = if (timed) normTime(a.time) ?: "" else "")) }, enabled = valid) { BtnLabel("Save", symbol = "✓") }
         },

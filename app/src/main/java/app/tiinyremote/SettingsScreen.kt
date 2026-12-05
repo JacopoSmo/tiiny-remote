@@ -130,8 +130,9 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "✦" to "The Tiiny's AI writes it anew: improve a prompt, review the recommendations, a new Quality set",
         "🔎" to "Find (Settings: the Tiiny on your Wi-Fi)",
         "📦" to "Back up now (Settings → Privacy and backup)",
-        "🔐" to "Forget the NAS agent's certificate (Connectors)",
-        "🔒" to "Revoke the calendar access (Connectors → Calendar)",
+        "🔐" to "Forget a pinned certificate: the NAS agent's or the Proton Bridge's (Automate → Connectors)",
+        "📜" to "A set-up guide (Automate → Connectors: IMAP, Proton, iCal, NAS, ntfy, temperatures; Settings: SearXNG)",
+        "⊘" to "Revoke the calendar access (Automate → Connectors → Calendar)",
         "🌡" to "The Tiiny's hottest sensor (status bar; read by the NAS agent, Connectors → Set up temperatures)",
         "🗃" to "Copies the Tiiny keeps of texts and chats (Chat's history, Create, Gallery)",
         "↩" to "Undo a delete (the bar at the bottom)",
@@ -521,7 +522,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         var searxGuide by remember { mutableStateOf(false) }
-        TextButton(onClick = { searxGuide = true }) { Text("Set up SearXNG") }
+        TextButton(onClick = { searxGuide = true }) { BtnLabel("Set up SearXNG", symbol = "📜") }
         if (searxGuide) TerminalGuide(
             "SearXNG from the terminal", SEARX_STEPS,
             "Keep port 8888 on your home network (don't forward it on the router); away from home the app reaches it through WireGuard.",

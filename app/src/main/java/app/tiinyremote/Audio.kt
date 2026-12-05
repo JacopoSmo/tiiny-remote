@@ -41,7 +41,14 @@ class WavRecorder {
             AudioFormat.ENCODING_PCM_16BIT, maxOf(min, rate),
         )
         pcm.reset()
-        r.startRecording()
+        // The microphone busy (a call, another app): let it go at once, or it stayed held until the app closed.
+        try {
+            if (r.state != AudioRecord.STATE_INITIALIZED) throw IllegalStateException("The microphone isn't free right now.")
+            r.startRecording()
+        } catch (e: Exception) {
+            r.release()
+            throw e
+        }
         record = r
         recording = true
         thread = Thread {

@@ -284,9 +284,14 @@ object NightShift {
                 val id = store.newId()
                 val dir = java.io.File(ctx.cacheDir, "nas-job").apply { mkdirs() }
                 val files = j.files.map { name ->
-                    val tmp = java.io.File(dir, name)
-                    NasAgent.jobFile(c, j.id, name, tmp)
-                    store.saveFile(id, name, tmp.readBytes()).also { tmp.delete() }
+                    // A name from the NAS is used only as a plain file name in the cache, and the copy always goes.
+                    val tmp = java.io.File(dir, name.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[^\\w.-]"), "_").ifBlank { "file" })
+                    try {
+                        NasAgent.jobFile(c, j.id, name, tmp)
+                        store.saveFile(id, name, tmp.readBytes())
+                    } finally {
+                        tmp.delete()
+                    }
                 }
                 val kind = mapOf("image" to "image", "video" to "video", "music" to "song", "speech" to "speech").getValue(j.kind)
                 add(ResultEntry(id, kind, j.title.take(80), files, j.title, "", System.currentTimeMillis()))
