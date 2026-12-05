@@ -960,28 +960,31 @@ private val IMAP_STEPS = listOf(
         "service's settings. \"No answer\": check the server's address and port (993 with SSL/TLS, 143 with STARTTLS)." to "",
 )
 
-/** Proton Mail through Proton's Bridge in Docker on the NAS (shenxn/protonmail-bridge), beside the agent. */
+/** Proton Mail through Proton's Bridge in Docker on the NAS (dancwilliams/protonmail-bridge, a maintained fork of shenxn's), beside the agent. */
 private val PROTON_STEPS = listOf(
     "Proton's Bridge needs a paid Proton plan. It runs in Docker on your NAS, logs in to Proton once, and then offers your " +
         "mailbox over IMAP on your home network, decrypted on the NAS. The app and the NAS agent read it like any other account." to "",
     "## 1. Log in once (SSH on the NAS)" to "",
     "Open a terminal on the NAS (Ugreen: Control Panel → Terminal → SSH on, then ssh from your computer) and start the Bridge's " +
         "set-up. It asks for your Proton address, password and two-factor code:" to
-        "sudo docker run --rm -it -v protonmail:/root shenxn/protonmail-bridge init",
+        "sudo docker run --rm -it -v protonmail:/root dancwilliams/protonmail-bridge init",
     "At its prompt type login and follow it. Then info shows the Bridge's own user and password (not your Proton password): " +
         "note both. Then exit (Ctrl+C if it hangs)." to "info",
     "## 2. Run it for good" to "",
     "Start it in the background, with IMAP on the NAS's port 1143 (only in your home network: don't forward this port on the router):" to
-        "sudo docker run -d --name=protonmail-bridge -v protonmail:/root -p 1143:143/tcp --restart=unless-stopped shenxn/protonmail-bridge",
+        "sudo docker run -d --name=protonmail-bridge -v protonmail:/root -p 1143:143/tcp --restart=unless-stopped dancwilliams/protonmail-bridge",
     "## 3. Here" to "",
     "Tap ＋ Add Proton (Bridge on the NAS): it fills in your NAS's address, port 1143 and STARTTLS with \"Own certificate\" on. " +
         "Enter the user and password from info, then Save and Test. The first test pins the Bridge's certificate." to "",
     "## If Test fails" to "",
     "\"No answer\": is the container running (sudo docker ps)? \"Certificate differs\": you set the Bridge up anew: tap Forget " +
         "certificate, then Test. \"Refused the user or password\": use the Bridge's password from info, not your Proton one." to "",
+    "\"libfido2.so.1: cannot open shared object file\" in sudo docker logs protonmail-bridge: the Bridge updated itself to a " +
+        "version the older shenxn image can't run. Use this guide's image (a maintained fork with that library): remove the " +
+        "container, then step 2 again; your login stays in the protonmail volume." to "sudo docker rm -f protonmail-bridge",
     "## Updating" to "",
     "Now and then, for Proton's latest Bridge:" to
-        "sudo docker pull shenxn/protonmail-bridge && sudo docker rm -f protonmail-bridge && sudo docker run -d --name=protonmail-bridge -v protonmail:/root -p 1143:143/tcp --restart=unless-stopped shenxn/protonmail-bridge",
+        "sudo docker pull dancwilliams/protonmail-bridge && sudo docker rm -f protonmail-bridge && sudo docker run -d --name=protonmail-bridge -v protonmail:/root -p 1143:143/tcp --restart=unless-stopped dancwilliams/protonmail-bridge",
 )
 
 /** Where to find a calendar's private iCal link: it comes from the service the calendar syncs with, not from Android. */
