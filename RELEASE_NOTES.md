@@ -19,6 +19,18 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.6.13
+- **A renewed task is a gap, not a new set:** when ✦ New Quality set renews tasks of a set that has results, the set
+  keeps its id and every other grade. The renewed tasks' old grades leave each result (the average counts the other
+  tasks meanwhile), and Gaps asks every model only the new tasks tonight, each graded by its writer; then each model's
+  result is whole again.
+- **Pages from the web can't be turned towards your home network (DNS rebinding):** the app and the NAS agent fetch a
+  page from exactly the address they checked. https: the connection's address is checked before anything is sent;
+  plain http: fetched by hand from the checked address; the Code preview loads web files through the app (only GET:
+  a preview page that sends data to the web doesn't work there).
+- **NAS agent 2.7.0:** each job's input in its own file and the progress line in memory: the job list is no longer
+  rewritten every few seconds while a model writes (with pictures queued, tens of MB each time).
+
 ## What's new in 5.6.12
 - **A job stuck at "running" after the NAS agent restarted (fixed in agent 2.6.9):** a job that was running when the
   agent restarted (an update, say) stayed "running" for ever: nothing ran it, ✕ couldn't stop it, and Always ready

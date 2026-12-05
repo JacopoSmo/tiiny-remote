@@ -441,11 +441,25 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                                 override fun shouldInterceptRequest(view: android.webkit.WebView, request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
                                     val u = request.url
                                     // The web, yes (libraries from a CDN), but not the home network: a page from GitHub,
-                                    // or one a model wrote, mustn't send anything to the Tiiny or the NAS.
-                                    val local = (u.scheme.equals("http", true) || u.scheme.equals("https", true)) &&
-                                        runCatching { WebSearch.checkPublic(java.net.URL(u.toString())) }.isFailure
+                                    // or one a model wrote, mustn't send anything to the Tiiny or the NAS. The app fetches
+                                    // it itself, from the address it checked (a second DNS answer pointing home can't
+                                    // redirect it); only GETs: a page posting to the web isn't previewed.
+                                    if (u.scheme.equals("http", true) || u.scheme.equals("https", true)) {
+                                        if (!request.method.equals("GET", true)) {
+                                            return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Only GET in the preview", emptyMap(), "".byteInputStream())
+                                        }
+                                        return try {
+                                            val (code, type, bytes) = WebSearch.previewGet(u.toString())
+                                            val mime = type.substringBefore(';').trim().ifBlank { "application/octet-stream" }
+                                            val charset = Regex("(?i)charset=([\\w-]+)").find(type)?.groupValues?.get(1)
+                                            android.webkit.WebResourceResponse(mime, charset, if (code in 100..599) code else 502, if (code in 200..299) "OK" else "Error",
+                                                mapOf("Access-Control-Allow-Origin" to "*"), bytes.inputStream())
+                                        } catch (e: Exception) {
+                                            android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not from the web", emptyMap(), "".byteInputStream())
+                                        }
+                                    }
                                     val outside = u.scheme.equals("file", true) && !inside(u.path) ||
-                                        u.scheme.equals("content", true) || local
+                                        u.scheme.equals("content", true)
                                     if (outside) return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not this project's", emptyMap(), "".byteInputStream())
                                     // The project's own pages carry a rule the page can't lift: live connections
                                     // (WebSockets) only encrypted, frames only from the project. A WebSocket doesn't pass

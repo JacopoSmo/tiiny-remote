@@ -954,3 +954,33 @@ class LeftOverJobs(unittest.TestCase):
         self.assertTrue(agent.run_now("b"))
         self.assertEqual("now", next(j for j in agent.load(agent.JOBS_F, []) if j["id"] == "b")["when"])
         self.assertFalse(agent.run_now("a"))
+
+
+class JobFiles(unittest.TestCase):
+    def test_spec_in_its_own_file_and_progress_in_memory(self):
+        d = tempfile.mkdtemp()
+        with mock.patch.object(agent, "JOBS_F", os.path.join(d, "jobs.json")), mock.patch.object(agent, "JOBS_DIR", d):
+            agent.CTX.app = "normal"
+            j = agent.new_job({"kind": "chat", "spec": {"model": "m", "prompt": "p" * 1000}, "title": "t"})
+            self.assertNotIn("spec", agent.load(agent.JOBS_F, [])[0])
+            self.assertEqual("m", agent.load_spec(j)["model"])
+            before = os.path.getmtime(agent.JOBS_F)
+            agent.job_update(j["id"], progress="writing 3k")
+            self.assertEqual(before, os.path.getmtime(agent.JOBS_F))
+            self.assertEqual("writing 3k", agent.public_job(agent.jobs_all()[0])["progress"])
+            # An older agent's job, spec inline: moved out once.
+            lst = agent.load(agent.JOBS_F, [])
+            lst.append({"id": "old1", "status": "queued", "kind": "chat", "spec": {"model": "x"}})
+            agent.save(agent.JOBS_F, lst)
+            agent.move_specs()
+            self.assertNotIn("spec", agent.load(agent.JOBS_F, [])[-1])
+            self.assertEqual("x", agent.load_spec({"id": "old1"})["model"])
+
+
+class Rebinding(unittest.TestCase):
+    def test_connects_to_the_checked_address_only(self):
+        answers = iter([[(2, 1, 6, "", ("93.184.216.34", 0))], [(2, 1, 6, "", ("192.168.1.1", 0))]])
+        with mock.patch.object(agent.socket, "getaddrinfo", side_effect=lambda *a, **k: next(answers)):
+            self.assertEqual("93.184.216.34", agent.public_address("rebind.example"))
+            with self.assertRaises(RuntimeError):
+                agent.public_address("rebind.example")

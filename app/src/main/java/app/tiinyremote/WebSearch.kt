@@ -25,7 +25,19 @@ object WebSearch {
         val firstHost = u.host
         repeat(5) {
             if (publicOnly) checkPublic(u)
+            // Plain http from the web: fetched by hand from the address just checked (a name that points at the home
+            // network a moment later, DNS rebinding, can't redirect it). https: below, the connection's address is
+            // checked before anything is sent.
+            if (publicOnly && u.protocol == "http" && body == null) {
+                val r = plainGet(u, connectSec, timeoutSec, max)
+                if (r.code in 300..399) {
+                    u = URL(u, r.headers["location"] ?: return r.code to ("" to ByteArray(0)))
+                    return@repeat
+                }
+                return r.code to ((r.headers["content-type"] ?: "") to r.body)
+            }
             val c = u.openConnection() as HttpURLConnection
+            if (publicOnly && c is javax.net.ssl.HttpsURLConnection) c.sslSocketFactory = PublicOnlySsl
             c.connectTimeout = connectSec * 1000
             c.readTimeout = timeoutSec * 1000
             c.instanceFollowRedirects = false
@@ -65,6 +77,75 @@ object WebSearch {
             }
         }
         throw MediaException("Too many redirects.")
+    }
+
+    /** An answer fetched by hand: status, headers (lower-case names), body. */
+    class Plain(val code: Int, val headers: Map<String, String>, val body: ByteArray)
+
+    /** The checked public address of [u]'s host (DNS looked up once, here). */
+    private fun publicAddress(u: URL): java.net.InetAddress = checkPublic(u)
+
+    /**
+     * A plain-http GET to exactly the address [checkPublic] found (HTTP/1.0: no chunks, the server closes at the end),
+     * so a second, different DNS answer can't send it into the home network.
+     */
+    private fun plainGet(u: URL, connectSec: Int, timeoutSec: Int, max: Int): Plain {
+        val addr = publicAddress(u)
+        java.net.Socket().use { s ->
+            s.connect(java.net.InetSocketAddress(addr, if (u.port > 0) u.port else 80), connectSec * 1000)
+            s.soTimeout = timeoutSec * 1000
+            val path = (u.path.ifEmpty { "/" }) + (u.query?.let { "?$it" } ?: "")
+            s.getOutputStream().write(("GET $path HTTP/1.0\r\nHost: ${u.host}${if (u.port > 0) ":${u.port}" else ""}\r\nUser-Agent: $UA\r\n" +
+                "Accept: application/json, text/html;q=0.9, */*;q=0.5\r\nAccept-Language: en,de;q=0.8\r\nAccept-Encoding: identity\r\n" +
+                "Connection: close\r\n\r\n").toByteArray(Charsets.ISO_8859_1))
+            val inp = java.io.BufferedInputStream(s.getInputStream())
+            fun line(): String {
+                val b = java.io.ByteArrayOutputStream()
+                while (true) {
+                    val c = inp.read()
+                    if (c < 0 || c == '\n'.code) break
+                    if (c != '\r'.code && b.size() < 8192) b.write(c)
+                }
+                return b.toString("ISO-8859-1")
+            }
+            val code = line().split(' ').getOrNull(1)?.toIntOrNull() ?: throw MediaException("The page didn't answer in HTTP.")
+            val headers = HashMap<String, String>()
+            while (true) {
+                val h = line()
+                if (h.isEmpty()) break
+                val i = h.indexOf(':')
+                if (i > 0 && headers.size < 100) headers[h.substring(0, i).trim().lowercase()] = h.substring(i + 1).trim()
+            }
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(16384)
+            while (out.size() < max) {
+                val n = inp.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+            }
+            return Plain(code, headers, out.toByteArray())
+        }
+    }
+
+    /**
+     * TLS for pages from the web: the socket the connection made is checked to lead to a public address before the
+     * handshake, so nothing is sent if the name pointed into the home network a moment after [checkPublic].
+     */
+    private object PublicOnlySsl : javax.net.ssl.SSLSocketFactory() {
+        private val base get() = javax.net.ssl.HttpsURLConnection.getDefaultSSLSocketFactory()
+        private fun guard(a: java.net.InetAddress?) {
+            if (a == null || isLocal(a)) throw java.io.IOException("Pages on your own network can't be opened from the chat.")
+        }
+        override fun createSocket(s: java.net.Socket, host: String, port: Int, autoClose: Boolean): java.net.Socket {
+            guard(s.inetAddress)
+            return base.createSocket(s, host, port, autoClose)
+        }
+        override fun createSocket(host: String, port: Int) = base.createSocket(host, port).also { guard(it.inetAddress) }
+        override fun createSocket(host: String, port: Int, la: java.net.InetAddress, lp: Int) = base.createSocket(host, port, la, lp).also { guard(it.inetAddress) }
+        override fun createSocket(a: java.net.InetAddress, port: Int): java.net.Socket { guard(a); return base.createSocket(a, port) }
+        override fun createSocket(a: java.net.InetAddress, port: Int, la: java.net.InetAddress, lp: Int): java.net.Socket { guard(a); return base.createSocket(a, port, la, lp) }
+        override fun getDefaultCipherSuites(): Array<String> = base.defaultCipherSuites
+        override fun getSupportedCipherSuites(): Array<String> = base.supportedCipherSuites
     }
 
     /** Hits and where they came from. */
@@ -336,7 +417,21 @@ object WebSearch {
      * private, local or loopback addresses are refused, at every redirect too.
      */
     /** Refuses addresses on the home network (and the phone itself): a page or a model mustn't reach the Tiiny or the NAS. */
-    internal fun checkPublic(u: URL) {
+    /** Whether [a] is in a home, local or special network (not the internet). */
+    internal fun isLocal(a: java.net.InetAddress): Boolean {
+        val b = a.address
+        val ula = b.size == 16 && (b[0].toInt() and 0xFE) == 0xFC // IPv6 fc00::/7
+        val cgnat = b.size == 4 && (b[0].toInt() and 0xFF) == 100 && (b[1].toInt() and 0xC0) == 64 // 100.64/10
+        // NAT64 (64:ff9b::/96) carries an IPv4 address inside: check that one too, so 64:ff9b::192.168.1.1 can't pass.
+        val nat64 = b.size == 16 && b[0].toInt() == 0 && b[1].toInt() == 0x64 && (b[2].toInt() and 0xFF) == 0xFF &&
+            (b[3].toInt() and 0xFF) == 0x9B && (4..11).all { b[it].toInt() == 0 }
+        val inner = if (nat64) java.net.InetAddress.getByAddress(b.copyOfRange(12, 16)) else null
+        val innerLocal = inner != null && (inner.isLoopbackAddress || inner.isSiteLocalAddress || inner.isLinkLocalAddress || inner.isAnyLocalAddress)
+        return a.isLoopbackAddress || a.isSiteLocalAddress || a.isLinkLocalAddress || a.isAnyLocalAddress || a.isMulticastAddress || ula || cgnat || innerLocal
+    }
+
+    /** The host's address when every address it has is public (the first); else refused. */
+    internal fun checkPublic(u: URL): java.net.InetAddress {
         if (u.protocol != "http" && u.protocol != "https") throw MediaException("Only web addresses (http/https) can be opened.")
         val host = u.host.trim('[', ']')
         if (host.isBlank() || host.endsWith(".local", true) || host.equals("localhost", true) || !host.contains('.') && !host.contains(':')) {
@@ -347,19 +442,17 @@ object WebSearch {
         } catch (e: Exception) {
             throw MediaException("Couldn't find $host.")
         }
-        for (a in addrs) {
-            val b = a.address
-            val ula = b.size == 16 && (b[0].toInt() and 0xFE) == 0xFC // IPv6 fc00::/7
-            val cgnat = b.size == 4 && (b[0].toInt() and 0xFF) == 100 && (b[1].toInt() and 0xC0) == 64 // 100.64/10
-            // NAT64 (64:ff9b::/96) carries an IPv4 address inside: check that one too, so 64:ff9b::192.168.1.1 can't pass.
-            val nat64 = b.size == 16 && b[0].toInt() == 0 && b[1].toInt() == 0x64 && (b[2].toInt() and 0xFF) == 0xFF &&
-                (b[3].toInt() and 0xFF) == 0x9B && (4..11).all { b[it].toInt() == 0 }
-            val inner = if (nat64) java.net.InetAddress.getByAddress(b.copyOfRange(12, 16)) else null
-            val innerLocal = inner != null && (inner.isLoopbackAddress || inner.isSiteLocalAddress || inner.isLinkLocalAddress || inner.isAnyLocalAddress)
-            if (a.isLoopbackAddress || a.isSiteLocalAddress || a.isLinkLocalAddress || a.isAnyLocalAddress || a.isMulticastAddress || ula || cgnat || innerLocal) {
-                throw MediaException("Pages on your own network can't be opened from the chat.")
-            }
-        }
+        if (addrs.isEmpty() || addrs.any { isLocal(it) }) throw MediaException("Pages on your own network can't be opened from the chat.")
+        return addrs.first()
+    }
+
+    /**
+     * A GET for the Code preview from the web: through the same checked connection as the chat's pages (status,
+     * content type, body), so the preview can't be led into the home network by a second DNS answer either.
+     */
+    fun previewGet(url: String, max: Int = 15_000_000): Triple<Int, String, ByteArray> {
+        val (code, res) = get(url, 30, max, publicOnly = true)
+        return Triple(code, res.first, res.second)
     }
 
     /** A public address's answer as it is (JSON, markdown: lines kept), cut to `max` bytes. */
