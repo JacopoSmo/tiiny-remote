@@ -228,6 +228,6 @@ internal fun Tests.setStatsInstalledOnly(on: Boolean) = prefs.edit().putBoolean(
 /** Whether a result's model name is shown: always, or [only] when it's installed (by test name, name or id). */
 internal fun Tests.installedMatcher(only: Boolean): (String) -> Boolean {
     if (!only) return { true }
-    val keys = knownModels.flatMap { listOf(it.testKey, it.name, it.id, it.id.substringAfterLast('/')) }.filter { it.isNotBlank() }.toSet()
+    val keys = (installedModels + knownModels).flatMap { listOf(it.testKey, it.name, it.id, it.id.substringAfterLast('/')) }.filter { it.isNotBlank() }.toSet()
     return { n -> n in keys || n.substringAfterLast('/') in keys }
 }

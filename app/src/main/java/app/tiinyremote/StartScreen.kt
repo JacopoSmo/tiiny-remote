@@ -78,6 +78,10 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
     val qualityLatest = grades.maxByOrNull { it.at }?.let { last ->
         grades.filter { it.at == last.at && !it.average.isNaN() }.maxByOrNull { it.average }?.let { "Best last time: ${it.model}, ${SpeedMath.f(it.average)}/10" }
     }
+    val decisions by st.tests.decisionHistory.collectAsState()
+    val decisionLatest = decisions.maxByOrNull { it.at }?.let { last ->
+        decisions.filter { it.at == last.at }.sortedWith(DecisionTest.RANK).firstOrNull()?.let { "Best last time: ${it.name}, ${it.right}/${it.asked}" }
+    }
     val tasks = listOf(
         Task("chat", "💬", "Ask anything", "Chat with a model on your Tiiny") { goTab(2) },
         Task("dictate", SIGN_MIC, "Dictate a question", "Speak; the answer comes as text") { goTab(2); Nav.dictate.value = System.currentTimeMillis() },
@@ -97,9 +101,11 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
         Task("automate", SIGN_AUTOMATE, "Automate something", "Daily email summaries, news, reminders") { goTab(5) },
         Task("gallery", SIGN_GALLERY, "See what you made", "Images, sound, video, 3D, texts") { goTab(6) },
         Task("choose", "🧭", "Help me choose a model", "Say what you want to do") { st.askInChat(HELP_CHOOSE_DRAFT) },
-        // The tests, with the latest result in small text.
-        Task("speedtest", "📊", "Speed test", speedLatest ?: "Is a helper beside your model worth it?") { goTab(10) },
-        Task("qualitytest", "🎓", "Quality test", qualityLatest ?: "Which model answers best?") { goTab(10) },
+        // The tests, with the latest result in small text; each opens its part of the Test page.
+        Task("decisiontest", "🔀", "Decision test", decisionLatest ?: "Which model decides how deeply to think?") { goTab(10); Nav.focus.value = "decision" },
+        Task("qualitytest", "🎓", "Quality test", qualityLatest ?: "Which model answers best?") { goTab(10); Nav.focus.value = "quality" },
+        Task("speedtest", "📊", "Speed test", speedLatest ?: "Is a helper beside your model worth it?") { goTab(10); Nav.focus.value = "speed" },
+        Task("systemtest", "🩺", "System test", "Every connection and setting checked at once") { goTab(10); Nav.focus.value = "system" },
     )
     var order by remember { mutableStateOf(StartOrder.apply(StartOrder.load(ctx), tasks.map { it.key }) { it }) }
     val byKey = tasks.associateBy { it.key }

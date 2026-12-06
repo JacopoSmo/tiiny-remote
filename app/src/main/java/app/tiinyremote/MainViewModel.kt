@@ -638,7 +638,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         store.save(s)
         _state.update { it.copy(settings = s) }
         // The night shift's hours and load ahead are the NAS agent's to act on: it gets them at once.
-        if (s.nightShift != old.nightShift || s.nightFrom != old.nightFrom || s.nightTo != old.nightTo || s.loadAhead != old.loadAhead) pushToNas()
+        if (s.nightShift != old.nightShift || s.nightFrom != old.nightFrom || s.nightTo != old.nightTo || s.loadAhead != old.loadAhead ||
+            // What a NAS job unloads last: the helper while on, the decision model kept ready.
+            s.helperOn != old.helperOn || s.helperModel != old.helperModel || s.keepDecide != old.keepDecide || s.decisionModel != old.decisionModel
+        ) pushToNas()
     }
 
     /** Sends the NAS agent the current setup (when it's set up); a failure is only logged. */

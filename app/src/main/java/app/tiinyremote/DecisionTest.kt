@@ -5,8 +5,9 @@ import org.json.JSONObject
 /**
  * Helper or decision model for "how deeply to think" (Auto thinking)? The fast helper writes one word (LOW, MEDIUM,
  * HIGH); a d3 decision model (vllm-sr, via POST /v1/systemone) doesn't write at all: it reads the question once and
- * gives each option a probability. This test asks both the same 12 questions, with the depth they should get, and
- * compares right answers and time. The app only switches to d3 if it's clearly faster and at least as right.
+ * gives each option a probability. This test asks each chosen model (chat or classification) the same 12 questions,
+ * with the depth they should get, and ranks them: fitting beside the chat model (at most 9% of the NPU) first, then
+ * right answers, time and size.
  */
 object DecisionTest {
     /** (question, the depth it should get). */
@@ -77,56 +78,102 @@ object DecisionTest {
             }
         }
 
-    data class Result(val name: String, val right: Int, val asked: Int, val medianSec: Double, val failed: Int, val routing: String = "")
+    /** At most this share of the NPU (percent) for a decision model: it stays loaded beside the chat model. */
+    const val NPU_LIMIT = 9.0
 
-    /** Runs both on every question; [show] gets the progress. Both models must be loaded. */
-    fun run(c: DeviceClient, helperId: String, d3Id: String, show: (String) -> Unit): Pair<Result, Result> {
-        fun measure(name: String, ask: (String) -> String?): Result {
-            var right = 0
-            var failed = 0
-            val secs = ArrayList<Double>()
-            for ((i, qa) in QUESTIONS.withIndex()) {
-                show("$name: question ${i + 1} of ${QUESTIONS.size}")
-                val t0 = System.nanoTime()
-                val got = try {
-                    ask(qa.first)
-                } catch (e: Exception) {
-                    ApiLog.add("Decision test, $name: ${e.message}", "Chat", isProblem = true)
-                    null
-                }
-                secs += (System.nanoTime() - t0) / 1e9
-                if (got == null) failed++ else if (got == qa.second) right++
-            }
-            return Result(name, right, QUESTIONS.size, secs.sorted()[secs.size / 2], failed)
-        }
-        var logged = false
+    /** How a model takes the test: a classification model picks an option (/v1/systemone), a chat model writes a word. */
+    fun kindOf(m: ModelInfo) = if (m.isClassifier) "classify" else "chat"
+
+    /** The models the test is for: chat models and classification models, by name. */
+    fun candidates(models: List<ModelInfo>) = models.filter { it.isChat || it.isClassifier }.sortedBy { it.name.lowercase() }
+
+    /** Fits beside the chat model: at most [NPU_LIMIT] of the NPU. */
+    fun fits(npu: Double?) = npu != null && npu <= NPU_LIMIT
+
+    /** One model on all 12 questions (it must be loaded). */
+    fun measure(c: DeviceClient, m: ModelInfo, show: (String) -> Unit): DecisionRecord {
+        val kind = kindOf(m)
+        var right = 0
+        var failed = 0
+        val secs = ArrayList<Double>()
         val easySent = ArrayList<Boolean>()
-        val d = measure(d3Id.substringAfterLast('/')) { q ->
-            // A failed call counts as "not sent": the list stays in step with the questions.
-            val dec = try { decide(c, d3Id, q) } catch (e: Exception) { easySent += false; throw e }
-            if (!logged) { logged = true; ApiLog.add("Decision test: /v1/systemone answered: ${dec.raw}", "Chat") }
-            easySent += dec.easy >= EASY
-            dec.depth
-        }.let { r ->
-            // Easy questions to the helper: which would have gone there. Sending a harder one is the mistake that counts.
-            val easy = QUESTIONS.indices.filter { QUESTIONS[it].second == "low" }
-            val sent = easy.count { easySent.getOrElse(it) { false } }
-            val wrong = QUESTIONS.indices.count { QUESTIONS[it].second != "low" && easySent.getOrElse(it) { false } }
-            r.copy(routing = "Easy questions to the helper: $sent of ${easy.size} easy ones would go there, " +
-                (if (wrong == 0) "no harder one" else "$wrong harder one${if (wrong > 1) "s" else ""} too (that would be a mistake)"))
+        var logged = false
+        for ((i, qa) in QUESTIONS.withIndex()) {
+            show("${m.name}: question ${i + 1} of ${QUESTIONS.size}")
+            val t0 = System.nanoTime()
+            val got = try {
+                if (kind == "classify") {
+                    val d = decide(c, m.id, qa.first)
+                    if (!logged) { logged = true; ApiLog.add("Decision test, ${m.name}: /v1/systemone answered: ${d.raw}", "Chat") }
+                    easySent += d.easy >= EASY
+                    d.depth
+                } else helper(c, m.id, qa.first)
+            } catch (e: Exception) {
+                if (kind == "classify" && easySent.size <= i) easySent += false
+                ApiLog.add("Decision test, ${m.name}: ${e.message}", "Chat", isProblem = true)
+                null
+            }
+            secs += (System.nanoTime() - t0) / 1e9
+            if (got == null) failed++ else if (got == qa.second) right++
         }
-        val h = measure(helperId.substringAfterLast('/') + " (helper)") { q -> helper(c, helperId, q) }
-        return h to d
+        val easy = QUESTIONS.indices.filter { QUESTIONS[it].second == "low" }
+        return DecisionRecord(
+            System.currentTimeMillis(), m.id, m.name, kind, right, QUESTIONS.size, secs.sorted()[secs.size / 2], failed,
+            m.npuUsage ?: Double.NaN,
+            if (kind == "classify") easy.count { easySent.getOrElse(it) { false } } else -1,
+            if (kind == "classify") QUESTIONS.indices.count { QUESTIONS[it].second != "low" && easySent.getOrElse(it) { false } } else -1,
+        )
     }
 
-    /** The verdict in words: d3 only "clearly better" when at least as right and at least 30% faster. */
-    fun verdict(h: Result, d: Result): String {
-        fun line(r: Result) = "${r.name}: ${r.right} of ${r.asked} right, ${SpeedMath.f(r.medianSec)} s per question" +
-            if (r.failed > 0) ", ${r.failed} without an answer" else ""
-        val better = d.failed == 0 && d.right >= h.right && d.medianSec <= h.medianSec * 0.7
-        return "Decision test (Auto thinking: Low, Medium or High per question):\n" + line(h) + "\n" + line(d) + "\n" +
-            (if (better) "The decision model is clearly better here: faster and at least as right."
-            else "The helper stays: the decision model isn't clearly faster and at least as right.") +
-            if (d.routing.isNotBlank()) "\n" + d.routing + "." else ""
+    /** What the NAS agent needs to ask exactly as the app does. */
+    fun spec(models: List<ModelInfo>): JSONObject = JSONObject()
+        .put("models", org.json.JSONArray(models.map {
+            JSONObject().put("id", it.id).put("name", it.name).put("kind", kindOf(it)).apply { it.npuUsage?.let { n -> put("npu", n) } }
+        }))
+        .put("questions", org.json.JSONArray(QUESTIONS.map { org.json.JSONArray(listOf(it.first, it.second)) }))
+        .put("criteria", CRITERIA).put("depth_system", DEPTH_SYSTEM).put("easy", EASY)
+        .put("instructions", "How much should a careful assistant think before answering this message?")
+        .put("state_prefix", "A user's message to a chat assistant:\n\n")
+
+    /** The ranking: fitting models first, then most right, fastest, smallest. */
+    val RANK: Comparator<DecisionRecord> = compareBy<DecisionRecord> { if (fits(it.npu.takeIf { n -> !n.isNaN() })) 0 else 1 }
+        .thenByDescending { it.right - it.failed }
+        .thenBy { if (it.medianSec.isNaN()) Double.MAX_VALUE else it.medianSec }
+        .thenBy { if (it.npu.isNaN()) Double.MAX_VALUE else it.npu }
+
+    /** A finished batch in words, best first. */
+    fun summary(list: List<DecisionRecord>): String = if (list.isEmpty()) "Decision test: no model answered." else
+        "Decision test (Low, Medium or High per question):\n" + list.sortedWith(RANK).mapIndexed { i, r ->
+            "${i + 1}. ${r.line()}"
+        }.joinToString("\n")
+}
+
+/**
+ * One model's decision test: right answers of [asked], the median seconds per question, its NPU share, and for a
+ * classification model how many of the easy questions it would send to the helper ([easySent] of 4) and how many
+ * harder ones too ([wrongSent], the mistake that counts); -1 for chat models.
+ */
+data class DecisionRecord(
+    val at: Long, val id: String, val name: String, val kind: String, val right: Int, val asked: Int,
+    val medianSec: Double, val failed: Int, val npu: Double, val easySent: Int = -1, val wrongSent: Int = -1,
+    val by: String = "phone",
+) {
+    val fits get() = DecisionTest.fits(npu.takeIf { !it.isNaN() })
+
+    fun line() = "$name: $right of $asked right, ${SpeedMath.f(medianSec)} s per question, " +
+        (if (npu.isNaN()) "NPU ?" else "${Math.round(npu)}% of the NPU") +
+        (if (!fits) " (too big to keep loaded)" else "") + (if (failed > 0) ", $failed without an answer" else "") +
+        if (easySent >= 0) "; easy ones to the helper: $easySent of 4" + (if (wrongSent > 0) ", $wrongSent harder too" else "") else ""
+
+    fun json(): JSONObject = JSONObject().put("at", at).put("id", id).put("name", name).put("kind", kind).put("right", right)
+        .put("asked", asked).put("failed", failed).put("easy", easySent).put("wrong", wrongSent).put("by", by)
+        .apply { if (!medianSec.isNaN()) put("median", medianSec); if (!npu.isNaN()) put("npu", npu) }
+
+    companion object {
+        fun from(o: JSONObject) = DecisionRecord(
+            o.optLong("at"), o.optString("id"), o.optString("name"), o.optString("kind", "chat"), o.optInt("right"),
+            o.optInt("asked", DecisionTest.QUESTIONS.size), o.optDouble("median"), o.optInt("failed"), o.optDouble("npu"),
+            o.optInt("easy", -1), o.optInt("wrong", -1), o.optString("by", "phone"),
+        )
     }
 }

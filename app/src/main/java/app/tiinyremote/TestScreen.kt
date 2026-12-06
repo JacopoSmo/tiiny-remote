@@ -56,8 +56,8 @@ import android.content.Context
 import java.util.Locale
 
 /*
- * The Test page (sidebar, between Automate and Translate): the speed test (with the fast helper model it's about),
- * and the quality test. Tests run on the NAS agent when it's set up (so the phone can
+ * The Test page (sidebar, between Automate and Translate): the decision test (with the decision model), the quality
+ * test, the speed test (with the fast helper model it's about), the system test and the test automations. Tests run on the NAS agent when it's set up (so the phone can
  * sleep), else on the phone.
  */
 
@@ -71,29 +71,49 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Four parts that fold, each with a line of where it stands, so the page can be scanned (open or folded is kept).
+        // The parts fold, in alphabetical order, each with a line of where it stands (open or folded is kept).
+        // A Start tile opens its part (Nav.focus); every model on the Tiiny is known to the statistics.
+        androidx.compose.runtime.SideEffect { t.installedModels = s.models }
+        val focus by Nav.focus.collectAsState()
+        LaunchedEffect(focus) { if (focus in TEST_PARTS) { kotlinx.coroutines.delay(400); Nav.focus.value = null } }
         val speedLog by t.speedHistory.collectAsState()
         val qualityLog by t.qualityHistory.collectAsState()
+        val decisionLog by t.decisionHistory.collectAsState()
         val incomplete by t.incomplete.collectAsState()
         val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH) }
-        Fold("speed", "Speed test", speedLog.maxOfOrNull { it.at }?.let { "${speedLog.map { it.big to it.small }.distinct().size} pairs measured · last ${fmt.format(java.util.Date(it))}" } ?: "Nothing measured yet") {
-            SpeedSection(s, vm, st)
+        Fold("decision", "Decision test", decisionLog.groupBy { it.id }.values.map { l -> l.maxBy { it.at } }.sortedWith(DecisionTest.RANK)
+            .firstOrNull()?.let { "Best: ${it.name}, ${it.right}/${it.asked} · last ${fmt.format(java.util.Date(decisionLog.maxOf { r -> r.at }))}" }
+            ?: "Nothing tested yet", open = false, openNow = focus == "decision") {
+            DecisionSection(s, vm, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         Fold("quality", "Quality test", listOfNotNull(
             qualityLog.maxOfOrNull { it.at }?.let { "last ${fmt.format(java.util.Date(it))}" } ?: "Nothing tested yet",
             incomplete.size.takeIf { it > 0 }?.let { "$it to finish" },
-        ).joinToString(" · ")) {
+        ).joinToString(" · "), openNow = focus == "quality") {
             QualitySection(s, st)
+        }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        Fold("speed", "Speed test", speedLog.maxOfOrNull { it.at }?.let { "${speedLog.map { it.big to it.small }.distinct().size} pairs measured · last ${fmt.format(java.util.Date(it))}" } ?: "Nothing measured yet",
+            openNow = focus == "speed") {
+            SpeedSection(s, vm, st)
+        }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        val system by t.system.collectAsState()
+        Fold("system", "System test", system.summary(), open = false, openNow = focus == "system") {
+            SystemTestSection(s, vm, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         val autoOn = listOf(QualityMath.QUICK to "Quick check", QualityMath.REFERENCE to "Reference", "quality" to "Quality", "gaps" to "Gaps")
             .filter { t.autoOn(it.first) }.map { it.second }
-        Fold("auto", "By themselves on the NAS", if (autoOn.isEmpty()) "All off" else "On: " + autoOn.joinToString(", "), open = false) {
+        Fold("auto", "Test automations", if (autoOn.isEmpty()) "All off" else "On: " + autoOn.joinToString(", "), open = false) {
             AutoTestSwitches(s, t, nas, tonight)
         }
     }
 }
+
+/** The Test page's parts a Start tile can open. */
+internal val TEST_PARTS = setOf("decision", "quality", "speed", "system")
 
 /** The ⓘ beside the speed test: dense vs. mixture-of-experts models, and which to use for what. */
 @Composable

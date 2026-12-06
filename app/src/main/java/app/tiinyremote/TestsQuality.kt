@@ -60,11 +60,11 @@ fun Tests.addFreshSet(tasks: List<QualityTask>, by: String): QualitySet {
 }
 
 /**
- * Asks [helper] and the decision model [d3] the same 12 questions (DecisionTest). Loads what isn't loaded, and
- * afterwards unloads the decision model again if it wasn't loaded before.
+ * The decision test on the phone: each of [models] answers the same 12 questions (DecisionTest), loaded in turn
+ * (room made as needed); afterwards the models loaded before are loaded back. The results join the statistics.
  */
-fun Tests.decisionTest(helper: ModelInfo, d3: ModelInfo) {
-    if (_decision.value?.startsWith("Testing") == true) return
+fun Tests.decisionBatch(models: List<ModelInfo>) {
+    if (models.isEmpty() || _decision.value?.startsWith("Testing") == true) return
     if (!deviceBusy.compareAndSet(false, true)) {
         note("The Tiiny is busy with a job: run the test when it's done.")
         return
@@ -76,19 +76,32 @@ fun Tests.decisionTest(helper: ModelInfo, d3: ModelInfo) {
             _decision.value = withContext(Dispatchers.IO) {
                 val c = client()
                 val before = Tools.runningIds(c)
+                val unloaded = LinkedHashSet<String>()
                 val p = Progress({ m, _ -> _decision.value = "Testing: $m…" }, { false })
+                val done = ArrayList<DecisionRecord>()
                 try {
-                    for (m in listOf(helper, d3)) if (m.id !in Tools.runningIds(c, log = false)) {
-                        _decision.value = "Testing: loading ${m.name}…"
-                        Tools.launch(c, m.id, p)
+                    for ((i, m) in models.withIndex()) {
+                        val at = if (models.size > 1) "model ${i + 1} of ${models.size}, " else ""
+                        try {
+                            if (m.id !in Tools.runningIds(c, log = false)) {
+                                _decision.value = "Testing: ${at}loading ${m.name}…"
+                                unloaded += Tools.makeRoom(c, m.id, p)
+                            }
+                            done += Work.labelled("Decision test: ${m.name}") {
+                                DecisionTest.measure(c, m) { _decision.value = "Testing: $at$it…" }
+                            }
+                        } catch (e: Exception) {
+                            ApiLog.add("Decision test, ${m.name}: ${e.message}", "Chat", isProblem = true)
+                        } finally {
+                            if (m.id !in before) runCatching { Tools.stop(c, m.id) }
+                        }
                     }
-                    val (h, d) = Work.labelled("Decision test: helper or decision model") {
-                        DecisionTest.run(c, helper.id, d3.id) { _decision.value = "Testing: $it…" }
-                    }
-                    DecisionTest.verdict(h, d).also { ApiLog.add(it, "Chat") }
                 } finally {
-                    if (d3.id !in before) runCatching { Tools.stop(c, d3.id) }
+                    // What was loaded before comes back (best effort).
+                    for (id in unloaded.filter { it in before }) runCatching { if (id !in Tools.runningIds(c, log = false)) Tools.launch(c, id, p, wait = false) }
                 }
+                keepDecision(done)
+                DecisionTest.summary(done).also { ApiLog.add(it, "Chat") }
             }
         } catch (e: Exception) {
             _decision.value = "Decision test failed: ${e.message}"
@@ -99,6 +112,11 @@ fun Tests.decisionTest(helper: ModelInfo, d3: ModelInfo) {
         }
     }
 }
+
+/** The models chosen for the decision test (ids); empty: the ones that fit (at most 9% of the NPU). */
+fun Tests.decisionSet(): List<String> = prefs.getString("set_decision.models", null).orEmpty().split('\n').filter { it.isNotBlank() }
+
+fun Tests.setDecisionSet(ids: List<String>) = prefs.edit().putString("set_decision.models", ids.joinToString("\n")).apply()
 
 /**
  * How the Quality set is renewed. Null: as a whole, by the best model (there's no set with grades yet). Else per

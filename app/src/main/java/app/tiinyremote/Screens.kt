@@ -196,6 +196,7 @@ fun AppRoot(vm: MainViewModel) {
             "translate_clip" -> { goTab(7); Nav.translateClip.value = true }
             "nightqueue" -> { goTab(4); Nav.focus.value = "night" }
             "settings" -> goTab(4)
+            "alwaysready" -> { goTab(4); Nav.focus.value = "ready" }
         }
         Nav.request.value = null
     }

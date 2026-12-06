@@ -236,7 +236,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
 internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val cur = s.settings
     // Display changes save at once; they shouldn't reset what is being typed in the other fields.
-    val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, easyToHelper = false, helperOn = true, nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, showRecs = true, appLock = false, lockAfter = 0)
+    val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, easyToHelper = false, helperOn = true, autoHelper = false, decisionModel = "", nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, showRecs = true, appLock = false, lockAfter = 0)
     var url by remember(formKey) { mutableStateOf(cur.tiinyUrl) }
     var key by remember(formKey) { mutableStateOf(cur.apiKey) }
     var host by remember(formKey) { mutableStateOf(cur.nasHost) }
@@ -649,7 +649,18 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
         val keptN = listOf(cur.keepAsr, cur.keepOcr, cur.keepEmbed, cur.keepRerank, cur.keepTts, cur.keepDecide).count { it }
-        Fold("set_ready", "Always ready", if (keptN == 0) "None kept loaded" else "$keptN small model${if (keptN != 1) "s" else ""} kept loaded", open = false) {
+        // "Keep it loaded" in Test → Decision test opens and scrolls here.
+        val readyAt = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        val readyFocus by Nav.focus.collectAsState()
+        LaunchedEffect(readyFocus) {
+            if (readyFocus == "ready") {
+                kotlinx.coroutines.delay(350)
+                readyAt.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 100_000f))
+                Nav.focus.value = null
+            }
+        }
+        Fold("set_ready", "Always ready", if (keptN == 0) "None kept loaded" else "$keptN small model${if (keptN != 1) "s" else ""} kept loaded", open = false,
+            modifier = Modifier.bringIntoViewRequester(readyAt), openNow = readyFocus == "ready") {
         Text(
             "Small models kept loaded whenever there's room on the NPU, so they start at once instead of loading first. " +
                 "Nothing is unloaded for them; they come back by themselves once there's room again. Unloading a kept one yourself " +
@@ -666,7 +677,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         // In the alphabetical order of their names; the slot's recommendation task picks its 👍 models.
         data class Slot(val label: String, val on: Boolean, val task: String, val kind: (ModelInfo) -> Boolean)
         for (slot in listOf(
-            Slot("🔀 Decision model (with Thinking on Auto: how deeply to think, easy questions to the helper)", cur.keepDecide, "decide") { it.isDecider },
+            Slot("🔀 Decision model (chosen in Test → Decision test; with Thinking on Auto: how deeply to think, easy questions to the helper)", cur.keepDecide, "decide") { it.isDecider },
             Slot("🔗 Embedding (searches projects' files by meaning)", cur.keepEmbed, "embed") { it.isEmbedder },
             Slot("$SIGN_OCR OCR (text from photos)", cur.keepOcr, "ocr") { it.isOcr },
             Slot("🗣 Read aloud (Read a text, the chat's speak)", cur.keepTts, "speechfast") { it.isSpeech },

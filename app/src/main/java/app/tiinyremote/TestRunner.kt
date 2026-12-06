@@ -98,7 +98,7 @@ class Tests(
                     withContext(Dispatchers.IO) { NightShift.submit(app, kind, "night", title, spec) }.also {
                         onSent(it.id)
                         onQueued()
-                        waitFor(if (flow === _speed) "speed" else "quality", it.id)
+                        waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else "quality", it.id)
                     }
                     NightShift.queuedText(app, title, "The results come into the app in the morning.")
                 } catch (e: Exception) {
@@ -214,6 +214,7 @@ class Tests(
     private fun flowOf(line: String) = when (line) {
         "speed" -> _speed
         "quality" -> _quality
+        "decision" -> _decision
         else -> _fresh
     }
 
@@ -399,8 +400,36 @@ class Tests(
 
     internal val _decision = MutableStateFlow<String?>(null)
 
-    /** The decision test (helper or d3 model for Auto thinking): "Testing…" while it runs, then its verdict. */
+    /** The decision test: "Testing…" while it runs, then its ranking. */
     val decision: StateFlow<String?> = _decision.asStateFlow()
+
+    internal val _decisionHistory = MutableStateFlow(
+        runCatching { JSONArray(prefs.getString("decision_history", "[]")) }.getOrDefault(JSONArray()).let { a ->
+            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(DecisionRecord::from) }
+        },
+    )
+    /** Every decision test result kept (the newest 200), newest first. */
+    val decisionHistory: StateFlow<List<DecisionRecord>> = _decisionHistory.asStateFlow()
+
+    /** A test's results, kept with one time (the test's), so "the last three tests" find them together. */
+    internal fun keepDecision(list: List<DecisionRecord>, at: Long = System.currentTimeMillis(), by: String = "phone") {
+        if (list.isEmpty()) return
+        val all = (list.map { it.copy(at = at, by = by) } + _decisionHistory.value).take(200)
+        prefs.edit().putString("decision_history", JSONArray(all.map { it.json() }).toString()).apply()
+        _decisionHistory.value = all
+    }
+
+    fun clearDecisionHistory() {
+        prefs.edit().remove("decision_history").apply()
+        _decisionHistory.value = emptyList()
+    }
+
+    /** The decision test of [models] on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */
+    fun decisionOnNas(models: List<ModelInfo>, night: Boolean) {
+        if (models.isEmpty()) return
+        val title = "Decision test · " + if (models.size == 1) models[0].name else count(models.size, "model")
+        onNas(_decision, "decision", title, DecisionTest.spec(models), night) { decisionBatch(models) }
+    }
 
     internal val _fresh = MutableStateFlow<String?>(null)
     /** Making a fresh set on the phone: its progress, then what came of it. */
@@ -424,4 +453,9 @@ class Tests(
     @Volatile internal var autoNasLost = false
     /** The chat models as last seen (autoTests, every few minutes): their versions go with each result kept. */
     @Volatile internal var knownModels: List<ModelInfo> = emptyList()
+
+    /** Every model on the Tiiny as the Test page last saw it: statistics' "Installed on Tiiny" goes by these. */
+    @Volatile internal var installedModels: List<ModelInfo> = emptyList()
+
+    fun knownIds(): Set<String> = (installedModels + knownModels).map { it.id }.toSet()
 }

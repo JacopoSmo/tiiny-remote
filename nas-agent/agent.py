@@ -1094,7 +1094,7 @@ JOBS_F = os.path.join(DATA, "jobs.json")
 JOBS_DIR = os.path.join(DATA, "jobs")
 NIGHT_F = os.path.join(DATA, "night.json")
 JOB_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
-JOB_KINDS = ("speed", "quality", "image", "video", "music", "speech", "chat")
+JOB_KINDS = ("decision", "speed", "quality", "image", "video", "music", "speech", "chat")
 JOB_WAKE = threading.Event()
 JOB_STOP = {}            # job id → "step" (after the current step) or "now"
 JOB_CONNS = set()        # the running job's open connections to the Tiiny (Stop now closes them)
@@ -2602,7 +2602,86 @@ def chat_rounds(jid, s, say):
     return {"texts": texts, "research": found_all}, f"{sum(1 for t in texts if t)} of {len(texts)} rounds answered"
 
 
-RUNNERS = {"speed": run_speed, "quality": run_quality, "image": run_image, "video": run_video,
+# --- the decision test, asked as the app asks it (DecisionTest.kt) ---
+
+def decide_depth(model, kind, q, s):
+    """One model's depth for [q] (low / medium / high, None if unclear) and, for a classification model, whether it
+    would send the question to the helper (Low at the "easy" share or more)."""
+    if kind == "classify":
+        body = {"model": model, "state": s.get("state_prefix", "") + q[:2000],
+                "questions": {"depth": {"type": "choice", "instructions": s.get("instructions", ""), "criteria": s.get("criteria", {})}}}
+        code, o = call_json("POST", "/v1/systemone", body, 30)
+        if code >= 300:
+            raise RuntimeError(error_text(o))
+        a = ((o.get("answers") or {}).get("depth")) or {}
+        probs = {k: float(v) for k, v in (a.get("probabilities") or {}).items() if k in DEPTHS and isinstance(v, (int, float))}
+        pick = str(a.get("choice") or a.get("answer") or "").lower() or None
+        pick = pick if pick in DEPTHS else None
+        # Unsure (its first choice under 60%): the deeper of its first two, as the app does.
+        ranked = sorted(probs.items(), key=lambda kv: -kv[1])
+        if pick and len(ranked) >= 2 and ranked[0][1] < 0.6:
+            pick = max((ranked[0][0], ranked[1][0]), key=DEPTHS.index)
+        easy = probs.get("low", 1.0 if pick == "low" else 0.0)
+        return pick, easy >= float(s.get("easy", 0.75))
+    a = chat_once(model, s.get("depth_system", ""), q[:2000], 5, timeout=30).upper()
+    return next((d for d in ("high", "medium", "low") if d.upper() in a), None), False
+
+
+DEPTHS = ["low", "medium", "high"]
+
+
+def run_decision(j, say):
+    """The decision test (2.7.9): each model loaded alone in turn, the same questions with a known depth."""
+    s = j["spec"]
+    qs = [(str(x[0]), str(x[1])) for x in (s.get("questions") or []) if isinstance(x, list) and len(x) == 2]
+    models = s.get("models") or []
+    out = []
+    for i, m in enumerate(models):
+        check_stop(j["id"])
+        kind = m.get("kind", "chat")
+
+        def say_m(msg, i=i):
+            say(f"model {i + 1} of {len(models)}, {msg}" if len(models) > 1 else msg)
+        try:
+            only_loaded(j["id"], [m["id"]], say_m)
+        except (Stopped, NightOver):
+            raise
+        except Exception as e:
+            log(f"Decision test, {m.get('name')}: couldn't load ({e})")
+            continue
+        right = failed = 0
+        secs, sent = [], []
+        for k, (q, want) in enumerate(qs):
+            check_stop(j["id"])
+            say_m(f"{m.get('name')}: question {k + 1} of {len(qs)}")
+            t0 = time.monotonic()
+            try:
+                got, easy = decide_depth(m["id"], kind, q, s)
+            except (Stopped, NightOver):
+                raise
+            except Exception as e:
+                log(f"Decision test, {m.get('name')}: {e}")
+                got, easy = None, False
+            secs.append(time.monotonic() - t0)
+            sent.append(easy)
+            if got is None:
+                failed += 1
+            elif got == want:
+                right += 1
+        if not qs:
+            break
+        low = [k for k, (_q, w) in enumerate(qs) if w == "low"]
+        r = {"id": m["id"], "name": m.get("name", m["id"]), "kind": kind, "right": right, "asked": len(qs),
+             "median": sorted(secs)[len(secs) // 2], "failed": failed,
+             "easy": sum(1 for k in low if sent[k]) if kind == "classify" else -1,
+             "wrong": sum(1 for k, (_q, w) in enumerate(qs) if w != "low" and sent[k]) if kind == "classify" else -1}
+        if isinstance(m.get("npu"), (int, float)):
+            r["npu"] = m["npu"]
+        out.append(r)
+    return {"results": out}, f"{len(out)} of {len(models)} models tested"
+
+
+RUNNERS = {"decision": run_decision, "speed": run_speed, "quality": run_quality, "image": run_image, "video": run_video,
            "music": run_music, "speech": run_speech, "chat": run_chat}
 
 

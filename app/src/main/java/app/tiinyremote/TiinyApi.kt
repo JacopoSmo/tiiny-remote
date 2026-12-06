@@ -109,7 +109,7 @@ data class ModelInfo(
      */
     val protected get() = id.equals(PROTECTED_EMBEDDING, ignoreCase = true)
     /** A d3 decision model (vllm-sr): picks one of given options, through /v1/systemone; Auto thinking uses it. */
-    val isDecider get() = id.startsWith("vllm-sr/d3")
+    val isDecider get() = Decider.chosen.let { c -> if (c.isNotBlank()) id == c else id.startsWith("vllm-sr/d3") }
     val isClassifier get() = type == "Text Classification"
     val running get() = status == "running"
     /** Loaded or loading: on the NPU, or about to be. */
@@ -152,6 +152,11 @@ data class Download(val id: String, val name: String, val status: String, val pr
 
 /** What a load leaves free at least: filled to exactly 100%, the Tiiny's load hangs. */
 const val NPU_MARGIN = 1.0
+
+/** The decision model chosen in Test → Decision test (set from the settings); blank: a d3 model, by its name. */
+object Decider {
+    @Volatile var chosen: String = ""
+}
 
 /** Answer of /api/v1/models/{id}/unload_candidate: does the model fit, and what to unload if not. */
 data class Plan(

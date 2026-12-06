@@ -685,6 +685,39 @@ class GradeRoom(unittest.TestCase):
         self.assertEqual(agent.grade_room(1, {"id": "code", "title": "Code"}), 6000)
 
 
+class Decision(unittest.TestCase):
+    def test_classifier_and_chat_models(self):
+        setup_app()
+        real_call, real_chat, real_only = agent.call_json, agent.chat_once, agent.only_loaded
+        answers = {"Hi": ("low", {"low": 0.9, "medium": 0.08, "high": 0.02}),
+                   "Explain": ("medium", {"low": 0.1, "medium": 0.55, "high": 0.35}),  # unsure: the deeper of two
+                   "Prove": ("high", {"low": 0.0, "medium": 0.1, "high": 0.9})}
+
+        def call_json(method, path, body=None, timeout=600):
+            if path == "/v1/systemone":
+                q = body["state"].split("\n\n", 1)[-1]
+                pick, probs = answers[q.split()[0]]
+                return 200, {"answers": {"depth": {"choice": pick, "probabilities": probs}}}
+            return real_call(method, path, body, timeout)
+        agent.call_json = call_json
+        agent.chat_once = lambda model, system, q, n, timeout=600: "MEDIUM"
+        agent.only_loaded = lambda jid, models, say: None
+        try:
+            spec = {"models": [{"id": "vllm-sr/d3-lite", "name": "d3-lite", "kind": "classify", "npu": 7},
+                               {"id": "Q/Small", "name": "Small", "kind": "chat"}],
+                    "questions": [["Hi there", "low"], ["Explain it", "high"], ["Prove it", "high"]],
+                    "criteria": {"low": "a", "medium": "b", "high": "c"}, "depth_system": "x", "easy": 0.75,
+                    "state_prefix": "A user's message:\n\n", "instructions": "How much?"}
+            j = job("decision", spec)
+            agent.run_job(j)
+        finally:
+            agent.call_json, agent.chat_once, agent.only_loaded = real_call, real_chat, real_only
+        res = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["results"]
+        d3, small = res
+        self.assertEqual((d3["right"], d3["easy"], d3["wrong"], d3["npu"]), (3, 1, 0, 7))
+        self.assertEqual((small["right"], small["easy"]), (0, -1))
+
+
 class PickRoom(unittest.TestCase):
     """As the app: the smallest model that frees enough; the app's helper and d3 last (2.7.7)."""
     shares = {"big": 49.0, "bigger": 56.0, "helper": 24.0, "d3": 7.0, "ocr": 4.0}
