@@ -27,11 +27,21 @@ internal const val GRADE_ROOM = 6000
 
 /** Who "graded" a set checked entirely by code (the quick check). */
 internal const val CHECKED_BY = "the app"
-internal fun gradeRoom(answers: Int, reasoning: Boolean = false): Int {
+internal fun gradeRoom(answers: Int, reasoning: Boolean = false, long: Boolean = false): Int {
     val base = GRADE_ROOM + 1500 * (answers - 1).coerceAtLeast(0)
-    // Reasoning: twice the room, 16,000 to 32,000 (5.7.12): grading nine answers to it thought past 16,000 and wrote nothing.
-    return if (reasoning) (2 * base).coerceIn(16000, 32000) else minOf(16000, base)
+    // Reasoning, or long answers whatever the task is called: twice the room, 16,000 to 32,000 (5.7.12): grading
+    // nine answers to the reasoning task thought past 16,000 and wrote nothing.
+    return if (reasoning || long) (2 * base).coerceIn(16000, MAX_GRADE_ROOM) else minOf(16000, base)
 }
+
+/** The most room a grading gets: also what an empty grading at its cap is given once more. */
+internal const val MAX_GRADE_ROOM = 32000
+
+/** Answers this long to grade side by side (about 6,000 tokens of them) get the reasoning task's room too. */
+internal const val LONG_GRADE_CHARS = 24_000
+
+/** Room for a thinking model to think before it answers a task; twice this when it ran out. */
+internal const val THINK_ROOM = 16384
 
 /**
  * Job titles: "<what> · <details>", the same pattern for every job on the NAS. FRESH_TITLE: a job that writes a fresh
@@ -307,6 +317,10 @@ class Tests(
     }
 
     /** When a NAS job asked only what failed of an earlier test: that test's time (its grades make way); 0 otherwise. */
+    /** The tasks a "double room" Gaps job asked again (read once, then forgotten). */
+    fun redoOf(jobId: String): Set<String> = prefs.getString("quality_redo_$jobId", null).orEmpty().split(',')
+        .filter { it.isNotBlank() }.toSet().also { if (it.isNotEmpty()) prefs.edit().remove("quality_redo_$jobId").apply() }
+
     fun againOf(jobId: String): Long = prefs.getLong("quality_again_$jobId", 0L).also { if (it > 0) prefs.edit().remove("quality_again_$jobId").apply() }
 
     /** Model names → ids, for asking a past test's models again (the results name them, the Tiiny wants ids). */

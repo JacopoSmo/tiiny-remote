@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.7.8"
+VERSION = "2.7.9"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1678,12 +1678,18 @@ def run_speed(j, say):
 GRADE_ROOM = 6000
 
 
-def grade_room(answers, task=None):
-    """Room per grading; a reasoning task up to 32,000 (2.7.4): grading nine answers to it thought until 16,000 and wrote
-    nothing (6 Dec)."""
+# The most room a grading gets, also what an empty grading at its cap is given once more (2.7.9); answers this long
+# side by side (about 6,000 tokens of them) get the reasoning task's room too, whatever the task is called.
+MAX_GRADE_ROOM = 32000
+LONG_GRADE_CHARS = 24000
+
+
+def grade_room(answers, task=None, chars=0):
+    """Room per grading; a reasoning task, or long answers (2.7.9), up to 32,000 (2.7.4): grading nine answers to the
+    reasoning task thought until 16,000 and wrote nothing (6 Dec)."""
     base = GRADE_ROOM + 1500 * max(0, answers - 1)
-    if is_reasoning(task):
-        return max(16000, min(32000, 2 * base))
+    if is_reasoning(task) or chars >= LONG_GRADE_CHARS:
+        return max(16000, min(MAX_GRADE_ROOM, 2 * base))
     return min(16000, base)
 
 
@@ -1720,30 +1726,44 @@ def quality_job(j, say):
         check_stop(jid)
         only_loaded(jid, [m["id"]], say)
         thinks = thinking_mode(m["id"]) != "none"
+        # A Gaps job for tasks answered without thinking starts with twice the room (2.7.9).
+        try:
+            room = min(4 * THINK_ROOM, max(THINK_ROOM, int(s.get("think_room") or THINK_ROOM)))
+        except (TypeError, ValueError):
+            room = THINK_ROOM
         for k, t in enumerate(tasks):
             if t not in todo:
                 continue
             asked.add(t["id"])
             check_stop(jid)
             say(f"{m['name']} ({i + 1} of {len(models)}), task {k + 1} of {len(tasks)}: {t['title']}")
-            body = {"model": m["id"], "temperature": 0.3,
-                    "max_tokens": int(t.get("max_tokens", 1500)) + (THINK_ROOM if thinks else 0),
+            base = int(t.get("max_tokens", 1500))
+            body = {"model": m["id"], "temperature": 0.3, "max_tokens": base + (room if thinks else 0),
                     "messages": [{"role": "system", "content": s["answer_system"]}, {"role": "user", "content": t["prompt"]}]}
             try:
                 # Streamed: a long think outlasts the Tiiny's 10-minute wait for a silent request.
-                text, secs = chat_streamed_retry(jid, m["id"], body, lambda _m: None)
-                no_think = False
-                if not text and thinks:
-                    # Its thinking used up all its room (agent 2.5.8): once more without thinking, marked, as the app does.
+                info = {}
+                text, secs = chat_streamed_retry(jid, m["id"], body, lambda _m: None, info=info)
+                no_think = double = False
+                # Ran out of room (no answer, or one cut off at the cap; 2.7.9): twice the room first, then without
+                # thinking (2.5.8), each marked, as the app does.
+                if thinks and (not text or info.get("finish") == "length") and room < 2 * THINK_ROOM:
+                    log(f"Quality test: {m['name']}, {t['title']}: the thinking used up its room; asked again with twice the room")
+                    info = {}
+                    text2, secs2 = chat_streamed_retry(jid, m["id"], dict(body, max_tokens=base + 2 * THINK_ROOM), lambda _m: None, info=info)
+                    secs += secs2
+                    text, double = text2, True
+                if thinks and (not text or info.get("finish") == "length"):
                     log(f"Quality test: {m['name']}, {t['title']}: the thinking used up all its room; asked again without thinking")
-                    again = dict(body, max_tokens=int(t.get("max_tokens", 1500)))
+                    again = dict(body, max_tokens=base)
                     thinking_off(again, m["id"])
                     text, secs2 = chat_streamed_retry(jid, m["id"], again, lambda _m: None)
                     secs += secs2
-                    no_think = True
+                    no_think, double = True, False
                 if not text:
                     raise RuntimeError("an empty answer" + (", also without thinking" if no_think else ""))
-                answers.append({"task": t["id"], "model": m["name"], "text": text, "secs": secs, **({"no_think": True} if no_think else {})})
+                answers.append({"task": t["id"], "model": m["name"], "text": text, "secs": secs,
+                                **({"no_think": True} if no_think else {}), **({"double_room": True} if double else {})})
             except (Stopped, NightOver):
                 raise
             except Exception as e:
@@ -1833,7 +1853,7 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
                                          for i, name in enumerate(shown)])
     # Room to think over nine long answers, and streamed (the Tiiny cuts a silent request after 10 minutes):
     # with less, long tasks (summary, code, the letter) came back without a grade.
-    room = grade_room(len(shown), t)
+    room = grade_room(len(shown), t, len(prompt))
     body = {"model": judge["id"], "temperature": 0.0, "max_tokens": room, "messages": [{"role": "user", "content": prompt}]}
     if "qwen" in judge["id"].lower():
         # Thinking at temperature 0 is what Qwen warns makes it repeat (grading that wrote nothing after 14 min).
@@ -1848,6 +1868,10 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
             + (f", {info['tokens']} tokens" if info.get("tokens") else "")
             + (f", stopped at the cap ({room} tokens)" if info.get("finish") == "length" else "")
             + ("" if verdict else ", nothing written"))
+        if not verdict and info.get("finish") == "length" and room < MAX_GRADE_ROOM:
+            # Thought to the cap and wrote nothing: once more with the most room (2.7.9), before grading without thinking.
+            log(f"Quality test: grading {t['title']}: the thinking used up its room; again with {MAX_GRADE_ROOM // 1000}k")
+            verdict, _ = chat_streamed_retry(jid, judge["id"], dict(body, max_tokens=MAX_GRADE_ROOM), lambda _m: None)
         if not verdict:
             # Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): graded again
             # without thinking, which writes the grades straight away.

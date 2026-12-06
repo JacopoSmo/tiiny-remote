@@ -164,6 +164,20 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     ApiLog.add("$title: queued for tonight", "Chat")
                     return@launch
                 }
+                // Then tasks answered without thinking: asked again with twice the room to think from the start.
+                roomGap(models)?.let { (part, ask, keys) ->
+                    val grader = graderFor(part.id, models) ?: judge
+                    val task = part.tasks.first()
+                    prefs.edit().putString("auto_night_day", today)
+                        .putString("gaps_tried", json("gaps_tried").apply { keys.forEach { put(it, now) } }.toString()).apply()
+                    val title = "Gaps · more room: ${task.title} · " + count(ask.size, "model")
+                    val job = NightShift.submit(app, "quality", "night", title,
+                        qSpec(ask, grader, part, judge2 = secondGrader(models, grader, ask)).put("think_room", 2 * THINK_ROOM))
+                    prefs.edit().putString("quality_redo_${job.id}", task.id).apply()
+                    gapsSent(job.id, keys)
+                    ApiLog.add("$title: queued for tonight (${ask.joinToString(", ") { it.name }}: answered without thinking before)", "Chat")
+                    return@launch
+                }
                 val g = gaps(models)
                 val ref = g.reference.take(8)
                 val q = _sets.value.firstOrNull()
@@ -217,7 +231,11 @@ fun Tests.stopQualityTest(now: Boolean) {
 }
 
 /** A quality test's raw results (from the phone or the NAS) graded, kept for History; the text. */
-fun Tests.keepQuality(raw0: QualityRaw, by: String, note: String = "", replaces: Long = 0L, ranAt: Long = 0L, started: Long = 0L): String {
+fun Tests.keepQuality(
+    raw0: QualityRaw, by: String, note: String = "", replaces: Long = 0L, ranAt: Long = 0L, started: Long = 0L,
+    /** A Gaps test of tasks answered without thinking, asked again with twice the room: merged as a gap test. */
+    redo: Set<String> = emptySet(),
+): String {
     // Answers to a task renewed after this test began were to its old version: left out (the task is a gap).
     val open = renewals(raw0.set)
     val stale = open.filterValues { started in 1 until it.at }.keys
@@ -226,13 +244,15 @@ fun Tests.keepQuality(raw0: QualityRaw, by: String, note: String = "", replaces:
         verdicts = raw0.verdicts.filterKeys { it !in stale }, verdicts2 = raw0.verdicts2.filterKeys { it !in stale },
     )
     // A gap test: only renewed tasks answered. Judged on those alone, then merged into each model's latest result.
-    val gaps = open.keys
+    val gaps = open.keys + redo
     val gapTest = gaps.isNotEmpty() && raw1.answers.isNotEmpty() && raw1.answers.all { it.task in gaps }
     val tasks = taskSet(raw1.set).tasks.ifEmpty { QualityMath.TASKS }.let { t -> if (gapTest) t.filter { it.id in gaps } else t }
     val raw = QualityCheck.apply(raw1, tasks).let { if (QualityMath.allChecked(tasks)) it.copy(judgeName = CHECKED_BY) else it }
     // When the test ran (a NAS job's end), not when it was brought in: "latest" follows the tests' order.
     val at = ranAt.takeIf { it > 0 } ?: System.currentTimeMillis()
-    var recs = QualityMath.records(raw, at, by, tasks).map { it.copy(note = note, noThink = QualityMath.noThinkTasks(raw, it.model)) }
+    var recs = QualityMath.records(raw, at, by, tasks).map {
+        it.copy(note = note, noThink = QualityMath.noThinkTasks(raw, it.model), doubleRoom = QualityMath.doubleRoomTasks(raw, it.model))
+    }
     val graded = recs.associate { it.model to it.perTask }
     if (gapTest) {
         recs = recs.mapNotNull { r ->
@@ -244,7 +264,8 @@ fun Tests.keepQuality(raw0: QualityRaw, by: String, note: String = "", replaces:
                 perTask = per, average = if (valid.isEmpty()) Double.NaN else valid.average(), secs = last.secs,
                 judge = if (last.judge == r.judge) r.judge else QualityMath.PER_TASK,
                 noThink = (last.noThink - gaps) + r.noThink,
-                note = listOf(last.note, note, "renewed tasks answered anew").filter { it.isNotBlank() }.distinct().joinToString(" · "),
+                doubleRoom = (last.doubleRoom - gaps) + r.doubleRoom,
+                note = listOf(last.note, note, if (redo.isNotEmpty() && open.isEmpty()) "asked again with more room to think" else "renewed tasks answered anew").filter { it.isNotBlank() }.distinct().joinToString(" · "),
             )
         }
     }
@@ -299,29 +320,43 @@ internal fun Tests.onlyLoaded(c: DeviceClient, keep: List<ModelInfo>, show: (Str
 
 /**
  * One answer to a task, as the model answers in a chat (its own thinking), and the seconds it took. Streamed: a
- * long think outlasts the Tiiny's 10-minute wait for a silent request; room for the thinking on top.
+ * long think outlasts the Tiiny's 10-minute wait for a silent request; room for the thinking on top. Ran out of room
+ * (no answer, or one cut off at the cap): once more with twice the room, then once without thinking (each marked).
  */
-internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask): QualityAnswer {
-    val thinks = Tools.thinkingMode(c, model) != "none"
-    val body = JSONObject().put("model", model).put("stream", true).put("temperature", 0.3)
-        .put("max_tokens", task.maxTokens + if (thinks) 16384 else 0) // 8,192 left the fresh tasks' reasoning and code empty
+internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thinkRoom: Int = THINK_ROOM): QualityAnswer {
+    val mode = Tools.thinkingMode(c, model)
+    val thinks = mode != "none"
+    fun body(room: Int) = JSONObject().put("model", model).put("stream", true).put("temperature", 0.3)
+        .put("max_tokens", task.maxTokens + room)
         .put("messages", JSONArray()
             .put(JSONObject().put("role", "system").put("content", QualityMath.ANSWER_SYSTEM))
             .put(JSONObject().put("role", "user").put("content", task.prompt)))
-    val t0 = System.nanoTime()
-    val done = Work.labelled("Quality test: answering ${task.title}") { c.streamChat(body, { _, _ -> }, { qualityStop }) }
-    val secs = (System.nanoTime() - t0) / 1e9
-    val text = done.content.withoutThinking().trim()
-    if (text.isNotBlank()) return QualityAnswer(task.id, "", text, secs)
-    if (!thinks) throw MediaException("an empty answer")
-    // Its thinking used up all its room: once more without thinking, marked (the note says which tasks).
+    var secs = 0.0
+    fun ask(b: JSONObject, what: String): Pair<String, Boolean> {
+        val t0 = System.nanoTime()
+        val done = Work.labelled("Quality test: answering ${task.title}$what") { c.streamChat(b, { _, _ -> }, { qualityStop }) }
+        secs += (System.nanoTime() - t0) / 1e9
+        val text = done.content.withoutThinking().trim()
+        return text to (text.isBlank() || done.finish == "length")
+    }
+    if (!thinks) {
+        val (text, _) = ask(body(0), "")
+        if (text.isBlank()) throw MediaException("an empty answer")
+        return QualityAnswer(task.id, "", text, secs)
+    }
+    val (first, short) = ask(body(thinkRoom), "")
+    if (!short || qualityStop) return if (first.isNotBlank()) QualityAnswer(task.id, "", first, secs) else throw MediaException("an empty answer")
+    // Its thinking used up the room: first twice the room (unless it had that already), then without thinking.
+    if (thinkRoom < 2 * THINK_ROOM) {
+        ApiLog.add("Quality test: ${task.title}: the thinking used up its room; asked again with twice the room (${2 * THINK_ROOM / 1024}k)", "Chat")
+        val (second, short2) = ask(body(2 * THINK_ROOM), " with twice the room")
+        if (!short2) return QualityAnswer(task.id, "", second, secs, doubleRoom = true)
+        if (qualityStop) return if (second.isNotBlank()) QualityAnswer(task.id, "", second, secs, doubleRoom = true) else throw MediaException("an empty answer")
+    }
     ApiLog.add("Quality test: ${task.title}: the thinking used up all its room; asked again without thinking", "Chat")
-    val again = Tools.thinking(JSONObject(body.toString()).put("max_tokens", task.maxTokens), Tools.thinkingMode(c, model), on = false)
-    val t1 = System.nanoTime()
-    val retry = Work.labelled("Quality test: answering ${task.title} without thinking") { c.streamChat(again, { _, _ -> }, { qualityStop }) }
-    val text2 = retry.content.withoutThinking().trim()
-    if (text2.isBlank()) throw MediaException("an empty answer, also without thinking")
-    return QualityAnswer(task.id, "", text2, secs + (System.nanoTime() - t1) / 1e9, noThink = true)
+    val (third, _) = ask(Tools.thinking(body(0), mode, on = false), " without thinking")
+    if (third.isBlank()) throw MediaException("an empty answer, also without thinking")
+    return QualityAnswer(task.id, "", third, secs, noThink = true)
 }
 
 /**
@@ -329,7 +364,7 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask): Qu
  * over nine long answers, streamed: with less, the long tasks (summary, code, the letter) came back ungraded.
  */
 internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: String = "", answers: Int = 1): String {
-    val room = gradeRoom(answers, reasoning = title.contains("reason", ignoreCase = true))
+    val room = gradeRoom(answers, reasoning = title.contains("reason", ignoreCase = true), long = prompt.length >= LONG_GRADE_CHARS)
     val body = JSONObject().put("model", judge).put("stream", true).put("max_tokens", room)
         .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
     // Steady grades at temperature 0, except Qwen models: thinking at 0 is what Qwen warns makes them repeat (a
@@ -347,6 +382,13 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
         "Chat",
     )
     if (!empty || qualityStop) return first
+    // Thought to the cap and wrote nothing: once more with the most room, before grading without thinking.
+    if (done.finish == "length" && room < MAX_GRADE_ROOM) {
+        ApiLog.add("Quality test: grading $title: the thinking used up its room; again with ${MAX_GRADE_ROOM / 1000}k", "Chat")
+        body.put("max_tokens", MAX_GRADE_ROOM)
+        val more = Work.labelled("Quality test: grading $title (more room)") { c.streamChat(body, { _, _ -> }, { qualityStop }) }.content
+        if (more.withoutThinking().isNotBlank() || qualityStop) return more
+    }
     // Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): again without thinking.
     ApiLog.add("Quality test: the grader wrote nothing; grading again without thinking", "Chat")
     Tools.thinking(body, Tools.thinkingMode(c, judge), on = false)

@@ -316,7 +316,44 @@ class QualityTest(unittest.TestCase):
         a = raw["answers"][0]
         self.assertEqual(a["text"], "an answer")
         self.assertTrue(a["no_think"])
-        self.assertEqual(bodies[1]["max_tokens"], 100)   # without the thinking room
+        self.assertNotIn("double_room", a)
+        self.assertEqual(bodies[1]["max_tokens"], 100 + 2 * agent.THINK_ROOM)   # first twice the room (2.7.9)
+        self.assertEqual(bodies[2]["max_tokens"], 100)   # then without the thinking room
+
+    def test_out_of_room_answers_with_twice_the_room(self):
+        setup_app()
+        real_chat, real_mode = agent.chat_streamed_retry, agent.thinking_mode
+        bodies = []
+
+        def chat(jid, model, body, say, *a, info=None, **k):
+            bodies.append(body)
+            if model == "Q/Judge":
+                return real_chat(jid, model, body, say, *a, info=info, **k)
+            # Cut off at the cap with the usual room; a whole answer with twice the room.
+            if body["max_tokens"] < 100 + 2 * agent.THINK_ROOM:
+                if info is not None:
+                    info["finish"] = "length"
+                return "half an ans", 1.0
+            return "a whole answer", 2.0
+
+        agent.chat_streamed_retry, agent.thinking_mode = chat, lambda m: "switch"
+        try:
+            tasks = [{"id": "t1", "title": "T1", "prompt": "Do one", "rubric": "R1", "max_tokens": 100}]
+            spec = {"models": [{"id": "Q/Big", "name": "Big"}], "judge": {"id": "Q/Judge", "name": "Judge"}, "tasks": tasks,
+                    "answer_system": "Be helpful.", "grade": {"intro": "x\n\n", "outro": "JSON"}, "order": {"t1": ["Big"]}}
+            j = job("quality", spec)
+            agent.run_job(j)
+        finally:
+            agent.chat_streamed_retry, agent.thinking_mode = real_chat, real_mode
+        a = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]["answers"][0]
+        self.assertEqual(a["text"], "a whole answer")
+        self.assertTrue(a["double_room"])
+        self.assertNotIn("no_think", a)
+
+    def test_long_answers_get_more_grading_room(self):
+        self.assertEqual(agent.grade_room(1, {"id": "x", "title": "Summary"}), agent.GRADE_ROOM)
+        self.assertEqual(agent.grade_room(1, {"id": "x", "title": "Summary"}, agent.LONG_GRADE_CHARS), 16000)
+        self.assertEqual(agent.grade_room(9, {"id": "x", "title": "Code"}, 50000), agent.MAX_GRADE_ROOM)
 
     def test_grader_among_the_models_gets_a_second_grader(self):
         setup_app()
