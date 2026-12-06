@@ -27,7 +27,11 @@ internal const val GRADE_ROOM = 6000
 
 /** Who "graded" a set checked entirely by code (the quick check). */
 internal const val CHECKED_BY = "the app"
-internal fun gradeRoom(answers: Int): Int = minOf(16000, GRADE_ROOM + 1500 * (answers - 1).coerceAtLeast(0))
+internal fun gradeRoom(answers: Int, reasoning: Boolean = false): Int {
+    val base = GRADE_ROOM + 1500 * (answers - 1).coerceAtLeast(0)
+    // Reasoning: twice the room, 16,000 to 32,000 (5.7.12): grading nine answers to it thought past 16,000 and wrote nothing.
+    return if (reasoning) (2 * base).coerceIn(16000, 32000) else minOf(16000, base)
+}
 
 /**
  * Job titles: "<what> · <details>", the same pattern for every job on the NAS. FRESH_TITLE: a job that writes a fresh
