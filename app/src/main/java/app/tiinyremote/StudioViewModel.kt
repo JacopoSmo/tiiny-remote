@@ -559,6 +559,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     val tests = Tests(
         app, viewModelScope, prefs, { client() }, deviceBusy, { note(it) }, { clearChatSpeeds() },
         importJob = { j -> NightShift.import(app, this, j) },
+        onQueued = { refreshQueue() },
     )
 
     private val _nasQueue = MutableStateFlow<List<NasAgent.NasJob>>(emptyList())
