@@ -21,6 +21,11 @@ class WsProbeTest {
         assertEquals("text, 5 characters (not JSON)", WsProbe.describe(true, "hello".toByteArray()))
     }
 
+    @Test fun greetingWithoutIds() {
+        val g = WsProbe.greeting("""{"type":"hello","session_id":"abc123","sample_rate":24000,"audio_transport":"binary"}""".toByteArray())
+        assertTrue(g, "abc123" !in g && "24000" in g && "binary" in g)
+    }
+
     @Test fun refusedAndQuiet() {
         val server = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
         Thread {

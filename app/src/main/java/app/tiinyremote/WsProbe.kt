@@ -11,8 +11,9 @@ import java.net.URI
 /**
  * A look at the Tiiny's WebSockets (TiinyOS 0.1.61), once per app version: which address and which way of passing
  * the key each one takes, and the form of what it sends by itself in its first seconds, to build on them (NPU status,
- * running models, speech). Only the form goes into the log (keys, kinds, lengths: never a value), and nothing is sent
- * to them, so nothing is loaded or spoken. The NPU status's working address and way are kept for the live feed.
+ * running models, speech). Only the form goes into the log (keys, kinds, lengths: never a value), except the greeting
+ * the speech and model-check channels send, which describes the channel itself (formats, supported calls): it's shown
+ * with its values, ids left out. Nothing is sent to them, so nothing is loaded or spoken. The NPU status's working address and way are kept for the live feed.
  */
 object WsProbe {
     private const val NPU = "NPU status"
@@ -39,7 +40,7 @@ object WsProbe {
                 val fails = LinkedHashMap<String, MutableList<String>>()
                 var found: String? = null
                 loop@ for (path in paths) for ((auth, how) in AUTHS) {
-                    val (ok, what) = probe(base, key, path, auth)
+                    val (ok, what) = probe(base, key, path, auth, withValues = name == "speech" || name == "model check")
                     if (ok) {
                         found = "$path ($how): $what"
                         if (name == NPU) {
@@ -58,7 +59,7 @@ object WsProbe {
     }
 
     /** One WebSocket: (connected?, what happened); on connecting, the form of up to 3 messages that come within 8 s. */
-    internal fun probe(base: String, key: String, path: String, auth: Int = NpuFeed.AUTH_HEADER, waitMs: Int = 8_000): Pair<Boolean, String> {
+    internal fun probe(base: String, key: String, path: String, auth: Int = NpuFeed.AUTH_HEADER, waitMs: Int = 8_000, withValues: Boolean = false): Pair<Boolean, String> {
         return try {
             val u = URI(base)
             val host = u.host ?: return false to "no address"
@@ -80,7 +81,7 @@ object WsProbe {
                     if (left <= 0) break
                     s.soTimeout = left.toInt()
                     val m = try { NpuFeed.readAny(inp, out) } catch (e: java.net.SocketTimeoutException) { break } ?: break
-                    seen += describe(m.first, m.second)
+                    seen += if (withValues && m.first) greeting(m.second) else describe(m.first, m.second)
                 }
                 true to ("connected; " + if (seen.isEmpty()) "nothing sent by itself in ${waitMs / 1000} s (it may wait for a request)"
                 else "${seen.size} message(s): " + seen.distinct().joinToString(" | "))
@@ -96,6 +97,18 @@ object WsProbe {
         val t = data.toString(Charsets.UTF_8).trim()
         val j: Any? = runCatching { if (t.startsWith("[")) JSONArray(t) else JSONObject(t) }.getOrNull()
         return if (j == null) "text, ${t.length} characters (not JSON)" else "JSON " + shape(j, 0).take(700)
+    }
+
+    /** A channel's greeting with its values (strings at most 300 characters), ids and sessions left out. */
+    internal fun greeting(data: ByteArray): String {
+        val o = runCatching { JSONObject(data.toString(Charsets.UTF_8)) }.getOrNull() ?: return describe(true, data)
+        fun clean(v: Any?): Any? = when (v) {
+            is JSONObject -> JSONObject().also { c -> v.keys().forEach { k -> c.put(k, if (Regex("(?i)(^|_)(id|session|key|token)s?($|_)").containsMatchIn(k)) "…" else clean(v.opt(k))) } }
+            is JSONArray -> JSONArray().also { c -> for (i in 0 until v.length()) c.put(clean(v.opt(i))) }
+            is String -> v.take(300)
+            else -> v
+        }
+        return "JSON with values " + clean(o).toString().take(1500)
     }
 
     internal fun shape(v: Any?, depth: Int): String = when {

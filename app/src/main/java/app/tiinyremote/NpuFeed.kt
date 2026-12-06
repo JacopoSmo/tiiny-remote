@@ -12,19 +12,25 @@ import java.security.SecureRandom
 import java.util.Base64
 
 /**
- * The Tiiny's live NPU status (TiinyOS 0.1.61): a WebSocket at /services/model/api/v1/npu/status (the Tiiny's
- * box-openapi: ws on port 80, the key as Bearer). While the app is on screen it replaces asking every 5 s, and a new
- * NPU fault shows as soon as the Tiiny sends it ([onChange]).
+ * A live channel of the Tiiny (TiinyOS 0.1.61, WebSockets on port 80; the key as the Tiiny takes it, which WsProbe
+ * found: on 6 Dec as the WebSocket subprotocol, a Bearer header was refused). While the app is on screen.
  *
- * The messages' form isn't documented ("defined by the service"): a message counts only if it reads like the
- * GET /api/v1/npu/status answer (devices, npu, cpu or memory). If the first one doesn't, or the Tiiny refuses the
- * connection (older TiinyOS), the feed says so once in the log and stays off for an hour: the app asks every 5 s, as
- * before. Plain http only (the Tiiny's own address, at home or over the VPN); with https it isn't used.
+ * The messages' form isn't documented ("defined by the service"): a message counts only if it has one of [keys]. If
+ * the first one doesn't, or the Tiiny refuses the connection, the feed says so once in the log and stays off for an
+ * hour: the app asks as before. Plain http only (the Tiiny's own address, at home or over the VPN).
  */
-object NpuFeed {
-    const val PATH = "/services/model/api/v1/npu/status"
-    private const val FRESH_MS = 15_000L
-    private const val OFF_MS = 3_600_000L
+class LiveFeed(
+    private val label: String,
+    @Volatile var path: String,
+    private val keys: List<String>,
+    /** What of a message counts as a change worth acting on at once ([onChange]). */
+    private val signature: (JSONObject) -> String?,
+    /** Silence this long counts as gone (the NPU status comes every few seconds; the models only on a change). */
+    private val silenceMs: Int,
+    private val connectedNote: String,
+) {
+    private val FRESH_MS = 15_000L
+    private val OFF_MS = 3_600_000L
 
     @Volatile private var latest: JSONObject? = null
     @Volatile private var latestAt = 0L
@@ -34,30 +40,32 @@ object NpuFeed {
     @Volatile private var socket: Socket? = null
     @Volatile private var said = ""
     @Volatile private var startedAt = 0L
+    @Volatile private var good = false
 
-    /** Called on a message whose NPU fault (reason, failure or status) differs from the last one's. */
+    /** Called on a message whose [signature] differs from the last one's. */
     @Volatile var onChange: (() -> Unit)? = null
 
     /** The last message, if one came in the last 15 s from [base]'s Tiiny. */
     fun fresh(base: String): JSONObject? = latest?.takeIf { base == forBase && System.currentTimeMillis() - latestAt < FRESH_MS }
 
-    /** Keeps the feed open for [base] (call it every few seconds while the app is on screen; cheap when it's open). */
+    /** Open and answering for [base] (its messages accepted). */
+    fun live(base: String): Boolean = base == forBase && good && thread?.isAlive == true
+
+    /** Keeps it open for [base] (call it every few seconds while the app is on screen; cheap when it's open). */
     @Synchronized
     fun keep(base: String, key: String) {
         if (!base.startsWith("http://")) return
         if (base != forBase) { stop(); forBase = base; offUntil = 0L; startedAt = 0L }
         val now = System.currentTimeMillis()
-        // Lost: opened again after 10 s at the soonest (asking every 5 s covers the gap).
+        // Lost: opened again after 10 s at the soonest (asking as before covers the gap).
         if (thread?.isAlive == true || now < offUntil || now - startedAt < 10_000) return
         startedAt = now
-        thread = Thread({ run(base, key) }, "npu-feed").apply { isDaemon = true; start() }
+        thread = Thread({ run(base, key) }, "live-feed").apply { isDaemon = true; start() }
     }
 
-    /** The probe found how the Tiiny takes it: used from now on, and tried again at once. */
+    /** Tried again at once (the probe found how the Tiiny takes it). */
     @Synchronized
-    fun accepted(path: String, auth: Int) {
-        this.path = path
-        this.auth = auth
+    fun retry() {
         offUntil = 0L
         startedAt = 0L
     }
@@ -69,6 +77,7 @@ object NpuFeed {
         socket = null
         thread = null
         latest = null
+        good = false
     }
 
     private fun note(text: String) {
@@ -76,8 +85,8 @@ object NpuFeed {
     }
 
     private fun run(base: String, key: String) {
-        var lastFault: String? = null
-        var good = false
+        var last: String? = null
+        var accepted = false
         try {
             val u = URI(base)
             val host = u.host ?: return
@@ -85,45 +94,89 @@ object NpuFeed {
             Socket().use { s ->
                 socket = s
                 s.connect(InetSocketAddress(host, port), 5_000)
-                s.soTimeout = 30_000 // the Tiiny sends every few seconds; 30 s of silence counts as gone
+                s.soTimeout = silenceMs
                 val out = s.getOutputStream()
                 val inp = BufferedInputStream(s.getInputStream())
-                handshake(out, inp, host, port, key, path, auth)
+                NpuFeed.handshake(out, inp, host, port, key, path, NpuFeed.auth)
                 while (!s.isClosed) {
-                    val text = readMessage(inp, out) ?: break
+                    val text = NpuFeed.readMessage(inp, out) ?: break
                     val o = runCatching { JSONObject(text) }.getOrNull()
-                    if (o == null || listOf("devices", "npu", "cpu", "memory").none { o.has(it) }) {
-                        if (!good) {
-                            off("its messages aren't the NPU status this app reads (they have: ${o?.keys()?.asSequence()?.take(8)?.joinToString(", ") ?: "no JSON"})")
+                    if (o == null || keys.none { o.has(it) }) {
+                        if (!accepted) {
+                            off("its messages aren't what this app reads (they have: ${o?.keys()?.asSequence()?.take(8)?.joinToString(", ") ?: "no JSON"})")
                             return
                         }
                         continue
                     }
-                    if (!good) { good = true; note("Live NPU status: connected (the app no longer asks every 5 s while it's open).") }
+                    if (!accepted) { accepted = true; good = true; note("$label: connected $connectedNote") }
                     latest = o
                     latestAt = System.currentTimeMillis()
-                    val npu = o.optJSONObject("npu")
-                    val fault = (npu?.optJSONObject("reason") ?: npu?.optJSONObject("failure"))?.toString() ?: npu?.optString("status")
-                    if (fault != lastFault) { lastFault = fault; onChange?.invoke() }
+                    val sig = signature(o)
+                    if (sig != last) { last = sig; onChange?.invoke() }
                 }
             }
-        } catch (e: FeedRefused) {
+        } catch (e: NpuFeed.FeedRefused) {
             off(e.message ?: "refused")
         } catch (e: Exception) {
-            // Lost (Wi-Fi changed, the Tiiny restarted): the next keep() opens it again; polling covers the gap.
-            if (!good) off("couldn't connect (${e.javaClass.simpleName}: ${e.message?.take(80)})")
+            // Lost (Wi-Fi changed, the Tiiny restarted, a long silence): the next keep() opens it again.
+            if (!accepted) off("couldn't connect (${e.javaClass.simpleName}: ${e.message?.take(80)})")
         } finally {
             socket = null
             latest = null
+            good = false
         }
     }
 
     private fun off(why: String) {
         offUntil = System.currentTimeMillis() + OFF_MS
-        note("Live NPU status: off, $why; the app asks every 5 s instead.")
+        note("$label: off, $why; the app asks as before.")
     }
+}
 
-    class FeedRefused(msg: String) : Exception(msg)
+/**
+ * The live NPU status (/services/model/api/v1/npu/status, the GET answer's form plus type, update_reason, ts): it
+ * replaces asking every 5 s, and a new NPU fault shows as soon as the Tiiny sends it. Also the channels' shared
+ * parts: the handshake and the frames.
+ */
+object NpuFeed {
+    const val PATH = "/services/model/api/v1/npu/status"
+
+    private val feed = LiveFeed(
+        "Live NPU status", PATH, listOf("devices", "npu", "cpu", "memory"),
+        signature = { o -> o.optJSONObject("npu")?.let { n -> (n.optJSONObject("reason") ?: n.optJSONObject("failure"))?.toString() ?: n.optString("status") } },
+        silenceMs = 30_000, connectedNote = "(the app no longer asks every 5 s while it's open).",
+    )
+
+    /**
+     * The models loaded and loading, live (/services/model/api/v1/models/running/ws: running, pending, instances with
+     * their status and progress, sent on each change): a load or unload shows at once, and the app checks the model
+     * list every minute instead of every 15 s while it's open.
+     */
+    val models = LiveFeed(
+        "Live models", "/services/model/api/v1/models/running/ws", listOf("running", "instances"),
+        signature = { o ->
+            val inst = o.optJSONObject("instances")
+            fun list(a: org.json.JSONArray?) = (0 until (a?.length() ?: 0)).joinToString(",") { i ->
+                a!!.optJSONObject(i)?.let { "${it.optString("model_id")}:${it.optString("status")}" } ?: a.optString(i)
+            }
+            list(inst?.optJSONArray("running") ?: o.optJSONArray("running")) + "|" + list(inst?.optJSONArray("pending") ?: o.optJSONArray("pending"))
+        },
+        silenceMs = 600_000, connectedNote = "(a load or unload shows at once; the model list is checked every minute instead of every 15 s).",
+    )
+
+    var path: String
+        get() = feed.path
+        set(v) { feed.path = v }
+    var onChange: (() -> Unit)?
+        get() = feed.onChange
+        set(v) { feed.onChange = v }
+
+    /** The NPU status channel alone (the tests open only it). */
+    internal val status get() = feed
+
+    fun fresh(base: String) = feed.fresh(base)
+    fun keep(base: String, key: String) { feed.keep(base, key); models.keep(base, key) }
+    fun stop() { feed.stop(); models.stop() }
 
     /**
      * How the key goes along: AUTH_HEADER as for every other request (Authorization: Bearer), AUTH_PROTOCOL as the
@@ -133,9 +186,18 @@ object NpuFeed {
     const val AUTH_PROTOCOL = 2
     const val AUTH_BOTH = 3
 
-    /** The path and the way of passing the key that the Tiiny accepted (WsProbe sets them; until then the documented ones). */
-    @Volatile var path = PATH
+    /** The way of passing the key that the Tiiny accepted (WsProbe sets it; until then the header). */
     @Volatile var auth = AUTH_HEADER
+
+    /** The probe found how the Tiiny takes it: used from now on, by every channel, and tried again at once. */
+    fun accepted(path: String, auth: Int) {
+        this.auth = auth
+        feed.path = path
+        feed.retry()
+        models.retry()
+    }
+
+    class FeedRefused(msg: String) : Exception(msg)
 
     internal fun handshake(out: OutputStream, inp: InputStream, host: String, port: Int, key: String, path: String, auth: Int = AUTH_HEADER) {
         val nonce = Base64.getEncoder().encodeToString(ByteArray(16).also { SecureRandom().nextBytes(it) })

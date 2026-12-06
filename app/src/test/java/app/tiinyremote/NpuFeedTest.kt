@@ -52,7 +52,7 @@ class NpuFeedTest {
         tiiny("""{"devices":[{"util_percent":7}],"npu":{"status":"ready"}}""", seen = seen, pong = pong)
         var changed = 0
         NpuFeed.onChange = { changed++ }
-        NpuFeed.keep(base, "secret-key")
+        NpuFeed.status.keep(base, "secret-key")
         var o: org.json.JSONObject? = null
         for (i in 0 until 50) { o = NpuFeed.fresh(base); if (o != null) break; Thread.sleep(100) }
         assertNotNull(o)
@@ -66,14 +66,14 @@ class NpuFeedTest {
 
     @Test fun anOlderTiinyTurnsItOff() {
         tiiny("{}", answer = "404")
-        NpuFeed.keep(base, "")
+        NpuFeed.status.keep(base, "")
         Thread.sleep(800)
         assertNull(NpuFeed.fresh(base))
     }
 
     @Test fun messagesOfAnotherFormTurnItOff() {
         tiiny("""{"type":"hello"}""")
-        NpuFeed.keep(base, "")
+        NpuFeed.status.keep(base, "")
         Thread.sleep(800)
         assertNull(NpuFeed.fresh(base))
     }
