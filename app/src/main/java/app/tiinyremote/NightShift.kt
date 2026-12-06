@@ -77,7 +77,6 @@ object NightShift {
                 val tasks = spec.optJSONArray("tasks") ?: JSONArray()
                 val titles = (0 until tasks.length()).mapNotNull { tasks.optJSONObject(it) }
                     .map { it.optString("title") + if (it.has("check")) " (checked by the app)" else "" }
-                val aside = (0 until (spec.optJSONArray("aside")?.length() ?: 0)).map { short(spec.getJSONArray("aside").optString(it)) }
                 val models = names(spec.optJSONArray("models"))
                 val judge = name(spec.optJSONObject("judge"))
                 val judge2 = spec.optJSONObject("judge2")?.let { name(it) }
@@ -88,7 +87,7 @@ object NightShift {
                     if (titles.all { "(checked" in it }) "No grader: every answer is checked by the app."
                     else "Graded blind by $judge" + (judge2?.let { "; $judge's own answers by $it." } ?: "."),
                     if (spec.has("given_answers") && models.isNotEmpty()) "Only what failed before is asked again." else null,
-                    "Unloaded meanwhile and loaded again afterwards: " + (aside + "the d3 decision model").joinToString(", ") + ".",
+                    "From a clean slate: only the model answering (or grading) is loaded; the others come back afterwards.",
                 ).joinToString("\n")
             }
             "chat" -> spec.optJSONArray("rounds")?.let { r ->

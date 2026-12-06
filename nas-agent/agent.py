@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.7.4"
+VERSION = "2.7.5"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1643,40 +1643,11 @@ def is_reasoning(task):
 THINK_ROOM = 16384
 
 
-def set_aside(jid, s, say):
-    """Before a quality test: the helper and the decision models (spec "aside", "aside_prefixes") unloaded, so nothing
-    else works beside the tested model and the timing is clean. The ones that were loaded; load_aside puts them back."""
-    graders = [s.get("judge"), s.get("judge2")] + [t.get(k) for t in s.get("tasks", []) for k in ("judge", "judge2")]
-    keep = {m["id"] for m in s["models"]} | {g["id"] for g in graders if isinstance(g, dict) and g.get("id")}
-    ids, prefixes = set(s.get("aside") or []), tuple(s.get("aside_prefixes") or [])
-    off = [m for m in running_ids() if m not in keep and (m in ids or (prefixes and m.startswith(prefixes)))]
-    for m in off:
-        say(f"unloading {m.split('/')[-1]} for the test")
-        call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
-    if off:
-        log(f"Quality test: {', '.join(m.split('/')[-1] for m in off)} unloaded for the test (loaded again afterwards).")
-    return off
-
-
-def load_aside(off):
-    """After the test: the set-aside models loaded again, if the Tiiny says they fit (nothing unloaded for them)."""
-    for m in off:
-        try:
-            code, o = call_json("GET", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/unload_candidate", timeout=30)
-            if code < 300 and o.get("unload_required"):
-                log(f"{m.split('/')[-1]} not loaded again: no room left.")
-                continue
-            call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/launch", {"model_id": m}, timeout=120)
-        except Exception as e:  # noqa: BLE001 - best effort, the app's "always ready" loads it too
-            log(f"{m.split('/')[-1]} not loaded again ({e}).")
-
-
 def run_quality(j, say):
-    off = set_aside(j["id"], j["spec"], say)
-    try:
-        return quality_job(j, say)
-    finally:
-        load_aside(off)
+    """A quality test from a clean slate, as the speed test (2.7.5): only the model answering, or the one grading, is
+    loaded; everything else (the helper, the decision, embedding, OCR, voice models…) is unloaded meanwhile. The models
+    loaded before come back afterwards (run_job; a night shift's at its end)."""
+    return quality_job(j, say)
 
 
 def quality_job(j, say):
@@ -1694,7 +1665,7 @@ def quality_job(j, say):
         if not todo:
             continue
         check_stop(jid)
-        make_room(jid, m["id"], say)
+        only_loaded(jid, [m["id"]], say)
         thinks = thinking_mode(m["id"]) != "none"
         for k, t in enumerate(tasks):
             if t not in todo:
@@ -1751,7 +1722,7 @@ def quality_job(j, say):
         return g if g and g["id"] != grader_of(t)["id"] else None
     for gid in dict.fromkeys(grader_of(t)["id"] for t in regrade):
         g = next(grader_of(t) for t in regrade if grader_of(t)["id"] == gid)
-        make_room(jid, gid, say)
+        only_loaded(jid, [gid], say)
         for k, t in enumerate(tasks):
             if t in regrade and grader_of(t)["id"] == gid:
                 verdicts[t["id"]] = grade_task(jid, g, s, t, answers, k, len(tasks), say)
@@ -1765,7 +1736,7 @@ def quality_job(j, say):
     judges2 = {k: v for k, v in (s.get("given_judges2") or {}).items() if k in verdicts2 and isinstance(v, str)}
     for gid in dict.fromkeys(second_of(t)["id"] for t in again2):
         g2 = next(second_of(t) for t in again2 if second_of(t)["id"] == gid)
-        make_room(jid, gid, say)
+        only_loaded(jid, [gid], say)
         for k, t in enumerate(tasks):
             if t in again2 and second_of(t)["id"] == gid:
                 verdicts2[t["id"]] = grade_task(jid, g2, s, t, answers, k, len(tasks), say, own=grader_of(t)["name"])

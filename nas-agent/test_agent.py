@@ -359,7 +359,8 @@ class QualityTest(unittest.TestCase):
         raw = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]
         self.assertNotIn("judge2", raw)
 
-    def test_helper_set_aside_and_back(self):
+    def test_clean_slate_and_back(self):
+        """Everything else unloaded for a quality test (2.7.5), as for a speed test; all of it back afterwards."""
         setup_app()
         FakeTiiny.running = {"Q/Helper", "vllm-sr/d3-lite", "Q/Small"}
         stops = []
@@ -377,10 +378,9 @@ class QualityTest(unittest.TestCase):
             agent.run_job(job("quality", spec))
         finally:
             agent.call = real
-        self.assertIn("Q/Helper", stops[:2])
-        self.assertIn("vllm-sr/d3-lite", stops[:2])
-        self.assertIn("Q/Helper", FakeTiiny.running)          # back afterwards
-        self.assertIn("vllm-sr/d3-lite", FakeTiiny.running)
+        self.assertEqual({"Q/Helper", "vllm-sr/d3-lite", "Q/Small"}, set(stops[:3]))  # all three, before the first answer
+        self.assertIn("Q/Big", stops)                                                 # the tested one, before grading
+        self.assertEqual({"Q/Helper", "vllm-sr/d3-lite", "Q/Small"}, FakeTiiny.running)  # back afterwards
 
     def test_checked_tasks_skip_the_grader(self):
         setup_app()
@@ -937,7 +937,7 @@ class PerTaskGraders(unittest.TestCase):
                  {"id": "code", "title": "Code", "prompt": "p", "rubric": "r"}]
         s = {"models": [A, B], "judge": C, "tasks": tasks, "answer_system": "", "order": {"sum": ["A", "B"], "code": ["A", "B"]}}
         graded = []
-        with mock.patch.object(agent, "make_room"), mock.patch.object(agent, "check_stop"), \
+        with mock.patch.object(agent, "only_loaded"), mock.patch.object(agent, "check_stop"), \
                 mock.patch.object(agent, "thinking_mode", return_value="none"), mock.patch.object(agent, "call"), \
                 mock.patch.object(agent, "chat_streamed_retry", return_value=("an answer", 1.0)), \
                 mock.patch.object(agent, "grade_task", side_effect=lambda jid, g, s, t, *a, **k: graded.append((g["name"], t["id"], k.get("own"))) or "A: 9"):
