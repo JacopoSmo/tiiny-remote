@@ -19,6 +19,37 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.21 (NAS agent 2.7.9)
+- **Decision test (Test → Decision test):** chat and classification models (like d3) answer the same 12 questions on
+  how deeply to think, one after another, on the phone or the NAS (🌙 Tonight too); ranked with those at most 9% of the
+  NPU first (a decision model stays loaded beside the chat model), then right answers, time and size; 📊 Statistics.
+  The **decision model** is chosen here, as the helper is in Speed test (Automatic: a d3 model by its name), with a
+  link to Settings → Always ready; "Easy questions to the helper" moved here. Its requests now carry the app's name, so
+  the Tiiny's token count lists them under "This app".
+- **System test (Test → System test):** one tap runs every manual test read-only: the Tiiny (key, TiinyOS, unlocked;
+  unlocked only if locked), unlocking after a restart (the NAS login shows "not used" while direct unlock works), the
+  token count, the Store, the live channels, each email account and calendar, the NAS agent (version, night shift,
+  temperatures), web search, SearXNG, app updates and the VPN; ✗ with why and → what to do; the list goes to the log.
+- **Test page:** its parts alphabetical (Decision, Quality, Speed, System test, Test automations, formerly "By
+  themselves on the NAS"); Start has a tile for each test, opening its part.
+- **Quality tests:**
+  - Thinking out of room (no answer, or one cut off): first twice the room (◆), then without thinking (✱); Gaps asks
+    tasks answered without thinking again with twice the room. Grading that thinks to its cap gets 32k once more, and
+    long answers get it from the start (not only the reasoning task).
+  - Writer of the next Quality set: Automatic (task by task) or one of the top 3, for the whole set or only for ties.
+  - Statistics: Installed on Tiiny (also for Speed and Decision) shows only the models on the Tiiny now; Quality
+    shows the last three tests.
+- **Fast helper:** "Load automatically when useful" loads it beside a chat model it's at least 25% faster than, if it
+  fits (nothing is unloaded for it). In Code, on Auto without a decision model, the helper picks the thinking depth.
+- **Voice heard while it's spoken** (TiinyOS 0.1.61, a built-in voice): through the Tiiny's live speech channel, with
+  Stop ending its speaking too; otherwise the whole file as before (the log says why).
+- **Models:** Installed and Store look alike: search, free space, the same filter chips, Sort (the Store also by
+  Newest) and Share.
+- **Start:** ⚙ beside the title: the order (yours, A–Z by tile or by type), Learn from use, and colours by type, on
+  Start and elsewhere (bottom bar, Create's kinds, page titles).
+- **Automate:** Connectors at the right of the top row.
+- **Code preview:** at most 8 requests at a time (the others wait, up to 15 s), and exactly the announced length sent.
+
 ## What's new in 5.7.20 (NAS agent 2.7.8)
 - **On the NAS too, the helper and d3 stay loaded:** when a NAS job needs room, the agent now picks what to unload as
   the app does (the smallest model that frees enough, else the biggest first), and the app's helper (while on) and the

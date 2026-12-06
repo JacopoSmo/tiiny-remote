@@ -4,9 +4,12 @@ An Android app to run a Tiiny AI Pocket Lab from your phone, at home or over Wir
 the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 
 - **Start:** tasks to pick from (Ask anything, Dictate, Translate, Make an image, Write down a recording, Make a music
-  loop, Make a song, Build a web page, Automate, tests…), each opening the right page and tool, in your own order.
-- **Models:** installed models with filters (Chat, Makes things, Mixture of experts, Sees images, Thinks, Translates, 👍 only the
-  recommended), types, sorting (name, NPU load, recommended first, type), favourites, your own short names and "About
+  loop, Make a song, Build a web page, Automate, the decision, quality, speed and system tests…), each opening the right
+  page and tool. ⚙ beside the title: your own order, A–Z by tile or by type, learning from use, and colours by type (on
+  Start and elsewhere).
+- **Models:** installed models and the Store look alike: search, the space free on the Tiiny, the same filters (Chat,
+  Makes things, Mixture of experts, Sees images, Thinks, Translates, 👍 only the recommended), types, sorting (name, NPU
+  load, recommended first, type; the Store also newest) and Share; favourites, your own short names and "About
   this model" (with Reinstall). Mixture-of-experts models (…-A3B, gpt-oss) are tagged "MoE". Load and unload, with a
   swap offer when the NPU is full; a load that hangs is tried again once with the biggest other model unloaded.
 - **Store:** browse TiinyOS's Model Store, download models (at most 3 at a time, the rest wait in line; progress, pause, cancel), update models with a newer
@@ -18,16 +21,19 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; ⚡ in the chat's
   options switches it): alone vs. at once, the main model writing code (speculative decoding makes code faster than
   prose), the model's own timings (writing speed alone, the wait for the first word, the draft gain for code), a real
-  helper job in seconds, the repeated start, up to 3 helpers × 9 main models in one go; with d3-lite on the Tiiny, a **decision test** (d3 vs. the helper on how deeply to think) and
-  "Easy questions to the helper". The **quality test**: up to 9 models answer the same tasks, graded blind by the best
-  model by quality so far (its own answers by the second best, also afterwards for an older test); tasks with one right answer are checked by the app's code. Three levels: Quick check (the
+  helper job in seconds, the repeated start, up to 3 helpers × 9 main models in one go; the helper can load by itself
+  beside a chat model it's at least 25% faster than (only if it fits). The **decision test**: chat and classification
+  models (like d3) answer the same 12 questions on how deeply to think, ranked with those at most 9% of the NPU first
+  (a decision model stays loaded); the decision model is chosen there, with "Easy questions to the helper". The
+  **system test** checks every connection and setting at once, read-only, with why and what to do for each ✗. The **quality test**: up to 9 models answer the same tasks, graded blind by the best
+  model by quality so far (its own answers by the second best, also afterwards for an older test); tasks with one right answer are checked by the app's code; a model whose thinking runs out of room gets twice the room, then answers without thinking. Three levels: Quick check (the
   floor, no grader), Reference (fixed, comparable over months) and Quality (harder, written by the best model plus 3 the
-  app makes; renewed once a month with the night shift, or when too easy). Switches let the NAS run them by itself:
+  app makes; renewed once a month with the night shift, or when too easy; one of the top 3 can be chosen to write the whole next set or break ties). Switches let the NAS run them by itself:
   the quick check whenever the Tiiny is free, the Reference and Quality in an empty night shift, and **Gaps** (results
   out of date or incomplete: updated models, another grader, speed pairs with "—" columns, the kept tests' missing
-  answers, renewed Quality-set tasks) when nothing is new. The Reference keeps its grader, so its results compare over months. The Test page's
+  answers, renewed Quality-set tasks, tasks answered without thinking, asked again with twice the room) when nothing is new. The Reference keeps its grader, so its results compare over months. The Test page's
   parts fold (Settings' too), each with a line of where it stands.
-  📊 Statistics keeps every result, the waits in your chats and how much of a chat the Tiiny reused; ⓘ shows every
+  📊 Statistics keeps every result (Installed on Tiiny: only the models on it now; Quality: the last three tests), the waits in your chats and how much of a chat the Tiiny reused; ⓘ shows every
   prompt word for word. With the NAS agent, tests run on the NAS, now or tonight.
 - **Night shift:** the NAS agent works through a night queue of tests, images, edits, videos and songs, sent with
   🌙 Tonight (planned any time, without loading the model); it waits when the Tiiny is hot, and a job starts only
@@ -56,7 +62,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe.
 - **Translate:** typed text, a photo (or any image) or speech.
-- **Create:** 3D · Audio · Image · Text · Video, each with its choices: images (create, edit, describe, read text), voice (built-in, described or cloned), transcription, loops and
+- **Create:** 3D · Audio · Image · Text · Video, each with its choices: images (create, edit, describe, read text), voice (built-in, described or cloned; with TiinyOS 0.1.61 heard while it's spoken), transcription, loops and
   songs, video, 3D models, text embedding, reranking and classification. Results are kept in the Gallery (search,
   filters, grouped by day, month or year) and can be saved to the phone or shared. What you write stays while you're on
   other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift

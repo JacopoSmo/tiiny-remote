@@ -383,7 +383,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol<QualityRecord>("Model", { it.model.substringAfterLast('/') }, cap = NAME_CAP),
                             StatCol("Grade", { g(it.average) }, { it.average }),
                         ) + set.tasks.map { t ->
-                            StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + if (t.id in it.noThink) " ✱" else "" }, { it.perTask[t.id] })
+                            StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + if (t.id in it.noThink) " ✱" else if (t.id in it.doubleRoom) " ◆" else "" }, { it.perTask[t.id] })
                         } + listOf(
                             StatCol("s per answer", { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
                             StatCol("Graded by", { it.judge.substringAfterLast('/') }, cap = NAME_CAP),
@@ -419,8 +419,8 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                     )
                 }
                 Text(
-                    "Grade: 1–10, the average of the tasks; 🏆 the best of a column. ✱ answered without thinking: the model's " +
-                        "thinking used up all its room without an answer, so it was asked once more with thinking off. Grades compare only within one set of tasks and " +
+                    "Grade: 1–10, the average of the tasks; 🏆 the best of a column. ◆ answered only with twice the room to think; ✱ answered without thinking: the model's " +
+                        "thinking ran out of room twice, so it was asked once more with thinking off. Grades compare only within one set of tasks and " +
                         "with the same grader. The grader sees each task's answers side by side as A, B, C… in a shuffled order, not who " +
                         "wrote them; tasks with one right answer are checked by the app's code instead. One test is a small sample: " +
                         "differences under about one point are within chance. A grader that is also among the tested models may favour " +
@@ -453,7 +453,7 @@ internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String 
             append(r.model).append(": ").append(SpeedMath.f(r.average)).append(" · ${SpeedMath.f(r.secs)} s per answer · ${gradedBy(r.judge)}")
                 .append(if (r.note.isNotBlank()) " · ⚠ ${r.note}" else "").append('\n')
             append("   ").append(set.tasks.joinToString(" · ") { t ->
-                "${t.title} ${r.perTask[t.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" + if (t.id in r.noThink) " ✱ (without thinking)" else ""
+                "${t.title} ${r.perTask[t.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" + if (t.id in r.noThink) " ✱ (without thinking)" else if (t.id in r.doubleRoom) " ◆ (twice the room)" else ""
             }).append('\n')
         }
         append('\n')
