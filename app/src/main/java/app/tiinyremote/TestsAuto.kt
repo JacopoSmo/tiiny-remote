@@ -106,7 +106,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     prefs.edit().putLong("auto_quick_at", now).putString("quick_versions", versions.toString()).apply()
                     markSent(QualityMath.QUICK, todo)
                     NightShift.submit(app, "quality", "now", "Quick check · " + count(todo.size, "model"),
-                        qSpec(todo, todo.first(), QualityMath.QUICK_SET, aside = aside()))
+                        qSpec(todo, todo.first(), QualityMath.QUICK_SET))
                     ApiLog.add("Quick check: ${todo.joinToString(", ") { it.name }} sent to the NAS (runs when the Tiiny is free)", "Chat")
                     return@launch
                 }
@@ -127,7 +127,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                 markSent(set.id, todo)
                 val grader = graderFor(set.id, models) ?: judge
                 NightShift.submit(app, "quality", "night", setShort(set.id) + " · " + count(todo.size, "model"),
-                    qSpec(todo, grader, set, aside = aside(), judge2 = secondGrader(models, grader, todo)))
+                    qSpec(todo, grader, set, judge2 = secondGrader(models, grader, todo)))
                 ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${grader.name})", "Chat")
                 return@launch
             }
@@ -143,7 +143,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     if (ask.isEmpty()) return@let
                     prefs.edit().putString("auto_night_day", today).apply()
                     NightShift.submit(app, "quality", "night", "Gaps · renewed: ${part.tasks.joinToString(", ") { it.title }} · " + count(ask.size, "model"),
-                        qSpec(ask, grader, part, aside = aside(), judge2 = secondGrader(models, grader, ask)))
+                        qSpec(ask, grader, part, judge2 = secondGrader(models, grader, ask)))
                     ApiLog.add("Quality set: the renewed task(s) ${part.tasks.joinToString(", ") { it.title }} queued for tonight for ${ask.size} models", "Chat")
                     return@launch
                 }
@@ -158,7 +158,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     val key = "inc:${lq.at}"
                     prefs.edit().putString("gaps_tried", json("gaps_tried").put(key, now).toString()).apply()
                     val job = NightShift.submit(app, "quality", "night", title,
-                        qSpec(ask, grader, taskSet(lq.raw.set), lq.raw, aside(), judge2))
+                        qSpec(ask, grader, taskSet(lq.raw.set), lq.raw, judge2))
                     prefs.edit().putLong("quality_again_${job.id}", lq.at).apply()
                     gapsSent(job.id, listOf(key))
                     ApiLog.add("$title: queued for tonight", "Chat")
@@ -170,11 +170,11 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                 val (title, spec, which) = when {
                     ref.isNotEmpty() -> (referenceGrader(models) ?: judge).let { rg ->
                         Triple("Gaps · Reference, " + count(ref.size, "model") + " again",
-                            qSpec(ref, rg, QualityMath.REFERENCE_SET, aside = aside(), judge2 = secondGrader(models, rg, ref)), "reference")
+                            qSpec(ref, rg, QualityMath.REFERENCE_SET, judge2 = secondGrader(models, rg, ref)), "reference")
                     }
                     g.quality.isNotEmpty() && q != null -> g.quality.take(4).let { l ->
                         Triple("Gaps · Quality set, " + count(l.size, "updated model"),
-                            qSpec(l, judge, q, aside = aside(), judge2 = secondGrader(models, judge, l)), "quality")
+                            qSpec(l, judge, q, judge2 = secondGrader(models, judge, l)), "quality")
                     }
                     g.pairs.isNotEmpty() -> g.pairs.take(8).let { l ->
                         Triple("Gaps · Speed test, " + count(l.size, "pair") + " again",

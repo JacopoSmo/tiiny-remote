@@ -41,7 +41,7 @@ class StatCol<T>(
 ) {
     /** The row's text as shown: cut to [cap] characters, the last of them "…". */
     fun shown(row: T): String = text(row).let { t ->
-        if (cap !in 1 until t.length) return t
+        if (cap < 2 || cap >= t.length) return t
         // Not halfway through an emoji (a pair of UTF-16 halves).
         val keep = if (Character.isHighSurrogate(t[cap - 2])) cap - 2 else cap - 1
         t.take(keep) + "…"

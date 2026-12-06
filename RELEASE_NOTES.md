@@ -19,6 +19,28 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.20 (NAS agent 2.7.8)
+- **On the NAS too, the helper and d3 stay loaded:** when a NAS job needs room, the agent now picks what to unload as
+  the app does (the smallest model that frees enough, else the biggest first), and the app's helper (while on) and the
+  d3 decision model (Thinking on Auto) only if nothing else frees enough. The app tells the agent which ones they are.
+- **Extended review (app and agent), fixed:**
+  - Live channels: a refused channel no longer retries every second; a channel closed when the app leaves the screen
+    or a quiet models channel no longer switches itself off for an hour; leftover connections can't overwrite a new
+    one; frames that break the protocol close the connection; model checks after a change at most every 2 s; the key
+    never reaches the log (also when the Tiiny echoes it), and a pasted key with a line break isn't sent.
+  - Making room always leaves 1% to spare, also in the swap offer.
+  - Crash screen: Android's record of a crash isn't shown again after the app's own note, nor for a crash in normal
+    use; its text says "keys and passwords are removed".
+  - The code preview in Chrome refuses addresses with control characters and can't be framed by other pages.
+  - Agent 2.7.8: the temperatures' kept-open connection lasts at most an hour (a key taken off the Tiiny stops the
+    readings within the hour), isn't tried while the key isn't allowed yet, and is closed when it hangs; making room
+    waits until unloaded models are gone before choosing again; SearXNG: one strike per search, a changed address
+    starts fresh, and "SearXNG answers again" is logged; a quiet news day isn't taken for blocked engines.
+  - Cross-check: a Tiiny that never answers a live channel's handshake switches it off instead of a silent retry;
+    the swap offer no longer counts the 1% twice; model checks don't hold up the live channels; camelCase keys
+    (accessToken) also stay out of the log; the agent's wait for unloads survives a network blip.
+  - Old leftovers removed: the quality test no longer sends the models to set aside (2.7.5 tests from a clean slate).
+
 ## What's new in 5.7.19
 - **The helper and the d3 decision model stay loaded:** when a model needs room (Chat, Code, Create, loading one
   yourself), the helper (while it's on) and d3 (with Thinking on Auto kept loaded) are unloaded only if nothing else

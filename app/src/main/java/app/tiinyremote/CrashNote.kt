@@ -10,7 +10,13 @@ import java.io.File
 object CrashNote {
     private fun file(ctx: Context) = File(ctx.filesDir, "last_crash.txt")
 
+    @Volatile private var installed = false
+
+    /** Once per process (the Application and the activity both call it; a second handler would wrap the first). */
+    @Synchronized
     fun install(ctx: Context) {
+        if (installed) return
+        installed = true
         val app = ctx.applicationContext
         val before = Thread.getDefaultUncaughtExceptionHandler()
         val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "?"
@@ -54,6 +60,10 @@ object CrashNote {
         val e = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull() ?: return null
         val p = ctx.getSharedPreferences("crash", Context.MODE_PRIVATE)
         if (e.timestamp == p.getLong("shown_exit", 0L)) return null
+        // Only an end soon after the last noted start (a crash at start): not one from normal use, nor one already
+        // shown by the app's own note (report() marks it).
+        val started = p.getLong("started", 0L)
+        if (started != 0L && e.timestamp - started !in 0..120_000L) return null
         val crash = e.reason == android.app.ApplicationExitInfo.REASON_CRASH || e.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE ||
             e.reason == android.app.ApplicationExitInfo.REASON_ANR || e.reason == android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE
         if (!crash || System.currentTimeMillis() - e.timestamp > 600_000L) return null
@@ -71,6 +81,11 @@ object CrashNote {
         if (!f.exists()) return
         val text = runCatching { f.readText() }.getOrNull()
         f.delete()
+        // Android's record of the same end isn't shown again afterwards.
+        if (android.os.Build.VERSION.SDK_INT >= 30) runCatching {
+            ctx.getSystemService(android.app.ActivityManager::class.java)?.getHistoricalProcessExitReasons(ctx.packageName, 0, 1)?.firstOrNull()
+                ?.let { ctx.getSharedPreferences("crash", Context.MODE_PRIVATE).edit().putLong("shown_exit", it.timestamp).apply() }
+        }
         if (!text.isNullOrBlank()) ApiLog.add("Tiiny Remote crashed last time (please send this log):\n" + ApiLog.redact(text).take(4000), "App")
     }
 }

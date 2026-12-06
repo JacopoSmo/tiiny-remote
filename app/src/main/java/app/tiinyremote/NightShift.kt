@@ -134,7 +134,6 @@ object NightShift {
 
     fun qualitySpec(
         models: List<ModelInfo>, judge: ModelInfo, set: QualitySet = QualityMath.REFERENCE_SET, again: QualityRaw? = null,
-        aside: List<String> = emptyList(),
         /** Grades the grader's own answers when it's among [models] (agent 2.5.9); null: not needed. */
         judge2: ModelInfo? = null,
         /** Per task: its own grader and the grader of that grader's answer (agent 2.6.7); absent: [judge] / [judge2]. */
@@ -158,10 +157,7 @@ object NightShift {
             }
             .put("models", JSONArray(models.map { m(it) }))
             .put("judge", m(judge))
-            // Unloaded for the test and loaded again afterwards (agent 2.5.1): the helper and the d3 decision models, so
-            // nothing else works beside the tested model. On the phone, everything else is unloaded anyway.
-            .put("aside", JSONArray(aside))
-            .put("aside_prefixes", JSONArray(listOf("vllm-sr/d3")))
+            // Nothing else is sent to unload: agent 2.7.5 tests from a clean slate (only the model answering or grading).
             .put("set", set.id)
             .put("tasks", QualityMath.tasksJson(set.tasks).also { a ->
                 for (i in 0 until a.length()) {

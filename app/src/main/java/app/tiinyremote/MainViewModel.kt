@@ -65,15 +65,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // A change in the NPU's fault on the live feed is read at once, not at the next round.
         val kick = java.util.concurrent.atomic.AtomicBoolean(false)
         NpuFeed.onChange = { kick.set(true) }
-        // A model loaded, unloaded or loading on the live models channel: the Tiiny is checked at once.
-        NpuFeed.models.onChange = { refreshNow() }
+        // A model loaded, unloaded or loading on the live models channel: the Tiiny is checked at once (at most every
+        // 2 s, however many messages come: a chatty or hostile device can't start checks without end).
+        val modelsKick = java.util.concurrent.atomic.AtomicBoolean(false)
+        var modelsCheckedAt = 0L
+        NpuFeed.models.onChange = { modelsKick.set(true) }
         try {
             while (true) {
                 val s = _state.value
                 if (s.device == DeviceState.ONLINE && s.settings.tiinyConfigured) {
-                    val c = DeviceClient(s.settings.tiinyUrl, s.settings.apiKey)
-                    NpuFeed.keep(c.base, s.settings.apiKey)
-                    WsProbe.once(app, c.base, s.settings.apiKey)
+                    val base = TiinyApi.normalize(s.settings.tiinyUrl)
+                    NpuFeed.keep(base, s.settings.apiKey)
+                    WsProbe.once(app, base, s.settings.apiKey)
+                }
+                if (modelsKick.get() && System.currentTimeMillis() - modelsCheckedAt >= 2_000) {
+                    modelsKick.set(false)
+                    modelsCheckedAt = System.currentTimeMillis()
+                    viewModelScope.launch { refresh() } // a slow Tiiny doesn't hold up the live channels
                 }
                 val every = if (statsOpen) 3_000L else 5_000L
                 if (kick.getAndSet(false) || System.currentTimeMillis() - last >= every) {
@@ -98,7 +106,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val fast = s.device == DeviceState.LOCKED || s.unlocking || s.working.isNotEmpty() || s.vpn.switching ||
                 s.models.any { it.status == "loading" }
             // With the live models channel open, a change is checked the moment it happens (refreshNow): once a minute is enough.
-            val live = s.settings.tiinyConfigured && NpuFeed.models.live(DeviceClient(s.settings.tiinyUrl, s.settings.apiKey).base)
+            val live = s.settings.tiinyConfigured && NpuFeed.models.live(TiinyApi.normalize(s.settings.tiinyUrl))
             delay(if (fast) 5_000 else if (live) 60_000 else 15_000)
         }
     }
@@ -354,7 +362,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun roomFor(targetId: String, plan: Plan): List<ModelInfo> {
         Tools.KeepLoaded.ids = keepIds()
-        val need = (plan.npuRequired ?: return emptyList()) - (plan.npuAvailable ?: return emptyList())
+        // With NPU_MARGIN to spare, as Tools.makeRoom and the NAS agent: filled to exactly 100%, a load hangs.
+        val need = (plan.npuRequired ?: return emptyList()) - (plan.npuAvailable ?: return emptyList()) +
+            (if (plan.marginTaken) 0.0 else NPU_MARGIN)
         val loaded = _state.value.models.filter { it.running && it.id != targetId && it.npuUsage != null }
         val ids = Tools.pickRoom(loaded.associate { it.id to it.npuUsage!! }, need)
         return ids.mapNotNull { id -> loaded.firstOrNull { it.id == id } }

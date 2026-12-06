@@ -630,7 +630,7 @@ object Recs {
      * What a review on the NAS asked, one file per job (5.7.9): with one file, a second review queued before the first
      * came back overwrote it, and the first one's import deleted it, so the second came back to nothing.
      */
-    private fun pending(ctx: Context, job: String) = File(ctx.filesDir, "recommendations-pending-$job.json")
+    private fun pending(ctx: Context, job: String) = File(ctx.filesDir, "recommendations-pending-${job.replace(Regex("[^A-Za-z0-9_-]"), "_").take(64)}.json")
     /** Before 5.7.9: one file for whichever review was sent last. */
     private fun legacyPending(ctx: Context) = File(ctx.filesDir, "recommendations-pending.json")
 

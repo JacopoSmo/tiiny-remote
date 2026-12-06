@@ -314,6 +314,10 @@ object NasAgent {
             // The night shift's hours, and the models to load ahead (Settings → Night shift, and In the background).
             .put("night", JSONObject().put("on", s.nightShift).put("from", s.nightFrom).put("to", s.nightTo))
             .put("preload", JSONObject().put("on", s.loadAhead == "auto").put("plan", LoadAhead.plan(ctx)))
+            // Unloaded last when a NAS job needs room (agent 2.7.7): the helper while on, the d3 model with Thinking on Auto.
+            .put("keep", JSONObject()
+                .put("ids", JSONArray(listOfNotNull(s.helperModel.takeIf { s.helperOn && it.isNotBlank() })))
+                .put("prefixes", JSONArray(if (s.keepDecide) listOf("vllm-sr/d3") else emptyList())))
         // The same config again within a minute (Save, then Test) isn't sent twice; a change always is.
         val sum = cfg.toString().hashCode()
         if (sum == lastSent && System.currentTimeMillis() - lastSentAt < 60_000) return
@@ -391,7 +395,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.7.6"
+    const val NEWEST = "2.7.8"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)
