@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.DropdownMenuItem
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -142,6 +144,39 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     if (writer != null) Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { t.makeFreshSet(writer, night = false) }, enabled = !writing && !testing) { BtnLabel("New Quality set", symbol = "✦") }
         TonightButton(onClick = { t.makeFreshSet(writer, night = true) }, enabled = !writing)
+    }
+    // Who writes the next set: automatic (task by task), or one of the top 3, for the whole set or only for ties.
+    val candidates = remember(history, s.models) { t.freshCandidates(s.models) }
+    if (candidates.isNotEmpty()) {
+        var chosen by remember(candidates) { mutableStateOf(t.freshWriter(s.models)) }
+        var whole by remember { mutableStateOf(t.freshWhole()) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                var open by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Writer: " + (chosen?.name ?: "Automatic (task by task)") + "  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    DropdownMenuItem(text = { Text((if (chosen == null) "● " else "○ ") + "Automatic (task by task)") },
+                        onClick = { chosen = null; t.setFreshWriter(""); open = false })
+                    for ((i, m) in candidates.withIndex()) DropdownMenuItem(
+                        text = { Text((if (chosen?.id == m.id) "● " else "○ ") + "${i + 1}. ${m.name}") },
+                        onClick = { chosen = m; t.setFreshWriter(m.id); open = false },
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Text("Whole set", style = MaterialTheme.typography.bodySmall)
+            Switch(checked = whole && chosen != null, enabled = chosen != null, onCheckedChange = { whole = it; t.setFreshWhole(it) })
+        }
+        Text(
+            when {
+                chosen == null -> "Each task is written anew by the model best at it; a task whose writer is still the best stays."
+                whole -> "${chosen!!.name} writes every task of the next set and grades them; its own answers by the second best."
+                else -> "Task by task as usual; ${chosen!!.name} writes where there's no clear best (a tie, or the first set)."
+            },
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
     fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) { NasJobState(st, "fresh"); QueueLink() } }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -324,12 +359,15 @@ internal fun gradedBy(judge: String) = if (judge == CHECKED_BY) "checked by the 
 /** 📊 Quality statistics: each model's latest grades, per task, and every test. */
 @Composable
 internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
-    val all by st.tests.qualityHistory.collectAsState()
+    val all0 by st.tests.qualityHistory.collectAsState()
+    val installedOnly = remember { mutableStateOf(st.tests.statsInstalledOnly()) }
+    val on = st.tests.installedMatcher(installedOnly.value)
+    val all = all0.filter { on(it.model) }
     ScaledAlertDialog(
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
-        title = { ClosableTitle(onClose) { Text("Quality statistics") } },
+        title = { StatsTitle("Quality statistics", st, installedOnly, onClose) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (all.isEmpty()) Text("No quality test yet.", style = MaterialTheme.typography.bodyMedium)
@@ -345,7 +383,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol<QualityRecord>("Model", { it.model.substringAfterLast('/') }, cap = NAME_CAP),
                             StatCol("Grade", { g(it.average) }, { it.average }),
                         ) + set.tasks.map { t ->
-                            StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + if (t.id in it.noThink) " ✱" else "" }, { it.perTask[t.id] })
+                            StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + if (t.id in it.noThink) " ✱" else if (t.id in it.doubleRoom) " ◆" else "" }, { it.perTask[t.id] })
                         } + listOf(
                             StatCol("s per answer", { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
                             StatCol("Graded by", { it.judge.substringAfterLast('/') }, cap = NAME_CAP),
@@ -366,7 +404,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                 if (all.size > latest.size) {
                     val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
                     StatsTable(
-                        "Every test", all,
+                        "Last three tests", lastRuns(all),
                         listOf(
                             StatCol<QualityRecord>("When", { java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) }),
                             StatCol("Model", { it.model.substringAfterLast('/') }, cap = NAME_CAP),
@@ -381,8 +419,8 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                     )
                 }
                 Text(
-                    "Grade: 1–10, the average of the tasks; 🏆 the best of a column. ✱ answered without thinking: the model's " +
-                        "thinking used up all its room without an answer, so it was asked once more with thinking off. Grades compare only within one set of tasks and " +
+                    "Grade: 1–10, the average of the tasks; 🏆 the best of a column. ◆ answered only with twice the room to think; ✱ answered without thinking: the model's " +
+                        "thinking ran out of room twice, so it was asked once more with thinking off. Grades compare only within one set of tasks and " +
                         "with the same grader. The grader sees each task's answers side by side as A, B, C… in a shuffled order, not who " +
                         "wrote them; tasks with one right answer are checked by the app's code instead. One test is a small sample: " +
                         "differences under about one point are within chance. A grader that is also among the tested models may favour " +
@@ -398,7 +436,13 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
     )
 }
 
-/** The quality statistics as text, to share: per set the latest grade per model with its tasks, then every test. */
+/** Every row of the three latest test runs (a run's results share their time), newest first; the rest stays stored. */
+internal fun lastRuns(all: List<QualityRecord>, runs: Int = 3): List<QualityRecord> {
+    val keep = all.map { it.at }.distinct().sortedDescending().take(runs).toSet()
+    return all.filter { it.at in keep }.sortedByDescending { it.at }
+}
+
+/** The quality statistics as text, to share: per set the latest grade per model with its tasks, then the last three tests. */
 internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String = buildString {
     val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
     for (set in st.tests.statSets()) {
@@ -409,13 +453,13 @@ internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String 
             append(r.model).append(": ").append(SpeedMath.f(r.average)).append(" · ${SpeedMath.f(r.secs)} s per answer · ${gradedBy(r.judge)}")
                 .append(if (r.note.isNotBlank()) " · ⚠ ${r.note}" else "").append('\n')
             append("   ").append(set.tasks.joinToString(" · ") { t ->
-                "${t.title} ${r.perTask[t.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" + if (t.id in r.noThink) " ✱ (without thinking)" else ""
+                "${t.title} ${r.perTask[t.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" + if (t.id in r.noThink) " ✱ (without thinking)" else if (t.id in r.doubleRoom) " ◆ (twice the room)" else ""
             }).append('\n')
         }
         append('\n')
     }
-    append("Every test\n")
-    for (r in all) append(java.time.Instant.ofEpochMilli(r.at).atZone(java.time.ZoneId.systemDefault()).format(fmt))
+    append("Last three tests\n")
+    for (r in lastRuns(all)) append(java.time.Instant.ofEpochMilli(r.at).atZone(java.time.ZoneId.systemDefault()).format(fmt))
         .append("  ${r.model}: ${SpeedMath.f(r.average)} · ${gradedBy(r.judge)}\n")
     if (all.isEmpty()) append("(none yet)\n")
 }

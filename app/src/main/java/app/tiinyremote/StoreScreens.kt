@@ -1,6 +1,7 @@
 package app.tiinyremote
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -138,7 +139,7 @@ internal fun versionDate(v: String): String? {
 }
 
 /** Everyday words for the Store's types, so "tts", "voice" or "ocr" find them. */
-private val TYPE_WORDS = mapOf(
+internal val TYPE_WORDS = mapOf(
     "Text-to-Speech" to "tts speech voice read aloud",
     "ASR" to "asr speech-to-text transcribe dictate stt",
     "Image-to-Text" to "ocr read text",
@@ -159,10 +160,9 @@ private val TYPE_WORDS = mapOf(
  * matches come first.
  */
 private fun storeSearch(query: String, all: List<StoreModel>): List<StoreModel> {
-    val words = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
+    val words = searchWords(query)
     if (words.isEmpty()) return all
-    fun hay(m: StoreModel) = listOf(m.name, m.id, m.type, TYPE_WORDS[m.type].orEmpty(), m.params, m.supported.joinToString(" "))
-        .joinToString(" ").lowercase()
+    fun hay(m: StoreModel) = searchHay(m.name, m.id, m.type, m.params, m.supported)
     return all.filter { m -> hay(m).let { h -> words.all { it in h } } }
         .sortedBy { m -> if (words.all { it in (m.name + " " + m.id).lowercase() }) 0 else 1 }
 }
@@ -172,8 +172,17 @@ private fun storeSearch(query: String, all: List<StoreModel>): List<StoreModel> 
 const val HELP_CHOOSE_DRAFT = "Which model, on my Tiiny or in the Store, fits best for this: "
 
 @Composable
-internal fun StoreList(s: UiState, vm: MainViewModel, freeGb: Double?, types: Set<String> = emptySet()) {
+internal fun StoreList(
+    s: UiState, vm: MainViewModel, freeGb: Double?, types: Set<String> = emptySet(),
+    /** The filter chips, shared with Installed; [recIds] the recommended (👍). */
+    filters: Set<String> = emptySet(), recIds: Set<String> = emptySet(), onFilters: (Set<String>) -> Unit = {},
+) {
     var query by remember { mutableStateOf("") }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("models_ui", android.content.Context.MODE_PRIVATE) }
+    var sort by remember { mutableStateOf(prefs.getString("store_sort", "name") ?: "name") }
+    var descending by remember { mutableStateOf(prefs.getBoolean("store_desc", false)) }
+    var sortOpen by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf<StoreModel?>(null) }
     var confirm by remember { mutableStateOf<StoreModel?>(null) }
     val installed = s.models.associateBy { it.id }
@@ -185,7 +194,7 @@ internal fun StoreList(s: UiState, vm: MainViewModel, freeGb: Double?, types: Se
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search the store") },
+                placeholder = { Text("Search the Store") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
@@ -207,10 +216,28 @@ internal fun StoreList(s: UiState, vm: MainViewModel, freeGb: Double?, types: Se
             }
             s.storeError != null -> Text(s.storeError, color = MaterialTheme.colorScheme.error)
         }
+        // The same filter chips as Installed.
+        FilterChipsRow(filters, s.settings.showRecs, onChange = onFilters)
+        val byKey: Comparator<StoreModel> = when (sort) {
+            "type" -> compareBy<StoreModel>({ it.type.ifBlank { "~" }.lowercase() }, { it.name.lowercase() })
+            "npu" -> compareBy<StoreModel>({ it.npuUsage ?: Double.MAX_VALUE }, { it.name.lowercase() })
+            "rec" -> compareBy<StoreModel>({ if (it.id in recIds) 0 else 1 }, { it.name.lowercase() })
+            // By the Store's date (yyyymmdd, compared as numbers of one length); Newest comes with ↓ (newest first).
+            "new" -> compareBy<StoreModel> { it.versionLabel.filter(Char::isDigit).padStart(14, '0') }.thenBy { it.name.lowercase() }
+            else -> compareBy { it.name.lowercase() }
+        }
         val list = (s.store ?: emptyList()).filter { m ->
-            types.isEmpty() || m.type in types ||
-                CODING in types && (m.type == "Text Generation" || m.type == "Image-Text-to-Text") && codesByName(m.id)
-        }.let { all -> storeSearch(query, all) }
+            (types.isEmpty() || m.type in types ||
+                CODING in types && (m.type == "Text Generation" || m.type == "Image-Text-to-Text") && codesByName(m.id)) &&
+                filters.all { f -> if (f == REC_FILTER) recIds.isEmpty() || m.id in recIds else STORE_FILTERS[f]?.invoke(m) ?: true }
+        }.let { all -> storeSearch(query, all) }.let { l ->
+            // A search puts name matches first; without one, the sort chosen decides.
+            if (searchWords(query).isNotEmpty()) l
+            // By date: ↓ newest first, the names A–Z within a day either way.
+            else if (sort == "new") l.sortedWith(compareBy<StoreModel> { it.versionLabel.filter(Char::isDigit).padStart(14, '0') }
+                .let { if (descending) it.reversed() else it }.thenBy { it.name.lowercase() })
+            else l.sortedWith(if (descending) byKey.reversed() else byKey)
+        }
         if (s.store != null) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${list.size} of ${s.store.size} models · ${s.store.count { it.id in installed }} on your Tiiny",
@@ -223,6 +250,9 @@ internal fun StoreList(s: UiState, vm: MainViewModel, freeGb: Double?, types: Se
                 val how = listOfNotNull(
                     types.takeIf { it.isNotEmpty() }?.sorted()?.joinToString(", ", "Types: "),
                     query.trim().takeIf { it.isNotEmpty() }?.let { "Search: \u201c$it\u201d" },
+                    FILTERS.filter { it.first in filters }.map { it.second }.plus(if (REC_FILTER in filters) listOf("👍 recommended") else emptyList())
+                        .takeIf { it.isNotEmpty() }?.joinToString(", ", "Only: "),
+                    "Sort: ${STORE_SORTS.first { it.first == sort }.second} ${if (descending) "↓" else "↑"}",
                 ).joinToString(" · ")
                 val rec = Recs.set.value.recs.map { it.id }.toSet()
                 "The Tiiny's Model Store (${list.size} of ${s.store.size} · ${s.store.count { it.id in installed }} on my Tiiny · " +
@@ -238,6 +268,24 @@ internal fun StoreList(s: UiState, vm: MainViewModel, freeGb: Double?, types: Se
                         versionDate(m.versionLabel),
                     ).joinToString(" · ")
                 }
+            }
+            // Sorted as on Installed (and by Newest), remembered for the Store.
+            Box {
+                TextButton(onClick = { sortOpen = true }) { Text("Sort: ${STORE_SORTS.first { it.first == sort }.second} ▾") }
+                ScaledDropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
+                    for ((k, l) in STORE_SORTS) androidx.compose.material3.DropdownMenuItem(
+                        text = { Text((if (k == sort) "● " else "○ ") + l) },
+                        onClick = {
+                            sort = k
+                            if (k == "new") descending = true
+                            prefs.edit().putString("store_sort", k).putBoolean("store_desc", descending).apply()
+                            sortOpen = false
+                        },
+                    )
+                }
+            }
+            TextButton(onClick = { descending = !descending; prefs.edit().putBoolean("store_desc", descending).apply() }) {
+                Text(if (descending) "↓" else "↑")
             }
         }
         for (m in list) {

@@ -94,9 +94,33 @@ object PreviewServer {
             } catch (e: Exception) {
                 break
             }
-            Thread({ runCatching { c.use { serve(it, dir, key, s.localPort) } } }, "preview-request").apply { isDaemon = true }.start()
+            val queued = System.currentTimeMillis()
+            val job = Runnable {
+                runCatching {
+                    c.use {
+                        // Waited too long behind other requests (a page asking for a hundred files at once): busy.
+                        if (System.currentTimeMillis() - queued > WAIT_MS) reply(it.getOutputStream(), 503, "Busy, try again")
+                        else serve(it, dir, key, s.localPort)
+                    }
+                }
+            }
+            try {
+                workers.execute(job)
+            } catch (e: java.util.concurrent.RejectedExecutionException) {
+                runCatching { c.use { reply(it.getOutputStream(), 503, "Busy, try again") } }
+            }
         }
     }
+
+    /** At most [WORKERS] requests at a time; the others wait their turn (up to [QUEUE] of them, [WAIT_MS] at most). */
+    private const val WORKERS = 8
+    private const val QUEUE = 64
+    private const val WAIT_MS = 15_000L
+    private val workers = java.util.concurrent.ThreadPoolExecutor(
+        WORKERS, WORKERS, 30, java.util.concurrent.TimeUnit.SECONDS,
+        java.util.concurrent.LinkedBlockingQueue(QUEUE),
+        { r -> Thread(r, "preview-request").apply { isDaemon = true } },
+    ).apply { allowCoreThreadTimeOut(true) }
 
     private fun serve(c: Socket, dir: File, key: String, port: Int) {
         c.soTimeout = 15_000
@@ -127,12 +151,24 @@ object PreviewServer {
         if (f.isDirectory) f = File(f, "index.html")
         if (!f.isFile) return reply(out, 404, "Not found")
         val type = MIME[f.extension.lowercase()] ?: "application/octet-stream"
+        // The length as announced, and exactly that much sent (a file still being written can't make them differ).
+        val size = f.length()
         out.write(
-            ("HTTP/1.1 200 OK\r\nContent-Type: $type\r\nContent-Length: ${f.length()}\r\nCache-Control: no-store\r\n" +
+            ("HTTP/1.1 200 OK\r\nContent-Type: $type\r\nContent-Length: $size\r\nCache-Control: no-store\r\n" +
                 "Content-Security-Policy: $CSP\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n" +
                 "Connection: close\r\n\r\n").toByteArray(),
         )
-        if (method == "GET") f.inputStream().use { it.copyTo(out) }
+        if (method == "GET") f.inputStream().use { inp ->
+            val buf = ByteArray(64 * 1024)
+            var left = size
+            while (left > 0) {
+                val n = inp.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                if (n < 0) break
+                out.write(buf, 0, n)
+                left -= n
+            }
+            // Shorter than announced (changed meanwhile): the connection closes, and Chrome sees it as cut off.
+        }
         out.flush()
     }
 

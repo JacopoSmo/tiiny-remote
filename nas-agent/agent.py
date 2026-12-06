@@ -18,6 +18,7 @@ import http.client as httpclient
 import imaplib
 import ipaddress
 import json
+import math
 import os
 import re
 import shutil
@@ -36,7 +37,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.7.8"
+VERSION = "2.7.9"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1094,7 +1095,7 @@ JOBS_F = os.path.join(DATA, "jobs.json")
 JOBS_DIR = os.path.join(DATA, "jobs")
 NIGHT_F = os.path.join(DATA, "night.json")
 JOB_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
-JOB_KINDS = ("speed", "quality", "image", "video", "music", "speech", "chat")
+JOB_KINDS = ("decision", "speed", "quality", "image", "video", "music", "speech", "chat")
 JOB_WAKE = threading.Event()
 JOB_STOP = {}            # job id → "step" (after the current step) or "now"
 JOB_CONNS = set()        # the running job's open connections to the Tiiny (Stop now closes them)
@@ -1678,12 +1679,18 @@ def run_speed(j, say):
 GRADE_ROOM = 6000
 
 
-def grade_room(answers, task=None):
-    """Room per grading; a reasoning task up to 32,000 (2.7.4): grading nine answers to it thought until 16,000 and wrote
-    nothing (6 Dec)."""
+# The most room a grading gets, also what an empty grading at its cap is given once more (2.7.9); answers this long
+# side by side (about 6,000 tokens of them) get the reasoning task's room too, whatever the task is called.
+MAX_GRADE_ROOM = 32000
+LONG_GRADE_CHARS = 24000
+
+
+def grade_room(answers, task=None, chars=0):
+    """Room per grading; a reasoning task, or long answers (2.7.9), up to 32,000 (2.7.4): grading nine answers to the
+    reasoning task thought until 16,000 and wrote nothing (6 Dec)."""
     base = GRADE_ROOM + 1500 * max(0, answers - 1)
-    if is_reasoning(task):
-        return max(16000, min(32000, 2 * base))
+    if is_reasoning(task) or chars >= LONG_GRADE_CHARS:
+        return max(16000, min(MAX_GRADE_ROOM, 2 * base))
     return min(16000, base)
 
 
@@ -1720,30 +1727,45 @@ def quality_job(j, say):
         check_stop(jid)
         only_loaded(jid, [m["id"]], say)
         thinks = thinking_mode(m["id"]) != "none"
+        # A Gaps job for tasks answered without thinking starts with twice the room (2.7.9).
+        try:
+            room = min(4 * THINK_ROOM, max(THINK_ROOM, int(s.get("think_room") or THINK_ROOM)))
+        except (TypeError, ValueError, OverflowError):
+            room = THINK_ROOM
         for k, t in enumerate(tasks):
             if t not in todo:
                 continue
             asked.add(t["id"])
             check_stop(jid)
             say(f"{m['name']} ({i + 1} of {len(models)}), task {k + 1} of {len(tasks)}: {t['title']}")
-            body = {"model": m["id"], "temperature": 0.3,
-                    "max_tokens": int(t.get("max_tokens", 1500)) + (THINK_ROOM if thinks else 0),
+            base = int(t.get("max_tokens", 1500))
+            body = {"model": m["id"], "temperature": 0.3, "max_tokens": base + (room if thinks else 0),
                     "messages": [{"role": "system", "content": s["answer_system"]}, {"role": "user", "content": t["prompt"]}]}
             try:
                 # Streamed: a long think outlasts the Tiiny's 10-minute wait for a silent request.
-                text, secs = chat_streamed_retry(jid, m["id"], body, lambda _m: None)
-                no_think = False
-                if not text and thinks:
-                    # Its thinking used up all its room (agent 2.5.8): once more without thinking, marked, as the app does.
+                info = {}
+                text, secs = chat_streamed_retry(jid, m["id"], body, lambda _m: None, info=info)
+                no_think = double = False
+                # Ran out of room (no answer, or one cut off at the cap; 2.7.9): twice the room first, then without
+                # thinking (2.5.8), each marked, as the app does.
+                if thinks and (not text or info.get("finish") == "length") and room < 2 * THINK_ROOM:
+                    log(f"Quality test: {m['name']}, {t['title']}: the thinking used up its room; asked again with twice the room")
+                    info = {}
+                    text2, secs2 = chat_streamed_retry(jid, m["id"], dict(body, max_tokens=base + 2 * THINK_ROOM), lambda _m: None, info=info)
+                    secs += secs2
+                    text, double = text2, True
+                if thinks and (not text or info.get("finish") == "length"):
+                    check_stop(jid)
                     log(f"Quality test: {m['name']}, {t['title']}: the thinking used up all its room; asked again without thinking")
-                    again = dict(body, max_tokens=int(t.get("max_tokens", 1500)))
+                    again = dict(body, max_tokens=base)
                     thinking_off(again, m["id"])
                     text, secs2 = chat_streamed_retry(jid, m["id"], again, lambda _m: None)
                     secs += secs2
-                    no_think = True
+                    no_think, double = True, False
                 if not text:
                     raise RuntimeError("an empty answer" + (", also without thinking" if no_think else ""))
-                answers.append({"task": t["id"], "model": m["name"], "text": text, "secs": secs, **({"no_think": True} if no_think else {})})
+                answers.append({"task": t["id"], "model": m["name"], "text": text, "secs": secs,
+                                **({"no_think": True} if no_think else {}), **({"double_room": True} if double else {})})
             except (Stopped, NightOver):
                 raise
             except Exception as e:
@@ -1833,7 +1855,7 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
                                          for i, name in enumerate(shown)])
     # Room to think over nine long answers, and streamed (the Tiiny cuts a silent request after 10 minutes):
     # with less, long tasks (summary, code, the letter) came back without a grade.
-    room = grade_room(len(shown), t)
+    room = grade_room(len(shown), t, len(prompt))
     body = {"model": judge["id"], "temperature": 0.0, "max_tokens": room, "messages": [{"role": "user", "content": prompt}]}
     if "qwen" in judge["id"].lower():
         # Thinking at temperature 0 is what Qwen warns makes it repeat (grading that wrote nothing after 14 min).
@@ -1848,7 +1870,12 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
             + (f", {info['tokens']} tokens" if info.get("tokens") else "")
             + (f", stopped at the cap ({room} tokens)" if info.get("finish") == "length" else "")
             + ("" if verdict else ", nothing written"))
+        if not verdict and info.get("finish") == "length" and room < MAX_GRADE_ROOM:
+            # Thought to the cap and wrote nothing: once more with the most room (2.7.9), before grading without thinking.
+            log(f"Quality test: grading {t['title']}: the thinking used up its room; again with {MAX_GRADE_ROOM // 1000}k")
+            verdict, _ = chat_streamed_retry(jid, judge["id"], dict(body, max_tokens=MAX_GRADE_ROOM), lambda _m: None)
         if not verdict:
+            check_stop(jid)
             # Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): graded again
             # without thinking, which writes the grades straight away.
             log(f"Quality test: grading {t['title']}: empty reply; graded again without thinking")
@@ -2578,7 +2605,94 @@ def chat_rounds(jid, s, say):
     return {"texts": texts, "research": found_all}, f"{sum(1 for t in texts if t)} of {len(texts)} rounds answered"
 
 
-RUNNERS = {"speed": run_speed, "quality": run_quality, "image": run_image, "video": run_video,
+# --- the decision test, asked as the app asks it (DecisionTest.kt) ---
+
+def decide_depth(model, kind, q, s):
+    """One model's depth for [q] (low / medium / high, None if unclear) and, for a classification model, whether it
+    would send the question to the helper (Low at the "easy" share or more)."""
+    if kind == "classify":
+        body = {"model": model, "state": s.get("state_prefix", "") + q[:2000],
+                "questions": {"depth": {"type": "choice", "instructions": s.get("instructions", ""), "criteria": s.get("criteria", {})}}}
+        code, o = call_json("POST", "/v1/systemone", body, 30)
+        if code >= 300:
+            raise RuntimeError(error_text(o))
+        a = ((o.get("answers") or {}).get("depth")) or {}
+        probs = {k: float(v) for k, v in (a.get("probabilities") or {}).items()
+                 if k in DEPTHS and isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)}
+        pick = str(a.get("choice") or a.get("answer") or "").lower() or None
+        pick = pick if pick in DEPTHS else None
+        raw = pick
+        # Unsure (its first choice under 60%): the deeper of its first two, as the app does (ties in Low, Medium, High order).
+        ranked = sorted(probs.items(), key=lambda kv: (-kv[1], DEPTHS.index(kv[0])))
+        if pick and len(ranked) >= 2 and ranked[0][1] < 0.6:
+            pick = max((ranked[0][0], ranked[1][0]), key=DEPTHS.index)
+        easy = probs.get("low", 1.0 if raw == "low" else 0.0)
+        return pick, easy >= float(s.get("easy", 0.75))
+    a = chat_once(model, s.get("depth_system", ""), q[:2000], 5, timeout=30).upper()
+    return next((d for d in ("high", "medium", "low") if d.upper() in a), None), False
+
+
+DEPTHS = ["low", "medium", "high"]
+
+
+def run_decision(j, say):
+    """The decision test (2.7.9): each model loaded alone in turn, the same questions with a known depth."""
+    s = j["spec"]
+    qs = [(str(x[0]), str(x[1])) for x in (s.get("questions") or []) if isinstance(x, list) and len(x) == 2]
+    models = [m for m in (s.get("models") or []) if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"]]
+    out = []
+    if not qs:
+        return {"results": out}, "no questions"
+    for i, m in enumerate(models):
+        check_stop(j["id"])
+        kind = m.get("kind", "chat")
+
+        def say_m(msg, i=i):
+            say(f"model {i + 1} of {len(models)}, {msg}" if len(models) > 1 else msg)
+        try:
+            only_loaded(j["id"], [m["id"]], say_m)
+        except (Stopped, NightOver):
+            raise
+        except Exception as e:
+            log(f"Decision test, {m.get('name')}: couldn't load ({e})")
+            # Shown as not answered, so the app lists it rather than leaving it out.
+            gone = {"id": m["id"], "name": m.get("name", m["id"]), "kind": kind, "right": 0, "asked": len(qs),
+                    "failed": len(qs), "easy": -1, "wrong": -1}
+            if isinstance(m.get("npu"), (int, float)) and not isinstance(m.get("npu"), bool):
+                gone["npu"] = m["npu"]
+            out.append(gone)
+            continue
+        right = failed = 0
+        secs, sent = [], []
+        for k, (q, want) in enumerate(qs):
+            check_stop(j["id"])
+            say_m(f"{m.get('name')}: question {k + 1} of {len(qs)}")
+            t0 = time.monotonic()
+            try:
+                got, easy = decide_depth(m["id"], kind, q, s)
+            except (Stopped, NightOver):
+                raise
+            except Exception as e:
+                log(f"Decision test, {m.get('name')}: {e}")
+                got, easy = None, False
+            secs.append(time.monotonic() - t0)
+            sent.append(easy)
+            if got is None:
+                failed += 1
+            elif got == want:
+                right += 1
+        low = [k for k, (_q, w) in enumerate(qs) if w == "low"]
+        r = {"id": m["id"], "name": m.get("name", m["id"]), "kind": kind, "right": right, "asked": len(qs),
+             "median": sorted(secs)[len(secs) // 2], "failed": failed,
+             "easy": sum(1 for k in low if sent[k]) if kind == "classify" else -1,
+             "wrong": sum(1 for k, (_q, w) in enumerate(qs) if w != "low" and sent[k]) if kind == "classify" else -1}
+        if isinstance(m.get("npu"), (int, float)):
+            r["npu"] = m["npu"]
+        out.append(r)
+    return {"results": out}, f"{len(out)} of {len(models)} models tested"
+
+
+RUNNERS = {"decision": run_decision, "speed": run_speed, "quality": run_quality, "image": run_image, "video": run_video,
            "music": run_music, "speech": run_speech, "chat": run_chat}
 
 

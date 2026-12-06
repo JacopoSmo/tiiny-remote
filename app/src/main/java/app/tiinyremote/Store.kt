@@ -60,6 +60,10 @@ data class AppSettings(
     val easyToHelper: Boolean = false,
     /** The chat menu's Helper switch: off, the helper isn't used even when it's loaded. */
     val helperOn: Boolean = true,
+    /** Loads the helper by itself beside a chat model it's useful for (the speed test's 25% rule), if it fits. */
+    val autoHelper: Boolean = false,
+    /** The decision model chosen in Test → Decision test (its id); blank: a d3 model, by its name. */
+    val decisionModel: String = "",
     /** Night shift: the NAS agent works through the night queue between [nightFrom] and [nightTo] o'clock. */
     val nightShift: Boolean = false,
     val nightFrom: Int = 1,
@@ -115,7 +119,9 @@ data class AppSettings(
 class Store(context: Context) {
     private val prefs = context.getSharedPreferences("tiiny_remote", Context.MODE_PRIVATE)
 
-    fun load(): AppSettings = AppSettings(
+    fun load(): AppSettings = loadAll().also { Decider.chosen = it.decisionModel }
+
+    private fun loadAll(): AppSettings = AppSettings(
         tiinyUrl = prefs.getString("tiiny_url", "") ?: "",
         apiKey = Crypto.decrypt(prefs.getString("api_key", null)) ?: "",
         nasHost = prefs.getString("nas_host", "") ?: "",
@@ -155,6 +161,8 @@ class Store(context: Context) {
         autoAsksHelper = prefs.getBoolean("auto_asks_helper", false),
         easyToHelper = prefs.getBoolean("easy_to_helper", false),
         helperOn = prefs.getBoolean("helper_on", true),
+        autoHelper = prefs.getBoolean("auto_helper", false),
+        decisionModel = prefs.getString("decision_model", "") ?: "",
         nightShift = prefs.getBoolean("night_shift", false),
         nightFrom = prefs.getInt("night_from", 1),
         nightTo = prefs.getInt("night_to", 6),
@@ -174,6 +182,7 @@ class Store(context: Context) {
     )
 
     fun save(s: AppSettings) {
+        Decider.chosen = s.decisionModel
         prefs.edit()
             .putString("tiiny_url", s.tiinyUrl.trim())
             .putString("api_key", Crypto.encrypt(s.apiKey.trim()))
@@ -213,6 +222,8 @@ class Store(context: Context) {
             .putBoolean("auto_asks_helper", s.autoAsksHelper)
             .putBoolean("easy_to_helper", s.easyToHelper)
             .putBoolean("helper_on", s.helperOn)
+            .putBoolean("auto_helper", s.autoHelper)
+            .putString("decision_model", s.decisionModel)
             .putBoolean("night_shift", s.nightShift)
             .putInt("night_from", s.nightFrom)
             .putInt("night_to", s.nightTo)

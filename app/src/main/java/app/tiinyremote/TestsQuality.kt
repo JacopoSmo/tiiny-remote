@@ -60,11 +60,11 @@ fun Tests.addFreshSet(tasks: List<QualityTask>, by: String): QualitySet {
 }
 
 /**
- * Asks [helper] and the decision model [d3] the same 12 questions (DecisionTest). Loads what isn't loaded, and
- * afterwards unloads the decision model again if it wasn't loaded before.
+ * The decision test on the phone: each of [models] answers the same 12 questions (DecisionTest), loaded in turn
+ * (room made as needed); afterwards the models loaded before are loaded back. The results join the statistics.
  */
-fun Tests.decisionTest(helper: ModelInfo, d3: ModelInfo) {
-    if (_decision.value?.startsWith("Testing") == true) return
+fun Tests.decisionBatch(models: List<ModelInfo>) {
+    if (models.isEmpty() || _decision.value?.startsWith("Testing") == true) return
     if (!deviceBusy.compareAndSet(false, true)) {
         note("The Tiiny is busy with a job: run the test when it's done.")
         return
@@ -76,19 +76,32 @@ fun Tests.decisionTest(helper: ModelInfo, d3: ModelInfo) {
             _decision.value = withContext(Dispatchers.IO) {
                 val c = client()
                 val before = Tools.runningIds(c)
+                val unloaded = LinkedHashSet<String>()
                 val p = Progress({ m, _ -> _decision.value = "Testing: $m…" }, { false })
+                val done = ArrayList<DecisionRecord>()
                 try {
-                    for (m in listOf(helper, d3)) if (m.id !in Tools.runningIds(c, log = false)) {
-                        _decision.value = "Testing: loading ${m.name}…"
-                        Tools.launch(c, m.id, p)
+                    for ((i, m) in models.withIndex()) {
+                        val at = if (models.size > 1) "model ${i + 1} of ${models.size}, " else ""
+                        try {
+                            if (m.id !in Tools.runningIds(c, log = false)) {
+                                _decision.value = "Testing: ${at}loading ${m.name}…"
+                                unloaded += Tools.makeRoom(c, m.id, p)
+                            }
+                            done += Work.labelled("Decision test: ${m.name}") {
+                                DecisionTest.measure(c, m) { _decision.value = "Testing: $at$it…" }
+                            }
+                        } catch (e: Exception) {
+                            ApiLog.add("Decision test, ${m.name}: ${e.message}", "Chat", isProblem = true)
+                        } finally {
+                            if (m.id !in before) runCatching { Tools.stop(c, m.id) }
+                        }
                     }
-                    val (h, d) = Work.labelled("Decision test: helper or decision model") {
-                        DecisionTest.run(c, helper.id, d3.id) { _decision.value = "Testing: $it…" }
-                    }
-                    DecisionTest.verdict(h, d).also { ApiLog.add(it, "Chat") }
                 } finally {
-                    if (d3.id !in before) runCatching { Tools.stop(c, d3.id) }
+                    // What was loaded before comes back (best effort).
+                    for (id in unloaded.filter { it in before }) runCatching { if (id !in Tools.runningIds(c, log = false)) Tools.launch(c, id, p, wait = false) }
                 }
+                keepDecision(done)
+                DecisionTest.summary(done).also { ApiLog.add(it, "Chat") }
             }
         } catch (e: Exception) {
             _decision.value = "Decision test failed: ${e.message}"
@@ -100,12 +113,17 @@ fun Tests.decisionTest(helper: ModelInfo, d3: ModelInfo) {
     }
 }
 
+/** The models chosen for the decision test (ids); empty: the ones that fit (at most 9% of the NPU). */
+fun Tests.decisionSet(): List<String> = prefs.getString("set_decision.models", null).orEmpty().split('\n').filter { it.isNotBlank() }
+
+fun Tests.setDecisionSet(ids: List<String>) = prefs.edit().putString("set_decision.models", ids.joinToString("\n")).apply()
+
 /**
  * How the Quality set is renewed. Null: as a whole, by the best model (there's no set with grades yet). Else per
  * task: a task is written anew by the model best at it, unless the one that wrote it is still the best (or tied
- * for it); then it stays. Empty: every task stays.
+ * for it); then it stays. Empty: every task stays. [tie]: the chosen writer, who writes a task where it's tied for the best.
  */
-fun Tests.freshPlan(models: List<ModelInfo>): List<FreshPart>? {
+fun Tests.freshPlan(models: List<ModelInfo>, tie: ModelInfo? = null): List<FreshPart>? {
     val base = _sets.value.firstOrNull { it.id == chosenTaskSet().id } ?: return null
     if (_qualityHistory.value.none { it.set == base.id && !it.average.isNaN() }) return null
     val rewrite = LinkedHashMap<String, Pair<ModelInfo, MutableList<QualityTask>>>()
@@ -113,8 +131,10 @@ fun Tests.freshPlan(models: List<ModelInfo>): List<FreshPart>? {
         val ranked = scoresAtTask(models, base.id, t.id)
         val (top, topScore) = ranked.firstOrNull() ?: continue
         val author = t.by.ifBlank { models.firstOrNull { it.name == base.by }?.testKey ?: base.by }
-        if (ranked.filter { it.second == topScore }.any { (m, _) -> m.testKey == author || m.name == author }) continue
-        rewrite.getOrPut(top.id) { top to ArrayList() }.second.add(t)
+        val tops = ranked.filter { it.second == topScore }.map { it.first }
+        if (tops.any { m -> m.testKey == author || m.name == author }) continue
+        val by = tie?.takeIf { w -> tops.any { it.id == w.id } } ?: top
+        rewrite.getOrPut(by.id) { by to ArrayList() }.second.add(t)
     }
     return rewrite.values.map { (m, l) -> FreshPart(m, l) }
 }
@@ -124,12 +144,15 @@ fun Tests.freshPlan(models: List<ModelInfo>): List<FreshPart>? {
  * by the model best at each (freshPlan); now on the phone, or [night] on the NAS (one job per writer).
  */
 fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo> = knownModels) {
-    val plan = freshPlan(models)
+    // The writer chosen (one of the top 3 installed): the whole set, or where the task-by-task way has no clear best.
+    val pick = freshWriter(models)
+    val whole = pick != null && freshWhole()
+    val plan = if (whole) null else freshPlan(models, pick)
     if (plan != null && plan.isEmpty()) {
         _fresh.value = "Every task was written by the model that's best at it: the Quality set stays as it is."
         return
     }
-    val parts = plan ?: listOf(FreshPart(judge, emptyList()))
+    val parts = plan ?: listOf(FreshPart(pick ?: judge, emptyList()))
     fun promptOf(p: FreshPart) = QualityMath.freshPrompt(p.tasks.ifEmpty { chosenTaskSet().tasks })
     // A part names the set it renews ("for"), so a reply that comes after the set changed is dropped, and its
     // writer by test name, which per-task grading matches.
@@ -474,3 +497,17 @@ fun Tests.taskGraders(set: QualitySet, models: List<ModelInfo>): Map<String, Pai
 }
 
 // ---------- the switches: tests that run by themselves on the NAS ----------
+
+/** The top 3 installed models by quality: those that may be chosen to write the next Quality set. */
+fun Tests.freshCandidates(models: List<ModelInfo>): List<ModelInfo> = bestModels(models).take(3)
+
+/** The chosen writer of the next Quality set, while it's among the top 3; null: automatic (task by task). */
+fun Tests.freshWriter(models: List<ModelInfo>): ModelInfo? =
+    prefs.getString("fresh_writer", "").orEmpty().takeIf { it.isNotBlank() }?.let { id -> freshCandidates(models).firstOrNull { it.id == id } }
+
+fun Tests.setFreshWriter(id: String) = prefs.edit().putString("fresh_writer", id).apply()
+
+/** True: the chosen writer writes the whole set; false: only where there's no clear best (ties, the first set). */
+fun Tests.freshWhole(): Boolean = prefs.getBoolean("fresh_whole", false)
+
+fun Tests.setFreshWhole(on: Boolean) = prefs.edit().putBoolean("fresh_whole", on).apply()

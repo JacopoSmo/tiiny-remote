@@ -36,6 +36,7 @@ object NightShift {
     /** The agent version a job needs: what an older one doesn't know fails there (the review failed with KeyError: 'prompt' on 2.5.10). */
     private fun needs(kind: String, spec: JSONObject): String? = when {
         kind == "chat" && spec.has("rounds") -> "2.6.4" // looks things up mid-round
+        kind == "decision" -> "2.7.9"
         kind == "quality" && spec.optJSONArray("models")?.length() == 0 -> "2.5.9" // grade-only: the grader's own answers
         else -> null
     }
@@ -260,7 +261,13 @@ object NightShift {
                 "Speed test on the NAS: ${texts.size} pair${if (texts.size != 1) "s" else ""}. Results in 📊 Statistics.\n" +
                     (texts + lines).joinToString("\n")
             }
-            "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id), ranAt = j.finished, started = j.started.takeIf { it > 0 } ?: j.created)
+            "decision" -> {
+                val a = res.optJSONArray("results") ?: JSONArray()
+                val list = (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(DecisionRecord::from) }
+                tests.keepDecision(list, at = j.finished.takeIf { it > 0 } ?: System.currentTimeMillis(), by = "nas")
+                DecisionTest.summary(list)
+            }
+            "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id), ranAt = j.finished, started = j.started.takeIf { it > 0 } ?: j.created, redo = tests.redoOf(j.id))
             "chat" -> if (isFresh(j.title)) tests.keepFresh(res.optString("text"), byOf(j.title, "the strongest model"),
                 j.title.substringAfter(" · tasks ", "").substringBefore(" · ").split(',').filter { it.isNotBlank() }.ifEmpty { null },
                 j.title.substringAfter(" · for ", "").substringBefore(" · ").ifBlank { null })

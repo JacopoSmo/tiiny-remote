@@ -27,11 +27,21 @@ internal const val GRADE_ROOM = 6000
 
 /** Who "graded" a set checked entirely by code (the quick check). */
 internal const val CHECKED_BY = "the app"
-internal fun gradeRoom(answers: Int, reasoning: Boolean = false): Int {
+internal fun gradeRoom(answers: Int, reasoning: Boolean = false, long: Boolean = false): Int {
     val base = GRADE_ROOM + 1500 * (answers - 1).coerceAtLeast(0)
-    // Reasoning: twice the room, 16,000 to 32,000 (5.7.12): grading nine answers to it thought past 16,000 and wrote nothing.
-    return if (reasoning) (2 * base).coerceIn(16000, 32000) else minOf(16000, base)
+    // Reasoning, or long answers whatever the task is called: twice the room, 16,000 to 32,000 (5.7.12): grading
+    // nine answers to the reasoning task thought past 16,000 and wrote nothing.
+    return if (reasoning || long) (2 * base).coerceIn(16000, MAX_GRADE_ROOM) else minOf(16000, base)
 }
+
+/** The most room a grading gets: also what an empty grading at its cap is given once more. */
+internal const val MAX_GRADE_ROOM = 32000
+
+/** Answers this long to grade side by side (about 6,000 tokens of them) get the reasoning task's room too. */
+internal const val LONG_GRADE_CHARS = 24_000
+
+/** Room for a thinking model to think before it answers a task; twice this when it ran out. */
+internal const val THINK_ROOM = 16384
 
 /**
  * Job titles: "<what> · <details>", the same pattern for every job on the NAS. FRESH_TITLE: a job that writes a fresh
@@ -88,7 +98,7 @@ class Tests(
                     withContext(Dispatchers.IO) { NightShift.submit(app, kind, "night", title, spec) }.also {
                         onSent(it.id)
                         onQueued()
-                        waitFor(if (flow === _speed) "speed" else "quality", it.id)
+                        waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else "quality", it.id)
                     }
                     NightShift.queuedText(app, title, "The results come into the app in the morning.")
                 } catch (e: Exception) {
@@ -204,6 +214,7 @@ class Tests(
     private fun flowOf(line: String) = when (line) {
         "speed" -> _speed
         "quality" -> _quality
+        "decision" -> _decision
         else -> _fresh
     }
 
@@ -306,6 +317,10 @@ class Tests(
         prefs.edit().putString("quality_incomplete", JSONArray(keep.map { lastJson(it) }).toString()).remove("quality_last").apply()
     }
 
+    /** The tasks a "double room" Gaps job asked again (read once, then forgotten). */
+    fun redoOf(jobId: String): Set<String> = prefs.getString("quality_redo_$jobId", null).orEmpty().split(',')
+        .filter { it.isNotBlank() }.toSet().also { if (it.isNotEmpty()) prefs.edit().remove("quality_redo_$jobId").apply() }
+
     /** When a NAS job asked only what failed of an earlier test: that test's time (its grades make way); 0 otherwise. */
     fun againOf(jobId: String): Long = prefs.getLong("quality_again_$jobId", 0L).also { if (it > 0) prefs.edit().remove("quality_again_$jobId").apply() }
 
@@ -383,10 +398,44 @@ class Tests(
     /** The current Quality set (a list of one, or none yet): the best model's graded tasks plus the app's harder checks. */
     val freshSets: StateFlow<List<QualitySet>> = _sets.asStateFlow()
 
+    internal val _system = MutableStateFlow(SystemReport())
+    /** The system test's checklist (Test → System test). */
+    val system: StateFlow<SystemReport> = _system.asStateFlow()
+
     internal val _decision = MutableStateFlow<String?>(null)
 
-    /** The decision test (helper or d3 model for Auto thinking): "Testing…" while it runs, then its verdict. */
+    /** The decision test: "Testing…" while it runs, then its ranking. */
     val decision: StateFlow<String?> = _decision.asStateFlow()
+
+    internal val _decisionHistory = MutableStateFlow(
+        runCatching { JSONArray(prefs.getString("decision_history", "[]")) }.getOrDefault(JSONArray()).let { a ->
+            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(DecisionRecord::from) }
+        },
+    )
+    /** Every decision test result kept (the newest 200), newest first. */
+    val decisionHistory: StateFlow<List<DecisionRecord>> = _decisionHistory.asStateFlow()
+
+    /** A test's results, kept with one time (the test's), so "the last three tests" find them together. */
+    internal fun keepDecision(list: List<DecisionRecord>, at: Long = System.currentTimeMillis(), by: String = "phone") {
+        if (list.isEmpty()) return
+        synchronized(_decisionHistory) {
+            val all = (list.map { it.copy(at = at, by = by) } + _decisionHistory.value).take(200)
+            prefs.edit().putString("decision_history", JSONArray(all.map { it.json() }).toString()).apply()
+            _decisionHistory.value = all
+        }
+    }
+
+    fun clearDecisionHistory() {
+        prefs.edit().remove("decision_history").apply()
+        _decisionHistory.value = emptyList()
+    }
+
+    /** The decision test of [models] on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */
+    fun decisionOnNas(models: List<ModelInfo>, night: Boolean) {
+        if (models.isEmpty()) return
+        val title = "Decision test · " + if (models.size == 1) models[0].name else count(models.size, "model")
+        onNas(_decision, "decision", title, DecisionTest.spec(models), night) { decisionBatch(models) }
+    }
 
     internal val _fresh = MutableStateFlow<String?>(null)
     /** Making a fresh set on the phone: its progress, then what came of it. */
@@ -410,4 +459,9 @@ class Tests(
     @Volatile internal var autoNasLost = false
     /** The chat models as last seen (autoTests, every few minutes): their versions go with each result kept. */
     @Volatile internal var knownModels: List<ModelInfo> = emptyList()
+
+    /** Every model on the Tiiny as the Test page last saw it: statistics' "Installed on Tiiny" goes by these. */
+    @Volatile internal var installedModels: List<ModelInfo> = emptyList()
+
+    fun knownIds(): Set<String> = (installedModels + knownModels).map { it.id }.toSet()
 }

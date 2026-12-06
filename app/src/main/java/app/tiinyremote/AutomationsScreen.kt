@@ -97,9 +97,11 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(av.scroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Automate and Results on the left, Connectors (their set-up) at the right edge.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = section == "list", onClick = { section = "list" }, label = { SignText(sign("Automate") + " Automate") })
             FilterChip(selected = section == "results", onClick = { section = "results"; av.refresh() }, label = { Text("Results") })
+            Spacer(Modifier.weight(1f))
             FilterChip(selected = section == "connectors", onClick = { section = "connectors" }, label = { Text("Connectors") })
         }
         note?.let { n ->

@@ -35,11 +35,17 @@ class Reply(val code: Int, val bytes: ByteArray) {
 
 class MediaException(message: String) : Exception(message)
 
+/** False once a Tiiny refused app_id on /v1/systemone (then those requests go without it). */
+@Volatile private var systemOneNamed = true
+
 /**
  * HTTP to the Tiiny's port 80 for the media tools and chat (Bearer key), returning raw bytes so WAV, MP4 and GLB
  * answers come through untouched. Calls block: use them from Dispatchers.IO.
  */
 class DeviceClient(url: String, private val key: String) {
+    /** The key, for the live channels (a WebSocket carries it as its subprotocol). */
+    internal val apiKey get() = key
+
     val base = TiinyApi.normalize(url)
 
     fun quote(s: String) = TiinyApi.quote(s)
@@ -110,7 +116,18 @@ class DeviceClient(url: String, private val key: String) {
         // A POST to /v1/… has a model at work: loads wait for it (NpuGate).
         if (method == "POST" && path.startsWith("/v1/")) NpuGate.work {
             if (path.startsWith("/v1/chat/completions")) Work.name(body)
-            Work.track(path, body) { retryBusy(path, { send(method, path, body, timeoutSec, log) }) { it.code to it.bytes } }
+            // Decisions and classifications carry the app's name too (the Tiiny's token count listed them as "no name
+            // given"); a Tiiny that refuses the extra field gets them without it from then on.
+            val named = path.startsWith("/v1/systemone") && body != null && !body.has("app_id") && systemOneNamed
+            if (named) Work.name(body)
+            Work.track(path, body) {
+                val r = retryBusy(path, { send(method, path, body, timeoutSec, log) }) { it.code to it.bytes }
+                if (named && (r.code == 400 || r.code == 422) && r.text.contains("app_id")) {
+                    systemOneNamed = false
+                    body!!.remove("app_id")
+                    retryBusy(path, { send(method, path, body, timeoutSec, log) }) { it.code to it.bytes }
+                } else r
+            }
         }
         else send(method, path, body, timeoutSec, log)
 

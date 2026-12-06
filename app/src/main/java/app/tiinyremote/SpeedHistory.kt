@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -30,13 +31,17 @@ private fun short(name: String) = name.substringAfterLast('/')
  */
 @Composable
 fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
-    val all by st.tests.speedHistory.collectAsState()
-    val chats by st.chatSpeeds.collectAsState()
+    val all0 by st.tests.speedHistory.collectAsState()
+    val chats0 by st.chatSpeeds.collectAsState()
+    val installedOnly = remember { mutableStateOf(st.tests.statsInstalledOnly()) }
+    val on = st.tests.installedMatcher(installedOnly.value)
+    val all = all0.filter { on(it.big) && on(it.small) }
+    val chats = chats0.filter { on(it.model) }
     ScaledAlertDialog(
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
-        title = { ClosableTitle(onClose) { Text("Speed statistics") } },
+        title = { StatsTitle("Speed statistics", st, installedOnly, onClose) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val mine = ChatStats.of(chats)
@@ -193,4 +198,36 @@ fun LoadAheadDialog(onClose: () -> Unit) {
             }
         },
     )
+}
+
+
+/** Statistics' title with the "Installed on Tiiny" switch beside it (one setting for Speed and Quality statistics). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun StatsTitle(title: String, st: StudioViewModel, installedOnly: androidx.compose.runtime.MutableState<Boolean>, onClose: () -> Unit) {
+    ClosableTitle(onClose) {
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(title, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically))
+            androidx.compose.material3.FilterChip(
+                selected = installedOnly.value,
+                onClick = { installedOnly.value = !installedOnly.value; st.tests.setStatsInstalledOnly(installedOnly.value) },
+                label = { Text("Installed on Tiiny") },
+            )
+        }
+    }
+}
+
+/** Statistics show only models installed on the Tiiny (ranks counted among them); the others stay stored. */
+internal fun Tests.statsInstalledOnly(): Boolean = prefs.getBoolean("stats_installed", false)
+
+internal fun Tests.setStatsInstalledOnly(on: Boolean) = prefs.edit().putBoolean("stats_installed", on).apply()
+
+/** Whether a result's model name is shown: always, or [only] when it's installed (by test name, name or id). */
+internal fun Tests.installedMatcher(only: Boolean): (String) -> Boolean {
+    if (!only) return { true }
+    val keys = (installedModels + knownModels).flatMap { listOf(it.testKey, it.name, it.id, it.id.substringAfterLast('/')) }.filter { it.isNotBlank() }.toSet()
+    return { n -> n in keys || n.substringAfterLast('/') in keys }
 }

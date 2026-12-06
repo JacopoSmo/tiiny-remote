@@ -241,7 +241,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             val m = model ?: return
             if (m.running) {
                 val decider = s.models.firstOrNull { it.isDecider && it.running }?.id
-                cv.send(m.id, mode, if (m.thinks) depth else "off", input, m.makesThings, decider, image?.dataUri, files)
+                // The helper picks the depth on Auto when allowed (Speed test → Auto thinking asks the helper) and loaded.
+                val helperId = s.settings.activeHelper.takeIf { h -> s.settings.autoAsksHelper && h != m.id && s.models.any { it.id == h && it.running && it.isChat } }
+                cv.send(m.id, mode, if (m.thinks) depth else "off", input, m.makesThings, decider, image?.dataUri, files, helperId)
                 input = ""; image = null; files = emptyList(); attachError = null
             }
             else { sendWhenLoaded = m.id; if (!loadingIt) vm.load(m) }

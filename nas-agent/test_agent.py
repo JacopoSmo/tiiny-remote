@@ -316,7 +316,44 @@ class QualityTest(unittest.TestCase):
         a = raw["answers"][0]
         self.assertEqual(a["text"], "an answer")
         self.assertTrue(a["no_think"])
-        self.assertEqual(bodies[1]["max_tokens"], 100)   # without the thinking room
+        self.assertNotIn("double_room", a)
+        self.assertEqual(bodies[1]["max_tokens"], 100 + 2 * agent.THINK_ROOM)   # first twice the room (2.7.9)
+        self.assertEqual(bodies[2]["max_tokens"], 100)   # then without the thinking room
+
+    def test_out_of_room_answers_with_twice_the_room(self):
+        setup_app()
+        real_chat, real_mode = agent.chat_streamed_retry, agent.thinking_mode
+        bodies = []
+
+        def chat(jid, model, body, say, *a, info=None, **k):
+            bodies.append(body)
+            if model == "Q/Judge":
+                return real_chat(jid, model, body, say, *a, info=info, **k)
+            # Cut off at the cap with the usual room; a whole answer with twice the room.
+            if body["max_tokens"] < 100 + 2 * agent.THINK_ROOM:
+                if info is not None:
+                    info["finish"] = "length"
+                return "half an ans", 1.0
+            return "a whole answer", 2.0
+
+        agent.chat_streamed_retry, agent.thinking_mode = chat, lambda m: "switch"
+        try:
+            tasks = [{"id": "t1", "title": "T1", "prompt": "Do one", "rubric": "R1", "max_tokens": 100}]
+            spec = {"models": [{"id": "Q/Big", "name": "Big"}], "judge": {"id": "Q/Judge", "name": "Judge"}, "tasks": tasks,
+                    "answer_system": "Be helpful.", "grade": {"intro": "x\n\n", "outro": "JSON"}, "order": {"t1": ["Big"]}}
+            j = job("quality", spec)
+            agent.run_job(j)
+        finally:
+            agent.chat_streamed_retry, agent.thinking_mode = real_chat, real_mode
+        a = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]["answers"][0]
+        self.assertEqual(a["text"], "a whole answer")
+        self.assertTrue(a["double_room"])
+        self.assertNotIn("no_think", a)
+
+    def test_long_answers_get_more_grading_room(self):
+        self.assertEqual(agent.grade_room(1, {"id": "x", "title": "Summary"}), agent.GRADE_ROOM)
+        self.assertEqual(agent.grade_room(1, {"id": "x", "title": "Summary"}, agent.LONG_GRADE_CHARS), 16000)
+        self.assertEqual(agent.grade_room(9, {"id": "x", "title": "Code"}, 50000), agent.MAX_GRADE_ROOM)
 
     def test_grader_among_the_models_gets_a_second_grader(self):
         setup_app()
@@ -646,6 +683,39 @@ class GradeRoom(unittest.TestCase):
         self.assertEqual(agent.grade_room(9, {"id": "reason", "title": "Reasoning"}), 32000)
         self.assertEqual(agent.grade_room(1, {"id": "x", "title": "Reasoning"}), 16000)
         self.assertEqual(agent.grade_room(1, {"id": "code", "title": "Code"}), 6000)
+
+
+class Decision(unittest.TestCase):
+    def test_classifier_and_chat_models(self):
+        setup_app()
+        real_call, real_chat, real_only = agent.call_json, agent.chat_once, agent.only_loaded
+        answers = {"Hi": ("low", {"low": 0.9, "medium": 0.08, "high": 0.02}),
+                   "Explain": ("medium", {"low": 0.1, "medium": 0.55, "high": 0.35}),  # unsure: the deeper of two
+                   "Prove": ("high", {"low": 0.0, "medium": 0.1, "high": 0.9})}
+
+        def call_json(method, path, body=None, timeout=600):
+            if path == "/v1/systemone":
+                q = body["state"].split("\n\n", 1)[-1]
+                pick, probs = answers[q.split()[0]]
+                return 200, {"answers": {"depth": {"choice": pick, "probabilities": probs}}}
+            return real_call(method, path, body, timeout)
+        agent.call_json = call_json
+        agent.chat_once = lambda model, system, q, n, timeout=600: "MEDIUM"
+        agent.only_loaded = lambda jid, models, say: None
+        try:
+            spec = {"models": [{"id": "vllm-sr/d3-lite", "name": "d3-lite", "kind": "classify", "npu": 7},
+                               {"id": "Q/Small", "name": "Small", "kind": "chat"}],
+                    "questions": [["Hi there", "low"], ["Explain it", "high"], ["Prove it", "high"]],
+                    "criteria": {"low": "a", "medium": "b", "high": "c"}, "depth_system": "x", "easy": 0.75,
+                    "state_prefix": "A user's message:\n\n", "instructions": "How much?"}
+            j = job("decision", spec)
+            agent.run_job(j)
+        finally:
+            agent.call_json, agent.chat_once, agent.only_loaded = real_call, real_chat, real_only
+        res = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["results"]
+        d3, small = res
+        self.assertEqual((d3["right"], d3["easy"], d3["wrong"], d3["npu"]), (3, 1, 0, 7))
+        self.assertEqual((small["right"], small["easy"]), (0, -1))
 
 
 class PickRoom(unittest.TestCase):

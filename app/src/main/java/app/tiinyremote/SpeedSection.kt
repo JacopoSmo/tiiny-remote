@@ -99,6 +99,20 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
           }
       }
     }
+    // Loaded by itself beside a chat model it's useful for (the 25% rule), if it fits without unloading anything.
+    if (helperM != null) Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Load automatically when useful", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "Loads ${helperM.name} by itself beside a chat model the speed test found it at least 25% faster than. Only if it " +
+                    "fits on the NPU: nothing is unloaded for it (else a note in the log). Unloaded by you (■), it stays off " +
+                    "until other chat models are loaded.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = cur.autoHelper, onCheckedChange = { vm.setDisplay(cur.copy(autoHelper = it)) })
+    }
     helperRecs.firstOrNull { r -> chatModels.none { it.id == r.id } && helperRecs.none { h -> chatModels.any { it.id == h.id } } }?.let { r ->
         var ask by remember { mutableStateOf(false) }
         val shop = LocalModelShop.current
@@ -125,36 +139,12 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         Column(Modifier.weight(1f)) {
             Text("Auto thinking asks the helper", style = MaterialTheme.typography.bodyLarge)
             Text(
-                "With Thinking on Auto, the helper picks Low, Medium or High per question. Off: the app decides from the question's length and words. A d3 decision model, when loaded (Settings → Always ready → Decision model), decides instead: in the decision test it was right more often and faster.",
+                "With Thinking on Auto, the helper picks Low, Medium or High per question, in Chat and Code. Off: the app decides from the question's length and words. The decision model, when loaded (Test → Decision test), decides instead.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Switch(checked = cur.autoAsksHelper, onCheckedChange = { vm.setDisplay(cur.copy(autoAsksHelper = it)) })
-    }
-    // Helper or a d3 decision model for this? Only offered with a d3 model on the Tiiny (Store: vllm-sr/d3-lite).
-    val d3 = s.models.filter { it.isDecider }.minByOrNull { it.npuUsage ?: 100.0 }
-    val helperModel = chatModels.firstOrNull { it.id == helper }
-    val decision by st.tests.decision.collectAsState()
-    if (d3 != null && helperModel != null) {
-        OutlinedButton(onClick = { st.tests.decisionTest(helperModel, d3) }, enabled = decision?.startsWith("Testing") != true, modifier = Modifier.fillMaxWidth()) {
-            Text("🔀 Decision test: ${helperModel.name} or ${d3.name}?", maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        decision?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-    }
-    // Easy questions to the helper: d3 rates the question; an easy one gets the faster helper's answer.
-    if (d3 != null && helperModel != null) Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("🔀 Easy questions to the helper", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "With Thinking on Auto and ${d3.name} and ${helperModel.name} loaded, a question d3 rates easy (a greeting, a quick fact) " +
-                    "is answered by the helper, which writes faster. Only in chats up to about two pages, with nothing attached and no web " +
-                    "search; the chat keeps its model. The decision test shows which questions would go there.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = cur.easyToHelper, onCheckedChange = { vm.setDisplay(cur.copy(easyToHelper = it)) })
     }
     val speed by st.tests.speed.collectAsState()
     val small = chatModels.firstOrNull { it.id == helper && it.running }

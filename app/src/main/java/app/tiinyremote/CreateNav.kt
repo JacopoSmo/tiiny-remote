@@ -98,12 +98,17 @@ internal fun toolOf(e: ResultEntry): String = when (e.kind) {
 internal fun CreateHeader(current: String, setTool: (String) -> Unit, openGallery: (String) -> Unit) {
     val cat = categoryOf(current)
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Colours by type elsewhere (Start settings): each kind in its shade of Create's colour.
+        val look by StartLook.look.collectAsState()
         for (c in CATEGORIES) {
+            val shade = if (look.colourElse) StartLook.colour("Create", c.label) else null
             FilterChip(
                 selected = c.id == cat.id,
                 // A kind opens on its first choice (Image → Create); Back returns to where you were.
                 onClick = { if (c.id != cat.id) setTool(c.tools.first()) },
-                label = { SignText(choiceLabel(c.icon, c.label)) },
+                label = { SignText(choiceLabel(c.icon, c.label), color = shade ?: androidx.compose.ui.graphics.Color.Unspecified) },
+                colors = if (shade != null) androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = shade.copy(alpha = 0.22f))
+                else androidx.compose.material3.FilterChipDefaults.filterChipColors(),
             )
         }
     }

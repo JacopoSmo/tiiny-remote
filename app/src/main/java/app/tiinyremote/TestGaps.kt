@@ -120,3 +120,27 @@ internal fun Tests.incompleteGap(models: List<ModelInfo>): Triple<Tests.LastQual
     }
     return null
 }
+
+/**
+ * Gaps' "more room" kind: tasks a model answered without thinking (its thinking ran out of room), asked again with
+ * twice the room from the start. The task most models share, up to 4 of them (the recommended first); each model and
+ * task tried once. Null: none left.
+ */
+internal fun Tests.roomGap(models: List<ModelInfo>): Triple<QualitySet, List<ModelInfo>, List<String>>? {
+    val tried = json("gaps_tried")
+    val chats = testable(models)
+    val history = _qualityHistory.value
+    for (set in listOfNotNull(_sets.value.firstOrNull(), QualityMath.REFERENCE_SET)) {
+        val byTask = LinkedHashMap<String, MutableList<ModelInfo>>()
+        for (m in chats) {
+            val last = history.filter { it.set == set.id && it.model == m.testKey && !it.average.isNaN() }.maxByOrNull { it.at } ?: continue
+            for (t in last.noThink) if (set.tasks.any { it.id == t } && !tried.has(roomKey(set.id, m, t))) byTask.getOrPut(t) { ArrayList() }.add(m)
+        }
+        val (task, who) = byTask.entries.maxByOrNull { it.value.size }?.toPair() ?: continue
+        val ask = who.take(4)
+        return Triple(set.copy(tasks = set.tasks.filter { it.id == task }), ask, ask.map { roomKey(set.id, it, task) })
+    }
+    return null
+}
+
+internal fun roomKey(set: String, m: ModelInfo, task: String) = "room:$set:${m.testKey}:$task"

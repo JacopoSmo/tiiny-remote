@@ -15,7 +15,7 @@ class TiinyException(val kind: Kind, message: String, val busy: Boolean = false)
     enum class Kind { LOCKED, UNAUTHORIZED, UNREACHABLE, NOT_FOUND, HTTP }
 }
 
-private val moeName = Regex("(?i)-A(\\d+(?:\\.\\d+)?)B(?![a-z])")
+internal val moeName = Regex("(?i)-A(\\d+(?:\\.\\d+)?)B(?![a-z])")
 
 /** The embedding model TiinyOS's own search depends on (see ModelInfo.protected). */
 const val PROTECTED_EMBEDDING = "Qwen/Qwen3-Embedding-0.6B"
@@ -109,7 +109,7 @@ data class ModelInfo(
      */
     val protected get() = id.equals(PROTECTED_EMBEDDING, ignoreCase = true)
     /** A d3 decision model (vllm-sr): picks one of given options, through /v1/systemone; Auto thinking uses it. */
-    val isDecider get() = id.startsWith("vllm-sr/d3")
+    val isDecider get() = Decider.chosen.let { c -> if (c.isNotBlank()) id == c else id.startsWith("vllm-sr/d3") }
     val isClassifier get() = type == "Text Classification"
     val running get() = status == "running"
     /** Loaded or loading: on the NPU, or about to be. */
@@ -133,7 +133,15 @@ data class StoreModel(
     val thinks: Boolean,
     val versionLabel: String,
     val contextWindow: Int?,
-)
+) {
+    // As ModelInfo has them, from what the Store lists: the Models page's filters work on both lists.
+    val isPromptEnhancer get() = isPromptEnhancerName(id) || isPromptEnhancerName(name) || supported.any { "Prompt Enhance" in it }
+    val isChat get() = (type == "Text Generation" || type == "Image-Text-to-Text") && !isPromptEnhancer
+    val makesThings get() = isChat && "Tool Use" in supported
+    val isMoE get() = moeName.containsMatchIn(id) || id.contains("gpt-oss", true)
+    val seesImages get() = isChat && (type == "Image-Text-to-Text" || input.contains("Image"))
+    val thinksToo get() = isChat && (thinks || "Reasoning" in supported)
+}
 
 /** States of an installed model, never a download (whatever list they appear in). */
 private val INSTALLED_STATES = setOf("downloaded", "running", "loading", "unloading", "starting", "stopping", "stopped", "ready", "loaded", "idle", "busy")
@@ -152,6 +160,11 @@ data class Download(val id: String, val name: String, val status: String, val pr
 
 /** What a load leaves free at least: filled to exactly 100%, the Tiiny's load hangs. */
 const val NPU_MARGIN = 1.0
+
+/** The decision model chosen in Test → Decision test (set from the settings); blank: a d3 model, by its name. */
+object Decider {
+    @Volatile var chosen: String = ""
+}
 
 /** Answer of /api/v1/models/{id}/unload_candidate: does the model fit, and what to unload if not. */
 data class Plan(

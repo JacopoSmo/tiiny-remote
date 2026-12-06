@@ -19,6 +19,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -78,6 +80,10 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
     val qualityLatest = grades.maxByOrNull { it.at }?.let { last ->
         grades.filter { it.at == last.at && !it.average.isNaN() }.maxByOrNull { it.average }?.let { "Best last time: ${it.model}, ${SpeedMath.f(it.average)}/10" }
     }
+    val decisions by st.tests.decisionHistory.collectAsState()
+    val decisionLatest = decisions.maxByOrNull { it.at }?.let { last ->
+        decisions.filter { it.at == last.at }.sortedWith(DecisionTest.RANK).firstOrNull()?.let { "Best last time: ${it.name}, ${it.right}/${it.asked}" }
+    }
     val tasks = listOf(
         Task("chat", "💬", "Ask anything", "Chat with a model on your Tiiny") { goTab(2) },
         Task("dictate", SIGN_MIC, "Dictate a question", "Speak; the answer comes as text") { goTab(2); Nav.dictate.value = System.currentTimeMillis() },
@@ -97,16 +103,27 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
         Task("automate", SIGN_AUTOMATE, "Automate something", "Daily email summaries, news, reminders") { goTab(5) },
         Task("gallery", SIGN_GALLERY, "See what you made", "Images, sound, video, 3D, texts") { goTab(6) },
         Task("choose", "🧭", "Help me choose a model", "Say what you want to do") { st.askInChat(HELP_CHOOSE_DRAFT) },
-        // The tests, with the latest result in small text.
-        Task("speedtest", "📊", "Speed test", speedLatest ?: "Is a helper beside your model worth it?") { goTab(10) },
-        Task("qualitytest", "🎓", "Quality test", qualityLatest ?: "Which model answers best?") { goTab(10) },
+        // The tests, with the latest result in small text; each opens its part of the Test page.
+        Task("decisiontest", "🔀", "Decision test", decisionLatest ?: "Which model decides how deeply to think?") { goTab(10); Nav.focus.value = "decision" },
+        Task("qualitytest", "🎓", "Quality test", qualityLatest ?: "Which model answers best?") { goTab(10); Nav.focus.value = "quality" },
+        Task("speedtest", "📊", "Speed test", speedLatest ?: "Is a helper beside your model worth it?") { goTab(10); Nav.focus.value = "speed" },
+        Task("systemtest", "🩺", "System test", "Every connection and setting checked at once") { goTab(10); Nav.focus.value = "system" },
     )
-    var order by remember { mutableStateOf(StartOrder.apply(StartOrder.load(ctx), tasks.map { it.key }) { it }) }
+    // The order: yours, A–Z by tile or by type, and with "Learn from use" the used tiles first; worked out when you
+    // come to Start (never while you look at it, so nothing jumps).
+    val look by StartLook.look.collectAsState()
+    remember { StartLook.load(ctx) }
+    var order by remember(look.order, look.learn) {
+        mutableStateOf(StartLook.order(look, tasks, StartOrder.load(ctx), { it.key }, { it.title }, StartLook.scores(ctx)).map { it.key })
+    }
+    var startSettings by remember { mutableStateOf(false) }
+    if (startSettings) StartSettingsDialog { startSettings = false }
     val byKey = tasks.associateBy { it.key }
     val shown = order.mapNotNull { byKey[it] }
 
     // Dragging: which card, where the finger is (in root coordinates), where on the card it was grabbed.
     var dragging by remember { mutableStateOf<String?>(null) }
+    var dragFrom by remember { mutableStateOf<List<String>>(emptyList()) }
     var finger by remember { mutableStateOf(Offset.Zero) }
     var grab by remember { mutableStateOf(Offset.Zero) }
     val bounds = remember { mutableStateMapOf<String, Rect>() }
@@ -127,6 +144,11 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
         order = order.toMutableList().apply { removeAt(from); add(to, d) }
     }
 
+    /** Dragged by hand while another order (or learning) is on: your own order from now on, starting from what you see. */
+    fun toOwn() {
+        if (look.order != "own" || look.learn) StartLook.set(ctx, look.copy(order = "own", learn = false))
+    }
+
     // Near the top or bottom edge while dragging: scroll, so a card can go anywhere on a long page.
     LaunchedEffect(dragging) {
         while (dragging != null) {
@@ -145,10 +167,18 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
         val gap = 10.dp
         val cols = ((maxWidth - 32.dp + gap) / (160.dp + gap)).toInt().coerceAtLeast(1)
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) {
-            Text("What would you like to do?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 14.dp))
+            // ⚙ Start's own settings: the tiles' order, learning from use, colours.
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 14.dp)) {
+                androidx.compose.material3.IconButton(onClick = { startSettings = true }) {
+                    Icon(androidx.compose.material.icons.Icons.Filled.Settings, contentDescription = "Start settings: order, learning, colours")
+                }
+                Text("What would you like to do?", style = MaterialTheme.typography.titleLarge)
+            }
             TileGrid(cols, gap, slots, Modifier.onGloballyPositioned { slots.origin = it.positionInRoot() }) {
                 for (t in shown) key(t.key) {
                     val lifted = dragging == t.key
+                    // Colour coding by type (Start settings): Create's kinds as shades of its colour.
+                    val tint = if (look.colourStart) StartLook.typeOf(t.key).let { (ty, kind) -> StartLook.colour(ty, kind) } else null
                     val here = bounds[t.key]
                     Card(
                         Modifier
@@ -170,18 +200,23 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
                                         grab = at
                                         finger = Offset(r.left + at.x, r.top + at.y)
                                         dragging = t.key
+                                        dragFrom = order
                                     },
                                     onDrag = { change, delta -> change.consume(); finger += delta; follow() },
-                                    onDragEnd = { dragging = null; StartOrder.save(ctx, order) },
-                                    onDragCancel = { dragging = null; StartOrder.save(ctx, order) },
+                                    // Only a real move counts: a long press alone changes nothing (learning stays on).
+                                    onDragEnd = { dragging = null; if (order != dragFrom) { StartOrder.save(ctx, order); toOwn() } },
+                                    onDragCancel = { dragging = null; if (order != dragFrom) { StartOrder.save(ctx, order); toOwn() } },
                                 )
                             }
-                            .clickable(enabled = dragging == null, onClick = t.go),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            .clickable(enabled = dragging == null, onClick = { StartLook.used(ctx, t.key); t.go() }),
+                        colors = CardDefaults.cardColors(
+                            containerColor = tint?.copy(alpha = 0.16f)?.compositeOver(MaterialTheme.colorScheme.surfaceContainerLow)
+                                ?: MaterialTheme.colorScheme.surfaceContainerLow,
+                        ),
                     ) {
                         // Icon and text start at the top, so icons line up across a row whatever the text's length.
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
-                            SignText(t.icon, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp), color = MaterialTheme.colorScheme.primary)
+                            SignText(t.icon, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp), color = tint ?: MaterialTheme.colorScheme.primary)
                             Column(Modifier.padding(start = 12.dp)) {
                                 Text(t.title, style = MaterialTheme.typography.titleSmall)
                                 Text(t.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -191,7 +226,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
                 }
             }
             val original = tasks.map { it.key }
-            if (order != original) TextButton(
+            if (look.order == "own" && !look.learn && order != original) TextButton(
                 onClick = { order = original; StartOrder.save(ctx, null) },
                 modifier = Modifier.padding(top = 6.dp),
             ) { BtnLabel("Original order", symbol = SIGN_REFRESH) }
@@ -237,5 +272,61 @@ private fun TileGrid(cols: Int, gap: androidx.compose.ui.unit.Dp, slots: Slots, 
                 y += heights[i] + g
             }
         }
+    }
+}
+
+/** Start's ⚙: the tiles' order, "Learn from use" within it, and colour coding by type (on Start, and elsewhere). */
+@Composable
+private fun StartSettingsDialog(onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val look by StartLook.look.collectAsState()
+    fun put(l: StartLook.Look) = StartLook.set(ctx, l)
+    ScaledAlertDialog(
+        onDismissRequest = onClose,
+        title = { ClosableTitle(onClose) { Text("Start settings") } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Order of the tiles", style = MaterialTheme.typography.titleSmall)
+                for ((k, l, d) in listOf(
+                    Triple("own", "Your order", "As you drag them (long-press a tile)."),
+                    Triple("az", "A–Z by tile", "Alphabetical by the tiles' names."),
+                    Triple("type", "A–Z by type", "Automate, Chat, Code, Create (3D, Audio, Image, Text, Video), Test, Translate; each type's tiles alphabetical."),
+                )) Row(
+                    Modifier.fillMaxWidth().clickable { put(look.copy(order = k)) }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.RadioButton(selected = look.order == k, onClick = { put(look.copy(order = k)) })
+                    Column {
+                        Text(l, style = MaterialTheme.typography.bodyLarge)
+                        Text(d, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                StartSwitch(
+                    "Learn from use", look.learn,
+                    "The tiles you use most come first, recent use counting more (one stopped moves down over a few weeks); " +
+                        "within each type when sorted by type, the others in the order above. The order changes only when you come " +
+                        "back to Start.",
+                ) { put(look.copy(learn = it)) }
+                Text("Colours by type", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))
+                StartSwitch("On Start", look.colourStart, "Each type its colour; Create's kinds as shades of Create's.") { put(look.copy(colourStart = it)) }
+                StartSwitch("Elsewhere", look.colourElse, "The same colours in the bottom bar, Create's kinds and the page titles.") { put(look.copy(colourElse = it)) }
+                Text(
+                    "The colours are told apart with the common kinds of colour blindness too, and the pictograms stay.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {},
+    )
+}
+
+@Composable
+private fun StartSwitch(title: String, on: Boolean, about: String, set: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.Switch(checked = on, onCheckedChange = set)
     }
 }

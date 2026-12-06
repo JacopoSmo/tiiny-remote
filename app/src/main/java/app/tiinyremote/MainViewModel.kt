@@ -27,6 +27,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     internal val app get() = getApplication<Application>()
 
     internal val settings get() = _state.value.settings
+
+    /** The chat models loaded when the helper was unloaded by hand (auto-load waits until they change); null: none. */
+    @Volatile internal var helperPausedFor: Set<String>? = null
+
+    /** The chat model the helper didn't fit beside, said once. */
+    @Volatile internal var helperNoRoomFor: String? = null
+
+    /** The chat models the helper was last loaded beside by itself: tried once for them. */
+    @Volatile internal var helperTriedFor: Set<String>? = null
+
+    /** Loads [model] by itself (the helper): only if the Tiiny says it fits; never a swap offer nobody asked for. */
+    internal fun autoLoad(model: ModelInfo) {
+        viewModelScope.launch {
+            setWorking(model.id, true)
+            try {
+                val plan = withContext(Dispatchers.IO) { api().plan(model.id) }
+                if (plan.unloadRequired) {
+                    log("Helper: ${model.name} would need another model unloaded: not loaded by itself.")
+                    return@launch
+                }
+                withContext(Dispatchers.IO) { Tools.launch(DeviceClient(settings.tiinyUrl, settings.apiKey), model.id, Progress({ _, _ -> }, { false }), wait = false) }
+                refreshNow()
+            } catch (e: Exception) {
+                log("Helper: couldn't load ${model.name} by itself (${e.message})")
+            } finally {
+                setWorking(model.id, false)
+            }
+        }
+    }
     internal fun api() = TiinyApi(settings.tiinyUrl, settings.apiKey)
 
     // ---------- live device stats (NPU, CPU/RAM, storage, and power/temperature from the :9109 dashboard) ----------
@@ -102,6 +131,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         while (true) {
             refresh()
             Tools.KeepLoaded.ids = keepIds()
+            autoHelper()
             val s = _state.value
             val fast = s.device == DeviceState.LOCKED || s.unlocking || s.working.isNotEmpty() || s.vpn.switching ||
                 s.models.any { it.status == "loading" }
@@ -424,6 +454,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun unload(model: ModelInfo) {
+        // The helper unloaded by hand: not loaded again by itself beside the same chat models.
+        if (model.id == settings.helperModel) helperPausedFor = _state.value.models.filter { it.running && it.isChat && it.id != model.id }.map { it.id }.toSet()
         // Unloading an "Always ready" model yourself means you don't want it kept: that setting goes off.
         // Only the model the slot keeps: one of the same kind loaded for a single job (Qwen3-ASR beside Parakeet) leaves it on.
         val s0 = settings
@@ -638,7 +670,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         store.save(s)
         _state.update { it.copy(settings = s) }
         // The night shift's hours and load ahead are the NAS agent's to act on: it gets them at once.
-        if (s.nightShift != old.nightShift || s.nightFrom != old.nightFrom || s.nightTo != old.nightTo || s.loadAhead != old.loadAhead) pushToNas()
+        if (s.nightShift != old.nightShift || s.nightFrom != old.nightFrom || s.nightTo != old.nightTo || s.loadAhead != old.loadAhead ||
+            // What a NAS job unloads last: the helper while on, the decision model kept ready.
+            s.helperOn != old.helperOn || s.helperModel != old.helperModel || s.keepDecide != old.keepDecide || s.decisionModel != old.decisionModel
+        ) pushToNas()
     }
 
     /** Sends the NAS agent the current setup (when it's set up); a failure is only logged. */

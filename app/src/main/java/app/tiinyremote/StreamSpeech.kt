@@ -1,0 +1,199 @@
+package app.tiinyremote
+
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.URI
+
+/**
+ * Streamed speech through the Tiiny's live speech channel (TiinyOS 0.1.61, /services/tts/v1/synthesize/ws): the
+ * voice model sends its audio in pieces while it speaks, so playback starts with the first piece, and Stop ends the
+ * Tiiny's speaking too ("supports_mid_synthesis_stop"). The channel's message contract isn't documented (the API
+ * says "defined by the service"): what it answers to the request is logged once, and whenever anything doesn't fit
+ * (a refusal, an audio format the phone can't play as it comes, no audio in time) this returns null and the whole
+ * file is asked for the usual way. Pieces the phone plays as they come: WAV or raw 16-bit PCM.
+ */
+object StreamSpeech {
+    /** False once the channel didn't work this session: the usual way only, until the app starts again. */
+    @Volatile private var works: Boolean? = null
+    private const val PATH = "/services/tts/v1/synthesize/ws"
+
+    /** The WAV it spoke (also played as it came), or null: use the usual way. [stopped] ends it on the Tiiny too. */
+    fun speak(c: DeviceClient, key: String, model: String, text: String, voice: String?, language: String, p: Progress): ByteArray? {
+        if (works == false || text.isBlank()) return null
+        val u = runCatching { URI(c.base) }.getOrNull() ?: return null
+        // Plain TCP only: an https address would send the key unencrypted on port 80.
+        if (u.scheme != "http") return null
+        val host = u.host ?: return null
+        val port = if (u.port > 0) u.port else 80
+        var player: android.media.AudioTrack? = null
+        val pcm = java.io.ByteArrayOutputStream()
+        var rate = 0
+        var channels = 0
+        try {
+            Socket().use { s ->
+                s.connect(InetSocketAddress(host, port), 5_000)
+                s.soTimeout = 15_000
+                val out = s.getOutputStream()
+                val inp = BufferedInputStream(s.getInputStream())
+                NpuFeed.handshake(out, inp, host, port, key, PATH, NpuFeed.AUTH_PROTOCOL)
+                // Its greeting: the audio's form and a session.
+                val hello = NpuFeed.readMessage(inp, out)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return give("no greeting")
+                if (hello.optString("type") == "error") return give(hello.optString("error_code").ifBlank { hello.optString("error") }, keep = true)
+                rate = hello.optInt("sample_rate", 24_000)
+                channels = hello.optInt("channels", 1).coerceIn(1, 2)
+                val req = JSONObject().put("type", "synthesize").put("model", model).put("text", text).put("input", text)
+                    .put("response_format", "pcm")
+                hello.optString("session_id").takeIf { it.isNotBlank() }?.let { req.put("session_id", it) }
+                voice?.takeIf { it.isNotBlank() }?.let { req.put("voice", it) }
+                if (language.isNotBlank()) req.put("language", language)
+                NpuFeed.sendText(out, req.toString())
+                var first = true
+                var got = 0
+                var done = false
+                var last = System.currentTimeMillis()
+                // Short waits, so Stop is heard within a second; a minute without a first piece (30 s between pieces) ends it.
+                s.soTimeout = 1_000
+                while (true) {
+                    if (p.cancelled()) {
+                        // Stop: the Tiiny stops speaking too.
+                        runCatching { NpuFeed.sendText(out, JSONObject().put("type", "stop").toString()) }
+                        throw MediaException("Stopped")
+                    }
+                    // Waits only for a message's first byte in short steps (never mid-frame), then reads it whole.
+                    val ready = try { inp.mark(1); inp.read().also { inp.reset() } >= 0 } catch (e: java.net.SocketTimeoutException) {
+                        if (System.currentTimeMillis() - last > if (got == 0) 60_000 else 30_000) break
+                        continue
+                    }
+                    if (!ready) { if (got > 0) done = true; break } // closed by the Tiiny after the audio: that's its end
+                    s.soTimeout = 30_000
+                    val m = try { NpuFeed.readAny(inp, out) } finally { s.soTimeout = 1_000 }
+                    if (m == null) { if (got > 0) done = true; break }
+                    last = System.currentTimeMillis()
+                    val o = if (m.first) runCatching { JSONObject(m.second.toString(Charsets.UTF_8)) }.getOrNull() else null
+                    if (first) {
+                        first = false
+                        ApiLog.add("Streamed speech: the Tiiny answered " + (o?.let { WsProbe.greeting(m.second) } ?: "${m.second.size} bytes of binary"), "Create")
+                    }
+                    if (o?.optString("type") == "error") return give(o.optString("error_code").ifBlank { o.optString("error") })
+                    val bytes = when {
+                        !m.first -> m.second
+                        o == null -> continue
+                        else -> listOf("audio", "data", "chunk", "audio_base64", "payload").firstNotNullOfOrNull { k ->
+                            o.optString(k).takeIf { it.length > 16 }?.let { b -> runCatching { android.util.Base64.decode(b, android.util.Base64.DEFAULT) }.getOrNull() }
+                        }
+                    }
+                    if (bytes == null) {
+                        if (o != null && (o.optString("type") in DONE || o.optBoolean("done") || o.optBoolean("is_final"))) { done = true; break }
+                        continue
+                    }
+                    // The pieces' form: a WAV, or raw samples whose kind the greeting or the message names.
+                    val declared = formatOf(o) ?: formatOf(hello)
+                    val samples = pcmOf(bytes, declared) ?: return give("audio pieces the phone can't play as they come (" +
+                        (declared?.let { "said to be $it, " } ?: "no format named, ") + "keys: ${o?.keys()?.asSequence()?.take(8)?.joinToString(", ") ?: "binary"}; " +
+                        "they start with " + bytes.take(4).joinToString(" ") { "%02x".format(it) } + ")")
+                    if (player == null) {
+                        wavFormat(bytes)?.let { (r, ch) -> rate = r; channels = ch }
+                        player = track(rate, channels)
+                    }
+                    player?.write(samples, 0, samples.size)
+                    pcm.write(samples)
+                    got++
+                    p.update("Speaking (streamed, ${got} piece${if (got != 1) "s" else ""})", null)
+                    if (o != null && (o.optBoolean("done") || o.optBoolean("is_final") || o.optString("type") in DONE)) { done = true; break }
+                }
+                if (pcm.size() == 0) return give("no audio came")
+                // Cut off (no end said, the channel went quiet or closed): the whole file the usual way instead.
+                if (!done) return give("the audio stopped without an end (${got} pieces)")
+                works = true
+            }
+            // Let what was written play out before the player goes (stop() in stream mode plays what's buffered).
+            player?.let { t -> runCatching { t.stop(); Thread.sleep((pcm.size() * 1000L / (rate * channels * 2)).coerceAtMost(3_000)) } }
+            return Wav.build(pcm.toByteArray(), rate, channels)
+        } catch (e: MediaException) {
+            throw e
+        } catch (e: NpuFeed.FeedRefused) {
+            return give("refused (${e.message})")
+        } catch (e: Exception) {
+            return give("${e.javaClass.simpleName}: ${e.message?.take(80)}")
+        } finally {
+            player?.let { runCatching { it.stop() }; it.release() }
+        }
+    }
+
+    private val DONE = setOf("done", "end", "complete", "completed", "finished", "synthesis_complete", "audio_end")
+
+    /** Falls back: said once in the log, and the usual way for the rest of the session (not for "no model": [keep]). */
+    private fun give(why: String, keep: Boolean = false): ByteArray? {
+        ApiLog.add("Streamed speech: $why; the whole file comes the usual way instead", "Create")
+        if (!keep) works = false
+        return null
+    }
+
+    /** A WAV piece's own sample rate and channels (16-bit PCM only); null if it isn't one. */
+    private fun wavFormat(b: ByteArray): Pair<Int, Int>? {
+        if (b.size < 12 || String(b, 0, 4, Charsets.ISO_8859_1) != "RIFF") return null
+        val bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        // Its "fmt " chunk wherever it is (a JUNK or LIST chunk may come first).
+        var i = 12
+        while (i + 8 <= b.size) {
+            val size = bb.getInt(i + 4)
+            if (String(b, i, 4, Charsets.ISO_8859_1) == "fmt " && i + 8 + 16 <= b.size) {
+                if (bb.getShort(i + 8).toInt() != 1 || bb.getShort(i + 22).toInt() != 16) return null
+                return bb.getInt(i + 12) to bb.getShort(i + 10).toInt().coerceIn(1, 2)
+            }
+            if (size < 0) return null
+            i += 8 + size + (size and 1)
+        }
+        return null
+    }
+
+    /** The sample format a message names ("pcm_s16le", "float32"…), lower case; null if none. */
+    private fun formatOf(o: JSONObject?): String? = o?.let { m ->
+        listOf("format", "encoding", "audio_format", "dtype", "sample_format", "codec").firstNotNullOfOrNull { k -> m.optString(k).takeIf { it.isNotBlank() }?.lowercase() }
+    }
+
+    /**
+     * 16-bit PCM from a piece: a WAV's samples; raw samples only when their kind is named (16-bit as they are, 32-bit
+     * float converted). Null: can't play it as it comes (compressed, or nothing says what it is: noise otherwise).
+     */
+    private fun pcmOf(b: ByteArray, declared: String?): ByteArray? {
+        if (b.size >= 12 && String(b, 0, 4, Charsets.ISO_8859_1) == "RIFF") {
+            if (wavFormat(b) == null) return null // not 16-bit PCM: not played as it comes
+            var i = 12
+            val bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            while (i + 8 <= b.size) {
+                val id = String(b, i, 4, Charsets.ISO_8859_1)
+                val size = bb.getInt(i + 4)
+                if (id == "data") return b.copyOfRange(i + 8, minOf(b.size, i + 8 + maxOf(size, 0)))
+                i += 8 + maxOf(size, 0) + (size and 1)
+            }
+            return null
+        }
+        val d = declared ?: return null
+        return when {
+            ("16" in d && ("pcm" in d || "int" in d || "s16" in d)) || d == "pcm" -> if (b.size % 2 == 0) b else null
+            ("f32" in d || "float" in d) && b.size % 4 == 0 -> {
+                val f = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+                val out = java.nio.ByteBuffer.allocate(b.size / 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                while (f.hasRemaining()) out.putShort((f.get().coerceIn(-1f, 1f) * 32767).toInt().toShort())
+                out.array()
+            }
+            else -> null
+        }
+    }
+
+    private fun track(rate: Int, channels: Int): android.media.AudioTrack {
+        val ch = if (channels == 2) android.media.AudioFormat.CHANNEL_OUT_STEREO else android.media.AudioFormat.CHANNEL_OUT_MONO
+        val min = android.media.AudioTrack.getMinBufferSize(rate, ch, android.media.AudioFormat.ENCODING_PCM_16BIT)
+        return android.media.AudioTrack.Builder()
+            .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(rate).setChannelMask(ch)
+                .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).build())
+            .setBufferSizeInBytes(maxOf(min, rate * channels * 2))
+            .setTransferMode(android.media.AudioTrack.MODE_STREAM)
+            .build().also { it.play() }
+    }
+}
