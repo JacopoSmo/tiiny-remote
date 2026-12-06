@@ -44,8 +44,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   model, Save or incognito, web search (your SearXNG, else Tavily, Bing,
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and a jump-to-newest button.
-- **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; the same
-  Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room
+- **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; images and
+  files attached as in Chat; the same Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room
   to think (Ask, Learn 8k–64k; Build 16k–128k) is learnt per model and depth from its own answers (shown in the thinking
   menu, with Reset); Auto never thinks less than Medium there; files to
   edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser), Share as .zip and GitHub (import, push, new private
@@ -117,6 +117,8 @@ and the NAS login for the SSH unlock fallback.
   the chat's own search results or that you typed: a web page can't make the model send your chat elsewhere.
 - Only web links (http/https) can be tapped in answers and sources.
 - Code's preview of a web page can't reach your home network (the Tiiny, the NAS); the web (e.g. a CDN) still works.
+  🌐 Open in Chrome serves the page only to the phone itself (127.0.0.1, a secret path, read-only), with a rule that
+  allows only its own files and encrypted addresses, so it still can't reach the home network; it stops after 30 idle minutes.
 - The quick ways in (tile, widget, the icon's long-press menu) carry a secret of this install: another app opening
   Tiiny Remote can't start the microphone or read the clipboard through them.
 - What no Undo brings back (clearing a history or the log, deleting, forgetting a key, Unload all, Interrupt,

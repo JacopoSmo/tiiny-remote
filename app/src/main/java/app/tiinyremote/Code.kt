@@ -228,7 +228,12 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             color = MaterialTheme.colorScheme.error,
         )
         var shiftEnter by remember { mutableStateOf(false) }
-        val canSend = model != null && input.isNotBlank() && current != null && busy == null
+        // Attached to the next message, as in Chat: an image (for a model that sees images) and up to 5 files.
+        var image by remember { mutableStateOf<PickedImage?>(null) }
+        var files by remember { mutableStateOf<List<PickedFile>>(emptyList()) }
+        var attachError by remember { mutableStateOf<String?>(null) }
+        val canSend = model != null && (input.isNotBlank() || image != null || files.isNotEmpty()) && current != null && busy == null &&
+            !(image != null && model.seesImages == false)
         // As in Chat: with the model not loaded yet, Send loads it first and sends once it is.
         var sendWhenLoaded by remember { mutableStateOf<String?>(null) }
         val loadingIt = model != null && (model.id in s.working || model.status == "loading")
@@ -236,7 +241,8 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             val m = model ?: return
             if (m.running) {
                 val decider = s.models.firstOrNull { it.isDecider && it.running }?.id
-                cv.send(m.id, mode, if (m.thinks) depth else "off", input, m.makesThings, decider); input = ""
+                cv.send(m.id, mode, if (m.thinks) depth else "off", input, m.makesThings, decider, image?.dataUri, files)
+                input = ""; image = null; files = emptyList(); attachError = null
             }
             else { sendWhenLoaded = m.id; if (!loadingIt) vm.load(m) }
         }
@@ -248,7 +254,18 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 !loadingIt -> { kotlinx.coroutines.delay(3000); sendWhenLoaded = null }
             }
         }
+        AttachedLine(image, files, model?.seesImages == false, attachError, onDropImage = { image = null }, onDropFile = { f -> files = files - f })
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = if (ui.compact) 4.dp else 8.dp)) {
+            AttachButton(
+                st = st,
+                seesImages = model?.seesImages == true,
+                onImage = { image = it; attachError = null },
+                onFile = { f ->
+                    attachError = if (files.size >= Docs.MAX_FILES) "Up to ${Docs.MAX_FILES} files per message." else null
+                    if (files.size < Docs.MAX_FILES && files.none { it.name == f.name }) files = files + f
+                },
+                onError = { attachError = it },
+            )
             OutlinedTextField(
                 value = input,
                 // As in Chat: with "Enter sends" on, Enter sends and Shift+Enter makes a new line, also through keyboard
@@ -425,11 +442,35 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
  */
 @Composable
 private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    // A page's <input type="file">: the phone's picker (the page's accept types), its choice handed back to the page.
+    var chooser by remember { mutableStateOf<android.webkit.ValueCallback<Array<android.net.Uri>>?>(null) }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        // Several files (<input multiple>) come as a list; one as the plain result.
+        val many = r.data?.clipData?.takeIf { r.resultCode == android.app.Activity.RESULT_OK }?.let { cd -> Array(cd.itemCount) { cd.getItemAt(it).uri } }
+        chooser?.onReceiveValue(many ?: android.webkit.WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
+        chooser = null
+    }
+    // Closed with the picker open: the page is told nothing was picked (else its file field stays stuck).
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { chooser?.onReceiveValue(null); chooser = null } }
     // A plain full-screen window: an alert dialog measures its content in a way a web view can't answer, and showed nothing.
     FullScreenDialog(onClose) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Preview: ${file.name}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(8.dp))
+                    // Everything a browser offers (the camera, the microphone…): the page in Chrome, served only to this phone.
+                    TextButton(onClick = {
+                        try {
+                            val url = PreviewServer.urlFor(ctx, file.parentFile!!, file)
+                            val view = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                            // Chrome when it's there (asked directly: the app may not see other apps), else the default browser.
+                            try { ctx.startActivity(android.content.Intent(view).setPackage("com.android.chrome")) }
+                            catch (e: android.content.ActivityNotFoundException) { ctx.startActivity(view) }
+                        } catch (e: Exception) {
+                            otherAppFailed(e)
+                            ApiLog.add("Code: couldn't open the page in the browser: ${e.message}", "Code", isProblem = true)
+                        }
+                    }) { BtnLabel("Open in Chrome", symbol = "🌐", tag = "Chrome") }
                     androidx.compose.material3.IconButton(onClick = onClose) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
                 }
                 AndroidView(
@@ -443,6 +484,22 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                             // Only this project's own files, or the web (libraries from a CDN): no other file of the phone's.
                             val folder = file.parentFile!!.canonicalPath
                             fun inside(path: String?) = java.io.File(path ?: "").canonicalPath.let { it == folder || it.startsWith(folder + java.io.File.separator) }
+                            webChromeClient = object : android.webkit.WebChromeClient() {
+                                override fun onShowFileChooser(
+                                    view: android.webkit.WebView, callback: android.webkit.ValueCallback<Array<android.net.Uri>>, params: FileChooserParams,
+                                ): Boolean {
+                                    chooser?.onReceiveValue(null)
+                                    chooser = callback
+                                    return try {
+                                        pick.launch(params.createIntent())
+                                        true
+                                    } catch (e: Exception) {
+                                        chooser = null
+                                        callback.onReceiveValue(null)
+                                        false
+                                    }
+                                }
+                            }
                             webViewClient = object : android.webkit.WebViewClient() {
                                 // Everything the page loads (images, scripts, frames), not only where it navigates: a file
                                 // of the phone's outside this project is refused, so a page can't show the app's own data.
