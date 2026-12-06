@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.7.2"
+VERSION = "2.7.3"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -363,10 +363,40 @@ def searx_pace():
         SEARX_PACE["last"] = time.time()
 
 
+# Engines behind SearXNG blocked (CAPTCHA, "too many requests"): after SEARX_STRIKES empty answers in a row, searches
+# skip SearXNG for SEARX_REST_S and go straight to the other search; the log says so once, not on every search.
+SEARX_STRIKES = 3
+SEARX_REST_S = 15 * 60
+SEARX_DOWN = {"strikes": 0, "until": 0.0, "said": ""}
+
+
+def searx_blocked(engines):
+    """An empty SearXNG answer with engines that didn't answer: logged when the list changes; rests SearXNG after a few."""
+    with SEARX_PACE_LOCK:
+        SEARX_DOWN["strikes"] += 1
+        said = ", ".join(engines)
+        if said != SEARX_DOWN["said"]:
+            SEARX_DOWN["said"] = said
+            log("SearXNG gave nothing; engines that didn't answer: " + said)
+        if SEARX_DOWN["strikes"] >= SEARX_STRIKES:
+            SEARX_DOWN["strikes"] = 0
+            SEARX_DOWN["until"] = time.time() + SEARX_REST_S
+            log(f"SearXNG's engines keep refusing ({said}): searches use DuckDuckGo directly for {SEARX_REST_S // 60} min. "
+                "Adding more engines in SearXNG's settings helps (e.g. Brave, Mojeek, Startpage).")
+
+
+def searx_answered():
+    with SEARX_PACE_LOCK:
+        SEARX_DOWN["strikes"] = 0
+        SEARX_DOWN["said"] = ""
+
+
 def search(query, news=False, count=8):
     cfg = config()
     searx = (cfg.get("searx_url") or "").rstrip("/")
     few = []
+    if searx and time.time() < SEARX_DOWN["until"]:
+        searx = ""
     if searx:
         try:
             # News: of the day, else of the week; a handful only (2 stray items, say) goes on to Google News.
@@ -378,7 +408,9 @@ def search(query, news=False, count=8):
                 if not hits and isinstance(got.get("unresponsive_engines"), list):
                     names = [" ".join(str(x) for x in e) if isinstance(e, (list, tuple)) else str(e)
                              for e in got["unresponsive_engines"][:6]]
-                    log("SearXNG gave nothing; engines that didn't answer: " + ", ".join(names))
+                    searx_blocked(names)
+                elif hits:
+                    searx_answered()
                 hits = [h for h in hits if h[1].startswith(("http://", "https://"))][:count]
                 if hits and (not news or len(hits) >= 4):
                     return hits, "SearXNG"

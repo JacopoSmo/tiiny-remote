@@ -640,6 +640,37 @@ class Endpoints(unittest.TestCase):
         self.assertEqual([(r["id"], r["app"]) for r in left], [("r2", "normal"), ("r1", "exp")])
 
 
+
+class SearxRest(unittest.TestCase):
+    """Blocked engines: one log line per change, then SearXNG rests and searches go to DuckDuckGo directly."""
+
+    def setUp(self):
+        agent.SEARX_DOWN.update(strikes=0, until=0.0, said="")
+        self.lines = []
+        self._log = agent.log
+        agent.log = self.lines.append
+
+    def tearDown(self):
+        agent.log = self._log
+        agent.SEARX_DOWN.update(strikes=0, until=0.0, said="")
+
+    def test_rests_after_strikes_and_logs_once(self):
+        for _ in range(agent.SEARX_STRIKES - 1):
+            agent.searx_blocked(["duckduckgo CAPTCHA"])
+        self.assertEqual(len(self.lines), 1)
+        self.assertEqual(agent.SEARX_DOWN["until"], 0.0)
+        agent.searx_blocked(["duckduckgo CAPTCHA"])
+        self.assertGreater(agent.SEARX_DOWN["until"], agent.time.time())
+        self.assertEqual(len(self.lines), 2)
+        self.assertIn("DuckDuckGo directly", self.lines[-1])
+
+    def test_an_answer_resets(self):
+        agent.searx_blocked(["a"])
+        agent.searx_answered()
+        agent.searx_blocked(["a"])
+        self.assertEqual(agent.SEARX_DOWN["strikes"], 1)
+        self.assertEqual(len(self.lines), 2)
+
 if __name__ == "__main__":
     unittest.main()
 
