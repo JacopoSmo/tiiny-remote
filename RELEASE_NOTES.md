@@ -19,6 +19,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.18
+- **Speech channel, looked at again:** it greets with its audio format only while a voice model runs (during a NAS
+  test everything is unloaded). Until it has, the app looks again every 10 minutes while it's open, sends nothing, and
+  logs the greeting once.
+
 ## What's new in 5.7.17
 - **Live NPU status works:** the Tiiny takes the key as the WebSocket subprotocol (a Bearer header is refused); the
   look found it and the live feed uses it.

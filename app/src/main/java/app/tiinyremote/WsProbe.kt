@@ -33,6 +33,7 @@ object WsProbe {
         if (prefs.getString("npu_base", "") == base) prefs.getString("npu_path", null)?.let { NpuFeed.accepted(it, prefs.getInt("npu_auth", NpuFeed.AUTH_HEADER)) }
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
         val mark = "$version|$base"
+        speechAgain(prefs, mark, base, key)
         if (prefs.getString("done", "") == mark) return
         prefs.edit().putString("done", mark).apply()
         Thread({
@@ -55,7 +56,28 @@ object WsProbe {
                     if (found != null && fails.isNotEmpty()) " (before it: ${fails.keys.joinToString("; ")})" else ""
             }
             ApiLog.add("WebSocket look (form only, no values):\n" + lines.joinToString("\n"), "Device")
+            if (lines.any { it.startsWith("speech:") && "connected" in it && "\"type\":\"error\"" !in it }) prefs.edit().putString("speech_seen", mark).apply()
         }, "ws-probe").apply { isDaemon = true; start() }
+    }
+
+    @Volatile private var speechTriedAt = 0L
+
+    /**
+     * The speech channel greets with its format only while a voice model runs (6 Dec: "No suitable model is currently
+     * running" during a NAS test, which unloads everything): until it has, looked at again every 10 minutes.
+     */
+    private fun speechAgain(prefs: android.content.SharedPreferences, mark: String, base: String, key: String) {
+        if (prefs.getString("done", "") != mark || prefs.getString("speech_seen", "") == mark) return
+        val now = System.currentTimeMillis()
+        if (now - speechTriedAt < 600_000) return
+        speechTriedAt = now
+        Thread({
+            val (ok, what) = probe(base, key, "/services/tts/v1/synthesize/ws", NpuFeed.auth, withValues = true)
+            if (ok && "\"type\":\"error\"" !in what) {
+                prefs.edit().putString("speech_seen", mark).apply()
+                ApiLog.add("WebSocket look, speech (with a voice model running): $what", "Device")
+            }
+        }, "ws-probe-speech").apply { isDaemon = true; start() }
     }
 
     /** One WebSocket: (connected?, what happened); on connecting, the form of up to 3 messages that come within 8 s. */
