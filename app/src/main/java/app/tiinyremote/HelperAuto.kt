@@ -35,7 +35,10 @@ internal fun MainViewModel.autoHelper() {
     val app = getApplication<android.app.Application>()
     val loaded = s.models.filter { it.running && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.testKey }
     if (FaultMath.warn(FaultLog.all(app), helper.testKey, loaded, FaultLog.silenced(app)) != null) return
+    // Tried once beside these chat models: a load that fails (or would need a swap) isn't tried every poll.
+    if (helperTriedFor == chats.map { it.id }.toSet()) return
+    helperTriedFor = chats.map { it.id }.toSet()
     helperNoRoomFor = null
     log("Helper: loading ${helper.name} beside ${main.name} (the speed test found it at least 25% faster)")
-    load(helper, force = true)
+    autoLoad(helper)
 }

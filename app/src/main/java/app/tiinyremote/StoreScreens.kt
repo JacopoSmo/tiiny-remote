@@ -194,7 +194,7 @@ internal fun StoreList(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search the store") },
+                placeholder = { Text("Search the Store") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
@@ -222,8 +222,8 @@ internal fun StoreList(
             "type" -> compareBy<StoreModel>({ it.type.ifBlank { "~" }.lowercase() }, { it.name.lowercase() })
             "npu" -> compareBy<StoreModel>({ it.npuUsage ?: Double.MAX_VALUE }, { it.name.lowercase() })
             "rec" -> compareBy<StoreModel>({ if (it.id in recIds) 0 else 1 }, { it.name.lowercase() })
-            // Newest first (the Store's date, yyyymmdd); ↑ turns it round.
-            "new" -> compareByDescending<StoreModel> { it.versionLabel.filter(Char::isDigit) }.thenBy { it.name.lowercase() }
+            // By the Store's date (yyyymmdd, compared as numbers of one length); Newest comes with ↓ (newest first).
+            "new" -> compareBy<StoreModel> { it.versionLabel.filter(Char::isDigit).padStart(14, '0') }.thenBy { it.name.lowercase() }
             else -> compareBy { it.name.lowercase() }
         }
         val list = (s.store ?: emptyList()).filter { m ->
@@ -271,7 +271,12 @@ internal fun StoreList(
                 ScaledDropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
                     for ((k, l) in STORE_SORTS) androidx.compose.material3.DropdownMenuItem(
                         text = { Text((if (k == sort) "● " else "○ ") + l) },
-                        onClick = { sort = k; prefs.edit().putString("store_sort", k).apply(); sortOpen = false },
+                        onClick = {
+                            sort = k
+                            if (k == "new") descending = true
+                            prefs.edit().putString("store_sort", k).putBoolean("store_desc", descending).apply()
+                            sortOpen = false
+                        },
                     )
                 }
             }

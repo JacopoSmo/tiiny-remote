@@ -18,6 +18,7 @@ import http.client as httpclient
 import imaplib
 import ipaddress
 import json
+import math
 import os
 import re
 import shutil
@@ -1729,7 +1730,7 @@ def quality_job(j, say):
         # A Gaps job for tasks answered without thinking starts with twice the room (2.7.9).
         try:
             room = min(4 * THINK_ROOM, max(THINK_ROOM, int(s.get("think_room") or THINK_ROOM)))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             room = THINK_ROOM
         for k, t in enumerate(tasks):
             if t not in todo:
@@ -1754,6 +1755,7 @@ def quality_job(j, say):
                     secs += secs2
                     text, double = text2, True
                 if thinks and (not text or info.get("finish") == "length"):
+                    check_stop(jid)
                     log(f"Quality test: {m['name']}, {t['title']}: the thinking used up all its room; asked again without thinking")
                     again = dict(body, max_tokens=base)
                     thinking_off(again, m["id"])
@@ -1873,6 +1875,7 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
             log(f"Quality test: grading {t['title']}: the thinking used up its room; again with {MAX_GRADE_ROOM // 1000}k")
             verdict, _ = chat_streamed_retry(jid, judge["id"], dict(body, max_tokens=MAX_GRADE_ROOM), lambda _m: None)
         if not verdict:
+            check_stop(jid)
             # Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): graded again
             # without thinking, which writes the grades straight away.
             log(f"Quality test: grading {t['title']}: empty reply; graded again without thinking")
@@ -2614,14 +2617,16 @@ def decide_depth(model, kind, q, s):
         if code >= 300:
             raise RuntimeError(error_text(o))
         a = ((o.get("answers") or {}).get("depth")) or {}
-        probs = {k: float(v) for k, v in (a.get("probabilities") or {}).items() if k in DEPTHS and isinstance(v, (int, float))}
+        probs = {k: float(v) for k, v in (a.get("probabilities") or {}).items()
+                 if k in DEPTHS and isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)}
         pick = str(a.get("choice") or a.get("answer") or "").lower() or None
         pick = pick if pick in DEPTHS else None
-        # Unsure (its first choice under 60%): the deeper of its first two, as the app does.
-        ranked = sorted(probs.items(), key=lambda kv: -kv[1])
+        raw = pick
+        # Unsure (its first choice under 60%): the deeper of its first two, as the app does (ties in Low, Medium, High order).
+        ranked = sorted(probs.items(), key=lambda kv: (-kv[1], DEPTHS.index(kv[0])))
         if pick and len(ranked) >= 2 and ranked[0][1] < 0.6:
             pick = max((ranked[0][0], ranked[1][0]), key=DEPTHS.index)
-        easy = probs.get("low", 1.0 if pick == "low" else 0.0)
+        easy = probs.get("low", 1.0 if raw == "low" else 0.0)
         return pick, easy >= float(s.get("easy", 0.75))
     a = chat_once(model, s.get("depth_system", ""), q[:2000], 5, timeout=30).upper()
     return next((d for d in ("high", "medium", "low") if d.upper() in a), None), False
@@ -2634,8 +2639,10 @@ def run_decision(j, say):
     """The decision test (2.7.9): each model loaded alone in turn, the same questions with a known depth."""
     s = j["spec"]
     qs = [(str(x[0]), str(x[1])) for x in (s.get("questions") or []) if isinstance(x, list) and len(x) == 2]
-    models = s.get("models") or []
+    models = [m for m in (s.get("models") or []) if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"]]
     out = []
+    if not qs:
+        return {"results": out}, "no questions"
     for i, m in enumerate(models):
         check_stop(j["id"])
         kind = m.get("kind", "chat")
@@ -2648,6 +2655,9 @@ def run_decision(j, say):
             raise
         except Exception as e:
             log(f"Decision test, {m.get('name')}: couldn't load ({e})")
+            # Shown as not answered, so the app lists it rather than leaving it out.
+            out.append({"id": m["id"], "name": m.get("name", m["id"]), "kind": kind, "right": 0, "asked": len(qs),
+                        "median": 0.0, "failed": len(qs), "easy": -1, "wrong": -1})
             continue
         right = failed = 0
         secs, sent = [], []
@@ -2668,8 +2678,6 @@ def run_decision(j, say):
                 failed += 1
             elif got == want:
                 right += 1
-        if not qs:
-            break
         low = [k for k, (_q, w) in enumerate(qs) if w == "low"]
         r = {"id": m["id"], "name": m.get("name", m["id"]), "kind": kind, "right": right, "asked": len(qs),
              "median": sorted(secs)[len(secs) // 2], "failed": failed,

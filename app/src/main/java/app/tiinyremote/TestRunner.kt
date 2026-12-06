@@ -317,11 +317,11 @@ class Tests(
         prefs.edit().putString("quality_incomplete", JSONArray(keep.map { lastJson(it) }).toString()).remove("quality_last").apply()
     }
 
-    /** When a NAS job asked only what failed of an earlier test: that test's time (its grades make way); 0 otherwise. */
     /** The tasks a "double room" Gaps job asked again (read once, then forgotten). */
     fun redoOf(jobId: String): Set<String> = prefs.getString("quality_redo_$jobId", null).orEmpty().split(',')
         .filter { it.isNotBlank() }.toSet().also { if (it.isNotEmpty()) prefs.edit().remove("quality_redo_$jobId").apply() }
 
+    /** When a NAS job asked only what failed of an earlier test: that test's time (its grades make way); 0 otherwise. */
     fun againOf(jobId: String): Long = prefs.getLong("quality_again_$jobId", 0L).also { if (it > 0) prefs.edit().remove("quality_again_$jobId").apply() }
 
     /** Model names → ids, for asking a past test's models again (the results name them, the Tiiny wants ids). */
@@ -418,9 +418,11 @@ class Tests(
     /** A test's results, kept with one time (the test's), so "the last three tests" find them together. */
     internal fun keepDecision(list: List<DecisionRecord>, at: Long = System.currentTimeMillis(), by: String = "phone") {
         if (list.isEmpty()) return
-        val all = (list.map { it.copy(at = at, by = by) } + _decisionHistory.value).take(200)
-        prefs.edit().putString("decision_history", JSONArray(all.map { it.json() }).toString()).apply()
-        _decisionHistory.value = all
+        synchronized(_decisionHistory) {
+            val all = (list.map { it.copy(at = at, by = by) } + _decisionHistory.value).take(200)
+            prefs.edit().putString("decision_history", JSONArray(all.map { it.json() }).toString()).apply()
+            _decisionHistory.value = all
+        }
     }
 
     fun clearDecisionHistory() {

@@ -134,7 +134,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     }
 
     // The models to test: chat and classification models; by default the ones that fit.
-    var picked by remember(candidates) {
+    var picked by remember(candidates.map { it.id }) {
         mutableStateOf(t.decisionSet().filter { id -> candidates.any { it.id == id } }
             .ifEmpty { candidates.filter { DecisionTest.fits(it.npuUsage) }.map { it.id } })
     }
@@ -210,7 +210,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         listOf(
                             StatCol<DecisionRecord>("Model", { it.name }, cap = NAME_CAP),
                             StatCol("Right", { "${it.right}/${it.asked}" }, { it.right.toDouble() }),
-                            StatCol("s per question", { SpeedMath.f(it.medianSec) }, { it.medianSec }, higherBetter = false),
+                            StatCol("s per question", { if (it.medianSec.isNaN()) "—" else SpeedMath.f(it.medianSec) }, { it.medianSec }, higherBetter = false),
                             StatCol("NPU", { if (it.npu.isNaN()) "—" else "${Math.round(it.npu)}%" }, { it.npu }, higherBetter = false),
                             StatCol("Fits", { if (it.fits) "✓" else "too big" }),
                             StatCol("Easy to helper", { if (it.easySent < 0) "—" else "${it.easySent}/4" + if (it.wrongSent > 0) " (+${it.wrongSent})" else "" }),
@@ -229,7 +229,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol<DecisionRecord>("When", { java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) }),
                             StatCol("Model", { it.name }, cap = NAME_CAP),
                             StatCol("Right", { "${it.right}/${it.asked}" }),
-                            StatCol("s per question", { SpeedMath.f(it.medianSec) }),
+                            StatCol("s per question", { if (it.medianSec.isNaN()) "—" else SpeedMath.f(it.medianSec) }),
                             StatCol("Where", { if (it.by == "nas") "NAS" else "Phone" }),
                         ),
                         listOf(StatSort("Newest", compareByDescending<DecisionRecord> { it.at })),

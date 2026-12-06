@@ -98,6 +98,7 @@ object WsProbe {
         return try {
             val u = URI(base)
             val host = u.host ?: return false to "no address"
+            if (u.scheme != "http") return false to "not tried: only for an http address (the key would go unencrypted)"
             val port = if (u.port > 0) u.port else 80
             Socket().use { s ->
                 s.connect(InetSocketAddress(host, port), 5_000)

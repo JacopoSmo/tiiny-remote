@@ -35,13 +35,13 @@ class Reply(val code: Int, val bytes: ByteArray) {
 
 class MediaException(message: String) : Exception(message)
 
+/** False once a Tiiny refused app_id on /v1/systemone (then those requests go without it). */
+@Volatile private var systemOneNamed = true
+
 /**
  * HTTP to the Tiiny's port 80 for the media tools and chat (Bearer key), returning raw bytes so WAV, MP4 and GLB
  * answers come through untouched. Calls block: use them from Dispatchers.IO.
  */
-/** False once a Tiiny refused app_id on /v1/systemone (then those requests go without it). */
-@Volatile private var systemOneNamed = true
-
 class DeviceClient(url: String, private val key: String) {
     /** The key, for the live channels (a WebSocket carries it as its subprotocol). */
     internal val apiKey get() = key

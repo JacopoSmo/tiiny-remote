@@ -49,6 +49,15 @@ Download the .apk below on your phone and open it to install or update (or in th
   Start and elsewhere (bottom bar, Create's kinds, page titles).
 - **Automate:** Connectors at the right of the top row.
 - **Code preview:** at most 8 requests at a time (the others wait, up to 15 s), and exactly the announced length sent.
+- **Reviewed (app and agent), fixed before release:** the system test says ✗ for a TiinyOS that doesn't answer (not
+  "older"), skips Unlock when the Tiiny can't be reached, and stops waiting once an unlock has stopped; the helper is
+  loaded by itself only when the Tiiny says it fits (never a swap offer nobody asked for), once per set of chat models;
+  streamed speech hears Stop within a second, falls back when the audio ends without an end, and plays a WAV piece at
+  its own rate; the live channels aren't opened for an https address (the key would go unencrypted); dragging a Start
+  tile with learning on turns learning off; Automate's colour is grey (Chat's blue stays apart); the Store's Newest
+  sorts by date as numbers. Agent: odd numbers in a job (infinity, not-a-number) no longer fail it, the decision
+  test's ties and "easy" match the app, a model that couldn't load shows as not answered, and Stop is heard between
+  the retries of an answer or a grading.
 
 ## What's new in 5.7.20 (NAS agent 2.7.8)
 - **On the NAS too, the helper and d3 stay loaded:** when a NAS job needs room, the agent now picks what to unload as

@@ -143,9 +143,9 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
         order = order.toMutableList().apply { removeAt(from); add(to, d) }
     }
 
-    /** Dragged by hand while another order is on: your own order from now on, starting from what you see. */
+    /** Dragged by hand while another order (or learning) is on: your own order from now on, starting from what you see. */
     fun toOwn() {
-        if (look.order != "own") StartLook.set(ctx, look.copy(order = "own"))
+        if (look.order != "own" || look.learn) StartLook.set(ctx, look.copy(order = "own", learn = false))
     }
 
     // Near the top or bottom edge while dragging: scroll, so a card can go anywhere on a long page.

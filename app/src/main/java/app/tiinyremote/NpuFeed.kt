@@ -97,6 +97,8 @@ class LiveFeed(
         try {
             val u = URI(base)
             val host = u.host ?: return
+            // Plain TCP on the address's port: an https address would send the key unencrypted.
+            if (u.scheme != "http") { off("only for an http address (an https one would send the key unencrypted)"); return }
             val port = if (u.port > 0) u.port else 80
             Socket().use { s ->
                 synchronized(this) { if (current()) socket = s else return }

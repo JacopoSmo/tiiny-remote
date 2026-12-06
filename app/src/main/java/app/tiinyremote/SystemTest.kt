@@ -54,7 +54,7 @@ fun Tests.systemTest(vm: MainViewModel) {
             },
         )
         val s = vm.settings
-        val conn = AutoStore(app).connectors()
+        val conn = withContext(Dispatchers.IO) { AutoStore(app).connectors() }
         try {
             // The Tiiny: reachable with the key, unlocked (unlocked here only if it's locked), TiinyOS.
             if (!s.tiinyConfigured) add(SysCheck("Tiiny", "skip", "not set up", "Settings → Tiiny"))
@@ -71,18 +71,25 @@ fun Tests.systemTest(vm: MainViewModel) {
                 check("TiinyOS") {
                     val r = DeviceClient(s.tiinyUrl, s.apiKey).request("GET", "/upgrade/api/v2/device", null, 10, log = false)
                     val v = if (r.ok) runCatching { versionIn(r.json()) }.getOrNull() else null
-                    if (r.ok) SysCheck("TiinyOS", "ok", v?.let { "version $it" } ?: "0.1.60 or newer")
-                    else SysCheck("TiinyOS", "ok", "older than 0.1.60 (some live features need an update)")
+                    when {
+                        r.ok -> SysCheck("TiinyOS", "ok", v?.let { "version $it" } ?: "0.1.60 or newer")
+                        r.code == 404 -> SysCheck("TiinyOS", "ok", "older than 0.1.60 (some live features need an update)")
+                        else -> SysCheck("TiinyOS", "fail", r.error(), "Check the Tiiny is on and reachable (at home, or the VPN)")
+                    }
                 }
             }
-            val locked = vm.state.value.device == DeviceState.LOCKED
+            val device = vm.state.value.device
+            val locked = device == DeviceState.LOCKED
             when {
+                !s.tiinyConfigured -> {}
+                device != DeviceState.ONLINE && !locked -> add(SysCheck("Unlock Tiiny", "skip", "the Tiiny doesn't answer now, so whether it's locked is unknown"))
                 !locked -> add(SysCheck("Unlock Tiiny", "ok", "unlocked; nothing to do"))
                 !vm.canUnlock(s) -> add(SysCheck("Unlock Tiiny", "fail", "locked, and no way to unlock is set up", "Settings → Unlocking after a restart: the Tiiny's password"))
                 else -> {
                     vm.unlock()
                     var waited = 0
-                    while (waited < 300 && (vm.state.value.unlocking || vm.state.value.device == DeviceState.LOCKED)) { kotlinx.coroutines.delay(2_000); waited += 2 }
+                    // Until it's unlocked, or the unlock stopped (said in the log), at most 5 minutes.
+                    while (waited < 300 && vm.state.value.device == DeviceState.LOCKED && (waited < 6 || vm.state.value.unlocking)) { kotlinx.coroutines.delay(2_000); waited += 2 }
                     add(if (vm.state.value.device != DeviceState.LOCKED) SysCheck("Unlock Tiiny", "ok", "was locked; unlocked now")
                     else SysCheck("Unlock Tiiny", "fail", "still locked after 5 minutes", "Activity → the Unlock lines say why; or open TiinyOS on a computer"))
                 }
@@ -136,7 +143,7 @@ fun Tests.systemTest(vm: MainViewModel) {
             else {
                 check("NAS agent") {
                     val st = NasAgent.status(conn)
-                    val v = st.optString("version")
+                    val v = st.optString("version").ifBlank { "(version unknown)" }
                     when {
                         !st.optBoolean("tiiny_ok") -> SysCheck("NAS agent", "fail", "$v works, but doesn't reach the Tiiny: ${st.optString("tiiny_error")}", "Automate → Connectors → NAS agent → Test, then Save")
                         NasAgent.older(v, NasAgent.NEWEST) -> SysCheck("NAS agent", "fail", "$v works; $NEWEST_TEXT ${NasAgent.NEWEST}", NasAgent.updateHow)

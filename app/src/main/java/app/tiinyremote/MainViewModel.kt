@@ -33,6 +33,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The chat model the helper didn't fit beside, said once. */
     @Volatile internal var helperNoRoomFor: String? = null
+
+    /** The chat models the helper was last loaded beside by itself: tried once for them. */
+    @Volatile internal var helperTriedFor: Set<String>? = null
+
+    /** Loads [model] by itself (the helper): only if the Tiiny says it fits; never a swap offer nobody asked for. */
+    internal fun autoLoad(model: ModelInfo) {
+        viewModelScope.launch {
+            setWorking(model.id, true)
+            try {
+                val plan = withContext(Dispatchers.IO) { api().plan(model.id) }
+                if (plan.unloadRequired) {
+                    log("Helper: ${model.name} would need another model unloaded: not loaded by itself.")
+                    return@launch
+                }
+                withContext(Dispatchers.IO) { Tools.launch(DeviceClient(settings.tiinyUrl, settings.apiKey), model.id, Progress({ _, _ -> }, { false }), wait = false) }
+                refreshNow()
+            } catch (e: Exception) {
+                log("Helper: couldn't load ${model.name} by itself (${e.message})")
+            } finally {
+                setWorking(model.id, false)
+            }
+        }
+    }
     internal fun api() = TiinyApi(settings.tiinyUrl, settings.apiKey)
 
     // ---------- live device stats (NPU, CPU/RAM, storage, and power/temperature from the :9109 dashboard) ----------

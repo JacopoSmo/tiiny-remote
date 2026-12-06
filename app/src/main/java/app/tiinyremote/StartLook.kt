@@ -83,11 +83,12 @@ object StartLook {
             "Create" -> if (dark) Color(0xFFE0A3C8) else Color(0xFFB0578F)
             "Test" -> if (dark) Color(0xFFF2B84B) else Color(0xFFB07800)
             "Translate" -> if (dark) Color(0xFFF08A4B) else Color(0xFFD55E00)
-            "Automate" -> if (dark) Color(0xFF8CCBF0) else Color(0xFF3A86B4)
+            // Grey, not a second blue: told apart from Chat by lightness too.
+            "Automate" -> if (dark) Color(0xFFB5B5B5) else Color(0xFF666666)
             else -> return Color.Unspecified
         }
         if (type != "Create" || kind == null) return base
-        // Five shades of Create's colour, darkest (3D) to lightest (Video), the other way round in dark mode.
+        // Five shades of Create's colour, darkest (3D) to lightest (Video).
         val i = CREATE_KINDS.indexOf(kind).coerceAtLeast(0)
         val t = (i - 2) * 0.16f
         return if (t < 0) lerp(base, Color.Black, -t) else lerp(base, Color.White, t)

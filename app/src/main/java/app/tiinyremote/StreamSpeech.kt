@@ -23,6 +23,8 @@ object StreamSpeech {
     fun speak(c: DeviceClient, key: String, model: String, text: String, voice: String?, language: String, p: Progress): ByteArray? {
         if (works == false || text.isBlank()) return null
         val u = runCatching { URI(c.base) }.getOrNull() ?: return null
+        // Plain TCP only: an https address would send the key unencrypted on port 80.
+        if (u.scheme != "http") return null
         val host = u.host ?: return null
         val port = if (u.port > 0) u.port else 80
         var player: android.media.AudioTrack? = null
@@ -49,14 +51,21 @@ object StreamSpeech {
                 NpuFeed.sendText(out, req.toString())
                 var first = true
                 var got = 0
+                var done = false
+                var last = System.currentTimeMillis()
+                // Short waits, so Stop is heard within a second; a minute without a first piece (30 s between pieces) ends it.
+                s.soTimeout = 1_000
                 while (true) {
                     if (p.cancelled()) {
                         // Stop: the Tiiny stops speaking too.
                         runCatching { NpuFeed.sendText(out, JSONObject().put("type", "stop").toString()) }
                         throw MediaException("Stopped")
                     }
-                    s.soTimeout = if (got == 0) 60_000 else 30_000
-                    val m = try { NpuFeed.readAny(inp, out) } catch (e: java.net.SocketTimeoutException) { null } ?: break
+                    val m = try { NpuFeed.readAny(inp, out) } catch (e: java.net.SocketTimeoutException) {
+                        if (System.currentTimeMillis() - last > if (got == 0) 60_000 else 30_000) break
+                        continue
+                    } ?: break
+                    last = System.currentTimeMillis()
                     val o = if (m.first) runCatching { JSONObject(m.second.toString(Charsets.UTF_8)) }.getOrNull() else null
                     if (first) {
                         first = false
@@ -71,7 +80,7 @@ object StreamSpeech {
                         }
                     }
                     if (bytes == null) {
-                        if (o != null && (o.optString("type") in DONE || o.optBoolean("done") || o.optBoolean("is_final"))) break
+                        if (o != null && (o.optString("type") in DONE || o.optBoolean("done") || o.optBoolean("is_final"))) { done = true; break }
                         continue
                     }
                     // The pieces' form: a WAV, or raw samples whose kind the greeting or the message names.
@@ -79,18 +88,23 @@ object StreamSpeech {
                     val samples = pcmOf(bytes, declared) ?: return give("audio pieces the phone can't play as they come (" +
                         (declared?.let { "said to be $it, " } ?: "no format named, ") + "keys: ${o?.keys()?.asSequence()?.take(8)?.joinToString(", ") ?: "binary"}; " +
                         "they start with " + bytes.take(4).joinToString(" ") { "%02x".format(it) } + ")")
-                    if (player == null) player = track(rate, channels)
+                    if (player == null) {
+                        wavFormat(bytes)?.let { (r, ch) -> rate = r; channels = ch }
+                        player = track(rate, channels)
+                    }
                     player?.write(samples, 0, samples.size)
                     pcm.write(samples)
                     got++
                     p.update("Speaking (streamed, ${got} piece${if (got != 1) "s" else ""})", null)
-                    if (o != null && (o.optBoolean("done") || o.optBoolean("is_final") || o.optString("type") in DONE)) break
+                    if (o != null && (o.optBoolean("done") || o.optBoolean("is_final") || o.optString("type") in DONE)) { done = true; break }
                 }
                 if (pcm.size() == 0) return give("no audio came")
+                // Cut off (no end said, the channel went quiet or closed): the whole file the usual way instead.
+                if (!done) return give("the audio stopped without an end (${got} pieces)")
                 works = true
             }
-            // Let what was written play out before the player goes.
-            player?.let { t -> runCatching { Thread.sleep((pcm.size() * 1000L / (rate * channels * 2)).coerceAtMost(3_000)) } }
+            // Let what was written play out before the player goes (stop() in stream mode plays what's buffered).
+            player?.let { t -> runCatching { t.stop(); Thread.sleep((pcm.size() * 1000L / (rate * channels * 2)).coerceAtMost(3_000)) } }
             return Wav.build(pcm.toByteArray(), rate, channels)
         } catch (e: MediaException) {
             throw e
@@ -112,6 +126,14 @@ object StreamSpeech {
         return null
     }
 
+    /** A WAV piece's own sample rate and channels (16-bit PCM only); null if it isn't one. */
+    private fun wavFormat(b: ByteArray): Pair<Int, Int>? {
+        if (b.size < 36 || String(b, 0, 4, Charsets.ISO_8859_1) != "RIFF" || String(b, 12, 4, Charsets.ISO_8859_1) != "fmt ") return null
+        val bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        if (bb.getShort(20).toInt() != 1 || bb.getShort(34).toInt() != 16) return null
+        return bb.getInt(24) to bb.getShort(22).toInt().coerceIn(1, 2)
+    }
+
     /** The sample format a message names ("pcm_s16le", "float32"…), lower case; null if none. */
     private fun formatOf(o: JSONObject?): String? = o?.let { m ->
         listOf("format", "encoding", "audio_format", "dtype", "sample_format", "codec").firstNotNullOfOrNull { k -> m.optString(k).takeIf { it.isNotBlank() }?.lowercase() }
@@ -123,6 +145,7 @@ object StreamSpeech {
      */
     private fun pcmOf(b: ByteArray, declared: String?): ByteArray? {
         if (b.size >= 12 && String(b, 0, 4, Charsets.ISO_8859_1) == "RIFF") {
+            if (wavFormat(b) == null) return null // not 16-bit PCM: not played as it comes
             var i = 12
             val bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             while (i + 8 <= b.size) {

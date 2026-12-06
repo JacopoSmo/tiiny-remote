@@ -115,7 +115,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     }
     val list = s.models
         .filter { m -> active.all { it.third(m) } && (REC_FILTER !in filters || recIds.isEmpty() || m.id in recIds) && (typeSel.isEmpty() || m.type in typeSel || CODING in typeSel && m.codes) }
-        // "Search the installed": every word in its name, id, type, size or abilities, as in the Store.
+        // "Search installed models": every word in its name, id, type, size or abilities, as in the Store.
         .filter { m -> searchWords(query).let { w -> w.isEmpty() || searchHay(m.name, m.id, m.type, "", m.supported).let { h -> w.all { it in h } } } }
         .sortedWith(
             compareBy<ModelInfo>(
@@ -204,7 +204,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = { Text("Search the installed") },
+                        placeholder = { Text("Search installed models") },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
