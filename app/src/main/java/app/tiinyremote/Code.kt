@@ -446,9 +446,13 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
     // A page's <input type="file">: the phone's picker (the page's accept types), its choice handed back to the page.
     var chooser by remember { mutableStateOf<android.webkit.ValueCallback<Array<android.net.Uri>>?>(null) }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
-        chooser?.onReceiveValue(android.webkit.WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
+        // Several files (<input multiple>) come as a list; one as the plain result.
+        val many = r.data?.clipData?.takeIf { r.resultCode == android.app.Activity.RESULT_OK }?.let { cd -> Array(cd.itemCount) { cd.getItemAt(it).uri } }
+        chooser?.onReceiveValue(many ?: android.webkit.WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
         chooser = null
     }
+    // Closed with the picker open: the page is told nothing was picked (else its file field stays stuck).
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { chooser?.onReceiveValue(null); chooser = null } }
     // A plain full-screen window: an alert dialog measures its content in a way a web view can't answer, and showed nothing.
     FullScreenDialog(onClose) {
             Column(Modifier.fillMaxSize()) {
@@ -457,10 +461,11 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                     // Everything a browser offers (the camera, the microphone…): the page in Chrome, served only to this phone.
                     TextButton(onClick = {
                         try {
-                            val url = PreviewServer.urlFor(file.parentFile!!, file)
+                            val url = PreviewServer.urlFor(ctx, file.parentFile!!, file)
                             val view = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                            val chrome = android.content.Intent(view).setPackage("com.android.chrome")
-                            ctx.startActivity(if (chrome.resolveActivity(ctx.packageManager) != null) chrome else view)
+                            // Chrome when it's there (asked directly: the app may not see other apps), else the default browser.
+                            try { ctx.startActivity(android.content.Intent(view).setPackage("com.android.chrome")) }
+                            catch (e: android.content.ActivityNotFoundException) { ctx.startActivity(view) }
                         } catch (e: Exception) {
                             otherAppFailed(e)
                             ApiLog.add("Code: couldn't open the page in the browser: ${e.message}", "Code", isProblem = true)

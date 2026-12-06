@@ -23,9 +23,10 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Code: attach images and files, as in Chat:** ＋ beside the message adds an image (for a model that sees images)
   or up to 5 files (PDF, Office, text), read on the phone and sent with that message.
 - **Code: 🌐 Open in Chrome:** the preview's page opens in Chrome with everything a browser offers (camera, microphone,
-  picking files). It's served only to this phone (127.0.0.1, under a secret path, read-only) and may load only its own
-  files and encrypted (https) addresses, so it still can't reach the Tiiny or the NAS; it stops 30 minutes after the
-  last use. Inside the app's preview, picking a file now works too.
+  picking files). It's served only to this phone (127.0.0.1, under a secret path, read-only, never the app's own
+  .tiiny or .git files) and may load only its own files and encrypted (https) addresses, so it can't read from the
+  Tiiny or the NAS; the app's notification keeps it running while Chrome is in front, and it stops 30 minutes after
+  the last use. Inside the app's preview, picking files now works too.
 
 ## What's new in 5.7.10
 - **Queued shows at once:** after "Ask only these again", 🌙 Tonight or a test sent to the NAS, the NAS queue is read

@@ -4,12 +4,19 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.Socket
 import java.net.URL
 
 /** Code's "Open in Chrome" server: only the project's files, only under its secret path, only for this phone's names. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+@ConscryptMode(ConscryptMode.Mode.OFF)
 class PreviewServerTest {
     private val dir = kotlin.io.path.createTempDirectory("proj").toFile()
     private val secret = File(dir.parentFile, "secret-${System.nanoTime()}.txt").apply { writeText("app data") }
@@ -28,7 +35,7 @@ class PreviewServerTest {
     @Test fun servesTheProjectOnly() {
         File(dir, "index.html").writeText("<p>hi</p>")
         File(dir, "css").mkdirs(); File(dir, "css/a b.css").writeText("p{}")
-        val url = PreviewServer.urlFor(dir, File(dir, "index.html"))
+        val url = PreviewServer.urlFor(androidx.test.core.app.ApplicationProvider.getApplicationContext(), dir, File(dir, "index.html"))
         assertTrue(url.startsWith("http://127.0.0.1:"))
         val (code, body) = get(url)
         assertEquals(200, code); assertEquals("<p>hi</p>", body)
@@ -37,6 +44,9 @@ class PreviewServerTest {
         // Outside the project, or without the secret path: nothing.
         assertEquals(403, get("$base/%2E%2E/${secret.name}").first)
         assertEquals(404, get(base.substringBeforeLast('/') + "/index.html").first)
+        // The app's own files in the project (the Code conversation, git) aren't served.
+        File(dir, ".tiiny").mkdirs(); File(dir, ".tiiny/chat.json").writeText("{}")
+        assertEquals(403, get("$base/.tiiny/chat.json").first)
         val (_, port) = URL(url).let { it.path to it.port }
         val path = URL(url).path
         // Another name for 127.0.0.1 (a page's DNS trick) is refused; a POST too.

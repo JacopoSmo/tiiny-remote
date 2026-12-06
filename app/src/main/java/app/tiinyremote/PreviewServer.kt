@@ -17,9 +17,13 @@ import java.security.SecureRandom
  * - Only this project, read-only: GET and HEAD of its own files, under a random secret path (another app on the phone
  *   that finds the port still can't read anything), with the Host checked (a web page can't reach it by a name that
  *   points to 127.0.0.1).
+ * - Not the app's own files in the project: nothing in a folder or file whose name starts with a dot (.tiiny holds
+ *   the Code conversation, .git the history), so a page can't read and send them.
  * - Its pages carry a rule they can't lift: they load and connect only to themselves and to encrypted addresses
- *   (https, wss), so a page can't reach the Tiiny, the NAS or the router, which speak plain http on the home network.
- * - Ends after 30 minutes without a request, or when another project is opened in it.
+ *   (https, wss), so a page can't read from the Tiiny, the NAS or the router, which speak plain http on the home
+ *   network (a plain link or a page change still goes where it points, as in any browser, without the page seeing it).
+ * - Ends after 30 minutes without a request, or when another project is opened in it; meanwhile the app's
+ *   notification keeps it running, so Android doesn't stop it while Chrome is in front.
  */
 object PreviewServer {
     private const val IDLE_MS = 30 * 60_000L
@@ -47,8 +51,9 @@ object PreviewServer {
 
     /** The address of [page] (a file inside [folder]) for the browser; the server is started for that folder if needed. */
     @Synchronized
-    fun urlFor(folder: File, page: File): String {
+    fun urlFor(ctx: android.content.Context, folder: File, page: File): String {
         val dir = folder.canonicalFile
+        app = ctx.applicationContext
         if (server?.isClosed != false || root != dir) start(dir)
         lastUse = System.currentTimeMillis()
         val rel = page.canonicalFile.relativeTo(dir).invariantSeparatorsPath
@@ -61,7 +66,10 @@ object PreviewServer {
         runCatching { server?.close() }
         server = null
         root = null
+        app?.let { runCatching { Background.set(it, "preview", null) } }
     }
+
+    private var app: android.content.Context? = null
 
     private fun start(dir: File) {
         stop()
@@ -71,6 +79,7 @@ object PreviewServer {
         root = dir
         lastUse = System.currentTimeMillis()
         Thread({ accept(s, dir, token) }, "preview-server").apply { isDaemon = true }.start()
+        app?.let { runCatching { Background.set(it, "preview", "Showing ${dir.name} to Chrome") } }
         runCatching { ApiLog.add("Code: ${dir.name} opened in the browser (only on this phone, read-only, for 30 minutes after the last use)", "Code") }
     }
 
@@ -101,13 +110,19 @@ object PreviewServer {
         if (method != "GET" && method != "HEAD") return reply(out, 405, "Only GET in the preview")
         val host = lines.drop(1).firstOrNull { it.startsWith("host:", true) }?.substringAfter(':')?.trim()
         if (host != "127.0.0.1:$port" && host != "localhost:$port") return reply(out, 403, "Not this phone's")
-        lastUse = System.currentTimeMillis()
         val rawPath = parts[1].substringBefore('?').substringBefore('#')
         if (!rawPath.startsWith("/$key/")) return reply(out, 404, "Not found")
+        lastUse = System.currentTimeMillis()
         val rel = runCatching { URLDecoder.decode(rawPath.removePrefix("/$key/").replace("+", "%2B"), "UTF-8") }.getOrNull()
             ?: return reply(out, 400, "Bad address")
         var f = File(dir, rel).canonicalFile
         if (f != dir && !f.path.startsWith(dir.path + File.separator)) return reply(out, 403, "Not this project's")
+        if (f.relativeTo(dir).invariantSeparatorsPath.split('/').any { it.startsWith(".") }) return reply(out, 403, "Not the page's")
+        // A folder: its index.html, at an address ending in / (so the page's own relative links work).
+        if (f.isDirectory && !rawPath.endsWith("/")) {
+            out.write("HTTP/1.1 301 Moved\r\nLocation: $rawPath/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+            return out.flush()
+        }
         if (f.isDirectory) f = File(f, "index.html")
         if (!f.isFile) return reply(out, 404, "Not found")
         val type = MIME[f.extension.lowercase()] ?: "application/octet-stream"
