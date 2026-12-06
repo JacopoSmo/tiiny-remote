@@ -52,6 +52,8 @@ class Tests(
     internal val clearChatSpeeds: () -> Unit,
     /** Brings a finished NAS job into the app (NightShift.import); its text. */
     internal val importJob: (NasAgent.NasJob) -> String,
+    /** A job was just queued on the NAS: the queue is read again at once, so the page shows it (5.7.9). */
+    internal val onQueued: () -> Unit = {},
 ) {
     // ---------- on the NAS agent: run now (followed here) or tonight ----------
 
@@ -65,6 +67,8 @@ class Tests(
      * in [flow] like a phone test (and Stop reaches it); the models stay untouched by the phone meanwhile. When the
      * NAS can't take it (unreachable, older than 2.0), [fallback] runs it on the phone.
      */
+    private val SENDING = "Sending it to the NAS…"
+
     private fun onNas(
         flow: MutableStateFlow<String?>, kind: String, title: String, spec: JSONObject, night: Boolean,
         /** Told the NAS job's id once it's sent (to know later what it was asked). */
@@ -72,10 +76,14 @@ class Tests(
         fallback: () -> Unit,
     ) {
         if (night) {
+            // One tap, one job: a second tap while it's being sent does nothing (it showed nothing, so it was tapped again).
+            if (flow.value == SENDING) return
+            flow.value = SENDING
             scope.launch {
                 flow.value = try {
                     withContext(Dispatchers.IO) { NightShift.submit(app, kind, "night", title, spec) }.also {
                         onSent(it.id)
+                        onQueued()
                         waitFor(if (flow === _speed) "speed" else "quality", it.id)
                     }
                     NightShift.queuedText(app, title, "The results come into the app in the morning.")
@@ -98,6 +106,7 @@ class Tests(
             try {
                 val job = withContext(Dispatchers.IO) { NightShift.submit(app, kind, "now", title, spec) }
                 onSent(job.id)
+                onQueued()
                 sent = true
                 followedJob = job.id
                 var misses = 0

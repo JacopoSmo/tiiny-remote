@@ -19,6 +19,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.10
+- **Queued shows at once:** after "Ask only these again", 🌙 Tonight or a test sent to the NAS, the NAS queue is read
+  again right away, so "Asked again: in the NAS queue" replaces the buttons at once (before, only at the next sync, so
+  it looked as if nothing happened). A second tap while it's being sent does nothing.
+
 ## What's new in 5.7.9 (NAS agent 2.7.3)
 - **Two recommendation reviews on the NAS both count:** what a review asked was kept in one file, so a second review
   queued before the first came back was lost ("the app no longer knows what it asked"). Each review now keeps its own.
