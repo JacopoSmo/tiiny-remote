@@ -285,6 +285,9 @@ fun AppRoot(vm: MainViewModel) {
     // Start on top, the middle part in your order (Sidebar settings); Activity, Models and Settings always below.
     val sections = listOf(navEntry(9)) + topOrder(s.settings.navOrder).map { i -> navEntry(i) } + listOf(3, 0, 4).map { navEntry(it) }
     var navSettings by remember { mutableStateOf(false) }
+    val look by StartLook.look.collectAsState()
+    val lookCtx = androidx.compose.ui.platform.LocalContext.current
+    remember { StartLook.load(lookCtx) }
     var quitting by remember { mutableStateOf(false) }
     fun go(i: Int) {
         if (i == 6) galleryStart = null // from the menu, the Gallery shows everything
@@ -357,6 +360,8 @@ fun AppRoot(vm: MainViewModel) {
                                 Text(
                                     t, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false),
+                                    color = (if (look.colourElse) StartLook.typeOfTab(tab)?.let { StartLook.colour(it) } else null)
+                                        ?: androidx.compose.ui.graphics.Color.Unspecified,
                                     style = if (compact) MaterialTheme.typography.titleLarge.copy(lineHeight = 24.sp)
                                     else MaterialTheme.typography.titleLarge,
                                 )
@@ -425,11 +430,13 @@ fun AppRoot(vm: MainViewModel) {
                     // Material's bar holds five: the main places; the rest are in the ☰ menu.
                     if (!compact) NavigationBar {
                         for ((label, icon, i) in listOf(0, 2, 1, 6, 7).map { n -> sections.first { it.third == n } }) {
+                            // Colours by type elsewhere (Start settings): each place's icon and name in its type's colour.
+                            val tint = if (look.colourElse) StartLook.typeOfTab(i)?.let { StartLook.colour(it) } else null
                             NavigationBarItem(
                                 selected = tab == i,
                                 onClick = { if (i == 6) galleryStart = null; goTab(i) },
-                                icon = { Icon(icon, contentDescription = null) },
-                                label = { Text(label, maxLines = 1) },
+                                icon = { Icon(icon, contentDescription = null, tint = tint ?: androidx.compose.material3.LocalContentColor.current) },
+                                label = { Text(label, maxLines = 1, color = tint ?: androidx.compose.ui.graphics.Color.Unspecified) },
                             )
                         }
                     }
