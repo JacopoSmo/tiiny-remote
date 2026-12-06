@@ -329,7 +329,7 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask): Qu
  * over nine long answers, streamed: with less, the long tasks (summary, code, the letter) came back ungraded.
  */
 internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: String = "", answers: Int = 1): String {
-    val room = gradeRoom(answers)
+    val room = gradeRoom(answers, reasoning = title.contains("reason", ignoreCase = true))
     val body = JSONObject().put("model", judge).put("stream", true).put("max_tokens", room)
         .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
     // Steady grades at temperature 0, except Qwen models: thinking at 0 is what Qwen warns makes them repeat (a

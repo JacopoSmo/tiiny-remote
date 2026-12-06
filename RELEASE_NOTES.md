@@ -19,6 +19,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.12 (NAS agent 2.7.4)
+- **More room to grade Reasoning:** grading the Reasoning task may think up to 32,000 tokens (twice the room of the
+  others, at least 16,000), on the phone and on the NAS (agent 2.7.4): with nine answers it thought past 16,000 and
+  wrote no grade.
+
 ## What's new in 5.7.11
 - **Code: attach images and files, as in Chat:** ＋ beside the message adds an image (for a model that sees images)
   or up to 5 files (PDF, Office, text), read on the phone and sent with that message.

@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.7.3"
+VERSION = "2.7.4"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -1626,8 +1626,17 @@ def run_speed(j, say):
 GRADE_ROOM = 6000
 
 
-def grade_room(answers):
-    return min(16000, GRADE_ROOM + 1500 * max(0, answers - 1))
+def grade_room(answers, task=None):
+    """Room per grading; a reasoning task up to 32,000 (2.7.4): grading nine answers to it thought until 16,000 and wrote
+    nothing (6 Dec)."""
+    base = GRADE_ROOM + 1500 * max(0, answers - 1)
+    if is_reasoning(task):
+        return max(16000, min(32000, 2 * base))
+    return min(16000, base)
+
+
+def is_reasoning(task):
+    return isinstance(task, dict) and (task.get("id") == "reason" or "reason" in str(task.get("title", "")).lower())
 
 # Room for a thinking model to think before it answers a task. 8,192 wasn't enough for the fresh, harder tasks
 # (reasoning and code came back empty from Arete, Huihui, gpt-oss and Qwen3.8); more costs time only when used.
@@ -1800,7 +1809,7 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
                                          for i, name in enumerate(shown)])
     # Room to think over nine long answers, and streamed (the Tiiny cuts a silent request after 10 minutes):
     # with less, long tasks (summary, code, the letter) came back without a grade.
-    room = grade_room(len(shown))
+    room = grade_room(len(shown), t)
     body = {"model": judge["id"], "temperature": 0.0, "max_tokens": room, "messages": [{"role": "user", "content": prompt}]}
     if "qwen" in judge["id"].lower():
         # Thinking at temperature 0 is what Qwen warns makes it repeat (grading that wrote nothing after 14 min).

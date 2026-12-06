@@ -641,6 +641,14 @@ class Endpoints(unittest.TestCase):
 
 
 
+class GradeRoom(unittest.TestCase):
+    def test_reasoning_gets_up_to_32k(self):
+        self.assertEqual(agent.grade_room(9), 16000)
+        self.assertEqual(agent.grade_room(9, {"id": "reason", "title": "Reasoning"}), 32000)
+        self.assertEqual(agent.grade_room(1, {"id": "x", "title": "Reasoning"}), 16000)
+        self.assertEqual(agent.grade_room(1, {"id": "code", "title": "Code"}), 6000)
+
+
 class SearxRest(unittest.TestCase):
     """Blocked engines: one log line per change, then SearXNG rests and searches go to DuckDuckGo directly."""
 
