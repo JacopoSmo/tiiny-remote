@@ -48,6 +48,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -101,6 +102,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     }
     val stats by vm.stats.collectAsState()
     var sortOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
 
     val active = FILTERS.filter { it.first in filters }
     val recIds = if (s.settings.showRecs) recSet.recs.map { it.id }.toSet() else emptySet()
@@ -113,6 +115,8 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     }
     val list = s.models
         .filter { m -> active.all { it.third(m) } && (REC_FILTER !in filters || recIds.isEmpty() || m.id in recIds) && (typeSel.isEmpty() || m.type in typeSel || CODING in typeSel && m.codes) }
+        // "Search the installed": every word in its name, id, type, size or abilities, as in the Store.
+        .filter { m -> searchWords(query).let { w -> w.isEmpty() || searchHay(m.name, m.id, m.type, "", m.supported).let { h -> w.all { it in h } } } }
         .sortedWith(
             compareBy<ModelInfo>(
                 { if (loadedFirst && it.status != "stopped") 0 else 1 }, // loaded models first, when that's on
@@ -187,34 +191,35 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
             }
             if (s.downloads.isNotEmpty() || s.queued.isNotEmpty()) item { DownloadsCard(s, vm) }
             if (storeView) {
-                item { StoreList(s, vm, stats?.diskFreeGb, typeSel) }
+                item {
+                    StoreList(s, vm, stats?.diskFreeGb, typeSel, filters, recIds) {
+                        filters = it
+                        prefs.edit().putStringSet("filters", it).apply()
+                    }
+                }
             } else {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // As in the Store: search, the space free on the Tiiny, the filter chips, then count, Share and Sort.
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text("Search the installed") },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    stats?.diskFreeGb?.let { freeGb ->
+                        Text(
+                            "Free on the Tiiny: ${Math.round(freeGb)} GB",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (freeGb < 20) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Row(
-                            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            for ((key, label, _) in FILTERS) {
-                                FilterChip(
-                                    selected = key in filters,
-                                    onClick = {
-                                        filters = if (key in filters) filters - key else filters + key
-                                        prefs.edit().putStringSet("filters", filters).apply()
-                                    },
-                                    label = { SignText(tag(label)) },
-                                )
-                            }
-                            // 👍 Recommended: only the recommended models (last, beside Translates).
-                            if (s.settings.showRecs) FilterChip(
-                                selected = REC_FILTER in filters,
-                                onClick = {
-                                    filters = if (REC_FILTER in filters) filters - REC_FILTER else filters + REC_FILTER
-                                    prefs.edit().putStringSet("filters", filters).apply()
-                                },
-                                label = { SignText("👍", modifier = Modifier.semantics { contentDescription = "Only recommended models" }) },
-                            )
+                        FilterChipsRow(filters, s.settings.showRecs, Modifier.weight(1f)) {
+                            filters = it
+                            prefs.edit().putStringSet("filters", it).apply()
                         }
                         Spacer(Modifier.width(8.dp))
                         // Updates at a glance: every model with an update, and the updates under way, in one list.
@@ -275,6 +280,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             val how = listOfNotNull(
                                 active.map { it.second }.plus(if (REC_FILTER in filters) listOf("👍 recommended") else emptyList())
                                     .takeIf { it.isNotEmpty() }?.joinToString(", ", "Only: "),
+                                query.trim().takeIf { it.isNotEmpty() }?.let { "Search: \u201c$it\u201d" },
                                 typeSel.takeIf { it.isNotEmpty() }?.sorted()?.joinToString(", ", "Types: "),
                                 "Sort: ${SORTS.first { it.first == sort }.second} ${if (descending) "↓" else "↑"}",
                                 if (favs.isNotEmpty()) "★ first" else null,
@@ -596,7 +602,6 @@ internal fun ModelCard(
 }
 
 /** The Models page's 👍 chip: only the recommended models. */
-private const val REC_FILTER = "rec"
 
 
 /** A share button for a list: [text] builds what's sent (the list as shown), handed to Android's share sheet. */

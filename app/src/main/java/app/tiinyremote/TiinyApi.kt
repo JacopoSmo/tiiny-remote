@@ -15,7 +15,7 @@ class TiinyException(val kind: Kind, message: String, val busy: Boolean = false)
     enum class Kind { LOCKED, UNAUTHORIZED, UNREACHABLE, NOT_FOUND, HTTP }
 }
 
-private val moeName = Regex("(?i)-A(\\d+(?:\\.\\d+)?)B(?![a-z])")
+internal val moeName = Regex("(?i)-A(\\d+(?:\\.\\d+)?)B(?![a-z])")
 
 /** The embedding model TiinyOS's own search depends on (see ModelInfo.protected). */
 const val PROTECTED_EMBEDDING = "Qwen/Qwen3-Embedding-0.6B"
@@ -133,7 +133,15 @@ data class StoreModel(
     val thinks: Boolean,
     val versionLabel: String,
     val contextWindow: Int?,
-)
+) {
+    // As ModelInfo has them, from what the Store lists: the Models page's filters work on both lists.
+    val isPromptEnhancer get() = isPromptEnhancerName(id) || isPromptEnhancerName(name) || supported.any { "Prompt Enhance" in it }
+    val isChat get() = (type == "Text Generation" || type == "Image-Text-to-Text") && !isPromptEnhancer
+    val makesThings get() = isChat && "Tool Use" in supported
+    val isMoE get() = moeName.containsMatchIn(id) || id.contains("gpt-oss", true)
+    val seesImages get() = isChat && (type == "Image-Text-to-Text" || input.contains("Image"))
+    val thinksToo get() = isChat && (thinks || "Reasoning" in supported)
+}
 
 /** States of an installed model, never a download (whatever list they appear in). */
 private val INSTALLED_STATES = setOf("downloaded", "running", "loading", "unloading", "starting", "stopping", "stopped", "ready", "loaded", "idle", "busy")

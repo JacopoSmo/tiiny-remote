@@ -5,6 +5,7 @@ package app.tiinyremote
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -549,7 +550,54 @@ internal val FILTERS = listOf<Triple<String, String, (ModelInfo) -> Boolean>>(
     Triple("translate", "Translates", { it.isChat }),
 )
 
+/** The same filters for the Store's models (from what the Store lists), by the same keys. */
+internal val STORE_FILTERS = mapOf<String, (StoreModel) -> Boolean>(
+    "chat" to { it.isChat },
+    "makes" to { it.makesThings },
+    "moe" to { it.isMoE },
+    "sees" to { it.seesImages },
+    "thinks" to { it.thinksToo },
+    "translate" to { it.isChat },
+)
+
 internal val SORTS = listOf("name" to "Name", "npu" to "NPU load", "rec" to "Recommended", "type" to "Type")
+
+/** The Store sorts as Installed does, and by Newest (only the Store gives each model a date). */
+internal val STORE_SORTS = SORTS + ("new" to "Newest")
+
+/** "👍 only the recommended": a filter key beside FILTERS'. */
+internal const val REC_FILTER = "rec"
+
+/**
+ * The Models page's filter chips, the same on Installed and the Store: Chat, Makes things, Mixture of experts, Sees
+ * images, Thinks, Translates, and 👍 (only the recommended).
+ */
+@androidx.compose.runtime.Composable
+internal fun FilterChipsRow(filters: Set<String>, showRecs: Boolean, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, onChange: (Set<String>) -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+    ) {
+        for ((key, label, _) in FILTERS) androidx.compose.material3.FilterChip(
+            selected = key in filters,
+            onClick = { onChange(if (key in filters) filters - key else filters + key) },
+            label = { SignText(tag(label)) },
+        )
+        if (showRecs) androidx.compose.material3.FilterChip(
+            selected = REC_FILTER in filters,
+            onClick = { onChange(if (REC_FILTER in filters) filters - REC_FILTER else filters + REC_FILTER) },
+            label = {
+                SignText("👍", modifier = androidx.compose.ui.Modifier.semantics { contentDescription = "Only recommended models" })
+            },
+        )
+    }
+}
+
+/** Search by what a model is: every word typed must be in its name, id, type (or an everyday word for it), size or abilities. */
+internal fun searchWords(query: String) = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
+
+internal fun searchHay(name: String, id: String, type: String, params: String, supported: List<String>) =
+    listOf(name, id, type, TYPE_WORDS[type].orEmpty(), params, supported.joinToString(" ")).joinToString(" ").lowercase()
 
 @Composable
 internal fun SecretField(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier.fillMaxWidth()) {
