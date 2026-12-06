@@ -19,6 +19,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.19
+- **The helper and the d3 decision model stay loaded:** when a model needs room (Chat, Code, Create, loading one
+  yourself), the helper (while it's on) and d3 (with Thinking on Auto kept loaded) are unloaded only if nothing else
+  frees enough; the other models make room first.
+
 ## What's new in 5.7.18
 - **Speech channel, looked at again:** it greets with its audio format only while a voice model runs (during a NAS
   test everything is unloaded). Until it has, the app looks again every 10 minutes while it's open, sends nothing, and

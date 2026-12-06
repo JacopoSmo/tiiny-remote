@@ -93,6 +93,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun pollLoop() {
         while (true) {
             refresh()
+            Tools.KeepLoaded.ids = keepIds()
             val s = _state.value
             val fast = s.device == DeviceState.LOCKED || s.unlocking || s.working.isNotEmpty() || s.vpn.switching ||
                 s.models.any { it.status == "loading" }
@@ -341,7 +342,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * enough, else the fewest models together (largest first). The Tiiny's own suggestion is just one model, often too
      * small, so it took several questions and unloaded models for nothing. Empty when the shares aren't known.
      */
+    /** The helper (when on) and the d3 decision model (Thinking on Auto kept loaded): unloaded last to make room. */
+    private fun keepIds(): Set<String> {
+        val st = settings
+        val models = _state.value.models
+        return buildSet {
+            if (st.helperOn && st.helperModel.isNotBlank()) add(st.helperModel)
+            if (st.keepDecide) models.filter { it.running && it.isDecider }.forEach { add(it.id) }
+        }
+    }
+
     private fun roomFor(targetId: String, plan: Plan): List<ModelInfo> {
+        Tools.KeepLoaded.ids = keepIds()
         val need = (plan.npuRequired ?: return emptyList()) - (plan.npuAvailable ?: return emptyList())
         val loaded = _state.value.models.filter { it.running && it.id != targetId && it.npuUsage != null }
         val ids = Tools.pickRoom(loaded.associate { it.id to it.npuUsage!! }, need)

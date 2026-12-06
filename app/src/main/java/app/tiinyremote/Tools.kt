@@ -70,13 +70,23 @@ object Tools {
         throw MediaException("${short(model)} didn't finish loading.")
     }
 
+    /** Models that make room last (the helper and the d3 decision model while in use); kept up to date by MainViewModel. */
+    object KeepLoaded {
+        @Volatile var ids: Set<String> = emptySet()
+    }
+
     /**
      * What to unload to free [need] percent of the NPU, from the loaded models' shares (id → %): the smallest single
      * model that frees enough, else the fewest together (largest first); empty when even all of them aren't enough.
      * The Tiiny's own suggestion is one model at a time, often too small: models were unloaded for nothing.
      */
-    fun pickRoom(loaded: Map<String, Double>, need: Double): List<String> {
+    fun pickRoom(loaded: Map<String, Double>, need: Double, keep: Set<String> = KeepLoaded.ids): List<String> {
         if (need <= 0) return emptyList()
+        // The helper and the d3 decision model stay while Chat and Code use them: the others make room first, and
+        // they go only when nothing else frees enough.
+        if (keep.isNotEmpty() && loaded.keys.any { it in keep }) {
+            pickRoom(loaded.filterKeys { it !in keep }, need, emptySet()).takeIf { it.isNotEmpty() }?.let { return it }
+        }
         loaded.filter { it.value >= need }.minByOrNull { it.value }?.let { return listOf(it.key) }
         val out = ArrayList<String>()
         var freed = 0.0
