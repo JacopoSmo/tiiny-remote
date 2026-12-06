@@ -679,6 +679,46 @@ class SearxRest(unittest.TestCase):
         self.assertEqual(agent.SEARX_DOWN["strikes"], 1)
         self.assertEqual(len(self.lines), 2)
 
+
+class SshKeptOpen(unittest.TestCase):
+    """Temperatures over one kept-open SSH connection (2.7.6): the first reading logs in plainly, later ones use it."""
+
+    def setUp(self):
+        self.saved = dict(agent.SSH_KEX)
+        agent.SSH_KEX.clear()
+
+    def tearDown(self):
+        agent.SSH_KEX.clear()
+        agent.SSH_KEX.update(self.saved)
+
+    def run_read(self, out, rc=0):
+        calls = []
+
+        def fake(cmd, **k):
+            calls.append(cmd)
+            return mock.Mock(returncode=rc, stdout=out, stderr="debug1: kex: algorithm: sntrup761x25519-sha512")
+        with mock.patch.object(agent, "tiiny_host", return_value="10.0.0.5"), mock.patch.object(agent, "ssh_key"), \
+                mock.patch.object(agent, "ssh_master", return_value=True) as master, \
+                mock.patch.object(agent, "ssh_master_stop") as stop, mock.patch.object(agent.subprocess, "run", side_effect=fake):
+            try:
+                agent.read_temps()
+            except RuntimeError:
+                pass
+        return calls, master, stop
+
+    def test_first_plain_then_kept_open(self):
+        calls, master, _ = self.run_read("lm75 5-0049 temp1 41000\n")
+        self.assertNotIn("ControlMaster=no", calls[0])
+        master.assert_not_called()
+        calls, master, _ = self.run_read("lm75 5-0049 temp1 41000\n")
+        self.assertIn("ControlMaster=no", calls[0])
+        self.assertIn("ControlPath=" + agent.SSH_MUX, calls[0])
+
+    def test_broken_connection_is_closed(self):
+        agent.SSH_KEX["kex"] = "x"
+        _, _, stop = self.run_read("", rc=255)
+        stop.assert_called_once()
+
 if __name__ == "__main__":
     unittest.main()
 

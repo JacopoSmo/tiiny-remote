@@ -19,6 +19,14 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.14 (NAS agent 2.7.6)
+- **Live NPU status (TiinyOS 0.1.61):** while the app is open it follows the Tiiny's NPU status as it changes (a
+  WebSocket) instead of asking every 5 seconds, and a new NPU fault shows the moment the Tiiny reports it. On an older
+  TiinyOS, or if its messages aren't what the app expects, the log says so once and the app asks every 5 s as before.
+- **One SSH connection for the temperatures (agent 2.7.6):** the agent keeps one connection to the Tiiny open and reads
+  the sensors over it each minute, instead of logging in every minute (787 logins in 13 hours in the Tiiny's journal).
+  It still runs only the one command the key is allowed; after a Tiiny restart it opens the connection again.
+
 ## What's new in 5.7.13 (NAS agent 2.7.5)
 - **Quality tests on the NAS from a clean slate:** as the speed test and the phone's quality test, only the model
   answering (or grading) is loaded; the helper, the decision, embedding, OCR and voice models are unloaded meanwhile

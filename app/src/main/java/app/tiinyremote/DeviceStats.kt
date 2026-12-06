@@ -141,9 +141,11 @@ object Stats {
             return sys
         }
         try {
-            val r = c.request("GET", "/api/v1/npu/status", null, 5, log = false)
-            if (r.ok) {
-                val o = r.json()
+            // The live feed's last message when it's open (TiinyOS 0.1.61), else asked now.
+            val live = NpuFeed.fresh(c.base)
+            val r = if (live == null) c.request("GET", "/api/v1/npu/status", null, 5, log = false) else null
+            if (live != null || r!!.ok) {
+                val o = live ?: r!!.json()
                 if (!logged) {
                     logged = true
                     ApiLog.add("npu/status: ${o.toString().take(600)}")
