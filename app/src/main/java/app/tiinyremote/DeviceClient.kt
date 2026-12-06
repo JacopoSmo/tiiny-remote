@@ -43,6 +43,9 @@ class MediaException(message: String) : Exception(message)
 @Volatile private var systemOneNamed = true
 
 class DeviceClient(url: String, private val key: String) {
+    /** The key, for the live channels (a WebSocket carries it as its subprotocol). */
+    internal val apiKey get() = key
+
     val base = TiinyApi.normalize(url)
 
     fun quote(s: String) = TiinyApi.quote(s)

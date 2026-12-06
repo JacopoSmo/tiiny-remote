@@ -239,6 +239,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         model: String, mode: String, depth: String, text: String, usesTools: Boolean = true, decider: String? = null,
         /** As in Chat: an image (a data: address, for a model that sees images) and files read on the phone. */
         image: String? = null, files: List<PickedFile> = emptyList(),
+        /** On Auto without a decision model: the loaded helper picks the depth (Speed test → Auto thinking asks the helper). */
+        helper: String? = null,
     ) {
         val p = _current.value ?: run { _note.value = "Make a project first (⋮ → New project)."; return }
         if (_busy.value != null || (text.isBlank() && image == null && files.isEmpty())) return
@@ -278,12 +280,14 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     val tools = toolSpecs(mode == "build")
                     // A model not marked for tool use answers in one go (with code to copy) instead of using the files.
                     val rounds = if (!usesTools) 0 else if (mode == "build") 30 else 8
-                    // How deeply to think, as in Chat: Auto asks a loaded d3 model (5 s at most), else the app's own rule.
+                    // How deeply to think, as in Chat: Auto asks a loaded decision model (5 s at most), else the
+                    // helper (10 s at most, when allowed), else the app's own rule.
                     val level = when {
                         tm == "none" -> "off"
                         // Auto never thinks less than Mid here: work on code isn't small talk (issue #1: a Build picked
                         // Low and thought past its 16k room).
                         depth == "auto" -> (decider?.let { d -> runCatching { DecisionTest.d3(c, d, text, timeoutSec = 5).first }.getOrNull() }
+                            ?: helper?.let { h -> runCatching { DecisionTest.helper(c, h, text, timeoutSec = 10) }.getOrNull() }
                             ?: autoDepth(text)).let { if (it == "low" || it == "off") "medium" else it }
                             .also { ApiLog.add("Code: thinking on Auto: ${DEPTH_LABELS[it]} for this request", "Code") }
                         depth == "off" && tm == "always" -> "low"

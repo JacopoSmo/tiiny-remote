@@ -313,13 +313,17 @@ object NpuFeed {
     }
 
     /** A client frame (masked, as the protocol requires). */
+    /** One text message from the client (masked, as the protocol asks). */
+    internal fun sendText(out: OutputStream, text: String) = frame(out, 0x1, text.toByteArray(Charsets.UTF_8))
+
     private fun frame(out: OutputStream, op: Int, data: ByteArray) {
         val m = ByteArray(4).also { SecureRandom().nextBytes(it) }
         val h = java.io.ByteArrayOutputStream()
         h.write(0x80 or op)
         when {
             data.size < 126 -> h.write(0x80 or data.size)
-            else -> { h.write(0x80 or 126); h.write(data.size shr 8 and 0xFF); h.write(data.size and 0xFF) }
+            data.size < 65536 -> { h.write(0x80 or 126); h.write(data.size shr 8 and 0xFF); h.write(data.size and 0xFF) }
+            else -> { h.write(0x80 or 127); for (i in 7 downTo 0) h.write((data.size.toLong() shr (8 * i) and 0xFF).toInt()) }
         }
         h.write(m)
         for (i in data.indices) h.write(data[i].toInt() xor m[i % 4].toInt())

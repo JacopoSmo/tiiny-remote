@@ -138,6 +138,15 @@ fun Tools.speech(
     }
     val noVoice = speaker.isNullOrBlank() && design.isNullOrBlank() && refAudio == null
     if (language.isNotBlank()) body.put("language", language)
+    // TiinyOS 0.1.61: streamed through the live speech channel, heard while it's spoken (a built-in voice or the
+    // model's own; a clone or a designed voice the usual way). Anything that doesn't fit: the usual way below.
+    if (refAudio == null && design.isNullOrBlank() && newTiinyOs(c)) {
+        StreamSpeech.speak(c, c.apiKey, model, text, speaker, language, p)?.let { wav ->
+            val id = store.newId()
+            val file = store.saveFile(id, "speech.wav", wav)
+            return ResultEntry(id, "speech", "Voice: ${text.take(60)}", listOf(file), text, model, System.currentTimeMillis())
+        }
+    }
     val parts = chunks(text)
     val wavs = ArrayList<ByteArray>()
     // Up to TiinyOS 0.1.39, the voice model's own port first, where this connection reaches it (home Wi-Fi or the
