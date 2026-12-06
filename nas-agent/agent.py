@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.7.5"
+VERSION = "2.7.6"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -3028,6 +3028,57 @@ def parse_temps(text):
 
 SSH_KEX = {}  # the key exchange the Tiiny's SSH agreed to, read once (agent 2.7.0)
 
+# One SSH connection kept open (2.7.6): each minute's reading is a new channel on it, not a new login, so the Tiiny's
+# journal no longer gets a login every minute (787 in 13 hours on 6 Dec). The connection runs nothing itself (-N); a
+# reading still runs only the one command the key is allowed. In the container, not on /data (a NAS share may not
+# take sockets). If it's gone (the Tiiny restarted), the next reading opens it again; if that fails, a plain login.
+SSH_MUX = "/tmp/tiiny-ssh-mux"
+SSH_MASTER = {"proc": None, "host": ""}
+SSH_MASTER_LOCK = threading.Lock()
+
+
+def ssh_base(host, log_level="ERROR"):
+    return ["ssh", "-p", str(SSH_PORT), "-i", SSH_KEY, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+            "-o", "ConnectTimeout=6", "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=" + SSH_HOSTS,
+            "-o", "LogLevel=" + log_level]
+
+
+def ssh_master_stop():
+    p = SSH_MASTER["proc"]
+    if p is not None:
+        if p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(5)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait(5)
+    SSH_MASTER.update(proc=None, host="")
+    try:
+        os.remove(SSH_MUX)
+    except OSError:
+        pass
+
+
+def ssh_master(host):
+    """The kept-open connection to [host], opened if needed; False if it can't be (the reading logs in plainly)."""
+    with SSH_MASTER_LOCK:
+        p = SSH_MASTER["proc"]
+        if p is not None and p.poll() is None and SSH_MASTER["host"] == host and os.path.exists(SSH_MUX):
+            return True
+        ssh_master_stop()
+        p = subprocess.Popen(ssh_base(host) + ["-M", "-N", "-o", "ControlPath=" + SSH_MUX, "-o", "ControlPersist=no",
+                                               "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3", "tiiny@" + host],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        SSH_MASTER.update(proc=p, host=host)
+        until = time.time() + 10
+        while time.time() < until and p.poll() is None and not os.path.exists(SSH_MUX):
+            time.sleep(0.2)
+        if p.poll() is None and os.path.exists(SSH_MUX):
+            return True
+        ssh_master_stop()
+        return False
+
 
 def read_temps():
     """One reading; raises RuntimeError with a plain reason."""
@@ -3035,9 +3086,10 @@ def read_temps():
     if not host:
         raise RuntimeError("The app hasn't sent the Tiiny's address yet.")
     ssh_key()
-    cmd = ["ssh", "-p", str(SSH_PORT), "-i", SSH_KEY, "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
-           "-o", "ConnectTimeout=6", "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=" + SSH_HOSTS,
-           "-o", "LogLevel=" + ("ERROR" if SSH_KEX else "DEBUG1"), "-T", "tiiny@" + host]
+    # The first reading logs in plainly, with the key exchange noted; then over the kept-open connection.
+    mux = bool(SSH_KEX) and ssh_master(host)
+    cmd = ssh_base(host, "ERROR" if SSH_KEX else "DEBUG1") + \
+        (["-o", "ControlMaster=no", "-o", "ControlPath=" + SSH_MUX] if mux else []) + ["-T", "tiiny@" + host]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
@@ -3058,6 +3110,10 @@ def read_temps():
         raise RuntimeError("The Tiiny's identity changed (a reset or update?). If that's expected, delete "
                            "/data/ssh/known_hosts on the NAS and restart the agent.")
     if r.returncode != 0 and not r.stdout:
+        if mux:
+            # The kept-open connection broke (the Tiiny restarted, say): closed; the next minute opens it again.
+            with SSH_MASTER_LOCK:
+                ssh_master_stop()
         raise RuntimeError("The Tiiny isn't reachable for this (port %d): %s" % (SSH_PORT, err[:200] or "no answer"))
     temps = parse_temps(r.stdout)
     if not temps:

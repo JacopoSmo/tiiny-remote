@@ -62,13 +62,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Runs while the app is on screen, beside pollLoop. */
     suspend fun statsLoop() {
         var last = 0L
-        while (true) {
-            val every = if (statsOpen) 3_000L else 5_000L
-            if (System.currentTimeMillis() - last >= every) {
-                readStats()
-                last = System.currentTimeMillis()
+        // A change in the NPU's fault on the live feed is read at once, not at the next round.
+        val kick = java.util.concurrent.atomic.AtomicBoolean(false)
+        NpuFeed.onChange = { kick.set(true) }
+        try {
+            while (true) {
+                val s = _state.value
+                if (s.device == DeviceState.ONLINE && s.settings.tiinyConfigured) {
+                    val c = DeviceClient(s.settings.tiinyUrl, s.settings.apiKey)
+                    NpuFeed.keep(c.base, s.settings.apiKey)
+                }
+                val every = if (statsOpen) 3_000L else 5_000L
+                if (kick.getAndSet(false) || System.currentTimeMillis() - last >= every) {
+                    readStats()
+                    last = System.currentTimeMillis()
+                }
+                delay(1_000)
             }
-            delay(1_000)
+        } finally {
+            NpuFeed.onChange = null
+            NpuFeed.stop()
         }
     }
 
