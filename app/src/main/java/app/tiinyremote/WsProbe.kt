@@ -9,49 +9,69 @@ import java.net.Socket
 import java.net.URI
 
 /**
- * A look at the Tiiny's other WebSockets (TiinyOS 0.1.61), once per app version: whether each one connects, and the
- * form of what it sends by itself in its first seconds, to build on them (running models, speech). Only the form goes
- * into the log (keys, kinds, lengths: never a value), and nothing is sent to them, so nothing is loaded or spoken.
+ * A look at the Tiiny's WebSockets (TiinyOS 0.1.61), once per app version: which address and which way of passing
+ * the key each one takes, and the form of what it sends by itself in its first seconds, to build on them (NPU status,
+ * running models, speech). Only the form goes into the log (keys, kinds, lengths: never a value), and nothing is sent
+ * to them, so nothing is loaded or spoken. The NPU status's working address and way are kept for the live feed.
  */
 object WsProbe {
+    private const val NPU = "NPU status"
     private val TARGETS = listOf(
-        Triple("running models", "/services/model/api/v1/models/running/ws", "/api/v1/models/running/ws"),
-        Triple("speech", "/services/tts/v1/synthesize/ws", null),
-        Triple("model check", "/services/model/v1/model/check/ws", null),
+        NPU to listOf(NpuFeed.PATH, "/api/v1/npu/status", "/services/model/api/v1/models/npu/status/ws", "/api/v1/models/npu/status/ws"),
+        "running models" to listOf("/services/model/api/v1/models/running/ws", "/api/v1/models/running/ws"),
+        "speech" to listOf("/services/tts/v1/synthesize/ws"),
+        "model check" to listOf("/services/model/v1/model/check/ws", "/v1/model/check/ws"),
     )
+    private val AUTHS = listOf(NpuFeed.AUTH_HEADER to "key as Bearer", NpuFeed.AUTH_PROTOCOL to "key as subprotocol", NpuFeed.AUTH_BOTH to "key both ways", 0 to "no key")
 
     /** Runs the look once per app version and Tiiny (in the background; the log has the outcome). */
     fun once(ctx: Context, base: String, key: String) {
         if (!base.startsWith("http://")) return
         val prefs = ctx.getSharedPreferences("ws_probe", Context.MODE_PRIVATE)
+        // What worked before for this Tiiny is used at once.
+        if (prefs.getString("npu_base", "") == base) prefs.getString("npu_path", null)?.let { NpuFeed.accepted(it, prefs.getInt("npu_auth", NpuFeed.AUTH_HEADER)) }
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
         val mark = "$version|$base"
         if (prefs.getString("done", "") == mark) return
         prefs.edit().putString("done", mark).apply()
         Thread({
-            val lines = TARGETS.map { (name, path, alt) ->
-                val first = probe(base, key, path)
-                if (alt != null && first.startsWith("refused (HTTP 404")) "$name: $path $first; $alt ${probe(base, key, alt)}"
-                else "$name: $path $first"
+            val lines = TARGETS.map { (name, paths) ->
+                val fails = LinkedHashMap<String, MutableList<String>>()
+                var found: String? = null
+                loop@ for (path in paths) for ((auth, how) in AUTHS) {
+                    val (ok, what) = probe(base, key, path, auth)
+                    if (ok) {
+                        found = "$path ($how): $what"
+                        if (name == NPU) {
+                            NpuFeed.accepted(path, auth)
+                            prefs.edit().putString("npu_base", base).putString("npu_path", path).putInt("npu_auth", auth).apply()
+                        }
+                        break@loop
+                    }
+                    fails.getOrPut(what) { mutableListOf() } += "$path ($how)"
+                }
+                "$name: " + (found ?: ("refused every way: " + fails.entries.joinToString("; ") { (what, where) -> "$what ← ${where.size} tries" })) +
+                    if (found != null && fails.isNotEmpty()) " (before it: ${fails.keys.joinToString("; ")})" else ""
             }
             ApiLog.add("WebSocket look (form only, no values):\n" + lines.joinToString("\n"), "Device")
         }, "ws-probe").apply { isDaemon = true; start() }
     }
 
-    /** One WebSocket: connects, then notes the form of up to 3 messages that come within 8 s. */
-    internal fun probe(base: String, key: String, path: String, waitMs: Int = 8_000): String {
+    /** One WebSocket: (connected?, what happened); on connecting, the form of up to 3 messages that come within 8 s. */
+    internal fun probe(base: String, key: String, path: String, auth: Int = NpuFeed.AUTH_HEADER, waitMs: Int = 8_000): Pair<Boolean, String> {
         return try {
             val u = URI(base)
-            val host = u.host ?: return "no address"
+            val host = u.host ?: return false to "no address"
             val port = if (u.port > 0) u.port else 80
             Socket().use { s ->
                 s.connect(InetSocketAddress(host, port), 5_000)
+                s.soTimeout = 8_000
                 val out = s.getOutputStream()
                 val inp = BufferedInputStream(s.getInputStream())
                 try {
-                    NpuFeed.handshake(out, inp, host, port, key, path)
+                    NpuFeed.handshake(out, inp, host, port, key, path, auth)
                 } catch (e: NpuFeed.FeedRefused) {
-                    return "refused (${e.message?.removePrefix("the Tiiny answered ")})"
+                    return false to "refused (${e.message})"
                 }
                 val until = System.currentTimeMillis() + waitMs
                 val seen = ArrayList<String>()
@@ -62,11 +82,11 @@ object WsProbe {
                     val m = try { NpuFeed.readAny(inp, out) } catch (e: java.net.SocketTimeoutException) { break } ?: break
                     seen += describe(m.first, m.second)
                 }
-                "connected; " + if (seen.isEmpty()) "nothing sent by itself in ${waitMs / 1000} s (it may wait for a request)"
-                else "${seen.size} message(s): " + seen.distinct().joinToString(" | ")
+                true to ("connected; " + if (seen.isEmpty()) "nothing sent by itself in ${waitMs / 1000} s (it may wait for a request)"
+                else "${seen.size} message(s): " + seen.distinct().joinToString(" | "))
             }
         } catch (e: Exception) {
-            "couldn't connect (${e.javaClass.simpleName})"
+            false to "couldn't connect (${e.javaClass.simpleName})"
         }
     }
 

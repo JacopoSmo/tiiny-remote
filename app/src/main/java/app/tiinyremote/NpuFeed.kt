@@ -53,6 +53,15 @@ object NpuFeed {
         thread = Thread({ run(base, key) }, "npu-feed").apply { isDaemon = true; start() }
     }
 
+    /** The probe found how the Tiiny takes it: used from now on, and tried again at once. */
+    @Synchronized
+    fun accepted(path: String, auth: Int) {
+        this.path = path
+        this.auth = auth
+        offUntil = 0L
+        startedAt = 0L
+    }
+
     /** Closes it (the app left the screen). */
     @Synchronized
     fun stop() {
@@ -79,7 +88,7 @@ object NpuFeed {
                 s.soTimeout = 30_000 // the Tiiny sends every few seconds; 30 s of silence counts as gone
                 val out = s.getOutputStream()
                 val inp = BufferedInputStream(s.getInputStream())
-                handshake(out, inp, host, port, key, PATH)
+                handshake(out, inp, host, port, key, path, auth)
                 while (!s.isClosed) {
                     val text = readMessage(inp, out) ?: break
                     val o = runCatching { JSONObject(text) }.getOrNull()
@@ -116,11 +125,24 @@ object NpuFeed {
 
     class FeedRefused(msg: String) : Exception(msg)
 
-    internal fun handshake(out: OutputStream, inp: InputStream, host: String, port: Int, key: String, path: String) {
+    /**
+     * How the key goes along: AUTH_HEADER as for every other request (Authorization: Bearer), AUTH_PROTOCOL as the
+     * Tiiny's box-openapi also names it (Sec-WebSocket-Protocol: bearer, <key>), or both. The probe finds which works.
+     */
+    const val AUTH_HEADER = 1
+    const val AUTH_PROTOCOL = 2
+    const val AUTH_BOTH = 3
+
+    /** The path and the way of passing the key that the Tiiny accepted (WsProbe sets them; until then the documented ones). */
+    @Volatile var path = PATH
+    @Volatile var auth = AUTH_HEADER
+
+    internal fun handshake(out: OutputStream, inp: InputStream, host: String, port: Int, key: String, path: String, auth: Int = AUTH_HEADER) {
         val nonce = Base64.getEncoder().encodeToString(ByteArray(16).also { SecureRandom().nextBytes(it) })
         val req = StringBuilder("GET $path HTTP/1.1\r\nHost: $host" + (if (port != 80) ":$port" else "") + "\r\n")
             .append("Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: $nonce\r\n")
-        if (key.isNotBlank()) req.append("Authorization: Bearer $key\r\n")
+        if (key.isNotBlank() && auth and AUTH_HEADER != 0) req.append("Authorization: Bearer $key\r\n")
+        if (key.isNotBlank() && auth and AUTH_PROTOCOL != 0) req.append("Sec-WebSocket-Protocol: bearer, $key\r\n")
         out.write(req.append("\r\n").toString().toByteArray(Charsets.ISO_8859_1))
         out.flush()
         val head = StringBuilder()
@@ -134,7 +156,17 @@ object NpuFeed {
         }
         val lines = head.lines()
         val status = lines.first().split(' ').getOrNull(1)
-        if (status != "101") throw FeedRefused("the Tiiny answered HTTP $status (TiinyOS before 0.1.61?)")
+        if (status != "101") {
+            // What the Tiiny says about it (a short body, if any): it tells a refused key from a missing route.
+            val len = lines.firstOrNull { it.startsWith("content-length:", true) }?.substringAfter(':')?.trim()?.toIntOrNull() ?: 0
+            val body = if (len in 1..4096) runCatching { String(readN(inp, len)).replace(Regex("\\s+"), " ").take(120) }.getOrDefault("") else ""
+            val why = when (status) {
+                "401", "403" -> "the key was refused"
+                "404" -> "not there (TiinyOS before 0.1.61?)"
+                else -> "not a WebSocket here"
+            }
+            throw FeedRefused("HTTP $status, $why" + if (body.isNotBlank()) ": $body" else "")
+        }
         val accept = lines.firstOrNull { it.startsWith("sec-websocket-accept:", true) }?.substringAfter(':')?.trim()
         val want = Base64.getEncoder().encodeToString(
             MessageDigest.getInstance("SHA-1").digest((nonce + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()),
