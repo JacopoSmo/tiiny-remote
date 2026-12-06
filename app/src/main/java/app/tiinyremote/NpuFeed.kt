@@ -33,6 +33,7 @@ object NpuFeed {
     @Volatile private var thread: Thread? = null
     @Volatile private var socket: Socket? = null
     @Volatile private var said = ""
+    @Volatile private var startedAt = 0L
 
     /** Called on a message whose NPU fault (reason, failure or status) differs from the last one's. */
     @Volatile var onChange: (() -> Unit)? = null
@@ -44,8 +45,11 @@ object NpuFeed {
     @Synchronized
     fun keep(base: String, key: String) {
         if (!base.startsWith("http://")) return
-        if (base != forBase) { stop(); forBase = base; offUntil = 0L }
-        if (thread?.isAlive == true || System.currentTimeMillis() < offUntil) return
+        if (base != forBase) { stop(); forBase = base; offUntil = 0L; startedAt = 0L }
+        val now = System.currentTimeMillis()
+        // Lost: opened again after 10 s at the soonest (asking every 5 s covers the gap).
+        if (thread?.isAlive == true || now < offUntil || now - startedAt < 10_000) return
+        startedAt = now
         thread = Thread({ run(base, key) }, "npu-feed").apply { isDaemon = true; start() }
     }
 
