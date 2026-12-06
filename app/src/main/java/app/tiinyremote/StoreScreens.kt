@@ -232,7 +232,11 @@ internal fun StoreList(
                 filters.all { f -> if (f == REC_FILTER) recIds.isEmpty() || m.id in recIds else STORE_FILTERS[f]?.invoke(m) ?: true }
         }.let { all -> storeSearch(query, all) }.let { l ->
             // A search puts name matches first; without one, the sort chosen decides.
-            if (searchWords(query).isNotEmpty()) l else l.sortedWith(if (descending) byKey.reversed() else byKey)
+            if (searchWords(query).isNotEmpty()) l
+            // By date: ↓ newest first, the names A–Z within a day either way.
+            else if (sort == "new") l.sortedWith(compareBy<StoreModel> { it.versionLabel.filter(Char::isDigit).padStart(14, '0') }
+                .let { if (descending) it.reversed() else it }.thenBy { it.name.lowercase() })
+            else l.sortedWith(if (descending) byKey.reversed() else byKey)
         }
         if (s.store != null) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(

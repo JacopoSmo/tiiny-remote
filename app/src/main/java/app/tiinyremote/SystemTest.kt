@@ -89,9 +89,15 @@ fun Tests.systemTest(vm: MainViewModel) {
                     vm.unlock()
                     var waited = 0
                     // Until it's unlocked, or the unlock stopped (said in the log), at most 5 minutes.
-                    while (waited < 300 && vm.state.value.device == DeviceState.LOCKED && (waited < 6 || vm.state.value.unlocking)) { kotlinx.coroutines.delay(2_000); waited += 2 }
-                    add(if (vm.state.value.device != DeviceState.LOCKED) SysCheck("Unlock Tiiny", "ok", "was locked; unlocked now")
-                    else SysCheck("Unlock Tiiny", "fail", "still locked after 5 minutes", "Activity → the Unlock lines say why; or open TiinyOS on a computer"))
+                    // Until it answers unlocked (its services restart after the login), or the unlock stopped; 5 minutes at most.
+                    while (waited < 300 && vm.state.value.device != DeviceState.ONLINE && (waited < 6 || vm.state.value.unlocking)) { kotlinx.coroutines.delay(2_000); waited += 2 }
+                    add(
+                        when {
+                            vm.state.value.device == DeviceState.ONLINE -> SysCheck("Unlock Tiiny", "ok", "was locked; unlocked now")
+                            waited >= 300 -> SysCheck("Unlock Tiiny", "fail", "not unlocked after 5 minutes", "Activity → the Unlock lines say why; or open TiinyOS on a computer")
+                            else -> SysCheck("Unlock Tiiny", "fail", "the unlock stopped", "Activity → the Unlock lines say why; check the Tiiny's password in Settings")
+                        },
+                    )
                 }
             }
             // Unlocking after a restart: the direct way (the Tiiny's password) or through the NAS (its login).

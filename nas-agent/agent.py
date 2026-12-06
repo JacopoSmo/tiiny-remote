@@ -2656,8 +2656,11 @@ def run_decision(j, say):
         except Exception as e:
             log(f"Decision test, {m.get('name')}: couldn't load ({e})")
             # Shown as not answered, so the app lists it rather than leaving it out.
-            out.append({"id": m["id"], "name": m.get("name", m["id"]), "kind": kind, "right": 0, "asked": len(qs),
-                        "median": 0.0, "failed": len(qs), "easy": -1, "wrong": -1})
+            gone = {"id": m["id"], "name": m.get("name", m["id"]), "kind": kind, "right": 0, "asked": len(qs),
+                    "failed": len(qs), "easy": -1, "wrong": -1}
+            if isinstance(m.get("npu"), (int, float)) and not isinstance(m.get("npu"), bool):
+                gone["npu"] = m["npu"]
+            out.append(gone)
             continue
         right = failed = 0
         secs, sent = [], []

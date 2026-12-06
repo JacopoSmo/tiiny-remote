@@ -160,7 +160,7 @@ data class DecisionRecord(
 ) {
     val fits get() = DecisionTest.fits(npu.takeIf { !it.isNaN() })
 
-    fun line() = "$name: $right of $asked right, ${SpeedMath.f(medianSec)} s per question, " +
+    fun line() = "$name: $right of $asked right, " + (if (medianSec.isNaN()) "" else "${SpeedMath.f(medianSec)} s per question, ") +
         (if (npu.isNaN()) "NPU ?" else "${Math.round(npu)}% of the NPU") +
         (if (!fits) " (too big to keep loaded)" else "") + (if (failed > 0) ", $failed without an answer" else "") +
         if (easySent >= 0) "; easy ones to the helper: $easySent of 4" + (if (wrongSent > 0) ", $wrongSent harder too" else "") else ""

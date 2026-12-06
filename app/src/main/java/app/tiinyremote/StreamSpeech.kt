@@ -61,10 +61,15 @@ object StreamSpeech {
                         runCatching { NpuFeed.sendText(out, JSONObject().put("type", "stop").toString()) }
                         throw MediaException("Stopped")
                     }
-                    val m = try { NpuFeed.readAny(inp, out) } catch (e: java.net.SocketTimeoutException) {
+                    // Waits only for a message's first byte in short steps (never mid-frame), then reads it whole.
+                    val ready = try { inp.mark(1); inp.read().also { inp.reset() } >= 0 } catch (e: java.net.SocketTimeoutException) {
                         if (System.currentTimeMillis() - last > if (got == 0) 60_000 else 30_000) break
                         continue
-                    } ?: break
+                    }
+                    if (!ready) { if (got > 0) done = true; break } // closed by the Tiiny after the audio: that's its end
+                    s.soTimeout = 30_000
+                    val m = try { NpuFeed.readAny(inp, out) } finally { s.soTimeout = 1_000 }
+                    if (m == null) { if (got > 0) done = true; break }
                     last = System.currentTimeMillis()
                     val o = if (m.first) runCatching { JSONObject(m.second.toString(Charsets.UTF_8)) }.getOrNull() else null
                     if (first) {
@@ -128,10 +133,20 @@ object StreamSpeech {
 
     /** A WAV piece's own sample rate and channels (16-bit PCM only); null if it isn't one. */
     private fun wavFormat(b: ByteArray): Pair<Int, Int>? {
-        if (b.size < 36 || String(b, 0, 4, Charsets.ISO_8859_1) != "RIFF" || String(b, 12, 4, Charsets.ISO_8859_1) != "fmt ") return null
+        if (b.size < 12 || String(b, 0, 4, Charsets.ISO_8859_1) != "RIFF") return null
         val bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-        if (bb.getShort(20).toInt() != 1 || bb.getShort(34).toInt() != 16) return null
-        return bb.getInt(24) to bb.getShort(22).toInt().coerceIn(1, 2)
+        // Its "fmt " chunk wherever it is (a JUNK or LIST chunk may come first).
+        var i = 12
+        while (i + 8 <= b.size) {
+            val size = bb.getInt(i + 4)
+            if (String(b, i, 4, Charsets.ISO_8859_1) == "fmt " && i + 8 + 16 <= b.size) {
+                if (bb.getShort(i + 8).toInt() != 1 || bb.getShort(i + 22).toInt() != 16) return null
+                return bb.getInt(i + 12) to bb.getShort(i + 10).toInt().coerceIn(1, 2)
+            }
+            if (size < 0) return null
+            i += 8 + size + (size and 1)
+        }
+        return null
     }
 
     /** The sample format a message names ("pcm_s16le", "float32"…), lower case; null if none. */

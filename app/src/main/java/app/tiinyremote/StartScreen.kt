@@ -123,6 +123,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
 
     // Dragging: which card, where the finger is (in root coordinates), where on the card it was grabbed.
     var dragging by remember { mutableStateOf<String?>(null) }
+    var dragFrom by remember { mutableStateOf<List<String>>(emptyList()) }
     var finger by remember { mutableStateOf(Offset.Zero) }
     var grab by remember { mutableStateOf(Offset.Zero) }
     val bounds = remember { mutableStateMapOf<String, Rect>() }
@@ -199,10 +200,12 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
                                         grab = at
                                         finger = Offset(r.left + at.x, r.top + at.y)
                                         dragging = t.key
+                                        dragFrom = order
                                     },
                                     onDrag = { change, delta -> change.consume(); finger += delta; follow() },
-                                    onDragEnd = { dragging = null; StartOrder.save(ctx, order); toOwn() },
-                                    onDragCancel = { dragging = null; StartOrder.save(ctx, order); toOwn() },
+                                    // Only a real move counts: a long press alone changes nothing (learning stays on).
+                                    onDragEnd = { dragging = null; if (order != dragFrom) { StartOrder.save(ctx, order); toOwn() } },
+                                    onDragCancel = { dragging = null; if (order != dragFrom) { StartOrder.save(ctx, order); toOwn() } },
                                 )
                             }
                             .clickable(enabled = dragging == null, onClick = { StartLook.used(ctx, t.key); t.go() }),
