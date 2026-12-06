@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.7.6"
+VERSION = "2.7.7"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -750,10 +750,52 @@ def smallest_other(model, need):
         return None
 
 
+def keep_ids():
+    """The models the app keeps loaded for Chat and Code (2.7.7): its helper (while on) and the d3 decision model
+    (Thinking on Auto); making room unloads them last."""
+    ids, prefixes = set(), set()
+    for c in configs().values():
+        k = (c or {}).get("keep") or {}
+        ids |= {x for x in k.get("ids") or [] if isinstance(x, str)}
+        prefixes |= {x for x in k.get("prefixes") or [] if isinstance(x, str) and x}
+    if prefixes:
+        try:
+            ids |= {m for m in running_ids() if m.startswith(tuple(prefixes))}
+        except Exception:
+            pass
+    return ids
+
+
+def pick_room(shares, need, keep=frozenset()):
+    """As the app (Tools.pickRoom): to free [need] % of the NPU, the smallest loaded model that frees enough on its own,
+    else the fewest together (biggest first); [keep] only when nothing else frees enough. [] if even all can't."""
+    if need <= 0:
+        return []
+    if keep and any(k in keep for k in shares):
+        rest = pick_room({k: v for k, v in shares.items() if k not in keep}, need)
+        if rest:
+            return rest
+    one = [k for k, v in shares.items() if v >= need]
+    if one:
+        return [min(one, key=lambda k: shares[k])]
+    out, freed = [], 0.0
+    for k in sorted(shares, key=shares.get, reverse=True):
+        if freed >= need:
+            break
+        out.append(k)
+        freed += shares[k]
+    return out if freed >= need else []
+
+
 def biggest_other(model):
-    """The loaded model (not [model]) with the biggest NPU share, 10% or more; None if there's none."""
+    """The loaded model (not [model]) with the biggest NPU share, 10% or more; None if there's none. The app's helper
+    and d3 only if nothing else is that big."""
     try:
         shares = shares_other(model)
+        keep = keep_ids()
+        rest = {k: v for k, v in shares.items() if k not in keep and v >= 10}
+        if rest:
+            return max(rest, key=rest.get)
         k = max(shares, key=shares.get) if shares else None
         return k if k and shares[k] >= 10 else None
     except Exception:
@@ -1842,6 +1884,18 @@ def make_room(jid, model, say):
             spare = float(o.get("npu_available")) - float(o.get("npu_required"))
         except (TypeError, ValueError):
             spare = NPU_MARGIN
+        # What goes, chosen as the app does (2.7.7): the smallest model that frees enough, the app's helper and d3 last.
+        # The Tiiny's own pick is the fallback (it names one at a time, often too small).
+        if o.get("unload_required") or spare < NPU_MARGIN:
+            try:
+                picked = pick_room(shares_other(model), -spare + NPU_MARGIN, keep_ids())
+            except Exception:
+                picked = []
+            if picked:
+                for m in picked:
+                    say(f"unloading {m.split('/')[-1]} (for room)")
+                    call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
+                continue
         if not o.get("unload_required") and spare < NPU_MARGIN:
             small = smallest_other(model, NPU_MARGIN - spare)
             if not small:

@@ -19,6 +19,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.20 (NAS agent 2.7.7)
+- **On the NAS too, the helper and d3 stay loaded:** when a NAS job needs room, the agent now picks what to unload as
+  the app does (the smallest model that frees enough, else the biggest first), and the app's helper (while on) and the
+  d3 decision model (Thinking on Auto) only if nothing else frees enough. The app tells the agent which ones they are.
+
 ## What's new in 5.7.19
 - **The helper and the d3 decision model stay loaded:** when a model needs room (Chat, Code, Create, loading one
   yourself), the helper (while it's on) and d3 (with Thinking on Auto kept loaded) are unloaded only if nothing else
