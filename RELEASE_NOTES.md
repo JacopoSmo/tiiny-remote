@@ -19,6 +19,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.16
+- **Live channels, second look:** the Tiiny refused all four with HTTP 403 (the key, not a missing route; the log
+  wrongly guessed an older TiinyOS). The look now tries each channel at its documented and its inner address, with the
+  key as Bearer, as the WebSocket subprotocol the Tiiny's documentation also names, both, and none, and logs which one
+  works (or what the Tiiny says when it refuses). The NPU status's working way is kept for the live feed.
+
 ## What's new in 5.7.15
 - **A look at the Tiiny's other live channels:** once per app version, the app connects to the Tiiny's WebSockets for
   running models, speech and the model check, sends them nothing, and logs only the form of what they send by

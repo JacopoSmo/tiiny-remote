@@ -29,8 +29,8 @@ class WsProbeTest {
                 s.getOutputStream().write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".toByteArray())
             }
         }.apply { isDaemon = true; start() }
-        val r = WsProbe.probe("http://127.0.0.1:${server.localPort}", "", "/x/ws", 1000)
-        assertTrue(r, r.startsWith("refused (HTTP 404"))
+        val (ok, r) = WsProbe.probe("http://127.0.0.1:${server.localPort}", "", "/x/ws", NpuFeed.AUTH_HEADER, 1000)
+        assertTrue(r, !ok && r.startsWith("refused (HTTP 404"))
         server.close()
     }
 }

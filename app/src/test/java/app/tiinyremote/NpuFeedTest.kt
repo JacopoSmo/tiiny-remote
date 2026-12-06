@@ -58,6 +58,7 @@ class NpuFeedTest {
         assertNotNull(o)
         assertEquals(7, o!!.getJSONArray("devices").getJSONObject(0).getInt("util_percent"))
         assertTrue(seen.contains("Authorization: Bearer secret-key"))
+        assertTrue(seen.none { it.startsWith("Sec-WebSocket-Protocol") }) // the header way unless the probe found another
         assertTrue(seen.first().startsWith("GET ${NpuFeed.PATH} "))
         assertEquals(1, changed) // the status didn't change after the first message
         assertNull(NpuFeed.fresh("http://10.0.0.9")) // another Tiiny's address: not this feed
