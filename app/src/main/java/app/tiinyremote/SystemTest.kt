@@ -1,0 +1,272 @@
+package app.tiinyremote
+
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** One line of the system test: ✓ works, ✗ doesn't (why, and what to do), — skipped or not set up (why). */
+data class SysCheck(val name: String, val state: String, val reason: String = "", val hint: String = "") {
+    val mark get() = when (state) { "ok" -> "✓"; "fail" -> "✗"; "skip" -> "—"; else -> "…" }
+    fun line() = "$mark $name" + (if (reason.isNotBlank()) ": $reason" else "") + if (state == "fail" && hint.isNotBlank()) " → $hint" else ""
+}
+
+/** The system test's lines as they come in; [running] while it goes on. */
+data class SystemReport(val checks: List<SysCheck> = emptyList(), val at: Long = 0L, val running: Boolean = false) {
+    fun summary(): String = when {
+        running -> "Running…"
+        checks.isEmpty() -> "Not run yet"
+        else -> "${checks.count { it.state == "ok" }} ✓ · ${checks.count { it.state == "fail" }} ✗ · ${checks.count { it.state == "skip" }} —"
+    }
+
+    fun text() = "System test (" + java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(at)) + "): " +
+        summary() + "\n" + checks.joinToString("\n") { it.line() }
+}
+
+/**
+ * The system test: every manual test the app has, one after another, read-only. It never sends mail, posts,
+ * downloads, installs, deletes or loads models; Unlock runs only if the Tiiny is actually locked. What isn't set up
+ * shows "— not set up", not ✗. The whole report also goes to the log, as one entry.
+ */
+fun Tests.systemTest(vm: MainViewModel) {
+    if (_system.value.running) return
+    _system.value = SystemReport(running = true, at = System.currentTimeMillis())
+    scope.launch {
+        val out = ArrayList<SysCheck>()
+        fun add(c: SysCheck) { out += c; _system.value = _system.value.copy(checks = out.toList()) }
+        suspend fun check(name: String, block: () -> SysCheck) = add(
+            try {
+                withContext(Dispatchers.IO) { block() }
+            } catch (e: Exception) {
+                SysCheck(name, "fail", (e.message ?: e.javaClass.simpleName).take(160), hintFor(name, e.message.orEmpty()))
+            },
+        )
+        val s = vm.settings
+        val conn = AutoStore(app).connectors()
+        try {
+            // The Tiiny: reachable with the key, unlocked (unlocked here only if it's locked), TiinyOS.
+            if (!s.tiinyConfigured) add(SysCheck("Tiiny", "skip", "not set up", "Settings → Tiiny"))
+            else {
+                check("Tiiny: address and API key") {
+                    val c = DeviceClient(s.tiinyUrl, s.apiKey)
+                    val r = c.request("GET", "/api/v1/models/running", null, 15, log = false)
+                    when {
+                        r.ok -> SysCheck("Tiiny: address and API key", "ok", "the key is accepted")
+                        r.code == 401 || r.code == 403 -> SysCheck("Tiiny: address and API key", "fail", "the key was refused (HTTP ${r.code})", "Settings → Tiiny → API key: copy it again from TiinyOS")
+                        else -> SysCheck("Tiiny: address and API key", "fail", r.error(), "Check the Tiiny is on and the address in Settings → Tiiny")
+                    }
+                }
+                check("TiinyOS") {
+                    val r = DeviceClient(s.tiinyUrl, s.apiKey).request("GET", "/upgrade/api/v2/device", null, 10, log = false)
+                    val v = if (r.ok) runCatching { versionIn(r.json()) }.getOrNull() else null
+                    if (r.ok) SysCheck("TiinyOS", "ok", v?.let { "version $it" } ?: "0.1.60 or newer")
+                    else SysCheck("TiinyOS", "ok", "older than 0.1.60 (some live features need an update)")
+                }
+            }
+            val locked = vm.state.value.device == DeviceState.LOCKED
+            when {
+                !locked -> add(SysCheck("Unlock Tiiny", "ok", "unlocked; nothing to do"))
+                !vm.canUnlock(s) -> add(SysCheck("Unlock Tiiny", "fail", "locked, and no way to unlock is set up", "Settings → Unlocking after a restart: the Tiiny's password"))
+                else -> {
+                    vm.unlock()
+                    var waited = 0
+                    while (waited < 300 && (vm.state.value.unlocking || vm.state.value.device == DeviceState.LOCKED)) { kotlinx.coroutines.delay(2_000); waited += 2 }
+                    add(if (vm.state.value.device != DeviceState.LOCKED) SysCheck("Unlock Tiiny", "ok", "was locked; unlocked now")
+                    else SysCheck("Unlock Tiiny", "fail", "still locked after 5 minutes", "Activity → the Unlock lines say why; or open TiinyOS on a computer"))
+                }
+            }
+            // Unlocking after a restart: the direct way (the Tiiny's password) or through the NAS (its login).
+            add(
+                when {
+                    s.directConfigured -> SysCheck("Unlocking after a restart", "ok", "directly with the Tiiny's password" + if (s.autoUnlock) ", automatically" else "")
+                    s.nasConfigured -> SysCheck("Unlocking after a restart", "ok", "through the NAS login")
+                    else -> SysCheck("Unlocking after a restart", "skip", "not set up", "Settings → Unlocking after a restart")
+                },
+            )
+            if (s.nasConfigured) {
+                if (s.directConfigured) add(SysCheck("NAS login (unlocking)", "skip", "not used: direct unlock works"))
+                else check("NAS login (unlocking)") {
+                    val r = SshRunner.run(s, Store(app), "echo SSH login OK", timeoutSec = 30)
+                    if (r.error == null) SysCheck("NAS login (unlocking)", "ok", "SSH login works")
+                    else SysCheck("NAS login (unlocking)", "fail", r.error, "UGOS → Control Panel → Terminal: switch SSH on, or check the port")
+                }
+            }
+            if (s.tiinyConfigured) {
+                check("Token count") {
+                    val t = TiinyInfo.tokenStats(DeviceClient(s.tiinyUrl, s.apiKey))
+                    if (t == null) SysCheck("Token count", "skip", "this TiinyOS doesn't count tokens")
+                    else SysCheck("Token count", "ok", "the Tiiny's counts came")
+                }
+                check("Model Store") {
+                    val n = TiinyApi(s.tiinyUrl, s.apiKey).store().size
+                    if (n > 0) SysCheck("Model Store", "ok", "$n models offered") else SysCheck("Model Store", "fail", "empty", "Try again later: the Store may be down")
+                }
+                val base = TiinyApi.normalize(s.tiinyUrl)
+                add(if (NpuFeed.live(base)) SysCheck("Live NPU status", "ok", "connected") else SysCheck("Live NPU status", "skip", "not connected now (the app asks every few seconds instead)"))
+                add(if (NpuFeed.models.live(base)) SysCheck("Live models", "ok", "connected") else SysCheck("Live models", "skip", "not connected now (the app asks every 15 s instead)"))
+            }
+            // Connectors: each email account, each calendar link, the NAS agent.
+            if (conn.mailboxes.isEmpty()) add(SysCheck("Email", "skip", "not set up", "Automate → Connectors"))
+            for (b in conn.mailboxes) check("Email ${b.user.substringAfter('@').ifBlank { b.host }}") {
+                SysCheck("Email ${b.user.substringAfter('@').ifBlank { b.host }}", "ok", Mail.test(b).removePrefix("Works: "))
+            }
+            val links = conn.icsLinks.filter { it.isNotBlank() }
+            if (links.isEmpty()) add(SysCheck("Calendars (iCal)", "skip", "not set up"))
+            for ((i, l) in links.withIndex()) check("Calendar ${i + 1} (iCal)") {
+                val (code, text) = fetchStart(l)
+                when {
+                    code in 200..299 && "BEGIN:VCALENDAR" in text -> SysCheck("Calendar ${i + 1} (iCal)", "ok", "the calendar came")
+                    code in 200..299 -> SysCheck("Calendar ${i + 1} (iCal)", "fail", "the answer isn't a calendar", "Automate → Connectors: paste the private iCal (.ics) link again")
+                    else -> SysCheck("Calendar ${i + 1} (iCal)", "fail", "HTTP $code", "The link may have been reset: copy it again from the calendar's settings")
+                }
+            }
+            if (!conn.nasReady) add(SysCheck("NAS agent", "skip", "not set up", "Automate → Connectors → NAS agent"))
+            else {
+                check("NAS agent") {
+                    val st = NasAgent.status(conn)
+                    val v = st.optString("version")
+                    when {
+                        !st.optBoolean("tiiny_ok") -> SysCheck("NAS agent", "fail", "$v works, but doesn't reach the Tiiny: ${st.optString("tiiny_error")}", "Automate → Connectors → NAS agent → Test, then Save")
+                        NasAgent.older(v, NasAgent.NEWEST) -> SysCheck("NAS agent", "fail", "$v works; $NEWEST_TEXT ${NasAgent.NEWEST}", NasAgent.updateHow)
+                        else -> SysCheck("NAS agent", "ok", "$v works and reaches the Tiiny")
+                    }
+                }
+                add(
+                    if (!s.nightShift) SysCheck("Night shift", "skip", "off", "Settings → Night shift")
+                    else SysCheck("Night shift", "ok", "on, %02d:00 to %02d:00".format(s.nightFrom, s.nightTo)),
+                )
+                check("Temperatures") {
+                    val t = NasAgent.temps(conn)
+                    when {
+                        t == null -> SysCheck("Temperatures", "skip", "this agent doesn't read them")
+                        t.temps.isNotEmpty() -> SysCheck("Temperatures", "ok", "${t.temps.size} sensors read")
+                        else -> SysCheck("Temperatures", "skip", t.why.ifBlank { "none read yet (the agent asks every minute)" })
+                    }
+                }
+            }
+            // Web search, SearXNG, app updates, the VPN.
+            check("Web search") {
+                val found = WebSearch.search(s, "Tiiny AI", 3)
+                if (found.hits.isEmpty()) SysCheck("Web search", "fail", "no results came back", "Try again in a minute; Settings → Web search")
+                else SysCheck("Web search", "ok", "works via ${found.via}")
+            }
+            if (s.searxUrl.isBlank()) add(SysCheck("SearXNG", "skip", "not set up (the phone searches)"))
+            else check("SearXNG") {
+                val hits = WebSearch.searx(s.searxUrl, "Tiiny AI", 3)
+                if (hits.isEmpty()) SysCheck("SearXNG", "fail", "answers, but found nothing", "Its engines may be blocked for a while: try later")
+                else SysCheck("SearXNG", "ok", "answers")
+            }
+            check("App updates") {
+                val now = AppUpdate.installed(app)
+                val r = AppUpdate.latest(app) ?: throw MediaException("GitHub didn't answer")
+                if (AppUpdate.newer(r.version, now)) SysCheck("App updates", "fail", "${r.version} is out; this is $now", "Settings → App updates → Install")
+                else SysCheck("App updates", "ok", "$now is the newest")
+            }
+            val vpn = vm.state.value.vpn
+            add(
+                when {
+                    !vpn.wireguardInstalled -> SysCheck("VPN (WireGuard)", "skip", "WireGuard isn't on this phone")
+                    !vpn.permitted -> SysCheck("VPN (WireGuard)", "fail", "the app may not switch WireGuard", "Settings → WireGuard VPN → Allow controlling WireGuard")
+                    else -> SysCheck("VPN (WireGuard)", "ok", (if (vpn.active) "on" else "off") + (vpn.onHome?.let { if (it) ", at home" else ", away from home" } ?: ""))
+                },
+            )
+        } finally {
+            val done = SystemReport(out.toList(), _system.value.at, running = false)
+            _system.value = done
+            ApiLog.add(done.text(), "Device", isProblem = out.any { it.state == "fail" })
+        }
+    }
+}
+
+private const val NEWEST_TEXT = "the newest is"
+
+/** The first 200 KB of an https address (a calendar link): status and text. Only reads. */
+private fun fetchStart(url: String): Pair<Int, String> {
+    val u = java.net.URL(url)
+    if (u.protocol != "https" && u.protocol != "http") throw MediaException("not a web address")
+    val c = u.openConnection() as java.net.HttpURLConnection
+    c.connectTimeout = 10_000
+    c.readTimeout = 20_000
+    c.instanceFollowRedirects = true
+    try {
+        val code = c.responseCode
+        val bytes = (if (code in 200..299) c.inputStream else c.errorStream)?.use { s ->
+            val buf = java.io.ByteArrayOutputStream()
+            val b = ByteArray(16_384)
+            while (buf.size() < 200_000) { val n = s.read(b); if (n < 0) break; buf.write(b, 0, n) }
+            buf.toByteArray()
+        } ?: ByteArray(0)
+        return code to String(bytes, Charsets.UTF_8)
+    } finally {
+        c.disconnect()
+    }
+}
+
+/** TiinyOS's version in the device answer, wherever it is ("version", "os_version", "firmware_version"…). */
+private fun versionIn(o: org.json.JSONObject): String? {
+    for (k in o.keys()) {
+        val v = o.opt(k)
+        if (k.contains("version", true) && v is String && v.isNotBlank()) return v
+        if (v is org.json.JSONObject) versionIn(v)?.let { return it }
+    }
+    return null
+}
+
+/** What to do when a check failed with an exception, by what it was. */
+private fun hintFor(name: String, why: String): String = when {
+    name.startsWith("Email") && "password" in why.lowercase() -> "Automate → Connectors: most services need an app password"
+    name.startsWith("Email") && "certificate" in why -> "Automate → Connectors → Forget certificate, then Test (at home)"
+    name.startsWith("Email") -> "Automate → Connectors: check the address, port and SSL/TLS"
+    name.startsWith("NAS agent") || name == "Temperatures" -> "Check the NAS is on; Automate → Connectors → NAS agent → Test"
+    name.startsWith("Calendar") -> "Copy the private iCal link again from the calendar's settings"
+    name.startsWith("Tiiny") || name == "TiinyOS" || name == "Token count" || name == "Model Store" -> "Check the Tiiny is on and reachable (at home, or the VPN)"
+    name == "Web search" || name == "SearXNG" -> "Settings → Web search: Test search"
+    name == "App updates" -> "Try again later: GitHub didn't answer"
+    else -> ""
+}
+
+/** Test → System test: one button for every manual test, read-only; the checklist with reasons and what to do. */
+@Composable
+internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
+    val report by st.tests.system.collectAsState()
+    Text(
+        "One tap checks what the app's own Test buttons check: the Tiiny (key, TiinyOS, unlocked), unlocking after a " +
+            "restart, the token count, the Model Store, the live channels, each email account and calendar, the NAS agent " +
+            "(version, night shift, temperatures), web search, SearXNG, app updates and the VPN. It only reads: nothing is " +
+            "sent, downloaded, installed or loaded, and the Tiiny is unlocked only if it's locked. ✗ says why and what to do; " +
+            "the whole list also goes to the log, to send along.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    OutlinedButton(onClick = { st.tests.systemTest(vm) }, enabled = !report.running, modifier = Modifier.fillMaxWidth()) {
+        BtnLabel(if (report.running) "Checking…" else "Run the system test", symbol = "🩺")
+    }
+    if (report.checks.isNotEmpty()) Column(Modifier.padding(top = 4.dp)) {
+        for (c in report.checks) Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 2.dp)) {
+            Text(
+                c.mark, modifier = Modifier.padding(end = 8.dp),
+                color = when (c.state) {
+                    "ok" -> MaterialTheme.colorScheme.primary
+                    "fail" -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            Column {
+                Text(c.name + if (c.reason.isNotBlank()) ": ${c.reason}" else "", style = MaterialTheme.typography.bodySmall)
+                if (c.state == "fail" && c.hint.isNotBlank()) Text("→ ${c.hint}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}

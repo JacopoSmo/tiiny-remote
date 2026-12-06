@@ -169,6 +169,9 @@ object NasAgent {
         }
     }
 
+    /** The agent's /status, read only (the system test). */
+    fun status(c: Connectors): JSONObject = JSONObject(call(c, "GET", "/status", log = false).second)
+
     fun test(c: Connectors): String {
         val (_, t) = call(c, "GET", "/status")
         val o = JSONObject(t)

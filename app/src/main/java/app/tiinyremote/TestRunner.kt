@@ -398,6 +398,10 @@ class Tests(
     /** The current Quality set (a list of one, or none yet): the best model's graded tasks plus the app's harder checks. */
     val freshSets: StateFlow<List<QualitySet>> = _sets.asStateFlow()
 
+    internal val _system = MutableStateFlow(SystemReport())
+    /** The system test's checklist (Test → System test). */
+    val system: StateFlow<SystemReport> = _system.asStateFlow()
+
     internal val _decision = MutableStateFlow<String?>(null)
 
     /** The decision test: "Testing…" while it runs, then its ranking. */
