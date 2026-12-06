@@ -178,9 +178,6 @@ class Tests(
         }
     }
 
-    /** The helper set in Settings: unloaded for a quality test on the NAS (with the d3 models) and loaded again after. */
-    /** The helper, for agents before 2.7.5 (they unload only it and d3 for a quality test; 2.7.5 unloads everything else). */
-    internal fun aside(): List<String> = listOfNotNull(Store(app).load().helperModel.takeIf { it.isNotBlank() })
 
     fun qualityOnNas(models: List<ModelInfo>, judge: ModelInfo, night: Boolean, again: LastQuality? = null, judge2: ModelInfo? = null) {
         // No model to ask: only the grader's own answers graded by the second grader (from the answers kept).
@@ -192,7 +189,7 @@ class Tests(
             again != null -> count(models.size, "model") + " asked again"
             else -> count(models.size, "model")
         }
-        onNas(_quality, "quality", title, qSpec(models, judge, set, again?.raw, aside(), judge2), night,
+        onNas(_quality, "quality", title, qSpec(models, judge, set, again?.raw, judge2 = judge2), night,
             onSent = { id -> if (again != null) prefs.edit().putLong("quality_again_$id", again.at).apply() }) {
             qualityTest(models, judge, again, judge2)
         }

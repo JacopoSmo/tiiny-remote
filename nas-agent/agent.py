@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.7.7"
+VERSION = "2.7.8"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -367,12 +367,13 @@ def searx_pace():
 # skip SearXNG for SEARX_REST_S and go straight to the other search; the log says so once, not on every search.
 SEARX_STRIKES = 3
 SEARX_REST_S = 15 * 60
-SEARX_DOWN = {"strikes": 0, "until": 0.0, "said": ""}
+SEARX_DOWN = {"strikes": 0, "until": 0.0, "said": "", "url": "", "rested": False}
+SEARX_DOWN_LOCK = threading.Lock()
 
 
 def searx_blocked(engines):
     """An empty SearXNG answer with engines that didn't answer: logged when the list changes; rests SearXNG after a few."""
-    with SEARX_PACE_LOCK:
+    with SEARX_DOWN_LOCK:
         SEARX_DOWN["strikes"] += 1
         said = ", ".join(engines)
         if said != SEARX_DOWN["said"]:
@@ -381,20 +382,27 @@ def searx_blocked(engines):
         if SEARX_DOWN["strikes"] >= SEARX_STRIKES:
             SEARX_DOWN["strikes"] = 0
             SEARX_DOWN["until"] = time.time() + SEARX_REST_S
-            log(f"SearXNG's engines keep refusing ({said}): searches use DuckDuckGo directly for {SEARX_REST_S // 60} min. "
+            SEARX_DOWN["rested"] = True
+            log(f"SearXNG's engines keep refusing ({said}): searches skip it for {SEARX_REST_S // 60} min (DuckDuckGo, Google News). "
                 "Adding more engines in SearXNG's settings helps (e.g. Brave, Mojeek, Startpage).")
 
 
 def searx_answered():
-    with SEARX_PACE_LOCK:
+    with SEARX_DOWN_LOCK:
         SEARX_DOWN["strikes"] = 0
         SEARX_DOWN["said"] = ""
+        if SEARX_DOWN["rested"]:
+            SEARX_DOWN["rested"] = False
+            log("SearXNG answers again.")
 
 
 def search(query, news=False, count=8):
     cfg = config()
     searx = (cfg.get("searx_url") or "").rstrip("/")
     few = []
+    if searx != SEARX_DOWN["url"]:
+        # Another SearXNG (the app's setting changed): its rest, if any, doesn't carry over.
+        SEARX_DOWN.update(url=searx, until=0.0, strikes=0, said="")
     if searx and time.time() < SEARX_DOWN["until"]:
         searx = ""
     if searx:
@@ -409,6 +417,7 @@ def search(query, news=False, count=8):
                     names = [" ".join(str(x) for x in e) if isinstance(e, (list, tuple)) else str(e)
                              for e in got["unresponsive_engines"][:6]]
                     searx_blocked(names)
+                    break  # one strike per search: the week's news isn't asked of blocked engines too
                 elif hits:
                     searx_answered()
                 hits = [h for h in hits if h[1].startswith(("http://", "https://"))][:count]
@@ -756,8 +765,8 @@ def keep_ids():
     ids, prefixes = set(), set()
     for c in configs().values():
         k = (c or {}).get("keep") or {}
-        ids |= {x for x in k.get("ids") or [] if isinstance(x, str)}
-        prefixes |= {x for x in k.get("prefixes") or [] if isinstance(x, str) and x}
+        ids |= {x for x in (k.get("ids") or [])[:8] if isinstance(x, str)}
+        prefixes |= {x for x in (k.get("prefixes") or [])[:8] if isinstance(x, str) and x}
     if prefixes:
         try:
             ids |= {m for m in running_ids() if m.startswith(tuple(prefixes))}
@@ -1680,6 +1689,7 @@ def grade_room(answers, task=None):
 def is_reasoning(task):
     return isinstance(task, dict) and (task.get("id") == "reason" or "reason" in str(task.get("title", "")).lower())
 
+
 # Room for a thinking model to think before it answers a task. 8,192 wasn't enough for the fresh, harder tasks
 # (reasoning and code came back empty from Arete, Huihui, gpt-oss and Qwen3.8); more costs time only when used.
 THINK_ROOM = 16384
@@ -1864,8 +1874,9 @@ def grade_prompt(g, task, answers):
 # --- things to make ---
 
 def make_room(jid, model, say):
-    """[model] loaded, unloading only what the Tiiny says must go for it (unload_candidate, as the app asks): small
-    models kept ready beside it stay. The speed test instead uses only_loaded (others would skew its timing)."""
+    """[model] loaded, unloading only what must go for it: how much the Tiiny says (unload_candidate), which as the app
+    chooses (pick_room: the smallest that frees enough, the app's helper and d3 last; the Tiiny's own pick if that
+    can't say). Small models kept ready beside it stay. Tests instead use only_loaded (a clean slate)."""
     if model in running_ids():
         return
     for _ in range(4):  # as the app does: ask again after each round, in case one unload wasn't enough
@@ -1895,6 +1906,10 @@ def make_room(jid, model, say):
                 for m in picked:
                     say(f"unloading {m.split('/')[-1]} (for room)")
                     call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
+                # Asked again only once they're gone: a Tiiny that still counts them would make it pick more.
+                until = time.time() + 60
+                while time.time() < until and set(picked) & set(running_ids()):
+                    time.sleep(2)
                 continue
         if not o.get("unload_required") and spare < NPU_MARGIN:
             small = smallest_other(model, NPU_MARGIN - spare)
@@ -3087,7 +3102,10 @@ SSH_KEX = {}  # the key exchange the Tiiny's SSH agreed to, read once (agent 2.7
 # reading still runs only the one command the key is allowed. In the container, not on /data (a NAS share may not
 # take sockets). If it's gone (the Tiiny restarted), the next reading opens it again; if that fails, a plain login.
 SSH_MUX = "/tmp/tiiny-ssh-mux"
-SSH_MASTER = {"proc": None, "host": ""}
+SSH_MASTER = {"proc": None, "host": "", "at": 0.0}
+# At most an hour on one connection: a key taken off the Tiiny stops the readings within the hour (an open connection
+# outlives it), and the Tiiny's journal gets one login an hour instead of one a minute.
+SSH_MASTER_MAX_S = 3600
 SSH_MASTER_LOCK = threading.Lock()
 
 
@@ -3107,7 +3125,7 @@ def ssh_master_stop():
             except subprocess.TimeoutExpired:
                 p.kill()
                 p.wait(5)
-    SSH_MASTER.update(proc=None, host="")
+    SSH_MASTER.update(proc=None, host="", at=0.0)
     try:
         os.remove(SSH_MUX)
     except OSError:
@@ -3118,13 +3136,14 @@ def ssh_master(host):
     """The kept-open connection to [host], opened if needed; False if it can't be (the reading logs in plainly)."""
     with SSH_MASTER_LOCK:
         p = SSH_MASTER["proc"]
-        if p is not None and p.poll() is None and SSH_MASTER["host"] == host and os.path.exists(SSH_MUX):
+        if p is not None and p.poll() is None and SSH_MASTER["host"] == host and os.path.exists(SSH_MUX) \
+                and time.time() - SSH_MASTER["at"] < SSH_MASTER_MAX_S:
             return True
         ssh_master_stop()
         p = subprocess.Popen(ssh_base(host) + ["-M", "-N", "-o", "ControlPath=" + SSH_MUX, "-o", "ControlPersist=no",
                                                "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3", "tiiny@" + host],
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        SSH_MASTER.update(proc=p, host=host)
+        SSH_MASTER.update(proc=p, host=host, at=time.time())
         until = time.time() + 10
         while time.time() < until and p.poll() is None and not os.path.exists(SSH_MUX):
             time.sleep(0.2)
@@ -3141,12 +3160,18 @@ def read_temps():
         raise RuntimeError("The app hasn't sent the Tiiny's address yet.")
     ssh_key()
     # The first reading logs in plainly, with the key exchange noted; then over the kept-open connection.
-    mux = bool(SSH_KEX) and ssh_master(host)
+    # Not while the key isn't allowed yet or the Tiiny's identity changed: that would be two refused logins a minute.
+    mux = bool(SSH_KEX) and TEMPS["state"] not in ("needs-key",) and "identity changed" not in TEMPS.get("why", "") \
+        and ssh_master(host)
     cmd = ssh_base(host, "ERROR" if SSH_KEX else "DEBUG1") + \
         (["-o", "ControlMaster=no", "-o", "ControlPath=" + SSH_MUX] if mux else []) + ["-T", "tiiny@" + host]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
+        if mux:
+            # The kept-open connection hangs (the Tiiny switched off without closing it): closed, opened again next time.
+            with SSH_MASTER_LOCK:
+                ssh_master_stop()
         raise RuntimeError("The Tiiny didn't answer in time.")
     except FileNotFoundError:
         raise RuntimeError("This agent image has no SSH: update it (Set up NAS, step 5).")
@@ -3211,6 +3236,11 @@ def temps_loop():
         try:
             if tiiny_host():
                 temps_tick()
+            else:
+                # No Tiiny any more: the kept-open connection is closed (and its process reaped).
+                with SSH_MASTER_LOCK:
+                    if SSH_MASTER["proc"] is not None:
+                        ssh_master_stop()
         except Exception as e:
             log(f"Temperatures: {e}")
         time.sleep(TEMP_EVERY_S)

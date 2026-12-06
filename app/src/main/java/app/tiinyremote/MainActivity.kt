@@ -170,7 +170,7 @@ private fun CrashScreen(why: String, onShare: () -> Unit, onStart: () -> Unit) {
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
             ) {
                 androidx.compose.material3.Text("Tiiny Remote stopped as it started", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
-                androidx.compose.material3.Text("Please share this with the developer (GitHub issue or the chat you use): it says where it stopped. Nothing private is in it.")
+                androidx.compose.material3.Text("Please share this with the developer (GitHub issue or the chat you use): it says where it stopped. Keys and passwords are removed.")
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     androidx.compose.material3.Button(onClick = onShare) { androidx.compose.material3.Text("Share") }
                     androidx.compose.material3.OutlinedButton(onClick = onStart) { androidx.compose.material3.Text("Try to start again") }

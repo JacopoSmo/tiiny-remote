@@ -373,8 +373,7 @@ class QualityTest(unittest.TestCase):
         try:
             tasks = [{"id": "t1", "title": "T1", "prompt": "Do one", "rubric": "R1", "max_tokens": 100}]
             spec = {"models": [{"id": "Q/Big", "name": "Big"}], "judge": {"id": "Q/Judge", "name": "Judge"}, "tasks": tasks,
-                    "answer_system": "Be helpful.", "grade": {"intro": "x\n\n", "outro": "JSON"}, "order": {"t1": ["Big"]},
-                    "aside": ["Q/Helper"], "aside_prefixes": ["vllm-sr/d3"]}
+                    "answer_system": "Be helpful.", "grade": {"intro": "x\n\n", "outro": "JSON"}, "order": {"t1": ["Big"]}}
             agent.run_job(job("quality", spec))
         finally:
             agent.call = real
@@ -673,7 +672,7 @@ class SearxRest(unittest.TestCase):
     """Blocked engines: one log line per change, then SearXNG rests and searches go to DuckDuckGo directly."""
 
     def setUp(self):
-        agent.SEARX_DOWN.update(strikes=0, until=0.0, said="")
+        agent.SEARX_DOWN.update(strikes=0, until=0.0, said="", rested=False)
         self.lines = []
         self._log = agent.log
         agent.log = self.lines.append
@@ -690,7 +689,7 @@ class SearxRest(unittest.TestCase):
         agent.searx_blocked(["duckduckgo CAPTCHA"])
         self.assertGreater(agent.SEARX_DOWN["until"], agent.time.time())
         self.assertEqual(len(self.lines), 2)
-        self.assertIn("DuckDuckGo directly", self.lines[-1])
+        self.assertIn("skip it", self.lines[-1])
 
     def test_an_answer_resets(self):
         agent.searx_blocked(["a"])

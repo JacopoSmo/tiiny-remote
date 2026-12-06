@@ -60,7 +60,10 @@ class LiveFeed(
         // Lost: opened again after 10 s at the soonest (asking as before covers the gap).
         if (thread?.isAlive == true || now < offUntil || now - startedAt < 10_000) return
         startedAt = now
-        thread = Thread({ run(base, key) }, "live-feed").apply { isDaemon = true; start() }
+        // Set before it starts: the thread checks that it's still the feed's own.
+        val t = Thread({ run(base, key.trim()) }, "live-feed").apply { isDaemon = true }
+        thread = t
+        t.start()
     }
 
     /** Tried again at once (the probe found how the Tiiny takes it). */
@@ -80,6 +83,9 @@ class LiveFeed(
         good = false
     }
 
+    /** This thread is still the feed's (not one left over after stop() or a change of Tiiny). */
+    private fun current() = thread === Thread.currentThread()
+
     private fun note(text: String) {
         if (text != said) { said = text; ApiLog.add(text, "Device") }
     }
@@ -92,13 +98,14 @@ class LiveFeed(
             val host = u.host ?: return
             val port = if (u.port > 0) u.port else 80
             Socket().use { s ->
-                socket = s
+                synchronized(this) { if (current()) socket = s else return }
                 s.connect(InetSocketAddress(host, port), 5_000)
-                s.soTimeout = silenceMs
+                s.soTimeout = 10_000 // the handshake, per read; the whole of it also has a deadline (handshake)
                 val out = s.getOutputStream()
                 val inp = BufferedInputStream(s.getInputStream())
                 NpuFeed.handshake(out, inp, host, port, key, path, NpuFeed.auth)
-                while (!s.isClosed) {
+                s.soTimeout = silenceMs
+                while (!s.isClosed && current()) {
                     val text = NpuFeed.readMessage(inp, out) ?: break
                     val o = runCatching { JSONObject(text) }.getOrNull()
                     if (o == null || keys.none { o.has(it) }) {
@@ -108,6 +115,7 @@ class LiveFeed(
                         }
                         continue
                     }
+                    if (!current()) break
                     if (!accepted) { accepted = true; good = true; note("$label: connected $connectedNote") }
                     latest = o
                     latestAt = System.currentTimeMillis()
@@ -116,14 +124,21 @@ class LiveFeed(
                 }
             }
         } catch (e: NpuFeed.FeedRefused) {
-            off(e.message ?: "refused")
+            if (current()) off(e.message ?: "refused")
+        } catch (e: java.net.SocketTimeoutException) {
+            // Quiet (the models channel sends only on a change): opened again by the next keep(), not switched off.
         } catch (e: Exception) {
-            // Lost (Wi-Fi changed, the Tiiny restarted, a long silence): the next keep() opens it again.
-            if (!accepted) off("couldn't connect (${e.javaClass.simpleName}: ${e.message?.take(80)})")
+            // Lost (Wi-Fi changed, the Tiiny restarted): the next keep() opens it again. Closed by stop(): nothing to say.
+            if (!accepted && current()) off("couldn't connect (${e.javaClass.simpleName}: ${e.message?.take(80)})")
         } finally {
-            socket = null
-            latest = null
-            good = false
+            synchronized(this) {
+                if (current()) {
+                    socket = null
+                    latest = null
+                    good = false
+                    thread = null
+                }
+            }
         }
     }
 
@@ -186,8 +201,8 @@ object NpuFeed {
     const val AUTH_PROTOCOL = 2
     const val AUTH_BOTH = 3
 
-    /** The way of passing the key that the Tiiny accepted (WsProbe sets it; until then the header). */
-    @Volatile var auth = AUTH_HEADER
+    /** The way of passing the key that the Tiiny accepted (WsProbe sets it; until then the subprotocol, which 0.1.61 takes). */
+    @Volatile var auth = AUTH_PROTOCOL
 
     /** The probe found how the Tiiny takes it: used from now on, by every channel, and tried again at once. */
     fun accepted(path: String, auth: Int) {
@@ -199,7 +214,10 @@ object NpuFeed {
 
     class FeedRefused(msg: String) : Exception(msg)
 
-    internal fun handshake(out: OutputStream, inp: InputStream, host: String, port: Int, key: String, path: String, auth: Int = AUTH_HEADER) {
+    internal fun handshake(out: OutputStream, inp: InputStream, host: String, port: Int, key0: String, path: String, auth: Int = AUTH_HEADER) {
+        // A pasted key with a line break would end the header early (or add one): such a key isn't sent at all.
+        val key = key0.trim().takeIf { k -> k.none { it.code < 0x20 || it.code == 0x7F } } ?: ""
+        val deadline = System.currentTimeMillis() + 15_000 // a Tiiny that answers a byte at a time doesn't hold it
         val nonce = Base64.getEncoder().encodeToString(ByteArray(16).also { SecureRandom().nextBytes(it) })
         val req = StringBuilder("GET $path HTTP/1.1\r\nHost: $host" + (if (port != 80) ":$port" else "") + "\r\n")
             .append("Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: $nonce\r\n")
@@ -210,6 +228,7 @@ object NpuFeed {
         val head = StringBuilder()
         var last4 = 0
         while (head.length < 8192) {
+            if (System.currentTimeMillis() > deadline) throw FeedRefused("the Tiiny took too long to answer")
             val b = inp.read()
             if (b < 0) throw FeedRefused("the Tiiny closed the connection")
             head.append(b.toChar())
@@ -221,7 +240,10 @@ object NpuFeed {
         if (status != "101") {
             // What the Tiiny says about it (a short body, if any): it tells a refused key from a missing route.
             val len = lines.firstOrNull { it.startsWith("content-length:", true) }?.substringAfter(':')?.trim()?.toIntOrNull() ?: 0
-            val body = if (len in 1..4096) runCatching { String(readN(inp, len)).replace(Regex("\\s+"), " ").take(120) }.getOrDefault("") else ""
+            // Never the key itself, should the Tiiny echo it.
+            val body = if (len in 1..4096) runCatching {
+                String(readN(inp, len)).let { if (key.isNotEmpty()) it.replace(key, "***") else it }.replace(Regex("\\s+"), " ").take(120)
+            }.getOrDefault("") else ""
             val why = when (status) {
                 "401", "403" -> "the key was refused"
                 "404" -> "not there (TiinyOS before 0.1.61?)"
@@ -254,7 +276,11 @@ object NpuFeed {
             if (len == 126L) len = ((readN(inp, 1)[0].toLong() and 0xFF) shl 8) or (readN(inp, 1)[0].toLong() and 0xFF)
             else if (len == 127L) len = readN(inp, 8).fold(0L) { a, x -> (a shl 8) or (x.toLong() and 0xFF) }
             if (len < 0 || len > 1_000_000 || buf.size() + len > 1_000_000) return null
-            val mask = if (b1 and 0x80 != 0) readN(inp, 4) else null
+            // The protocol's rules for a server: unmasked frames, control frames whole and short, known kinds only.
+            if (b1 and 0x80 != 0) return null
+            if (op >= 0x8 && (!fin || len > 125)) return null
+            if (op !in listOf(0x0, 0x1, 0x2, 0x8, 0x9, 0xA)) return null
+            val mask: ByteArray? = null
             val data = readN(inp, len.toInt())
             if (mask != null) for (i in data.indices) data[i] = (data[i].toInt() xor mask[i % 4].toInt()).toByte()
             when (op) {

@@ -25,18 +25,29 @@ object WsProbe {
     )
     private val AUTHS = listOf(NpuFeed.AUTH_HEADER to "key as Bearer", NpuFeed.AUTH_PROTOCOL to "key as subprotocol", NpuFeed.AUTH_BOTH to "key both ways", 0 to "no key")
 
-    /** Runs the look once per app version and Tiiny (in the background; the log has the outcome). */
+    @Volatile private var appliedFor = ""
+    @Volatile private var version: String? = null
+
+    /** Runs the look once per app version and Tiiny (in the background; the log has the outcome). Cheap when done. */
     fun once(ctx: Context, base: String, key: String) {
         if (!base.startsWith("http://")) return
         val prefs = ctx.getSharedPreferences("ws_probe", Context.MODE_PRIVATE)
-        // What worked before for this Tiiny is used at once.
-        if (prefs.getString("npu_base", "") == base) prefs.getString("npu_path", null)?.let { NpuFeed.accepted(it, prefs.getInt("npu_auth", NpuFeed.AUTH_HEADER)) }
-        val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
-        val mark = "$version|$base"
+        // What worked before for this Tiiny is used at once: once per Tiiny, not on every call (that would undo the
+        // feeds' pauses after a refusal).
+        if (appliedFor != base) {
+            appliedFor = base
+            if (prefs.getString("npu_base", "") == base) prefs.getString("npu_path", null)?.let { NpuFeed.accepted(it, prefs.getInt("npu_auth", NpuFeed.AUTH_PROTOCOL)) }
+        }
+        val v = version ?: (runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?").also { version = it }
+        val mark = "$v|$base"
         speechAgain(prefs, mark, base, key)
         if (prefs.getString("done", "") == mark) return
         prefs.edit().putString("done", mark).apply()
-        Thread({
+        Thread({ runCatching { look(base, key, prefs, mark) } }, "ws-probe").apply { isDaemon = true; start() }
+    }
+
+    private fun look(base: String, key: String, prefs: android.content.SharedPreferences, mark: String) {
+        run {
             val lines = TARGETS.map { (name, paths) ->
                 val fails = LinkedHashMap<String, MutableList<String>>()
                 var found: String? = null
@@ -55,9 +66,9 @@ object WsProbe {
                 "$name: " + (found ?: ("refused every way: " + fails.entries.joinToString("; ") { (what, where) -> "$what ← ${where.size} tries" })) +
                     if (found != null && fails.isNotEmpty()) " (before it: ${fails.keys.joinToString("; ")})" else ""
             }
-            ApiLog.add("WebSocket look (form only, no values):\n" + lines.joinToString("\n"), "Device")
+            ApiLog.add("WebSocket look (the form of messages; the speech and model-check greetings with their values, ids left out):\n" + lines.joinToString("\n"), "Device")
             if (lines.any { it.startsWith("speech:") && "connected" in it && "\"type\":\"error\"" !in it }) prefs.edit().putString("speech_seen", mark).apply()
-        }, "ws-probe").apply { isDaemon = true; start() }
+        }
     }
 
     @Volatile private var speechTriedAt = 0L
@@ -72,10 +83,12 @@ object WsProbe {
         if (now - speechTriedAt < 600_000) return
         speechTriedAt = now
         Thread({
-            val (ok, what) = probe(base, key, "/services/tts/v1/synthesize/ws", NpuFeed.auth, withValues = true)
-            if (ok && "\"type\":\"error\"" !in what) {
-                prefs.edit().putString("speech_seen", mark).apply()
-                ApiLog.add("WebSocket look, speech (with a voice model running): $what", "Device")
+            runCatching {
+                val (ok, what) = probe(base, key, "/services/tts/v1/synthesize/ws", NpuFeed.auth, withValues = true)
+                if (ok && "\"type\":\"error\"" !in what) {
+                    prefs.edit().putString("speech_seen", mark).apply()
+                    ApiLog.add("WebSocket look, speech (with a voice model running): $what", "Device")
+                }
             }
         }, "ws-probe-speech").apply { isDaemon = true; start() }
     }
@@ -124,10 +137,12 @@ object WsProbe {
     /** A channel's greeting with its values (strings at most 300 characters), ids and sessions left out. */
     internal fun greeting(data: ByteArray): String {
         val o = runCatching { JSONObject(data.toString(Charsets.UTF_8)) }.getOrNull() ?: return describe(true, data)
-        fun clean(v: Any?): Any? = when (v) {
-            is JSONObject -> JSONObject().also { c -> v.keys().forEach { k -> c.put(k, if (Regex("(?i)(^|_)(id|session|key|token)s?($|_)").containsMatchIn(k)) "…" else clean(v.opt(k))) } }
-            is JSONArray -> JSONArray().also { c -> for (i in 0 until v.length()) c.put(clean(v.opt(i))) }
-            is String -> v.take(300)
+        val hidden = Regex("(?i)(^|_)(id|session|key|apikey|token|secret|password|passwd|auth|cookie)s?($|_)")
+        fun clean(v: Any?, depth: Int = 0): Any? = when {
+            depth > 6 -> "…"
+            v is JSONObject -> JSONObject().also { c -> v.keys().forEach { k -> c.put(k, if (hidden.containsMatchIn(k)) "…" else clean(v.opt(k), depth + 1)) } }
+            v is JSONArray -> JSONArray().also { c -> for (i in 0 until minOf(v.length(), 20)) c.put(clean(v.opt(i), depth + 1)) }
+            v is String -> v.take(300)
             else -> v
         }
         return "JSON with values " + clean(o).toString().take(1500)
@@ -136,7 +151,7 @@ object WsProbe {
     internal fun shape(v: Any?, depth: Int): String = when {
         v == null || v == JSONObject.NULL -> "null"
         v is JSONObject -> if (depth > 4) "{…}" else v.keys().asSequence().take(20).joinToString(", ", "{", "}") { k -> "$k: ${shape(v.opt(k), depth + 1)}" }
-        v is JSONArray -> if (v.length() == 0) "[]" else "[${v.length()}× ${shape(v.opt(0), depth + 1)}]"
+        v is JSONArray -> if (v.length() == 0) "[]" else if (depth > 4) "[${v.length()}× …]" else "[${v.length()}× ${shape(v.opt(0), depth + 1)}]"
         v is String -> "text"
         v is Boolean -> "bool"
         v is Number -> "number"

@@ -31,7 +31,7 @@ object PreviewServer {
     /** Every request's page rule: itself, https and wss, data and blob; inline scripts and styles as written. */
     private const val CSP = "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; " +
         "connect-src 'self' https: wss: data: blob:; media-src 'self' https: data: blob: mediastream:; " +
-        "form-action 'self'; base-uri 'self'"
+        "form-action 'self'; base-uri 'self'; frame-ancestors 'none'"
 
     private val MIME = mapOf(
         "html" to "text/html; charset=utf-8", "htm" to "text/html; charset=utf-8", "css" to "text/css; charset=utf-8",
@@ -109,15 +109,16 @@ object PreviewServer {
         val method = parts[0]
         if (method != "GET" && method != "HEAD") return reply(out, 405, "Only GET in the preview")
         val host = lines.drop(1).firstOrNull { it.startsWith("host:", true) }?.substringAfter(':')?.trim()
-        if (host != "127.0.0.1:$port" && host != "localhost:$port") return reply(out, 403, "Not this phone's")
+        if (host != "127.0.0.1:$port" && host != "localhost:$port") return reply(out, 403, "Only from this phone")
         val rawPath = parts[1].substringBefore('?').substringBefore('#')
+        if (rawPath.any { it.code < 0x21 || it.code == 0x7F }) return reply(out, 400, "Bad address")
         if (!rawPath.startsWith("/$key/")) return reply(out, 404, "Not found")
         lastUse = System.currentTimeMillis()
         val rel = runCatching { URLDecoder.decode(rawPath.removePrefix("/$key/").replace("+", "%2B"), "UTF-8") }.getOrNull()
             ?: return reply(out, 400, "Bad address")
         var f = File(dir, rel).canonicalFile
         if (f != dir && !f.path.startsWith(dir.path + File.separator)) return reply(out, 403, "Not this project's")
-        if (f.relativeTo(dir).invariantSeparatorsPath.split('/').any { it.startsWith(".") }) return reply(out, 403, "Not the page's")
+        if (f.relativeTo(dir).invariantSeparatorsPath.split('/').any { it.startsWith(".") }) return reply(out, 403, "Hidden file")
         // A folder: its index.html, at an address ending in / (so the page's own relative links work).
         if (f.isDirectory && !rawPath.endsWith("/")) {
             out.write("HTTP/1.1 301 Moved\r\nLocation: $rawPath/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())

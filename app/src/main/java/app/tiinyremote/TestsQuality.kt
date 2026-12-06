@@ -439,8 +439,8 @@ internal fun Tests.bestModels(models: List<ModelInfo>): List<ModelInfo> {
 /** A quality job for the NAS, with each task's own grader where the set names one (taskGraders). */
 internal fun Tests.qSpec(
     models: List<ModelInfo>, judge: ModelInfo, set: QualitySet = QualityMath.REFERENCE_SET, again: QualityRaw? = null,
-    aside: List<String> = emptyList(), judge2: ModelInfo? = null,
-) = NightShift.qualitySpec(models, judge, set, again, aside, judge2, taskGraders(set, knownModels))
+    judge2: ModelInfo? = null,
+) = NightShift.qualitySpec(models, judge, set, again, judge2, taskGraders(set, knownModels))
 
 /**
  * The models best at one task of a set, best first: by their newest grade in that task, ties by their overall
