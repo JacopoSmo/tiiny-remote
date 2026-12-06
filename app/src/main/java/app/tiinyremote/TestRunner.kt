@@ -179,6 +179,7 @@ class Tests(
     }
 
     /** The helper set in Settings: unloaded for a quality test on the NAS (with the d3 models) and loaded again after. */
+    /** The helper, for agents before 2.7.5 (they unload only it and d3 for a quality test; 2.7.5 unloads everything else). */
     internal fun aside(): List<String> = listOfNotNull(Store(app).load().helperModel.takeIf { it.isNotBlank() })
 
     fun qualityOnNas(models: List<ModelInfo>, judge: ModelInfo, night: Boolean, again: LastQuality? = null, judge2: ModelInfo? = null) {
