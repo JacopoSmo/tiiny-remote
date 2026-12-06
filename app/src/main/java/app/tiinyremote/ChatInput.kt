@@ -82,6 +82,37 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.material3.SmallFloatingActionButton
 
 // Attaching, picking from the Gallery and dictating.
+
+/**
+ * What's attached to the next message (Chat and Code), only when something is: a line per file (a long name cut with
+ * …, so its ✕ stays on screen), the image as a thumbnail, and a problem with either.
+ */
+@Composable
+internal fun AttachedLine(
+    image: PickedImage?, files: List<PickedFile>, blindModel: Boolean, error: String?,
+    onDropImage: () -> Unit, onDropFile: (PickedFile) -> Unit,
+) {
+    if (image == null && files.isEmpty() && error == null) return
+    for (f in files) Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "📄 ${f.name}" + if (f.cut) " (first ${Docs.MAX_CHARS / 1000}k characters)" else "",
+            style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = { onDropFile(f) }) { Text("✕") }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.horizontalScroll(rememberScrollState())) {
+        image?.let { p ->
+            Image(p.preview.asImageBitmap(), "Attached image", Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+            TextButton(onClick = onDropImage) { Text("✕") }
+            if (blindModel) Text(
+                "This model can't see images: pick one with 👁 above.",
+                color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    }
+}
 /**
  * The ＋ beside the message: an image (from the phone, or a new photo; only for models that see images) or a file
  * (PDF, Word, Excel, PowerPoint, text), whose text is read on the phone and sent along.
@@ -261,5 +292,5 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
 
 
 /** Another app (camera, file picker, image picker) didn't open: why, in the log. */
-private fun otherAppFailed(e: Throwable) =
+internal fun otherAppFailed(e: Throwable) =
     ApiLog.add("Opening another app failed: ${e.javaClass.name}: ${e.message}\n" + e.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "App")

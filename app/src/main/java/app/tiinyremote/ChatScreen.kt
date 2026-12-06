@@ -375,31 +375,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             if (projOpen) ProjectDialog(st, pr, onOpenChat = { st.resumeChat(it); projOpen = false }) { projOpen = false }
         }
         // What's attached to the next message, only when something is: a small line, not a permanent row.
-        if (image.isNotEmpty() || files.isNotEmpty() || attachError != null) {
-            // One line per file: a long name is cut with … so its ✕ always stays on screen.
-            for (f in files) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "📄 ${f.name}" + if (f.cut) " (first ${Docs.MAX_CHARS / 1000}k characters)" else "",
-                    style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = { files = files - f }) { Text("✕") }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                image.firstOrNull()?.let { p ->
-                    androidx.compose.foundation.Image(
-                        p.preview.asImageBitmap(), "Attached image",
-                        Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop,
-                    )
-                    TextButton(onClick = { image = emptyList() }) { Text("✕") }
-                    if (model?.seesImages == false) Text(
-                        "This model can't see images: pick one with 👁 above.",
-                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                attachError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            }
-        }
+        AttachedLine(image.firstOrNull(), files, model?.seesImages == false, attachError, onDropImage = { image = emptyList() }, onDropFile = { f -> files = files - f })
         val hasMessage = (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) && !busy &&
             (image.isEmpty() || model?.seesImages == true)
         // Send with the model not loaded yet: it's loaded first, and the message goes once it is (as typed then).
