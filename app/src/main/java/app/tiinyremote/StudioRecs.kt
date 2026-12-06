@@ -98,8 +98,8 @@ fun StudioViewModel.reviewRecommendationsTonight(store: List<StoreModel>, models
         _recResult.value = try {
             withContext(Dispatchers.IO) {
                 val rs = Recs.rounds(store, Measured.summary(tests.speedHistory.value, tests.qualityHistory.value, chatSpeeds.value), measuredNames(), alsoKept(models), shares(models))
-                NightShift.submit(getApplication(), "chat", "night", "$RECS_TITLE · reviewed by ${m.name}", NightShift.recsSpec(m, rs))
-                Recs.sent(getApplication(), rs, store.map { it.id }.toSet())
+                val job = NightShift.submit(getApplication(), "chat", "night", "$RECS_TITLE · reviewed by ${m.name}", NightShift.recsSpec(m, rs))
+                Recs.sent(getApplication(), job.id, rs, store.map { it.id }.toSet())
                 // Shown while it waits; once it runs, the queue's line shows its round, and when it's back, the outcome.
                 Recs.nasNote.value = NightShift.queuedText(getApplication(), "${m.name} reviews the recommended models", "They're updated when it's done.")
             }

@@ -626,19 +626,30 @@ object Recs {
 
     // ---------- on the NAS (🌙 Tonight): the rounds sent, the answers read when the job comes back ----------
 
-    private fun pending(ctx: Context) = File(ctx.filesDir, "recommendations-pending.json")
+    /**
+     * What a review on the NAS asked, one file per job (5.7.9): with one file, a second review queued before the first
+     * came back overwrote it, and the first one's import deleted it, so the second came back to nothing.
+     */
+    private fun pending(ctx: Context, job: String) = File(ctx.filesDir, "recommendations-pending-$job.json")
+    /** Before 5.7.9: one file for whichever review was sent last. */
+    private fun legacyPending(ctx: Context) = File(ctx.filesDir, "recommendations-pending.json")
 
-    /** Sent to the NAS: the rounds and the Store's ids are kept, to read the answers by when they come back. */
-    fun sent(ctx: Context, rs: List<Round>, ids: Set<String>) {
+    /** Sent to the NAS as job [job]: the rounds and the Store's ids are kept, to read the answers by when they come back. */
+    fun sent(ctx: Context, job: String, rs: List<Round>, ids: Set<String>) {
+        // Left-overs of reviews that never came back (deleted in the queue): gone after 30 days.
+        ctx.filesDir.listFiles { f -> f.name.startsWith("recommendations-pending") }?.forEach { f ->
+            if (System.currentTimeMillis() - f.lastModified() > 30L * 86_400_000) f.delete()
+        }
         val a = JSONArray()
         rs.forEach { r -> a.put(JSONObject().put("keys", JSONArray(r.keys)).put("label", r.label)) }
-        pending(ctx).writeText(JSONObject().put("rounds", a).put("ids", JSONArray(ids.toList())).toString())
+        pending(ctx, job).writeText(JSONObject().put("rounds", a).put("ids", JSONArray(ids.toList())).toString())
     }
 
     /** The NAS's answers ("texts", one per round) into the set. */
-    fun fromNas(ctx: Context, by: String, texts: JSONArray?, research: JSONArray? = null): String {
+    fun fromNas(ctx: Context, job: String, by: String, texts: JSONArray?, research: JSONArray? = null): String {
         research?.let { a -> keepFindings(ctx, (0 until a.length()).map { a.optString(it) }) }
-        val p = runCatching { JSONObject(pending(ctx).readText()) }.getOrNull()
+        val file = pending(ctx, job).takeIf { it.exists() } ?: legacyPending(ctx)
+        val p = runCatching { JSONObject(file.readText()) }.getOrNull()
             ?: throw MediaException("The review came back, but the app no longer knows what it asked; nothing changed.")
         val ra = p.getJSONArray("rounds")
         val rs = (0 until ra.length()).map { ra.getJSONObject(it) }.map { o ->
@@ -647,7 +658,7 @@ object Recs {
         val ids = p.getJSONArray("ids").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
         val answers = rs.indices.map { i -> texts?.optString(i).orEmpty().let { if (it.isBlank()) null else recsOf(it) } }
         rs.zip(answers).forEachIndexed { i, (r, a) -> if (a == null) ApiLog.add("Recommendation review on the NAS, round ${i + 1} (${r.label}): no list; those picks stay", "Models", isProblem = true) }
-        return apply(ctx, by, rs, answers, ids).also { pending(ctx).delete(); nasNote.value = "🌙 Done on the NAS: $it" }
+        return apply(ctx, by, rs, answers, ids).also { file.delete(); nasNote.value = "🌙 Done on the NAS: $it" }
     }
 
     /**

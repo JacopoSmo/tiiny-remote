@@ -19,6 +19,13 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.9 (NAS agent 2.7.3)
+- **Two recommendation reviews on the NAS both count:** what a review asked was kept in one file, so a second review
+  queued before the first came back was lost ("the app no longer knows what it asked"). Each review now keeps its own.
+- **Blocked search engines, less noise (agent 2.7.3):** when SearXNG's engines refuse (CAPTCHA, "too many requests")
+  three times in a row, the agent searches DuckDuckGo directly for 15 minutes, and logs it once instead of on every
+  search.
+
 ## What's new in 5.7.8
 - **Statistics, centred:** results sit centred in Speed statistics and in each Quality set's table; model names (Main,
   Helper, Model, Graded by) stay at the left, and "Every test" stays as it is.

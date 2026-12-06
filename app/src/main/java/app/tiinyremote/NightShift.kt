@@ -270,7 +270,7 @@ object NightShift {
                 j.title.substringAfter(" · tasks ", "").substringBefore(" · ").split(',').filter { it.isNotBlank() }.ifEmpty { null },
                 j.title.substringAfter(" · for ", "").substringBefore(" · ").ifBlank { null })
             else if (isRecs(j.title)) try {
-                "Recommendations updated on the NAS: " + Recs.fromNas(ctx, byOf(j.title, "the Tiiny's AI"), res.optJSONArray("texts"), res.optJSONArray("research"))
+                "Recommendations updated on the NAS: " + Recs.fromNas(ctx, j.id, byOf(j.title, "the Tiiny's AI"), res.optJSONArray("texts"), res.optJSONArray("research"))
             } catch (e: MediaException) {
                 ApiLog.add("Recommendation review on the NAS: ${e.message}", "Models", isProblem = true)
                 "Recommendations not updated: ${e.message}"
