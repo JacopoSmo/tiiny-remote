@@ -19,6 +19,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   sites only, and "nothing found" said plainly; abliterated/uncensored models aren't recommended.
 - Update the NAS agent to **2.6.5** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.7.15
+- **A look at the Tiiny's other live channels:** once per app version, the app connects to the Tiiny's WebSockets for
+  running models, speech and the model check, sends them nothing, and logs only the form of what they send by
+  themselves (keys and kinds, never a value). It's for building on them next: models shown loaded the moment they are,
+  and speech that starts sooner.
+
 ## What's new in 5.7.14 (NAS agent 2.7.6)
 - **Live NPU status (TiinyOS 0.1.61):** while the app is open it follows the Tiiny's NPU status as it changes (a
   WebSocket) instead of asking every 5 seconds, and a new NPU fault shows the moment the Tiiny reports it. On an older

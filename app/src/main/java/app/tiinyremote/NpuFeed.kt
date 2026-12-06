@@ -79,7 +79,7 @@ object NpuFeed {
                 s.soTimeout = 30_000 // the Tiiny sends every few seconds; 30 s of silence counts as gone
                 val out = s.getOutputStream()
                 val inp = BufferedInputStream(s.getInputStream())
-                handshake(out, inp, host, port, key)
+                handshake(out, inp, host, port, key, PATH)
                 while (!s.isClosed) {
                     val text = readMessage(inp, out) ?: break
                     val o = runCatching { JSONObject(text) }.getOrNull()
@@ -116,9 +116,9 @@ object NpuFeed {
 
     class FeedRefused(msg: String) : Exception(msg)
 
-    private fun handshake(out: OutputStream, inp: InputStream, host: String, port: Int, key: String) {
+    internal fun handshake(out: OutputStream, inp: InputStream, host: String, port: Int, key: String, path: String) {
         val nonce = Base64.getEncoder().encodeToString(ByteArray(16).also { SecureRandom().nextBytes(it) })
-        val req = StringBuilder("GET $PATH HTTP/1.1\r\nHost: $host" + (if (port != 80) ":$port" else "") + "\r\n")
+        val req = StringBuilder("GET $path HTTP/1.1\r\nHost: $host" + (if (port != 80) ":$port" else "") + "\r\n")
             .append("Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: $nonce\r\n")
         if (key.isNotBlank()) req.append("Authorization: Bearer $key\r\n")
         out.write(req.append("\r\n").toString().toByteArray(Charsets.ISO_8859_1))
@@ -142,8 +142,12 @@ object NpuFeed {
         if (accept != want) throw FeedRefused("the answer wasn't a WebSocket")
     }
 
-    /** One text message (continuations joined); pings answered; null when closed. At most 1 MB. */
-    internal fun readMessage(inp: InputStream, out: OutputStream): String? {
+    /** One text message (a binary one as text too); null when closed. */
+    internal fun readMessage(inp: InputStream, out: OutputStream): String? = readAny(inp, out)?.second?.toString(Charsets.UTF_8)
+
+    /** One message, (text?, bytes), continuations joined; pings answered; null when closed. At most 1 MB. */
+    internal fun readAny(inp: InputStream, out: OutputStream): Pair<Boolean, ByteArray>? {
+        var text = true
         val buf = java.io.ByteArrayOutputStream()
         while (true) {
             val b0 = inp.read()
@@ -164,8 +168,9 @@ object NpuFeed {
                 0x9 -> frame(out, 0xA, data)
                 0xA -> {}
                 0x0, 0x1, 0x2 -> {
+                    if (op == 0x2) text = false
                     buf.write(data)
-                    if (fin) return buf.toString("UTF-8")
+                    if (fin) return text to buf.toByteArray()
                 }
             }
         }

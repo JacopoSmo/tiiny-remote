@@ -71,6 +71,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (s.device == DeviceState.ONLINE && s.settings.tiinyConfigured) {
                     val c = DeviceClient(s.settings.tiinyUrl, s.settings.apiKey)
                     NpuFeed.keep(c.base, s.settings.apiKey)
+                    WsProbe.once(app, c.base, s.settings.apiKey)
                 }
                 val every = if (statsOpen) 3_000L else 5_000L
                 if (kick.getAndSet(false) || System.currentTimeMillis() - last >= every) {
