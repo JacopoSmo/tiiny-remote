@@ -65,6 +65,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // A change in the NPU's fault on the live feed is read at once, not at the next round.
         val kick = java.util.concurrent.atomic.AtomicBoolean(false)
         NpuFeed.onChange = { kick.set(true) }
+        // A model loaded, unloaded or loading on the live models channel: the Tiiny is checked at once.
+        NpuFeed.models.onChange = { refreshNow() }
         try {
             while (true) {
                 val s = _state.value
@@ -82,6 +84,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         } finally {
             NpuFeed.onChange = null
+            NpuFeed.models.onChange = null
             NpuFeed.stop()
         }
     }
@@ -93,7 +96,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val s = _state.value
             val fast = s.device == DeviceState.LOCKED || s.unlocking || s.working.isNotEmpty() || s.vpn.switching ||
                 s.models.any { it.status == "loading" }
-            delay(if (fast) 5_000 else 15_000)
+            // With the live models channel open, a change is checked the moment it happens (refreshNow): once a minute is enough.
+            val live = s.settings.tiinyConfigured && NpuFeed.models.live(DeviceClient(s.settings.tiinyUrl, s.settings.apiKey).base)
+            delay(if (fast) 5_000 else if (live) 60_000 else 15_000)
         }
     }
 
