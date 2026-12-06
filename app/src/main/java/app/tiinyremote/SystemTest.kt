@@ -114,7 +114,7 @@ fun Tests.systemTest(vm: MainViewModel) {
                     if (n > 0) SysCheck("Model Store", "ok", "$n models offered") else SysCheck("Model Store", "fail", "empty", "Try again later: the Store may be down")
                 }
                 val base = TiinyApi.normalize(s.tiinyUrl)
-                add(if (NpuFeed.live(base)) SysCheck("Live NPU status", "ok", "connected") else SysCheck("Live NPU status", "skip", "not connected now (the app asks every few seconds instead)"))
+                add(if (NpuFeed.status.live(base)) SysCheck("Live NPU status", "ok", "connected") else SysCheck("Live NPU status", "skip", "not connected now (the app asks every few seconds instead)"))
                 add(if (NpuFeed.models.live(base)) SysCheck("Live models", "ok", "connected") else SysCheck("Live models", "skip", "not connected now (the app asks every 15 s instead)"))
             }
             // Connectors: each email account, each calendar link, the NAS agent.
