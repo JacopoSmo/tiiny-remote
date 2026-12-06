@@ -161,6 +161,8 @@ data class Plan(
     val candidateId: String?,
     val candidateName: String?,
     val candidateNpu: Double?,
+    /** npuAvailable already has NPU_MARGIN taken off (the Tiiny said it fits, but only to the last percent). */
+    val marginTaken: Boolean = false,
 )
 
 /**
@@ -521,6 +523,7 @@ class TiinyApi(url: String, private val key: String) {
             candidateName = (cand?.optString("fullname")?.takeIf { it.isNotEmpty() } ?: candId)
                 ?.substringAfterLast('/'),
             candidateNpu = cand?.optDouble("npu_usage")?.takeIf { !it.isNaN() },
+            marginTaken = tight,
         )
     }
 

@@ -93,6 +93,7 @@ class LiveFeed(
     private fun run(base: String, key: String) {
         var last: String? = null
         var accepted = false
+        var shook = false // the handshake answered: after it, a quiet channel is normal
         try {
             val u = URI(base)
             val host = u.host ?: return
@@ -104,6 +105,7 @@ class LiveFeed(
                 val out = s.getOutputStream()
                 val inp = BufferedInputStream(s.getInputStream())
                 NpuFeed.handshake(out, inp, host, port, key, path, NpuFeed.auth)
+                shook = true
                 s.soTimeout = silenceMs
                 while (!s.isClosed && current()) {
                     val text = NpuFeed.readMessage(inp, out) ?: break
@@ -117,8 +119,11 @@ class LiveFeed(
                     }
                     if (!current()) break
                     if (!accepted) { accepted = true; good = true; note("$label: connected $connectedNote") }
-                    latest = o
-                    latestAt = System.currentTimeMillis()
+                    synchronized(this) {
+                        if (!current()) return
+                        latest = o
+                        latestAt = System.currentTimeMillis()
+                    }
                     val sig = signature(o)
                     if (sig != last) { last = sig; onChange?.invoke() }
                 }
@@ -126,7 +131,9 @@ class LiveFeed(
         } catch (e: NpuFeed.FeedRefused) {
             if (current()) off(e.message ?: "refused")
         } catch (e: java.net.SocketTimeoutException) {
-            // Quiet (the models channel sends only on a change): opened again by the next keep(), not switched off.
+            // Quiet after the handshake (the models channel sends only on a change): opened again by the next keep().
+            // No answer to the handshake itself: switched off like a refusal, not tried again every few seconds.
+            if (!shook && current()) off("no answer (timeout)")
         } catch (e: Exception) {
             // Lost (Wi-Fi changed, the Tiiny restarted): the next keep() opens it again. Closed by stop(): nothing to say.
             if (!accepted && current()) off("couldn't connect (${e.javaClass.simpleName}: ${e.message?.take(80)})")
@@ -280,9 +287,7 @@ object NpuFeed {
             if (b1 and 0x80 != 0) return null
             if (op >= 0x8 && (!fin || len > 125)) return null
             if (op !in listOf(0x0, 0x1, 0x2, 0x8, 0x9, 0xA)) return null
-            val mask: ByteArray? = null
             val data = readN(inp, len.toInt())
-            if (mask != null) for (i in data.indices) data[i] = (data[i].toInt() xor mask[i % 4].toInt()).toByte()
             when (op) {
                 0x8 -> { runCatching { frame(out, 0x8, ByteArray(0)) }; return null }
                 0x9 -> frame(out, 0xA, data)

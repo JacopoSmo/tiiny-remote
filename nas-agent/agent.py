@@ -400,11 +400,12 @@ def search(query, news=False, count=8):
     cfg = config()
     searx = (cfg.get("searx_url") or "").rstrip("/")
     few = []
-    if searx != SEARX_DOWN["url"]:
-        # Another SearXNG (the app's setting changed): its rest, if any, doesn't carry over.
-        SEARX_DOWN.update(url=searx, until=0.0, strikes=0, said="")
-    if searx and time.time() < SEARX_DOWN["until"]:
-        searx = ""
+    with SEARX_DOWN_LOCK:
+        if searx != SEARX_DOWN["url"]:
+            # Another SearXNG (the app's setting changed): its rest, if any, doesn't carry over.
+            SEARX_DOWN.update(url=searx, until=0.0, strikes=0, said="", rested=False)
+        if searx and time.time() < SEARX_DOWN["until"]:
+            searx = ""
     if searx:
         try:
             # News: of the day, else of the week; a handful only (2 stray items, say) goes on to Google News.
@@ -413,7 +414,7 @@ def search(query, news=False, count=8):
                 _, _, raw = http(f"{searx}/search?q={urllib.parse.quote(query)}&format=json{extra}", timeout=15)
                 got = json.loads(raw)
                 hits = [(r.get("title", ""), r.get("url", ""), r.get("content", "")) for r in got.get("results", [])]
-                if not hits and isinstance(got.get("unresponsive_engines"), list):
+                if not hits and isinstance(got.get("unresponsive_engines"), list) and got["unresponsive_engines"]:
                     names = [" ".join(str(x) for x in e) if isinstance(e, (list, tuple)) else str(e)
                              for e in got["unresponsive_engines"][:6]]
                     searx_blocked(names)
@@ -1908,7 +1909,12 @@ def make_room(jid, model, say):
                     call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
                 # Asked again only once they're gone: a Tiiny that still counts them would make it pick more.
                 until = time.time() + 60
-                while time.time() < until and set(picked) & set(running_ids()):
+                while time.time() < until:
+                    try:
+                        if not set(picked) & running_ids():
+                            break
+                    except Exception:
+                        pass  # a blip: asked again in 2 s, at most until the minute is up
                     time.sleep(2)
                 continue
         if not o.get("unload_required") and spare < NPU_MARGIN:

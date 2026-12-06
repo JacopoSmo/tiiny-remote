@@ -138,9 +138,10 @@ object WsProbe {
     internal fun greeting(data: ByteArray): String {
         val o = runCatching { JSONObject(data.toString(Charsets.UTF_8)) }.getOrNull() ?: return describe(true, data)
         val hidden = Regex("(?i)(^|_)(id|session|key|apikey|token|secret|password|passwd|auth|cookie)s?($|_)")
+        val hiddenCamel = Regex("[a-z0-9](Id|Session|Key|Token|Secret|Password|Passwd|Auth|Cookie)s?($|[A-Z_])")
         fun clean(v: Any?, depth: Int = 0): Any? = when {
             depth > 6 -> "…"
-            v is JSONObject -> JSONObject().also { c -> v.keys().forEach { k -> c.put(k, if (hidden.containsMatchIn(k)) "…" else clean(v.opt(k), depth + 1)) } }
+            v is JSONObject -> JSONObject().also { c -> v.keys().forEach { k -> c.put(k, if (hidden.containsMatchIn(k) || hiddenCamel.containsMatchIn(k)) "…" else clean(v.opt(k), depth + 1)) } }
             v is JSONArray -> JSONArray().also { c -> for (i in 0 until minOf(v.length(), 20)) c.put(clean(v.opt(i), depth + 1)) }
             v is String -> v.take(300)
             else -> v

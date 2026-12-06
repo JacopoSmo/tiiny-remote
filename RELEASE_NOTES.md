@@ -35,7 +35,10 @@ Download the .apk below on your phone and open it to install or update (or in th
   - Agent 2.7.8: the temperatures' kept-open connection lasts at most an hour (a key taken off the Tiiny stops the
     readings within the hour), isn't tried while the key isn't allowed yet, and is closed when it hangs; making room
     waits until unloaded models are gone before choosing again; SearXNG: one strike per search, a changed address
-    starts fresh, and "SearXNG answers again" is logged.
+    starts fresh, and "SearXNG answers again" is logged; a quiet news day isn't taken for blocked engines.
+  - Cross-check: a Tiiny that never answers a live channel's handshake switches it off instead of a silent retry;
+    the swap offer no longer counts the 1% twice; model checks don't hold up the live channels; camelCase keys
+    (accessToken) also stay out of the log; the agent's wait for unloads survives a network blip.
   - Old leftovers removed: the quality test no longer sends the models to set aside (2.7.5 tests from a clean slate).
 
 ## What's new in 5.7.19

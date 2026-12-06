@@ -81,7 +81,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (modelsKick.get() && System.currentTimeMillis() - modelsCheckedAt >= 2_000) {
                     modelsKick.set(false)
                     modelsCheckedAt = System.currentTimeMillis()
-                    refresh()
+                    viewModelScope.launch { refresh() } // a slow Tiiny doesn't hold up the live channels
                 }
                 val every = if (statsOpen) 3_000L else 5_000L
                 if (kick.getAndSet(false) || System.currentTimeMillis() - last >= every) {
@@ -363,7 +363,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun roomFor(targetId: String, plan: Plan): List<ModelInfo> {
         Tools.KeepLoaded.ids = keepIds()
         // With NPU_MARGIN to spare, as Tools.makeRoom and the NAS agent: filled to exactly 100%, a load hangs.
-        val need = (plan.npuRequired ?: return emptyList()) - (plan.npuAvailable ?: return emptyList()) + NPU_MARGIN
+        val need = (plan.npuRequired ?: return emptyList()) - (plan.npuAvailable ?: return emptyList()) +
+            (if (plan.marginTaken) 0.0 else NPU_MARGIN)
         val loaded = _state.value.models.filter { it.running && it.id != targetId && it.npuUsage != null }
         val ids = Tools.pickRoom(loaded.associate { it.id to it.npuUsage!! }, need)
         return ids.mapNotNull { id -> loaded.firstOrNull { it.id == id } }
