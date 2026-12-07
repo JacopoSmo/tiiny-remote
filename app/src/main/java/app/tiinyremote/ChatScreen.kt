@@ -108,6 +108,14 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var fullSize by remember { mutableStateOf<Set<PickedImage>>(emptySet()) } // marked ◎ Full size (ChatImages)
     val scope = rememberCoroutineScope()
     var shrinkHintHidden by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val locked by st.lockedChats.collectAsState()
+    val unreadable by st.unreadable.collectAsState()
+    var encryptAsk by remember { mutableStateOf(false) }
+    var encryptWhy by remember { mutableStateOf<String?>(null) }
+    fun toggleEncrypt() {
+        if (st.isEncrypted(current)) st.setEncrypted(current, false)
+        else AppLock.cannot(ctx)?.let { encryptWhy = it } ?: run { encryptAsk = true }
+    }
     val ctx = LocalContext.current
     var files by remember { mutableStateOf<List<PickedFile>>(emptyList()) } // documents attached to the next message (up to 5)
     // A result sent here from Create or the Gallery: attached to the next message.
@@ -206,6 +214,11 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                     enabled = msgs.isNotEmpty() && !busy && helperBusy == null,
                                     onClick = { options = false; st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
                                 )
+                                DropdownMenuItem(
+                                    text = { Text((if (st.isEncrypted(current)) "☑ " else "☐ ") + "🔒 Encrypt this chat") },
+                                    enabled = current !in locked && current !in unreadable && !busy,
+                                    onClick = { options = false; toggleEncrypt() },
+                                )
                                 DropdownMenuItem(text = { Text("New chat") }, enabled = msgs.isNotEmpty(), onClick = { st.newChat(); options = false })
                             }
                         }
@@ -252,8 +265,29 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 onClick = { st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
                 enabled = msgs.isNotEmpty() && !busy && helperBusy == null,
             ) { Text("Summarise") }
+            FilterChip(
+                selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy,
+                onClick = { toggleEncrypt() }, label = { Text("🔒 Encrypted") },
+            )
             TextButton(onClick = { st.newChat() }, enabled = msgs.isNotEmpty()) { BtnLabel("New chat", symbol = SIGN_ADD) }
         }
+        encryptWhy?.let { w -> ScaledAlertDialog(onDismissRequest = { encryptWhy = null }, title = { Text("🔒 Encrypt this chat") }, text = { Text(w) },
+            confirmButton = { TextButton(onClick = { encryptWhy = null }) { Text("OK") } }) }
+        if (encryptAsk) ScaledAlertDialog(
+            onDismissRequest = { encryptAsk = false },
+            title = { Text("🔒 Encrypt this chat?") },
+            text = {
+                Text(
+                    "Kept encrypted on this phone, with a key that never leaves it: opened after unlocking (App lock, or " +
+                        "the phone's screen lock). Its title is hidden in History, and searches skip it while it's closed.\n\n" +
+                        "⚠ If the phone's key is lost (some resets of the phone's security, or a backup restored onto " +
+                        "another phone), this chat can't be read any more.\n\n" +
+                        "What the Tiiny keeps of it (🗃) isn't encrypted: delete it there too if needed.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { encryptAsk = false; st.setEncrypted(current, true) }) { Text("🔒 Encrypt") } },
+            dismissButton = { TextButton(onClick = { encryptAsk = false }) { Text("Cancel") } },
+        )
         val hint = when {
             model == null -> null
             !hasSearx && web -> "Web search is set to SearXNG only, but no address is set: Settings → Web search."
@@ -301,7 +335,33 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 .verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (msgs.isEmpty()) {
+            // An encrypted chat: opened after unlocking; one the phone's key can't open any more, only to delete.
+            if (current in unreadable) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(
+                            "🔒 This encrypted chat can't be opened: the phone's key for it is gone (a reset of the phone's " +
+                                "security, or a backup put onto another phone). Its messages can't be read any more.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        TextButton(onClick = { st.deleteChat(current) }) { BtnLabel("Delete it", androidx.compose.material.icons.Icons.Filled.Delete) }
+                    }
+                }
+            } else if (current in locked) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("🔒 This chat is encrypted on the phone.", style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = {
+                            val act = ctx as? androidx.fragment.app.FragmentActivity
+                            when {
+                                s.settings.appLock -> st.openChats() // the app was unlocked to get here
+                                act == null || AppLock.cannot(ctx) != null -> st.openChats()
+                                else -> AppLock.confirm(act, "Open encrypted chats") { st.openChats() }
+                            }
+                        }) { Text("🔓 Open") }
+                    }
+                }
+            } else if (msgs.isEmpty()) {
                 SignText(
                     "Earlier chats: $SIGN_HISTORY top right. \"A3B\" models answer fast; 27B ones are slower but more careful.",
                     style = MaterialTheme.typography.bodySmall,
@@ -412,6 +472,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             attachError ?: if (image.size > mostImages) "This model takes 1 image per message: only the first goes." else null, onDropImage = { p -> image = image - p; fullSize = fullSize - p }, onDropFile = { f -> files = files - f },
             full = fullSize, onFull = { p -> fullSize = if (p in fullSize) fullSize - p else fullSize + p })
         val hasMessage = (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) && !busy &&
+            current !in locked && current !in unreadable &&
             (image.isEmpty() || model?.seesImages == true)
         // Send with the model not loaded yet: it's loaded first, and the message goes once it is (as typed then).
         var sendWhenLoaded by remember { mutableStateOf<String?>(null) }

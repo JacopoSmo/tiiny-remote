@@ -105,6 +105,8 @@ data class AppSettings(
     /** Privacy: a fingerprint, face or the screen lock to open the app, after [lockAfter] seconds away (0: at once). */
     val appLock: Boolean = false,
     val lockAfter: Int = 60,
+    /** Privacy: no preview of the app in the recent-apps view (Android 12 and older: no screenshots either). */
+    val hideRecents: Boolean = false,
 ) {
     /** The helper the chat may use: the one chosen in Settings, unless switched off in the chat menu. */
     val activeHelper: String get() = if (helperOn) helperModel else ""
@@ -149,6 +151,8 @@ class Store(context: Context) {
         showRecs = prefs.getBoolean("showRecs", true),
         appLock = prefs.getBoolean("appLock", false),
         lockAfter = prefs.getInt("lockAfter", 60),
+        // Until 5.8.3 the preview was hidden whenever App lock was on: that stays the starting point.
+        hideRecents = prefs.getBoolean("hideRecents", prefs.getBoolean("appLock", false)),
         uiScale = prefs.getString("ui_scale", "1.0") ?: "1.0",
         textScale = prefs.getString("text_scale", "1.0") ?: "1.0",
         enterSends = prefs.getBoolean("enter_sends", true),
@@ -210,6 +214,7 @@ class Store(context: Context) {
             .putBoolean("showRecs", s.showRecs)
             .putBoolean("appLock", s.appLock)
             .putInt("lockAfter", s.lockAfter)
+            .putBoolean("hideRecents", s.hideRecents)
             .putString("ui_scale", s.uiScale)
             .putString("text_scale", s.textScale)
             .putBoolean("enter_sends", s.enterSends)

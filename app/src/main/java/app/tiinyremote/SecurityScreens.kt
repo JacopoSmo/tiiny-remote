@@ -55,6 +55,17 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     lockWhy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
     if (cur.appLock) SettingDropdown("Lock", LOCK_AFTER, cur.lockAfter.toString()) { vm.setDisplay(cur.copy(lockAfter = it.toInt())) }
 
+    // ---- Recent apps
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(checked = cur.hideRecents, onCheckedChange = { vm.setDisplay(cur.copy(hideRecents = it)) })
+        Spacer(Modifier.width(10.dp))
+        Text("🙈 Hide in recent apps: no preview of the app there")
+    }
+    if (cur.hideRecents && android.os.Build.VERSION.SDK_INT < 33) Text(
+        "⚠ On this phone (Android 12 or older) it also blocks screenshots and screen recordings of the app.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
     // ---- Backup
     val c = remember { AutoStore(ctx).connectors() }
     val scope = rememberCoroutineScope()

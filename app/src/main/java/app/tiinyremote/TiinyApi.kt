@@ -329,7 +329,14 @@ class TiinyApi(url: String, private val key: String) {
         routine: Boolean = false,
     ): Pair<Int, String> {
         val conn = try {
-            URL(base + path).openConnection() as HttpURLConnection
+            URL(base + path).also { u ->
+                if (!Net.plainOk(u)) throw TiinyException(
+                    TiinyException.Kind.UNREACHABLE,
+                    "The Tiiny's address: plain http only goes inside your home network or the VPN, and ${u.host} is outside: use https:// (or the VPN and the home address).",
+                )
+            }.openConnection() as HttpURLConnection
+        } catch (e: TiinyException) {
+            throw e
         } catch (e: Exception) {
             throw TiinyException(TiinyException.Kind.UNREACHABLE, "Invalid Tiiny address: $base")
         }

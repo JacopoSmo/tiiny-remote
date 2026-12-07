@@ -9,6 +9,18 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.8.0** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.3 (NAS agent 2.8.1)
+- **Encrypted chats:** Chat options → 🔒 Encrypt this chat keeps a chat encrypted on the phone (AES-256-GCM, a key
+  that never leaves it). It opens after unlocking and closes when the app locks; History shows "🔒 Encrypted chat".
+  ⚠ If the phone's key is lost (some resets, a backup restored onto another phone), it can't be read any more. What
+  the Tiiny keeps of a chat (🗃) isn't encrypted.
+- **Hide in recent apps** is now its own switch (Settings → Privacy and backup), on if App lock was. On Android 12
+  and older it also blocks screenshots.
+- **Plain http only at home:** the Tiiny, SearXNG and ntfy (app and NAS agent) are reached over plain http only
+  inside the home network or the VPN; anything outside needs https, so the API key never crosses the internet
+  unencrypted. Pages the chat reads from the web stay as they are.
+- Update the NAS agent to **2.8.1** (Automate → Connectors → Set up NAS, step 5).
+
 ## What's new in 5.8.2
 - **Lighter image chats:** an image goes to the model at full size; once you send the next message, older images
   shrink to 1024 px, except those marked ◎ Full size (under an image before sending, or in the chat until it shrinks).

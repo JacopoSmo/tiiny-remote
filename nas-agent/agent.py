@@ -37,7 +37,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.8.0"
+VERSION = "2.8.1"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -204,6 +204,7 @@ def tiiny(path, body=None, timeout=60, method=None, retries=True):
         url = url[:-3].rstrip("/")
     if not url.startswith(("http://", "https://")):
         url = "http://" + url
+    need_plain_ok(url, "The Tiiny's address")
     data = json.dumps(named(path, body)).encode() if body is not None else None
     headers = {"Authorization": "Bearer " + t.get("api_key", ""), "Content-Type": "application/json"}
     # "Busy" isn't "broken": error 150004 (already working, for the phone say; can come with HTTP 200), "xh2a backend
@@ -259,6 +260,29 @@ def not_public(ip):
         return True
     return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified \
         or (ip.version == 4 and ip in ipaddress.ip_network("100.64.0.0/10"))
+
+
+def plain_ok(url):
+    """Plain http only inside the home network or the VPN (2.8.1): a key, a search or a push sent unencrypted over the
+    internet could be read on the way. https goes anywhere; a name that can't be looked up is left to fail by itself."""
+    u = urllib.parse.urlparse(url)
+    if u.scheme != "http":
+        return True
+    h = (u.hostname or "").lower()
+    if not h:
+        return False
+    if h == "localhost" or ("." not in h and ":" not in h) or h.endswith((".local", ".lan", ".home.arpa", ".internal")):
+        return True
+    try:
+        return all(not_public(i[4][0]) for i in socket.getaddrinfo(h, None))
+    except OSError:
+        return True
+
+
+def need_plain_ok(url, what):
+    if not plain_ok(url):
+        raise RuntimeError(f"{what}: plain http only goes inside your home network or the VPN, and "
+                           f"{urllib.parse.urlparse(url).hostname} is outside: use https://.")
 
 
 def public_only(url):
@@ -407,6 +431,9 @@ def search(query, news=False, count=8):
             SEARX_DOWN.update(url=searx, until=0.0, strikes=0, said="", rested=False)
         if searx and time.time() < SEARX_DOWN["until"]:
             searx = ""
+    if searx and not plain_ok(searx):
+        log(f"SearXNG skipped: plain http to {urllib.parse.urlparse(searx).hostname}, outside the home network (use https://)")
+        searx = ""
     if searx:
         try:
             # News: of the day, else of the week; a handful only (2 stray items, say) goes on to Google News.
@@ -1009,6 +1036,7 @@ def notify(title, text, strict=False, private=False):
     try:
         if not urllib.parse.urlsplit(url).path.strip("/"):
             raise RuntimeError(f"{url} has no topic: add it at the end, e.g. {url.rstrip('/')}/tiiny")
+        need_plain_ok(url, "ntfy")
         sep = "&" if "?" in url else "?"
         token = str(cfg.get("ntfy_token", "")).strip()
         http(url + sep + "title=" + urllib.parse.quote(title[:120]), plain(text)[:3800].encode("utf-8"), timeout=15, method="POST",
