@@ -2667,6 +2667,7 @@ def run_decision(j, say):
             out.append(gone)
             continue
         right = failed = 0
+        logged = False
         secs, sent = [], []
         for k, (q, want) in enumerate(qs):
             check_stop(j["id"])
@@ -2678,7 +2679,8 @@ def run_decision(j, say):
                 raise
             except Exception as e:
                 # Said once a model (12 lines of the same say nothing more).
-                if failed == 0:
+                if not logged:
+                    logged = True
                     log(f"Decision test, {m.get('name')}: {e}")
                 got, easy = None, False
             secs.append(time.monotonic() - t0)

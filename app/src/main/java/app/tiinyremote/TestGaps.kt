@@ -85,8 +85,8 @@ internal fun Tests.gapsTried(models: List<ModelInfo>, g: Tests.Gaps, which: Stri
 internal fun Tests.gapsSent(jobId: String, keys: List<String>) {
     val m = json("gaps_jobs")
     m.put(jobId, JSONArray(keys))
-    // Only the newest 30 kept: older jobs are long done.
-    while (m.length() > 30) m.remove(m.keys().next())
+    // Only the newest 60 kept (more than the NAS queue's 50): older jobs are long done.
+    while (m.length() > 60) m.remove(m.keys().next())
     prefs.edit().putString("gaps_jobs", m.toString()).apply()
 }
 
@@ -145,6 +145,18 @@ internal fun Tests.roomGap(models: List<ModelInfo>): Triple<QualitySet, List<Mod
 
 internal fun roomKey(set: String, m: ModelInfo, task: String) = "room:$set:${m.testKey}:$task"
 
+/** A model owing renewed tasks, sent: tried once per renewal (another renewal is a new gap). */
+internal fun Tests.renewKey(setId: String, m: ModelInfo): String =
+    "renew:$setId:${m.testKey}:${renewals(setId).values.maxOfOrNull { it.at } ?: 0L}"
+
+/** The models owing the renewed tasks of the current Quality set and not sent them yet. */
+internal fun Tests.renewOwed(models: List<ModelInfo>): Pair<QualitySet, List<ModelInfo>>? {
+    val part = _sets.value.firstOrNull()?.let { set -> renewedSet(set.id) } ?: return null
+    val owed = renewals(part.id).values.flatMap { it.owed }.toSet()
+    val tried = json("gaps_tried")
+    return part to models.filter { it.isChat && it.testKey in owed && !tried.has(renewKey(part.id, it)) }
+}
+
 // ---------- every gap at once (Test automations → Gaps: Check for gaps, All gaps now, All gaps tonight) ----------
 
 /**
@@ -167,6 +179,9 @@ data class GapPlan(
         pairs.takeIf { it > 0 }?.let { "$it speed pair${if (it != 1) "s" else ""}" },
     ).joinToString(", ") + "; about ${Tools.fmtDuration(seconds)}."
 }
+
+/** A kept test's work, guessed: about 4 models × 8 tasks, half of it missing (in quality units). */
+private const val KEPT_TEST_UNITS = 16.0
 
 /** The kept tests with something to do (answers missing, or self-graded with a second grader there), not tried yet. */
 private fun Tests.incompleteCount(models: List<ModelInfo>): Int {
@@ -202,17 +217,14 @@ private fun Tests.roomGroups(models: List<ModelInfo>): List<Pair<QualitySet, Lis
 /** What "All gaps" would send, counted (Check for gaps); nothing is sent or marked. */
 fun Tests.gapPlan(models: List<ModelInfo>): GapPlan {
     val g = gaps(models)
-    val renewedModels = _sets.value.firstOrNull()?.let { set -> renewedSet(set.id) }?.let { part ->
-        val owed = renewals(part.id).values.flatMap { it.owed }.toSet()
-        part to models.filter { it.isChat && it.testKey in owed }
-    }
+    val renewedModels = renewOwed(models)
     val inc = incompleteCount(models)
     val rooms = roomGroups(models)
     val q = _sets.value.firstOrNull()
     val perQ = JobTime.per(app, "quality")
     val runs = Store(app).load().speedRuns
     val seconds = (renewedModels?.let { (part, ask) -> ask.size * part.tasks.size } ?: 0) * perQ +
-        inc * 4 * 8 * perQ / 2 + rooms.sumOf { it.second.size } * perQ * 2 +
+        inc * KEPT_TEST_UNITS * perQ + rooms.sumOf { it.second.size } * perQ * 2 +
         g.reference.size * QualityMath.REFERENCE_SET.tasks.size * perQ + g.quality.size * (q?.tasks?.size ?: 8) * perQ +
         g.pairs.size * runs * JobTime.per(app, "speed")
     fun blocks(n: Int, size: Int) = (n + size - 1) / size
@@ -233,66 +245,79 @@ fun Tests.sendAllGaps(models: List<ModelInfo>, whenToRun: String): Int {
     val now = System.currentTimeMillis()
     var sent = 0
     val label = if (whenToRun == "night") "queued for tonight" else "sent to the NAS (runs now)"
+    try {
+        sendAllGapsInner(models, judge, whenToRun, now) { sent++ }
+    } catch (e: Exception) {
+        // A refusal (the NAS queue holds 50 jobs at most, say): what was sent stays sent, the rest stays open.
+        ApiLog.add("Gaps: ${count(sent, "block")} $label; then the NAS refused one (${e.message}): the other gaps stay open", "Chat", isProblem = true)
+        return sent
+    }
+    ApiLog.add("Gaps: ${count(sent, "block")} $label", "Chat")
+    return sent
+}
+
+private fun Tests.sendAllGapsInner(models: List<ModelInfo>, judge: ModelInfo, whenToRun: String, now: Long, counted: () -> Unit) {
     // Renewed tasks of the Quality set: every model owing them, 4 a block, graded by each task's writer.
-    _sets.value.firstOrNull()?.let { set -> renewedSet(set.id) }?.let { part ->
-        val owed = renewals(part.id).values.flatMap { it.owed }.toSet()
+    renewOwed(models)?.let { (part, owing) ->
         val grader = graderFor(part.id, models) ?: judge
-        for (ask in models.filter { it.isChat && it.testKey in owed }.chunked(4)) {
-            NightShift.submit(app, "quality", whenToRun, "Gaps · renewed: ${part.tasks.joinToString(", ") { it.title }} · " + count(ask.size, "model"),
+        for (ask in owing.chunked(4)) {
+            val job = NightShift.submit(app, "quality", whenToRun, "Gaps · renewed: ${part.tasks.joinToString(", ") { it.title }} · " + count(ask.size, "model"),
                 qSpec(ask, grader, part, judge2 = secondGrader(models, grader, ask)))
-            sent++
+            // Marked, so a second tap (or tonight's own Gaps) doesn't send them again; ✕ in the queue gives them back.
+            val keys = ask.map { renewKey(part.id, it) }
+            prefs.edit().putString("gaps_tried", json("gaps_tried").apply { keys.forEach { put(it, now) } }.toString()).apply()
+            gapsSent(job.id, keys)
+            counted()
         }
     }
     // The kept tests' missing answers (or a grader's own answers by the second): one test a block.
-    repeat(20) {
-        val (lq, ask, judge2) = incompleteGap(models) ?: return@repeat
+    // Each gap is marked tried only once its job was taken: a refusal (a full queue, say) leaves it open.
+    for (round in 0 until 50) {
+        val (lq, ask, judge2) = incompleteGap(models) ?: break
         val key = "inc:${lq.at}"
-        prefs.edit().putString("gaps_tried", json("gaps_tried").put(key, now).toString()).apply()
         val (_, grader) = modelsOf(lq, models.filter { it.isChat })
-        if (grader == null) return@repeat
+        if (grader == null) { prefs.edit().putString("gaps_tried", json("gaps_tried").put(key, now).toString()).apply(); continue }
         rememberIds(ask + grader + listOfNotNull(judge2))
         val title = "Gaps · " + if (ask.isEmpty()) "${grader.name}'s own answers graded by ${judge2!!.name}"
         else count(ask.size, "model") + " asked again (test of ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(lq.at))})"
         val job = NightShift.submit(app, "quality", whenToRun, title, qSpec(ask, grader, taskSet(lq.raw.set), lq.raw, judge2))
-        prefs.edit().putLong("quality_again_${job.id}", lq.at).apply()
+        prefs.edit().putString("gaps_tried", json("gaps_tried").put(key, now).toString()).putLong("quality_again_${job.id}", lq.at).apply()
         gapsSent(job.id, listOf(key))
-        sent++
+        counted()
     }
     // Tasks answered without thinking: one task, 4 models a block, with twice the room from the start.
     for ((part, who) in roomGroups(models)) for (ask in who.chunked(4)) {
         val task = part.tasks.first()
         val keys = ask.map { roomKey(part.id, it, task.id) }
-        prefs.edit().putString("gaps_tried", json("gaps_tried").apply { keys.forEach { put(it, now) } }.toString()).apply()
         val grader = graderFor(part.id, models) ?: judge
         val job = NightShift.submit(app, "quality", whenToRun, "Gaps · more room: ${task.title} · " + count(ask.size, "model"),
             qSpec(ask, grader, part, judge2 = secondGrader(models, grader, ask)).put("think_room", 2 * THINK_ROOM))
-        prefs.edit().putString("quality_redo_${job.id}", task.id).apply()
+        prefs.edit().putString("gaps_tried", json("gaps_tried").apply { keys.forEach { put(it, now) } }.toString())
+            .putString("quality_redo_${job.id}", task.id).apply()
         gapsSent(job.id, keys)
-        sent++
+        counted()
     }
     // Reference (8 a block), Quality (4), speed pairs (8).
     val g = gaps(models)
     val rg = referenceGrader(models) ?: judge
     for (ref in g.reference.chunked(8)) {
-        val keys = gapsTried(models, g.copy(reference = ref, quality = emptyList(), pairs = emptyList()), "reference")
-        gapsSent(NightShift.submit(app, "quality", whenToRun, "Gaps · Reference, " + count(ref.size, "model") + " again",
-            qSpec(ref, rg, QualityMath.REFERENCE_SET, judge2 = secondGrader(models, rg, ref))).id, keys)
-        sent++
+        val job = NightShift.submit(app, "quality", whenToRun, "Gaps · Reference, " + count(ref.size, "model") + " again",
+            qSpec(ref, rg, QualityMath.REFERENCE_SET, judge2 = secondGrader(models, rg, ref)))
+        gapsSent(job.id, gapsTried(models, g.copy(reference = ref, quality = emptyList(), pairs = emptyList()), "reference"))
+        counted()
     }
     _sets.value.firstOrNull()?.let { q ->
         for (l in g.quality.chunked(4)) {
-            val keys = gapsTried(models, g.copy(reference = emptyList(), quality = l, pairs = emptyList()), "quality")
-            gapsSent(NightShift.submit(app, "quality", whenToRun, "Gaps · Quality set, " + count(l.size, "updated model"),
-                qSpec(l, judge, q, judge2 = secondGrader(models, judge, l))).id, keys)
-            sent++
+            val job = NightShift.submit(app, "quality", whenToRun, "Gaps · Quality set, " + count(l.size, "updated model"),
+                qSpec(l, judge, q, judge2 = secondGrader(models, judge, l)))
+            gapsSent(job.id, gapsTried(models, g.copy(reference = emptyList(), quality = l, pairs = emptyList()), "quality"))
+            counted()
         }
     }
     for (l in g.pairs.chunked(8)) {
-        val keys = gapsTried(models, g.copy(reference = emptyList(), quality = emptyList(), pairs = l), "speed")
-        gapsSent(NightShift.submit(app, "speed", whenToRun, "Gaps · Speed test, " + count(l.size, "pair") + " again",
-            NightShift.speedSpec(l, Store(app).load().speedRuns)).id, keys)
-        sent++
+        val job = NightShift.submit(app, "speed", whenToRun, "Gaps · Speed test, " + count(l.size, "pair") + " again",
+            NightShift.speedSpec(l, Store(app).load().speedRuns))
+        gapsSent(job.id, gapsTried(models, g.copy(reference = emptyList(), quality = emptyList(), pairs = l), "speed"))
+        counted()
     }
-    ApiLog.add("Gaps: ${count(sent, "block")} $label", "Chat")
-    return sent
 }

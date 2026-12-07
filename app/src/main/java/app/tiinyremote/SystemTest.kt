@@ -240,7 +240,7 @@ private fun versionIn(o: org.json.JSONObject): Pair<String, String>? {
         }
     }
     walk(o, 0)
-    return all.firstOrNull { (k, _) -> k.contains("os", true) || k.contains("system", true) } ?: all.firstOrNull()
+    return all.firstOrNull { (k, _) -> k.startsWith("os", true) || k.startsWith("system", true) || k.contains("tiinyos", true) } ?: all.firstOrNull()
 }
 
 /** What to do when a check failed with an exception, by what it was. */

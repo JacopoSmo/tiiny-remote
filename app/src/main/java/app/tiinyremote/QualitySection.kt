@@ -361,12 +361,14 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
     var plan by remember { mutableStateOf<GapPlan?>(null) }
     var checking by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<String?>(null) }
+    // The newest state after the model list was read again (not the one the button was tapped in).
+    val sNow by androidx.compose.runtime.rememberUpdatedState(s)
     fun check(then: (GapPlan) -> Unit = {}) {
         checking = true
         onRefresh()
         scope.launch {
             kotlinx.coroutines.delay(1_500) // the model list read again first (an update makes new gaps)
-            val p = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { t.gapPlan(s.models) } }.getOrNull()
+            val p = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { t.gapPlan(sNow.models) } }.getOrNull()
             plan = p
             checking = false
             p?.let(then)
@@ -394,7 +396,7 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
                 Button(onClick = {
                     confirm = null
                     scope.launch {
-                        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { t.sendAllGaps(s.models, whenToRun) } }
+                        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { t.sendAllGaps(sNow.models, whenToRun) } }
                             .onFailure { ApiLog.add("Gaps: couldn't send them all (${it.message})", "Chat", isProblem = true) }
                         check()
                     }

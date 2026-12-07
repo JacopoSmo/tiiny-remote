@@ -136,7 +136,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             else OutlinedButton(onClick = { ask.launch(Manifest.permission.READ_CALENDAR) }) { BtnLabel("Allow calendar access", symbol = "✓") }
             // Android lets an app give a permission back only as it closes (13 on); before that, in the app's settings.
             // Nothing is closed by force: running work (a chat answer, a Create job, a test) isn't lost.
-            if (revoking) androidx.compose.material3.AlertDialog(
+            if (revoking) ScaledAlertDialog(
                 onDismissRequest = { revoking = false },
                 title = { ClosableTitle({ revoking = false }) { Text("Revoke calendar access?") } },
                 text = {
@@ -212,7 +212,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                         }
                         var forgetMail by remember { mutableStateOf(false) }
                         if (b.pin) TextButton(onClick = { forgetMail = true }) { BtnLabel("Forget certificate", symbol = "⊘") }
-                        if (forgetMail) androidx.compose.material3.AlertDialog(
+                        if (forgetMail) ScaledAlertDialog(
                             onDismissRequest = { forgetMail = false },
                             title = { ClosableTitle({ forgetMail = false }) { Text("Forget the Bridge's certificate?") } },
                             text = { Text("Only if you set the Bridge up again (its certificate is new then). The next Test trusts the certificate it meets, so do it at home on your own Wi-Fi.") },
@@ -386,7 +386,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 // The pinned certificate of the encrypted link (agent 1.7+): only needed after setting the agent up anew.
                 var forget by remember { mutableStateOf(false) }
                 if (NasAgent.pinOf(current()) != null) TextButton(onClick = { forget = true }) { BtnLabel("Forget certificate", symbol = "⊘") }
-                if (forget) androidx.compose.material3.AlertDialog(
+                if (forget) ScaledAlertDialog(
                     onDismissRequest = { forget = false },
                     title = { Text("Forget the agent's certificate?") },
                     text = {

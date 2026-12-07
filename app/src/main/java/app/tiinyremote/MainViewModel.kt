@@ -37,20 +37,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The chat models the helper was last loaded beside by itself: tried once for them. */
     @Volatile internal var helperTriedFor: Set<String>? = null
 
-    /** Loads [model] by itself (the helper): only if the Tiiny says it fits; never a swap offer nobody asked for. */
-    internal fun autoLoad(model: ModelInfo) {
+    /** Not before this time (the NAS was running a test): the helper's automatic loading waits. */
+    @Volatile internal var helperNasWaitUntil = 0L
+
+    /** Loads [model] by itself (the helper beside [main]): only if it fits; never a swap offer nobody asked for. */
+    internal fun autoLoad(model: ModelInfo, main: ModelInfo) {
         viewModelScope.launch {
+            // Never while a test runs on the NAS (it measures from a clean slate); unsure: not now either. Checked
+            // before anything shows, and asked again in 5 minutes (said once).
+            val app = getApplication<Application>()
+            val nasBusy = withContext(Dispatchers.IO) {
+                NightShift.ready(app) && runCatching { NasAgent.jobs(NightShift.connectors(app), log = false).any { it.status == "running" } }.getOrDefault(true)
+            }
+            if (nasBusy) {
+                if (helperNasWaitUntil == 0L) ApiLog.add("Helper: waits while the NAS runs a test (asked again every 5 minutes)", "Models")
+                helperNasWaitUntil = System.currentTimeMillis() + 5 * 60_000L
+                helperTriedFor = null
+                return@launch
+            }
+            helperNasWaitUntil = 0L
+            ApiLog.add("Helper: loading ${model.name} beside ${main.name} (the speed test found it at least 25% faster)", "Models")
             setWorking(model.id, true)
             try {
-                // Never while a test runs on the NAS (it measures from a clean slate); unsure: not now either.
-                val app = getApplication<Application>()
-                val nasBusy = withContext(Dispatchers.IO) {
-                    NightShift.ready(app) && runCatching { NasAgent.jobs(NightShift.connectors(app), log = false).any { it.status == "running" } }.getOrDefault(true)
-                }
-                if (nasBusy) {
-                    helperTriedFor = null // tried again once the NAS is done
-                    return@launch
-                }
                 val plan = withContext(Dispatchers.IO) { api().plan(model.id) }
                 if (plan.unloadRequired) {
                     ApiLog.add("Helper: ${model.name} would need another model unloaded: not loaded by itself.", "Models")

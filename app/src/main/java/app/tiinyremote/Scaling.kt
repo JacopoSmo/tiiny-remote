@@ -125,9 +125,10 @@ fun ScaledAlertDialog(
         text = if (text == null && pending == null) null else {
             {
                 AppScale {
+                    // Undo first: a text that fills the dialog (a scrolled list) can't push it out of sight.
                     androidx.compose.foundation.layout.Column {
-                        text?.invoke()
                         UndoInline()
+                        text?.invoke()
                     }
                 }
             }

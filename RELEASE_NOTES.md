@@ -32,6 +32,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   system test names the version the device reports and keeps "API key" readable in the log; the live channels' look
   tries the way TiinyOS 0.1.61 takes the key first (no more 403 notes).
 - **Shorter texts** in the decision test, system test and fast helper.
+- **Reviewed (app and agent), fixed before release:** the helper's automatic loading asks the NAS before it shows
+  anything and then waits 5 minutes (no log line or NAS question every few seconds during a test); "All gaps" marks a
+  gap only once its job was taken (a refusal, such as a full queue, leaves it open and says how many went), doesn't
+  send renewed tasks twice, reads the refreshed model list and asks an older agent to update for "more room"; Undo
+  sits at the top of an open list, so a long list can't hide it, and also shows in the certificate and calendar
+  dialogs; the system test reads the version key more strictly.
 
 ## Tiiny Remote 5.6 at a glance
 - **Recommendations planned around the NPU:** the careful chat models fit beside everything kept loaded, the helper
