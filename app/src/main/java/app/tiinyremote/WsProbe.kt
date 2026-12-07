@@ -23,7 +23,8 @@ object WsProbe {
         "speech" to listOf("/services/tts/v1/synthesize/ws"),
         "model check" to listOf("/services/model/v1/model/check/ws", "/v1/model/check/ws"),
     )
-    private val AUTHS = listOf(NpuFeed.AUTH_HEADER to "key as Bearer", NpuFeed.AUTH_PROTOCOL to "key as subprotocol", NpuFeed.AUTH_BOTH to "key both ways", 0 to "no key")
+    // The way TiinyOS 0.1.61 takes it first (the Bearer header gets a 403 there); the others for older or newer ones.
+    private val AUTHS = listOf(NpuFeed.AUTH_PROTOCOL to "key as subprotocol", NpuFeed.AUTH_HEADER to "key as Bearer", NpuFeed.AUTH_BOTH to "key both ways", 0 to "no key")
 
     @Volatile private var appliedFor = ""
     @Volatile private var version: String? = null

@@ -27,7 +27,7 @@ internal fun MainViewModel.autoHelper() {
     if (used + need > 100 - NPU_MARGIN) {
         if (helperNoRoomFor != main.id) {
             helperNoRoomFor = main.id
-            log("Helper: ${helper.name} (${Math.round(need)}%) doesn't fit beside ${main.name} (${Math.round(100 - used)}% free): not loaded. Nothing is unloaded for it.")
+            ApiLog.add("Helper: ${helper.name} (${Math.round(need)}%) doesn't fit beside ${main.name} (${Math.round(100 - used)}% free): not loaded. Nothing is unloaded for it.", "Models")
         }
         return
     }
@@ -35,10 +35,11 @@ internal fun MainViewModel.autoHelper() {
     val app = getApplication<android.app.Application>()
     val loaded = s.models.filter { it.running && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.testKey }
     if (FaultMath.warn(FaultLog.all(app), helper.testKey, loaded, FaultLog.silenced(app)) != null) return
-    // Tried once beside these chat models: a load that fails (or would need a swap) isn't tried every poll.
+    // Tried once beside these chat models: a load that fails (or would need a swap) isn't tried every poll. While
+    // the NAS runs a test, asked again every 5 minutes (not every poll).
     if (helperTriedFor == chats.map { it.id }.toSet()) return
+    if (System.currentTimeMillis() < helperNasWaitUntil) return
     helperTriedFor = chats.map { it.id }.toSet()
     helperNoRoomFor = null
-    log("Helper: loading ${helper.name} beside ${main.name} (the speed test found it at least 25% faster)")
-    autoLoad(helper)
+    autoLoad(helper, main)
 }

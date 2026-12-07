@@ -144,7 +144,7 @@ fun Tests.freshPlan(models: List<ModelInfo>, tie: ModelInfo? = null): List<Fresh
  * by the model best at each (freshPlan); now on the phone, or [night] on the NAS (one job per writer).
  */
 fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo> = knownModels) {
-    // The writer chosen (one of the top 3 installed): the whole set, or where the task-by-task way has no clear best.
+    // The writer chosen (1st or 2nd place by quality, installed): the whole set, or where the task-by-task way has no clear best.
     val pick = freshWriter(models)
     val whole = pick != null && freshWhole()
     val plan = if (whole) null else freshPlan(models, pick)
@@ -498,10 +498,36 @@ fun Tests.taskGraders(set: QualitySet, models: List<ModelInfo>): Map<String, Pai
 
 // ---------- the switches: tests that run by themselves on the NAS ----------
 
-/** The top 3 installed models by quality: those that may be chosen to write the next Quality set. */
-fun Tests.freshCandidates(models: List<ModelInfo>): List<ModelInfo> = bestModels(models).take(3)
+/**
+ * Who may be chosen to write the next Quality set, with their place: everyone at 1st and 2nd place (ties by the
+ * grade shown, one decimal); 3rd place too (with its ties) only when 1st and 2nd are one model each and it's at most
+ * 0.3 below 2nd. Installed models only, by the same grades as [bestModels].
+ */
+fun Tests.freshRanked(models: List<ModelInfo>): List<Pair<ModelInfo, Int>> {
+    val chats = testable(models)
+    for (set in _sets.value.map { it.id } + QualityMath.REFERENCE) {
+        val graded = _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.groupBy { it.model }
+            .mapValues { (_, l) -> l.maxBy { it.at }.average }
+            .mapNotNull { (name, avg) -> chats.firstOrNull { it.testKey == name }?.let { it to avg } }
+        if (graded.isEmpty()) continue
+        val shown = { a: Double -> Math.round(a * 10) / 10.0 }
+        val places = graded.groupBy { shown(it.second) }.toSortedMap(compareByDescending { it })
+            .values.map { l -> l.sortedWith(compareByDescending<Pair<ModelInfo, Double>> { it.second }.thenBy { it.first.name.lowercase() }) }
+        val out = ArrayList<Pair<ModelInfo, Int>>()
+        places.getOrNull(0)?.forEach { out += it.first to 1 }
+        places.getOrNull(1)?.forEach { out += it.first to 2 }
+        val third = places.getOrNull(2)
+        if (third != null && places[0].size == 1 && places[1].size == 1 && shown(places[1][0].second) - shown(third[0].second) <= 0.3 + 1e-9)
+            third.forEach { out += it.first to 3 }
+        return out
+    }
+    return emptyList()
+}
 
-/** The chosen writer of the next Quality set, while it's among the top 3; null: automatic (task by task). */
+/** The models that may write the next Quality set (see [freshRanked]). */
+fun Tests.freshCandidates(models: List<ModelInfo>): List<ModelInfo> = freshRanked(models).map { it.first }
+
+/** The chosen writer of the next Quality set, while it may still be chosen (freshRanked); null: automatic (task by task). */
 fun Tests.freshWriter(models: List<ModelInfo>): ModelInfo? =
     prefs.getString("fresh_writer", "").orEmpty().takeIf { it.isNotBlank() }?.let { id -> freshCandidates(models).firstOrNull { it.id == id } }
 

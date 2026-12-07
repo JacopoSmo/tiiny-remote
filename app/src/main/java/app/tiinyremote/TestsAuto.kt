@@ -135,15 +135,18 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
             if (autoOn("gaps")) {
                 // First renewed tasks of the Quality set: every model with a result answers them alone, each task
                 // graded by its writer (the model best at it).
-                _sets.value.firstOrNull()?.let { set -> renewedSet(set.id) }?.let { part ->
-                    val owed = renewals(part.id).values.flatMap { it.owed }.toSet()
-                    // Up to 4 a night, as for Quality; the others the nights after (each leaves the list once graded).
-                    val ask = models.filter { it.isChat && it.testKey in owed }.take(4)
+                renewOwed(models)?.let { (part, owing) ->
+                    // Up to 4 a night, as for Quality; the others the nights after (each leaves the list once graded,
+                    // or once sent: All gaps may have queued it already).
+                    val ask = owing.take(4)
                     val grader = graderFor(part.id, models) ?: judge
                     if (ask.isEmpty()) return@let
                     prefs.edit().putString("auto_night_day", today).apply()
-                    NightShift.submit(app, "quality", "night", "Gaps · renewed: ${part.tasks.joinToString(", ") { it.title }} · " + count(ask.size, "model"),
+                    val job = NightShift.submit(app, "quality", "night", "Gaps · renewed: ${part.tasks.joinToString(", ") { it.title }} · " + count(ask.size, "model"),
                         qSpec(ask, grader, part, judge2 = secondGrader(models, grader, ask)))
+                    val keys = ask.map { renewKey(part.id, it) }
+                    prefs.edit().putString("gaps_tried", json("gaps_tried").apply { keys.forEach { put(it, now) } }.toString()).apply()
+                    gapsSent(job.id, keys)
                     ApiLog.add("Quality set: the renewed task(s) ${part.tasks.joinToString(", ") { it.title }} queued for tonight for ${ask.size} models", "Chat")
                     return@launch
                 }

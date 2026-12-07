@@ -101,14 +101,25 @@ object StartLook {
     /** Half of a tap's weight goes in this time: a tile you stop using moves down over a few weeks. */
     private const val HALF_LIFE_MS = 14L * 24 * 3600 * 1000
 
-    /** A tap on [key]: counted, recent taps more than old ones. */
+    /** Taps on one tile within this time that count as using it a lot (a single tap never moves a tile). */
+    private const val TAPS = 3
+    private const val WINDOW_MS = 12L * 3600 * 1000
+
+    /**
+     * A tap on [key]: [TAPS] taps within 12 hours count as one use (then it starts counting again); recent uses
+     * weigh more than old ones.
+     */
     fun used(ctx: Context, key: String) {
         val p = prefs(ctx)
         val o = runCatching { JSONObject(p.getString("uses", "{}") ?: "{}") }.getOrDefault(JSONObject())
         val now = System.currentTimeMillis()
-        val e = o.optJSONObject(key)
-        val score = if (e == null) 0.0 else decay(e.optDouble("s"), now - e.optLong("at"))
-        o.put(key, JSONObject().put("s", score + 1).put("at", now))
+        val e = o.optJSONObject(key) ?: JSONObject()
+        val score = if (e.has("at")) decay(e.optDouble("s"), now - e.optLong("at")) else 0.0
+        val taps = e.optJSONArray("taps")?.let { a -> (0 until a.length()).map { a.optLong(it) } }.orEmpty()
+            .filter { now - it < WINDOW_MS } + now
+        val counted = taps.size >= TAPS
+        o.put(key, JSONObject().put("s", if (counted) score + 1 else score).put("at", now)
+            .put("taps", org.json.JSONArray(if (counted) emptyList() else taps)))
         p.edit().putString("uses", o.toString()).apply()
     }
 
@@ -121,7 +132,7 @@ object StartLook {
 
     private fun decay(s: Double, age: Long) = if (s.isNaN()) 0.0 else s * Math.pow(0.5, age.toDouble() / HALF_LIFE_MS)
 
-    /** Used, for "Learn from use": at least about one recent tap. */
+    /** Used, for "Learn from use": at least one recent use (3 taps within 12 hours). */
     private const val USED = 0.5
 
     /**

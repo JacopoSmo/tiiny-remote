@@ -37,6 +37,7 @@ object NightShift {
     private fun needs(kind: String, spec: JSONObject): String? = when {
         kind == "chat" && spec.has("rounds") -> "2.6.4" // looks things up mid-round
         kind == "decision" -> "2.7.9"
+        kind == "quality" && spec.has("think_room") -> "2.7.9" // twice the room from the start (Gaps' "more room")
         kind == "quality" && spec.optJSONArray("models")?.length() == 0 -> "2.5.9" // grade-only: the grader's own answers
         else -> null
     }

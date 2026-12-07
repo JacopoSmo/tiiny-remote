@@ -89,6 +89,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -242,9 +243,16 @@ fun AppRoot(vm: MainViewModel) {
     }
 
     // Undo after a delete: the bar offers it for ten seconds.
+    // With a dialog open (Chat's history, say), it shows inside the dialog instead (UndoLayer), so it isn't behind it.
     val undo by st.undo.collectAsState()
-    LaunchedEffect(undo) {
+    val dialogs by UndoLayer.open.collectAsState()
+    SideEffect {
+        UndoLayer.current.value = undo
+        UndoLayer.done = { u -> if (st.undo.value === u) st.undoShown() }
+    }
+    LaunchedEffect(undo, dialogs > 0) {
         val u = undo ?: return@LaunchedEffect
+        if (dialogs > 0) return@LaunchedEffect
         // Cleared only once the bar is gone: clearing it first restarted this and took the bar away at once.
         val r = snackbar.showSnackbar(u.msg, actionLabel = "Undo", withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Long)
         if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) u.undo()
@@ -637,7 +645,7 @@ internal fun SettingDropdown(
             Text((if (label.isBlank()) "" else "$label: ") + "$text  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for ((v, l) in options) DropdownMenuItem(text = { Text(l) }, onClick = { onSelect(v); open = false })
+            for ((v, l) in options) WideMenuItem(text = { Text(l, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }, onClick = { onSelect(v); open = false })
         }
     }
 }

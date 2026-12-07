@@ -1,5 +1,44 @@
 Download the .apk below on your phone and open it to install or update (or in the app: Settings → App updates → Update app). It installs over 5.x and 4.x and keeps your settings and chats. Update the NAS agent too when the notes say so.
 
+## Tiiny Remote 5.8 at a glance
+- **Tests that check themselves:** a decision test ranks the models that decide how deeply to think (d3-lite:
+  12 of 12), a system test checks every connection at once, and Gaps can send every open gap now or tonight.
+- **Fairer quality tests:** twice the room to think before an answer without thinking, ties among the writers of
+  the next Quality set all offered, and nothing loads by itself while a test runs.
+- **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
+  and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
+- Update the NAS agent to **2.8.0** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.8.0 (NAS agent 2.8.0)
+- **Gaps all at once** (Test → Test automations, below Gaps): ⟳ Check for gaps counts every open gap afresh (the
+  model list read again first), by kind, with about how long; ▶ All gaps now and 🌙 All gaps tonight send them all in
+  blocks (8 Reference models or speed pairs, 4 Quality, renewed or more-room models, one kept test), asked first.
+  The Gaps text names the "more room" kind too.
+- **No loading by itself during tests:** the helper's automatic loading now also waits while the NAS runs a test
+  (it loaded beside Arete in a gap test); its notes are in the Models log.
+- **Start:** ⚙ at the right of the title. Learn from use no longer switches itself off after a tap (opening a page
+  counted as the end of a drag), and a tile counts only after 3 taps within 12 hours.
+- **Installed and Store alike:** the same spacing and card layout, the Store's abilities as the same pictos, "On your
+  Tiiny" (orange) or "Not on your Tiiny" where Installed says "Not loaded", Reload beside Share.
+- **Writer of the next Quality set:** everyone at 1st and 2nd place (ties by the grade shown), 3rd place only when
+  1st and 2nd are one model each and it's at most 0.3 behind; tied models share their number. Model menus (Writer,
+  tests, helper, decision model) keep each name on one line, as wide as needed.
+- **Undo always on top:** with a list open (Chat's history, say), "deleted · Undo" shows inside it.
+- **Pictograms checked:** forgetting a certificate now uses ⊘ (with revoking the calendar), not the padlock that also
+  means "seed kept"; 🔀 in the decision test and the new screens draw as line pictograms; the gear is a cog, and
+  "Keep it loaded: Settings → Always ready" always says where it goes.
+- **From the log:** chat models in the decision test get 16 tokens for their word (5 cut some off: "without an
+  answer"), and the agent logs the first unclear answer of a model; the NAS's report line names the best model; the
+  system test names the version the device reports and keeps "API key" readable in the log; the live channels' look
+  tries the way TiinyOS 0.1.61 takes the key first (no more 403 notes).
+- **Shorter texts** in the decision test, system test and fast helper.
+- **Reviewed (app and agent), fixed before release:** the helper's automatic loading asks the NAS before it shows
+  anything and then waits 5 minutes (no log line or NAS question every few seconds during a test); "All gaps" marks a
+  gap only once its job was taken (a refusal, such as a full queue, leaves it open and says how many went), doesn't
+  send renewed tasks twice, reads the refreshed model list and asks an older agent to update for "more room"; Undo
+  sits at the top of an open list, so a long list can't hide it, and also shows in the certificate and calendar
+  dialogs; the system test reads the version key more strictly.
+
 ## Tiiny Remote 5.6 at a glance
 - **Recommendations planned around the NPU:** the careful chat models fit beside everything kept loaded, the helper
   and the decision model included.

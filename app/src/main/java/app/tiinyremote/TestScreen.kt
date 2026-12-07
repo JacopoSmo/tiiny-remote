@@ -107,7 +107,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val autoOn = listOf(QualityMath.QUICK to "Quick check", QualityMath.REFERENCE to "Reference", "quality" to "Quality", "gaps" to "Gaps")
             .filter { t.autoOn(it.first) }.map { it.second }
         Fold("auto", "Test automations", if (autoOn.isEmpty()) "All off" else "On: " + autoOn.joinToString(", "), open = false) {
-            AutoTestSwitches(s, t, nas, tonight)
+            AutoTestSwitches(s, t, nas, tonight) { vm.refreshNow() }
         }
     }
 }

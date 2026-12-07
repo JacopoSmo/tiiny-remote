@@ -69,7 +69,8 @@ object DecisionTest {
         decide(c, model, q, timeoutSec).let { it.depth to it.raw }
 
     fun helper(c: DeviceClient, model: String, q: String, timeoutSec: Int = 30): String? =
-        Tools.chatOnce(c, model, DEPTH_SYSTEM, q.take(2000), 5, timeoutSec = timeoutSec).uppercase().let { a ->
+        // 16 tokens: room for "**Medium**" or "Low." (5 cut some models off before the word).
+        Tools.chatOnce(c, model, DEPTH_SYSTEM, q.take(2000), 16, timeoutSec = timeoutSec).uppercase().let { a ->
             when {
                 "HIGH" in a -> "high"
                 "MEDIUM" in a -> "medium"
@@ -143,9 +144,11 @@ object DecisionTest {
 
     /** A finished batch in words, best first. */
     fun summary(list: List<DecisionRecord>): String = if (list.isEmpty()) "Decision test: no model answered." else
-        "Decision test (Low, Medium or High per question):\n" + list.sortedWith(RANK).mapIndexed { i, r ->
-            "${i + 1}. ${r.line()}"
-        }.joinToString("\n")
+        list.sortedWith(RANK).let { l ->
+            // The first line says the outcome (the NAS's report shows only it), then each model ranked.
+            "Decision test of ${l.size} model${if (l.size != 1) "s" else ""}: best ${l[0].line()}\n" +
+                l.mapIndexed { i, r -> "${i + 1}. ${r.line()}" }.joinToString("\n")
+        }
 }
 
 /**

@@ -18,7 +18,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -50,11 +49,10 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     val latest = remember(history) { history.groupBy { it.id }.mapValues { (_, l) -> l.maxBy { it.at } } }
 
     Text(
-        "With Thinking on Auto, a model decides per question how deeply to think (Low, Medium or High) and, with the " +
-            "switch below, which easy questions the faster helper answers. This test asks each chosen model the same 12 " +
-            "questions with known answers. A classification model (like d3) only picks an option, so it's quick; a chat " +
-            "model writes a word. The ranking puts first the models that fit beside the chat model: at most " +
-            "${DecisionTest.NPU_LIMIT.toInt()}% of the NPU, as it stays loaded.",
+        "With Thinking on Auto, the decision model picks how deeply to think (Low, Medium, High) and which easy " +
+            "questions the helper answers. The test asks each model 12 questions with known answers. Classification " +
+            "models (like d3) only pick an option, so they're quick. Ranked first: those at most " +
+            "${DecisionTest.NPU_LIMIT.toInt()}% of the NPU, as the decision model stays loaded.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -114,7 +112,8 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         },
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    TextButton(onClick = { Nav.request.value = "alwaysready" }) { BtnLabel("Keep it loaded: Settings → Always ready", symbol = "⚙") }
+    // A link that always says where it goes (whatever the button style), the picto in front.
+    TextButton(onClick = { Nav.request.value = "alwaysready" }) { SignText("⚙ Keep it loaded: Settings → Always ready", color = MaterialTheme.colorScheme.primary) }
 
     // Easy questions to the helper: the decision model rates the question; an easy one gets the faster helper's answer.
     val helperModel = s.models.firstOrNull { it.id == cur.helperModel && it.isChat }
@@ -152,7 +151,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             for (m in candidates) {
                 val on = m.id in picked
                 val big = !DecisionTest.fits(m.npuUsage)
-                DropdownMenuItem(
+                WideMenuItem(
                     text = {
                         MarkedModel(
                             m.id in latest, on,
@@ -179,8 +178,8 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     }
     TonightButton(onClick = { t.decisionOnNas(chosenList, night = true) }, enabled = chosenList.isNotEmpty())
     Text(
-        (if (nas) "On the NAS: " else "") + "each model is loaded in turn (room made as needed) and asked 12 questions; " +
-            "your models are loaded back at the end. About a minute a model.",
+        (if (nas) "On the NAS: " else "") + "each model loads in turn and answers 12 questions; your models come back " +
+            "at the end. About a minute a model.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     decision?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "decision"); QueueLink() } }
