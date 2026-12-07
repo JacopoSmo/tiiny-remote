@@ -49,6 +49,13 @@ object AppLock {
         if (prompting && promptOwner == System.identityHashCode(activity)) prompting = false
     }
 
+    /** The phone's own unlock for one thing (an encrypted chat with App lock off); [onOk] once it's passed. */
+    fun confirm(activity: FragmentActivity, title: String, onOk: () -> Unit) {
+        BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { unlockedAt = System.currentTimeMillis(); onOk() }
+        }).authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(title).setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL).build())
+    }
+
     fun ask(activity: FragmentActivity) {
         if (prompting && promptOwner == System.identityHashCode(activity)) return
         prompting = true

@@ -129,6 +129,8 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🧊" to "A 3D model: opens in the app's 3D viewer",
         "🎬" to "A video",
         "↓" to "Jump to the newest message",
+        "🔒" to "An encrypted chat (Chat options: Encrypt this chat); 🔓 Open it after unlocking. In Create: seed kept (tap: a new one each time, 🔓)",
+        "🙈" to "Hide in recent apps (Settings → Privacy and backup)",
         "◎" to "Full size: a chat image kept as it is (the others shrink to ${ChatImages.SMALL} px once you send the next message)",
         "🖼" to "A message's images: tap one to attach it again",
         "✨" to "Start: what you can do, as tasks",
@@ -145,7 +147,6 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "✎" to "Change an image (Create, Start)",
         "💬" to "Continue in chat (Automate's results)",
         "🎲" to "Roll: a new random seed or example",
-        "🔒" to "Seed kept (tap: a new one each time, 🔓)",
         "💡" to "An example to start from",
         "🎧" to "Audio you made before (Create)",
         "🎵" to "Continue a song to its full length",
@@ -241,7 +242,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
 internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val cur = s.settings
     // Display changes save at once; they shouldn't reset what is being typed in the other fields.
-    val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, easyToHelper = false, helperOn = true, autoHelper = false, decisionModel = "", nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, showRecs = true, appLock = false, lockAfter = 0)
+    val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, easyToHelper = false, helperOn = true, autoHelper = false, decisionModel = "", nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, showRecs = true, appLock = false, lockAfter = 0, hideRecents = false)
     var url by remember(formKey) { mutableStateOf(cur.tiinyUrl) }
     var key by remember(formKey) { mutableStateOf(cur.apiKey) }
     var host by remember(formKey) { mutableStateOf(cur.nasHost) }

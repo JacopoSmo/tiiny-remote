@@ -1260,3 +1260,18 @@ class NightAndCache(unittest.TestCase):
             os.utime(f, ns=(1, 1))
             agent.save(f, {"apps": {"normal": {"x": 2}}})
             self.assertEqual(2, agent.configs()["normal"]["x"])
+
+
+class PlainHttpTest(unittest.TestCase):
+    def test_plain_http_only_at_home(self):
+        self.assertTrue(agent.plain_ok("https://ntfy.sh/topic"))
+        self.assertTrue(agent.plain_ok("http://192.168.3.10:8090/tiiny"))
+        self.assertTrue(agent.plain_ok("http://10.0.0.2"))
+        self.assertTrue(agent.plain_ok("http://nas.local/x"))
+        self.assertFalse(agent.plain_ok("http://134744072/x"))  # 8.8.8.8 written as one number
+        self.assertFalse(agent.plain_ok("http://8.8.8.8/x"))
+        self.assertFalse(agent.plain_ok("http:///x"))
+        with self.assertRaises(RuntimeError):
+            agent.plain_ok("http://no-such-host.invalid/x")
+        with self.assertRaises(RuntimeError):
+            agent.need_plain_ok("http://1.1.1.1/topic", "ntfy")

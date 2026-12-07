@@ -25,6 +25,8 @@ object WebSearch {
         val firstHost = u.host
         repeat(5) {
             if (publicOnly) checkPublic(u)
+            // Not a page read from the web (a search engine, a key's service): plain http only at home (Net).
+            else Net.check(u, "This address")
             // Plain http from the web: fetched by hand from the address just checked (a name that points at the home
             // network a moment later, DNS rebinding, can't redirect it). https: below, the connection's address is
             // checked before anything is sent.

@@ -88,8 +88,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
         setContent {
             val set = vm.state.collectAsState().value.settings
-            // With the app lock on, the recent-apps view shows no picture of the app (Android 13+).
-            androidx.compose.runtime.SideEffect { if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!set.appLock) }
+            // Settings → Privacy and backup → Hide in recent apps: no picture of the app there. Android 13+ hides only that;
+            // older ones only offer the secure flag, which blocks screenshots too.
+            androidx.compose.runtime.SideEffect {
+                if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!set.hideRecents)
+                else if (set.hideRecents) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+            }
             AppTheme(set.theme, set.style, if (!set.designedFonts) "system" else if (set.oneFace) "one" else "pair", set.lineIcons, set.lineColour) {
                 val locked by AppLock.locked.collectAsState()
                 // The app's saved state (page, tool, the way back) is kept while the lock screen shows.

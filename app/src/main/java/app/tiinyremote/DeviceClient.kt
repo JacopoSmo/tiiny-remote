@@ -60,7 +60,9 @@ class DeviceClient(url: String, private val key: String) {
     }
 
     private fun open(method: String, path: String, timeoutSec: Int): HttpURLConnection {
-        val conn = URL(base + path).openConnection() as HttpURLConnection
+        val u = URL(base + path)
+        Net.check(u, "The Tiiny's address")
+        val conn = u.openConnection() as HttpURLConnection
         live += conn
         conn.requestMethod = method
         conn.connectTimeout = 10_000

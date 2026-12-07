@@ -121,7 +121,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     /** Opens a new, empty chat in [pid]. */
     fun newChatIn(pid: String) {
         val cur = _currentChat.value
-        if ((_all.value[cur] ?: emptyList()).isEmpty()) { setChatProjectRaw(cur, pid); return }
+        if (cur in _all.value && _all.value[cur].orEmpty().isEmpty()) { setChatProjectRaw(cur, pid); return }
         val id = newChatId()
         _all.update { it + (id to emptyList()) }
         setChatProjectRaw(id, pid)
@@ -141,6 +141,50 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private val stops = java.util.concurrent.ConcurrentHashMap<String, AtomicBoolean>()
     /** The newest picture in each chat (attached or made), for edit_image. */
     internal val lastImages = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    // Encrypted chats (ChatCrypt): kept encrypted on the phone; opened after unlocking (App lock, or the phone's own
+    // lock), until the app locks again. A chat the phone's key can't open any more is unreadable (only to delete).
+    private val encrypted: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet<String>().apply {
+        addAll(prefs.getStringSet("chat.encrypted", emptySet())!!)
+    }
+    @Volatile private var chatsOpen = false
+    private val _lockedChats = MutableStateFlow<Set<String>>(emptySet())
+    /** Encrypted chats not opened yet: they ask for the unlock first. */
+    val lockedChats: StateFlow<Set<String>> = _lockedChats.asStateFlow()
+    private val _unreadable = MutableStateFlow<Set<String>>(emptySet())
+    /** Encrypted chats the phone's key can't open (lost with a reset, or a backup from another phone). */
+    val unreadable: StateFlow<Set<String>> = _unreadable.asStateFlow()
+
+    fun isEncrypted(id: String) = id in encrypted
+
+    private fun keepEncryptedList() = prefs.edit().putStringSet("chat.encrypted", HashSet(encrypted)).apply()
+
+    /** Encrypts (or decrypts) chat [id] on the phone; written again at once. */
+    fun setEncrypted(id: String, on: Boolean) {
+        if (on) encrypted.add(id) else encrypted.remove(id)
+        keepEncryptedList()
+        // Its draft leaves the saved drafts at once.
+        if (on) prefs.edit().putString("chat.drafts", JSONObject(drafts.filterKeys { it !in encrypted }).toString()).apply()
+        saveChat(id) // not while incognito: the switch is off then (ChatScreen)
+    }
+
+    /** After unlocking: the encrypted chats open (until the app locks again). */
+    fun openChats() {
+        chatsOpen = true
+        val ids = _lockedChats.value
+        _lockedChats.value = emptySet()
+        chatDisk.execute { ids.forEach { loadMessages(it) } }
+    }
+
+    /** The app locked: encrypted chats close again (an answer still coming keeps its chat open). */
+    private fun closeChats() {
+        chatsOpen = false
+        val shut = encrypted.filter { it in _all.value && it !in _busyChats.value }.toSet()
+        if (shut.isEmpty()) return
+        _all.update { it - shut }
+        _suggestions.update { it - shut }
+        _lockedChats.update { it + shut }
+    }
     private val osChecked = AtomicBoolean(false)
 
     private val _note = MutableStateFlow<String?>(null)
@@ -300,6 +344,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     init {
         loadMessages(_currentChat.value)
         chatDisk.execute { _chatList.value = loadChatList() }
+        // The app locked (App lock): encrypted chats close until it's unlocked and they're opened again.
+        viewModelScope.launch { AppLock.locked.collect { if (it) closeChats() } }
     }
 
     override fun onCleared() {
@@ -316,6 +362,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         .put("title", o.optString("title", "Chat")).put("custom", o.optBoolean("custom"))
         .put("auto_title", o.optString("auto_title")).put("model", o.optString("model")).put("project", o.optString("project"))
         .put("updated", o.optLong("updated", f.lastModified())).put("mtime", f.lastModified()).put("len", f.length())
+        .put("encrypted", o.optBoolean("encrypted"))
 
     @Synchronized
     private fun saveIndex() {
@@ -338,6 +385,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     null
                 } ?: return@mapNotNull null
             chatIndex[id] = o
+            if (o.optBoolean("encrypted")) encrypted.add(id)
             val title = o.optString("title", "Chat")
             if (o.optBoolean("custom")) customTitles[id] = title
             o.optString("auto_title").takeIf { it.isNotBlank() }?.let { autoTitles[id] = it }
@@ -354,9 +402,29 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadMessages(id: String) {
         if (_all.value.containsKey(id)) return
         val f = chatFile(id)
+        var root: JSONObject? = null
         val msgs = if (!f.exists()) emptyList() else try {
             val byId = store.all().associateBy { it.id }
-            val a = JSONObject(f.readText()).optJSONArray("messages") ?: JSONArray()
+            root = JSONObject(f.readText())
+            if (ChatCrypt.isEncrypted(root)) {
+                encrypted.add(id)
+                if (!chatsOpen) { _lockedChats.update { it + id }; return }
+                root = try {
+                    ChatCrypt.open(root, id)
+                } catch (e: Exception) {
+                    _unreadable.update { it + id }
+                    ApiLog.add("An encrypted chat can't be opened (${e.javaClass.simpleName}): the phone's key for it is gone", "Chat", isProblem = true)
+                    return
+                }
+                // Closed again meanwhile (the app locked while this was opening): stays closed.
+                if (!chatsOpen) { _lockedChats.update { it + id }; return }
+                _lockedChats.update { it - id }
+                // Its title, model and project were inside: known again now.
+                root.optString("title").takeIf { root.optBoolean("custom") && it.isNotBlank() }?.let { customTitles[id] = it }
+                root.optString("auto_title").takeIf { it.isNotBlank() }?.let { autoTitles[id] = it }
+                root.optString("model").takeIf { it.isNotBlank() }?.let { lastModels[id] = it }
+            }
+            val a = root!!.optJSONArray("messages") ?: JSONArray()
             (0 until a.length()).mapNotNull { i ->
                 val o = a.optJSONObject(i) ?: return@mapNotNull null
                 // Only data: images (MultiImage.safe); the first valid one leads.
@@ -382,9 +450,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
         } catch (e: Exception) {
+            // An encrypted chat that opened but can't be read: never as an empty chat (a save would delete its file).
+            if (id in encrypted) { _unreadable.update { it + id }; return }
             emptyList()
         }
         _all.update { it + (id to msgs) }
+        // The app locked while this encrypted chat was opening: closed again.
+        if (id in encrypted && !chatsOpen && id !in _busyChats.value) { _all.update { it - id }; _lockedChats.update { it + id } }
     }
 
     /** What's typed in each chat but not sent yet, kept across screens and restarts. */
@@ -403,7 +475,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (!_saving.value) return
         draftSave = viewModelScope.launch {
             kotlinx.coroutines.delay(400)
-            prefs.edit().putString("chat.drafts", JSONObject(drafts.toMap()).toString()).apply()
+            // An encrypted chat's draft stays in memory only.
+            prefs.edit().putString("chat.drafts", JSONObject(drafts.filterKeys { it !in encrypted }).toString()).apply()
         }
     }
 
@@ -465,10 +538,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (auto != null) doc.put("auto_title", auto)
         lastModels[id]?.let { doc.put("model", it) }
         chatProject[id]?.let { doc.put("project", it) }
-        atomicWrite(f, doc.toString())
-        chatIndex[id] = indexEntry(doc, f)
+        val sealed = if (id in encrypted) ChatCrypt.seal(doc, id) else null
+        atomicWrite(f, (sealed ?: doc).toString())
+        chatIndex[id] = indexEntry(sealed ?: doc, f)
         saveIndex()
-        _chatList.update { l -> (listOf(ChatInfo(id, title, now, lastModels[id] ?: "", chatProject[id])) + l.filter { it.id != id }).sortedByDescending { it.updated } }
+        val shown = if (sealed != null) ChatCrypt.LOCKED_TITLE else title
+        _chatList.update { l -> (listOf(ChatInfo(id, shown, now, if (sealed != null) "" else lastModels[id] ?: "", chatProject[id])) + l.filter { it.id != id }).sortedByDescending { it.updated } }
     }
 
     /** Changes a chat's messages; a chat deleted meanwhile (or never loaded) stays as it is, so a late answer can't bring it back. */
@@ -507,7 +582,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun newChat() {
         // In a project, a new chat stays in it.
         chatProject[_currentChat.value]?.let { newChatIn(it); return }
-        if ((_all.value[_currentChat.value] ?: emptyList()).isEmpty()) return
+        if (_currentChat.value in _all.value && _all.value[_currentChat.value].orEmpty().isEmpty()) return
         val id = newChatId()
         _all.update { it + (id to emptyList()) }
         selectChat(id)
@@ -525,6 +600,15 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun renameChat(id: String, title: String) {
         if (title.isBlank()) return
         val name = title.trim().take(60)
+        // An encrypted chat: renamed inside (written anew when it's open; locked, it can't be renamed).
+        if (id in encrypted) {
+            if (!_saving.value) { note("🔒 An encrypted chat can't be renamed while incognito."); return }
+            chatDisk.execute {
+                if (chatsOpen) loadMessages(id)
+                if (id in _all.value) { customTitles[id] = name; saveChat(id) }
+            }
+            return
+        }
         chatDisk.execute {
             val f = chatFile(id)
             if (!f.exists()) return@execute
@@ -548,13 +632,15 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val custom = customTitles[id]
         // Not saved yet (a brand-new chat): what's in memory comes back instead.
         val inMemory = _all.value[id].orEmpty()
+        val wasEncrypted = id in encrypted
         deleteChatNow(id)
         if (info != null) _undo.value = Undo("\"${title.take(40)}\" deleted.") {
             // On the chats' own disk queue, after the deletion it undoes.
             chatDisk.execute {
                 val keep = keepRef.get()
+                if (wasEncrypted) { encrypted.add(id); keepEncryptedList() }
                 if (keep != null) chatFile(id).writeBytes(keep)
-                else if (inMemory.isNotEmpty()) { _all.update { it + (id to inMemory) }; writeChat(id, inMemory) }
+                else if (inMemory.isNotEmpty()) { _all.update { it + (id to inMemory) }; if (_saving.value) writeChat(id, inMemory) }
                 else return@execute
                 custom?.let { customTitles[id] = it }
                 val list = loadChatList() // on the chat thread, not the screen's
@@ -567,6 +653,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun deleteChatNow(id: String) {
+        _unreadable.update { it - id }
+        _lockedChats.update { it - id }
+        if (encrypted.remove(id)) keepEncryptedList()
         stops[id]?.set(true)
         _all.update { it - id }
         customTitles.remove(id)
@@ -910,6 +999,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     ) {
         val id = _currentChat.value
         if (id in _busyChats.value || (text.isBlank() && image == null && file == null)) return
+        if (id !in _all.value) return // a closed encrypted chat: nothing goes out
         // Once per app start: a TiinyOS update clears the one-image marks (MultiImage.checkOs).
         if (osChecked.compareAndSet(false, true)) viewModelScope.launch(Dispatchers.IO) { runCatching { MultiImage.checkOs(getApplication(), client()) } }
         // A file in this chat that looks like it gives the model instructions: it still goes along (as data), but this
@@ -1237,7 +1327,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (!chatStop.get()) {
                     val title = _chatList.value.firstOrNull { it.id == id }?.title ?: "Chat"
-                    val answer = _all.value[id]?.lastOrNull()?.text.orEmpty().replace(Regex("\\s+"), " ").take(160)
+                    // An encrypted chat's answer isn't shown in the notification.
+                    val answer = if (id in encrypted) "" else _all.value[id]?.lastOrNull()?.text.orEmpty().replace(Regex("\\s+"), " ").take(160)
                     Notifier.done(getApplication(), "Answered: $title", answer.ifBlank { "The answer is ready." })
                 }
             } catch (e: Exception) {
