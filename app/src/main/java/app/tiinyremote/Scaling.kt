@@ -48,6 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,16 +108,70 @@ fun ScaledAlertDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
     properties: DialogProperties = DialogProperties(),
-) = androidx.compose.material3.AlertDialog(
-    onDismissRequest = onDismissRequest,
-    confirmButton = { AppScale(confirmButton) },
-    modifier = modifier,
-    dismissButton = dismissButton?.let { b -> { AppScale(b) } },
-    icon = icon?.let { i -> { AppScale(i) } },
-    title = title?.let { t -> { AppScale(t) } },
-    text = text?.let { t -> { AppScale(t) } },
-    properties = properties,
-)
+) {
+    // While a dialog is open, "deleted · Undo" shows inside it (the bar below would sit behind its dimmed backdrop).
+    val pending by UndoLayer.current.collectAsState()
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        UndoLayer.open.value++
+        onDispose { UndoLayer.open.value-- }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = { AppScale(confirmButton) },
+        modifier = modifier,
+        dismissButton = dismissButton?.let { b -> { AppScale(b) } },
+        icon = icon?.let { i -> { AppScale(i) } },
+        title = title?.let { t -> { AppScale(t) } },
+        text = if (text == null && pending == null) null else {
+            {
+                AppScale {
+                    androidx.compose.foundation.layout.Column {
+                        text?.invoke()
+                        UndoInline()
+                    }
+                }
+            }
+        },
+        properties = properties,
+    )
+}
+
+/**
+ * "Deleted · Undo" across the app: the bar at the bottom of the screen, or inside the dialog that's open (Chat's
+ * history, say), so Undo is always one tap away. Screens hands it the latest undo; it goes after ten seconds.
+ */
+object UndoLayer {
+    val open = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val current = kotlinx.coroutines.flow.MutableStateFlow<StudioViewModel.Undo?>(null)
+    /** Set by Screens: the undo was used or has gone. */
+    @Volatile var done: (StudioViewModel.Undo) -> Unit = {}
+}
+
+@androidx.compose.runtime.Composable
+private fun UndoInline() {
+    val u by UndoLayer.current.collectAsState()
+    val undo = u ?: return
+    androidx.compose.runtime.LaunchedEffect(undo) {
+        kotlinx.coroutines.delay(10_000)
+        UndoLayer.done(undo)
+    }
+    androidx.compose.material3.Surface(
+        color = androidx.compose.material3.MaterialTheme.colorScheme.inverseSurface,
+        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.inverseOnSurface,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+    ) {
+        androidx.compose.foundation.layout.Row(Modifier.padding(start = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(undo.msg, modifier = Modifier.weight(1f), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
+            androidx.compose.material3.TextButton(onClick = { undo.undo(); UndoLayer.done(undo) }) {
+                Text("Undo", color = androidx.compose.material3.MaterialTheme.colorScheme.inversePrimary)
+            }
+            androidx.compose.material3.IconButton(onClick = { UndoLayer.done(undo) }) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close")
+            }
+        }
+    }
+}
 
 /**
  * DropdownMenu at the app's scale. The menu is placed in the phone's own scale while its items are drawn larger, so a
@@ -156,4 +211,25 @@ fun isSquare(widthDp: Int, heightDp: Int): Boolean {
     val a = maxOf(widthDp, heightDp).toFloat()
     val b = minOf(widthDp, heightDp).toFloat()
     return a > 0 && a / b < 1.25f
+}
+
+
+/**
+ * A menu entry on one line, however long (a model's name): Material's items stop at 280 dp and wrap; this one makes
+ * the menu as wide as its longest entry (at most the screen), and only then cuts with "…".
+ */
+@androidx.compose.runtime.Composable
+fun WideMenuItem(text: @androidx.compose.runtime.Composable () -> Unit, onClick: () -> Unit, enabled: Boolean = true) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        val c = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides if (enabled) c else c.copy(alpha = 0.38f),
+            androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.MaterialTheme.typography.labelLarge,
+        ) { text() }
+    }
 }

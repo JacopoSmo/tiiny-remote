@@ -18,7 +18,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -114,7 +113,8 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         },
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    TextButton(onClick = { Nav.request.value = "alwaysready" }) { BtnLabel("Keep it loaded: Settings → Always ready", symbol = "⚙") }
+    // A link that always says where it goes (whatever the button style), the picto in front.
+    TextButton(onClick = { Nav.request.value = "alwaysready" }) { SignText("⚙ Keep it loaded: Settings → Always ready", color = MaterialTheme.colorScheme.primary) }
 
     // Easy questions to the helper: the decision model rates the question; an easy one gets the faster helper's answer.
     val helperModel = s.models.firstOrNull { it.id == cur.helperModel && it.isChat }
@@ -152,7 +152,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             for (m in candidates) {
                 val on = m.id in picked
                 val big = !DecisionTest.fits(m.npuUsage)
-                DropdownMenuItem(
+                WideMenuItem(
                     text = {
                         MarkedModel(
                             m.id in latest, on,

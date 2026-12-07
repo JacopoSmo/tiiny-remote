@@ -200,7 +200,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     val on = m.id in chosen
                     // A chosen helper stays choosable as a main model, greyed: it's tested with the other helpers only.
                     val alsoHelper = most == 9 && m.id in testHelpers
-                    DropdownMenuItem(
+                    WideMenuItem(
                         text = {
                             MarkedModel(
                                 m.testKey in tested, on, m.name + (if (m.id in recd) "\u00A0\u00A0👍" else ""),

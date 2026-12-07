@@ -103,7 +103,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             HorizontalDivider()
             for (m in chatModels) {
                 val on = m.id in chosen
-                DropdownMenuItem(
+                WideMenuItem(
                     text = {
                         MarkedModel(m.testKey in gradedHere, on, m.name + (if (m.id in recMains) "  👍" else ""))
                     },
@@ -146,8 +146,9 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         TextButton(onClick = { t.makeFreshSet(writer, night = false) }, enabled = !writing && !testing) { BtnLabel("New Quality set", symbol = "✦") }
         TonightButton(onClick = { t.makeFreshSet(writer, night = true) }, enabled = !writing)
     }
-    // Who writes the next set: automatic (task by task), or one of the top 3, for the whole set or only for ties.
-    val candidates = remember(history, s.models) { t.freshCandidates(s.models) }
+    // Who writes the next set: automatic (task by task), or a model at 1st or 2nd place (3rd when close), for the whole set or only for ties.
+    val ranked = remember(history, s.models) { t.freshRanked(s.models) }
+    val candidates = ranked.map { it.first }
     if (candidates.isNotEmpty()) {
         var chosen by remember(candidates) { mutableStateOf(t.freshWriter(s.models)) }
         var whole by remember { mutableStateOf(t.freshWhole()) }
@@ -158,10 +159,11 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                     Text("Writer: " + (chosen?.name ?: "Automatic (task by task)") + "  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    DropdownMenuItem(text = { Text((if (chosen == null) "● " else "○ ") + "Automatic (task by task)") },
+                    WideMenuItem(text = { Text((if (chosen == null) "● " else "○ ") + "Automatic (task by task)", maxLines = 1, softWrap = false) },
                         onClick = { chosen = null; t.setFreshWriter(""); open = false })
-                    for ((i, m) in candidates.withIndex()) DropdownMenuItem(
-                        text = { Text((if (chosen?.id == m.id) "● " else "○ ") + "${i + 1}. ${m.name}") },
+                    // Tied models share their place's number.
+                    for ((m, place) in ranked) WideMenuItem(
+                        text = { Text((if (chosen?.id == m.id) "● " else "○ ") + "$place. ${m.name}", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         onClick = { chosen = m; t.setFreshWriter(m.id); open = false },
                     )
                 }
@@ -567,7 +569,7 @@ internal fun MarkedModel(known: Boolean, on: Boolean, name: String, color: Color
     Row(verticalAlignment = Alignment.CenterVertically) {
         TestedMark(known)
         Text(if (on) "☑" else "☐", color = color, modifier = Modifier.padding(end = 6.dp))
-        Text(name, color = color, modifier = Modifier.weight(1f, fill = false))
+        Text(name, color = color, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
     }
 }
 

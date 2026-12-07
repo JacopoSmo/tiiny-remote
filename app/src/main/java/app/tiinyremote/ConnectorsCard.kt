@@ -211,7 +211,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                             Text("Own certificate (Proton Bridge): pinned the first time", style = MaterialTheme.typography.bodySmall)
                         }
                         var forgetMail by remember { mutableStateOf(false) }
-                        if (b.pin) TextButton(onClick = { forgetMail = true }) { BtnLabel("Forget certificate", symbol = "🔐") }
+                        if (b.pin) TextButton(onClick = { forgetMail = true }) { BtnLabel("Forget certificate", symbol = "⊘") }
                         if (forgetMail) androidx.compose.material3.AlertDialog(
                             onDismissRequest = { forgetMail = false },
                             title = { ClosableTitle({ forgetMail = false }) { Text("Forget the Bridge's certificate?") } },
@@ -385,7 +385,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 }
                 // The pinned certificate of the encrypted link (agent 1.7+): only needed after setting the agent up anew.
                 var forget by remember { mutableStateOf(false) }
-                if (NasAgent.pinOf(current()) != null) TextButton(onClick = { forget = true }) { BtnLabel("Forget certificate", symbol = "🔐") }
+                if (NasAgent.pinOf(current()) != null) TextButton(onClick = { forget = true }) { BtnLabel("Forget certificate", symbol = "⊘") }
                 if (forget) androidx.compose.material3.AlertDialog(
                     onDismissRequest = { forget = false },
                     title = { Text("Forget the agent's certificate?") },
