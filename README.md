@@ -59,7 +59,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   repository).
   🔍 Search the conversation and the project's files; Find a project.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.8.0; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.8.1; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe.
@@ -85,7 +85,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
 - **Help:** a welcome tour at the first start and a ? beside every page's title.
 - **What's new:** after an update, only what changed since your last version, each with a button to it.
-- **Settings in your order:** long-press a section's title and drag it; ↺ A–Z puts them in order again.
+- **Settings in your order:** A–Z to start with; long-press a section's title and drag it; ↺ A–Z sorts them again.
 - **Sidebar and navigation:** Start on top, the pages alphabetical (your own order and start screen with ⚙), ⏻ to shut the app down completely, ← Back and
   → Next (forward again after going back).
 - **Display:** a compact layout for square screens (e.g. Unihertz Titan 2), sizes (menus and dialogs included),
@@ -119,9 +119,10 @@ and the NAS login for the SSH unlock fallback.
   open after an unlock. If that key is lost (some resets, a backup restored on another phone) such a chat can't be
   read any more. Older backups and what the Tiiny keeps of a chat aren't affected.
 - Plain http (the Tiiny, SearXNG, ntfy, in the app and the NAS agent) only goes to private addresses: your home
-  network, the VPN (or the network you're on); anything else needs https. Names are looked up each time. Pages the
+  network, the VPN (or the network you're on); anything else needs https. Names are looked up (kept 30 s). Pages the
   chat reads from the web, and the System test's plain checks, send nothing of yours and are the exception.
 - Images go out without metadata (camera details, location, a generator's prompt).
+- 🙈 Hide in recent apps (Settings → Privacy and backup): no preview of the app there (Android 12 and older: no screenshots either).
 - The NAS's SSH key is saved at the first connection; a different key later is refused.
 - Quantum-safe key exchange where the other side offers it: the app's TLS (NAS agent, email, web) uses Conscrypt
   2.9 with X25519MLKEM768 (ML-KEM-768 with X25519); SSH to the NAS asks for mlkem768x25519 / sntrup761x25519 first;

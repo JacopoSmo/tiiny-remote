@@ -24,7 +24,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -46,7 +47,7 @@ object SettingsOrder {
 
     /** The saved order of [keys]; one that's new (a later version's) goes in by its title, A–Z among the others. */
     fun load(ctx: Context, keys: List<String>): List<String> {
-        val saved = prefs(ctx).getString("order", null)?.split(',')?.filter { it in keys } ?: return keys
+        val saved = prefs(ctx).getString("order", null)?.split(',')?.filter { it in keys } ?: return az(keys) // A–Z to start with
         val out = saved.toMutableList()
         for (k in keys - saved.toSet()) {
             val t = (TITLES[k] ?: k).lowercase()
@@ -59,8 +60,11 @@ object SettingsOrder {
     fun save(ctx: Context, order: List<String>) = prefs(ctx).edit().putString("order", order.joinToString(",")).apply()
 }
 
-/** While a section is dragged: its header's gesture, and every section shown folded (headers only). */
-class SectionDrag(val modifier: (String) -> Modifier, val folded: Boolean)
+/**
+ * While a section is dragged: its header's gesture, and every section shown folded (headers only). [justDragged]: a
+ * drag just ended, so the finger lifting isn't also a tap that folds the section.
+ */
+class SectionDrag(val modifier: (String) -> Modifier, val folded: Boolean, val justDragged: () -> Boolean)
 
 val LocalSectionDrag = compositionLocalOf<SectionDrag?> { null }
 
@@ -75,8 +79,10 @@ fun SettingsSections(sections: List<Pair<String, @Composable () -> Unit>>) {
     var dragging by remember { mutableStateOf<String?>(null) }
     var from by remember { mutableStateOf<List<String>>(emptyList()) }
     var finger by remember { mutableStateOf(0f) }
-    var grab by remember { mutableStateOf(0f) }
-    val bounds = remember { mutableStateMapOf<String, Rect>() }
+    var grab by remember { mutableStateOf(0f) } // from the finger to the top of the dragged section
+    var endedAt by remember { mutableStateOf(0L) }
+    val bounds = remember { mutableStateMapOf<String, Rect>() } // each section, in the window (unclipped)
+    val heads = remember { mutableStateMapOf<String, Float>() } // each section's title row, its top in the window
 
     /** The dragged section goes where the finger is: after every other section whose middle is above it. */
     fun follow() {
@@ -89,17 +95,18 @@ fun SettingsSections(sections: List<Pair<String, @Composable () -> Unit>>) {
 
     fun drop() {
         if (dragging != null && order != from) SettingsOrder.save(ctx, order)
+        if (dragging != null) endedAt = System.currentTimeMillis()
         dragging = null
     }
 
     val drag = SectionDrag(
         modifier = { k ->
-            if (k !in keys) Modifier else Modifier.pointerInput(k) {
+            if (k !in keys) Modifier else Modifier.onGloballyPositioned { heads[k] = it.positionInRoot().y }.pointerInput(k) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { at ->
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        grab = at.y
-                        finger = (bounds[k]?.top ?: 0f) + at.y
+                        finger = (heads[k] ?: 0f) + at.y
+                        grab = finger - (bounds[k]?.top ?: 0f)
                         from = order
                         dragging = k
                     },
@@ -110,15 +117,16 @@ fun SettingsSections(sections: List<Pair<String, @Composable () -> Unit>>) {
             }
         },
         folded = dragging != null,
+        justDragged = { System.currentTimeMillis() - endedAt < 400 },
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "Long-press a section's title and drag it to put it elsewhere.",
+            "Long-press a title and drag to reorder.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
         val az = SettingsOrder.az(keys)
-        if (order != az) TextButton(onClick = { order = az; SettingsOrder.save(ctx, az) }) { Text("↺ A–Z") }
+        if (order != az) TextButton(onClick = { order = az; SettingsOrder.save(ctx, az) }) { BtnLabel("A–Z", symbol = "↺") }
     }
     CompositionLocalProvider(LocalSectionDrag provides drag) {
         Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
@@ -128,7 +136,7 @@ fun SettingsSections(sections: List<Pair<String, @Composable () -> Unit>>) {
                 Box(
                     Modifier
                         .zIndex(if (lifted) 1f else 0f)
-                        .onGloballyPositioned { bounds[k] = it.boundsInRoot() }
+                        .onGloballyPositioned { bounds[k] = Rect(it.positionInRoot(), it.size.toSize()) }
                         .graphicsLayer {
                             if (lifted && here != null) {
                                 translationY = finger - grab - here.top

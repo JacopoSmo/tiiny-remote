@@ -315,7 +315,7 @@ fun Fold(
     val drag = LocalSectionDrag.current
     androidx.compose.foundation.layout.Row(
         modifier.fillMaxWidth().then(drag?.modifier?.invoke(key) ?: Modifier)
-            .clickable { shown = !shown; prefs.edit().putBoolean(key, shown).apply() }.padding(vertical = 4.dp),
+            .clickable { if (drag?.justDragged?.invoke() != true) { shown = !shown; prefs.edit().putBoolean(key, shown).apply() } }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {

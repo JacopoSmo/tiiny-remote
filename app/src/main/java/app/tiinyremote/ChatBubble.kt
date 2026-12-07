@@ -120,11 +120,11 @@ internal fun ChatBubble(
                     }
                     if (showThinking) Text(m.reasoning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                m.by?.let { Text("🔁 Answer by $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+                m.by?.let { SignText("🔁 Answer by $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
                 if (m.text.isNotEmpty()) SelectionContainer { if (mine) Text(m.text) else MarkdownText(m.text) }
-                // An error: the likely next step as a button.
-                if (!mine && !live && "Error:" in m.text) NextStepButtons(m.text.substringAfter("Error:"))
                 else if (live && m.reasoning.isBlank() && m.status.isBlank()) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                // The app's own error (it starts the answer, or follows what came before it): the likely next step as a button.
+                if (!mine && !live && (m.text.startsWith("Error: ") || "\n\nError: " in m.text)) NextStepButtons(m.text.substringAfterLast("Error: "))
                 for (r in m.results) ResultCard(r, st, expanded = true)
                 if (m.sources.isNotEmpty()) {
                     val uri = androidx.compose.ui.platform.LocalUriHandler.current

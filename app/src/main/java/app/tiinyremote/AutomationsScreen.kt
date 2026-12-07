@@ -156,7 +156,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
                         "name" -> l.sortedBy { it.name.lowercase() }
                         "kind" -> l.sortedWith(compareBy<Automation> { it.kind }.thenBy { it.name.lowercase() }) // agents, then processes
                         "last" -> l.sortedByDescending { lastAt[it.id] ?: 0L }
-                        "next" -> l.sortedBy { AutoScheduler.next(it)?.let { t -> t.atZone(java.time.ZoneId.systemDefault()).toEpochSecond() } ?: Long.MAX_VALUE }
+                        "next" -> l.sortedBy { a -> (if (a.enabled) AutoScheduler.next(a) else null)?.atZone(java.time.ZoneId.systemDefault())?.toEpochSecond() ?: Long.MAX_VALUE }
                         else -> l.sortedByDescending { created[it.id] ?: 0 }
                     }
                 }
@@ -217,7 +217,7 @@ private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, onEdit
 
 /** How Automate's results can be ordered. */
 private val RESULT_SORTS = listOf(
-    "new" to "Newest first", "old" to "Oldest first", "name" to "By automation", "kind" to "By type (agent, process)", "problems" to "Problems first",
+    "new" to "Newest first", "name" to "By automation", "kind" to "By type (agent, process)", "old" to "Oldest first", "problems" to "Problems first",
 )
 
 /** The automations' order (newest first is the standard). */
@@ -235,9 +235,11 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
     // 🔍 Search the results (name and text), and From: one automation's results only.
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var from by rememberSaveable { mutableStateOf("") }
-    val sources = all0.map { it.name }.distinct().sortedBy { it.lowercase() }
-    val all = all0.filter { (from.isEmpty() || it.name == from) && Find.matchesAny(query, it.name, it.text) }
+    var fromPicked by rememberSaveable { mutableStateOf("") }
+    // By automation (its id; the newest name shown). One whose results are all gone stops filtering by itself.
+    val sources = all0.sortedByDescending { it.at }.distinctBy { it.automationId }.map { it.automationId to it.name }.sortedBy { it.second.lowercase() }
+    val from = fromPicked.takeIf { f -> sources.any { it.first == f } } ?: ""
+    val all = all0.filter { (from.isEmpty() || it.automationId == from) && Find.matchesAny(query, it.name, it.text) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val ctx = LocalContext.current
     var sort by rememberSaveable { mutableStateOf("new") }
@@ -281,7 +283,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
             Box(Modifier.weight(1f)) { SettingDropdown("Sort", RESULT_SORTS, sort) { sort = it } }
             if (!searching) SearchButton { searching = true }
         }
-        if (sources.size > 1) SettingDropdown("From", listOf("" to "All automations") + sources.map { it to it }, from) { from = it }
+        if (sources.size > 1) SettingDropdown("From", listOf("" to "All automations") + sources, from) { fromPicked = it }
         if (searching) SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Names and results")
     }
     if (all0.isEmpty()) Text("No results yet. Run an automation, or wait for its time.", style = MaterialTheme.typography.bodyMedium)

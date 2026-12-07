@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 /**
  * 🔍 Search, the same everywhere (Chat, History, Code, Automate, Activity): a button that opens a field with the
@@ -58,7 +60,7 @@ fun SearchField(
             modifier = Modifier.weight(1f).focusRequester(focus),
         )
         trailing()
-        TextButton(onClick = onClose) { Text("✕") }
+        TextButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = "Close the search" }) { Text("✕") }
     }
 }
 
@@ -66,7 +68,7 @@ fun SearchField(
 @Composable
 fun MatchStepper(count: Int, at: Int, onStep: (Int) -> Unit) {
     if (count == 0) { Text("none", style = MaterialTheme.typography.labelMedium); return }
-    TextButton(onClick = { onStep((at - 1 + count) % count) }) { Text("↑") }
+    TextButton(onClick = { onStep((at - 1 + count) % count) }, modifier = Modifier.semantics { contentDescription = "Previous match" }) { Text("↑") }
     Text("${at + 1} of $count", style = MaterialTheme.typography.labelMedium)
-    TextButton(onClick = { onStep((at + 1) % count) }) { Text("↓") }
+    TextButton(onClick = { onStep((at + 1) % count) }, modifier = Modifier.semantics { contentDescription = "Next match" }) { Text("↓") }
 }

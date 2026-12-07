@@ -152,7 +152,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     ScaledDropdownMenu(expanded = projMenu, onDismissRequest = { projMenu = false; projQuery = "" }) {
                         // 🔍 Find a project by name (from 6 projects).
                         if (projects.size > 5) OutlinedTextField(
-                            projQuery, { projQuery = it }, singleLine = true, placeholder = { Text("🔍 Find a project") },
+                            projQuery, { projQuery = it }, singleLine = true, placeholder = { SignText("🔍 Find a project") },
                             modifier = Modifier.padding(horizontal = 8.dp).widthIn(max = 280.dp),
                         )
                         for (p in projects.filter { Find.matches(it, projQuery) }) DropdownMenuItem(
@@ -185,7 +185,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     }
                 }
                 FilterChip(selected = showFiles, onClick = { showFiles = !showFiles }, label = { Text("Files ${files.size}") })
-                if (current != null) AssistChip(onClick = { searching = true }, label = { BtnLabel("Search", Icons.Filled.Search) })
+                if (current != null) SearchButton { searching = true }
             }
             Box {
                 // The project's actions in a small window: in a drop-down menu here, taps on its items got lost.
@@ -237,7 +237,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 hitAt = to
                 hits.getOrNull(to)?.let { i -> msgTop[i]?.let { y -> searchScope.launch { scroll.animateScrollTo(y) } } }
             }
-            LaunchedEffect(query) { hitAt = 0; if (hits.isNotEmpty()) jump(hits.size - 1) }
+            LaunchedEffect(query, hits.size) { if (hits.isNotEmpty()) jump(hits.size - 1) }
             SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Conversation and files") {
                 if (query.isNotBlank()) MatchStepper(hits.size, hitAt.coerceAtMost((hits.size - 1).coerceAtLeast(0))) { jump(it) }
             }

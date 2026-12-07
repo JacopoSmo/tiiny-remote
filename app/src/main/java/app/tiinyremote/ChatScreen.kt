@@ -223,12 +223,12 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 )
                                 DropdownMenuItem(text = { Text("Mode: $modeLabel  ▸") }, onClick = { sub = "mode" })
                                 DropdownMenuItem(
-                                    text = { Text("Summarise this chat") },
+                                    text = { Text("📝 Summarise this chat") },
                                     enabled = msgs.isNotEmpty() && !busy && helperBusy == null,
                                     onClick = { options = false; st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("🔍 Search this chat") }, enabled = msgs.isNotEmpty(),
+                                    text = { SignText("🔍 Search this chat") }, enabled = msgs.isNotEmpty(),
                                     onClick = { options = false; searching = true },
                                 )
                                 DropdownMenuItem(
@@ -281,7 +281,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             TextButton(
                 onClick = { st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
                 enabled = msgs.isNotEmpty() && !busy && helperBusy == null,
-            ) { Text("Summarise") }
+            ) { BtnLabel("Summarise", symbol = "📝") }
             if (msgs.isNotEmpty()) SearchButton { searching = true }
             FilterChip(
                 selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy && saving,
@@ -299,7 +299,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 title = { ClosableTitle({ anotherFor = null }) { Text("🔁 Ask another model") } },
                 text = {
                     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                        Text("The same question; its answer comes underneath, named. ● = loaded (else it's loaded first).", style = MaterialTheme.typography.bodySmall)
+                        Text("The same question, with the chat up to it; the answer comes at the end, named. ● loaded; others load first.", style = MaterialTheme.typography.bodySmall)
                         if (others.isEmpty()) Text("No other chat model on the Tiiny" + if (q.image != null) " that sees images." else ".", style = MaterialTheme.typography.bodySmall)
                         for (o in others.sortedWith(compareByDescending<ModelInfo> { it.running }.thenBy { it.name.lowercase() })) WideMenuItem(
                             text = { Text((if (o.running) "● " else "○ ") + o.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
@@ -310,7 +310,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 confirmButton = {},
             )
         }
-        LaunchedEffect(askPending, s.models) {
+        LaunchedEffect(askPending, s.models, busy) {
             val (q, mid) = askPending ?: return@LaunchedEffect
             val o = s.models.firstOrNull { it.id == mid } ?: run { askPending = null; return@LaunchedEffect }
             when {
@@ -319,7 +319,13 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     st.askAnother(q, o, model?.id ?: o.id, if (o.thinks) depth else "off", chatMode, canMake, web && hasSearx, s.models)
                 }
                 // Not loading after a moment (no room, the swap declined): given up.
-                !(o.id in s.working || o.status == "loading") -> { kotlinx.coroutines.delay(4000); if (askPending?.second == mid && s.models.firstOrNull { it.id == mid }?.running != true) askPending = null }
+                !(o.id in s.working || o.status == "loading") && !o.running -> {
+                    kotlinx.coroutines.delay(4000)
+                    if (askPending?.second == mid && s.models.firstOrNull { it.id == mid }?.running != true) {
+                        askPending = null
+                        quick = "🔁 Another model" to "${o.name} didn't load (no room, or the swap was declined), so it wasn't asked."
+                    }
+                }
             }
         }
         if (encryptAsk) ScaledAlertDialog(
@@ -384,7 +390,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 hitAt = to
                 hits.getOrNull(to)?.let { i -> msgTop[i]?.let { y -> scope.launch { scroll.animateScrollTo(y) } } }
             }
-            LaunchedEffect(query) { hitAt = 0; if (hits.isNotEmpty()) jump(hits.size - 1) } // the newest match first
+            LaunchedEffect(query, hits.size) { if (hits.isNotEmpty()) jump(hits.size - 1) } // the newest match first
             SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Search this chat") {
                 if (query.isNotBlank()) MatchStepper(hits.size, hitAt.coerceAtMost((hits.size - 1).coerceAtLeast(0))) { jump(it) }
             }
@@ -437,8 +443,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "🖼 Older images in this chat shrink to ${ChatImages.SMALL} px when you send the next message, " +
-                                "unless marked ◎ Full size below them.",
+                            "🖼 Older images shrink to ${ChatImages.SMALL} px with your next message, unless marked ◎ Full size.",
                             style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
                         )
                         TextButton(onClick = { shrinkHintHidden = shrinkHintHidden + current }) { Text("✕") }
@@ -452,7 +457,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 val shownHit = hits.getOrNull(hitAt)
                 Box(Modifier.onGloballyPositioned { msgTop[i] = it.positionInParent().y.toInt() }) {
                 ChatBubble(m, live = live, st = st, question = asked, found = i in hits, current = i == shownHit,
-                    onAnother = if (live || busy || asked == null || m.role != "assistant") null else { { anotherFor = msgs[i - 1] } },
+                    onAnother = if (live || busy || asked.isNullOrBlank() || m.role != "assistant" || m.text.isBlank()) null else { { anotherFor = msgs[i - 1] } },
                     onTranslate = if (live || helperBusy != null) null else { lang ->
                     st.translateText(m.text, lang, s.models) { quick = "Translation ($lang)" to it }
                 }, onImage = { u ->
