@@ -121,7 +121,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     /** Opens a new, empty chat in [pid]. */
     fun newChatIn(pid: String) {
         val cur = _currentChat.value
-        if ((_all.value[cur] ?: emptyList()).isEmpty()) { setChatProjectRaw(cur, pid); return }
+        if (cur in _all.value && _all.value[cur].orEmpty().isEmpty()) { setChatProjectRaw(cur, pid); return }
         val id = newChatId()
         _all.update { it + (id to emptyList()) }
         setChatProjectRaw(id, pid)
@@ -165,9 +165,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         keepEncryptedList()
         // Its draft leaves the saved drafts at once.
         if (on) prefs.edit().putString("chat.drafts", JSONObject(drafts.filterKeys { it !in encrypted }).toString()).apply()
-        // Written anew also while incognito, when the chat was saved before (else it would stay readable on disk).
-        val msgs = _all.value[id] ?: return
-        chatDisk.execute { if (_saving.value || chatFile(id).exists()) writeChat(id, msgs) }
+        saveChat(id) // not while incognito: the switch is off then (ChatScreen)
     }
 
     /** After unlocking: the encrypted chats open (until the app locks again). */
@@ -457,6 +455,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             emptyList()
         }
         _all.update { it + (id to msgs) }
+        // The app locked while this encrypted chat was opening: closed again.
+        if (id in encrypted && !chatsOpen && id !in _busyChats.value) { _all.update { it - id }; _lockedChats.update { it + id } }
     }
 
     /** What's typed in each chat but not sent yet, kept across screens and restarts. */
@@ -602,6 +602,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val name = title.trim().take(60)
         // An encrypted chat: renamed inside (written anew when it's open; locked, it can't be renamed).
         if (id in encrypted) {
+            if (!_saving.value) { note("🔒 An encrypted chat can't be renamed while incognito."); return }
             chatDisk.execute {
                 if (chatsOpen) loadMessages(id)
                 if (id in _all.value) { customTitles[id] = name; saveChat(id) }

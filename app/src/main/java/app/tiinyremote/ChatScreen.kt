@@ -111,6 +111,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val scope = rememberCoroutineScope()
     var shrinkHintHidden by remember { mutableStateOf<Set<String>>(emptySet()) }
     val locked by st.lockedChats.collectAsState()
+    val saving by st.saving.collectAsState()
     val unreadable by st.unreadable.collectAsState()
     var encryptAsk by remember { mutableStateOf(false) }
     var encryptWhy by remember { mutableStateOf<String?>(null) }
@@ -216,8 +217,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                     onClick = { options = false; st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text((if (st.isEncrypted(current)) "☑ " else "☐ ") + "🔒 Encrypt this chat") },
-                                    enabled = current !in locked && current !in unreadable && !busy,
+                                    text = { Text((if (st.isEncrypted(current)) "☑ " else "☐ ") + "🔒 Encrypt this chat" + if (!saving) " (not while incognito)" else "") },
+                                    enabled = current !in locked && current !in unreadable && !busy && saving,
                                     onClick = { options = false; toggleEncrypt() },
                                 )
                                 DropdownMenuItem(text = { Text("New chat") }, enabled = msgs.isNotEmpty() || current in locked || current in unreadable, onClick = { st.newChat(); options = false })
@@ -267,7 +268,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 enabled = msgs.isNotEmpty() && !busy && helperBusy == null,
             ) { Text("Summarise") }
             FilterChip(
-                selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy,
+                selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy && saving,
                 onClick = { toggleEncrypt() }, label = { Text("🔒 Encrypted") },
             )
             TextButton(onClick = { st.newChat() }, enabled = msgs.isNotEmpty() || current in locked || current in unreadable) { BtnLabel("New chat", symbol = SIGN_ADD) }

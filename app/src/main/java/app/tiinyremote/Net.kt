@@ -21,20 +21,22 @@ object Net {
         if (host.isBlank()) return false
         if (host == "localhost" || host.endsWith(".local")) return true
         known[host]?.let { (ok, at) -> if (System.currentTimeMillis() - at < 30_000) return ok }
-        val ok = try {
-            InetAddress.getAllByName(host).let { a -> a.isNotEmpty() && a.all { WebSearch.isLocal(it) } }
+        val addrs = try {
+            InetAddress.getAllByName(host)
         } catch (e: Exception) {
-            false // not found (or not allowed here): nothing goes out unchecked
+            // Not found (VPN down, no network): nothing goes out; said as such (check), and not remembered.
+            throw MediaException("Couldn't find ${u.host}: is the VPN on, or are you at home?")
         }
+        val ok = addrs.isNotEmpty() && addrs.all { WebSearch.isLocal(it) }
         known[host] = ok to System.currentTimeMillis()
         return ok
     }
 
-    /** Throws when [u] is plain http to a public address; [what] names it ("The Tiiny's address"). */
+    /** Throws when [u] is plain http to a public address (or can't be found); [what] names it ("The Tiiny's address"). */
     fun check(u: URL, what: String) {
         if (!plainOk(u)) throw MediaException(
-            "$what: plain http only goes to private addresses (your home network, the VPN), and ${u.host} isn't one " +
-                "(or couldn't be found): use https://, or the VPN and the home address.",
+            "$what: plain http only goes to private addresses (your home network, the VPN), and ${u.host} isn't one: " +
+                "use https://, or the VPN and the home address.",
         )
     }
 }

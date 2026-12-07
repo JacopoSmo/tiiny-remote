@@ -1272,4 +1272,6 @@ class PlainHttpTest(unittest.TestCase):
         self.assertFalse(agent.plain_ok("http://8.8.8.8/x"))
         self.assertFalse(agent.plain_ok("http:///x"))
         with self.assertRaises(RuntimeError):
+            agent.plain_ok("http://no-such-host.invalid/x")
+        with self.assertRaises(RuntimeError):
             agent.need_plain_ok("http://1.1.1.1/topic", "ntfy")

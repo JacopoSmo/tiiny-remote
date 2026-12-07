@@ -265,7 +265,7 @@ def not_public(ip):
 def plain_ok(url):
     """Plain http only to private addresses (2.8.1): a key, a search or a push sent unencrypted over the internet could
     be read on the way. https goes anywhere. Names are looked up (only localhost and .local aren't); a name that can't
-    be found doesn't pass."""
+    be found raises "Couldn't find …"."""
     u = urllib.parse.urlparse(url)
     if u.scheme != "http":
         return True
@@ -276,8 +276,11 @@ def plain_ok(url):
         return True
     try:
         found = socket.getaddrinfo(h, None)
+    except OSError:
+        raise RuntimeError(f"Couldn't find {h}.")  # said as such, not as "public"
+    try:
         return bool(found) and all(not_public(i[4][0]) for i in found)
-    except (OSError, ValueError):
+    except ValueError:
         return False
 
 
@@ -433,7 +436,11 @@ def search(query, news=False, count=8):
             SEARX_DOWN.update(url=searx, until=0.0, strikes=0, said="", rested=False)
         if searx and time.time() < SEARX_DOWN["until"]:
             searx = ""
-    if searx and not plain_ok(searx):
+    try:
+        searx_ok = not searx or plain_ok(searx)
+    except RuntimeError:
+        searx_ok = True  # not found: the search below fails and falls back by itself
+    if searx and not searx_ok:
         log(f"SearXNG skipped: plain http to {urllib.parse.urlparse(searx).hostname}, not a private address (use https://)")
         searx = ""
     if searx:
