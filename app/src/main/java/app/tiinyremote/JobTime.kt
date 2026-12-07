@@ -51,6 +51,12 @@ object JobTime {
         p.edit().putFloat("per_$key", (if (n == 0) per else avg + (per - avg) / minOf(n + 1, 5)).toFloat()).putInt("n_$key", n + 1).apply()
     }
 
+    /** Seconds per unit of [key] work: learnt, or the first guess. */
+    fun per(ctx: Context, key: String): Double {
+        val p = prefs(ctx)
+        return if (p.getInt("n_$key", 0) > 0) p.getFloat("per_$key", 0f).toDouble() else GUESS[key] ?: 60.0
+    }
+
     /** About how long [j] takes, in seconds, and from how many earlier jobs (0: a first guess); null if unknown. */
     fun estimate(ctx: Context, j: NasAgent.NasJob): Pair<Long, Int>? {
         val p = prefs(ctx)

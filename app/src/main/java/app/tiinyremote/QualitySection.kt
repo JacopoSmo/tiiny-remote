@@ -43,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -318,8 +319,9 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
  * The three levels, by themselves on the NAS: Quick check (the floor: day or night, whenever the Tiiny is free; new
  * and updated models too), Reference and Quality (models without results, in a night shift with nothing else queued).
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boolean) {
+internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boolean, onRefresh: () -> Unit = {}) {
     var on by remember { mutableStateOf(listOf(QualityMath.QUICK, QualityMath.REFERENCE, "quality", "gaps").associateWith { t.autoOn(it) }) }
     val history by t.qualityHistory.collectAsState()
     val freshSets by t.freshSets.collectAsState()
@@ -332,7 +334,7 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
         Quad(QualityMath.REFERENCE, "Reference", "The 8 fixed tasks (strong or weak). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
         Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). The same, up to 4 a night. ${open(q.id)} without results." }
             ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
-        Quad("gaps", "Gaps", "Results out of date or incomplete, tested again in a night shift with nothing else queued, one kind a night, the recommended models first: renewed tasks of the Quality set (each model answers only them, graded by their writer), the kept tests' missing answers (or a grader's own answers, by the second), Reference results of models updated since (up to 8) or graded by another grader than the kept one, Quality results of updated models (up to 4), speed pairs with \u201c—\u201d columns or an updated model (up to 8). Each gap is tried once. ${gapCount} open.", true),
+        Quad("gaps", "Gaps", "Results out of date or incomplete, tested again in a night shift with nothing else queued, one kind a night, the recommended models first: renewed tasks of the Quality set (each model answers only them, graded by their writer), the kept tests' missing answers (or a grader's own answers, by the second), Reference results of models updated since (up to 8) or graded by another grader than the kept one, Quality results of updated models (up to 4), speed pairs with \u201c—\u201d columns or an updated model (up to 8), tasks answered without thinking (asked again with twice the room, up to 4). Each gap is tried once. ${gapCount} open.", true),
     )) {
         val can = if (needsNight) tonight else nas
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -350,6 +352,54 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
                 if (it) t.autoTests(s.models, tonight, asked = true)
             })
         }
+    }
+    // Every gap at once: checked afresh, then sent in blocks (8 Reference or speed pairs, 4 Quality, renewed or more
+    // room), now or tonight; the count and time are asked first.
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var plan by remember { mutableStateOf<GapPlan?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf<String?>(null) }
+    fun check(then: (GapPlan) -> Unit = {}) {
+        checking = true
+        onRefresh()
+        scope.launch {
+            kotlinx.coroutines.delay(1_500) // the model list read again first (an update makes new gaps)
+            val p = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { t.gapPlan(s.models) } }.getOrNull()
+            plan = p
+            checking = false
+            p?.let(then)
+        }
+    }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        TextButton(onClick = { check() }, enabled = !checking) { BtnLabel("Check for gaps", symbol = "⟳") }
+        TextButton(onClick = { check { if (it.open > 0) confirm = "now" } }, enabled = nas && !checking) { BtnLabel("All gaps now", Icons.Filled.PlayArrow) }
+        TextButton(onClick = { check { if (it.open > 0) confirm = "night" } }, enabled = tonight && !checking) { BtnLabel("All gaps tonight", symbol = "🌙") }
+    }
+    if (checking) Text("Checking for gaps…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    else plan?.let { Text(it.summary(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    confirm?.let { whenToRun ->
+        val p = plan ?: return@let
+        ScaledAlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(if (whenToRun == "night") "All gaps tonight?" else "All gaps now?") },
+            text = {
+                Text(
+                    p.summary() + if (whenToRun == "night") " What doesn't fit tonight waits for the next night."
+                    else " The NAS runs them one after another and keeps the Tiiny busy meanwhile.",
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    confirm = null
+                    scope.launch {
+                        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { t.sendAllGaps(s.models, whenToRun) } }
+                            .onFailure { ApiLog.add("Gaps: couldn't send them all (${it.message})", "Chat", isProblem = true) }
+                        check()
+                    }
+                }) { BtnLabel(if (whenToRun == "night") "Tonight" else "Run now", symbol = if (whenToRun == "night") "🌙" else null, icon = if (whenToRun == "night") null else Icons.Filled.PlayArrow) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { BtnLabel("Cancel", Icons.Filled.Close) } },
+        )
     }
 }
 
