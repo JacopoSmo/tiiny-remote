@@ -154,7 +154,10 @@ internal fun Tests.renewOwed(models: List<ModelInfo>): Pair<QualitySet, List<Mod
     val part = _sets.value.firstOrNull()?.let { set -> renewedSet(set.id) } ?: return null
     val owed = renewals(part.id).values.flatMap { it.owed }.toSet()
     val tried = json("gaps_tried")
-    return part to models.filter { it.isChat && it.testKey in owed && !tried.has(renewKey(part.id, it)) }
+    // Sent within 2 days: waits for that job. After that, still owed (the job failed or ran out of night): sent again,
+    // as renewed tasks always were until graded.
+    val since = System.currentTimeMillis() - 2 * 24 * 3600_000L
+    return part to models.filter { it.isChat && it.testKey in owed && tried.optLong(renewKey(part.id, it), 0L) < since }
 }
 
 // ---------- every gap at once (Test automations → Gaps: Check for gaps, All gaps now, All gaps tonight) ----------

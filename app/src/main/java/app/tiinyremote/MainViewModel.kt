@@ -50,7 +50,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 NightShift.ready(app) && runCatching { NasAgent.jobs(NightShift.connectors(app), log = false).any { it.status == "running" } }.getOrDefault(true)
             }
             if (nasBusy) {
-                if (helperNasWaitUntil == 0L) ApiLog.add("Helper: waits while the NAS runs a test (asked again every 5 minutes)", "Models")
+                if (helperNasWaitUntil == 0L) ApiLog.add("Helper: waits while the NAS runs a test or doesn't answer (asked again every 5 minutes)", "Models")
                 helperNasWaitUntil = System.currentTimeMillis() + 5 * 60_000L
                 helperTriedFor = null
                 return@launch
