@@ -163,6 +163,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun setEncrypted(id: String, on: Boolean) {
         if (on) encrypted.add(id) else encrypted.remove(id)
         keepEncryptedList()
+        searchText.remove(id) // History search's plain copy of its text
         // Its draft leaves the saved drafts at once.
         if (on) prefs.edit().putString("chat.drafts", JSONObject(drafts.filterKeys { it !in encrypted }).toString()).apply()
         saveChat(id) // not while incognito: the switch is off then (ChatScreen)
@@ -555,7 +556,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * 🔁 Another model: [question] (a message of this chat) asked again of [model]; its answer comes underneath, named.
+     * 🔁 Another model: [question] (a message of this chat) asked again of [model], with the chat up to it; its answer
+     * comes at the end, named (and isn't sent with later questions).
      * The chat keeps its own model ([keep]). Attached files aren't sent again.
      */
     fun askAnother(
@@ -565,7 +567,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val at = _all.value[_currentChat.value]?.indexOfFirst { it === question }?.takeIf { it >= 0 } ?: return
         sendNow(
             model.id, question.text, question.image?.takeIf { model.seesImages }, depth, chatMode, wantsTools, wantsWeb, false, models,
-            keepModel = keep, moreImages = if (model.seesImages) question.moreImages else emptyList(), answerBy = model.name, contextUpTo = at,
+            question.fileName?.let { PickedFile(it, question.fileText.orEmpty(), false) },
+            keepModel = keep, moreImages = if (model.seesImages) question.moreImages else emptyList(), fullImages = question.fullImages,
+            answerBy = model.name, contextUpTo = at,
         )
     }
 
@@ -1106,7 +1110,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         upd(id) { l -> l.map { changed[it] ?: it } }
                         saveChat(id)
                     }
-                    val shown = history.filter { !(it.role == "assistant" && it.text.isBlank()) }
+                    // 🔁 Another model's answers are side answers: not sent with later questions (two answers in a row,
+                    // one to a question asked again, would confuse the model and some refuse them).
+                    val shown = history.filter { !(it.role == "assistant" && (it.text.isBlank() || it.by != null)) }
                     val convo = JSONArray()
                     val mode = Tools.thinkingMode(c, model)
                     // The depth actually used: Auto picks one from the question; gpt-oss can't stop thinking, so Off is Low there.
@@ -1154,7 +1160,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     val (learntRoom, learntFrom) = if (level == "off") 4096 to 0 else ThinkRoom.room(getApplication(), "chat", model, level)
                     var maxTokens = learntRoom
                     var learntBy = learntFrom
-                    val notes = helper?.let { condenseIfLong(id, c, it, shown) }
+                    // 🔁 Another model: not condensed (the saved notes cover the whole chat, past the question).
+                    val notes = if (contextUpTo != null) null else helper?.let { condenseIfLong(id, c, it, shown) }
                     if (notes != null) {
                         system += "\n\nNotes on the earlier part of this conversation (condensed):\n" + notes.second
                         convo.put(JSONObject().put("role", "system").put("content", system))

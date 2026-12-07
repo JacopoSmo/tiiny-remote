@@ -131,7 +131,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "↓" to "Jump to the newest message",
         "🔒" to "An encrypted chat (Chat options: Encrypt this chat); 🔓 Open it after unlocking. In Create: seed kept (tap: a new one each time, 🔓)",
         "🙈" to "Hide in recent apps (Settings → Privacy and backup)",
-        "🔁" to "Another model: an answer's question asked of a model you pick (its answer comes underneath)",
+        "🔁" to "Another model: an answer's question asked of a model you pick (its answer comes at the end, named)",
         "↺" to "Settings: A–Z order again (after you dragged sections; long-press a title to drag it)",
         "◎" to "Full size: a chat image kept as it is (the others shrink to ${ChatImages.SMALL} px once you send the next message)",
         "🖼" to "A message's images: tap one to attach it again",

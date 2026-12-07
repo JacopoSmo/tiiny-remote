@@ -390,7 +390,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 hitAt = to
                 hits.getOrNull(to)?.let { i -> msgTop[i]?.let { y -> scope.launch { scroll.animateScrollTo(y) } } }
             }
-            LaunchedEffect(query, hits.size) { if (hits.isNotEmpty()) jump(hits.size - 1) } // the newest match first
+            LaunchedEffect(query) { if (hits.isNotEmpty()) jump(hits.size - 1) } // the newest match first
             SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Search this chat") {
                 if (query.isNotBlank()) MatchStepper(hits.size, hitAt.coerceAtMost((hits.size - 1).coerceAtLeast(0))) { jump(it) }
             }
@@ -457,7 +457,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 val shownHit = hits.getOrNull(hitAt)
                 Box(Modifier.onGloballyPositioned { msgTop[i] = it.positionInParent().y.toInt() }) {
                 ChatBubble(m, live = live, st = st, question = asked, found = i in hits, current = i == shownHit,
-                    onAnother = if (live || busy || asked.isNullOrBlank() || m.role != "assistant" || m.text.isBlank()) null else { { anotherFor = msgs[i - 1] } },
+                    onAnother = if (live || busy || m.role != "assistant" || m.text.isBlank() || m.by != null ||
+                        msgs.getOrNull(i - 1)?.let { q -> q.role != "user" || (q.text.isBlank() && q.image == null) } != false) null else { { anotherFor = msgs[i - 1] } },
                     onTranslate = if (live || helperBusy != null) null else { lang ->
                     st.translateText(m.text, lang, s.models) { quick = "Translation ($lang)" to it }
                 }, onImage = { u ->

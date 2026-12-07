@@ -237,7 +237,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 hitAt = to
                 hits.getOrNull(to)?.let { i -> msgTop[i]?.let { y -> searchScope.launch { scroll.animateScrollTo(y) } } }
             }
-            LaunchedEffect(query, hits.size) { if (hits.isNotEmpty()) jump(hits.size - 1) }
+            LaunchedEffect(query) { if (hits.isNotEmpty()) jump(hits.size - 1) }
             SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Conversation and files") {
                 if (query.isNotBlank()) MatchStepper(hits.size, hitAt.coerceAtMost((hits.size - 1).coerceAtLeast(0))) { jump(it) }
             }
