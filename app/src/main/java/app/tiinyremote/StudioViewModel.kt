@@ -45,6 +45,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- chats: several, each saved on the phone, able to run side by side ----------
 
     private val chatsDir = java.io.File(app.filesDir, "chats").apply { mkdirs() }
+    // The chats' titles, models and projects in one small file, so History doesn't read every chat (with its images)
+    // at start. An entry counts only while its chat file is unchanged (time and size); otherwise the chat is read.
+    private val indexFile = java.io.File(app.filesDir, "chats_index.json")
+    private val chatIndex = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
     /**
      * Chats with pictures are big files: they're written, renamed, deleted and listed on this one background thread,
      * in order, so the screen doesn't stutter and a late save can't bring back a chat deleted meanwhile.
@@ -137,6 +141,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private val stops = java.util.concurrent.ConcurrentHashMap<String, AtomicBoolean>()
     /** The newest picture in each chat (attached or made), for edit_image. */
     internal val lastImages = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val osChecked = AtomicBoolean(false)
 
     private val _note = MutableStateFlow<String?>(null)
     val note: StateFlow<String?> = _note.asStateFlow()
@@ -306,22 +311,45 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun chatFile(id: String) = java.io.File(chatsDir, "$id.json")
 
-    private fun loadChatList(): List<ChatInfo> =
-        (chatsDir.listFiles { f -> f.name.endsWith(".json") } ?: emptyArray()).mapNotNull { f ->
-            try {
-                val o = JSONObject(f.readText())
-                val title = o.optString("title", "Chat")
-                if (o.optBoolean("custom")) customTitles[f.nameWithoutExtension] = title
-                o.optString("auto_title").takeIf { it.isNotBlank() }?.let { autoTitles[f.nameWithoutExtension] = it }
-                val model = o.optString("model")
-                if (model.isNotBlank()) lastModels[f.nameWithoutExtension] = model
-                val project = o.optString("project").takeIf { it.isNotBlank() }
-                project?.let { setChatProjectRaw(f.nameWithoutExtension, it) }
-                ChatInfo(f.nameWithoutExtension, title, o.optLong("updated", f.lastModified()), model, project)
-            } catch (e: Exception) {
-                null
-            }
+
+    private fun indexEntry(o: JSONObject, f: java.io.File) = JSONObject()
+        .put("title", o.optString("title", "Chat")).put("custom", o.optBoolean("custom"))
+        .put("auto_title", o.optString("auto_title")).put("model", o.optString("model")).put("project", o.optString("project"))
+        .put("updated", o.optLong("updated", f.lastModified())).put("mtime", f.lastModified()).put("len", f.length())
+
+    @Synchronized
+    private fun saveIndex() {
+        try {
+            atomicWrite(indexFile, JSONObject(chatIndex.toMap() as Map<*, *>).toString())
+        } catch (e: Exception) {
+            indexFile.delete() // read again from the chats next time
+        }
+    }
+
+    private fun loadChatList(): List<ChatInfo> {
+        val idx = try { JSONObject(indexFile.readText()) } catch (e: Exception) { JSONObject() }
+        var changed = false
+        val list = (chatsDir.listFiles { f -> f.name.endsWith(".json") } ?: emptyArray()).mapNotNull { f ->
+            val id = f.nameWithoutExtension
+            val o = idx.optJSONObject(id)?.takeIf { it.optLong("mtime") == f.lastModified() && it.optLong("len") == f.length() }
+                ?: try {
+                    indexEntry(JSONObject(f.readText()), f).also { changed = true }
+                } catch (e: Exception) {
+                    null
+                } ?: return@mapNotNull null
+            chatIndex[id] = o
+            val title = o.optString("title", "Chat")
+            if (o.optBoolean("custom")) customTitles[id] = title
+            o.optString("auto_title").takeIf { it.isNotBlank() }?.let { autoTitles[id] = it }
+            val model = o.optString("model")
+            if (model.isNotBlank()) lastModels[id] = model
+            val project = o.optString("project").takeIf { it.isNotBlank() }
+            project?.let { setChatProjectRaw(id, it) }
+            ChatInfo(id, title, o.optLong("updated", f.lastModified()), model, project)
         }.sortedByDescending { it.updated }
+        if (changed || idx.length() != chatIndex.size) saveIndex()
+        return list
+    }
 
     private fun loadMessages(id: String) {
         if (_all.value.containsKey(id)) return
@@ -342,6 +370,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     reasoning = o.optString("reasoning"),
                     image = pics.firstOrNull(),
                     moreImages = pics.drop(1),
+                    fullImages = o.optJSONArray("images_full")?.let { f -> (0 until f.length()).map { f.optInt(it) }.filter { it in pics.indices }.toSet() } ?: emptySet(),
+                    imagesSmall = o.optBoolean("images_small"),
                     fileName = o.optString("file_name").takeIf { it.isNotBlank() },
                     fileText = o.optString("file_text").takeIf { it.isNotBlank() },
                     fileSummary = o.optString("file_summary").takeIf { it.isNotBlank() },
@@ -407,6 +437,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val f = chatFile(id)
         if (msgs.isEmpty()) {
             f.delete()
+            chatIndex.remove(id)?.let { saveIndex() }
             _chatList.update { l -> l.filter { it.id != id } }
             return
         }
@@ -420,6 +451,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             if (m.reasoning.isNotBlank()) o.put("reasoning", m.reasoning)
             m.image?.let { o.put("image", it) }
             if (m.moreImages.isNotEmpty()) o.put("images_more", JSONArray(m.moreImages))
+            if (m.fullImages.isNotEmpty()) o.put("images_full", JSONArray(m.fullImages.sorted()))
+            if (m.imagesSmall) o.put("images_small", true)
             m.fileName?.let { o.put("file_name", it) }
             m.fileText?.let { o.put("file_text", it) }
             m.fileSummary?.let { o.put("file_summary", it) }
@@ -433,6 +466,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         lastModels[id]?.let { doc.put("model", it) }
         chatProject[id]?.let { doc.put("project", it) }
         atomicWrite(f, doc.toString())
+        chatIndex[id] = indexEntry(doc, f)
+        saveIndex()
         _chatList.update { l -> (listOf(ChatInfo(id, title, now, lastModels[id] ?: "", chatProject[id])) + l.filter { it.id != id }).sortedByDescending { it.updated } }
     }
 
@@ -440,6 +475,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     internal fun upd(id: String, f: (List<ChatMsg>) -> List<ChatMsg>) = _all.update { all ->
         val cur = all[id] ?: return@update all
         all + (id to f(cur))
+    }
+
+    /** Marks (or unmarks) image [i] of message [m] in the current chat as ◎ Full size: it isn't shrunk later. */
+    fun markFull(m: ChatMsg, i: Int, on: Boolean) {
+        val id = _currentChat.value
+        upd(id) { l -> l.map { if (it === m) it.copy(fullImages = if (on) it.fullImages + i else it.fullImages - i) else it } }
+        saveChat(id)
     }
 
     fun selectChat(id: String) {
@@ -517,7 +559,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         condensed.remove(id)
         setDraft(id, "")
         lastModels.remove(id)
-        chatDisk.execute { chatFile(id).delete() }
+        chatDisk.execute { chatFile(id).delete(); chatIndex.remove(id)?.let { saveIndex() } }
         lastImages.remove(id)
         _suggestions.update { it - id }
         _chatList.update { l -> l.filter { it.id != id } }
@@ -817,6 +859,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         suggest: Boolean, models: List<ModelInfo>, file: PickedFile? = null,
         /** The second and third images (up to 3 a message). */
         moreImages: List<String> = emptyList(),
+        /** Images marked ◎ Full size (by place, 0 = the first). */
+        fullImages: Set<Int> = emptySet(),
     ) {
         // Easy questions to the helper (Test → Fast helper): with d3 and the helper loaded, Thinking on Auto, a short
         // chat with nothing attached and no web search, a question d3 rates easy is answered by the faster helper.
@@ -827,7 +871,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val id = _currentChat.value
         val chatChars = _all.value[id].orEmpty().sumOf { it.text.length }
         if (helper == null || chatChars > EASY_CHAT_CHARS || id in _busyChats.value) {
-            sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file, moreImages = moreImages)
+            sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file, moreImages = moreImages, fullImages = fullImages)
             return
         }
         viewModelScope.launch {
@@ -838,7 +882,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             if (easy) ApiLog.add("Easy question: answered by ${models.firstOrNull { it.id == helper }?.name ?: helper} (${decider!!.name} rated it easy)", "Chat")
             if (easy) sendNow(helper, text, image, "low", chatMode, wantsTools, wantsWeb, suggest, models, file, keepModel = model)
             // Not easy: d3's depth goes along, so it isn't asked a second time.
-            else sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file, decided = d?.depth, moreImages = moreImages)
+            else sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file, decided = d?.depth, moreImages = moreImages, fullImages = fullImages)
         }
     }
 
@@ -847,9 +891,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         suggest: Boolean, models: List<ModelInfo>, file: PickedFile? = null, keepModel: String = model,
         decided: String? = null,
         moreImages: List<String> = emptyList(),
+        fullImages: Set<Int> = emptySet(),
     ) {
         val id = _currentChat.value
         if (id in _busyChats.value || (text.isBlank() && image == null && file == null)) return
+        // Once per app start: a TiinyOS update clears the one-image marks (MultiImage.checkOs).
+        if (osChecked.compareAndSet(false, true)) viewModelScope.launch(Dispatchers.IO) { runCatching { MultiImage.checkOs(getApplication(), client()) } }
         // A file in this chat that looks like it gives the model instructions: it still goes along (as data), but this
         // answer runs without tools and web search, so a manipulated file can't make anything or send anything out.
         val files = (_all.value[id].orEmpty().mapNotNull { m -> m.fileName?.let { it to (m.fileText ?: "") } }) +
@@ -871,8 +918,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         lastModels[id] = keepModel
         if (_resumed.value == id) _resumed.value = null
         if (image != null) lastImages[id] = image
-        val history = (_all.value[id] ?: emptyList()) +
-            ChatMsg("user", text.trim(), image = image, moreImages = if (image != null) moreImages.take(MultiImage.MAX - 1) else emptyList(), fileName = file?.name, fileText = file?.text)
+        val more = if (image != null) moreImages.take(MultiImage.MAX - 1) else emptyList()
+        var history = (_all.value[id] ?: emptyList()) +
+            ChatMsg("user", text.trim(), image = image, moreImages = more, fullImages = fullImages.filter { it <= more.size }.toSet(), fileName = file?.name, fileText = file?.text)
         upd(id) { history + ChatMsg("assistant", "") }
         saveChat(id)
         _busyChats.update { it + id }
@@ -888,6 +936,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     val pageHelper = helper?.takeIf { web && helperCondensesPages(it, model) }
                     if (web && helper != null && pageHelper == null) {
                         ApiLog.add("Pages go to the chat model directly: by the speed test, the helper isn't clearly faster than it", "Chat")
+                    }
+                    // The images of the messages before this one shrink now, unless marked ◎ Full size (ChatImages).
+                    ChatImages.shrinkOld(history.dropLast(1))?.let { changed ->
+                        history = history.map { changed[it] ?: it }
+                        upd(id) { l -> l.map { changed[it] ?: it } }
+                        saveChat(id)
                     }
                     val shown = history.filter { !(it.role == "assistant" && it.text.isBlank()) }
                     val convo = JSONArray()

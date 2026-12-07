@@ -129,6 +129,8 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🧊" to "A 3D model: opens in the app's 3D viewer",
         "🎬" to "A video",
         "↓" to "Jump to the newest message",
+        "◎" to "Full size: a chat image kept as it is (the others shrink to ${ChatImages.SMALL} px once you send the next message)",
+        "🖼" to "A message's images: tap one to attach it again; Models → ⓘ → Allow 3 images again (a model learnt to take 1)",
         "✨" to "Start: what you can do, as tasks",
         "🏆" to "Statistics: the best of a column (fastest, quickest, best grade)",
         "✦" to "The Tiiny's AI writes it anew: improve a prompt, review the recommendations, a new Quality set",

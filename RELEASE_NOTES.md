@@ -9,6 +9,17 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.8.0** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.2
+- **Lighter image chats:** an image goes to the model at full size; once you send the next message, older images
+  shrink to 1024 px, except those marked ◎ Full size (under an image before sending, or in the chat until it shrinks).
+  A chat from before says so at the top. Tap an image in a chat to attach it again.
+- **Faster start and History:** titles, models and projects are kept in a small index, so the app no longer reads
+  every chat (images and all) when it starts.
+- **No location in images:** camera details and GPS are taken out of images from the app's own results too (images
+  from the phone were already re-saved without them).
+- **One-image models:** Models → ⓘ shows when a model learnt to take 1 image, with 🖼 Allow 3 images again; a TiinyOS
+  update allows 3 again by itself.
+
 ## What's new in 5.8.1
 - **Up to 3 images a message** in Chat and Code, for every model that sees images (👁), each with its ✕. A model
   the Tiiny refuses more for gets the message again with the first image (said in the chat and the log) and takes

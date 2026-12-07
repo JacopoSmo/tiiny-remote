@@ -202,7 +202,7 @@ object Inputs {
         }
         val preview = thumbnail(file, 1536) ?: return null
         val mime = if (file.name.endsWith(".png")) "image/png" else "image/jpeg"
-        return PickedImage(bytes, mime, preview)
+        return PickedImage(Metadata.strip(bytes), mime, preview)
     }
 
     /** A small preview of a result picture, without loading the full size into memory. */

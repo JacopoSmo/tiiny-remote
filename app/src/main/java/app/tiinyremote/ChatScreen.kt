@@ -105,6 +105,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var web by rememberSaveable { mutableStateOf(st.setting("chat.web", "0") == "1") }
     val hasSearx = s.settings.searchMode != "searx" || s.settings.searxUrl.isNotBlank() // web search is available
     var image by remember { mutableStateOf<List<PickedImage>>(emptyList()) } // up to 3 (MultiImage)
+    var fullSize by remember { mutableStateOf<Set<PickedImage>>(emptySet()) } // marked ◎ Full size (ChatImages)
+    val scope = rememberCoroutineScope()
+    var shrinkHintHidden by remember { mutableStateOf<Set<String>>(emptySet()) }
     val ctx = LocalContext.current
     var files by remember { mutableStateOf<List<PickedFile>>(emptyList()) } // documents attached to the next message (up to 5)
     // A result sent here from Create or the Gallery: attached to the next message.
@@ -278,12 +281,15 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             val m = model ?: return
             if (busy) return
             val pic = if (typed) image.firstOrNull()?.dataUri else null
-            val more = if (typed) image.drop(1).take(MultiImage.max(ctx, m.id) - 1).map { it.dataUri } else emptyList()
+            val going = if (typed) image.take(MultiImage.max(ctx, m.id)) else emptyList()
+            val more = going.drop(1).map { it.dataUri }
             st.send(m.id, text, pic, if (thinks) depth else "off", chatMode, canMake, web && hasSearx, suggest, s.models,
-                if (typed) Docs.combine(files) else null, moreImages = more)
+                if (typed) Docs.combine(files) else null, moreImages = more,
+                fullImages = going.indices.filter { going[it] in fullSize }.toSet())
             if (typed) {
                 input = ""
                 image = emptyList()
+                fullSize = emptySet()
                 files = emptyList()
                 undoDraft = null
             }
@@ -303,12 +309,35 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     modifier = Modifier.padding(vertical = 12.dp),
                 )
             }
+            // Images still at full size before the newest message (an older chat): they shrink when the next message
+            // goes, unless marked. Said once per chat while that's so (✕ hides it).
+            val lastAsked = msgs.indexOfLast { it.role == "user" }
+            if (msgs.withIndex().any { (i, m) -> i < lastAsked && ChatImages.pending(m) } && current !in shrinkHintHidden) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "🖼 Older images in this chat shrink to ${ChatImages.SMALL} px when you send the next message, " +
+                                "unless marked ◎ Full size below them.",
+                            style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { shrinkHintHidden = shrinkHintHidden + current }) { Text("✕") }
+                    }
+                }
+            }
             for ((i, m) in msgs.withIndex()) {
                 val live = busy && i == msgs.lastIndex
                 // The question an answer belongs to, for "Share question and answer".
                 val asked = msgs.getOrNull(i - 1)?.takeIf { m.role == "assistant" && it.role == "user" }?.text
                 ChatBubble(m, live = live, st = st, question = asked, onTranslate = if (live || helperBusy != null) null else { lang ->
                     st.translateText(m.text, lang, s.models) { quick = "Translation ($lang)" to it }
+                }, onImage = { u ->
+                    // A tap on an image of the chat attaches it to the next message again (at the size it's kept at).
+                    scope.launch {
+                        val p = withContext(Dispatchers.IO) { ChatImages.picked(u) } ?: return@launch
+                        val most = MultiImage.max(ctx, model?.id)
+                        if (image.size < most) { image = image + p; attachError = null }
+                        else attachError = if (most == 1) "This model takes 1 image per message (learnt; Models → ⓘ → Allow 3 images again)." else "Up to $most images per message."
+                    }
                 })
             }
             // Opened from History: which model this chat last used, and a tap to use it again. At the bottom, by the
@@ -380,7 +409,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         // What's attached to the next message, only when something is: a small line, not a permanent row.
         val mostImages = MultiImage.max(ctx, model?.id)
         AttachedLine(image, files, model?.seesImages == false,
-            attachError ?: if (image.size > mostImages) "This model takes one image per message: only the first goes." else null, onDropImage = { p -> image = image - p }, onDropFile = { f -> files = files - f })
+            attachError ?: if (image.size > mostImages) "This model takes one image per message: only the first goes." else null, onDropImage = { p -> image = image - p; fullSize = fullSize - p }, onDropFile = { f -> files = files - f },
+            full = fullSize, onFull = { p -> fullSize = if (p in fullSize) fullSize - p else fullSize + p })
         val hasMessage = (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) && !busy &&
             (image.isEmpty() || model?.seesImages == true)
         // Send with the model not loaded yet: it's loaded first, and the message goes once it is (as typed then).
@@ -421,7 +451,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 onImage = { p ->
                     val most = MultiImage.max(ctx, model?.id)
                     if (image.size < most) { image = image + p; attachError = null }
-                    else attachError = if (most == 1) "This model takes one image per message." else "Up to $most images per message."
+                    else attachError = if (most == 1) "This model takes 1 image per message (learnt; Models → ⓘ → Allow 3 images again)." else "Up to $most images per message."
                 },
                 onFile = { f ->
                     attachError = if (files.size >= Docs.MAX_FILES) "Up to ${Docs.MAX_FILES} files per message." else null

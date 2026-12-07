@@ -22,6 +22,47 @@ object MultiImage {
         p.edit().putStringSet("one", p.getStringSet("one", emptySet())!! + model).apply()
     }
 
+    /** Takes up to 3 images again (About this model → Allow 3 images again). */
+    fun forget(ctx: Context, model: String) {
+        val p = prefs(ctx)
+        p.edit().putStringSet("one", p.getStringSet("one", emptySet())!! - model).apply()
+    }
+
+    fun learnt(ctx: Context, model: String?) = max(ctx, model) == 1
+
+    /**
+     * After a TiinyOS update a model may take more images: the learnt marks are cleared when the versions the Tiiny
+     * reports (/upgrade/api/v2/device, TiinyOS 0.1.60 and newer) change. Without that answer the marks stay (A in About
+     * this model clears one). Once per app start, in the background.
+     */
+    fun checkOs(ctx: Context, c: DeviceClient) {
+        val r = c.request("GET", "/upgrade/api/v2/device", null, 10, log = false)
+        if (!r.ok) return
+        val now = versions(r.json()).ifBlank { return }
+        val p = prefs(ctx)
+        val before = p.getString("os", "") ?: ""
+        if (before.isNotEmpty() && before != now && p.getStringSet("one", emptySet())!!.isNotEmpty()) {
+            p.edit().putStringSet("one", emptySet()).apply()
+            ApiLog.add("The Tiiny reports new versions ($now): models marked as taking one image take up to $MAX again", "Chat")
+        }
+        p.edit().putString("os", now).apply()
+    }
+
+    /** Every "…version" value in the device answer (key=value, sorted), as its fingerprint. */
+    private fun versions(o: JSONObject): String {
+        val all = ArrayList<String>()
+        fun walk(x: JSONObject, depth: Int) {
+            if (depth > 3) return
+            for (k in x.keys()) {
+                val v = x.opt(k)
+                if (k.contains("version", true) && v is String && v.isNotBlank()) all += "$k=$v"
+                if (v is JSONObject) walk(v, depth + 1)
+            }
+        }
+        walk(o, 0)
+        return all.sorted().joinToString(",")
+    }
+
     /**
      * The Tiiny refused the request for its number of images. Only wording about a count matches (vLLM: "At most 1
      * image(s) may be provided in one request", limit_mm_per_prompt), never one about an image's size.

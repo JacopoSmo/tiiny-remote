@@ -267,7 +267,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 onImage = { p ->
                     val most = MultiImage.max(ctx, model?.id)
                     if (image.size < most) { image = image + p; attachError = null }
-                    else attachError = if (most == 1) "This model takes one image per message." else "Up to $most images per message."
+                    else attachError = if (most == 1) "This model takes 1 image per message (learnt; Models → ⓘ → Allow 3 images again)." else "Up to $most images per message."
                 },
                 onFile = { f ->
                     attachError = if (files.size >= Docs.MAX_FILES) "Up to ${Docs.MAX_FILES} files per message." else null
