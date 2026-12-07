@@ -91,6 +91,8 @@ import androidx.compose.material3.SmallFloatingActionButton
 internal fun AttachedLine(
     images: List<PickedImage>, files: List<PickedFile>, blindModel: Boolean, error: String?,
     onDropImage: (PickedImage) -> Unit, onDropFile: (PickedFile) -> Unit,
+    /** Chat: the images marked ◎ Full size (kept at full size when the chat goes on), and the mark's switch. */
+    full: Set<PickedImage> = emptySet(), onFull: ((PickedImage) -> Unit)? = null,
 ) {
     if (images.isEmpty() && files.isEmpty() && error == null) return
     for (f in files) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -105,6 +107,13 @@ internal fun AttachedLine(
         // Up to 3 images, each with its ✕.
         for ((i, p) in images.withIndex()) {
             Image(p.preview.asImageBitmap(), "Attached image ${i + 1}", Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+            onFull?.let { f ->
+                androidx.compose.material3.FilterChip(
+                    selected = p in full, onClick = { f(p) },
+                    label = { Text("◎ Full size", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
             TextButton(onClick = { onDropImage(p) }) { Text("✕") }
         }
         if (images.isNotEmpty()) {

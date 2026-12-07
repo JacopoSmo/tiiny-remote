@@ -45,7 +45,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   Tiiny's own AI that weighs your own speed and quality measurements, now or 🌙 tonight on the NAS. Chat, Code and Create open with theirs (one
   already loaded first).
 - **Chat:** several chats side by side, saved on the phone; Send loads the model first if needed. Qwen models get Qwen's own sampling settings (thinking: temperature 0.6, top_p 0.95, top_k 20). A Thinking slider (Off, Auto, Low, Medium, High,
-  Very high, Max, Manual with a room you type; room 4k · 8k · 16k · 24k · 48k, learnt per model from its answers), "Can make things" (images, voice, music from the chat), up to 3 images (1 for a model that refused more) and files attached with ＋ (PDF, Word, Excel,
+  Very high, Max, Manual with a room you type; room 4k · 8k · 16k · 24k · 48k, learnt per model from its answers), "Can make things" (images, voice, music from the chat), up to 3 images (1 for a model that refused more; older ones shrink to 1024 px unless marked ◎ Full size) and files attached with ＋ (PDF, Word, Excel,
   PowerPoint, text, read on the phone), 🎤 dictation with the Tiiny's speech-to-text, History with each chat's last
   model, Save or incognito, web search (your SearXNG, else Tavily, Bing,
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, Socratic and Student modes, Summarise, Translate

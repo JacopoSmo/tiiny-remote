@@ -462,6 +462,17 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
                         Text(v, style = MaterialTheme.typography.bodySmall)
                     }
                 }
+                // A model that refused more than one image a message: said, and a tap to try 3 again (MultiImage).
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                var oneImage by remember(m.id) { mutableStateOf(m.seesImages && MultiImage.learnt(ctx, m.id)) }
+                if (oneImage) {
+                    HorizontalDivider()
+                    Text(
+                        "Takes 1 image per message (learnt: it refused more). A TiinyOS update allows 3 again by itself.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    TextButton(onClick = { MultiImage.forget(ctx, m.id); oneImage = false }) { Text("🖼 Allow 3 images again") }
+                }
                 if (m.protected) Text(
                     "Can't be deleted: TiinyOS needs it for its own file and chat search.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

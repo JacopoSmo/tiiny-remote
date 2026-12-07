@@ -2,6 +2,7 @@
 
 package app.tiinyremote
 
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -83,7 +84,11 @@ import androidx.compose.material3.SmallFloatingActionButton
 
 // One message in the chat, and a quick result (a translation, a summary).
 @Composable
-internal fun ChatBubble(m: ChatMsg, live: Boolean, st: StudioViewModel, question: String? = null, onTranslate: ((String) -> Unit)? = null) {
+internal fun ChatBubble(
+    m: ChatMsg, live: Boolean, st: StudioViewModel, question: String? = null, onTranslate: ((String) -> Unit)? = null,
+    /** Attaches one of the message's images to the next message again. */
+    onImage: ((String) -> Unit)? = null,
+) {
     val mine = m.role == "user"
     var showThinking by remember { mutableStateOf(false) }
     var langs by remember { mutableStateOf(false) }
@@ -98,7 +103,7 @@ internal fun ChatBubble(m: ChatMsg, live: Boolean, st: StudioViewModel, question
             modifier = Modifier.fillMaxWidth(0.88f),
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (m.image != null) Text(if (m.moreImages.isEmpty()) "🖼 image attached" else "🖼 ${m.images.size} images attached", style = MaterialTheme.typography.bodySmall)
+                if (m.image != null) ChatImagesRow(m, live, st, mine, onImage)
                 m.fileName?.let { Text("📄 $it", style = MaterialTheme.typography.bodySmall) }
                 if (m.reasoning.isNotBlank()) {
                     TextButton(onClick = { showThinking = !showThinking }) {
@@ -196,5 +201,41 @@ internal fun QuickResult(title: String, text: String, onClose: () -> Unit) {
                 }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
             }
         },
+    )
+}
+
+/**
+ * A message's images as thumbnails: a tap attaches one again; under each (in your messages), ◎ Full size keeps it at
+ * full size when the chat goes on (shown while it can still be kept, or once kept).
+ */
+@Composable
+private fun ChatImagesRow(m: ChatMsg, live: Boolean, st: StudioViewModel, mine: Boolean, onImage: ((String) -> Unit)?) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        m.images.forEachIndexed { i, u ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val bmp by produceState<android.graphics.Bitmap?>(null, u) {
+                    value = withContext(Dispatchers.IO) { ChatImages.thumb(u) }
+                }
+                val shape = RoundedCornerShape(6.dp)
+                bmp?.let {
+                    Image(
+                        it.asImageBitmap(), "Image ${i + 1}" + if (onImage != null) ": tap to attach it again" else "",
+                        Modifier.size(64.dp).clip(shape).clickable(enabled = onImage != null && !live) { onImage?.invoke(u) },
+                        contentScale = ContentScale.Crop,
+                    )
+                } ?: Box(Modifier.size(64.dp))
+                if (mine && (!m.imagesSmall || i in m.fullImages)) FilterChip(
+                    selected = i in m.fullImages, enabled = !live,
+                    onClick = { st.markFull(m, i, i !in m.fullImages) },
+                    label = { Text("◎ Full size", style = MaterialTheme.typography.labelSmall) },
+                )
+            }
+        }
+    }
+    Text(
+        "🖼 " + (if (m.images.size == 1) "1 image" else "${m.images.size} images") +
+            (if (m.fullImages.isNotEmpty()) " (${m.fullImages.size} full size)" else "") +
+            (if (onImage != null) " · tap one to attach it again" else ""),
+        style = MaterialTheme.typography.bodySmall,
     )
 }

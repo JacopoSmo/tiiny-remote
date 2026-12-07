@@ -22,6 +22,33 @@ object MultiImage {
         p.edit().putStringSet("one", p.getStringSet("one", emptySet())!! + model).apply()
     }
 
+    /** Takes up to 3 images again (About this model → Allow 3 images again). */
+    fun forget(ctx: Context, model: String) {
+        val p = prefs(ctx)
+        p.edit().putStringSet("one", p.getStringSet("one", emptySet())!! - model).apply()
+    }
+
+    fun learnt(ctx: Context, model: String?) = max(ctx, model) == 1
+
+    /**
+     * After a TiinyOS update a model may take more images: the learnt marks are cleared when the version the Tiiny's
+     * upgrade service reports (data.versions.current, as DeviceStats reads it) changes. Without that answer the marks
+     * stay (About this model → Allow 3 images again clears one). Once per app start, in the background.
+     */
+    fun checkOs(ctx: Context, c: DeviceClient) {
+        val r = c.request("GET", "/upgrade/api/v2/device", null, 10, log = false)
+        if (!r.ok) return
+        val now = r.json().optJSONObject("data")?.optJSONObject("versions")?.optString("current")
+            ?.takeIf { it.isNotBlank() && it != "null" } ?: return
+        val p = prefs(ctx)
+        val before = p.getString("os", "") ?: ""
+        if (before.isNotEmpty() && before != now && p.getStringSet("one", emptySet())!!.isNotEmpty()) {
+            p.edit().putStringSet("one", emptySet()).apply()
+            ApiLog.add("TiinyOS $before → $now: models marked as taking one image take up to $MAX again", "Chat")
+        }
+        p.edit().putString("os", now).apply()
+    }
+
     /**
      * The Tiiny refused the request for its number of images. Only wording about a count matches (vLLM: "At most 1
      * image(s) may be provided in one request", limit_mm_per_prompt), never one about an image's size.

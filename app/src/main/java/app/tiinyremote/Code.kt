@@ -258,7 +258,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
         }
         AttachedLine(image, files, model?.seesImages == false,
-            attachError ?: if (image.size > MultiImage.max(ctx, model?.id)) "This model takes one image per message: only the first goes." else null, onDropImage = { p -> image = image - p }, onDropFile = { f -> files = files - f })
+            attachError ?: if (image.size > MultiImage.max(ctx, model?.id)) "This model takes 1 image per message: only the first goes." else null, onDropImage = { p -> image = image - p }, onDropFile = { f -> files = files - f })
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = if (ui.compact) 4.dp else 8.dp)) {
             AttachButton(
                 st = st,
@@ -267,7 +267,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 onImage = { p ->
                     val most = MultiImage.max(ctx, model?.id)
                     if (image.size < most) { image = image + p; attachError = null }
-                    else attachError = if (most == 1) "This model takes one image per message." else "Up to $most images per message."
+                    else attachError = if (most == 1) "This model takes 1 image per message (learnt; Models → ⓘ → Allow 3 images again)." else "Up to $most images per message."
                 },
                 onFile = { f ->
                     attachError = if (files.size >= Docs.MAX_FILES) "Up to ${Docs.MAX_FILES} files per message." else null

@@ -132,6 +132,23 @@ class ResultStore(private val ctx: Context) {
 
     fun uri(name: String): Uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", File(dir, name))
 
+    /** An image goes out without its metadata (a generator's prompt or workflow, camera details): a cleaned copy. */
+    private fun shareUri(name: String): Uri {
+        if (mime(name) !in setOf("image/png", "image/jpeg")) return uri(name)
+        return try {
+            val clean = Metadata.strip(File(dir, name).readBytes()) ?: return uri(name)
+            val box = File(ctx.cacheDir, "share").apply { mkdirs() }
+            // Cleaned copies from earlier shares (a day old): gone.
+            box.listFiles { f -> f.name.endsWith(".png") || f.name.endsWith(".jpg") || f.name.endsWith(".jpeg") }
+                ?.filter { System.currentTimeMillis() - it.lastModified() > 86_400_000L }?.forEach { it.delete() }
+            val out = File(box, name)
+            out.writeBytes(clean)
+            FileProvider.getUriForFile(ctx, ctx.packageName + ".files", out)
+        } catch (e: Exception) {
+            uri(name)
+        }
+    }
+
     fun mime(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
         "png" -> "image/png"
         "jpg", "jpeg" -> "image/jpeg"
@@ -144,11 +161,13 @@ class ResultStore(private val ctx: Context) {
         else -> "application/octet-stream"
     }
 
-    fun share(e: ResultEntry) {
+    fun share(e: ResultEntry) = Thread { shareNow(e) }.start()
+
+    private fun shareNow(e: ResultEntry) {
         val send = if (e.files.isEmpty()) {
             Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, e.text)
         } else {
-            val uris = ArrayList(e.files.map { uri(it) })
+            val uris = ArrayList(e.files.map { shareUri(it) })
             val i = if (uris.size == 1) {
                 Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
             } else {
@@ -164,13 +183,17 @@ class ResultStore(private val ctx: Context) {
     /** Several results shared at once: all their files (texts joined, for results without files). */
     fun shareMany(list: List<ResultEntry>) {
         if (list.size == 1) return share(list[0])
+        Thread { shareManyNow(list) }.start()
+    }
+
+    private fun shareManyNow(list: List<ResultEntry>) {
         val files = list.flatMap { it.files }
         val texts = list.filter { it.files.isEmpty() && it.text.isNotBlank() }.joinToString("\n\n———\n\n") { "${it.title}\n\n${it.text}" }
         val send = if (files.isEmpty()) {
             Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texts)
         } else {
             Intent(Intent.ACTION_SEND_MULTIPLE)
-                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(files.map { uri(it) }))
+                .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(files.map { shareUri(it) }))
                 .setType(files.map { mime(it).substringBefore('/') }.distinct().singleOrNull()?.let { "$it/*" } ?: "*/*")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 .also { if (texts.isNotBlank()) it.putExtra(Intent.EXTRA_TEXT, texts) }

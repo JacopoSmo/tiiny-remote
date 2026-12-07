@@ -50,6 +50,10 @@ data class ChatMsg(
     val image: String? = null,
     /** The second and third images, if any (up to 3 a message, MultiImage). */
     val moreImages: List<String> = emptyList(),
+    /** Which images (by place, 0 = the first) keep their full size when the chat goes on (◎ Full size, ChatImages). */
+    val fullImages: Set<Int> = emptySet(),
+    /** Its unmarked images were shrunk already (ChatImages.SMALL). */
+    val imagesSmall: Boolean = false,
     /** What the model made with its tools during this reply. */
     val results: List<ResultEntry> = emptyList(),
     /** What a tool is doing right now (loading a model, making an image, …). */
