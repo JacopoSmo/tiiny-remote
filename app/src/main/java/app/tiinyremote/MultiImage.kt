@@ -29,7 +29,7 @@ object MultiImage {
     fun refused(e: Exception): Boolean {
         val m = e.message ?: return false
         return Regex(
-            "(?i)limit_mm_per_prompt|at most \\d+ image|more than \\d+ image|too many images|(number|count) of images|" +
+            "(?i)limit[-_]mm[-_]per[-_]prompt|at most \\d+ image|more than \\d+ image|too many images|(number|count) of images|" +
                 "only (one|1|a single) image|maximum (number of )?images|\\d+ images? (are|is) (allowed|supported)",
         ).containsMatchIn(m)
     }

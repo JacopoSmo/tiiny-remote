@@ -331,14 +331,17 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             val a = JSONObject(f.readText()).optJSONArray("messages") ?: JSONArray()
             (0 until a.length()).mapNotNull { i ->
                 val o = a.optJSONObject(i) ?: return@mapNotNull null
+                // Only data: images (MultiImage.safe); the first valid one leads.
+                val pics = listOfNotNull(MultiImage.safe(o.optString("image"))) +
+                    (o.optJSONArray("images_more")?.let { m -> (0 until m.length()).mapNotNull { MultiImage.safe(m.optString(it)) } } ?: emptyList())
                 val res = o.optJSONArray("results")
                 val src = o.optJSONArray("sources")
                 ChatMsg(
                     role = o.optString("role"),
                     text = o.optString("text"),
                     reasoning = o.optString("reasoning"),
-                    image = MultiImage.safe(o.optString("image")),
-                    moreImages = o.optJSONArray("images_more")?.let { a -> (0 until a.length()).mapNotNull { MultiImage.safe(a.optString(it)) } } ?: emptyList(),
+                    image = pics.firstOrNull(),
+                    moreImages = pics.drop(1),
                     fileName = o.optString("file_name").takeIf { it.isNotBlank() },
                     fileText = o.optString("file_text").takeIf { it.isNotBlank() },
                     fileSummary = o.optString("file_summary").takeIf { it.isNotBlank() },
