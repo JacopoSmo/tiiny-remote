@@ -27,7 +27,7 @@ internal fun MainViewModel.autoHelper() {
     if (used + need > 100 - NPU_MARGIN) {
         if (helperNoRoomFor != main.id) {
             helperNoRoomFor = main.id
-            log("Helper: ${helper.name} (${Math.round(need)}%) doesn't fit beside ${main.name} (${Math.round(100 - used)}% free): not loaded. Nothing is unloaded for it.")
+            ApiLog.add("Helper: ${helper.name} (${Math.round(need)}%) doesn't fit beside ${main.name} (${Math.round(100 - used)}% free): not loaded. Nothing is unloaded for it.", "Models")
         }
         return
     }
@@ -39,6 +39,6 @@ internal fun MainViewModel.autoHelper() {
     if (helperTriedFor == chats.map { it.id }.toSet()) return
     helperTriedFor = chats.map { it.id }.toSet()
     helperNoRoomFor = null
-    log("Helper: loading ${helper.name} beside ${main.name} (the speed test found it at least 25% faster)")
+    ApiLog.add("Helper: loading ${helper.name} beside ${main.name} (the speed test found it at least 25% faster)", "Models")
     autoLoad(helper)
 }

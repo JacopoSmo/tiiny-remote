@@ -42,15 +42,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             setWorking(model.id, true)
             try {
+                // Never while a test runs on the NAS (it measures from a clean slate); unsure: not now either.
+                val app = getApplication<Application>()
+                val nasBusy = withContext(Dispatchers.IO) {
+                    NightShift.ready(app) && runCatching { NasAgent.jobs(NightShift.connectors(app), log = false).any { it.status == "running" } }.getOrDefault(true)
+                }
+                if (nasBusy) {
+                    helperTriedFor = null // tried again once the NAS is done
+                    return@launch
+                }
                 val plan = withContext(Dispatchers.IO) { api().plan(model.id) }
                 if (plan.unloadRequired) {
-                    log("Helper: ${model.name} would need another model unloaded: not loaded by itself.")
+                    ApiLog.add("Helper: ${model.name} would need another model unloaded: not loaded by itself.", "Models")
                     return@launch
                 }
                 withContext(Dispatchers.IO) { Tools.launch(DeviceClient(settings.tiinyUrl, settings.apiKey), model.id, Progress({ _, _ -> }, { false }), wait = false) }
                 refreshNow()
             } catch (e: Exception) {
-                log("Helper: couldn't load ${model.name} by itself (${e.message})")
+                ApiLog.add("Helper: couldn't load ${model.name} by itself (${e.message})", "Models")
             } finally {
                 setWorking(model.id, false)
             }

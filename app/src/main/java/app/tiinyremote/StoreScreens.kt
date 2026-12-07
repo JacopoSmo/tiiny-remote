@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -122,12 +125,15 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
 }
 
 /** What the store says a model can do, in a few words. */
-private fun storeAbilities(m: StoreModel): String = buildList {
-    if (m.thinks) add("Thinks")
-    if ("Tool Use" in m.supported) add("Makes things")
-    if (m.input.contains("Image") && (m.type == "Image-Text-to-Text" || m.type == "Text Generation")) add("Sees images")
-    addAll(m.supported.filter { it != "Tool Use" && it != "Reasoning" })
-}.distinct().joinToString(" · ")
+/** A Store model's abilities, as Installed shows them (the same words, so the same pictos), then the Store's others. */
+private fun storeAbilities(m: StoreModel): List<String> = buildList {
+    if (m.thinksToo) add("Thinks")
+    if (m.makesThings) add("Makes things")
+    if (m.seesImages) add("Sees images")
+    if (m.isChat && codesByName(m.id)) add("Coding")
+    if (m.isChat) add("Translates")
+    addAll(m.supported.filter { it != "Tool Use" && it != "Reasoning" && it != "Prompt Enhance" })
+}.distinct()
 
 /** The Store's version label "20261029" as "29 Oct 2026"; anything else as it is, none if blank. */
 internal fun versionDate(v: String): String? {
@@ -189,18 +195,17 @@ internal fun StoreList(
     val downloading = s.downloads.map { it.id }.toSet()
     val waiting = s.queued.withIndex().associate { (i, q) -> q.id to i + 1 }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("Search the Store") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = { vm.loadStore() }) { Icon(Icons.Filled.Refresh, contentDescription = "Reload the store") }
-        }
+    // Laid out as Installed: the same spacing in the head (4 dp) and between the cards (10 dp).
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text("Search the Store") },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
         if (freeGb != null) {
             Text(
                 "Free on the Tiiny: ${Math.round(freeGb)} GB",
@@ -245,6 +250,7 @@ internal fun StoreList(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
+            IconButton(onClick = { vm.loadStore() }) { Icon(Icons.Filled.Refresh, contentDescription = "Reload the Store") }
             // Shares the Store as shown: the types and search chosen, then each model.
             ShareListButton {
                 val how = listOfNotNull(
@@ -264,7 +270,7 @@ internal fun StoreList(
                         gbSize(m.sizeBytes),
                         m.npuUsage?.let { "${Math.round(it)}% NPU" },
                         m.contextWindow?.let { "${it / 1024}k context" },
-                        storeAbilities(m).takeIf { it.isNotBlank() },
+                        storeAbilities(m).joinToString(" · ").takeIf { it.isNotBlank() },
                         versionDate(m.versionLabel),
                     ).joinToString(" · ")
                 }
@@ -288,46 +294,58 @@ internal fun StoreList(
                 Text(if (descending) "↓" else "↑")
             }
         }
+    }
         for (m in list) {
             val have = installed[m.id]
+            // As an Installed card: name and ⓘ, the facts, the ability pictos, then at the bottom where Installed
+            // says "Not loaded", "On your Tiiny" (orange); the button in the same fixed-width column on the right.
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(m.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                        IconButton(onClick = { info = m }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.Info, contentDescription = "About this model", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                Row(Modifier.height(IntrinsicSize.Min).padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
+                            IconButton(onClick = { info = m }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Filled.Info, contentDescription = "About this model", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            }
                         }
-                    }
-                    Text(
-                        listOfNotNull(
-                            m.type.takeIf { it.isNotBlank() },
-                            m.params.takeIf { it.isNotBlank() },
-                            gbSize(m.sizeBytes),
-                            m.npuUsage?.let { "${Math.round(it)}% NPU" },
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    storeAbilities(m).takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            listOfNotNull(
+                                m.type.takeIf { it.isNotBlank() },
+                                m.params.takeIf { it.isNotBlank() },
+                                m.npuUsage?.let { "${Math.round(it)}% NPU" },
+                                gbSize(m.sizeBytes),
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        storeAbilities(m).takeIf { it.isNotEmpty() }?.let {
+                            SignText(tags(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             when {
                                 m.id in downloading -> "Downloading…"
                                 m.id in waiting -> "Waiting to download (number ${waiting[m.id]})"
                                 have?.needUpdate == true -> "On your Tiiny · update available"
                                 have != null -> "On your Tiiny"
-                                else -> ""
+                                else -> "Not on your Tiiny"
                             },
                             style = MaterialTheme.typography.labelLarge,
                             color = if (have != null || m.id in downloading || m.id in waiting) ORANGE else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
                         )
-                        when {
-                            m.id in downloading || m.id in waiting -> {}
-                            have?.needUpdate == true -> Button(onClick = { vm.updateModel(have) }) { BtnLabel("Update", symbol = "⟳") }
-                            have == null -> Button(onClick = { confirm = m }) { BtnLabel("Download", symbol = "⤓") }
+                    }
+                    Column(
+                        Modifier.width(112.dp).fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Bottom,
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
+                            when {
+                                m.id in downloading || m.id in waiting -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                                have?.needUpdate == true -> Button(onClick = { vm.updateModel(have) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Update", symbol = "⟳") }
+                                have == null -> Button(onClick = { confirm = m }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Download", symbol = "⤓") }
+                            }
                         }
                     }
                 }

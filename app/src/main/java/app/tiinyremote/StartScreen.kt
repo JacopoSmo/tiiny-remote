@@ -113,9 +113,10 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
     // come to Start (never while you look at it, so nothing jumps).
     val look by StartLook.look.collectAsState()
     remember { StartLook.load(ctx) }
-    var order by remember(look.order, look.learn) {
-        mutableStateOf(StartLook.order(look, tasks, StartOrder.load(ctx), { it.key }, { it.title }, StartLook.scores(ctx)).map { it.key })
-    }
+    fun ordered() = StartLook.order(look, tasks, StartOrder.load(ctx), { it.key }, { it.title }, StartLook.scores(ctx)).map { it.key }
+    // One state for the whole visit (the drag gestures hold on to it); another order or learning sets it anew.
+    var order by remember { mutableStateOf(ordered()) }
+    LaunchedEffect(look.order, look.learn) { order = ordered() }
     var startSettings by remember { mutableStateOf(false) }
     if (startSettings) StartSettingsDialog { startSettings = false }
     val byKey = tasks.associateBy { it.key }
@@ -168,11 +169,11 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
         val cols = ((maxWidth - 32.dp + gap) / (160.dp + gap)).toInt().coerceAtLeast(1)
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) {
             // ⚙ Start's own settings: the tiles' order, learning from use, colours.
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+                Text("What would you like to do?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 androidx.compose.material3.IconButton(onClick = { startSettings = true }) {
                     Icon(androidx.compose.material.icons.Icons.Filled.Settings, contentDescription = "Start settings: order, learning, colours")
                 }
-                Text("What would you like to do?", style = MaterialTheme.typography.titleLarge)
             }
             TileGrid(cols, gap, slots, Modifier.onGloballyPositioned { slots.origin = it.positionInRoot() }) {
                 for (t in shown) key(t.key) {
@@ -204,8 +205,10 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
                                     },
                                     onDrag = { change, delta -> change.consume(); finger += delta; follow() },
                                     // Only a real move counts: a long press alone changes nothing (learning stays on).
-                                    onDragEnd = { dragging = null; if (order != dragFrom) { StartOrder.save(ctx, order); toOwn() } },
-                                    onDragCancel = { dragging = null; if (order != dragFrom) { StartOrder.save(ctx, order); toOwn() } },
+                                    // Only a drag that started and moved a tile counts. A tap that opens a page also
+                                    // cancels the waiting long-press: that once turned learning off.
+                                    onDragEnd = { val was = dragging; dragging = null; if (was != null && order != dragFrom) { StartOrder.save(ctx, order); toOwn() } },
+                                    onDragCancel = { val was = dragging; dragging = null; if (was != null && order != dragFrom) { StartOrder.save(ctx, order); toOwn() } },
                                 )
                             }
                             .clickable(enabled = dragging == null, onClick = { StartLook.used(ctx, t.key); t.go() }),
