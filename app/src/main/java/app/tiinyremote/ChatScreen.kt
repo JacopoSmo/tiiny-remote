@@ -9,6 +9,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -106,6 +107,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val hasSearx = s.settings.searchMode != "searx" || s.settings.searxUrl.isNotBlank() // web search is available
     var image by remember { mutableStateOf<List<PickedImage>>(emptyList()) } // up to 3 (MultiImage)
     var fullSize by remember { mutableStateOf<Set<PickedImage>>(emptySet()) } // marked ◎ Full size (ChatImages)
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var shrinkHintHidden by remember { mutableStateOf<Set<String>>(emptySet()) }
     val locked by st.lockedChats.collectAsState()
@@ -116,7 +118,6 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         if (st.isEncrypted(current)) st.setEncrypted(current, false)
         else AppLock.cannot(ctx)?.let { encryptWhy = it } ?: run { encryptAsk = true }
     }
-    val ctx = LocalContext.current
     var files by remember { mutableStateOf<List<PickedFile>>(emptyList()) } // documents attached to the next message (up to 5)
     // A result sent here from Create or the Gallery: attached to the next message.
     val handed by st.toChat.collectAsState()
