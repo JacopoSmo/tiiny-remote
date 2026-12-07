@@ -197,6 +197,26 @@ internal fun StoreList(
 
     // Laid out as Installed: the same spacing in the head (4 dp) and between the cards (10 dp).
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val byKey: Comparator<StoreModel> = when (sort) {
+        "type" -> compareBy<StoreModel>({ it.type.ifBlank { "~" }.lowercase() }, { it.name.lowercase() })
+        "npu" -> compareBy<StoreModel>({ it.npuUsage ?: Double.MAX_VALUE }, { it.name.lowercase() })
+        "rec" -> compareBy<StoreModel>({ if (it.id in recIds) 0 else 1 }, { it.name.lowercase() })
+        // By the Store's date (yyyymmdd, compared as numbers of one length); Newest comes with ↓ (newest first).
+        "new" -> compareBy<StoreModel> { it.versionLabel.filter(Char::isDigit).padStart(14, '0') }.thenBy { it.name.lowercase() }
+        else -> compareBy { it.name.lowercase() }
+    }
+    val list = (s.store ?: emptyList()).filter { m ->
+        (types.isEmpty() || m.type in types ||
+            CODING in types && (m.type == "Text Generation" || m.type == "Image-Text-to-Text") && codesByName(m.id)) &&
+            filters.all { f -> if (f == REC_FILTER) recIds.isEmpty() || m.id in recIds else STORE_FILTERS[f]?.invoke(m) ?: true }
+    }.let { all -> storeSearch(query, all) }.let { l ->
+        // A search puts name matches first; without one, the sort chosen decides.
+        if (searchWords(query).isNotEmpty()) l
+        // By date: ↓ newest first, the names A–Z within a day either way.
+        else if (sort == "new") l.sortedWith(compareBy<StoreModel> { it.versionLabel.filter(Char::isDigit).padStart(14, '0') }
+            .let { if (descending) it.reversed() else it }.thenBy { it.name.lowercase() })
+        else l.sortedWith(if (descending) byKey.reversed() else byKey)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedTextField(
             value = query,
@@ -223,26 +243,6 @@ internal fun StoreList(
         }
         // The same filter chips as Installed.
         FilterChipsRow(filters, s.settings.showRecs, onChange = onFilters)
-        val byKey: Comparator<StoreModel> = when (sort) {
-            "type" -> compareBy<StoreModel>({ it.type.ifBlank { "~" }.lowercase() }, { it.name.lowercase() })
-            "npu" -> compareBy<StoreModel>({ it.npuUsage ?: Double.MAX_VALUE }, { it.name.lowercase() })
-            "rec" -> compareBy<StoreModel>({ if (it.id in recIds) 0 else 1 }, { it.name.lowercase() })
-            // By the Store's date (yyyymmdd, compared as numbers of one length); Newest comes with ↓ (newest first).
-            "new" -> compareBy<StoreModel> { it.versionLabel.filter(Char::isDigit).padStart(14, '0') }.thenBy { it.name.lowercase() }
-            else -> compareBy { it.name.lowercase() }
-        }
-        val list = (s.store ?: emptyList()).filter { m ->
-            (types.isEmpty() || m.type in types ||
-                CODING in types && (m.type == "Text Generation" || m.type == "Image-Text-to-Text") && codesByName(m.id)) &&
-                filters.all { f -> if (f == REC_FILTER) recIds.isEmpty() || m.id in recIds else STORE_FILTERS[f]?.invoke(m) ?: true }
-        }.let { all -> storeSearch(query, all) }.let { l ->
-            // A search puts name matches first; without one, the sort chosen decides.
-            if (searchWords(query).isNotEmpty()) l
-            // By date: ↓ newest first, the names A–Z within a day either way.
-            else if (sort == "new") l.sortedWith(compareBy<StoreModel> { it.versionLabel.filter(Char::isDigit).padStart(14, '0') }
-                .let { if (descending) it.reversed() else it }.thenBy { it.name.lowercase() })
-            else l.sortedWith(if (descending) byKey.reversed() else byKey)
-        }
         if (s.store != null) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${list.size} of ${s.store.size} models · ${s.store.count { it.id in installed }} on your Tiiny",
