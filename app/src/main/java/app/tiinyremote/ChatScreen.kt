@@ -104,7 +104,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var canMake by rememberSaveable { mutableStateOf(true) }
     var web by rememberSaveable { mutableStateOf(st.setting("chat.web", "0") == "1") }
     val hasSearx = s.settings.searchMode != "searx" || s.settings.searxUrl.isNotBlank() // web search is available
-    var image by remember { mutableStateOf<List<PickedImage>>(emptyList()) }
+    var image by remember { mutableStateOf<List<PickedImage>>(emptyList()) } // up to 3 (MultiImage)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     var files by remember { mutableStateOf<List<PickedFile>>(emptyList()) } // documents attached to the next message (up to 5)
     // A result sent here from Create or the Gallery: attached to the next message.
     val handed by st.toChat.collectAsState()
@@ -277,7 +278,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             val m = model ?: return
             if (busy) return
             val pic = if (typed) image.firstOrNull()?.dataUri else null
-            st.send(m.id, text, pic, if (thinks) depth else "off", chatMode, canMake, web && hasSearx, suggest, s.models, if (typed) Docs.combine(files) else null)
+            val more = if (typed) image.drop(1).take(MultiImage.max(ctx, m.id) - 1).map { it.dataUri } else emptyList()
+            st.send(m.id, text, pic, if (thinks) depth else "off", chatMode, canMake, web && hasSearx, suggest, s.models,
+                if (typed) Docs.combine(files) else null, moreImages = more)
             if (typed) {
                 input = ""
                 image = emptyList()
@@ -375,7 +378,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             if (projOpen) ProjectDialog(st, pr, onOpenChat = { st.resumeChat(it); projOpen = false }) { projOpen = false }
         }
         // What's attached to the next message, only when something is: a small line, not a permanent row.
-        AttachedLine(image.firstOrNull(), files, model?.seesImages == false, attachError, onDropImage = { image = emptyList() }, onDropFile = { f -> files = files - f })
+        AttachedLine(image, files, model?.seesImages == false, attachError, onDropImage = { p -> image = image - p }, onDropFile = { f -> files = files - f })
         val hasMessage = (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) && !busy &&
             (image.isEmpty() || model?.seesImages == true)
         // Send with the model not loaded yet: it's loaded first, and the message goes once it is (as typed then).
@@ -412,7 +415,12 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             AttachButton(
                 st = st,
                 seesImages = model?.seesImages == true,
-                onImage = { image = listOf(it); attachError = null },
+                // Up to 3 images a message (1 for a model that refused more before).
+                onImage = { p ->
+                    val most = MultiImage.max(ctx, model?.id)
+                    if (image.size < most) { image = image + p; attachError = null }
+                    else attachError = if (most == 1) "This model takes one image per message." else "Up to $most images per message."
+                },
                 onFile = { f ->
                     attachError = if (files.size >= Docs.MAX_FILES) "Up to ${Docs.MAX_FILES} files per message." else null
                     if (files.size < Docs.MAX_FILES && files.none { it.name == f.name }) files = files + f
