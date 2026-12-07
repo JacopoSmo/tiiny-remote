@@ -181,6 +181,15 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         return f.takeIf { it.canonicalPath.startsWith(dir(p).canonicalPath + File.separator) }
     }
 
+    /** Code's 🔍 Search: the project's files holding every word of [q], each with its first matching line. */
+    fun searchFiles(q: String): List<Pair<String, String>> = _files.value.mapNotNull { f ->
+        if (f.size > 2_000_000) return@mapNotNull null
+        val text = read(f.path) ?: return@mapNotNull null
+        if (!Find.matches(f.path + "\n" + text, q)) return@mapNotNull null
+        val words = q.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        f.path to (text.lineSequence().firstOrNull { l -> words.any { it in l.lowercase() } }?.trim()?.take(120) ?: "")
+    }
+
     fun read(path: String): String? = _current.value?.let { p -> safe(p, path)?.takeIf { it.isFile }?.let { textOf(it) } }
 
     private fun textOf(f: File): String? {

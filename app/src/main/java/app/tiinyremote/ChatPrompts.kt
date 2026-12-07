@@ -54,6 +54,8 @@ data class ChatMsg(
     val fullImages: Set<Int> = emptySet(),
     /** Its unmarked images were shrunk already (ChatImages.SMALL). */
     val imagesSmall: Boolean = false,
+    /** An answer asked of another model (🔁 Another model): that model's name. */
+    val by: String? = null,
     /** What the model made with its tools during this reply. */
     val results: List<ResultEntry> = emptyList(),
     /** What a tool is doing right now (loading a model, making an image, …). */

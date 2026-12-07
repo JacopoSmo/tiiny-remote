@@ -1,0 +1,97 @@
+package app.tiinyremote
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+/**
+ * After an update: only what's new since the version used before (not the whole tour again), each with a button to
+ * where it is. Not after the first install (the welcome tour shows everything then).
+ */
+object WhatsNew {
+    data class Item(val sign: String, val title: String, val text: String, val go: String? = null, val label: String = "")
+
+    /** Newest first. Each version's own changes. */
+    private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.4" to listOf(
+            Item("🔍", "Search", "🔍 Search in Chat (this chat, and History), Code (the conversation and files, and the projects), Automate (automations and results) and Activity (the log).", "chat", "Chat"),
+            Item("⇅", "Sorting in Automate", "Automations: newest first, A–Z, by type, last run or next run. Results: also by type, and From: one automation.", "automations", "Automate"),
+            Item("⚙", "Settings in your order", "Long-press a section's title in Settings and drag it; ↺ A–Z puts them back in order.", "settings", "Settings"),
+            Item("🔁", "Ask another model", "Under an answer, 🔁 Another model asks a model you pick the same question; its answer comes underneath.", "chat", "Chat"),
+            Item("🩺", "Next steps after an error", "An error now offers the likely fix as a button: the System test, Settings, Models or Activity."),
+        ),
+        "5.8.3" to listOf(
+            Item("🔒", "Encrypted chats", "Chat options → 🔒 Encrypt this chat: its file is encrypted with a key that never leaves the phone.", "chat", "Chat"),
+            Item("🙈", "Hide in recent apps", "Its own switch in Settings → Privacy and backup.", "settings", "Settings"),
+            Item("🛡", "Plain http only to private addresses", "The Tiiny, SearXNG and ntfy use plain http only on your home network or the VPN; anything else needs https."),
+        ),
+        "5.8.2" to listOf(
+            Item("🖼", "Lighter image chats", "Older images shrink to 1024 px when you send the next message, unless marked ◎ Full size. Tap an image in a chat to attach it again.", "chat", "Chat"),
+        ),
+    )
+
+    private fun parts(v: String) = v.split('.', '-').mapNotNull { it.toIntOrNull() }
+
+    /** Whether [a] is newer than [b] ("5.8.4" vs "5.8.3"). */
+    fun newer(a: String, b: String): Boolean {
+        val x = parts(a)
+        val y = parts(b)
+        for (i in 0 until maxOf(x.size, y.size)) {
+            val d = (x.getOrNull(i) ?: 0) - (y.getOrNull(i) ?: 0)
+            if (d != 0) return d > 0
+        }
+        return false
+    }
+
+    /** What's new for someone who used [seen] before and has [now] (each version newer than [seen], up to [now]). */
+    fun since(seen: String, now: String): List<Pair<String, List<Item>>> =
+        BY_VERSION.filter { (v, _) -> newer(v, seen) && !newer(v, now) }
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("whats_new", Context.MODE_PRIVATE)
+
+    /** The versions to show now, or empty; the first start only notes the version (the tour shows everything). */
+    fun due(ctx: Context): List<Pair<String, List<Item>>> {
+        val now = AppUpdate.installed(ctx).ifBlank { return emptyList() }
+        val seen = prefs(ctx).getString("seen", null)
+        if (seen == null) {
+            // Installed before this existed: everything since 5.8.1 (when it came); a new install: nothing.
+            val tourSeen = ctx.getSharedPreferences("nav", Context.MODE_PRIVATE).getBoolean("tour_seen", false)
+            if (!tourSeen) { done(ctx); return emptyList() }
+            return since("5.8.1", now)
+        }
+        return if (newer(now, seen)) since(seen, now) else emptyList()
+    }
+
+    fun done(ctx: Context) = prefs(ctx).edit().putString("seen", AppUpdate.installed(ctx)).apply()
+}
+
+@Composable
+fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -> Unit) {
+    ScaledAlertDialog(
+        onDismissRequest = onClose,
+        title = { ClosableTitle(onClose) { Text("What's new") } },
+        text = {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((v, list) in items) {
+                    Text(v, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    for (i in list) {
+                        SignText("${i.sign} ${i.title}", style = MaterialTheme.typography.titleSmall)
+                        SignText(i.text, style = MaterialTheme.typography.bodySmall)
+                        i.go?.let { g -> TextButton(onClick = { Nav.request.value = g; onClose() }) { Text("Open ${i.label} →") } }
+                    }
+                    HorizontalDivider()
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("OK") } },
+    )
+}

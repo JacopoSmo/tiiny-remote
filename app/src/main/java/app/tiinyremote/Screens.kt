@@ -199,6 +199,10 @@ fun AppRoot(vm: MainViewModel) {
             "nightqueue" -> { goTab(4); Nav.focus.value = "night" }
             "settings" -> goTab(4)
             "alwaysready" -> { goTab(4); Nav.focus.value = "ready" }
+            // Next steps after an error (NextStep).
+            "systemtest" -> { goTab(10); Nav.focus.value = "system" }
+            "models" -> goTab(0)
+            "activity" -> goTab(3)
         }
         Nav.request.value = null
     }
@@ -393,7 +397,8 @@ fun AppRoot(vm: MainViewModel) {
                                     IconButton(onClick = { historyOpen = true }) { Icon(HistoryIcon, contentDescription = "Chat history") }
                                     ChatHistoryMenu(historyOpen, chats, current, busyChats, { historyOpen = false }, { st.resumeChat(it.id); historyOpen = false },
                                         onRename = { renaming = it; historyOpen = false }, onDelete = { st.deleteChat(it.id) },
-                                        projects = projectList, onProject = { openProject = it; historyOpen = false }, onNewProject = { newProject = true; historyOpen = false })
+                                        projects = projectList, onProject = { openProject = it; historyOpen = false }, onNewProject = { newProject = true; historyOpen = false },
+                                        search = { st.searchChats(it) })
                                     openProject?.let { pr -> ProjectDialog(st, pr, onOpenChat = { st.resumeChat(it); openProject = null }) { openProject = null } }
                                     if (newProject) ProjectNameDialog(null) { n -> newProject = false; if (n != null) openProject = st.createProject(n) }
                                 }
@@ -489,6 +494,11 @@ fun AppRoot(vm: MainViewModel) {
     if (navSettings) NavSettingsDialog(s, vm) { navSettings = false }
     // The welcome tour once at the first start; a page's guide from the ? beside its title.
     LaunchedEffect(Unit) { if (!navPrefs.getBoolean("tour_seen", false)) Guides.request.value = -1 }
+    // After an update: only what's new since the version used before (WhatsNew), once the tour isn't showing.
+    val newsCtx = androidx.compose.ui.platform.LocalContext.current
+    var news by remember { mutableStateOf<List<Pair<String, List<WhatsNew.Item>>>>(emptyList()) }
+    LaunchedEffect(Unit) { news = WhatsNew.due(newsCtx) }
+    if (news.isNotEmpty() && Guides.request.value == null) WhatsNewDialog(news) { WhatsNew.done(newsCtx); news = emptyList() }
     val guide by Guides.request.collectAsState()
     guide?.let { g ->
         val (title, steps) = if (g == -1) "Welcome" to WELCOME_TOUR else pageGuide(g)

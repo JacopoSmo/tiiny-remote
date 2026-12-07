@@ -1,5 +1,13 @@
 package app.tiinyremote
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.border
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
@@ -114,6 +122,20 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var editing by remember { mutableStateOf<String?>(null) } // a file's path ("" = a new file)
     var preview by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
+    // 🔍 Search: the conversation (↑ ↓ through the matches) and the project's files (tap one to open it).
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var hitAt by remember { mutableStateOf(0) }
+    var fileHits by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    val msgTop = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
+    var projQuery by remember { mutableStateOf("") }
+    val searchScope = rememberCoroutineScope()
+    LaunchedEffect(query, files) {
+        fileHits = emptyList()
+        if (query.isBlank()) return@LaunchedEffect
+        kotlinx.coroutines.delay(300)
+        fileHits = withContext(kotlinx.coroutines.Dispatchers.IO) { cv.searchFiles(query) }
+    }
     LaunchedEffect(msgs.size, msgs.lastOrNull()?.text?.length, msgs.lastOrNull()?.steps?.size) { scroll.animateScrollTo(scroll.maxValue) }
 
     Column(Modifier.fillMaxSize().padding(horizontal = if (ui.compact) 8.dp else 12.dp)) {
@@ -127,8 +149,13 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     OutlinedButton(onClick = { projMenu = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) {
                         Text("📁 " + (current ?: "No project") + " ▾", maxLines = 1)
                     }
-                    ScaledDropdownMenu(expanded = projMenu, onDismissRequest = { projMenu = false }) {
-                        for (p in projects) DropdownMenuItem(
+                    ScaledDropdownMenu(expanded = projMenu, onDismissRequest = { projMenu = false; projQuery = "" }) {
+                        // 🔍 Find a project by name (from 6 projects).
+                        if (projects.size > 5) OutlinedTextField(
+                            projQuery, { projQuery = it }, singleLine = true, placeholder = { Text("🔍 Find a project") },
+                            modifier = Modifier.padding(horizontal = 8.dp).widthIn(max = 280.dp),
+                        )
+                        for (p in projects.filter { Find.matches(it, projQuery) }) DropdownMenuItem(
                             text = { Text((if (p == current) "● " else "○ ") + p) },
                             onClick = { cv.open(p); projMenu = false },
                         )
@@ -158,6 +185,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     }
                 }
                 FilterChip(selected = showFiles, onClick = { showFiles = !showFiles }, label = { Text("Files ${files.size}") })
+                if (current != null) AssistChip(onClick = { searching = true }, label = { BtnLabel("Search", Icons.Filled.Search) })
             }
             Box {
                 // The project's actions in a small window: in a drop-down menu here, taps on its items got lost.
@@ -203,6 +231,23 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
             HorizontalDivider()
         }
+        val hits = if (searching && query.isNotBlank()) msgs.indices.filter { Find.matchesAny(query, msgs[it].text, msgs[it].steps.joinToString("\n")) } else emptyList()
+        if (searching) {
+            fun jump(to: Int) {
+                hitAt = to
+                hits.getOrNull(to)?.let { i -> msgTop[i]?.let { y -> searchScope.launch { scroll.animateScrollTo(y) } } }
+            }
+            LaunchedEffect(query) { hitAt = 0; if (hits.isNotEmpty()) jump(hits.size - 1) }
+            SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Conversation and files") {
+                if (query.isNotBlank()) MatchStepper(hits.size, hitAt.coerceAtMost((hits.size - 1).coerceAtLeast(0))) { jump(it) }
+            }
+            if (query.isNotBlank() && fileHits.isNotEmpty()) Column(Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(rememberScrollState())) {
+                for ((path, line) in fileHits) Column(Modifier.fillMaxWidth().clickable { editing = path }.padding(vertical = 4.dp)) {
+                    Text("📄 $path", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (msgs.isEmpty()) {
                 SignText(
@@ -214,7 +259,13 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 )
                 if (current == null) Button(onClick = { newProject = true }) { BtnLabel("New project", symbol = SIGN_ADD) }
             }
-            for ((i, m) in msgs.withIndex()) CodeBubble(m, live = busy != null && i == msgs.lastIndex)
+            for ((i, m) in msgs.withIndex()) Box(
+                Modifier.onGloballyPositioned { msgTop[i] = it.positionInParent().y.toInt() }.then(
+                    if (i in hits) Modifier.border(if (hits.getOrNull(hitAt) == i) 3.dp else 1.dp, MaterialTheme.colorScheme.tertiary, RoundedCornerShape(12.dp)) else Modifier,
+                ),
+            ) {
+                CodeBubble(m, live = busy != null && i == msgs.lastIndex)
+            }
         }
         busy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
         if (model != null && !model.makesThings && mode == "build") Text(

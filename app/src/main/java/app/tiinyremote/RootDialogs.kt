@@ -116,11 +116,25 @@ internal fun ChatHistoryMenu(
     open: Boolean, chats: List<ChatInfo>, current: String, busy: Set<String>,
     onDismiss: () -> Unit, onOpen: (ChatInfo) -> Unit, onRename: (ChatInfo) -> Unit, onDelete: (ChatInfo) -> Unit,
     projects: List<Project> = emptyList(), onProject: (Project) -> Unit = {}, onNewProject: () -> Unit = {},
+    /** 🔍 Search: the chats with every word in their title or messages, and how many encrypted ones weren't searched. */
+    search: (suspend (String) -> Pair<Set<String>, Int>)? = null,
 ) {
     if (!open) return
-    // Chats of a project are listed in the project; here only the others.
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var found by remember { mutableStateOf<Pair<Set<String>, Int>?>(null) }
+    LaunchedEffect(query) {
+        found = null
+        if (query.isBlank() || search == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(300) // while typing: once it pauses
+        found = search(query)
+    }
+    val q = query.trim()
+    // Chats of a project are listed in the project; here only the others. Searching: every chat that matches.
     val ids = projects.map { it.id }.toSet()
-    val loose = chats.filter { it.project == null || it.project !in ids }
+    val loose = if (q.isNotEmpty()) chats.filter { found?.first?.contains(it.id) ?: Find.matches(it.title, q) }
+        else chats.filter { it.project == null || it.project !in ids }
+    val shownProjects = if (q.isNotEmpty()) projects.filter { Find.matches(it.name, q) } else projects
     var confirm by remember { mutableStateOf<String?>(null) }
     ScaledAlertDialog(
         onDismissRequest = { confirm = null; onDismiss() },
@@ -128,7 +142,16 @@ internal fun ChatHistoryMenu(
         text = {
             Column {
                 // Projects first: a name, files and chats; each question in them gets the matching pieces of the files.
-                for (p in projects) Row(
+                if (search != null) {
+                    if (searching) SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Titles and messages")
+                    else SearchButton { searching = true }
+                    if (q.isNotEmpty()) Text(
+                        if (found == null) "Searching…" else "${loose.size} chat${if (loose.size != 1) "s" else ""}" +
+                            (found?.second?.takeIf { it > 0 }?.let { " · 🔒 $it encrypted not searched (open one to search it)" } ?: ""),
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                for (p in shownProjects) Row(
                     Modifier.fillMaxWidth().clickable { onProject(p) }.padding(vertical = 6.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -138,7 +161,7 @@ internal fun ChatHistoryMenu(
                 // Always with its word: a lone ＋ here could mean a new chat as well.
                 TextButton(onClick = onNewProject) { BtnLabel("New project", symbol = SIGN_ADD) }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                if (loose.isEmpty()) Text("No saved chats yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (loose.isEmpty()) Text(if (q.isNotEmpty()) "No chat matches." else "No saved chats yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LazyColumn(Modifier.heightIn(max = 380.dp)) {
                     items(loose, key = { it.id }) { c ->
                         Row(

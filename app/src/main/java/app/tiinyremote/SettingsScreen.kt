@@ -289,306 +289,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Each part folds, with a line of where it stands, so the page can be scanned (open or folded is kept).
-        Fold("set_display", "Display", listOf(LAYOUTS.firstOrNull { it.first == cur.layout }?.second, Look.STYLES.firstOrNull { it.first == cur.style }?.second, "text " + (TEXT_SCALES.firstOrNull { it.first == cur.textScale }?.second ?: "normal")).filterNotNull().joinToString(" · "), open = false) {
-        Text("Changes apply right away.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SettingDropdown("Layout", LAYOUTS, cur.layout) { vm.setDisplay(cur.copy(layout = it)) }
-        Text(
-            "Square · compact: sections in the ☰ sidebar, a slim top bar and the chat options on one line: more room for content.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        // The look: colours, pictograms, typefaces and status bar, each on its own (alphabetical after Mode's light/dark).
-        SettingDropdown("Style", Look.STYLES, cur.style) { vm.setDisplay(cur.copy(style = it)) }
-        SettingDropdown("Mode", THEMES, cur.theme) { vm.setDisplay(cur.copy(theme = it)) }
-        SettingDropdown(
-            "Pictograms",
-            listOf("emoji" to "Colourful (the phone's emoji)", "lines_colour" to "Line icons (colourful)", "lines_style" to "Line icons (the style's colour)"),
-            if (!cur.lineIcons) "emoji" else if (cur.lineColour) "lines_colour" else "lines_style",
-        ) { vm.setDisplay(cur.copy(lineIcons = it != "emoji", lineColour = it == "lines_colour")) }
-        SettingDropdown("Recommended models", listOf("shown" to "Shown (👍 in the model menus)", "hidden" to "Hidden"), if (cur.showRecs) "shown" else "hidden") {
-            vm.setDisplay(cur.copy(showRecs = it == "shown"))
-        }
-        SettingDropdown("Status bar", listOf("standard" to "Standard (coloured)", "quiet" to "Quiet (one thin line)"), if (cur.quietStatus) "quiet" else "standard") {
-            vm.setDisplay(cur.copy(quietStatus = it == "quiet"))
-        }
-        SettingDropdown("Typefaces", Look.TYPEFACES, if (!cur.designedFonts) "system" else if (cur.oneFace) "one" else "pair") {
-            vm.setDisplay(cur.copy(designedFonts = it != "system", oneFace = it == "one"))
-        }
-        SettingDropdown("Size of everything", UI_SCALES, cur.uiScale) { vm.setDisplay(cur.copy(uiScale = it)) }
-        SettingDropdown("Text size", TEXT_SCALES, cur.textScale) { vm.setDisplay(cur.copy(textScale = it)) }
-        var legend by remember { mutableStateOf(false) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                SettingDropdown("Labels", LABEL_STYLES, cur.labels) { vm.setDisplay(cur.copy(labels = it)) }
-            }
-            IconButton(onClick = { legend = true }) {
-                Icon(Icons.Filled.Info, contentDescription = "What the pictograms mean", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        if (legend) PictogramLegend { legend = false }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(checked = cur.enterSends, onCheckedChange = { vm.setDisplay(cur.copy(enterSends = it)) })
-            Spacer(Modifier.width(10.dp))
-            Text("Enter key sends messages in Chat and Code (Shift+Enter for a new line), for the hardware keyboard")
-        }
-
-        }
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Fold("set_tiiny", "Tiiny", cur.tiinyUrl.ifBlank { "No address yet" } + if (cur.apiKey.isBlank()) " · no API key" else "", open = false) {
-        // Find the Tiiny on the home Wi-Fi (🔎, left of the address) instead of typing its address.
-        val findCtx = LocalContext.current
-        val findScope = rememberCoroutineScope()
-        var finding by remember { mutableStateOf<Float?>(null) }
-        var found by remember { mutableStateOf<List<String>?>(null) }
-        var findNote by remember { mutableStateOf<String?>(null) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(enabled = finding == null, onClick = {
-                findNote = null; found = null; finding = 0f
-                findScope.launch {
-                    try {
-                        val hits = Discover.find(findCtx) { finding = it }
-                        val maybe = Discover.maybe
-                        found = hits.ifEmpty { maybe }
-                        when (hits.size) {
-                            0 -> findNote = when (maybe.size) {
-                                0 -> "No Tiiny answered on this Wi-Fi. Is it on, and on the same network?"
-                                1 -> { url = maybe[0]; "Maybe the Tiiny: ${maybe[0]} (it wants the API key; filled in, Save to try it)." }
-                                else -> "These may be the Tiiny (they want the API key): pick one, then Save to try it."
-                            }
-                            1 -> { url = hits[0]; findNote = "Found: ${hits[0]} (filled in; Save to keep it)." }
-                            else -> findNote = "Several found: pick one."
-                        }
-                    } catch (e: Exception) {
-                        findNote = e.message
-                    } finally {
-                        finding = null
-                    }
-                }
-            }) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny on my Wi-Fi" }) }
-            OutlinedTextField(
-                value = url,
-                onValueChange = { url = it },
-                label = { Text("Tiiny address") },
-                placeholder = { Text("http://192.168.x.x") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            )
-        }
-        finding?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) }
-        findNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        found?.takeIf { it.size > 1 }?.let { hits -> Row { for (h in hits) TextButton(onClick = { url = h }) { Text(h.removePrefix("http://")) } } }
-        SecretField(key, { key = it }, "API key (TiinyOS → Settings → API Key)")
-        // Restart and power off: in the Tiiny's own section, beside its address and key.
-        var powerAsk by remember { mutableStateOf<Boolean?>(null) } // true: restart, false: power off
-        val tiinyOn = s.device == DeviceState.ONLINE
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn) { BtnLabel("Restart", Icons.Filled.Refresh) }
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(
-                onClick = { powerAsk = false },
-                enabled = tiinyOn,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { BtnLabel("Power off", PowerIcon) }
-        }
-        Text(
-            "Both unload the models and stop what's running. After a restart it's locked until unlocked (automatic with the saved password); after power off, its power button starts it again.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        powerAsk?.let { restart ->
-            val running = s.models.any { it.busy } || s.downloads.isNotEmpty()
-            ScaledAlertDialog(
-                onDismissRequest = { powerAsk = null },
-                title = { Text(if (restart) "Restart the Tiiny?" else "Power off the Tiiny?") },
-                text = {
-                    Text(
-                        (if (running) "Something is still running on it (a model at work or a download): it will be stopped. " else "") +
-                            if (restart) "The loaded models are unloaded. It's back in a few minutes, locked until unlocked " +
-                                "(the app does that by itself with the saved password)."
-                            else "The loaded models are unloaded and it switches off in about 10 seconds. " +
-                                "To switch it on again, press the power button on the Tiiny.",
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = { vm.power(restart); powerAsk = null }) {
-                        Text(if (restart) "Restart" else "Power off", color = MaterialTheme.colorScheme.error)
-                    }
-                },
-                dismissButton = { TextButton(onClick = { powerAsk = null }) { Text("Keep it on") } },
-            )
-        }
-
-        // Everything about reaching the Tiiny together: its address and power, unlocking it, WireGuard from away.
-        }
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Fold("set_unlock", "Unlocking after a restart", (if (cur.tiinyPassword.isNotBlank()) "Tiiny password saved" else "No Tiiny password") + (if (cur.nasHost.isNotBlank()) " · NAS fallback ${cur.nasHost}" else ""), open = false) {
-        SecretField(tpw, { tpw = it }, "Tiiny password (the one tiiny login asks for)")
-        Text(
-            "Used to unlock the Tiiny directly. It goes only to the Tiiny and is stored encrypted on this phone.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(checked = auto, onCheckedChange = { auto = it })
-            Spacer(Modifier.width(10.dp))
-            Text("Unlock automatically when the Tiiny is locked")
-        }
-        DangerButton("Forget saved Tiiny login key", onClick = { vm.forgetTiinyLogin() }, twice = true)
-        // The NAS fallback belongs to unlocking: right under it.
-        Text("NAS, as a fallback for unlocking", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-        OutlinedTextField(
-            value = host,
-            onValueChange = { host = it },
-            label = { Text("NAS address") },
-            placeholder = { Text("192.168.x.x") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-        )
-        OutlinedTextField(
-            value = port,
-            onValueChange = { v -> port = v.filter { it.isDigit() }.take(5) },
-            label = { Text("SSH port") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        )
-        OutlinedTextField(
-            value = user,
-            onValueChange = { user = it },
-            label = { Text("NAS username") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        SecretField(pw, { pw = it }, "NAS password")
-        OutlinedTextField(
-            value = cmd,
-            onValueChange = { cmd = it },
-            label = { Text("Unlock command (advanced)") },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-        )
-        TextButton(onClick = { cmd = DEFAULT_UNLOCK_COMMAND }) { BtnLabel("Reset unlock command", symbol = SIGN_REFRESH) }
-
-        Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓") }
-        OutlinedButton(
-            onClick = {
-                vm.saveSettings(current())
-                vm.testNas()
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) { BtnLabel("Save and test NAS login", symbol = "🔌") }
-        DangerButton("Forget saved NAS key", onClick = { vm.forgetHostKey() }, twice = true)
-
-        }
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Fold("set_vpn", "WireGuard VPN", if (cur.wgTunnel.isBlank()) "No tunnel set" else "Tunnel ${cur.wgTunnel}" + (if (cur.autoVpn) " · switches by itself" else ""), open = false) {
-        val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            vm.permissionResult(granted)
-        }
-        OutlinedTextField(
-            value = tunnel,
-            onValueChange = { tunnel = it },
-            label = { Text("Tunnel name, exactly as in the WireGuard app") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            "In the WireGuard app, turn on Settings → \"Allow remote control apps\" so this app can switch the " +
-                "tunnel. Then allow it here once.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            when {
-                !s.vpn.wireguardInstalled -> Text("WireGuard app not found on this phone.", style = MaterialTheme.typography.bodyMedium)
-                s.vpn.permitted -> Text("Control of WireGuard: allowed", style = MaterialTheme.typography.bodyMedium)
-                else -> OutlinedButton(onClick = { permLauncher.launch(Vpn.PERMISSION) }) { BtnLabel("Allow controlling WireGuard", symbol = "🛡") }
-            }
-            Spacer(Modifier.weight(1f))
-            if (s.vpn.wireguardInstalled) TextButton(onClick = { vm.openWireGuard() }) { BtnLabel("Open WireGuard", androidx.compose.material.icons.Icons.AutoMirrored.Filled.ExitToApp) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(checked = autoVpn, onCheckedChange = { autoVpn = it })
-            Spacer(Modifier.width(10.dp))
-            Text("Switch the VPN on automatically when I'm away from home (or the Tiiny isn't reachable)")
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(checked = offHome, onCheckedChange = { offHome = it }, enabled = autoVpn)
-            Spacer(Modifier.width(10.dp))
-            Text("…and off again when I'm back on my home network")
-        }
-        Text(
-            "Home is recognised by your Wi-Fi having the Tiiny's address range (e.g. 192.168.3.x); no location " +
-                "access is needed. Automatic switching runs while this app is open and pauses for 10 minutes after " +
-                "you switch the VPN yourself.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        }
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Fold("set_search", "Web search", if (cur.searxUrl.isNotBlank()) "SearXNG ${cur.searxUrl}" else "No SearXNG: other search engines from the phone", open = false) {
-        OutlinedTextField(
-            value = searx,
-            onValueChange = { searx = it; searxTest = null },
-            label = { Text("SearXNG address") },
-            placeholder = { Text("http://192.168.x.x:8080 (the one RikkaHub uses)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-        )
-        Text(
-            "Lets chat models search the web and read pages (\"Web search\" in the Chat tab). Pages are always opened by this phone.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        var searxGuide by remember { mutableStateOf(false) }
-        TextButton(onClick = { searxGuide = true }) { BtnLabel("Set up SearXNG", symbol = "📜", tag = "SearXNG") }
-        if (searxGuide) TerminalGuide(
-            "SearXNG from the terminal", SEARX_STEPS,
-            "Keep port 8888 on your home network (don't forward it on the router); away from home the app reaches it through WireGuard.",
-        ) { searxGuide = false }
-        Text("Search with", style = MaterialTheme.typography.labelLarge)
-        for ((v, label) in listOf(
-            "auto" to "Your SearXNG when reachable, else the phone (works anywhere)",
-            "searx" to "Only your SearXNG (at home or on the VPN)",
-            "phone" to "Only the phone (never the NAS)",
-        )) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                RadioButton(selected = searchMode == v, onClick = { searchMode = v; searxTest = null })
-                Text(label, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-        if (searchMode != "searx") {
-            SecretField(tavily, { tavily = it; searxTest = null }, "Tavily API key (optional)")
-            Text(
-                "With a Tavily key (free: 1,000 searches a month at tavily.com) the phone searches there; without, Bing, DuckDuckGo, then Wikipedia. News: Google News and Bing News. The log shows which one answered.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = {
-                searxTest = "Searching…"
-                val cfg = current()
-                scope.launch {
-                    searxTest = try {
-                        val found = withContext(Dispatchers.IO) { WebSearch.search(cfg, "Tiiny AI", 3) }
-                        if (found.hits.isEmpty()) "Reachable, but no results came back." else "Works via ${found.via}: ${found.hits.size} results, e.g. ${found.hits.first().title}" +
-                            // On Auto, a SearXNG that gave nothing is said, not hidden behind the phone's search.
-                            (found.skipped.firstOrNull { it.startsWith("SearXNG") }?.let { "\n(Not via $it)" } ?: "")
-                    } catch (e: Exception) {
-                        e.message ?: e.toString()
-                    }
-                }
-            }) { Text("Test search") }
-        }
-        searxTest?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-
-        }
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        // Hoisted from between the sections (they can be put in any order now).
         val bgCtx = LocalContext.current
         // Android 13+ (here, for both In the background and App updates) asks before an app may show notifications: asked when you turn either option on.
         val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -597,63 +298,6 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 androidx.core.content.ContextCompat.checkSelfPermission(bgCtx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
             ) askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
-        Fold("set_background", "In the background", listOfNotNull(
-            "connected".takeIf { cur.stayConnected }, "keeps working".takeIf { cur.keepRunning }, "notifies".takeIf { cur.notifyDone },
-            "load ahead: ${cur.loadAhead}".takeIf { cur.loadAhead.isNotBlank() && cur.loadAhead != "off" },
-        ).joinToString(" · ").ifBlank { "All off" }, open = false) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Stay connected in the background", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "A silent notification keeps the app checking the Tiiny every minute, so it unlocks it after a restart even when closed. A little battery.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(checked = cur.stayConnected, onCheckedChange = {
-                vm.setStayConnected(it)
-                if (it) askIfNeeded()
-            })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Keep working in the background", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "Jobs, answers, tests and downloads go on when you switch away or lock the phone (quiet notification until done).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(checked = cur.keepRunning, onCheckedChange = {
-                vm.setDisplay(cur.copy(keepRunning = it))
-                if (it) askIfNeeded()
-                Background.refresh(bgCtx)
-            })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Notify when a job is done", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "A notification when a creation, chat answer, speed test or model download finishes while the app " +
-                        "isn't on screen.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(checked = cur.notifyDone, onCheckedChange = {
-                vm.setDisplay(cur.copy(notifyDone = it))
-                if (it) askIfNeeded()
-            })
-        }
-        LoadAheadSettings(s, vm)
-        Text(
-            "The log (with Share) is on the Activity page.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        }
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
         val keptN = listOf(cur.keepAsr, cur.keepOcr, cur.keepEmbed, cur.keepRerank, cur.keepTts, cur.keepDecide).count { it }
         // "Keep it loaded" in Test → Decision test opens and scrolls here.
         val readyAt = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
@@ -665,83 +309,6 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Nav.focus.value = null
             }
         }
-        Fold("set_ready", "Always ready", if (keptN == 0) "None kept loaded" else "$keptN small model${if (keptN != 1) "s" else ""} kept loaded", open = false,
-            modifier = Modifier.bringIntoViewRequester(readyAt), openNow = readyFocus == "ready") {
-        Text(
-            "Small models kept loaded whenever there's room on the NPU, so they start at once instead of loading first. " +
-                "Nothing is unloaded for them; they come back by themselves once there's room again. Unloading a kept one yourself " +
-                "switches it off here; another of the same kind (loaded for one job) doesn't.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            "Tap a model's name to choose another: the 👍 ones are recommended (the first for the smallest NPU share, the " +
-                "second often better). The careful chat models need room beside all of them.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        // In the alphabetical order of their names; the slot's recommendation task picks its 👍 models.
-        data class Slot(val label: String, val on: Boolean, val task: String, val kind: (ModelInfo) -> Boolean)
-        for (slot in listOf(
-            Slot("🔀 Decision model (chosen in Test → Decision test; with Thinking on Auto: how deeply to think, easy questions to the helper)", cur.keepDecide, "decide") { it.isDecider },
-            Slot("🔗 Embedding (searches projects' files by meaning)", cur.keepEmbed, "embed") { it.isEmbedder },
-            Slot("$SIGN_OCR OCR (text from photos)", cur.keepOcr, "ocr") { it.isOcr },
-            Slot("🗣 Read aloud (Read a text, the chat's speak)", cur.keepTts, "speechfast") { it.isSpeech },
-            Slot("🥇 Reranker (sorts what projects' search found)", cur.keepRerank, "rerank") { it.isReranker },
-            Slot("👂 Speech-to-text (dictation, Translate speech, ASR)", cur.keepAsr, "transcribe") { it.isAsr },
-        )) {
-            // As Always ready sees them: a model that keeps failing to load isn't offered.
-            val mine = s.models.filter { slot.kind(it) && it.id !in s.unavailable }
-            val m = keptModel(slot.task, mine, cur.keepPicks)
-            val recIds = Recs.forTasks(listOf(slot.task)).map { it.id }
-            var menu by remember { mutableStateOf(false) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    SignText(slot.label, style = MaterialTheme.typography.bodyLarge)
-                    Box {
-                        Text(
-                            m?.let {
-                                (if (it.id in recIds) "👍 " else "") + "${it.name} · ${Math.round(it.npuUsage ?: 0.0)}% of the NPU" +
-                                    (if (it.running) " · loaded" else "") + if (mine.size > 1) " ▾" else ""
-                            } ?: "No such model on the Tiiny (Models → Store).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (m != null && mine.size > 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = if (mine.size > 1) Modifier.clickable { menu = true } else Modifier,
-                        )
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            // Recommended first (in their order), then the rest alphabetically.
-                            for (o in mine.sortedWith(compareBy({ recIds.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }, { it.name.lowercase() }))) {
-                                DropdownMenuItem(
-                                    text = { Text((if (o.id in recIds) "👍 " else "") + "${o.name} · ${Math.round(o.npuUsage ?: 0.0)}%" + if (o.id == m?.id) " ✓" else "") },
-                                    onClick = {
-                                        menu = false
-                                        // Choosing the first 👍 one again goes back to following the recommendations.
-                                        val picks = if (o.id == keptModel(slot.task, mine, emptyMap())?.id) cur.keepPicks - slot.task
-                                        else cur.keepPicks + (slot.task to o.id)
-                                        vm.setDisplay(cur.copy(keepPicks = picks))
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-                // Not loaded: loaded with one tap now (makes room as a load from Models does), without waiting.
-                if (m != null && !m.running) TextButton(onClick = { vm.load(m) }) { BtnLabel("Load", symbol = SIGN_PLAY) }
-                Switch(checked = slot.on, enabled = m != null || slot.on, onCheckedChange = {
-                    vm.setDisplay(when (slot.task) {
-                        "decide" -> cur.copy(keepDecide = it)
-                        "transcribe" -> cur.copy(keepAsr = it)
-                        "ocr" -> cur.copy(keepOcr = it)
-                        "embed" -> cur.copy(keepEmbed = it)
-                        "speechfast" -> cur.copy(keepTts = it)
-                        else -> cur.copy(keepRerank = it)
-                    })
-                })
-            }
-        }
-
-        }
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
         // "Open the queue →" (after 🌙 Tonight) scrolls here.
         val nightAt = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
         val focus by Nav.focus.collectAsState()
@@ -754,74 +321,522 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Nav.focus.value = null
             }
         }
-        Fold(
-            "set_night", "Night shift", if (cur.nightShift) "On, %02d:00 to %02d:00".format(cur.nightFrom, cur.nightTo) else "Off",
-            open = false, modifier = Modifier.bringIntoViewRequester(nightAt), openNow = focus == "night",
-        ) {
-            NightShiftSettings(s, vm, st)
-        }
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Fold("set_privacy", "Privacy and backup", if (cur.appLock) "App lock on" else "App lock off", open = false) {
-            PrivacySection(vm, cur)
-        }
-
         val ctx = LocalContext.current
         val version = remember { AppUpdate.installed(ctx) }
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        Fold("set_updates", "App updates", "$version" + if (cur.dailyUpdateCheck) " · checked daily" else "", open = false) {
-        val updScope = rememberCoroutineScope()
-        var release by remember { mutableStateOf<AppRelease?>(null) }
-        var updBusy by remember { mutableStateOf<String?>(null) }
-        var updNote by remember {
-            mutableStateOf(AppUpdate.known(ctx)?.let { "${AppUpdate.appName(ctx)} $it is out (found by the daily check)." })
-        }
-        fun checkNow(then: ((AppRelease) -> Unit)? = null) {
-            updBusy = "Checking…"
-            updScope.launch {
-                val r = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { AppUpdate.check(ctx) } }
-                updBusy = null
-                r.onSuccess {
-                    release = it
-                    updNote = if (it == null) "${AppUpdate.appName(ctx)} $version is the newest." else "${AppUpdate.appName(ctx)} ${it.version} is out."
-                    if (it != null) then?.invoke(it)
-                }.onFailure { updNote = "Couldn't check for updates: ${it.message}" }
+        val secDisplay: @Composable () -> Unit = {
+            Fold("set_display", "Display", listOf(LAYOUTS.firstOrNull { it.first == cur.layout }?.second, Look.STYLES.firstOrNull { it.first == cur.style }?.second, "text " + (TEXT_SCALES.firstOrNull { it.first == cur.textScale }?.second ?: "normal")).filterNotNull().joinToString(" · "), open = false) {
+            Text("Changes apply right away.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SettingDropdown("Layout", LAYOUTS, cur.layout) { vm.setDisplay(cur.copy(layout = it)) }
+            Text(
+                "Square · compact: sections in the ☰ sidebar, a slim top bar and the chat options on one line: more room for content.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // The look: colours, pictograms, typefaces and status bar, each on its own (alphabetical after Mode's light/dark).
+            SettingDropdown("Style", Look.STYLES, cur.style) { vm.setDisplay(cur.copy(style = it)) }
+            SettingDropdown("Mode", THEMES, cur.theme) { vm.setDisplay(cur.copy(theme = it)) }
+            SettingDropdown(
+                "Pictograms",
+                listOf("emoji" to "Colourful (the phone's emoji)", "lines_colour" to "Line icons (colourful)", "lines_style" to "Line icons (the style's colour)"),
+                if (!cur.lineIcons) "emoji" else if (cur.lineColour) "lines_colour" else "lines_style",
+            ) { vm.setDisplay(cur.copy(lineIcons = it != "emoji", lineColour = it == "lines_colour")) }
+            SettingDropdown("Recommended models", listOf("shown" to "Shown (👍 in the model menus)", "hidden" to "Hidden"), if (cur.showRecs) "shown" else "hidden") {
+                vm.setDisplay(cur.copy(showRecs = it == "shown"))
             }
-        }
-        fun updateNow(r: AppRelease) {
-            updNote = "Your browser downloads Tiiny Remote ${r.version}: open the downloaded file to install it. Your settings stay."
-            try {
-                AppUpdate.openDownload(ctx, r)
-            } catch (e: Exception) {
-                updNote = "Couldn't open the browser: ${e.message}"
+            SettingDropdown("Status bar", listOf("standard" to "Standard (coloured)", "quiet" to "Quiet (one thin line)"), if (cur.quietStatus) "quiet" else "standard") {
+                vm.setDisplay(cur.copy(quietStatus = it == "quiet"))
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { checkNow() }, enabled = updBusy == null) { BtnLabel("Check for updates", Icons.Filled.Refresh) }
-            Spacer(Modifier.width(8.dp))
-            if (release != null || AppUpdate.known(ctx) != null) {
-                Button(onClick = { release?.let { updateNow(it) } ?: checkNow { updateNow(it) } }, enabled = updBusy == null) {
-                    BtnLabel("Update app", symbol = "⤓")
+            SettingDropdown("Typefaces", Look.TYPEFACES, if (!cur.designedFonts) "system" else if (cur.oneFace) "one" else "pair") {
+                vm.setDisplay(cur.copy(designedFonts = it != "system", oneFace = it == "one"))
+            }
+            SettingDropdown("Size of everything", UI_SCALES, cur.uiScale) { vm.setDisplay(cur.copy(uiScale = it)) }
+            SettingDropdown("Text size", TEXT_SCALES, cur.textScale) { vm.setDisplay(cur.copy(textScale = it)) }
+            var legend by remember { mutableStateOf(false) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    SettingDropdown("Labels", LABEL_STYLES, cur.labels) { vm.setDisplay(cur.copy(labels = it)) }
+                }
+                IconButton(onClick = { legend = true }) {
+                    Icon(Icons.Filled.Info, contentDescription = "What the pictograms mean", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            if (legend) PictogramLegend { legend = false }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(checked = cur.enterSends, onCheckedChange = { vm.setDisplay(cur.copy(enterSends = it)) })
+                Spacer(Modifier.width(10.dp))
+                Text("Enter key sends messages in Chat and Code (Shift+Enter for a new line), for the hardware keyboard")
+            }
+
+            }
         }
-        (updBusy ?: updNote)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Check for updates once a day", style = MaterialTheme.typography.bodyLarge)
+        val secTiiny: @Composable () -> Unit = {
+            Fold("set_tiiny", "Tiiny", cur.tiinyUrl.ifBlank { "No address yet" } + if (cur.apiKey.isBlank()) " · no API key" else "", open = false) {
+            // Find the Tiiny on the home Wi-Fi (🔎, left of the address) instead of typing its address.
+            val findCtx = LocalContext.current
+            val findScope = rememberCoroutineScope()
+            var finding by remember { mutableStateOf<Float?>(null) }
+            var found by remember { mutableStateOf<List<String>?>(null) }
+            var findNote by remember { mutableStateOf<String?>(null) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(enabled = finding == null, onClick = {
+                    findNote = null; found = null; finding = 0f
+                    findScope.launch {
+                        try {
+                            val hits = Discover.find(findCtx) { finding = it }
+                            val maybe = Discover.maybe
+                            found = hits.ifEmpty { maybe }
+                            when (hits.size) {
+                                0 -> findNote = when (maybe.size) {
+                                    0 -> "No Tiiny answered on this Wi-Fi. Is it on, and on the same network?"
+                                    1 -> { url = maybe[0]; "Maybe the Tiiny: ${maybe[0]} (it wants the API key; filled in, Save to try it)." }
+                                    else -> "These may be the Tiiny (they want the API key): pick one, then Save to try it."
+                                }
+                                1 -> { url = hits[0]; findNote = "Found: ${hits[0]} (filled in; Save to keep it)." }
+                                else -> findNote = "Several found: pick one."
+                            }
+                        } catch (e: Exception) {
+                            findNote = e.message
+                        } finally {
+                            finding = null
+                        }
+                    }
+                }) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny on my Wi-Fi" }) }
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = { Text("Tiiny address") },
+                    placeholder = { Text("http://192.168.x.x") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                )
+            }
+            finding?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) }
+            findNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            found?.takeIf { it.size > 1 }?.let { hits -> Row { for (h in hits) TextButton(onClick = { url = h }) { Text(h.removePrefix("http://")) } } }
+            SecretField(key, { key = it }, "API key (TiinyOS → Settings → API Key)")
+            // Restart and power off: in the Tiiny's own section, beside its address and key.
+            var powerAsk by remember { mutableStateOf<Boolean?>(null) } // true: restart, false: power off
+            val tiinyOn = s.device == DeviceState.ONLINE
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn) { BtnLabel("Restart", Icons.Filled.Refresh) }
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(
+                    onClick = { powerAsk = false },
+                    enabled = tiinyOn,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { BtnLabel("Power off", PowerIcon) }
+            }
+            Text(
+                "Both unload the models and stop what's running. After a restart it's locked until unlocked (automatic with the saved password); after power off, its power button starts it again.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            powerAsk?.let { restart ->
+                val running = s.models.any { it.busy } || s.downloads.isNotEmpty()
+                ScaledAlertDialog(
+                    onDismissRequest = { powerAsk = null },
+                    title = { Text(if (restart) "Restart the Tiiny?" else "Power off the Tiiny?") },
+                    text = {
+                        Text(
+                            (if (running) "Something is still running on it (a model at work or a download): it will be stopped. " else "") +
+                                if (restart) "The loaded models are unloaded. It's back in a few minutes, locked until unlocked " +
+                                    "(the app does that by itself with the saved password)."
+                                else "The loaded models are unloaded and it switches off in about 10 seconds. " +
+                                    "To switch it on again, press the power button on the Tiiny.",
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { vm.power(restart); powerAsk = null }) {
+                            Text(if (restart) "Restart" else "Power off", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    dismissButton = { TextButton(onClick = { powerAsk = null }) { Text("Keep it on") } },
+                )
+            }
+
+            // Everything about reaching the Tiiny together: its address and power, unlocking it, WireGuard from away.
+            }
+        }
+        val secUnlock: @Composable () -> Unit = {
+            Fold("set_unlock", "Unlocking after a restart", (if (cur.tiinyPassword.isNotBlank()) "Tiiny password saved" else "No Tiiny password") + (if (cur.nasHost.isNotBlank()) " · NAS fallback ${cur.nasHost}" else ""), open = false) {
+            SecretField(tpw, { tpw = it }, "Tiiny password (the one tiiny login asks for)")
+            Text(
+                "Used to unlock the Tiiny directly. It goes only to the Tiiny and is stored encrypted on this phone.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(checked = auto, onCheckedChange = { auto = it })
+                Spacer(Modifier.width(10.dp))
+                Text("Unlock automatically when the Tiiny is locked")
+            }
+            DangerButton("Forget saved Tiiny login key", onClick = { vm.forgetTiinyLogin() }, twice = true)
+            // The NAS fallback belongs to unlocking: right under it.
+            Text("NAS, as a fallback for unlocking", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+            OutlinedTextField(
+                value = host,
+                onValueChange = { host = it },
+                label = { Text("NAS address") },
+                placeholder = { Text("192.168.x.x") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+            OutlinedTextField(
+                value = port,
+                onValueChange = { v -> port = v.filter { it.isDigit() }.take(5) },
+                label = { Text("SSH port") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+            OutlinedTextField(
+                value = user,
+                onValueChange = { user = it },
+                label = { Text("NAS username") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            SecretField(pw, { pw = it }, "NAS password")
+            OutlinedTextField(
+                value = cmd,
+                onValueChange = { cmd = it },
+                label = { Text("Unlock command (advanced)") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+            )
+            TextButton(onClick = { cmd = DEFAULT_UNLOCK_COMMAND }) { BtnLabel("Reset unlock command", symbol = SIGN_REFRESH) }
+
+            Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓") }
+            OutlinedButton(
+                onClick = {
+                    vm.saveSettings(current())
+                    vm.testNas()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { BtnLabel("Save and test NAS login", symbol = "🔌") }
+            DangerButton("Forget saved NAS key", onClick = { vm.forgetHostKey() }, twice = true)
+
+            }
+        }
+        val secVpn: @Composable () -> Unit = {
+            Fold("set_vpn", "WireGuard VPN", if (cur.wgTunnel.isBlank()) "No tunnel set" else "Tunnel ${cur.wgTunnel}" + (if (cur.autoVpn) " · switches by itself" else ""), open = false) {
+            val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                vm.permissionResult(granted)
+            }
+            OutlinedTextField(
+                value = tunnel,
+                onValueChange = { tunnel = it },
+                label = { Text("Tunnel name, exactly as in the WireGuard app") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                "In the WireGuard app, turn on Settings → \"Allow remote control apps\" so this app can switch the " +
+                    "tunnel. Then allow it here once.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                when {
+                    !s.vpn.wireguardInstalled -> Text("WireGuard app not found on this phone.", style = MaterialTheme.typography.bodyMedium)
+                    s.vpn.permitted -> Text("Control of WireGuard: allowed", style = MaterialTheme.typography.bodyMedium)
+                    else -> OutlinedButton(onClick = { permLauncher.launch(Vpn.PERMISSION) }) { BtnLabel("Allow controlling WireGuard", symbol = "🛡") }
+                }
+                Spacer(Modifier.weight(1f))
+                if (s.vpn.wireguardInstalled) TextButton(onClick = { vm.openWireGuard() }) { BtnLabel("Open WireGuard", androidx.compose.material.icons.Icons.AutoMirrored.Filled.ExitToApp) }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(checked = autoVpn, onCheckedChange = { autoVpn = it })
+                Spacer(Modifier.width(10.dp))
+                Text("Switch the VPN on automatically when I'm away from home (or the Tiiny isn't reachable)")
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(checked = offHome, onCheckedChange = { offHome = it }, enabled = autoVpn)
+                Spacer(Modifier.width(10.dp))
+                Text("…and off again when I'm back on my home network")
+            }
+            Text(
+                "Home is recognised by your Wi-Fi having the Tiiny's address range (e.g. 192.168.3.x); no location " +
+                    "access is needed. Automatic switching runs while this app is open and pauses for 10 minutes after " +
+                    "you switch the VPN yourself.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            }
+        }
+        val secSearch: @Composable () -> Unit = {
+            Fold("set_search", "Web search", if (cur.searxUrl.isNotBlank()) "SearXNG ${cur.searxUrl}" else "No SearXNG: other search engines from the phone", open = false) {
+            OutlinedTextField(
+                value = searx,
+                onValueChange = { searx = it; searxTest = null },
+                label = { Text("SearXNG address") },
+                placeholder = { Text("http://192.168.x.x:8080 (the one RikkaHub uses)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+            Text(
+                "Lets chat models search the web and read pages (\"Web search\" in the Chat tab). Pages are always opened by this phone.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            var searxGuide by remember { mutableStateOf(false) }
+            TextButton(onClick = { searxGuide = true }) { BtnLabel("Set up SearXNG", symbol = "📜", tag = "SearXNG") }
+            if (searxGuide) TerminalGuide(
+                "SearXNG from the terminal", SEARX_STEPS,
+                "Keep port 8888 on your home network (don't forward it on the router); away from home the app reaches it through WireGuard.",
+            ) { searxGuide = false }
+            Text("Search with", style = MaterialTheme.typography.labelLarge)
+            for ((v, label) in listOf(
+                "auto" to "Your SearXNG when reachable, else the phone (works anywhere)",
+                "searx" to "Only your SearXNG (at home or on the VPN)",
+                "phone" to "Only the phone (never the NAS)",
+            )) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    RadioButton(selected = searchMode == v, onClick = { searchMode = v; searxTest = null })
+                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            if (searchMode != "searx") {
+                SecretField(tavily, { tavily = it; searxTest = null }, "Tavily API key (optional)")
                 Text(
-                    "Looks for a newer ${if (AppUpdate.experimental(ctx)) "experimental version" else "version"} on GitHub " +
-                        "and sends a notification when there is one. Updating is always your tap.",
+                    "With a Tavily key (free: 1,000 searches a month at tavily.com) the phone searches there; without, Bing, DuckDuckGo, then Wikipedia. News: Google News and Bing News. The log shows which one answered.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = cur.dailyUpdateCheck, onCheckedChange = {
-                vm.setDisplay(cur.copy(dailyUpdateCheck = it))
-                AppUpdate.schedule(ctx, it)
-                if (it) askIfNeeded()
-            })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = {
+                    searxTest = "Searching…"
+                    val cfg = current()
+                    scope.launch {
+                        searxTest = try {
+                            val found = withContext(Dispatchers.IO) { WebSearch.search(cfg, "Tiiny AI", 3) }
+                            if (found.hits.isEmpty()) "Reachable, but no results came back." else "Works via ${found.via}: ${found.hits.size} results, e.g. ${found.hits.first().title}" +
+                                // On Auto, a SearXNG that gave nothing is said, not hidden behind the phone's search.
+                                (found.skipped.firstOrNull { it.startsWith("SearXNG") }?.let { "\n(Not via $it)" } ?: "")
+                        } catch (e: Exception) {
+                            e.message ?: e.toString()
+                        }
+                    }
+                }) { Text("Test search") }
+            }
+            searxTest?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+
+            }
         }
+        val secBackground: @Composable () -> Unit = {
+            Fold("set_background", "In the background", listOfNotNull(
+                "connected".takeIf { cur.stayConnected }, "keeps working".takeIf { cur.keepRunning }, "notifies".takeIf { cur.notifyDone },
+                "load ahead: ${cur.loadAhead}".takeIf { cur.loadAhead.isNotBlank() && cur.loadAhead != "off" },
+            ).joinToString(" · ").ifBlank { "All off" }, open = false) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Stay connected in the background", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "A silent notification keeps the app checking the Tiiny every minute, so it unlocks it after a restart even when closed. A little battery.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = cur.stayConnected, onCheckedChange = {
+                    vm.setStayConnected(it)
+                    if (it) askIfNeeded()
+                })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Keep working in the background", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Jobs, answers, tests and downloads go on when you switch away or lock the phone (quiet notification until done).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = cur.keepRunning, onCheckedChange = {
+                    vm.setDisplay(cur.copy(keepRunning = it))
+                    if (it) askIfNeeded()
+                    Background.refresh(bgCtx)
+                })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Notify when a job is done", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "A notification when a creation, chat answer, speed test or model download finishes while the app " +
+                            "isn't on screen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = cur.notifyDone, onCheckedChange = {
+                    vm.setDisplay(cur.copy(notifyDone = it))
+                    if (it) askIfNeeded()
+                })
+            }
+            LoadAheadSettings(s, vm)
+            Text(
+                "The log (with Share) is on the Activity page.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            }
         }
+        val secReady: @Composable () -> Unit = {
+            Fold("set_ready", "Always ready", if (keptN == 0) "None kept loaded" else "$keptN small model${if (keptN != 1) "s" else ""} kept loaded", open = false,
+                modifier = Modifier.bringIntoViewRequester(readyAt), openNow = readyFocus == "ready") {
+            Text(
+                "Small models kept loaded whenever there's room on the NPU, so they start at once instead of loading first. " +
+                    "Nothing is unloaded for them; they come back by themselves once there's room again. Unloading a kept one yourself " +
+                    "switches it off here; another of the same kind (loaded for one job) doesn't.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                "Tap a model's name to choose another: the 👍 ones are recommended (the first for the smallest NPU share, the " +
+                    "second often better). The careful chat models need room beside all of them.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // In the alphabetical order of their names; the slot's recommendation task picks its 👍 models.
+            data class Slot(val label: String, val on: Boolean, val task: String, val kind: (ModelInfo) -> Boolean)
+            for (slot in listOf(
+                Slot("🔀 Decision model (chosen in Test → Decision test; with Thinking on Auto: how deeply to think, easy questions to the helper)", cur.keepDecide, "decide") { it.isDecider },
+                Slot("🔗 Embedding (searches projects' files by meaning)", cur.keepEmbed, "embed") { it.isEmbedder },
+                Slot("$SIGN_OCR OCR (text from photos)", cur.keepOcr, "ocr") { it.isOcr },
+                Slot("🗣 Read aloud (Read a text, the chat's speak)", cur.keepTts, "speechfast") { it.isSpeech },
+                Slot("🥇 Reranker (sorts what projects' search found)", cur.keepRerank, "rerank") { it.isReranker },
+                Slot("👂 Speech-to-text (dictation, Translate speech, ASR)", cur.keepAsr, "transcribe") { it.isAsr },
+            )) {
+                // As Always ready sees them: a model that keeps failing to load isn't offered.
+                val mine = s.models.filter { slot.kind(it) && it.id !in s.unavailable }
+                val m = keptModel(slot.task, mine, cur.keepPicks)
+                val recIds = Recs.forTasks(listOf(slot.task)).map { it.id }
+                var menu by remember { mutableStateOf(false) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        SignText(slot.label, style = MaterialTheme.typography.bodyLarge)
+                        Box {
+                            Text(
+                                m?.let {
+                                    (if (it.id in recIds) "👍 " else "") + "${it.name} · ${Math.round(it.npuUsage ?: 0.0)}% of the NPU" +
+                                        (if (it.running) " · loaded" else "") + if (mine.size > 1) " ▾" else ""
+                                } ?: "No such model on the Tiiny (Models → Store).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (m != null && mine.size > 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = if (mine.size > 1) Modifier.clickable { menu = true } else Modifier,
+                            )
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                // Recommended first (in their order), then the rest alphabetically.
+                                for (o in mine.sortedWith(compareBy({ recIds.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }, { it.name.lowercase() }))) {
+                                    DropdownMenuItem(
+                                        text = { Text((if (o.id in recIds) "👍 " else "") + "${o.name} · ${Math.round(o.npuUsage ?: 0.0)}%" + if (o.id == m?.id) " ✓" else "") },
+                                        onClick = {
+                                            menu = false
+                                            // Choosing the first 👍 one again goes back to following the recommendations.
+                                            val picks = if (o.id == keptModel(slot.task, mine, emptyMap())?.id) cur.keepPicks - slot.task
+                                            else cur.keepPicks + (slot.task to o.id)
+                                            vm.setDisplay(cur.copy(keepPicks = picks))
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    // Not loaded: loaded with one tap now (makes room as a load from Models does), without waiting.
+                    if (m != null && !m.running) TextButton(onClick = { vm.load(m) }) { BtnLabel("Load", symbol = SIGN_PLAY) }
+                    Switch(checked = slot.on, enabled = m != null || slot.on, onCheckedChange = {
+                        vm.setDisplay(when (slot.task) {
+                            "decide" -> cur.copy(keepDecide = it)
+                            "transcribe" -> cur.copy(keepAsr = it)
+                            "ocr" -> cur.copy(keepOcr = it)
+                            "embed" -> cur.copy(keepEmbed = it)
+                            "speechfast" -> cur.copy(keepTts = it)
+                            else -> cur.copy(keepRerank = it)
+                        })
+                    })
+                }
+            }
+
+            }
+        }
+        val secNight: @Composable () -> Unit = {
+            Fold(
+                "set_night", "Night shift", if (cur.nightShift) "On, %02d:00 to %02d:00".format(cur.nightFrom, cur.nightTo) else "Off",
+                open = false, modifier = Modifier.bringIntoViewRequester(nightAt), openNow = focus == "night",
+            ) {
+                NightShiftSettings(s, vm, st)
+            }
+        }
+        val secPrivacy: @Composable () -> Unit = {
+            Fold("set_privacy", "Privacy and backup", if (cur.appLock) "App lock on" else "App lock off", open = false) {
+                PrivacySection(vm, cur)
+            }
+        }
+        val secUpdates: @Composable () -> Unit = {
+            Fold("set_updates", "App updates", "$version" + if (cur.dailyUpdateCheck) " · checked daily" else "", open = false) {
+            val updScope = rememberCoroutineScope()
+            var release by remember { mutableStateOf<AppRelease?>(null) }
+            var updBusy by remember { mutableStateOf<String?>(null) }
+            var updNote by remember {
+                mutableStateOf(AppUpdate.known(ctx)?.let { "${AppUpdate.appName(ctx)} $it is out (found by the daily check)." })
+            }
+            fun checkNow(then: ((AppRelease) -> Unit)? = null) {
+                updBusy = "Checking…"
+                updScope.launch {
+                    val r = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { AppUpdate.check(ctx) } }
+                    updBusy = null
+                    r.onSuccess {
+                        release = it
+                        updNote = if (it == null) "${AppUpdate.appName(ctx)} $version is the newest." else "${AppUpdate.appName(ctx)} ${it.version} is out."
+                        if (it != null) then?.invoke(it)
+                    }.onFailure { updNote = "Couldn't check for updates: ${it.message}" }
+                }
+            }
+            fun updateNow(r: AppRelease) {
+                updNote = "Your browser downloads Tiiny Remote ${r.version}: open the downloaded file to install it. Your settings stay."
+                try {
+                    AppUpdate.openDownload(ctx, r)
+                } catch (e: Exception) {
+                    updNote = "Couldn't open the browser: ${e.message}"
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { checkNow() }, enabled = updBusy == null) { BtnLabel("Check for updates", Icons.Filled.Refresh) }
+                Spacer(Modifier.width(8.dp))
+                if (release != null || AppUpdate.known(ctx) != null) {
+                    Button(onClick = { release?.let { updateNow(it) } ?: checkNow { updateNow(it) } }, enabled = updBusy == null) {
+                        BtnLabel("Update app", symbol = "⤓")
+                    }
+                }
+            }
+            (updBusy ?: updNote)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Check for updates once a day", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Looks for a newer ${if (AppUpdate.experimental(ctx)) "experimental version" else "version"} on GitHub " +
+                            "and sends a notification when there is one. Updating is always your tap.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = cur.dailyUpdateCheck, onCheckedChange = {
+                    vm.setDisplay(cur.copy(dailyUpdateCheck = it))
+                    AppUpdate.schedule(ctx, it)
+                    if (it) askIfNeeded()
+                })
+            }
+            }
+        }
+        // The sections in your order: long-press a title and drag it (SettingsOrder); ↺ A–Z puts them back.
+        SettingsSections(
+            listOf("set_display" to secDisplay, "set_tiiny" to secTiiny, "set_unlock" to secUnlock, "set_vpn" to secVpn, "set_search" to secSearch, "set_background" to secBackground, "set_ready" to secReady, "set_night" to secNight, "set_privacy" to secPrivacy, "set_updates" to secUpdates),
+        )
         var about by remember { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(

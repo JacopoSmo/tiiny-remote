@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package app.tiinyremote
 
@@ -45,6 +45,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.foundation.border
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -88,6 +89,12 @@ internal fun ChatBubble(
     m: ChatMsg, live: Boolean, st: StudioViewModel, question: String? = null, onTranslate: ((String) -> Unit)? = null,
     /** Attaches one of the message's images to the next message again. */
     onImage: ((String) -> Unit)? = null,
+    /** 🔁 Another model: this answer's question to another model. */
+    onAnother: (() -> Unit)? = null,
+    /** A match of the chat's 🔍 Search: framed. */
+    found: Boolean = false,
+    /** The match the search is on now: framed more strongly. */
+    current: Boolean = false,
 ) {
     val mine = m.role == "user"
     var showThinking by remember { mutableStateOf(false) }
@@ -100,7 +107,9 @@ internal fun ChatBubble(
             colors = CardDefaults.cardColors(
                 containerColor = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
             ),
-            modifier = Modifier.fillMaxWidth(0.88f),
+            modifier = Modifier.fillMaxWidth(0.88f).then(
+                if (found) Modifier.border(if (current) 3.dp else 1.dp, MaterialTheme.colorScheme.tertiary, CardDefaults.shape) else Modifier,
+            ),
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (m.image != null) ChatImagesRow(m, live, st, mine, onImage)
@@ -111,7 +120,10 @@ internal fun ChatBubble(
                     }
                     if (showThinking) Text(m.reasoning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                m.by?.let { Text("🔁 Answer by $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
                 if (m.text.isNotEmpty()) SelectionContainer { if (mine) Text(m.text) else MarkdownText(m.text) }
+                // An error: the likely next step as a button.
+                if (!mine && !live && "Error:" in m.text) NextStepButtons(m.text.substringAfter("Error:"))
                 else if (live && m.reasoning.isBlank() && m.status.isBlank()) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 for (r in m.results) ResultCard(r, st, expanded = true)
                 if (m.sources.isNotEmpty()) {
@@ -134,7 +146,7 @@ internal fun ChatBubble(
                 if (mine && m.text.isNotBlank()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = { clipboard.setText(AnnotatedString(m.text.trim())) }) { BtnLabel("Copy", symbol = "⧉") }
                 }
-                if (!mine && !live && m.text.isNotBlank()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (!mine && !live && m.text.isNotBlank()) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     // Copy or share this answer, alone or with the question it answers.
                     val pair = if (question != null) "Question:\n${question.trim()}\n\nAnswer:\n${m.text.trim()}" else m.text.trim()
                     fun share(text: String) = runCatching {
@@ -142,6 +154,7 @@ internal fun ChatBubble(
                             .putExtra(android.content.Intent.EXTRA_TEXT, text)
                         ctx.startActivity(android.content.Intent.createChooser(send, "Share"))
                     }
+                    if (onAnother != null) TextButton(onClick = onAnother) { BtnLabel("Another model", symbol = "🔁") }
                     if (onTranslate != null && !m.text.startsWith("Error:")) Box {
                         TextButton(onClick = { langs = true }) { BtnLabel("Translate", TranslateIcon) }
                         ScaledDropdownMenu(expanded = langs, onDismissRequest = { langs = false }) {

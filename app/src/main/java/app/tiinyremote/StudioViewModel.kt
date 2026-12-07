@@ -440,6 +440,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     moreImages = pics.drop(1),
                     fullImages = o.optJSONArray("images_full")?.let { f -> (0 until f.length()).map { f.optInt(it) }.filter { it in pics.indices }.toSet() } ?: emptySet(),
                     imagesSmall = o.optBoolean("images_small"),
+                    by = o.optString("by").takeIf { it.isNotBlank() },
                     fileName = o.optString("file_name").takeIf { it.isNotBlank() },
                     fileText = o.optString("file_text").takeIf { it.isNotBlank() },
                     fileSummary = o.optString("file_summary").takeIf { it.isNotBlank() },
@@ -526,6 +527,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             if (m.moreImages.isNotEmpty()) o.put("images_more", JSONArray(m.moreImages))
             if (m.fullImages.isNotEmpty()) o.put("images_full", JSONArray(m.fullImages.sorted()))
             if (m.imagesSmall) o.put("images_small", true)
+            m.by?.let { o.put("by", it) }
             m.fileName?.let { o.put("file_name", it) }
             m.fileText?.let { o.put("file_text", it) }
             m.fileSummary?.let { o.put("file_summary", it) }
@@ -550,6 +552,46 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     internal fun upd(id: String, f: (List<ChatMsg>) -> List<ChatMsg>) = _all.update { all ->
         val cur = all[id] ?: return@update all
         all + (id to f(cur))
+    }
+
+    /**
+     * 🔁 Another model: [question] (a message of this chat) asked again of [model]; its answer comes underneath, named.
+     * The chat keeps its own model ([keep]). Attached files aren't sent again.
+     */
+    fun askAnother(
+        question: ChatMsg, model: ModelInfo, keep: String, depth: String, chatMode: String, wantsTools: Boolean, wantsWeb: Boolean,
+        models: List<ModelInfo>,
+    ) = sendNow(
+        model.id, question.text, question.image?.takeIf { model.seesImages }, depth, chatMode, wantsTools, wantsWeb, false, models,
+        keepModel = keep, moreImages = if (model.seesImages) question.moreImages else emptyList(), answerBy = model.name,
+    )
+
+    /**
+     * History's 🔍 Search: the chats whose title or messages hold every word of [q], and how many encrypted chats
+     * weren't searched (closed ones aren't opened for it).
+     */
+    suspend fun searchChats(q: String): Pair<Set<String>, Int> = withContext(Dispatchers.IO) {
+        val hits = HashSet<String>()
+        var skipped = 0
+        for (c in _chatList.value) {
+            val open = _all.value[c.id]
+            val title = customTitles[c.id] ?: autoTitles[c.id] ?: c.title
+            if (open != null) {
+                if (Find.matches(title + "\n" + open.joinToString("\n") { listOfNotNull(it.text, it.fileName, it.by).joinToString("\n") }, q)) hits += c.id
+                continue
+            }
+            if (c.id in encrypted) { skipped++; continue }
+            try {
+                val o = JSONObject(chatFile(c.id).readText())
+                val a = o.optJSONArray("messages") ?: JSONArray()
+                val text = (0 until a.length()).joinToString("\n") { i ->
+                    a.optJSONObject(i)?.let { m -> m.optString("text") + "\n" + m.optString("file_name") } ?: ""
+                }
+                if (Find.matches(title + "\n" + text, q)) hits += c.id
+            } catch (e: Exception) {
+            }
+        }
+        hits to skipped
     }
 
     /** Marks (or unmarks) image [i] of message [m] in the current chat as ◎ Full size: it isn't shrunk later. */
@@ -996,6 +1038,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         decided: String? = null,
         moreImages: List<String> = emptyList(),
         fullImages: Set<Int> = emptySet(),
+        /** 🔁 Another model: the question again, for another model (named on its answer). */
+        answerBy: String? = null,
     ) {
         val id = _currentChat.value
         if (id in _busyChats.value || (text.isBlank() && image == null && file == null)) return
@@ -1026,7 +1070,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val more = if (image != null) moreImages.take(MultiImage.MAX - 1) else emptyList()
         var history = (_all.value[id] ?: emptyList()) +
             ChatMsg("user", text.trim(), image = image, moreImages = more, fullImages = fullImages.filter { it <= more.size }.toSet(), fileName = file?.name, fileText = file?.text)
-        upd(id) { history + ChatMsg("assistant", "") }
+        upd(id) { history + ChatMsg("assistant", "", by = answerBy) }
         saveChat(id)
         _busyChats.update { it + id }
         val chatStop = AtomicBoolean(false)

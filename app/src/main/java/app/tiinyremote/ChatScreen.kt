@@ -9,6 +9,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
@@ -110,6 +113,14 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var shrinkHintHidden by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // 🔍 Search this chat: the messages with every word, framed; ↑ ↓ steps through them.
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var hitAt by remember { mutableStateOf(0) }
+    val msgTop = remember { mutableStateMapOf<Int, Int>() } // where each message starts in the list
+    // 🔁 Another model: the question it's for, then the model (loaded first if needed).
+    var anotherFor by remember { mutableStateOf<ChatMsg?>(null) }
+    var askPending by remember { mutableStateOf<Pair<ChatMsg, String>?>(null) }
     val locked by st.lockedChats.collectAsState()
     val saving by st.saving.collectAsState()
     val unreadable by st.unreadable.collectAsState()
@@ -217,6 +228,10 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                     onClick = { options = false; st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
                                 )
                                 DropdownMenuItem(
+                                    text = { Text("🔍 Search this chat") }, enabled = msgs.isNotEmpty(),
+                                    onClick = { options = false; searching = true },
+                                )
+                                DropdownMenuItem(
                                     text = { Text((if (st.isEncrypted(current)) "☑ " else "☐ ") + "🔒 Encrypt this chat" + if (!saving) " (not while incognito)" else "") },
                                     enabled = current !in locked && current !in unreadable && !busy && saving,
                                     onClick = { options = false; toggleEncrypt() },
@@ -267,6 +282,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 onClick = { st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
                 enabled = msgs.isNotEmpty() && !busy && helperBusy == null,
             ) { Text("Summarise") }
+            if (msgs.isNotEmpty()) SearchButton { searching = true }
             FilterChip(
                 selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy && saving,
                 onClick = { toggleEncrypt() }, label = { Text("🔒 Encrypted") },
@@ -275,6 +291,37 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         encryptWhy?.let { w -> ScaledAlertDialog(onDismissRequest = { encryptWhy = null }, title = { Text("🔒 Encrypt this chat") }, text = { Text(w) },
             confirmButton = { TextButton(onClick = { encryptWhy = null }) { Text("OK") } }) }
+        // 🔁 Another model: pick one; one that isn't loaded is loaded first, then asked.
+        anotherFor?.let { q ->
+            val others = s.models.filter { it.isChat && it.id != model?.id && (q.image == null || it.seesImages) }
+            ScaledAlertDialog(
+                onDismissRequest = { anotherFor = null },
+                title = { ClosableTitle({ anotherFor = null }) { Text("🔁 Ask another model") } },
+                text = {
+                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                        Text("The same question; its answer comes underneath, named. ● = loaded (else it's loaded first).", style = MaterialTheme.typography.bodySmall)
+                        if (others.isEmpty()) Text("No other chat model on the Tiiny" + if (q.image != null) " that sees images." else ".", style = MaterialTheme.typography.bodySmall)
+                        for (o in others.sortedWith(compareByDescending<ModelInfo> { it.running }.thenBy { it.name.lowercase() })) WideMenuItem(
+                            text = { Text((if (o.running) "● " else "○ ") + o.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                            onClick = { anotherFor = null; askPending = q to o.id; if (!o.running) s.models.firstOrNull { it.id == o.id }?.let { vm.load(it) } },
+                        )
+                    }
+                },
+                confirmButton = {},
+            )
+        }
+        LaunchedEffect(askPending, s.models) {
+            val (q, mid) = askPending ?: return@LaunchedEffect
+            val o = s.models.firstOrNull { it.id == mid } ?: run { askPending = null; return@LaunchedEffect }
+            when {
+                o.running && !busy -> {
+                    askPending = null
+                    st.askAnother(q, o, model?.id ?: o.id, if (o.thinks) depth else "off", chatMode, canMake, web && hasSearx, s.models)
+                }
+                // Not loading after a moment (no room, the swap declined): given up.
+                !(o.id in s.working || o.status == "loading") -> { kotlinx.coroutines.delay(4000); if (askPending?.second == mid && s.models.firstOrNull { it.id == mid }?.running != true) askPending = null }
+            }
+        }
         if (encryptAsk) ScaledAlertDialog(
             onDismissRequest = { encryptAsk = false },
             title = { Text("🔒 Encrypt this chat?") },
@@ -329,6 +376,17 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 fullSize = emptySet()
                 files = emptyList()
                 undoDraft = null
+            }
+        }
+        val hits = if (searching && query.isNotBlank()) msgs.indices.filter { Find.matchesAny(query, msgs[it].text, msgs[it].fileName, msgs[it].by) } else emptyList()
+        if (searching) {
+            fun jump(to: Int) {
+                hitAt = to
+                hits.getOrNull(to)?.let { i -> msgTop[i]?.let { y -> scope.launch { scroll.animateScrollTo(y) } } }
+            }
+            LaunchedEffect(query) { hitAt = 0; if (hits.isNotEmpty()) jump(hits.size - 1) } // the newest match first
+            SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Search this chat") {
+                if (query.isNotBlank()) MatchStepper(hits.size, hitAt.coerceAtMost((hits.size - 1).coerceAtLeast(0))) { jump(it) }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -391,7 +449,11 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 val live = busy && i == msgs.lastIndex
                 // The question an answer belongs to, for "Share question and answer".
                 val asked = msgs.getOrNull(i - 1)?.takeIf { m.role == "assistant" && it.role == "user" }?.text
-                ChatBubble(m, live = live, st = st, question = asked, onTranslate = if (live || helperBusy != null) null else { lang ->
+                val shownHit = hits.getOrNull(hitAt)
+                Box(Modifier.onGloballyPositioned { msgTop[i] = it.positionInParent().y.toInt() }) {
+                ChatBubble(m, live = live, st = st, question = asked, found = i in hits, current = i == shownHit,
+                    onAnother = if (live || busy || asked == null || m.role != "assistant") null else { { anotherFor = msgs[i - 1] } },
+                    onTranslate = if (live || helperBusy != null) null else { lang ->
                     st.translateText(m.text, lang, s.models) { quick = "Translation ($lang)" to it }
                 }, onImage = { u ->
                     // A tap on an image of the chat attaches it to the next message again (at the size it's kept at).
@@ -402,6 +464,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         else attachError = if (most == 1) "This model takes 1 image per message (learnt; Models → ⓘ → Allow 3 images again)." else "Up to $most images per message."
                     }
                 })
+                }
             }
             // Opened from History: which model this chat last used, and a tap to use it again. At the bottom, by the
             // newest message, where a reopened chat is shown (nobody scrolls up a long chat to find it).
