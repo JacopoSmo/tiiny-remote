@@ -480,9 +480,21 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     /** Marks (or unmarks) image [i] of message [m] in the current chat as ◎ Full size: it isn't shrunk later. */
     fun markFull(m: ChatMsg, i: Int, on: Boolean) {
         val id = _currentChat.value
-        // Unmarked after shrinking: it shrinks with the next message (not kept at full size for good).
-        upd(id) { l -> l.map { if (it === m) it.copy(fullImages = if (on) it.fullImages + i else it.fullImages - i, imagesSmall = it.imagesSmall && on) else it } }
+        upd(id) { l -> l.map { if (it === m) it.copy(fullImages = if (on) it.fullImages + i else it.fullImages - i) else it } }
         saveChat(id)
+        // Unmarked after the others shrank: this one shrinks now too (not kept at full size for good).
+        if (!on && m.imagesSmall) viewModelScope.launch(Dispatchers.Default) {
+            val small = m.images.getOrNull(i)?.let { ChatImages.shrink(it) } ?: return@launch
+            upd(id) { l ->
+                l.map { x ->
+                    if (x.image == m.image && x.moreImages == m.moreImages && i !in x.fullImages) {
+                        val imgs = x.images.toMutableList().also { it[i] = small }
+                        x.copy(image = imgs.first(), moreImages = imgs.drop(1))
+                    } else x
+                }
+            }
+            saveChat(id)
+        }
     }
 
     fun selectChat(id: String) {
