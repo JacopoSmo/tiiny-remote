@@ -263,26 +263,28 @@ def not_public(ip):
 
 
 def plain_ok(url):
-    """Plain http only inside the home network or the VPN (2.8.1): a key, a search or a push sent unencrypted over the
-    internet could be read on the way. https goes anywhere; a name that can't be looked up is left to fail by itself."""
+    """Plain http only to private addresses (2.8.1): a key, a search or a push sent unencrypted over the internet could
+    be read on the way. https goes anywhere. Names are looked up (only localhost and .local aren't); a name that can't
+    be found doesn't pass."""
     u = urllib.parse.urlparse(url)
     if u.scheme != "http":
         return True
     h = (u.hostname or "").lower()
     if not h:
         return False
-    if h == "localhost" or ("." not in h and ":" not in h) or h.endswith((".local", ".lan", ".home.arpa", ".internal")):
+    if h == "localhost" or h.endswith(".local"):
         return True
     try:
-        return all(not_public(i[4][0]) for i in socket.getaddrinfo(h, None))
-    except OSError:
-        return True
+        found = socket.getaddrinfo(h, None)
+        return bool(found) and all(not_public(i[4][0]) for i in found)
+    except (OSError, ValueError):
+        return False
 
 
 def need_plain_ok(url, what):
     if not plain_ok(url):
-        raise RuntimeError(f"{what}: plain http only goes inside your home network or the VPN, and "
-                           f"{urllib.parse.urlparse(url).hostname} is outside: use https://.")
+        raise RuntimeError(f"{what}: plain http only goes to private addresses (your home network, the VPN), and "
+                           f"{urllib.parse.urlparse(url).hostname} isn't one (or couldn't be found): use https://.")
 
 
 def public_only(url):
@@ -432,7 +434,7 @@ def search(query, news=False, count=8):
         if searx and time.time() < SEARX_DOWN["until"]:
             searx = ""
     if searx and not plain_ok(searx):
-        log(f"SearXNG skipped: plain http to {urllib.parse.urlparse(searx).hostname}, outside the home network (use https://)")
+        log(f"SearXNG skipped: plain http to {urllib.parse.urlparse(searx).hostname}, not a private address (use https://)")
         searx = ""
     if searx:
         try:

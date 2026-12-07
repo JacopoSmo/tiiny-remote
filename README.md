@@ -109,10 +109,12 @@ and the NAS login for the SSH unlock fallback.
 
 - Keys and passwords are stored encrypted with a key in the Android Keystore; app backups are off.
 - Single chats can be kept encrypted on the phone (🔒 Encrypt this chat, AES-256-GCM with a key in the Android
-  Keystore that never leaves the phone): opened after unlocking; if that key is lost (some resets, a backup restored
-  on another phone) such a chat can't be read any more. What the Tiiny keeps of a chat isn't affected.
-- Plain http only goes inside the home network or the VPN (the Tiiny, SearXNG, ntfy, in the app and the NAS agent);
-  anything outside needs https. Pages the chat reads from the web are the one exception (nothing of yours is sent).
+  Keystore that never leaves the phone): their files can't be read from a backup or a copy elsewhere; in the app they
+  open after an unlock. If that key is lost (some resets, a backup restored on another phone) such a chat can't be
+  read any more. Older backups and what the Tiiny keeps of a chat aren't affected.
+- Plain http (the Tiiny, SearXNG, ntfy, in the app and the NAS agent) only goes to private addresses: your home
+  network, the VPN (or the network you're on); anything else needs https. Names are looked up each time. Pages the
+  chat reads from the web, and the System test's plain checks, send nothing of yours and are the exception.
 - Images go out without metadata (camera details, location, a generator's prompt).
 - The NAS's SSH key is saved at the first connection; a different key later is refused.
 - Quantum-safe key exchange where the other side offers it: the app's TLS (NAS agent, email, web) uses Conscrypt

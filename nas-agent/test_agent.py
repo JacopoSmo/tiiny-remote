@@ -1268,7 +1268,7 @@ class PlainHttpTest(unittest.TestCase):
         self.assertTrue(agent.plain_ok("http://192.168.3.10:8090/tiiny"))
         self.assertTrue(agent.plain_ok("http://10.0.0.2"))
         self.assertTrue(agent.plain_ok("http://nas.local/x"))
-        self.assertTrue(agent.plain_ok("http://tiiny/x"))
+        self.assertFalse(agent.plain_ok("http://134744072/x"))  # 8.8.8.8 written as one number
         self.assertFalse(agent.plain_ok("http://8.8.8.8/x"))
         self.assertFalse(agent.plain_ok("http:///x"))
         with self.assertRaises(RuntimeError):

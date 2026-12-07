@@ -220,7 +220,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                     enabled = current !in locked && current !in unreadable && !busy,
                                     onClick = { options = false; toggleEncrypt() },
                                 )
-                                DropdownMenuItem(text = { Text("New chat") }, enabled = msgs.isNotEmpty(), onClick = { st.newChat(); options = false })
+                                DropdownMenuItem(text = { Text("New chat") }, enabled = msgs.isNotEmpty() || current in locked || current in unreadable, onClick = { st.newChat(); options = false })
                             }
                         }
                     }
@@ -270,7 +270,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy,
                 onClick = { toggleEncrypt() }, label = { Text("🔒 Encrypted") },
             )
-            TextButton(onClick = { st.newChat() }, enabled = msgs.isNotEmpty()) { BtnLabel("New chat", symbol = SIGN_ADD) }
+            TextButton(onClick = { st.newChat() }, enabled = msgs.isNotEmpty() || current in locked || current in unreadable) { BtnLabel("New chat", symbol = SIGN_ADD) }
         }
         encryptWhy?.let { w -> ScaledAlertDialog(onDismissRequest = { encryptWhy = null }, title = { Text("🔒 Encrypt this chat") }, text = { Text(w) },
             confirmButton = { TextButton(onClick = { encryptWhy = null }) { Text("OK") } }) }
@@ -279,8 +279,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             title = { Text("🔒 Encrypt this chat?") },
             text = {
                 Text(
-                    "Kept encrypted on this phone, with a key that never leaves it: opened after unlocking (App lock, or " +
-                        "the phone's screen lock). Its title is hidden in History, and searches skip it while it's closed.\n\n" +
+                    "Its file is kept encrypted, with a key that never leaves this phone: a backup or a copy of the " +
+                        "app's files can't be read elsewhere. In the app it opens after an unlock (App lock, or the " +
+                        "phone's screen lock); its title is hidden in History. Older backups and copies still hold it as it was.\n\n" +
                         "⚠ If the phone's key is lost (some resets of the phone's security, or a backup restored onto " +
                         "another phone), this chat can't be read any more.\n\n" +
                         "What the Tiiny keeps of it (🗃) isn't encrypted: delete it there too if needed.",
