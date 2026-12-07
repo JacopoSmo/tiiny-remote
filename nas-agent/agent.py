@@ -37,7 +37,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.7.9"
+VERSION = "2.8.0"
 TOKEN = os.environ.get("AGENT_TOKEN", "")
 DATA = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8765"))
@@ -2628,8 +2628,12 @@ def decide_depth(model, kind, q, s):
             pick = max((ranked[0][0], ranked[1][0]), key=DEPTHS.index)
         easy = probs.get("low", 1.0 if raw == "low" else 0.0)
         return pick, easy >= float(s.get("easy", 0.75))
-    a = chat_once(model, s.get("depth_system", ""), q[:2000], 5, timeout=30).upper()
-    return next((d for d in ("high", "medium", "low") if d.upper() in a), None), False
+    # 16 tokens, as the app (5 cut some models off before the word).
+    a = chat_once(model, s.get("depth_system", ""), q[:2000], 16, timeout=30)
+    got = next((d for d in ("high", "medium", "low") if d.upper() in a.upper()), None)
+    if got is None:
+        raise RuntimeError(f"answered {a[:40]!r}: no Low, Medium or High in it")
+    return got, False
 
 
 DEPTHS = ["low", "medium", "high"]
@@ -2673,7 +2677,9 @@ def run_decision(j, say):
             except (Stopped, NightOver):
                 raise
             except Exception as e:
-                log(f"Decision test, {m.get('name')}: {e}")
+                # Said once a model (12 lines of the same say nothing more).
+                if failed == 0:
+                    log(f"Decision test, {m.get('name')}: {e}")
                 got, easy = None, False
             secs.append(time.monotonic() - t0)
             sent.append(easy)

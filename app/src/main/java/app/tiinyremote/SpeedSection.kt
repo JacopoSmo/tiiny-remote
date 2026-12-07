@@ -104,9 +104,8 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         Column(Modifier.weight(1f)) {
             Text("Load automatically when useful", style = MaterialTheme.typography.bodyLarge)
             Text(
-                "Loads ${helperM.name} by itself beside a chat model the speed test found it at least 25% faster than. Only if it " +
-                    "fits on the NPU: nothing is unloaded for it (else a note in the log). Unloaded by you (■), it stays off " +
-                    "until other chat models are loaded.",
+                "Loads ${helperM.name} beside a chat model it's at least 25% faster than (speed test), if it fits; nothing " +
+                    "is unloaded for it. Not during tests. Unloaded by you (■), it waits until other chat models load.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

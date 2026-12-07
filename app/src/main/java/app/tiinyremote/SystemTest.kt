@@ -58,20 +58,22 @@ fun Tests.systemTest(vm: MainViewModel) {
             // The Tiiny: reachable with the key, unlocked (unlocked here only if it's locked), TiinyOS.
             if (!s.tiinyConfigured) add(SysCheck("Tiiny", "skip", "not set up", "Settings → Tiiny"))
             else {
-                check("Tiiny: address and API key") {
+                check("Tiiny (address, API key)") {
                     val c = DeviceClient(s.tiinyUrl, s.apiKey)
                     val r = c.request("GET", "/api/v1/models/running", null, 15, log = false)
                     when {
-                        r.ok -> SysCheck("Tiiny: address and API key", "ok", "the key is accepted")
-                        r.code == 401 || r.code == 403 -> SysCheck("Tiiny: address and API key", "fail", "the key was refused (HTTP ${r.code})", "Settings → Tiiny → API key: copy it again from TiinyOS")
-                        else -> SysCheck("Tiiny: address and API key", "fail", r.error(), "Check the Tiiny is on and the address in Settings → Tiiny")
+                        // Worded so the log's key filter (it hides what follows "key:") leaves it readable.
+                        r.ok -> SysCheck("Tiiny (address, API key)", "ok", "accepted")
+                        r.code == 401 || r.code == 403 -> SysCheck("Tiiny (address, API key)", "fail", "refused (HTTP ${r.code})", "Settings → Tiiny → API key: copy it again from TiinyOS")
+                        else -> SysCheck("Tiiny (address, API key)", "fail", r.error(), "Check the Tiiny is on and the address in Settings → Tiiny")
                     }
                 }
                 check("TiinyOS") {
                     val r = DeviceClient(s.tiinyUrl, s.apiKey).request("GET", "/upgrade/api/v2/device", null, 10, log = false)
                     val v = if (r.ok) runCatching { versionIn(r.json()) }.getOrNull() else null
                     when {
-                        r.ok -> SysCheck("TiinyOS", "ok", v?.let { "version $it" } ?: "0.1.60 or newer")
+                        // The device answer's "version" may be its hardware's or firmware's, not TiinyOS's: named as found.
+                        r.ok -> SysCheck("TiinyOS", "ok", "0.1.60 or newer" + (v?.let { (k, x) -> " (the device reports $k $x)" } ?: ""))
                         r.code == 404 -> SysCheck("TiinyOS", "ok", "older than 0.1.60 (some live features need an update)")
                         else -> SysCheck("TiinyOS", "fail", r.error(), "Check the Tiiny is on and reachable (at home, or the VPN)")
                     }
@@ -226,14 +228,19 @@ private fun fetchStart(url: String): Pair<Int, String> {
     }
 }
 
-/** TiinyOS's version in the device answer, wherever it is ("version", "os_version", "firmware_version"…). */
-private fun versionIn(o: org.json.JSONObject): String? {
-    for (k in o.keys()) {
-        val v = o.opt(k)
-        if (k.contains("version", true) && v is String && v.isNotBlank()) return v
-        if (v is org.json.JSONObject) versionIn(v)?.let { return it }
+/** A version in the device answer and its key ("os_version" first, then any "…version"); null if none. */
+private fun versionIn(o: org.json.JSONObject): Pair<String, String>? {
+    val all = ArrayList<Pair<String, String>>()
+    fun walk(x: org.json.JSONObject, depth: Int) {
+        if (depth > 3) return
+        for (k in x.keys()) {
+            val v = x.opt(k)
+            if (k.contains("version", true) && v is String && v.isNotBlank()) all += k to v
+            if (v is org.json.JSONObject) walk(v, depth + 1)
+        }
     }
-    return null
+    walk(o, 0)
+    return all.firstOrNull { (k, _) -> k.contains("os", true) || k.contains("system", true) } ?: all.firstOrNull()
 }
 
 /** What to do when a check failed with an exception, by what it was. */
@@ -254,11 +261,9 @@ private fun hintFor(name: String, why: String): String = when {
 internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val report by st.tests.system.collectAsState()
     Text(
-        "One tap checks what the app's own Test buttons check: the Tiiny (key, TiinyOS, unlocked), unlocking after a " +
-            "restart, the token count, the Model Store, the live channels, each email account and calendar, the NAS agent " +
-            "(version, night shift, temperatures), web search, SearXNG, app updates and the VPN. It only reads: nothing is " +
-            "sent, downloaded, installed or loaded, and the Tiiny is unlocked only if it's locked. ✗ says why and what to do; " +
-            "the whole list also goes to the log, to send along.",
+        "One tap runs every Test button of the app: the Tiiny, unlocking, token count, Store, live channels, email, " +
+            "calendars, NAS agent, web search, SearXNG, app updates and VPN. It only reads (it unlocks only a locked " +
+            "Tiiny). ✗ says why and what to do; the list also goes to the log.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

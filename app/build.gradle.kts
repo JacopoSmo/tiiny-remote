@@ -21,7 +21,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = buildNumber
-        // The workflows set APP_VERSION (5.7.N is build 276+N; 5.6.N was 257+N; 5.4.N was build 222+N, from 5.4.7; 5.4.0–5.4.6 were 221+N; 5.3.N was 201+N).
+        // The workflows set APP_VERSION (5.8.N is build 298+N; 5.7.N was 276+N; 5.6.N was 257+N; 5.4.N was build 222+N, from 5.4.7; 5.4.0–5.4.6 were 221+N; 5.3.N was 201+N).
         versionName = System.getenv("APP_VERSION") ?: "3.0.$buildNumber-local"
     }
 
