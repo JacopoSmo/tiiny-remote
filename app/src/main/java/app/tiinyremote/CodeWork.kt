@@ -354,6 +354,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                                         MultiImage.learnOne(getApplication<Application>(), model)
                                         MultiImage.keepOne(convo)
                                         ApiLog.add("${model.substringAfterLast('/')} takes one image per message (${e.message?.take(120)}): sent again with the first, and one from now on", "Code", isProblem = true)
+                                        _note.value = "${model.substringAfterLast('/')} takes one image per message: sent again with the first image only."
                                     }
                                     !Tools.samplingRefused(e, model, sent) -> throw e
                                 }

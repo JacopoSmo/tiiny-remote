@@ -105,13 +105,13 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var web by rememberSaveable { mutableStateOf(st.setting("chat.web", "0") == "1") }
     val hasSearx = s.settings.searchMode != "searx" || s.settings.searxUrl.isNotBlank() // web search is available
     var image by remember { mutableStateOf<List<PickedImage>>(emptyList()) } // up to 3 (MultiImage)
-    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val ctx = LocalContext.current
     var files by remember { mutableStateOf<List<PickedFile>>(emptyList()) } // documents attached to the next message (up to 5)
     // A result sent here from Create or the Gallery: attached to the next message.
     val handed by st.toChat.collectAsState()
     LaunchedEffect(handed) {
         handed?.let { h ->
-            h.image?.let { image = listOf(it) }
+            h.image?.let { image = (image + it).takeLast(MultiImage.MAX) }
             h.file?.let { files = listOf(it) }
             // A question to finish (from Models → Store): in the box, with "Can make things" on so it can look up models.
             h.draft?.let { input = it; canMake = true }
@@ -378,7 +378,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             if (projOpen) ProjectDialog(st, pr, onOpenChat = { st.resumeChat(it); projOpen = false }) { projOpen = false }
         }
         // What's attached to the next message, only when something is: a small line, not a permanent row.
-        AttachedLine(image, files, model?.seesImages == false, attachError, onDropImage = { p -> image = image - p }, onDropFile = { f -> files = files - f })
+        val mostImages = MultiImage.max(ctx, model?.id)
+        AttachedLine(image, files, model?.seesImages == false,
+            attachError ?: if (image.size > mostImages) "This model takes one image per message: only the first goes." else null, onDropImage = { p -> image = image - p }, onDropFile = { f -> files = files - f })
         val hasMessage = (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) && !busy &&
             (image.isEmpty() || model?.seesImages == true)
         // Send with the model not loaded yet: it's loaded first, and the message goes once it is (as typed then).

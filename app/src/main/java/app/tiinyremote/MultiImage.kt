@@ -22,14 +22,20 @@ object MultiImage {
         p.edit().putStringSet("one", p.getStringSet("one", emptySet())!! + model).apply()
     }
 
-    /** The Tiiny refused the request for its number of images (an error naming images and a limit). */
+    /**
+     * The Tiiny refused the request for its number of images. Only wording about a count matches (vLLM: "At most 1
+     * image(s) may be provided in one request", limit_mm_per_prompt), never one about an image's size.
+     */
     fun refused(e: Exception): Boolean {
         val m = e.message ?: return false
-        return Regex("(?i)\\b4\\d\\d\\b").containsMatchIn(m) && Regex(
-            "(?i)(image|multi-?modal|mm_|limit_mm).{0,80}(at most|limit|only|exceed|more than|maximum|per (prompt|request|message))|" +
-                "(at most|only|maximum|more than).{0,40}image",
+        return Regex(
+            "(?i)limit_mm_per_prompt|at most \\d+ image|more than \\d+ image|too many images|(number|count) of images|" +
+                "only (one|1|a single) image|maximum (number of )?images|\\d+ images? (are|is) (allowed|supported)",
         ).containsMatchIn(m)
     }
+
+    /** The data: images only (a stored value could hold any address, which the Tiiny would then fetch). */
+    fun safe(uri: String?): String? = uri?.takeIf { it.startsWith("data:image/") }
 
     /** The images in a request's messages. */
     fun count(convo: JSONArray): Int = (0 until convo.length()).sumOf { i ->

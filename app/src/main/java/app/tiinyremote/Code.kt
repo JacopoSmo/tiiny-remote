@@ -230,7 +230,6 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         var shiftEnter by remember { mutableStateOf(false) }
         // Attached to the next message, as in Chat: an image (for a model that sees images) and up to 5 files.
         var image by remember { mutableStateOf<List<PickedImage>>(emptyList()) }
-        val codeCtx = androidx.compose.ui.platform.LocalContext.current
         var files by remember { mutableStateOf<List<PickedFile>>(emptyList()) }
         var attachError by remember { mutableStateOf<String?>(null) }
         val canSend = model != null && (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) && current != null && busy == null &&
@@ -245,7 +244,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 // The helper picks the depth on Auto when allowed (Speed test → Auto thinking asks the helper) and loaded.
                 val helperId = s.settings.activeHelper.takeIf { h -> s.settings.autoAsksHelper && h != m.id && s.models.any { it.id == h && it.running && it.isChat } }
                 cv.send(m.id, mode, if (m.thinks) depth else "off", input, m.makesThings, decider, image.firstOrNull()?.dataUri, files, helperId,
-                    image.drop(1).take(MultiImage.max(codeCtx, m.id) - 1).map { it.dataUri })
+                    image.drop(1).take(MultiImage.max(ctx, m.id) - 1).map { it.dataUri })
                 input = ""; image = emptyList(); files = emptyList(); attachError = null
             }
             else { sendWhenLoaded = m.id; if (!loadingIt) vm.load(m) }
@@ -258,14 +257,15 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 !loadingIt -> { kotlinx.coroutines.delay(3000); sendWhenLoaded = null }
             }
         }
-        AttachedLine(image, files, model?.seesImages == false, attachError, onDropImage = { p -> image = image - p }, onDropFile = { f -> files = files - f })
+        AttachedLine(image, files, model?.seesImages == false,
+            attachError ?: if (image.size > MultiImage.max(ctx, model?.id)) "This model takes one image per message: only the first goes." else null, onDropImage = { p -> image = image - p }, onDropFile = { f -> files = files - f })
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = if (ui.compact) 4.dp else 8.dp)) {
             AttachButton(
                 st = st,
                 seesImages = model?.seesImages == true,
                 // Up to 3 images a message (1 for a model that refused more before), as in Chat.
                 onImage = { p ->
-                    val most = MultiImage.max(codeCtx, model?.id)
+                    val most = MultiImage.max(ctx, model?.id)
                     if (image.size < most) { image = image + p; attachError = null }
                     else attachError = if (most == 1) "This model takes one image per message." else "Up to $most images per message."
                 },

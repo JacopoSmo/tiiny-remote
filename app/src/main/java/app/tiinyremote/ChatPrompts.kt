@@ -46,7 +46,7 @@ data class ChatMsg(
     val role: String,
     val text: String,
     val reasoning: String = "",
-    /** A picture sent with the message, as a data URI (the first, if there are several). */
+    /** An image sent with the message, as a data URI (the first, if there are several). */
     val image: String? = null,
     /** The second and third images, if any (up to 3 a message, MultiImage). */
     val moreImages: List<String> = emptyList(),

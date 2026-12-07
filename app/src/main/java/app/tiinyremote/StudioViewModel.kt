@@ -337,8 +337,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     role = o.optString("role"),
                     text = o.optString("text"),
                     reasoning = o.optString("reasoning"),
-                    image = o.optString("image").takeIf { it.isNotBlank() },
-                    moreImages = o.optJSONArray("images_more")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList(),
+                    image = MultiImage.safe(o.optString("image")),
+                    moreImages = o.optJSONArray("images_more")?.let { a -> (0 until a.length()).mapNotNull { MultiImage.safe(a.optString(it)) } } ?: emptyList(),
                     fileName = o.optString("file_name").takeIf { it.isNotBlank() },
                     fileText = o.optString("file_text").takeIf { it.isNotBlank() },
                     fileSummary = o.optString("file_summary").takeIf { it.isNotBlank() },
@@ -734,7 +734,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         cfg.activeHelper.takeIf { it.isNotBlank() && it != chatModel }
             ?.let { h -> models.firstOrNull { it.id == h && it.running && it.isChat }?.id }
 
-    /** A message as the chat model receives it (with its picture, if any). */
+    /** A message as the chat model receives it (with its images, if any). */
     private fun asMessage(m: ChatMsg, latest: Boolean = true): JSONObject {
         // An attached file goes along as text, marked as the file's content (data, not instructions). After its first
         // answer, a long file goes as its summary (the whole text again with every question would slow each answer).
@@ -766,7 +766,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         condensed[id]?.let { (n, text) -> if (cut - n < 6) return n to text }
         setStatus(id, "Condensing the earlier chat with ${helper.substringAfterLast('/')}")
         val transcript = history.take(cut).joinToString("\n\n") { m ->
-            (if (m.role == "user") "User: " else "Assistant: ") + m.text.take(3000) + (if (m.image != null) " [picture${if (m.moreImages.isNotEmpty()) "s" else ""}]" else "")
+            (if (m.role == "user") "User: " else "Assistant: ") + m.text.take(3000) + (if (m.image != null) (if (m.moreImages.isEmpty()) " [image]" else " [${m.images.size} images]") else "")
         }.takeLast(60_000)
         return try {
             val notes = Tools.chatOnce(c, helper, CONDENSE_SYSTEM, transcript, 700)
@@ -943,6 +943,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         convo.put(JSONObject().put("role", "system").put("content", system))
                         for (m in shown) convo.put(asMessage(m, m === shown.last()))
                     }
+                    // A model that takes one image gets one in the whole request (earlier messages' images included).
+                    if (MultiImage.max(getApplication(), model) == 1 && MultiImage.count(convo) > 1) MultiImage.keepOne(convo)
                     // A project's chat: the pieces of its files that match this question (and the one before, for follow-ups)
                     // go with the question, at the end of its message, like the depth below (the prompt cache stays).
                     chatProject[id]?.let { pid ->
