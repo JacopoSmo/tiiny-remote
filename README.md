@@ -97,9 +97,6 @@ nothing released).
 Every push to `main` builds the app on GitHub. Open this repository's **Releases** on the phone, download the
 newest `TiinyRemote-5.8.x.apk` (the one marked Latest) and open it. Newer builds install over the old one and keep your settings.
 
-Pre-releases named "Tiiny Remote Experimental" come from the `experimental` branch and install as a separate app,
-"Tiiny Remote Exp", with its own settings; they're for trying new features and never marked Latest.
-
 Upgrading from 2.0.35 or older: uninstall the old app first (the signing key changed in 2.0.36).
 
 ## Set up
