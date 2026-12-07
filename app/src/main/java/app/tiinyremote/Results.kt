@@ -132,6 +132,19 @@ class ResultStore(private val ctx: Context) {
 
     fun uri(name: String): Uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", File(dir, name))
 
+    /** An image goes out without its metadata (a generator's prompt or workflow, camera details): a cleaned copy. */
+    private fun shareUri(name: String): Uri {
+        if (mime(name) !in setOf("image/png", "image/jpeg")) return uri(name)
+        return try {
+            val clean = Metadata.strip(File(dir, name).readBytes()) ?: return uri(name)
+            val out = File(File(ctx.cacheDir, "share").apply { mkdirs() }, name)
+            out.writeBytes(clean)
+            FileProvider.getUriForFile(ctx, ctx.packageName + ".files", out)
+        } catch (e: Exception) {
+            uri(name)
+        }
+    }
+
     fun mime(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
         "png" -> "image/png"
         "jpg", "jpeg" -> "image/jpeg"
@@ -148,7 +161,7 @@ class ResultStore(private val ctx: Context) {
         val send = if (e.files.isEmpty()) {
             Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, e.text)
         } else {
-            val uris = ArrayList(e.files.map { uri(it) })
+            val uris = ArrayList(e.files.map { shareUri(it) })
             val i = if (uris.size == 1) {
                 Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
             } else {

@@ -480,7 +480,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     /** Marks (or unmarks) image [i] of message [m] in the current chat as ◎ Full size: it isn't shrunk later. */
     fun markFull(m: ChatMsg, i: Int, on: Boolean) {
         val id = _currentChat.value
-        upd(id) { l -> l.map { if (it === m) it.copy(fullImages = if (on) it.fullImages + i else it.fullImages - i) else it } }
+        // Unmarked after shrinking: it shrinks with the next message (not kept at full size for good).
+        upd(id) { l -> l.map { if (it === m) it.copy(fullImages = if (on) it.fullImages + i else it.fullImages - i, imagesSmall = it.imagesSmall && on) else it } }
         saveChat(id)
     }
 
@@ -518,6 +519,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 customTitles[id] = name
                 atomicWrite(f, JSONObject(f.readText()).put("title", name).put("custom", true).toString())
+                chatIndex[id]?.let { e -> e.put("title", name).put("custom", true).put("mtime", f.lastModified()).put("len", f.length()); saveIndex() }
                 _chatList.update { l -> l.map { if (it.id == id) it.copy(title = name) else it } }
             } catch (e: Exception) {
             }
@@ -543,8 +545,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 else if (inMemory.isNotEmpty()) { _all.update { it + (id to inMemory) }; writeChat(id, inMemory) }
                 else return@execute
                 custom?.let { customTitles[id] = it }
+                val list = loadChatList() // on the chat thread, not the screen's
                 viewModelScope.launch {
-                    _chatList.value = loadChatList()
+                    _chatList.value = list
                     selectChat(id)
                 }
             }

@@ -15,8 +15,9 @@ Download the .apk below on your phone and open it to install or update (or in th
   A chat from before says so at the top. Tap an image in a chat to attach it again.
 - **Faster start and History:** titles, models and projects are kept in a small index, so the app no longer reads
   every chat (images and all) when it starts.
-- **No location in images:** camera details and GPS are taken out of images from the app's own results too (images
-  from the phone were already re-saved without them).
+- **No metadata in images:** results used in Chat, Create or Code, and images shared from the Gallery, go out
+  without metadata (a generator's prompt or workflow, camera details, location); images from the phone were already
+  saved anew without it.
 - **One-image models:** Models → ⓘ shows when a model learnt to take 1 image, with 🖼 Allow 3 images again; a TiinyOS
   update allows 3 again by itself.
 

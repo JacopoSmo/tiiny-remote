@@ -79,68 +79,80 @@ object ChatImages {
         return bmp
     }
 
-    /** The long side of [uri] in pixels (0 if unreadable). */
-    fun side(uri: String): Int {
-        val b = bytes(uri) ?: return 0
-        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(b, 0, b.size, o)
-        return maxOf(o.outWidth, o.outHeight)
-    }
-
     /** An image of a chat, to attach again (at the size it's kept at). Off the main thread. */
     fun picked(uri: String): PickedImage? {
         val b = bytes(uri) ?: return null
-        val preview = BitmapFactory.decodeByteArray(b, 0, b.size) ?: return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(b, 0, b.size, bounds)
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1536) sample *= 2
+        val preview = BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         return PickedImage(b, mime(uri).ifBlank { "image/jpeg" }, preview)
     }
 }
 
 /**
- * Removes metadata (camera details, GPS location, comments) from an image file's bytes without re-encoding it.
- * JPEG: the APP1 (Exif, XMP) and APP13 (IPTC) segments and comments; PNG: the eXIf and text chunks. Colour profiles
- * stay. Anything unexpected returns the bytes as they were.
+ * Removes metadata (camera details, GPS location, comments, a generator's prompt or workflow) from an image file.
+ * JPEG: the APP1 (Exif, XMP) and APP13 (IPTC) segments and comments; PNG: the eXIf and text chunks; colour profiles
+ * stay, the image isn't re-encoded. [strip] gives null when it can't read the file; [clean] then saves it anew.
  */
 object Metadata {
-    fun strip(b: ByteArray): ByteArray = try {
+    fun strip(b: ByteArray): ByteArray? = try {
         when {
             b.size > 4 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() -> jpeg(b)
             b.size > 8 && b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte() && b[2] == 'N'.code.toByte() -> png(b)
-            else -> b
+            else -> null
         }
     } catch (e: Exception) {
-        b
+        null
     }
 
-    private fun jpeg(b: ByteArray): ByteArray {
+    /** [b] without metadata, and its type: stripped as above, else saved anew (PNG with transparency, else JPEG). */
+    fun clean(b: ByteArray): Pair<ByteArray, String>? {
+        strip(b)?.let { return it to (if (b[0] == 0x89.toByte()) "image/png" else "image/jpeg") }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(b, 0, b.size, bounds)
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 4096) sample *= 2
+        val bmp = BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        val out = ByteArrayOutputStream()
+        val png = bmp.hasAlpha()
+        bmp.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 92, out)
+        return out.toByteArray() to (if (png) "image/png" else "image/jpeg")
+    }
+
+    private fun jpeg(b: ByteArray): ByteArray? {
         val out = ByteArrayOutputStream(b.size)
         out.write(b, 0, 2)
         var i = 2
         while (i + 4 <= b.size) {
-            if (b[i] != 0xFF.toByte()) return b
+            if (b[i] != 0xFF.toByte()) return null
             val marker = b[i + 1].toInt() and 0xFF
+            if (marker == 0xFF) { i++; continue } // fill byte
+            if (marker == 0x01 || marker in 0xD0..0xD7) { out.write(b, i, 2); i += 2; continue } // no length
             if (marker == 0xDA) { out.write(b, i, b.size - i); return out.toByteArray() } // image data to the end
             val len = ((b[i + 2].toInt() and 0xFF) shl 8) or (b[i + 3].toInt() and 0xFF)
-            if (len < 2 || i + 2 + len > b.size) return b
+            if (len < 2 || i + 2 + len > b.size) return null
             val drop = marker == 0xE1 || marker == 0xED || marker == 0xFE
             if (!drop) out.write(b, i, 2 + len)
             i += 2 + len
         }
-        return b
+        return null
     }
 
-    private fun png(b: ByteArray): ByteArray {
+    private fun png(b: ByteArray): ByteArray? {
         val out = ByteArrayOutputStream(b.size)
         out.write(b, 0, 8)
         var i = 8
         while (i + 12 <= b.size) {
             val len = ((b[i].toInt() and 0xFF) shl 24) or ((b[i + 1].toInt() and 0xFF) shl 16) or
                 ((b[i + 2].toInt() and 0xFF) shl 8) or (b[i + 3].toInt() and 0xFF)
-            if (len < 0 || i + 12 + len > b.size) return b
+            if (len < 0 || i + 12 + len > b.size) return null
             val type = String(b, i + 4, 4, Charsets.US_ASCII)
             if (type !in setOf("eXIf", "tEXt", "iTXt", "zTXt")) out.write(b, i, 12 + len)
             i += 12 + len
             if (type == "IEND") return out.toByteArray()
         }
-        return b
+        return null
     }
 }

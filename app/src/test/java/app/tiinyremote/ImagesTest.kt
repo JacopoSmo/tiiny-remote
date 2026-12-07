@@ -2,6 +2,7 @@ package app.tiinyremote
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,10 +24,9 @@ class ImagesTest {
 
     @Test
     fun brokenOrOtherBytesStayAsTheyWere() {
-        val junk = byteArrayOf(1, 2, 3, 4, 5, 6)
-        assertArrayEquals(junk, Metadata.strip(junk))
-        val cut = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE1.toByte(), 0x7F, 0x00)
-        assertArrayEquals(cut, Metadata.strip(cut))
+        // Unreadable: null, so the caller saves the image anew rather than passing it on as it was.
+        assertNull(Metadata.strip(byteArrayOf(1, 2, 3, 4, 5, 6)))
+        assertNull(Metadata.strip(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE1.toByte(), 0x7F, 0x00)))
     }
 
     private fun chunk(type: String, body: ByteArray): ByteArray {

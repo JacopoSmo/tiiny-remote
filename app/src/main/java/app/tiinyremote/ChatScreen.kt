@@ -312,7 +312,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             // Images still at full size before the newest message (an older chat): they shrink when the next message
             // goes, unless marked. Said once per chat while that's so (✕ hides it).
             val lastAsked = msgs.indexOfLast { it.role == "user" }
-            if (msgs.withIndex().any { (i, m) -> i < lastAsked && ChatImages.pending(m) } && current !in shrinkHintHidden) {
+            if (!busy && msgs.withIndex().any { (i, m) -> i < lastAsked && ChatImages.pending(m) } && current !in shrinkHintHidden) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -409,7 +409,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         // What's attached to the next message, only when something is: a small line, not a permanent row.
         val mostImages = MultiImage.max(ctx, model?.id)
         AttachedLine(image, files, model?.seesImages == false,
-            attachError ?: if (image.size > mostImages) "This model takes one image per message: only the first goes." else null, onDropImage = { p -> image = image - p; fullSize = fullSize - p }, onDropFile = { f -> files = files - f },
+            attachError ?: if (image.size > mostImages) "This model takes 1 image per message: only the first goes." else null, onDropImage = { p -> image = image - p; fullSize = fullSize - p }, onDropFile = { f -> files = files - f },
             full = fullSize, onFull = { p -> fullSize = if (p in fullSize) fullSize - p else fullSize + p })
         val hasMessage = (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) && !busy &&
             (image.isEmpty() || model?.seesImages == true)
