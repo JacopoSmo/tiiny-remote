@@ -331,13 +331,17 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             val a = JSONObject(f.readText()).optJSONArray("messages") ?: JSONArray()
             (0 until a.length()).mapNotNull { i ->
                 val o = a.optJSONObject(i) ?: return@mapNotNull null
+                // Only data: images (MultiImage.safe); the first valid one leads.
+                val pics = listOfNotNull(MultiImage.safe(o.optString("image"))) +
+                    (o.optJSONArray("images_more")?.let { m -> (0 until m.length()).mapNotNull { MultiImage.safe(m.optString(it)) } } ?: emptyList())
                 val res = o.optJSONArray("results")
                 val src = o.optJSONArray("sources")
                 ChatMsg(
                     role = o.optString("role"),
                     text = o.optString("text"),
                     reasoning = o.optString("reasoning"),
-                    image = o.optString("image").takeIf { it.isNotBlank() },
+                    image = pics.firstOrNull(),
+                    moreImages = pics.drop(1),
                     fileName = o.optString("file_name").takeIf { it.isNotBlank() },
                     fileText = o.optString("file_text").takeIf { it.isNotBlank() },
                     fileSummary = o.optString("file_summary").takeIf { it.isNotBlank() },
@@ -415,6 +419,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             val o = JSONObject().put("role", m.role).put("text", m.text)
             if (m.reasoning.isNotBlank()) o.put("reasoning", m.reasoning)
             m.image?.let { o.put("image", it) }
+            if (m.moreImages.isNotEmpty()) o.put("images_more", JSONArray(m.moreImages))
             m.fileName?.let { o.put("file_name", it) }
             m.fileText?.let { o.put("file_text", it) }
             m.fileSummary?.let { o.put("file_summary", it) }
@@ -732,7 +737,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         cfg.activeHelper.takeIf { it.isNotBlank() && it != chatModel }
             ?.let { h -> models.firstOrNull { it.id == h && it.running && it.isChat }?.id }
 
-    /** A message as the chat model receives it (with its picture, if any). */
+    /** A message as the chat model receives it (with its images, if any). */
     private fun asMessage(m: ChatMsg, latest: Boolean = true): JSONObject {
         // An attached file goes along as text, marked as the file's content (data, not instructions). After its first
         // answer, a long file goes as its summary (the whole text again with every question would slow each answer).
@@ -745,7 +750,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }.trim()
         return if (m.image != null) {
             val content = JSONArray()
-                .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", m.image)))
+            MultiImage.parts(m.images).forEach { content.put(it) }
             if (text.isNotBlank()) content.put(JSONObject().put("type", "text").put("text", text))
             JSONObject().put("role", m.role).put("content", content)
         } else {
@@ -764,7 +769,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         condensed[id]?.let { (n, text) -> if (cut - n < 6) return n to text }
         setStatus(id, "Condensing the earlier chat with ${helper.substringAfterLast('/')}")
         val transcript = history.take(cut).joinToString("\n\n") { m ->
-            (if (m.role == "user") "User: " else "Assistant: ") + m.text.take(3000) + (if (m.image != null) " [picture]" else "")
+            (if (m.role == "user") "User: " else "Assistant: ") + m.text.take(3000) + (if (m.image != null) (if (m.moreImages.isEmpty()) " [image]" else " [${m.images.size} images]") else "")
         }.takeLast(60_000)
         return try {
             val notes = Tools.chatOnce(c, helper, CONDENSE_SYSTEM, transcript, 700)
@@ -810,6 +815,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun send(
         model: String, text: String, image: String?, depth: String, chatMode: String, wantsTools: Boolean, wantsWeb: Boolean,
         suggest: Boolean, models: List<ModelInfo>, file: PickedFile? = null,
+        /** The second and third images (up to 3 a message). */
+        moreImages: List<String> = emptyList(),
     ) {
         // Easy questions to the helper (Test → Fast helper): with d3 and the helper loaded, Thinking on Auto, a short
         // chat with nothing attached and no web search, a question d3 rates easy is answered by the faster helper.
@@ -820,7 +827,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val id = _currentChat.value
         val chatChars = _all.value[id].orEmpty().sumOf { it.text.length }
         if (helper == null || chatChars > EASY_CHAT_CHARS || id in _busyChats.value) {
-            sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file)
+            sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file, moreImages = moreImages)
             return
         }
         viewModelScope.launch {
@@ -831,7 +838,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             if (easy) ApiLog.add("Easy question: answered by ${models.firstOrNull { it.id == helper }?.name ?: helper} (${decider!!.name} rated it easy)", "Chat")
             if (easy) sendNow(helper, text, image, "low", chatMode, wantsTools, wantsWeb, suggest, models, file, keepModel = model)
             // Not easy: d3's depth goes along, so it isn't asked a second time.
-            else sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file, decided = d?.depth)
+            else sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file, decided = d?.depth, moreImages = moreImages)
         }
     }
 
@@ -839,6 +846,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         model: String, text: String, image: String?, depth: String, chatMode: String, wantsTools: Boolean, wantsWeb: Boolean,
         suggest: Boolean, models: List<ModelInfo>, file: PickedFile? = null, keepModel: String = model,
         decided: String? = null,
+        moreImages: List<String> = emptyList(),
     ) {
         val id = _currentChat.value
         if (id in _busyChats.value || (text.isBlank() && image == null && file == null)) return
@@ -864,7 +872,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (_resumed.value == id) _resumed.value = null
         if (image != null) lastImages[id] = image
         val history = (_all.value[id] ?: emptyList()) +
-            ChatMsg("user", text.trim(), image = image, fileName = file?.name, fileText = file?.text)
+            ChatMsg("user", text.trim(), image = image, moreImages = if (image != null) moreImages.take(MultiImage.MAX - 1) else emptyList(), fileName = file?.name, fileText = file?.text)
         upd(id) { history + ChatMsg("assistant", "") }
         saveChat(id)
         _busyChats.update { it + id }
@@ -938,6 +946,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         convo.put(JSONObject().put("role", "system").put("content", system))
                         for (m in shown) convo.put(asMessage(m, m === shown.last()))
                     }
+                    // A model that takes one image gets one in the whole request (earlier messages' images included).
+                    if (MultiImage.max(getApplication(), model) == 1 && MultiImage.count(convo) > 1) MultiImage.keepOne(convo)
                     // A project's chat: the pieces of its files that match this question (and the one before, for follow-ups)
                     // go with the question, at the end of its message, like the depth below (the prompt cache stays).
                     chatProject[id]?.let { pid ->
@@ -1021,7 +1031,16 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 val d = try {
                                     Work.labelled(chatLabel) { c.streamChat(sent, onText, { chatStop.get() || watch.looped }) }
                                 } catch (e: MediaException) {
-                                    if (!Tools.samplingRefused(e, model, sent)) throw e
+                                    when {
+                                        // More images than this model takes: once more with one, and one from now on.
+                                        MultiImage.refused(e) && MultiImage.count(convo) > 1 -> {
+                                            MultiImage.learnOne(getApplication(), model)
+                                            MultiImage.keepOne(convo)
+                                            ApiLog.add("${model.substringAfterLast('/')} takes one image per message (${e.message?.take(120)}): sent again with the first, and one from now on", "Chat", isProblem = true)
+                                            note("${model.substringAfterLast('/')} takes one image per message: sent again with the first image only.")
+                                        }
+                                        !Tools.samplingRefused(e, model, sent) -> throw e
+                                    }
                                     Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() || watch.looped }) }
                                 }
                                 // How long models really think, to set the room from measurements (logged every time).

@@ -46,8 +46,10 @@ data class ChatMsg(
     val role: String,
     val text: String,
     val reasoning: String = "",
-    /** A picture sent with the message, as a data URI. */
+    /** An image sent with the message, as a data URI (the first, if there are several). */
     val image: String? = null,
+    /** The second and third images, if any (up to 3 a message, MultiImage). */
+    val moreImages: List<String> = emptyList(),
     /** What the model made with its tools during this reply. */
     val results: List<ResultEntry> = emptyList(),
     /** What a tool is doing right now (loading a model, making an image, …). */
@@ -59,7 +61,10 @@ data class ChatMsg(
     val fileText: String? = null,
     /** A long file, condensed by the helper after the first answer: what later questions send instead of the whole text. */
     val fileSummary: String? = null,
-)
+) {
+    /** Every image of the message, in order. */
+    val images get() = listOfNotNull(image) + moreImages
+}
 
 /** From about this size (characters sent, ~4,000 tokens) a chat counts as long: re-reading it costs real time. */
 internal const val LONG_CHAT_CHARS = 16_000

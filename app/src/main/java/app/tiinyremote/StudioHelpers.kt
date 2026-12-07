@@ -135,7 +135,7 @@ fun StudioViewModel.summariseChat(models: List<ModelInfo>, onDone: (String) -> U
     val msgs = _all.value[_currentChat.value].orEmpty().filter { it.text.isNotBlank() }
     if (msgs.isEmpty()) return
     val transcript = msgs.joinToString("\n\n") { m ->
-        (if (m.role == "user") "User: " else "Assistant: ") + m.text.take(4000) + (if (m.image != null) " [picture]" else "")
+        (if (m.role == "user") "User: " else "Assistant: ") + m.text.take(4000) + (if (m.image != null) (if (m.moreImages.isEmpty()) " [image]" else " [${m.images.size} images]") else "")
     }.takeLast(60_000)
     helperRun("Summarising the chat…", "chat", models, { it.isChat && it.running }, { c, m ->
         Tools.chatOnce(c, m, SUMMARY_SYSTEM, transcript, 1200)

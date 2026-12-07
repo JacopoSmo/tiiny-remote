@@ -98,7 +98,7 @@ internal fun ChatBubble(m: ChatMsg, live: Boolean, st: StudioViewModel, question
             modifier = Modifier.fillMaxWidth(0.88f),
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (m.image != null) Text("🖼 image attached", style = MaterialTheme.typography.bodySmall)
+                if (m.image != null) Text(if (m.moreImages.isEmpty()) "🖼 image attached" else "🖼 ${m.images.size} images attached", style = MaterialTheme.typography.bodySmall)
                 m.fileName?.let { Text("📄 $it", style = MaterialTheme.typography.bodySmall) }
                 if (m.reasoning.isNotBlank()) {
                     TextButton(onClick = { showThinking = !showThinking }) {

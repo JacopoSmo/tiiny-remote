@@ -9,6 +9,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.8.0** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.1
+- **Up to 3 images a message** in Chat and Code, for every model that sees images (👁), each with its ✕. A model
+  the Tiiny refuses more for gets the message again with the first image (said in the chat and the log) and takes
+  one from then on: its picker stops at 1.
+
 ## What's new in 5.8.0 (NAS agent 2.8.0)
 - **Gaps all at once** (Test → Test automations, below Gaps): ⟳ Check for gaps counts every open gap afresh (the
   model list read again first), by kind, with about how long; ▶ All gaps now and 🌙 All gaps tonight send them all in

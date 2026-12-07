@@ -89,10 +89,10 @@ import androidx.compose.material3.SmallFloatingActionButton
  */
 @Composable
 internal fun AttachedLine(
-    image: PickedImage?, files: List<PickedFile>, blindModel: Boolean, error: String?,
-    onDropImage: () -> Unit, onDropFile: (PickedFile) -> Unit,
+    images: List<PickedImage>, files: List<PickedFile>, blindModel: Boolean, error: String?,
+    onDropImage: (PickedImage) -> Unit, onDropFile: (PickedFile) -> Unit,
 ) {
-    if (image == null && files.isEmpty() && error == null) return
+    if (images.isEmpty() && files.isEmpty() && error == null) return
     for (f in files) Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             "📄 ${f.name}" + if (f.cut) " (first ${Docs.MAX_CHARS / 1000}k characters)" else "",
@@ -102,9 +102,12 @@ internal fun AttachedLine(
         TextButton(onClick = { onDropFile(f) }) { Text("✕") }
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.horizontalScroll(rememberScrollState())) {
-        image?.let { p ->
-            Image(p.preview.asImageBitmap(), "Attached image", Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-            TextButton(onClick = onDropImage) { Text("✕") }
+        // Up to 3 images, each with its ✕.
+        for ((i, p) in images.withIndex()) {
+            Image(p.preview.asImageBitmap(), "Attached image ${i + 1}", Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+            TextButton(onClick = { onDropImage(p) }) { Text("✕") }
+        }
+        if (images.isNotEmpty()) {
             if (blindModel) Text(
                 "This model can't see images: pick one with 👁 above.",
                 color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,

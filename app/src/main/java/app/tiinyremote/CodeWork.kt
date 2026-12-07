@@ -241,12 +241,14 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         image: String? = null, files: List<PickedFile> = emptyList(),
         /** On Auto without a decision model: the loaded helper picks the depth (Speed test → Auto thinking asks the helper). */
         helper: String? = null,
+        /** The second and third images (up to 3 a message, as in Chat). */
+        moreImages: List<String> = emptyList(),
     ) {
         val p = _current.value ?: run { _note.value = "Make a project first (⋮ → New project)."; return }
         if (_busy.value != null || (text.isBlank() && image == null && files.isEmpty())) return
         val before = _msgs.value
         // Shown (and kept in the conversation) with what was attached; the files' text goes to the model this once.
-        val attached = listOfNotNull(image?.let { "🖼 an image" }) + files.map { "📄 ${it.name}" }
+        val attached = listOfNotNull(image?.let { if (moreImages.isEmpty()) "🖼 an image" else "🖼 ${1 + moreImages.size} images" }) + files.map { "📄 ${it.name}" }
         val shown = (text.trim() + if (attached.isEmpty()) "" else "\n\n(Attached: ${attached.joinToString(", ")})").trim()
         _msgs.value = before + CodeMsg("user", shown) + CodeMsg("assistant", "")
         saveMsgs(p)
@@ -275,7 +277,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     val withFiles = (text.trim() + files.joinToString("") { "\n\n" + Safety.wrap(it.name, it.text) }).trim()
                     convo.put(JSONObject().put("role", "user").put("content",
                         if (image == null) withFiles
-                        else JSONArray().put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", image)))
+                        else JSONArray().also { a -> MultiImage.parts(listOf(image) + moreImages).forEach { a.put(it) } }
                             .also { a -> if (withFiles.isNotBlank()) a.put(JSONObject().put("type", "text").put("text", withFiles)) }))
                     val tools = toolSpecs(mode == "build")
                     // A model not marked for tool use answers in one go (with code to copy) instead of using the files.
@@ -346,7 +348,16 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             val d = try {
                                 Work.labelled("Code: working on a project") { c.streamChat(sent, onDelta, { halt.get() || watch.looped }) }
                             } catch (e: MediaException) {
-                                if (!Tools.samplingRefused(e, model, sent)) throw e
+                                when {
+                                    // More images than this model takes: once more with one, and one from now on.
+                                    MultiImage.refused(e) && MultiImage.count(convo) > 1 -> {
+                                        MultiImage.learnOne(getApplication<Application>(), model)
+                                        MultiImage.keepOne(convo)
+                                        ApiLog.add("${model.substringAfterLast('/')} takes one image per message (${e.message?.take(120)}): sent again with the first, and one from now on", "Code", isProblem = true)
+                                        _note.value = "${model.substringAfterLast('/')} takes one image per message: sent again with the first image only."
+                                    }
+                                    !Tools.samplingRefused(e, model, sent) -> throw e
+                                }
                                 Work.labelled("Code: working on a project") { c.streamChat(body(), onDelta, { halt.get() || watch.looped }) }
                             }
                             // How long models really think, to set the room from measurements (logged every time).
