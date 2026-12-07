@@ -87,6 +87,10 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
     var editing by remember { mutableStateOf<Automation?>(null) }
     var section by av::section // list, results, connectors; kept in the view model, so coming back opens the same one
     var agentInfo by remember { mutableStateOf(false) }
+    // The automations' 🔍 Search and sorting (newest first unless chosen otherwise; kept).
+    var autoSearching by remember { mutableStateOf(false) }
+    var autoQuery by remember { mutableStateOf("") }
+    var autoSort by rememberSaveable { mutableStateOf(st.setting("auto.sort", "new")) }
     LaunchedEffect(Unit) {
         if (av.cameBack) av.cameBack = false
         else {
@@ -115,7 +119,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
         when (section) {
             "results" -> {
                 val hidden by av.hidden.collectAsState()
-                ResultsList((runs + nasRuns).filter { it.id !in hidden }, st, av, openChat)
+                ResultsList((runs + nasRuns).filter { it.id !in hidden }, st, av, openChat, kinds = list.associate { it.id to it.kind })
             }
             "connectors" -> ConnectorsCard(conn, av, openLogs)
             else -> {
@@ -140,7 +144,24 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
                     }
                 }
                 if (list.isEmpty()) Text("No automations yet.", style = MaterialTheme.typography.bodyMedium)
-                for (a in list) {
+                val lastAt = (runs + nasRuns).groupBy { it.automationId }.mapValues { (_, r) -> r.maxOf { it.at } }
+                if (list.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { SettingDropdown("Sort", AUTO_SORTS, autoSort) { autoSort = it; st.setSetting("auto.sort", it) } }
+                    if (!autoSearching) SearchButton { autoSearching = true }
+                }
+                if (autoSearching) SearchField(autoQuery, { autoQuery = it }, onClose = { autoSearching = false; autoQuery = "" }, hint = "Names and instructions")
+                val created = list.withIndex().associate { (i, a) -> a.id to i } // saved in the order they were made
+                val shownList = list.filter { Find.matchesAny(autoQuery, it.name, it.instruction, it.sourceArg) }.let { l ->
+                    when (autoSort) {
+                        "name" -> l.sortedBy { it.name.lowercase() }
+                        "kind" -> l.sortedWith(compareBy<Automation> { it.kind }.thenBy { it.name.lowercase() }) // agents, then processes
+                        "last" -> l.sortedByDescending { lastAt[it.id] ?: 0L }
+                        "next" -> l.sortedBy { a -> (if (a.enabled) AutoScheduler.next(a) else null)?.atZone(java.time.ZoneId.systemDefault())?.toEpochSecond() ?: Long.MAX_VALUE }
+                        else -> l.sortedByDescending { created[it.id] ?: 0 }
+                    }
+                }
+                if (autoQuery.isNotBlank() && shownList.isEmpty()) Text("No automation matches.", style = MaterialTheme.typography.bodyMedium)
+                for (a in shownList) {
                     val last = (runs + nasRuns).filter { it.automationId == a.id }.maxByOrNull { it.at }
                     AutomationCard(a, running[a.id], last, onEdit = { editing = a }, onRun = { av.runNow(a) }, onEnable = { av.setEnabled(a, it) })
                 }
@@ -195,7 +216,14 @@ private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, onEdit
 }
 
 /** How Automate's results can be ordered. */
-private val RESULT_SORTS = listOf("new" to "Newest first", "old" to "Oldest first", "name" to "By automation", "problems" to "Problems first")
+private val RESULT_SORTS = listOf(
+    "new" to "Newest first", "name" to "By automation", "kind" to "By type (agent, process)", "old" to "Oldest first", "problems" to "Problems first",
+)
+
+/** The automations' order (newest first is the standard). */
+private val AUTO_SORTS = listOf(
+    "new" to "Newest first", "name" to "A–Z", "kind" to "By type (agent, process)", "last" to "Last run", "next" to "Next run",
+)
 
 /**
  * Automate → Results: sorted as chosen (by automation: grouped under its name), long-press to mark (as in the
@@ -203,7 +231,15 @@ private val RESULT_SORTS = listOf("new" to "Newest first", "old" to "Oldest firs
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ResultsList(all: List<AutoRun>, st: StudioViewModel, av: AutoViewModel, openChat: () -> Unit) {
+private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewModel, openChat: () -> Unit, kinds: Map<String, String> = emptyMap()) {
+    // 🔍 Search the results (name and text), and From: one automation's results only.
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var fromPicked by rememberSaveable { mutableStateOf("") }
+    // By automation (its id; the newest name shown). One whose results are all gone stops filtering by itself.
+    val sources = all0.sortedByDescending { it.at }.distinctBy { it.automationId }.map { it.automationId to it.name }.sortedBy { it.second.lowercase() }
+    val from = fromPicked.takeIf { f -> sources.any { it.first == f } } ?: ""
+    val all = all0.filter { (from.isEmpty() || it.automationId == from) && Find.matchesAny(query, it.name, it.text) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val ctx = LocalContext.current
     var sort by rememberSaveable { mutableStateOf("new") }
@@ -213,6 +249,7 @@ private fun ResultsList(all: List<AutoRun>, st: StudioViewModel, av: AutoViewMod
         "old" -> all.sortedBy { it.at }
         "name" -> all.sortedWith(compareBy<AutoRun> { it.name.lowercase() }.thenByDescending { it.at })
         "problems" -> all.sortedWith(compareBy<AutoRun> { it.ok }.thenByDescending { it.at })
+        "kind" -> all.sortedWith(compareBy<AutoRun> { kinds[it.automationId] ?: "~" }.thenByDescending { it.at })
         else -> all.sortedByDescending { it.at }
     }
     val marked = runs.filter { it.id in selected }
@@ -241,10 +278,16 @@ private fun ResultsList(all: List<AutoRun>, st: StudioViewModel, av: AutoViewMod
         TextButton(onClick = { share(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
         TextButton(onClick = { av.deleteRuns(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
         TextButton(onClick = { selected = emptySet() }) { Text("✕") }
-    } else if (all.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { SettingDropdown("Sort", RESULT_SORTS, sort) { sort = it } }
+    } else if (all0.isNotEmpty()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { SettingDropdown("Sort", RESULT_SORTS, sort) { sort = it } }
+            if (!searching) SearchButton { searching = true }
+        }
+        if (sources.size > 1) SettingDropdown("From", listOf("" to "All automations") + sources, from) { fromPicked = it }
+        if (searching) SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Names and results")
     }
-    if (all.isEmpty()) Text("No results yet. Run an automation, or wait for its time.", style = MaterialTheme.typography.bodyMedium)
+    if (all0.isEmpty()) Text("No results yet. Run an automation, or wait for its time.", style = MaterialTheme.typography.bodyMedium)
+    else if (all.isEmpty()) Text("No result matches.", style = MaterialTheme.typography.bodyMedium)
     else if (marked.isEmpty()) Text(
         "Long-press a result to mark it (then tap others): share or delete several at once.",
         style = MaterialTheme.typography.bodySmall,

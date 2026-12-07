@@ -7,7 +7,21 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.8.0** (Automate → Connectors → Set up NAS, step 5).
+- Update the NAS agent to **2.8.1** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.8.4
+- **🔍 Search** where lists get long: this chat (↑ ↓ through the matches) and History (titles and messages;
+  encrypted chats only while open), Code (the conversation, the project's files, and Find a project from 6 projects),
+  Automate (automations and results) and Activity (the log; Share sends what's shown).
+- **Automate:** automations sort newest first, A–Z, by type, last run or next run; results also by type, and From:
+  one automation's results.
+- **Settings in your order:** they start A–Z now; long-press a section's title and drag it elsewhere; ↺ A–Z
+  sorts them again.
+- **🔁 Another model:** under an answer, the same question (with the chat up to it) to a model you pick, loaded
+  first if needed; its answer comes at the end of the chat, named with the question. The chat keeps its own model.
+- **Next steps after an error:** an error offers the likely fix as a button (System test, Settings, Models,
+  Activity).
+- **What's new:** after an update, only what changed since your last version, each with a button to it.
 
 ## What's new in 5.8.3 (NAS agent 2.8.1)
 - **Encrypted chats:** Chat options → 🔒 Encrypt this chat keeps a chat's file encrypted (AES-256-GCM, a key that
@@ -19,7 +33,7 @@ Download the .apk below on your phone and open it to install or update (or in th
   and older it also blocks screenshots.
 - **Plain http only to private addresses:** the Tiiny, SearXNG and ntfy (app and NAS agent) are reached over plain
   http only at private addresses (your home network, the VPN); anything else needs https, so the API key never
-  crosses the internet unencrypted. Names are looked up each time. Pages the chat reads from the web stay as they are.
+  crosses the internet unencrypted. Names are looked up (kept 30 s). Pages the chat reads from the web stay as they are.
 - Update the NAS agent to **2.8.1** (Automate → Connectors → Set up NAS, step 5).
 
 ## What's new in 5.8.2

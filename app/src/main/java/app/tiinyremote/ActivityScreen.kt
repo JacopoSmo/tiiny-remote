@@ -76,7 +76,10 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
     // Which kinds to show (empty = all), and "problems only"; remembered.
     var shown by remember { mutableStateOf(prefs.getStringSet("types", emptySet())!!.toSet()) }
     var problems by remember { mutableStateOf(prefs.getBoolean("problems", false)) }
-    val list = entries.filter { (shown.isEmpty() || it.type in shown) && (!problems || it.error) }
+    // 🔍 Search: within the chosen kinds, the entries holding every word.
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val list = entries.filter { (shown.isEmpty() || it.type in shown) && (!problems || it.error) && Find.matchesAny(query, it.text, it.type) }
     val compact = LocalUi.current.compact
     // Long-press picks entries: then Share and Copy send only those (an error with what came before and after it).
     var picked by remember { mutableStateOf(setOf<Long>()) }
@@ -111,6 +114,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
             }
         }
         if (s.unlocking) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (searching) SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Search the log")
         // Filter buttons, each in its kind's colour.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(
@@ -153,14 +157,15 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
             TextButton(onClick = { picked = emptySet() }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) }
         } else Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${list.size} entr${if (list.size == 1) "y" else "ies"}" + if (shown.isNotEmpty() || problems) " shown" else "",
+                "${list.size} entr${if (list.size == 1) "y" else "ies"}" + if (shown.isNotEmpty() || problems || query.isNotBlank()) " shown" else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
             // The Tiiny's own request statistics, added to the log as one entry.
+            if (!searching) SearchButton { searching = true }
             TextButton(onClick = { vm.logTiinyStats() }, enabled = s.device == DeviceState.ONLINE) { BtnLabel("Tiiny stats", symbol = "📊") }
-            TextButton(onClick = { shareLog(ctx, s, shown.takeIf { it.isNotEmpty() }, problems) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
+            TextButton(onClick = { shareLog(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() }) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
             DangerButton("Clear", onClick = { vm.clearLog() }, icon = androidx.compose.material.icons.Icons.Filled.Clear, twice = true)
         }
         Text(

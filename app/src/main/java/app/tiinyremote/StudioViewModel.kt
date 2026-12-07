@@ -163,6 +163,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun setEncrypted(id: String, on: Boolean) {
         if (on) encrypted.add(id) else encrypted.remove(id)
         keepEncryptedList()
+        searchText.remove(id) // History search's plain copy of its text
         // Its draft leaves the saved drafts at once.
         if (on) prefs.edit().putString("chat.drafts", JSONObject(drafts.filterKeys { it !in encrypted }).toString()).apply()
         saveChat(id) // not while incognito: the switch is off then (ChatScreen)
@@ -440,6 +441,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     moreImages = pics.drop(1),
                     fullImages = o.optJSONArray("images_full")?.let { f -> (0 until f.length()).map { f.optInt(it) }.filter { it in pics.indices }.toSet() } ?: emptySet(),
                     imagesSmall = o.optBoolean("images_small"),
+                    by = o.optString("by").takeIf { it.isNotBlank() },
                     fileName = o.optString("file_name").takeIf { it.isNotBlank() },
                     fileText = o.optString("file_text").takeIf { it.isNotBlank() },
                     fileSummary = o.optString("file_summary").takeIf { it.isNotBlank() },
@@ -526,6 +528,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             if (m.moreImages.isNotEmpty()) o.put("images_more", JSONArray(m.moreImages))
             if (m.fullImages.isNotEmpty()) o.put("images_full", JSONArray(m.fullImages.sorted()))
             if (m.imagesSmall) o.put("images_small", true)
+            m.by?.let { o.put("by", it) }
             m.fileName?.let { o.put("file_name", it) }
             m.fileText?.let { o.put("file_text", it) }
             m.fileSummary?.let { o.put("file_summary", it) }
@@ -550,6 +553,57 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     internal fun upd(id: String, f: (List<ChatMsg>) -> List<ChatMsg>) = _all.update { all ->
         val cur = all[id] ?: return@update all
         all + (id to f(cur))
+    }
+
+    /**
+     * 🔁 Another model: [question] (a message of this chat) asked again of [model], with the chat up to it; its answer
+     * comes at the end, named (and isn't sent with later questions).
+     * The chat keeps its own model ([keep]). Attached files aren't sent again.
+     */
+    fun askAnother(
+        question: ChatMsg, model: ModelInfo, keep: String, depth: String, chatMode: String, wantsTools: Boolean, wantsWeb: Boolean,
+        models: List<ModelInfo>,
+    ) {
+        val at = _all.value[_currentChat.value]?.indexOfFirst { it === question }?.takeIf { it >= 0 } ?: return
+        sendNow(
+            model.id, question.text, question.image?.takeIf { model.seesImages }, depth, chatMode, wantsTools, wantsWeb, false, models,
+            question.fileName?.let { PickedFile(it, question.fileText.orEmpty(), false) },
+            keepModel = keep, moreImages = if (model.seesImages) question.moreImages else emptyList(), fullImages = question.fullImages,
+            answerBy = model.name, contextUpTo = at,
+        )
+    }
+
+    /**
+     * History's 🔍 Search: the chats whose title or messages hold every word of [q], and how many encrypted chats
+     * weren't searched (closed ones aren't opened for it).
+     */
+    private val searchText = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String>>()
+
+    suspend fun searchChats(q: String): Pair<Set<String>, Int> = withContext(Dispatchers.IO) {
+        val hits = HashSet<String>()
+        var skipped = 0
+        for (c in _chatList.value) {
+            val open = _all.value[c.id]
+            val title = customTitles[c.id] ?: autoTitles[c.id] ?: c.title
+            if (open != null) {
+                if (Find.matches(title + "\n" + open.joinToString("\n") { listOfNotNull(it.text, it.fileName, it.by).joinToString("\n") }, q)) hits += c.id
+                continue
+            }
+            if (c.id in encrypted) { skipped++; continue }
+            if (coroutineContext[kotlinx.coroutines.Job]?.isActive == false) return@withContext hits to skipped // a newer search took over
+            // A chat's text is read once per change (the next search uses it again).
+            val text = searchText[c.id]?.takeIf { it.first == c.updated }?.second ?: try {
+                val o = JSONObject(chatFile(c.id).readText())
+                val a = o.optJSONArray("messages") ?: JSONArray()
+                (0 until a.length()).joinToString("\n") { i ->
+                    a.optJSONObject(i)?.let { m -> m.optString("text") + "\n" + m.optString("file_name") } ?: ""
+                }.also { searchText[c.id] = c.updated to it }
+            } catch (e: Throwable) { // also a chat too big for the memory: left out
+                continue
+            }
+            if (Find.matches(title + "\n" + text, q)) hits += c.id
+        }
+        hits to skipped
     }
 
     /** Marks (or unmarks) image [i] of message [m] in the current chat as ◎ Full size: it isn't shrunk later. */
@@ -996,6 +1050,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         decided: String? = null,
         moreImages: List<String> = emptyList(),
         fullImages: Set<Int> = emptySet(),
+        /** 🔁 Another model: the question again, for another model (named on its answer). */
+        answerBy: String? = null,
+        /** 🔁 Another model: the chat up to the question (its place); the question isn't added again. */
+        contextUpTo: Int? = null,
     ) {
         val id = _currentChat.value
         if (id in _busyChats.value || (text.isBlank() && image == null && file == null)) return
@@ -1024,9 +1082,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (_resumed.value == id) _resumed.value = null
         if (image != null) lastImages[id] = image
         val more = if (image != null) moreImages.take(MultiImage.MAX - 1) else emptyList()
-        var history = (_all.value[id] ?: emptyList()) +
-            ChatMsg("user", text.trim(), image = image, moreImages = more, fullImages = fullImages.filter { it <= more.size }.toSet(), fileName = file?.name, fileText = file?.text)
-        upd(id) { history + ChatMsg("assistant", "") }
+        val base = _all.value[id] ?: emptyList()
+        val askedMsg = ChatMsg("user", text.trim(), image = image, moreImages = more, fullImages = fullImages.filter { it <= more.size }.toSet(), fileName = file?.name, fileText = file?.text)
+        // 🔁 Another model: the model sees the chat only up to that question (not the first answer, nor what came after);
+        // the chat itself gets only the new answer, at its end, saying which question it answers.
+        var history = if (contextUpTo != null) base.take(contextUpTo) + askedMsg else base + askedMsg
+        val byWhom = answerBy?.let { b -> "$b, to: “${text.trim().replace(Regex("\\s+"), " ").take(60)}${if (text.trim().length > 60) "…" else ""}”" }
+        upd(id) { (if (contextUpTo != null) base else history) + ChatMsg("assistant", "", by = byWhom) }
         saveChat(id)
         _busyChats.update { it + id }
         val chatStop = AtomicBoolean(false)
@@ -1048,7 +1110,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         upd(id) { l -> l.map { changed[it] ?: it } }
                         saveChat(id)
                     }
-                    val shown = history.filter { !(it.role == "assistant" && it.text.isBlank()) }
+                    // 🔁 Another model's answers are side answers: not sent with later questions (two answers in a row,
+                    // one to a question asked again, would confuse the model and some refuse them).
+                    val shown = history.filter { !(it.role == "assistant" && (it.text.isBlank() || it.by != null)) }
                     val convo = JSONArray()
                     val mode = Tools.thinkingMode(c, model)
                     // The depth actually used: Auto picks one from the question; gpt-oss can't stop thinking, so Off is Low there.
@@ -1096,7 +1160,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     val (learntRoom, learntFrom) = if (level == "off") 4096 to 0 else ThinkRoom.room(getApplication(), "chat", model, level)
                     var maxTokens = learntRoom
                     var learntBy = learntFrom
-                    val notes = helper?.let { condenseIfLong(id, c, it, shown) }
+                    // 🔁 Another model: not condensed (the saved notes cover the whole chat, past the question).
+                    val notes = if (contextUpTo != null) null else helper?.let { condenseIfLong(id, c, it, shown) }
                     if (notes != null) {
                         system += "\n\nNotes on the earlier part of this conversation (condensed):\n" + notes.second
                         convo.put(JSONObject().put("role", "system").put("content", system))

@@ -311,8 +311,11 @@ fun Fold(
     val prefs = androidx.compose.runtime.remember { ctx.getSharedPreferences("folds", android.content.Context.MODE_PRIVATE) }
     var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(prefs.getBoolean(key, open)) }
     if (openNow && !shown) androidx.compose.runtime.SideEffect { shown = true }
+    // Settings: a long-pressed title drags its section; while one is dragged, all are shown folded (SettingsSections).
+    val drag = LocalSectionDrag.current
     androidx.compose.foundation.layout.Row(
-        modifier.fillMaxWidth().clickable { shown = !shown; prefs.edit().putBoolean(key, shown).apply() }.padding(vertical = 4.dp),
+        modifier.fillMaxWidth().then(drag?.modifier?.invoke(key) ?: Modifier)
+            .clickable { if (drag?.justDragged?.invoke() != true) { shown = !shown; prefs.edit().putBoolean(key, shown).apply() } }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
@@ -321,7 +324,7 @@ fun Fold(
         }
         Text(if (shown) "▾" else "▸", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (shown) content()
+    if (shown && drag?.folded != true) content()
 }
 
 
