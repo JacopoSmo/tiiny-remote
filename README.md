@@ -50,17 +50,20 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   model, Save or incognito, web search (your SearXNG, else Tavily, Bing,
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and a jump-to-newest button.
+  🔍 Search this chat and History; 🔁 Another model under an answer; an error offers its next step as a button.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; images and
   files attached as in Chat; the same Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room
   to think (Ask, Learn 8k–64k; Build 16k–128k) is learnt per model and depth from its own answers (shown in the thinking
   menu, with Reset); Auto never thinks less than Medium there; files to
   edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser), Share as .zip and GitHub (import, push, new private
   repository).
+  🔍 Search the conversation and the project's files; Find a project.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
   around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.8.0; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe.
+  Sort automations (newest, A–Z, type, last or next run) and results (also by type, From: one automation); 🔍 Search both.
 - **Translate:** typed text, a photo (or any image) or speech.
 - **Create:** 3D · Audio · Image · Text · Video, each with its choices: images (create, edit, describe, read text), voice (built-in, described or cloned; with TiinyOS 0.1.61 heard while it's spoken), transcription, loops and
   songs, video, 3D models, text embedding, reranking and classification. Results are kept in the Gallery (search,
@@ -78,8 +81,11 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **VPN:** automatic WireGuard switching (on away from home, off at home), 🛡 in the status bar while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.
   DuckDuckGo's App Tracking Protection) isn't taken for WireGuard.
 - **Activity:** one colour-coded log with filters and Share (secrets and the phone's own address removed).
+  🔍 Search the log.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
 - **Help:** a welcome tour at the first start and a ? beside every page's title.
+- **What's new:** after an update, only what changed since your last version, each with a button to it.
+- **Settings in your order:** long-press a section's title and drag it; ↺ A–Z puts them in order again.
 - **Sidebar and navigation:** Start on top, the pages alphabetical (your own order and start screen with ⚙), ⏻ to shut the app down completely, ← Back and
   → Next (forward again after going back).
 - **Display:** a compact layout for square screens (e.g. Unihertz Titan 2), sizes (menus and dialogs included),
