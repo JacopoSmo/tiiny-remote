@@ -87,6 +87,13 @@ def read_token():
             before = f.read().strip()
     except OSError:
         before = None
+    changed = before is not None and before != seen and os.path.exists(TOKEN_F)
+    if changed:
+        try:
+            os.remove(TOKEN_F)  # first: the change is noted only once the old token is gone
+        except OSError as e:
+            print(f"Token: AGENT_TOKEN changed, but the one from 🔑 New key couldn't be removed ({e}).", flush=True)
+            before = seen  # not noted: tried again next start
     if before != seen:
         try:
             fd = os.open(TOKEN_ENV_F + ".part", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -95,11 +102,7 @@ def read_token():
             os.replace(TOKEN_ENV_F + ".part", TOKEN_ENV_F)
         except OSError:
             pass
-    if before is not None and before != seen and os.path.exists(TOKEN_F):
-        try:
-            os.remove(TOKEN_F)
-        except OSError:
-            pass
+    if changed and not os.path.exists(TOKEN_F):
         print("Token: AGENT_TOKEN changed in docker-compose.yml, so it replaces the one from 🔑 New key.", flush=True)
         return env
     try:
@@ -2910,7 +2913,7 @@ def run_job(j):
         PROGRESS.pop(jid, None)
         cur.update(status="running", started=int(started * 1000), progress="")
         save(JOBS_F, lst)
-    bump("jobs", cur.get("app"))
+    bump("jobs", app)
     with LOCK:
         # As it is now: "Run now" may have changed a night job while it waited.
         night = cur.get("when") == "night"
@@ -3770,7 +3773,7 @@ class Handler(BaseHTTPRequestHandler):
         body = json.dumps(obj).encode()
         self.send_response(code)
         if retry_after:
-            self.send_header("Retry-After", str(int(retry_after)))
+            self.send_header("Retry-After", str(max(1, math.ceil(retry_after))))
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -4077,12 +4080,14 @@ def rotate(h):
         last = max(ROTATE["at"], os.path.getmtime(TOKEN_F))
     except OSError:
         last = ROTATE["at"]
+    last = min(last, time.time())  # a clock set back doesn't block it
     wait = 300 - (time.time() - last)
     if wait > 0:
         ROTATE_LOCK.release()
         return h.reply(429, {"error": "A new key was made a moment ago: try again in 5 minutes."}, retry_after=wait)
-    if CURRENT_JOB["id"] or RUNNING:
-        # Starting again would stop it half-way (and a model loading on the Tiiny with it).
+    # Held until the agent starts again: no job or automation starts meanwhile (stopping it half-way would upset a
+    # model loading on the Tiiny).
+    if RUNNING or not RUN_LOCK.acquire(blocking=False):
         ROTATE_LOCK.release()
         return h.reply(409, {"error": "A job or automation is running on the agent: try again when it's done."})
     try:
@@ -4102,6 +4107,7 @@ def rotate(h):
         os.replace(os.path.join(NEXT_DIR, "token.part"), os.path.join(NEXT_DIR, "token"))  # last: the set is whole
     except Exception as e:
         shutil.rmtree(NEXT_DIR, ignore_errors=True)
+        RUN_LOCK.release()
         ROTATE_LOCK.release()
         return h.reply(500, {"error": f"Couldn't make the new key: {e}"})
     try:
@@ -4109,6 +4115,7 @@ def rotate(h):
     except Exception:
         # The app didn't get it: the new key is dropped (never put in place on a later start) and the old one stays.
         shutil.rmtree(NEXT_DIR, ignore_errors=True)
+        RUN_LOCK.release()
         ROTATE_LOCK.release()
         log("New key not sent: the app's connection closed first. The old key stays.")
         raise

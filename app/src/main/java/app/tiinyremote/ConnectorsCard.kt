@@ -405,7 +405,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                                 "or the token was seen. Another app using this agent then needs the new token.",
                         )
                     },
-                    confirmButton = { TextButton(onClick = { rotateAsk = false; av.saveConnectors(current()); av.rotateNas(current()) { token = it } }) { BtnLabel("Make a new key", symbol = "🔑") } },
+                    confirmButton = { TextButton(onClick = { rotateAsk = false; av.keepConnectors(current()); av.rotateNas(current()) { token = it } }) { BtnLabel("Make a new key", symbol = "🔑") } },
                     dismissButton = { TextButton(onClick = { rotateAsk = false }) { BtnLabel("Cancel", symbol = "✕") } },
                 )
                 // The pinned certificate of the encrypted link (agent 1.7+): only needed after setting the agent up anew.

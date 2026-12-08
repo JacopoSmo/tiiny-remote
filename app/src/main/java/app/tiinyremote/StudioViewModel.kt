@@ -186,6 +186,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         _suggestions.update { it - shut }
         _lockedChats.update { it + shut }
     }
+    /** The NAS agent's events reach the app (agent 2.9.0+): the 2-minute look for finished jobs isn't needed. */
+    @Volatile private var waiting = false
     private val osChecked = AtomicBoolean(false)
 
     private val _note = MutableStateFlow<String?>(null)
@@ -666,8 +668,6 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The NAS agent's events reach the app (agent 2.9.0+): the 2-minute look for finished jobs isn't needed. */
-    @Volatile private var waiting = false
 
     fun syncNas() {
         viewModelScope.launch(Dispatchers.IO) {
