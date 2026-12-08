@@ -9,6 +9,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.9.0** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.11
+- **Lighter code:** chat storage (saving, the index, encrypted chats, History search) has its own file, and every
+  build now checks that no code is left unused. Nothing changes in use; chats stay where they are.
+- **Dates follow the phone's language** after a language change, without restarting the app.
+
 ## What's new in 5.8.10 (NAS agent 2.9.0)
 - **🔑 New key for the agent** (Automate → Connectors → NAS agent): a new token and certificate in one step, e.g.
   after a phone was lost; the app keeps the new token and pins the new certificate once the agent shows it.

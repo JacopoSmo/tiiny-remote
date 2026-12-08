@@ -153,11 +153,9 @@ object Notifier {
     private val ids = AtomicInteger(100)
 
     private fun channels(ctx: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = ctx.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(WORK, "Working in the background", NotificationManager.IMPORTANCE_LOW))
-            nm.createNotificationChannel(NotificationChannel(DONE, "Finished jobs", NotificationManager.IMPORTANCE_DEFAULT))
-        }
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(WORK, "Working in the background", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(DONE, "Finished jobs", NotificationManager.IMPORTANCE_DEFAULT))
     }
 
     private fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
@@ -190,10 +188,8 @@ object Notifier {
     fun update(ctx: Context, version: String) {
         val app = ctx.applicationContext
         if (!allowed(app)) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            app.getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(NotificationChannel("updates", "App updates", NotificationManager.IMPORTANCE_DEFAULT))
-        }
+        app.getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel("updates", "App updates", NotificationManager.IMPORTANCE_DEFAULT))
         val n = NotificationCompat.Builder(app, "updates")
             .setSmallIcon(R.drawable.ic_stat_tiiny)
             .setContentTitle("${AppUpdate.appName(app)} $version is out")
@@ -210,10 +206,8 @@ object Notifier {
     fun automation(ctx: Context, run: AutoRun) {
         val app = ctx.applicationContext
         if (!allowed(app)) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            app.getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(NotificationChannel("automations", "Automate", NotificationManager.IMPORTANCE_DEFAULT))
-        }
+        app.getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel("automations", "Automate", NotificationManager.IMPORTANCE_DEFAULT))
         val title = if (run.ok) run.name else "${run.name} didn't work"
         // Plain text: links as their words, list stars as bullets, no Markdown signs.
         val text = run.text.replace(Regex("\\[([^\\]]+)]\\([^)]*\\)"), "$1").replace(Regex("(?m)^\\s*[*-]\\s+"), "• ")
