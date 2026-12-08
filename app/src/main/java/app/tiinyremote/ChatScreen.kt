@@ -222,7 +222,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 )
                             }
                             else -> {
-                                // A–Z by name (☑/☐ and the sign before it don't count).
+                                // Switches A–Z, then Mode and Thinking, then the actions A–Z.
                                 DropdownMenuItem(text = { SignText((if (canMake) "☑ " else "☐ ") + sign("Can make things") + " Can make things") }, onClick = { canMake = !canMake })
                                 DropdownMenuItem(
                                     text = { SignText((if (st.isEncrypted(current)) "☑ " else "☐ ") + "🔒 Encrypt" + if (!saving) " (not while incognito)" else "") },
@@ -234,7 +234,18 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                     enabled = helperM != null, modifier = Modifier.whyOff(off((helperM == null) to "No helper model: choose one in Test.")),
                                     onClick = { toggleHelper() },
                                 )
+                                DropdownMenuItem(text = { SignText((if (suggest) "☑ " else "☐ ") + sign("Suggestions") + " Suggestions") }, onClick = { toggleSuggest() })
+                                DropdownMenuItem(
+                                    text = { SignText((if (web && hasSearx) "☑ " else "☐ ") + sign("Web search") + " Web search") },
+                                    enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")),
+                                    onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") },
+                                )
                                 DropdownMenuItem(text = { SignText("🎚 Mode: $modeLabel  ▸") }, onClick = { sub = "mode" })
+                                DropdownMenuItem(
+                                    text = { SignText("💭 Thinking: " + (if (thinksNow) DEPTH_LABELS[shownDepth] else "—") + "  ▸") },
+                                    enabled = thinksNow, modifier = Modifier.whyOff(off(!thinksNow to "This model doesn't think: nothing to set.")),
+                                    onClick = { sub = "depth" },
+                                )
                                 DropdownMenuItem(text = { SignText("＋ New chat") }, enabled = msgs.isNotEmpty() || current in locked || current in unreadable, modifier = Modifier.whyOff(off((msgs.isEmpty() && current !in locked && current !in unreadable) to "This chat is new already.")), onClick = { st.newChat(); options = false })
                                 DropdownMenuItem(
                                     text = { SignText("🔍 Search") }, enabled = msgs.isNotEmpty(), modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.")),
@@ -245,21 +256,10 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                     modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first.")),
                                     onClick = { sub = "share" },
                                 )
-                                DropdownMenuItem(text = { SignText((if (suggest) "☑ " else "☐ ") + sign("Suggestions") + " Suggestions") }, onClick = { toggleSuggest() })
                                 DropdownMenuItem(
                                     text = { SignText("📝 Summarise") },
                                     enabled = msgs.isNotEmpty() && !busy && helperBusy == null, modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first.", (helperBusy != null) to WhyOff.HELPER)),
                                     onClick = { options = false; st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
-                                )
-                                DropdownMenuItem(
-                                    text = { SignText("💭 Thinking: " + (if (thinksNow) DEPTH_LABELS[shownDepth] else "—") + "  ▸") },
-                                    enabled = thinksNow, modifier = Modifier.whyOff(off(!thinksNow to "This model doesn't think: nothing to set.")),
-                                    onClick = { sub = "depth" },
-                                )
-                                DropdownMenuItem(
-                                    text = { SignText((if (web && hasSearx) "☑ " else "☐ ") + sign("Web search") + " Web search") },
-                                    enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")),
-                                    onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") },
                                 )
                             }
                         }
@@ -272,7 +272,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val thinks = model?.thinks == true
         val makes = model?.makesThings == true
         if (!ui.compact) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            // A–Z, as in the options menu.
+            // As in the options menu: switches A–Z, then Mode and Thinking, then the actions A–Z.
             FilterChip(selected = canMake, onClick = { canMake = !canMake }, label = { SignText(tag("Can make things")) })
             Spacer(Modifier.width(8.dp))
             FilterChip(
@@ -284,23 +284,16 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 FilterChip(selected = s.settings.helperOn, onClick = { toggleHelper() }, label = { SignText(tag("Helper")) })
             }
             Spacer(Modifier.width(8.dp))
+            FilterChip(selected = suggest, onClick = { toggleSuggest() }, label = { SignText(tag("Suggestions")) })
+            Spacer(Modifier.width(8.dp))
+            FilterChip(selected = web && hasSearx, onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") }, enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")), label = { SignText(tag("Web search")) })
+            Spacer(Modifier.width(8.dp))
             Box {
                 FilterChip(selected = chatMode != "normal", onClick = { sub = "mode" }, label = { SignText("🎚 Mode: $modeLabel ▾") })
                 ScaledDropdownMenu(expanded = sub == "mode", onDismissRequest = { sub = null }) {
                     ModeChoices(chatMode) { setMode(it); sub = null }
                 }
             }
-            Spacer(Modifier.width(8.dp))
-            TextButton(onClick = { st.newChat() }, enabled = msgs.isNotEmpty() || current in locked || current in unreadable, modifier = Modifier.whyOff(off((msgs.isEmpty() && current !in locked && current !in unreadable) to "This chat is new already."))) { BtnLabel("New chat", symbol = SIGN_ADD) }
-            Spacer(Modifier.width(8.dp))
-            if (msgs.isNotEmpty()) SearchButton { searching = true }
-            Spacer(Modifier.width(8.dp))
-            FilterChip(selected = suggest, onClick = { toggleSuggest() }, label = { SignText(tag("Suggestions")) })
-            Spacer(Modifier.width(8.dp))
-            TextButton(
-                onClick = { st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
-                enabled = msgs.isNotEmpty() && !busy && helperBusy == null, modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first.", (helperBusy != null) to WhyOff.HELPER)),
-            ) { BtnLabel("Summarise", symbol = "📝") }
             Spacer(Modifier.width(8.dp))
             Box {
                 val shownDepth = if (model?.alwaysThinks == true && depth == "off") "low" else depth
@@ -315,7 +308,14 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 }
             }
             Spacer(Modifier.width(8.dp))
-            FilterChip(selected = web && hasSearx, onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") }, enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")), label = { SignText(tag("Web search")) })
+            TextButton(onClick = { st.newChat() }, enabled = msgs.isNotEmpty() || current in locked || current in unreadable, modifier = Modifier.whyOff(off((msgs.isEmpty() && current !in locked && current !in unreadable) to "This chat is new already."))) { BtnLabel("New chat", symbol = SIGN_ADD) }
+            Spacer(Modifier.width(8.dp))
+            if (msgs.isNotEmpty()) SearchButton { searching = true }
+            Spacer(Modifier.width(8.dp))
+            TextButton(
+                onClick = { st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
+                enabled = msgs.isNotEmpty() && !busy && helperBusy == null, modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first.", (helperBusy != null) to WhyOff.HELPER)),
+            ) { BtnLabel("Summarise", symbol = "📝") }
         }
         encryptWhy?.let { w -> ScaledAlertDialog(onDismissRequest = { encryptWhy = null }, title = { Text("🔒 Encrypt this chat") }, text = { Text(w) },
             confirmButton = { TextButton(onClick = { encryptWhy = null }) { Text("OK") } }) }

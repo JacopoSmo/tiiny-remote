@@ -22,6 +22,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.17" to listOf(
+            Item("↕", "Chat options in groups", "On/off switches first (A to Z), then Mode and Thinking, then the actions (A to Z)."),
+            Item("＋", "Attach A to Z", "Chat and Code: File, Image from the Gallery, Image from the phone, Take a photo."),
+        ),
         "5.8.16" to listOf(
             Item("↕", "A to Z", "Settings, Chat options, Test automations, Translate and the NPU list in alphabetical order; Chat options say just Encrypt, Search, Share, Summarise."),
             Item("📊", "Model statistics, clearer", "Speed with its average; quality per set (Quick check, Reference, Quality), places among installed models."),

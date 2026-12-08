@@ -11,6 +11,9 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 ## What's new in 5.8.17
 - **Attach (＋ in Chat and Code) A to Z:** File, Image from the Gallery, Image from the phone, Take a photo.
+- **Chat options in groups:** the on/off switches first, A to Z (Can make things, Encrypt, Helper, Suggestions, Web
+  search), then Mode and Thinking, then the actions, A to Z (New chat, Search, Share ▸, Summarise). The same order on
+  wide screens.
 
 ## What's new in 5.8.16
 - **A to Z:** Settings sections sort their settings by name (a setting that belongs to another stays under it; buttons
