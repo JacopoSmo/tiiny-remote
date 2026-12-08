@@ -118,7 +118,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
     var order by remember { mutableStateOf(ordered()) }
     LaunchedEffect(look.order, look.learn) { order = ordered() }
     var startSettings by remember { mutableStateOf(false) }
-    if (startSettings) StartSettingsDialog { startSettings = false }
+    if (startSettings) StartSettingsDialog(onForget = { order = ordered() }) { startSettings = false }
     val byKey = tasks.associateBy { it.key }
     val shown = order.mapNotNull { byKey[it] }
 
@@ -280,7 +280,7 @@ private fun TileGrid(cols: Int, gap: androidx.compose.ui.unit.Dp, slots: Slots, 
 
 /** Start's ⚙: the tiles' order, "Learn from use" within it, and colour coding by type (on Start, and elsewhere). */
 @Composable
-private fun StartSettingsDialog(onClose: () -> Unit) {
+private fun StartSettingsDialog(onForget: () -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val look by StartLook.look.collectAsState()
     fun put(l: StartLook.Look) = StartLook.set(ctx, l)
@@ -318,7 +318,7 @@ private fun StartSettingsDialog(onClose: () -> Unit) {
                     onDismissRequest = { askForget = false },
                     title = { Text("⊘ Forget learning?") },
                     text = { Text("Every counted use is forgotten; the tiles go back to the order chosen above. This can't be undone.") },
-                    confirmButton = { TextButton(onClick = { StartLook.forget(ctx); learnt = false; askForget = false }) { BtnLabel("Forget", symbol = "⊘") } },
+                    confirmButton = { TextButton(onClick = { StartLook.forget(ctx); learnt = false; askForget = false; onForget() }) { BtnLabel("Forget", symbol = "⊘") } },
                     dismissButton = { TextButton(onClick = { askForget = false }) { Text("Cancel") } },
                 )
                 Text("Colours by type", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))

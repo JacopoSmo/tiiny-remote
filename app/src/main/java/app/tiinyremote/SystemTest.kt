@@ -32,7 +32,8 @@ data class SystemReport(val checks: List<SysCheck> = emptyList(), val at: Long =
 
     /** Kept as JSON (the last check only, Tests.keepSystem). */
     fun json(): String = org.json.JSONObject().put("at", at).put("checks", org.json.JSONArray(checks.map {
-        org.json.JSONObject().put("n", it.name).put("s", it.state).put("r", it.reason).put("h", it.hint)
+        // Kept on the phone (and in its backup): passed through the log's redaction, as the log is.
+        org.json.JSONObject().put("n", it.name).put("s", it.state).put("r", ApiLog.redact(it.reason)).put("h", ApiLog.redact(it.hint))
     })).toString()
 
     companion object {
@@ -91,7 +92,7 @@ fun Tests.systemTest(vm: MainViewModel) {
                     val v = if (r.ok && os == null) runCatching { versionIn(r.json()) }.getOrNull() else null
                     when {
                         r.ok && os != null -> SysCheck("TiinyOS", "ok", os)
-                        r.ok -> SysCheck("TiinyOS", "ok", "1.1.0 or newer" + (v?.let { (k, x) -> " (its $k: $x)" } ?: ""))
+                        r.ok -> SysCheck("TiinyOS", "ok", "0.1.60 or newer" + (v?.let { (k, x) -> " (its $k: $x)" } ?: ""))
                         r.code == 404 -> SysCheck("TiinyOS", "ok", "older than 0.1.60 (some live features need an update)")
                         else -> SysCheck("TiinyOS", "fail", r.error(), "Check the Tiiny is on and reachable (at home, or the VPN)")
                     }
@@ -218,7 +219,7 @@ fun Tests.systemTest(vm: MainViewModel) {
             val done = SystemReport(out.toList(), _system.value.at, running = false)
             _system.value = done
             keepSystem(done)
-            ApiLog.add(done.text(), "Device", isProblem = out.any { it.state == "fail" })
+            ApiLog.add(done.text(), "Test", isProblem = out.any { it.state == "fail" })
         }
     }
 }

@@ -13,9 +13,10 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **System test kept:** the last check (only that one) stays, with its date, also after a restart, until the next
   replaces it. TiinyOS shows its own version now (not a package's).
 - **⊘ Forget learning** (Start settings, below Learn from use): clears what was learnt, after asking.
-- **Pictograms:** ◎ 🔁 ↺ 🙈 🩺 🛡 have line icons now; 🔓 🔍 📝 have their own legend entries, ⊘ includes Forget
-  learning.
-- **Log:** the tests (quality, speed, gaps, by themselves, decision) are their own kind, **Test**, no longer Chat.
+- **Pictograms:** ◎ 🔁 ↺ 🙈 🩺 🛡 ✗ have line icons now; 🔓 🔍 📝, ✓ ✗ —, ● ○, ★ ☆, ☑ ☐ and ▸ ▾ have
+  legend entries, ⊘ includes Forget learning.
+- **Log:** the tests (system, quality, speed, gaps, by themselves, decision) are their own kind, **Test**, no longer
+  Chat or Device.
   A connection error's text is no longer cut off.
 
 ## What's new in 5.8.4
