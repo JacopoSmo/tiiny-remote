@@ -167,7 +167,7 @@ private fun MarkDialog(src: Bitmap, title: String, onClose: () -> Unit, onDone: 
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") }
-                TextButton(onClick = { strokes.clear() }, enabled = strokes.isNotEmpty(), modifier = Modifier.whyOff(off(strokes.isEmpty() to "Nothing drawn yet."))) { Text("Clear") }
+                TextButton(onClick = { strokes.clear() }, enabled = strokes.isNotEmpty(), modifier = Modifier.whyOff(off(strokes.isEmpty() to "Nothing drawn yet."))) { BtnLabel("Clear", symbol = "🧹") }
                 Spacer(Modifier.weight(1f))
                 Button(enabled = strokes.isNotEmpty(), modifier = Modifier.whyOff(off(strokes.isEmpty() to "Draw over the part to change first.")), onClick = {
                     val out = src.copy(Bitmap.Config.ARGB_8888, true)

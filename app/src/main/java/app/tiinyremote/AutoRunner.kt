@@ -55,7 +55,7 @@ object AutoRunner {
             if (e is kotlinx.coroutines.CancellationException) throw e
             val why = when {
                 e is TiinyException && e.kind == TiinyException.Kind.UNREACHABLE ->
-                    "The Tiiny wasn't reachable. Phone automations need it at home or over your VPN."
+                    "The Tiiny couldn't be reached. Phone automations need it at home or over your VPN."
                 else -> e.message ?: e.javaClass.simpleName
             }
             AutoRun(Automation.newId(), a.id, a.name, System.currentTimeMillis(), false, why, "phone", model.substringAfterLast('/'), steps)

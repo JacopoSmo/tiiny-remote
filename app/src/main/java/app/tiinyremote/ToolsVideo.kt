@@ -45,7 +45,7 @@ internal fun Tools.explainVideo(e: String) = when {
 /** The video request, the same on the phone and for the night shift. */
 fun Tools.videoBody(model: String, prompt: String, size: String, seconds: Int, steps: Int?, seed: Long?, image: String?): JSONObject {
     val body = JSONObject().put("model", model)
-        .put("prompt", prompt.ifBlank { "Bring this picture to life" })
+        .put("prompt", prompt.ifBlank { "Bring this image to life" })
         .put("size", size).put("seconds", seconds.toString())
     steps?.let { body.put("steps", it) } // none: the model's own default
     seed?.let { body.put("seed", it) }

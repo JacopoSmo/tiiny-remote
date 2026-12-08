@@ -38,7 +38,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.9.0"
+VERSION = "2.9.1"
 DATA = os.environ.get("DATA_DIR", "/data")
 # The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
 # AGENT_TOKEN from docker-compose.yml (2.9.0).
@@ -46,6 +46,11 @@ TOKEN_F = os.path.join(DATA, "token")
 # A new key is made whole in this folder first (certificate, key, token); starting, the agent moves it into place.
 # So a stop at any moment leaves either the old key or the new one, never half of each (2.9.0).
 NEXT_DIR = os.path.join(DATA, "tls", "next")
+# A fingerprint (SHA-256, not the token) of AGENT_TOKEN as last seen: when the owner changes AGENT_TOKEN in
+# docker-compose.yml after a new key, the changed one wins again (2.9.1).
+TOKEN_ENV_F = os.path.join(DATA, "token.env")
+# A random number of this start: the app sees a restart even when the event numbers have caught up (2.9.1).
+BOOT = secrets.token_hex(4)
 
 
 def finish_rotate():
@@ -73,14 +78,39 @@ except OSError as e:
 
 
 def read_token():
+    """The token from 🔑 New key (/data/token), unless AGENT_TOKEN was changed since: then AGENT_TOKEN, as the owner
+    meant (e.g. after a token was seen). Says which one, never the token itself."""
+    env = os.environ.get("AGENT_TOKEN", "")
+    seen = hashlib.sha256(env.encode()).hexdigest()
+    try:
+        with open(TOKEN_ENV_F, encoding="ascii") as f:
+            before = f.read().strip()
+    except OSError:
+        before = None
+    if before != seen:
+        try:
+            fd = os.open(TOKEN_ENV_F + ".part", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="ascii") as f:
+                f.write(seen)
+            os.replace(TOKEN_ENV_F + ".part", TOKEN_ENV_F)
+        except OSError:
+            pass
+    if before is not None and before != seen and os.path.exists(TOKEN_F):
+        try:
+            os.remove(TOKEN_F)
+        except OSError:
+            pass
+        print("Token: AGENT_TOKEN changed in docker-compose.yml, so it replaces the one from 🔑 New key.", flush=True)
+        return env
     try:
         with open(TOKEN_F, encoding="ascii") as f:
             t = f.read().strip()
         if len(t) >= 32:
+            print("Token: the one from 🔑 New key (/data/token).", flush=True)
             return t
     except OSError:
         pass
-    return os.environ.get("AGENT_TOKEN", "")
+    return env
 
 
 TOKEN = read_token()
@@ -213,16 +243,18 @@ def bump(kind, app=None):
         EVENT_CV.notify_all()
 
 
-WAITERS = {}  # per app, how many wait now (at most 8: a client can't tie up every thread)
+WAITERS = {}  # per app, how many wait now (at most 8 per app and 16 in all: a client can't tie up every thread)
 
 
-def wait_events(since, app, timeout=25):
+def wait_events(since, app, timeout=25, boot=None):
     """The kinds changed for [app] after event number [since], waiting up to [timeout] s for one; "reset" when the
-    agent started again since (the app then reads everything anew)."""
+    agent started again since ([boot] differs) or more changed than the log keeps (the app then reads everything
+    anew)."""
     def mine():
         return [k for n, k, a in EVENTS["log"] if n > since and a == app]
     with EVENT_CV:
-        if since > EVENTS["seq"]:
+        log_ = EVENTS["log"]
+        if (boot and boot != BOOT) or since > EVENTS["seq"] or (log_ and since < log_[0][0] - 1):
             return EVENTS["seq"], ["reset"]
         EVENT_CV.wait_for(lambda: mine() or EVENTS["seq"] < since, timeout=timeout)
         return EVENTS["seq"], sorted(set(mine()))
@@ -307,7 +339,7 @@ def tiiny(path, body=None, timeout=60, method=None, retries=True):
                                    f"starting, or busy with something long." + (f" It said: {said}" if said else ""))
             raise RuntimeError(f"The Tiiny answered HTTP {e.code}: {detail[:300]}")
         except OSError as e:
-            raise RuntimeError(f"The Tiiny isn't reachable from the NAS ({e}).")
+            raise RuntimeError(f"The Tiiny can't be reached from the NAS ({e}).")
     return json.loads(text) if text.startswith(("{", "[")) else {}
 
 
@@ -2878,6 +2910,8 @@ def run_job(j):
         PROGRESS.pop(jid, None)
         cur.update(status="running", started=int(started * 1000), progress="")
         save(JOBS_F, lst)
+    bump("jobs", cur.get("app"))
+    with LOCK:
         # As it is now: "Run now" may have changed a night job while it waited.
         night = cur.get("when") == "night"
     PROGRESS[jid] = "starting"
@@ -2996,10 +3030,13 @@ def tidy_jobs():
         lst = load(JOBS_F, [])
         keep = [j for j in lst if j.get("status") in ("queued", "running") or (j.get("finished") or j.get("created", 0)) > cutoff]
         gone = [j["id"] for j in lst if j not in keep]
+        apps = {j.get("app") for j in lst if j not in keep}
         if gone:
             save(JOBS_F, keep)
     for jid in gone:
         remove_job_files(jid)
+    for a in apps:
+        bump("jobs", a)
 
 
 def remove_job_files(jid):
@@ -3438,7 +3475,7 @@ def read_temps():
             # The kept-open connection broke (the Tiiny restarted, say): closed; the next minute opens it again.
             with SSH_MASTER_LOCK:
                 ssh_master_stop()
-        raise RuntimeError("The Tiiny isn't reachable for this (port %d): %s" % (SSH_PORT, err[:200] or "no answer"))
+        raise RuntimeError("The Tiiny can't be reached for this (port %d): %s" % (SSH_PORT, err[:200] or "no answer"))
     temps = parse_temps(r.stdout)
     if not temps:
         raise RuntimeError("The Tiiny answered but listed no temperatures.")
@@ -3729,9 +3766,11 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # no request log: it would show paths and addresses only
         pass
 
-    def reply(self, code, obj):
+    def reply(self, code, obj, retry_after=None):
         body = json.dumps(obj).encode()
         self.send_response(code)
+        if retry_after:
+            self.send_header("Retry-After", str(int(retry_after)))
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -3788,19 +3827,22 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 since = int((q.get("since") or ["0"])[0])
             except ValueError:
-                since = 0
+                return self.reply(400, {"error": "since: a number"})
+            boot = (q.get("boot") or [""])[0][:16]
             with LOCK:
-                full = WAITERS.get(CTX.app, 0) >= 8
+                full = WAITERS.get(CTX.app, 0) >= 8 or sum(WAITERS.values()) >= 16
                 if not full:
                     WAITERS[CTX.app] = WAITERS.get(CTX.app, 0) + 1
             if full:
-                return self.reply(429, {"error": "Too many waiting."})
+                return self.reply(429, {"error": "Too many waiting."}, retry_after=5)
             try:
-                seq, kinds = wait_events(since, CTX.app)
+                seq, kinds = wait_events(since, CTX.app, boot=boot)
             finally:
                 with LOCK:
                     WAITERS[CTX.app] -= 1
-            return self.reply(200, {"seq": seq, "changed": kinds})
+                    if WAITERS[CTX.app] <= 0:
+                        del WAITERS[CTX.app]
+            return self.reply(200, {"seq": seq, "changed": kinds, "boot": BOOT})
         if path == "/status":
             err = ""
             try:
@@ -3809,7 +3851,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:  # why, for the app's Test (no keys in it: only the address and the answer)
                 err = str(e)[:300]
                 if err != STATUS_SEEN.get(CTX.app):
-                    log(f"Status check: the Tiiny isn't reachable: {err}")
+                    log(f"Status check: the Tiiny can't be reached: {err}")
             STATUS_SEEN[CTX.app] = err
             return self.reply(200, {"version": VERSION, "features": FEATURES, "automations": len(config().get("automations", [])),
                                     "tiiny_ok": not err, "tiiny_error": err, "app": CTX.app, "encrypted": self.encrypted(),
@@ -4027,12 +4069,22 @@ def rotate(h):
     """New key: made whole in NEXT_DIR, sent to the app over the current encrypted link, then the agent starts again
     and puts it in place (finish_rotate). One at a time, at most one every 5 minutes."""
     if not h.encrypted():
-        return h.reply(400, {"error": "Only over the encrypted link."})
+        return h.reply(426, {"error": "Only over the encrypted link."})
     if not ROTATE_LOCK.acquire(blocking=False):
         return h.reply(409, {"error": "A new key is being made already."})
-    if time.time() - ROTATE["at"] < 300:
+    # The last new key: kept across the restart it causes (the token file's time), so the limit holds.
+    try:
+        last = max(ROTATE["at"], os.path.getmtime(TOKEN_F))
+    except OSError:
+        last = ROTATE["at"]
+    wait = 300 - (time.time() - last)
+    if wait > 0:
         ROTATE_LOCK.release()
-        return h.reply(409, {"error": "A new key was made a moment ago: wait 5 minutes."})
+        return h.reply(429, {"error": "A new key was made a moment ago: try again in 5 minutes."}, retry_after=wait)
+    if CURRENT_JOB["id"] or RUNNING:
+        # Starting again would stop it half-way (and a model loading on the Tiiny with it).
+        ROTATE_LOCK.release()
+        return h.reply(409, {"error": "A job or automation is running on the agent: try again when it's done."})
     try:
         shutil.rmtree(NEXT_DIR, ignore_errors=True)
         os.makedirs(NEXT_DIR, exist_ok=True)
@@ -4052,9 +4104,16 @@ def rotate(h):
         shutil.rmtree(NEXT_DIR, ignore_errors=True)
         ROTATE_LOCK.release()
         return h.reply(500, {"error": f"Couldn't make the new key: {e}"})
+    try:
+        h.reply(200, {"token": new, "fingerprint": fp})
+    except Exception:
+        # The app didn't get it: the new key is dropped (never put in place on a later start) and the old one stays.
+        shutil.rmtree(NEXT_DIR, ignore_errors=True)
+        ROTATE_LOCK.release()
+        log("New key not sent: the app's connection closed first. The old key stays.")
+        raise
     ROTATE["at"] = time.time()
     log(f"New key asked by the {CTX.app} app: a new token and certificate ({fp[:16]}…); starting again with them.")
-    h.reply(200, {"token": new, "fingerprint": fp})
 
     def restart():
         time.sleep(1.5)  # the answer reaches the app first

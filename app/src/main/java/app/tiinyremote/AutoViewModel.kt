@@ -107,12 +107,13 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
     private var asking: kotlinx.coroutines.Job? = null
     private var askedAt = 0L
 
-    fun refresh() {
+    /** [force]: the NAS agent said a result came (read even within 5 s of the last time). */
+    fun refresh(force: Boolean = false) {
         _list.value = store.automations()
         _runs.value = store.runs()
         // One question to the NAS at a time, and none again within 5 s: opening the page doesn't ask twice.
         val now = System.currentTimeMillis()
-        if (_conn.value.nasReady && asking?.isActive != true && now - askedAt > 5_000) asking = viewModelScope.launch {
+        if (_conn.value.nasReady && asking?.isActive != true && (force || now - askedAt > 5_000)) asking = viewModelScope.launch {
             askedAt = now
             _nasRuns.value = try {
                 withContext(Dispatchers.IO) { NasAgent.runs(_conn.value) }

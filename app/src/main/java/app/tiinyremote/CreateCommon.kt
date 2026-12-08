@@ -149,7 +149,7 @@ internal fun ModelMenu(
                         Text(r.why + (shop?.sizeOf(r.id)?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 },
-                enabled = !loading, modifier = Modifier.whyOff(off(loading to "Loading already…")),
+                enabled = !loading, modifier = Modifier.whyOff(off(loading to "Downloading already…")),
                 onClick = { onDownload(r) },
             )
         }
@@ -245,7 +245,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
         if (rec0 != null && shop0 != null && s.device == DeviceState.ONLINE) {
             LaunchedEffect(Unit) { if (shop0.store == null) shop0.loadStore() }
             val loading = rec0.id in shop0.downloading
-            OutlinedButton(enabled = !loading, modifier = Modifier.whyOff(off(loading to "Loading already…")), onClick = { ask0 = true }) {
+            OutlinedButton(enabled = !loading, modifier = Modifier.whyOff(off(loading to "Downloading already…")), onClick = { ask0 = true }) {
                 Text("👍 " + shop0.nameOf(rec0.id) + (if (loading) " · downloading…" else "  ⤓"), maxLines = 1)
             }
             Hint(rec0.why + (shop0.sizeOf(rec0.id)?.let { " · $it" } ?: ""))

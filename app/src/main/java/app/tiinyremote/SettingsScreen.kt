@@ -137,6 +137,9 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⇄" to "Pull request (Code → GitHub): a branch's changes into the main branch, on github.com",
         "⏳" to "Queued: the message goes once the Tiiny answers again",
         "🔑" to "New key for the NAS agent (Automate → Connectors): a new token and certificate",
+        "☑" to "All: select every item of a list",
+        "🔋" to "Battery saver: the app checks less often",
+        "👆" to "Greyed out? Tap it: it says why",
         "↗" to "Shared from another app (Share → Tiiny Remote)",
         "✓ ✗ —" to "Works, fails, skipped (System test and other checks)",
         "● ○" to "Loaded, not loaded (models)",
@@ -669,7 +672,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Column(Modifier.weight(1f)) {
                     Text("Stay connected in the background", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "A silent notification keeps the app checking the Tiiny every minute, so it unlocks it after a restart even when closed. A little battery.",
+                        "A silent notification keeps the app checking the Tiiny every minute (every 5 minutes with the screen off or on battery saver; a locked Tiiny still every minute), so it unlocks it after a restart even when closed. A little battery.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

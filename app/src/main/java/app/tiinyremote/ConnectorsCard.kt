@@ -246,7 +246,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
                     TextButton(onClick = { av.saveConnectors(current(), "email") }) { BtnLabel("Save", symbol = "✓") }
-                    TextButton(onClick = { av.saveConnectors(current()); av.testEmail(current()) }, enabled = boxes.any { it.ready } && testing.none { it.startsWith("email") }, modifier = Modifier.whyOff(off(boxes.none { it.ready } to "Fill in an account first (server, user, password).", testing.any { it.startsWith("email") } to "Testing already…"))) {
+                    TextButton(onClick = { av.saveConnectors(current()); av.testEmail(current()) }, enabled = boxes.any { it.ready } && testing.none { it.startsWith("email") }, modifier = Modifier.whyOff(off(boxes.none { it.ready } to "Fill in an account first (server, user, password).", testing.any { it.startsWith("email") } to WhyOff.TESTING))) {
                         BtnLabel("Test", symbol = "🔌")
                     }
                     // Another account, while there's room and the last one has something in it.
@@ -381,7 +381,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             }
             Row {
                 TextButton(onClick = { av.saveConnectors(current(), "nas") }) { BtnLabel("Save", symbol = "✓") }
-                TextButton(onClick = { av.saveConnectors(current()); av.testNas(current()) }, enabled = nasUrl.isNotBlank() && token.isNotBlank() && "nas" !in testing, modifier = Modifier.whyOff(off(nasUrl.isBlank() to "Enter the NAS agent's address first.", token.isBlank() to "Enter the NAS agent's token first.", ("nas" in testing) to "Testing already…"))) {
+                TextButton(onClick = { av.saveConnectors(current()); av.testNas(current()) }, enabled = nasUrl.isNotBlank() && token.isNotBlank() && "nas" !in testing, modifier = Modifier.whyOff(off(nasUrl.isBlank() to "Enter the NAS agent's address first.", token.isBlank() to "Enter the NAS agent's token first.", ("nas" in testing) to WhyOff.TESTING))) {
                     BtnLabel("Test", symbol = "🔌")
                 }
                 // 🔑 New key: a new token and certificate (agent 2.9.0), e.g. after a phone was lost.
@@ -391,9 +391,9 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                     onClick = { rotateAsk = true },
                     enabled = current().nasReady && "nas" !in testing && feats?.contains("rotate") == true,
                     modifier = Modifier.whyOff(off(!current().nasReady to "Enter the address and token and Test first.",
-                        ("nas" in testing) to "Testing already…",
+                        ("nas" in testing) to WhyOff.TESTING,
                         (feats == null) to "Test the agent first.",
-                        (feats?.contains("rotate") == false) to "Needs NAS agent 2.9.0: update it (Set up NAS, step 5).")),
+                        (feats?.contains("rotate") == false) to "Needs the NAS agent 2.9.0: update it (Set up NAS, step 5).")),
                 ) { BtnLabel("New key", symbol = "🔑") }
                 if (rotateAsk) ScaledAlertDialog(
                     onDismissRequest = { rotateAsk = false },
@@ -405,7 +405,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                                 "or the token was seen. Another app using this agent then needs the new token.",
                         )
                     },
-                    confirmButton = { TextButton(onClick = { rotateAsk = false; av.rotateNas(current()) { token = it } }) { BtnLabel("Make a new key", symbol = "🔑") } },
+                    confirmButton = { TextButton(onClick = { rotateAsk = false; av.saveConnectors(current()); av.rotateNas(current()) { token = it } }) { BtnLabel("Make a new key", symbol = "🔑") } },
                     dismissButton = { TextButton(onClick = { rotateAsk = false }) { BtnLabel("Cancel", symbol = "✕") } },
                 )
                 // The pinned certificate of the encrypted link (agent 1.7+): only needed after setting the agent up anew.

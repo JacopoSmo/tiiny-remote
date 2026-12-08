@@ -44,7 +44,7 @@ internal fun ProjectNameDialog(current: String?, onDone: (String?) -> Unit) {
         onDismissRequest = { onDone(null) },
         title = { Text(if (current == null) "New project" else "Rename project") },
         text = { OutlinedTextField(name, { name = it.take(60) }, singleLine = true, label = { Text("Name") }) },
-        confirmButton = { TextButton(onClick = { onDone(name.trim()) }, enabled = name.isNotBlank(), modifier = Modifier.whyOff(off(name.isBlank() to "Give it a name."))) { Text(if (current == null) "Create" else "Save") } },
+        confirmButton = { TextButton(onClick = { onDone(name.trim()) }, enabled = name.isNotBlank(), modifier = Modifier.whyOff(off(name.isBlank() to "Give it a name."))) { if (current == null) BtnLabel("Create", symbol = "＋") else BtnLabel("Save", symbol = "✓") } },
         dismissButton = { TextButton(onClick = { onDone(null) }) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }
