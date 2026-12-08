@@ -22,6 +22,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.15" to listOf(
+            Item("📊", "A model's statistics", "Models: 📊 beside ✎ shows how a model did here: chats, tests, NPU faults, use.", "models", "Models"),
+            Item("🐞", "Report a problem", "Activity: a GitHub issue for the developer, filled in with your text and the log's issues.", "activity", "Activity"),
+            Item("⤓", "Beta", "Settings → App updates: new versions a day early, in this same app.", "settings", "Settings"),
+            Item("🧰", "What you have", "Settings, at the top: no NAS or VPN? Their settings stay out of the way."),
+        ),
         "5.8.14" to listOf(
             Item(SIGN_ACTIVITY, "The log stays", "The newest 500 entries stay after a restart or a crash, encrypted on the phone (Settings → Privacy and backup).", "activity", "Activity"),
             Item("🔬", "Analyse where it went wrong", "Errors and a failed System test have 🔬 Analyse: the last 15 minutes of the log, explained in a new chat."),

@@ -1,0 +1,112 @@
+package app.tiinyremote
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+
+/**
+ * 🐞 Report a problem (Activity): a GitHub issue for the developer, opened pre-filled in the browser. The user signs in
+ * with their own GitHub account and taps Submit there; the app holds no GitHub key. The issue carries the description,
+ * the app and Android version and the log's issues (cleaned, as all of the log is); the whole cleaned log is copied to
+ * paste below it. GitHub only: issues there are public, which the dialog says.
+ */
+object Report {
+    const val REPO = "JacopoSmo/tiiny-remote"
+    /** GitHub's address can't be much longer: the issue text is kept under this. */
+    private const val URL_ROOM = 6_000
+
+    fun body(ctx: Context, title: String, what: String, issues: List<LogEntry>): String {
+        val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
+        // Four backticks around the log: a line with ``` in it can't end the block (and turn the rest into links or @mentions).
+        fun clean(t: String) = t.replace("````", "` ` ` `")
+        var room = URL_ROOM - Uri.encode(title).length
+        val tail = "````\n\nThe whole cleaned log was copied by the app: paste it below if it helps."
+        // What happened: cut so the address stays short (text in other scripts takes more room encoded).
+        var w = what.trim()
+        while (w.isNotEmpty() && Uri.encode(w).length > room / 2) w = w.dropLast(maxOf(1, w.length / 10))
+        val head = buildString {
+            append(w).append("\n\n")
+            append("**App:** ").append(AppUpdate.appName(ctx)).append(' ').append(version)
+            append(" · **Android:** ").append(android.os.Build.VERSION.RELEASE).append("\n\n")
+            append("**Issues in the log** (newest first; keys, passwords, email addresses and the phone's address removed; the Tiiny's and NAS's home addresses stay):\n````\n")
+        }
+        room -= Uri.encode(head).length + Uri.encode(tail).length
+        val lines = StringBuilder()
+        for (e in issues) {
+            val l = clean("${e.time}  [${e.type}] ${e.text.take(500)}\n")
+            val n = Uri.encode(l).length
+            if (n > room) break
+            room -= n
+            lines.append(l)
+        }
+        if (issues.isEmpty()) lines.append("(none)\n")
+        return head + lines + tail
+    }
+
+    fun open(ctx: Context, title: String, body: String, fullLog: String) {
+        val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Tiiny Remote log", fullLog.take(50_000)))
+        val url = "https://github.com/$REPO/issues/new?title=" + Uri.encode(title.trim()) + "&body=" + Uri.encode(body)
+        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+/** The dialog: title, what happened, what goes into the issue (shown before sending), and where it goes. */
+@Composable
+fun ReportDialog(s: UiState, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    var title by remember { mutableStateOf("") }
+    var what by remember { mutableStateOf("") }
+    val issues = remember { ApiLog.entries.value.filter { it.error }.take(40) }
+    val body = remember(title, what) { Report.body(ctx, title, what, issues) }
+    ScaledAlertDialog(
+        onDismissRequest = onClose,
+        title = { ClosableTitle(onClose) { Text("Report a problem") } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Opens a GitHub issue for the developer in your browser: sign in there and tap Submit. Issues on GitHub are public: anyone can read them (keys, passwords, email addresses and your phone's address are removed; the home addresses of the Tiiny and NAS stay).",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Field(title, { title = it.take(120) }, "Title", placeholder = "e.g. Chat stops after the first answer")
+                Field(what, { what = it.take(2000) }, "What happened", lines = 3, placeholder = "What you did, what you expected, what came instead")
+                Text("What goes into the issue:", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    body, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    modifier = Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    runCatching { Report.open(ctx, title, body, buildReport(ctx, s)) }
+                        .onFailure { ApiLog.add("Report a problem: couldn't open the browser (${it.message})", "Device") }
+                    onClose()
+                },
+                enabled = title.isNotBlank() && what.isNotBlank(),
+                modifier = Modifier.whyOff(off(title.isBlank() to "Give it a title.", what.isBlank() to "Say what happened.")),
+            ) { BtnLabel("Open GitHub", symbol = "↗") }
+        },
+        dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", Icons.Filled.Close) } },
+    )
+}

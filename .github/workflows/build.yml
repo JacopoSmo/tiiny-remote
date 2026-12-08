@@ -58,11 +58,14 @@ jobs:
           awk -v m="$MINOR" '/^## What.s new in / && index($0, "in " m ".") == 0 { exit } { print }' RELEASE_NOTES.md > release_body.md
           printf '\nEarlier versions: [all release notes](https://github.com/%s/blob/main/RELEASE_NOTES.md)\n' "$GITHUB_REPOSITORY" >> release_body.md
 
-      - name: Publish it as a release
+      # First as a beta (a pre-release, "beta-…"): the app's Beta channel offers it at once. A day later promote.yml
+      # publishes the same .apk as "v…", marked Latest, for everyone.
+      - name: Publish it as a beta
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.APP_VERSION }}
-          name: Tiiny Remote ${{ env.APP_VERSION }}
-          make_latest: "true"
+          tag_name: beta-${{ env.APP_VERSION }}
+          name: Tiiny Remote ${{ env.APP_VERSION }} (beta)
+          prerelease: true
+          make_latest: "false"
           body_path: release_body.md
           files: TiinyRemote-*.apk

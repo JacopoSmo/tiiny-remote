@@ -93,6 +93,8 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     var recWhy by remember { mutableStateOf<ModelInfo?>(null) }
     workOf?.let { m -> WorkDialog(m, s.settings, onInterrupt = { vm.interruptAll() }) { workOf = null } }
     var renameM by remember { mutableStateOf<ModelInfo?>(null) }
+    var statsM by remember { mutableStateOf<ModelInfo?>(null) }
+    statsM?.let { ModelStatsDialog(it, st) { statsM = null } }
     var deleteM by remember { mutableStateOf<ModelInfo?>(null) }
     var storeView by remember { mutableStateOf(false) }
     var typeSel by remember { mutableStateOf(prefs.getStringSet("types", emptySet())!!.toSet()) }
@@ -335,6 +337,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                     },
                     onInfo = { info = m },
                     onRename = { renameM = m },
+                    onStats = { statsM = m },
                     onUpdate = { vm.updateModel(m) },
                     updating = s.downloads.firstOrNull { it.id == m.id },
                     onDelete = { deleteM = m },
@@ -501,6 +504,7 @@ internal fun ModelCard(
     onFavourite: () -> Unit,
     onInfo: () -> Unit,
     onRename: () -> Unit,
+    onStats: () -> Unit = {},
     onUpdate: () -> Unit,
     /** Its update under way (from the Tiiny's download list), shown instead of "Update available". */
     updating: Download? = null,
@@ -529,6 +533,9 @@ internal fun ModelCard(
                     }
                     IconButton(onClick = onRename, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Filled.Edit, contentDescription = "Rename in this app", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(onClick = onStats, modifier = Modifier.size(32.dp)) {
+                        SignText("📊", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { contentDescription = "Statistics of this model" })
                     }
                     if (m.status == "stopped" && !m.protected) IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Filled.Delete, contentDescription = "Delete from the Tiiny", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))

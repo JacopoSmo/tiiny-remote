@@ -1,0 +1,59 @@
+name: Beta to everyone
+
+# A beta ("beta-X", a pre-release) older than a day becomes the release for everyone: the same .apk and text as
+# "vX", marked Latest: the newest one no newer beta followed within a day (see below). By hand: Run workflow, with a
+# version to promote it at once (e.g. after a fix you've tested).
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Promote this version now (e.g. 5.8.15); empty: the newest beta older than a day"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Promote
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          WANT: ${{ github.event.inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -n "${WANT:-}" ]; then
+            V="$WANT"
+          else
+            # The newest beta older than a day that no newer beta followed within its first day (a quick fix replaces
+            # it: the fix goes out a day after it instead). To hold one back: make its beta release a draft.
+            V=$(gh api "repos/$R/releases?per_page=50" --jq '
+              [.[] | select(.prerelease and (.draft|not) and (.tag_name|startswith("beta-")))
+                   | {tag: .tag_name, t: (.published_at|fromdateiso8601)}] as $b
+              | [ $b[] | . as $x
+                  | select($x.t <= (now - 86400))
+                  | select([ $b[] | select(.t > $x.t and .t <= $x.t + 86400) ] | length == 0) ]
+              | sort_by(.t) | last | .tag // ""' | sed 's/^beta-//')
+          fi
+          if [ -z "$V" ]; then echo "No beta to promote."; exit 0; fi
+          if ! printf '%s' "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "::error::Not a version: $V"; exit 1; fi
+          if gh release view "v$V" -R "$R" >/dev/null 2>&1; then echo "v$V is out already."; exit 0; fi
+          # Not when a newer release is out already (a version promoted by hand).
+          LATEST=$(gh release view -R "$R" --json tagName -q .tagName 2>/dev/null || echo "")
+          LATEST="${LATEST#v}"
+          if ! printf '%s' "$LATEST" | grep -Eq '^[0-9]+(\.[0-9]+)*$'; then LATEST=""; fi
+          if [ -n "$LATEST" ] && [ "$(printf '%s\n%s\n' "$LATEST" "$V" | sort -V | tail -1)" != "$V" ]; then echo "v$LATEST is newer; $V stays a beta."; exit 0; fi
+          mkdir -p out && cd out
+          gh release download "beta-$V" -R "$R" -p "TiinyRemote-*.apk"
+          gh api "repos/$R/releases/tags/beta-$V" --jq .body > body.md
+          SHA=$(gh api "repos/$R/commits/beta-$V" --jq .sha)
+          gh release create "v$V" TiinyRemote-*.apk -R "$R" --title "Tiiny Remote $V" --notes-file body.md --latest --target "$SHA"
+          echo "Promoted $V."

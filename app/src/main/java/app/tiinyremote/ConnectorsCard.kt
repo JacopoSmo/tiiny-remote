@@ -293,7 +293,13 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
     androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
     Column(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Fold(
+            // What you have: no NAS (and none set up): one line instead of the whole set-up.
+            val haveNasCtx = LocalContext.current
+            var showNas by remember { mutableStateOf(Have.nas(haveNasCtx) || conn.nasReady) }
+            if (!showNas) TextButton(onClick = { showNas = true }) {
+                Text("NAS agent hidden (Settings → What you have). Show", style = MaterialTheme.typography.bodySmall)
+            }
+            if (showNas) Fold(
                 "conn_nas", "NAS agent (optional, runs 24/7)",
                 if (!conn.nasReady) "Not set up" else listOfNotNull(
                     conn.nasUrl, conn.icsLinks.size.takeIf { it > 0 }?.let { "$it calendar link${if (it != 1) "s" else ""}" },

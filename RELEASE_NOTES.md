@@ -9,6 +9,20 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.9.2** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.15
+- **📊 A model's statistics** (Models, beside ✎ Rename): your chats with it, its speed tests (the last ones in a row),
+  its newest quality grade and place, the decision test, NPU faults with the hottest temperature then, and the hours
+  it was used in the last 28 days.
+- **🐞 Report a problem** (Activity): a title and what happened, then a GitHub issue opens in your
+  browser, filled in with your text, the app and Android version and the log's issues (shown before; cleaned like the
+  log). You sign in with your own GitHub account and tap Submit; the whole cleaned log is copied to paste below.
+  GitHub issues are public; it goes only to GitHub.
+- **Beta** (Settings → App updates): each new version as soon as it's built; everyone else gets it a day later, as
+  the release marked Latest. The same app, updated the same way.
+- **🧰 What you have** (asked once after the welcome tour; Settings, at the top): a NAS, a WireGuard VPN. What you
+  don't have is left out (the VPN and night shift sections, the NAS agent in Connectors) unless set up already.
+  Someone who used the app before keeps everything shown.
+
 ## What's new in 5.8.14 (NAS agent 2.9.2)
 - **The log stays after a restart:** the newest 500 entries (already without keys, passwords and email addresses) are
   kept encrypted on the phone and come back after a restart or a crash, with a line where the new start begins. A
