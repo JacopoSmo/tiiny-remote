@@ -581,7 +581,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(checked = autoVpn, onCheckedChange = { autoVpn = it })
                 Spacer(Modifier.width(10.dp))
-                Text("Switch the VPN on automatically when I'm away from home (or the Tiiny isn't reachable)")
+                Text("Switch the VPN on automatically when I'm away from home (or the Tiiny can't be reached)")
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(checked = offHome, onCheckedChange = { offHome = it }, enabled = autoVpn, modifier = Modifier.whyOff(off(!autoVpn to "Turn on switching by itself first.")))
@@ -919,7 +919,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                 AboutBody(
                     when {
                         tiiny == null -> "Asking the Tiiny…"
-                        tiiny!!.isEmpty() -> "The Tiiny isn't reachable right now, or doesn't say."
+                        tiiny!!.isEmpty() -> "The Tiiny can't be reached right now, or doesn't say."
                         else -> tiiny!!.joinToString("\n") { "${it.first}: ${it.second}" }
                     },
                 )

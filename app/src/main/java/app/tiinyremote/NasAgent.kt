@@ -163,7 +163,7 @@ object NasAgent {
             }
             // Quiet checks (the background sync, away from home say) don't fill the log with "not reachable".
             if (log) ApiLog.add("NAS agent: $method $path -> ${e.javaClass.simpleName}: ${e.message}", "Automate", isProblem = true)
-            throw MediaException("The NAS agent isn't reachable at $base (${e.message ?: e.javaClass.simpleName}). Is the address right, and the container running?")
+            throw MediaException("The NAS agent can't be reached at $base (${e.message ?: e.javaClass.simpleName}). Is the address right, and the container running?")
         } finally {
             conn.disconnect()
         }

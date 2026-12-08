@@ -313,7 +313,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
             ) {
                 if (!on) {
                     Text(
-                        s.deviceMessage.ifBlank { "The Tiiny isn't reachable, so there are no live numbers." },
+                        s.deviceMessage.ifBlank { "The Tiiny can't be reached, so there are no live numbers." },
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }

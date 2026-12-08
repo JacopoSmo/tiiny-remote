@@ -69,7 +69,7 @@ internal fun MainViewModel.autoVpn(reachable: Boolean) {
     when {
         v.onHome == true && v.active && st.vpnOffAtHome -> switchVpn(false, "you're on your home network")
         v.onHome == false && !v.active -> switchVpn(true, "you're away from your home network")
-        v.onHome == null && !v.active && !reachable -> switchVpn(true, "the Tiiny isn't reachable directly")
+        v.onHome == null && !v.active && !reachable -> switchVpn(true, "the Tiiny can't be reached directly")
     }
 }
 
