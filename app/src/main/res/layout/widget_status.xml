@@ -12,5 +12,5 @@
     </LinearLayout>
     <TextView android:id="@+id/ws_chat" android:layout_width="wrap_content" android:layout_height="match_parent"
         android:gravity="center" android:paddingStart="10dp" android:paddingEnd="6dp" android:drawableTop="@drawable/ic_q_chat"
-        android:drawablePadding="4dp" android:text="@string/sc_chat" android:textColor="#FFEEEBE5" android:textSize="12sp" />
+        android:contentDescription="@string/sc_chat" android:textColor="#FFEEEBE5" android:textSize="12sp" />
 </LinearLayout>

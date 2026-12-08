@@ -691,6 +691,14 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                     }
                     OutlinedTextField(value = branch, onValueChange = { branch = it }, singleLine = true, label = { Text("Branch") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = message, onValueChange = { message = it }, singleLine = true, label = { Text("What changed (commit message)") }, modifier = Modifier.fillMaxWidth())
+                    // Push greyed out: why, in words.
+                    val pushOff = when {
+                        token.isBlank() -> "Push needs the GitHub token (the field at the top)."
+                        owner.isBlank() || repo.isBlank() -> "Push needs the owner and the repository."
+                        busy != null -> "Push waits until Code has finished: $busy"
+                        else -> null
+                    }
+                    pushOff?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(
                             onClick = { cv.setGithubToken(token); cv.setGitTarget(owner, repo, branch); cv.push(message) },
