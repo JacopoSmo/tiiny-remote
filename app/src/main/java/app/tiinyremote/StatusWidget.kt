@@ -41,7 +41,7 @@ class StatusWidget : AppWidgetProvider() {
         }
 
         /** Whether the app last saw the Tiiny answer (for the VPN tile), or null if not known. */
-        fun online(ctx: Context): Boolean? = prefs(ctx).getString("line", null)?.startsWith("●")
+        fun online(ctx: Context): Boolean? = prefs(ctx).getString("line", null)?.let { it.startsWith("●") || !it.endsWith("not reached") }
 
         private fun draw(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
             val p = prefs(ctx)
@@ -90,7 +90,7 @@ class VpnTile : TileService() {
         val on = wireGuard()
         t.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         if (android.os.Build.VERSION.SDK_INT >= 29) t.subtitle = when (StatusWidget.online(this)) {
-            true -> if (on) "On · Tiiny answers" else "Off · Tiiny answers"
+            true -> if (on) "On · Tiiny reached" else "Off · Tiiny reached"
             false -> if (on) "On · Tiiny not reached" else "Off · Tiiny not reached"
             null -> if (on) "On" else "Off"
         }

@@ -56,9 +56,11 @@ fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) 
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     // Which are images: asked off the main thread (a slow app can't freeze this one).
-    var images by remember(inc) { mutableStateOf<List<Uri>>(emptyList()) }
-    androidx.compose.runtime.LaunchedEffect(inc) { images = withContext(Dispatchers.IO) { inc.uris.filter { Shared.isImage(ctx, it, inc.mime) } } }
-    val docs = inc.uris - images.toSet()
+    // Null until known: Chat waits for it (else images would be read as documents).
+    var known by remember(inc) { mutableStateOf<List<Uri>?>(if (inc.uris.isEmpty()) emptyList() else null) }
+    androidx.compose.runtime.LaunchedEffect(inc) { known = withContext(Dispatchers.IO) { inc.uris.filter { Shared.isImage(ctx, it, inc.mime) } } }
+    val images = known.orEmpty()
+    val docs = if (known == null) emptyList() else inc.uris - images.toSet()
     val what = listOfNotNull(
         inc.text?.let { "text: “${it.replace(Regex("\\s+"), " ").take(80)}${if (it.length > 80) "…" else ""}”" },
         images.size.takeIf { it > 0 }?.let { if (it == 1) "1 image" else "$it images" + if (it > MultiImage.MAX) " (the first ${MultiImage.MAX} go)" else "" },
@@ -92,7 +94,7 @@ fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) 
             }
         },
         confirmButton = {
-            TextButton(onClick = { toChat() }) { BtnLabel("Chat", symbol = SIGN_CHAT) }
+            TextButton(onClick = { toChat() }, enabled = known != null) { BtnLabel(if (known == null) "Checking…" else "Chat", symbol = SIGN_CHAT) }
             if (inc.text != null && inc.uris.isEmpty()) TextButton(onClick = {
                 Nav.translateText.value = inc.text
                 Nav.request.value = "translate"
