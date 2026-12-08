@@ -515,6 +515,11 @@ fun AppRoot(vm: MainViewModel) {
     if (navSettings) NavSettingsDialog(s, vm) { navSettings = false }
     // The welcome tour once at the first start; a page's guide from the ? beside its title.
     LaunchedEffect(Unit) { if (!navPrefs.getBoolean("tour_seen", false)) Guides.request.value = -1 }
+    // What you have: asked once after the welcome tour; someone who saw the tour before keeps everything shown.
+    val haveCtx = androidx.compose.ui.platform.LocalContext.current
+    var askHave by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (navPrefs.getBoolean("tour_seen", false) && !Have.asked(haveCtx)) Have.skip(haveCtx) }
+    if (askHave) HaveDialog { askHave = false }
     // After an update: only what's new since the version used before (WhatsNew), once the tour isn't showing.
     val newsCtx = androidx.compose.ui.platform.LocalContext.current
     var news by remember { mutableStateOf<List<Pair<String, List<WhatsNew.Item>>>>(emptyList()) }
@@ -528,7 +533,10 @@ fun AppRoot(vm: MainViewModel) {
         val (title, steps) = if (g == -1) "Welcome" to WELCOME_TOUR else pageGuide(g)
         CompositionLocalProvider(LocalAppDensity provides appDensity) {
             GuideOverlay(title, steps) {
-                if (g == -1) navPrefs.edit().putBoolean("tour_seen", true).apply()
+                if (g == -1) {
+                    navPrefs.edit().putBoolean("tour_seen", true).apply()
+                    if (!Have.asked(haveCtx)) askHave = true
+                }
                 Guides.request.value = null
             }
         }

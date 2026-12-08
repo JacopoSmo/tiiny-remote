@@ -108,7 +108,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "▶" to "Run an automation now; play a sound",
         "🔌" to "Test a connection (email, NAS agent)",
         Icons.Filled.Delete to "Delete",
-        "📊" to "Statistics: decision, speed and quality tests with chat speeds and waits (Test), load ahead (Settings), the Tiiny's own request counts (Activity)",
+        "📊" to "Statistics: decision, speed and quality tests with chat speeds and waits (Test), load ahead (Settings), the Tiiny's own request counts (Activity), a model's own statistics (Models, beside ✎)",
         "🎓" to "Test: the quality test (and Student mode in Chat)",
         "⚡" to "The fast helper model (Test), switched on or off in the chat's options",
         "🔀" to "The decision test and the decision model (Test → Decision test); Easy questions to the helper",
@@ -140,6 +140,8 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔋" to "Battery saver: the app checks less often",
         "👆" to "Greyed out? Tap it: it says why",
         "↗" to "Shared from another app (Share → Tiiny Remote)",
+        "🧰" to "What you have besides the Tiiny (Settings, at the top): a NAS, a VPN",
+        "🐞" to "Report a problem to the developer (Activity): a GitHub issue, opened pre-filled in your browser",
         "🪙" to "Tokens the automations used, today and in 7 days (Automate → Results)",
         "✍" to "Note (Activity, entries chosen): what you know about them, taken into account by Analyse",
         "🔬" to "Analyse (Activity): your Tiiny explains the log shown, in a new chat of the project Log analysis",
@@ -900,11 +902,41 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     if (it) askIfNeeded()
                 })
             }
+            // Beta: new versions a day early, in this same app.
+            if (!AppUpdate.experimental(ctx)) {
+                var beta by remember { mutableStateOf(AppUpdate.beta(ctx)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Beta: new versions a day early", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Each new version as soon as it's built; everyone else gets it a day later. The same app, updated as now. " +
+                                "Switched off, you keep your version until the normal one catches up (Android can't go back to an older one).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = beta, onCheckedChange = { beta = it; AppUpdate.setBeta(ctx, it); release = null; updNote = null })
+                }
+            }
             }
         }
         // The sections in your order: long-press a title and drag it (SettingsOrder); ↺ A–Z puts them back.
+        // What you have: sections for what you don't have are left out (unless set up already).
+        var haveAsk by remember { mutableStateOf(false) }
+        var haveTick by remember { mutableStateOf(0) }
+        if (haveAsk) HaveDialog { haveAsk = false; haveTick++ }
+        val hasNas = remember(haveTick) { Have.nas(ctx) } || cur.nightShift
+        val hasVpn = remember(haveTick) { Have.vpn(ctx) } || cur.wgTunnel.isNotBlank()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SignText("🧰 What you have: " + remember(haveTick) { Have.summary(ctx) }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = { haveAsk = true }) { BtnLabel("Change", Icons.Filled.Edit) }
+        }
         SettingsSections(
-            listOf("set_display" to secDisplay, "set_tiiny" to secTiiny, "set_unlock" to secUnlock, "set_vpn" to secVpn, "set_search" to secSearch, "set_background" to secBackground, "set_ready" to secReady, "set_night" to secNight, "set_privacy" to secPrivacy, "set_updates" to secUpdates),
+            listOfNotNull(
+                "set_display" to secDisplay, "set_tiiny" to secTiiny, "set_unlock" to secUnlock, ("set_vpn" to secVpn).takeIf { hasVpn },
+                "set_search" to secSearch, "set_background" to secBackground, "set_ready" to secReady, ("set_night" to secNight).takeIf { hasNas },
+                "set_privacy" to secPrivacy, "set_updates" to secUpdates,
+            ),
         )
         var about by remember { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {

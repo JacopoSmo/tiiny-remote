@@ -21,7 +21,8 @@ data class AppRelease(val version: String, val apkUrl: String)
 
 /**
  * Updates of the app itself, from this repository's GitHub Releases: the normal app follows the release marked
- * Latest, "Tiiny Remote Exp" the newest experimental pre-release. The browser downloads the update and Android
+ * Latest ("v…", a day after it's built), with Beta on also the newest "beta-…" (at once); "Tiiny Remote Exp" the newest
+ * experimental pre-release. The browser downloads the update and Android
  * installs it only if it's signed with the same key as the installed app.
  */
 object AppUpdate {
@@ -30,6 +31,18 @@ object AppUpdate {
 
     fun experimental(ctx: Context) = ctx.packageName.endsWith(".exp")
     fun appName(ctx: Context) = if (experimental(ctx)) "Tiiny Remote Exp" else "Tiiny Remote"
+
+    /** Beta (Settings → App updates): new versions as soon as they're built, a day before everyone. Same app. */
+    fun beta(ctx: Context) = !experimental(ctx) && ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("beta", false)
+    fun setBeta(ctx: Context, on: Boolean) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("beta", on).apply()
+
+    /** Whether [tag] belongs to this app's channel: "exp-…" for Exp; "v…", and with Beta also "beta-…", otherwise. */
+    private fun mine(ctx: Context, tag: String): Boolean = when {
+        experimental(ctx) -> tag.startsWith("exp-")
+        beta(ctx) -> tag.startsWith("v") || tag.startsWith("beta-")
+        else -> tag.startsWith("v")
+    }
+    private fun versionOf(tag: String) = tag.removePrefix("exp-").removePrefix("beta-").removePrefix("v")
 
     fun installed(ctx: Context): String = try {
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
@@ -87,30 +100,33 @@ object AppUpdate {
         val exp = experimental(ctx)
         val feed = get("https://github.com/$REPO/releases.atom")
         val tags = Regex("https://github\\.com/$REPO/releases/tag/([A-Za-z0-9._-]+)").findAll(feed).map { it.groupValues[1] }.distinct()
-        val tag = tags.firstOrNull { if (exp) it.startsWith("exp-") else it.startsWith("v") } ?: return null
-        val version = tag.removePrefix("exp-").removePrefix("v")
+        // The highest version of this channel (a beta and its later "v" twin have the same number).
+        val tag = tags.filter { mine(ctx, it) }.maxWithOrNull { a, b -> if (newer(versionOf(a), versionOf(b))) 1 else if (newer(versionOf(b), versionOf(a))) -1 else 0 } ?: return null
+        val version = versionOf(tag)
         val apk = (if (exp) "TiinyRemoteExp-" else "TiinyRemote-") + version + ".apk"
         return AppRelease(version, "https://github.com/$REPO/releases/download/$tag/$apk")
     }
 
     private fun fromApi(ctx: Context): AppRelease? {
         val exp = experimental(ctx)
-        val list = if (exp) JSONArray(get("https://api.github.com/repos/$REPO/releases?per_page=30"))
+        val list = if (exp || beta(ctx)) JSONArray(get("https://api.github.com/repos/$REPO/releases?per_page=30"))
         else JSONArray().put(JSONObject(get("https://api.github.com/repos/$REPO/releases/latest")))
+        var best: AppRelease? = null
         for (i in 0 until list.length()) {
             val o = list.optJSONObject(i) ?: continue
             val tag = o.optString("tag_name")
-            if (o.optBoolean("draft")) continue
-            if (exp != (o.optBoolean("prerelease") && tag.startsWith("exp-"))) continue
+            if (o.optBoolean("draft") || !mine(ctx, tag)) continue
+            if (exp && !o.optBoolean("prerelease")) continue
             val assets = o.optJSONArray("assets") ?: continue
             val apk = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
                 .firstOrNull { it.optString("name").endsWith(".apk") } ?: continue
             val url = apk.optString("browser_download_url")
             // Only this repository's own release files.
             if (!url.startsWith("https://github.com/$REPO/releases/download/")) continue
-            return AppRelease(tag.removePrefix("exp-").removePrefix("v"), url)
+            val r = AppRelease(versionOf(tag), url)
+            if (best == null || newer(r.version, best.version)) best = r
         }
-        return null
+        return best
     }
 
     /** A newer release than the installed one, or null. Remembered for Settings. */

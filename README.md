@@ -90,6 +90,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
 - **Help:** a welcome tour at the first start and a ? beside every page's title. A greyed-out control says why when
   tapped.
+- **Updates:** Settings → App updates; with Beta on, each version a day before everyone (same app). Problems go to
+  the developer as a GitHub issue (Activity → 🐞 Report a problem).
 - **From outside the app:** the icon's long-press menu, two widgets (quick ways in; the Tiiny's status) and two Quick
   Settings tiles (Ask Tiiny, Translate copied).
 - **What's new:** after an update, only what changed since your last version, each with a button to it.
