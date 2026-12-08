@@ -136,6 +136,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "💭" to "Thinking: a model that thinks first (Show thinking shows it)",
         "⇄" to "Pull request (Code → GitHub): a branch's changes into the main branch, on github.com",
         "⏳" to "Queued: the message goes once the Tiiny answers again",
+        "🔑" to "New key for the NAS agent (Automate → Connectors): a new token and certificate",
         "↗" to "Shared from another app (Share → Tiiny Remote)",
         "✓ ✗ —" to "Works, fails, skipped (System test and other checks)",
         "● ○" to "Loaded, not loaded (models)",

@@ -7,7 +7,16 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.8.1** (Automate → Connectors → Set up NAS, step 5).
+- Update the NAS agent to **2.9.0** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.8.10 (NAS agent 2.9.0)
+- **🔑 New key for the agent** (Automate → Connectors → NAS agent): a new token and certificate in one step, e.g.
+  after a phone was lost; the app keeps the new token and pins the new certificate once the agent shows it.
+- **The agent tells the app:** while the app is open, a finished result or a job change shows at once (no waiting
+  for the next round). The agent names what it can do, so a button that needs a newer agent says so when tapped.
+- **Fewer checks when they can't matter:** on battery saver the Tiiny is checked 3 times less often, with the screen
+  off every 5 minutes (a locked Tiiny still every minute), and after 2 minutes without reaching it every 30 s.
+- Update the NAS agent to **2.9.0** (Automate → Connectors → Set up NAS, step 5).
 
 ## What's new in 5.8.9
 - **Greyed out? Tap it:** a greyed-out button, chip or switch says why in a short note, with the fix where there is

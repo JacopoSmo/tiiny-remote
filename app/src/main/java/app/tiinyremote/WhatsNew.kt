@@ -22,6 +22,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.10" to listOf(
+            Item("🔑", "New key for the agent", "Automate → Connectors → NAS agent: a new token and certificate in one step (agent 2.9.0).", "automations", "Automate"),
+            Item("📬", "Results at once", "With agent 2.9.0 a finished result or a job change shows the moment it's there."),
+            Item("🔋", "Fewer checks", "On battery saver and with the screen off, the Tiiny is checked less often."),
+        ),
         "5.8.9" to listOf(
             Item("👆", "Greyed out? Tap it", "A greyed-out button, chip or switch says why when you tap it, with the fix where there is one."),
         ),

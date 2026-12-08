@@ -21,6 +21,7 @@ import json
 import math
 import os
 import re
+import secrets
 import shutil
 import socket
 import ssl
@@ -37,9 +38,54 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.8.1"
-TOKEN = os.environ.get("AGENT_TOKEN", "")
+VERSION = "2.9.0"
 DATA = os.environ.get("DATA_DIR", "/data")
+# The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
+# AGENT_TOKEN from docker-compose.yml (2.9.0).
+TOKEN_F = os.path.join(DATA, "token")
+# A new key is made whole in this folder first (certificate, key, token); starting, the agent moves it into place.
+# So a stop at any moment leaves either the old key or the new one, never half of each (2.9.0).
+NEXT_DIR = os.path.join(DATA, "tls", "next")
+
+
+def finish_rotate():
+    """The token in NEXT_DIR marks a whole new key (it's written last, and moved last): with it there, whatever of the
+    certificate and key is still in the folder moves (a stop part-way is finished next time); without it, the
+    half-made set goes and the old key stays."""
+    if not os.path.isdir(NEXT_DIR):
+        return
+    tok = os.path.join(NEXT_DIR, "token")
+    if not os.path.exists(tok):
+        shutil.rmtree(NEXT_DIR, ignore_errors=True)
+        return
+    tls = os.path.dirname(NEXT_DIR)
+    for n in ("cert.pem", "key.pem"):
+        if os.path.exists(os.path.join(NEXT_DIR, n)):
+            os.replace(os.path.join(NEXT_DIR, n), os.path.join(tls, n))
+    os.replace(tok, TOKEN_F)
+    shutil.rmtree(NEXT_DIR, ignore_errors=True)
+
+
+try:
+    finish_rotate()
+except OSError as e:
+    print(f"The new key couldn't be put in place ({e}); the old one stays.", flush=True)
+
+
+def read_token():
+    try:
+        with open(TOKEN_F, encoding="ascii") as f:
+            t = f.read().strip()
+        if len(t) >= 32:
+            return t
+    except OSError:
+        pass
+    return os.environ.get("AGENT_TOKEN", "")
+
+
+TOKEN = read_token()
+# What this agent can do beyond the basics, for the app to know without guessing from the version (2.9.0).
+FEATURES = ["wait", "rotate"]
 PORT = int(os.environ.get("PORT", "8765"))
 LOCK = threading.Lock()
 RUN_LOCK = threading.Lock()  # one automation at a time on the Tiiny (two at once share its speed; a load during writing can upset the NPU)
@@ -153,10 +199,40 @@ def config():
     return configs().get(getattr(CTX, "app", "normal"), {})
 
 
+# ---------- Events: the app waits for them instead of asking again and again (2.9.0) ----------
+
+EVENT_CV = threading.Condition()
+EVENTS = {"seq": 0, "log": []}  # the last changes: (number, kind, app)
+
+
+def bump(kind, app=None):
+    """Something changed that the app shows (a result, a job): an app waiting on /wait hears it at once."""
+    with EVENT_CV:
+        EVENTS["seq"] += 1
+        EVENTS["log"] = (EVENTS["log"] + [(EVENTS["seq"], kind, app or getattr(CTX, "app", "normal"))])[-50:]
+        EVENT_CV.notify_all()
+
+
+WAITERS = {}  # per app, how many wait now (at most 8: a client can't tie up every thread)
+
+
+def wait_events(since, app, timeout=25):
+    """The kinds changed for [app] after event number [since], waiting up to [timeout] s for one; "reset" when the
+    agent started again since (the app then reads everything anew)."""
+    def mine():
+        return [k for n, k, a in EVENTS["log"] if n > since and a == app]
+    with EVENT_CV:
+        if since > EVENTS["seq"]:
+            return EVENTS["seq"], ["reset"]
+        EVENT_CV.wait_for(lambda: mine() or EVENTS["seq"] < since, timeout=timeout)
+        return EVENTS["seq"], sorted(set(mine()))
+
+
 def add_run(run):
     with LOCK:
         runs = [run] + load(RUNS_F, [])
         save(RUNS_F, runs[:100])
+    bump("runs", run.get("app"))
 
 
 # ---------- HTTP helpers ----------
@@ -1165,12 +1241,16 @@ def job_update(jid, **kw):
         PROGRESS[jid] = kw["progress"]
         return
     PROGRESS.pop(jid, None) if "status" in kw else None
+    app = None
     with LOCK:
         lst = load(JOBS_F, [])
         for j in lst:
             if j.get("id") == jid:
                 j.update(kw)
+                app = j.get("app", "normal")
         save(JOBS_F, lst)
+    if "status" in kw:
+        bump("jobs", app)
 
 
 def job_dir(jid):
@@ -3702,6 +3782,25 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/tls":
             return self.reply(200, tls_report())
+        if path == "/wait":
+            # Long wait: answers when a result or a job of this app changes, or after 25 s with nothing.
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                since = int((q.get("since") or ["0"])[0])
+            except ValueError:
+                since = 0
+            with LOCK:
+                full = WAITERS.get(CTX.app, 0) >= 8
+                if not full:
+                    WAITERS[CTX.app] = WAITERS.get(CTX.app, 0) + 1
+            if full:
+                return self.reply(429, {"error": "Too many waiting."})
+            try:
+                seq, kinds = wait_events(since, CTX.app)
+            finally:
+                with LOCK:
+                    WAITERS[CTX.app] -= 1
+            return self.reply(200, {"seq": seq, "changed": kinds})
         if path == "/status":
             err = ""
             try:
@@ -3712,7 +3811,7 @@ class Handler(BaseHTTPRequestHandler):
                 if err != STATUS_SEEN.get(CTX.app):
                     log(f"Status check: the Tiiny isn't reachable: {err}")
             STATUS_SEEN[CTX.app] = err
-            return self.reply(200, {"version": VERSION, "automations": len(config().get("automations", [])),
+            return self.reply(200, {"version": VERSION, "features": FEATURES, "automations": len(config().get("automations", [])),
                                     "tiiny_ok": not err, "tiiny_error": err, "app": CTX.app, "encrypted": self.encrypted(),
                                     "running": sorted(r.split(":", 1)[1] for r in list(RUNNING) if r.startswith(CTX.app + ":")),
                                     "jobs": sum(1 for j in jobs_all() if j.get("app", "normal") == CTX.app and j.get("status") in ("queued", "running"))})
@@ -3870,6 +3969,10 @@ class Handler(BaseHTTPRequestHandler):
         path = self.route()
         if not self.authorized():
             return
+        if path == "/rotate":
+            # "New key for the agent": a new token and a new certificate. The answer goes over the current encrypted
+            # link (so only the app that asked learns them); then the agent starts again with them.
+            return rotate(self)
         if path == "/notify-test":
             try:
                 notify("Tiiny Remote", "Test push from the NAS agent: results will arrive like this.", strict=True)
@@ -3914,6 +4017,56 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(409, {"error": "this automation is running already"})
         threading.Thread(target=run, args=(a, CTX.app), daemon=True).start()
         self.reply(202, {"started": True})
+
+
+ROTATE = {"at": 0.0}
+ROTATE_LOCK = threading.Lock()
+
+
+def rotate(h):
+    """New key: made whole in NEXT_DIR, sent to the app over the current encrypted link, then the agent starts again
+    and puts it in place (finish_rotate). One at a time, at most one every 5 minutes."""
+    if not h.encrypted():
+        return h.reply(400, {"error": "Only over the encrypted link."})
+    if not ROTATE_LOCK.acquire(blocking=False):
+        return h.reply(409, {"error": "A new key is being made already."})
+    if time.time() - ROTATE["at"] < 300:
+        ROTATE_LOCK.release()
+        return h.reply(409, {"error": "A new key was made a moment ago: wait 5 minutes."})
+    try:
+        shutil.rmtree(NEXT_DIR, ignore_errors=True)
+        os.makedirs(NEXT_DIR, exist_ok=True)
+        c, k = os.path.join(NEXT_DIR, "cert.pem"), os.path.join(NEXT_DIR, "key.pem")
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                        "-days", "7300", "-subj", "/CN=Tiiny Remote NAS agent", "-keyout", k, "-out", c],
+                       check=True, capture_output=True, timeout=60)
+        os.chmod(k, 0o600)
+        with open(c, encoding="ascii") as f:
+            fp = hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).hexdigest()
+        new = secrets.token_hex(24)
+        fd = os.open(os.path.join(NEXT_DIR, "token.part"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="ascii") as f:
+            f.write(new)
+        os.replace(os.path.join(NEXT_DIR, "token.part"), os.path.join(NEXT_DIR, "token"))  # last: the set is whole
+    except Exception as e:
+        shutil.rmtree(NEXT_DIR, ignore_errors=True)
+        ROTATE_LOCK.release()
+        return h.reply(500, {"error": f"Couldn't make the new key: {e}"})
+    ROTATE["at"] = time.time()
+    log(f"New key asked by the {CTX.app} app: a new token and certificate ({fp[:16]}…); starting again with them.")
+    h.reply(200, {"token": new, "fingerprint": fp})
+
+    def restart():
+        time.sleep(1.5)  # the answer reaches the app first
+        # Started anew the same way (python -I agent.py); starting, it puts the new key in place.
+        try:
+            os.execv(sys.executable, getattr(sys, "orig_argv", [sys.executable] + sys.argv))
+        except Exception as e:
+            # Not started anew: the process ends, Docker starts it again, and the new key goes in place then.
+            log(f"Couldn't start again with the new key ({e}): stopping, so Docker starts the agent again.")
+            os._exit(1)
+    threading.Thread(target=restart, daemon=True).start()
+    return None
 
 
 def main():

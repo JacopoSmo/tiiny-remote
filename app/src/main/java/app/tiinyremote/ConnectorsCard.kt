@@ -384,6 +384,30 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 TextButton(onClick = { av.saveConnectors(current()); av.testNas(current()) }, enabled = nasUrl.isNotBlank() && token.isNotBlank() && "nas" !in testing, modifier = Modifier.whyOff(off(nasUrl.isBlank() to "Enter the NAS agent's address first.", token.isBlank() to "Enter the NAS agent's token first.", ("nas" in testing) to "Testing already…"))) {
                     BtnLabel("Test", symbol = "🔌")
                 }
+                // 🔑 New key: a new token and certificate (agent 2.9.0), e.g. after a phone was lost.
+                var rotateAsk by remember { mutableStateOf(false) }
+                val feats = NasAgent.featuresKnown(current())
+                TextButton(
+                    onClick = { rotateAsk = true },
+                    enabled = current().nasReady && "nas" !in testing && feats?.contains("rotate") == true,
+                    modifier = Modifier.whyOff(off(!current().nasReady to "Enter the address and token and Test first.",
+                        ("nas" in testing) to "Testing already…",
+                        (feats == null) to "Test the agent first.",
+                        (feats?.contains("rotate") == false) to "Needs NAS agent 2.9.0: update it (Set up NAS, step 5).")),
+                ) { BtnLabel("New key", symbol = "🔑") }
+                if (rotateAsk) ScaledAlertDialog(
+                    onDismissRequest = { rotateAsk = false },
+                    title = { Text("🔑 A new key for the agent?") },
+                    text = {
+                        Text(
+                            "The agent makes a new token and certificate, sends them to this app over the encrypted link and " +
+                                "starts again with them; the old token stops working. Use it if a phone with the app was lost, " +
+                                "or the token was seen. Another app using this agent then needs the new token.",
+                        )
+                    },
+                    confirmButton = { TextButton(onClick = { rotateAsk = false; av.rotateNas(current()) { token = it } }) { BtnLabel("Make a new key", symbol = "🔑") } },
+                    dismissButton = { TextButton(onClick = { rotateAsk = false }) { BtnLabel("Cancel", symbol = "✕") } },
+                )
                 // The pinned certificate of the encrypted link (agent 1.7+): only needed after setting the agent up anew.
                 var forget by remember { mutableStateOf(false) }
                 if (NasAgent.pinOf(current()) != null) TextButton(onClick = { forget = true }) { BtnLabel("Forget certificate", symbol = "⊘") }

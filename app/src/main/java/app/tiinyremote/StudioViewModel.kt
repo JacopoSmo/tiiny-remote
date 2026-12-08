@@ -343,6 +343,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- the copies of chats the Tiiny keeps (TiinyOS's vault, per day, from every app) ----------
 
     init {
+        followNas()
         loadMessages(_currentChat.value)
         chatDisk.execute { _chatList.value = loadChatList() }
         // The app locked (App lock): encrypted chats close until it's unlocked and they're opened again.
@@ -786,6 +787,38 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             val all = try { NasAgent.jobs(NightShift.connectors(getApplication()), log = false) } catch (e: Exception) { return@launch }
             val shown = all.filter { it.active || (it.status == "failed" && it.kind in NightShift.MADE) }
             if (shown.map { it.id }.toSet() != _nasQueue.value.map { it.id }.toSet()) syncNas() else _nasQueue.value = shown
+        }
+    }
+
+    /**
+     * While the app is on screen: the NAS agent tells it when a result or a job changes (agent 2.9.0, "wait"), so the
+     * queue and Automate's results update at once instead of at the next round. Older agents: nothing changes.
+     */
+    private fun followNas() = viewModelScope.launch(Dispatchers.IO) {
+        var since = 0L
+        var fails = 0
+        val app = getApplication<Application>()
+        while (true) {
+            if (!Background.visible || !NightShift.ready(app)) { kotlinx.coroutines.delay(5_000); continue }
+            val c = NightShift.connectors(app)
+            val f = NasAgent.features(c)
+            if (f == null) { kotlinx.coroutines.delay(15_000); continue } // not reached now: soon again
+            if ("wait" !in f) { kotlinx.coroutines.delay(60_000); continue } // an older agent: asked again after an update
+            try {
+                val (seq, kinds) = NasAgent.waitEvents(c, since)
+                if (since > 0 && kinds.isNotEmpty()) {
+                    kotlinx.coroutines.delay(1_000) // queued → running → done: once for a burst
+                    if ("jobs" in kinds || "reset" in kinds) syncNas()
+                    if ("runs" in kinds || "reset" in kinds) NasEvents.runs.value = System.currentTimeMillis()
+                }
+                since = seq
+                fails = 0
+            } catch (e: Exception) {
+                // Not reached: soon again; refused (token, certificate): seldom, so the log isn't flooded.
+                val refused = generateSequence<Throwable>(e) { it.cause }.any { (it.message ?: "").contains("refused the token") || (it.message ?: "").contains("certificate") }
+                fails++
+                kotlinx.coroutines.delay(if (refused) minOf(300_000L, 30_000L * fails) else 15_000L)
+            }
         }
     }
 
