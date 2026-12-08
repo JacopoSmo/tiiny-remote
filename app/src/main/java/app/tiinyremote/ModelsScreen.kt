@@ -94,7 +94,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     workOf?.let { m -> WorkDialog(m, s.settings, onInterrupt = { vm.interruptAll() }) { workOf = null } }
     var renameM by remember { mutableStateOf<ModelInfo?>(null) }
     var statsM by remember { mutableStateOf<ModelInfo?>(null) }
-    statsM?.let { ModelStatsDialog(it, st) { statsM = null } }
+    statsM?.let { ModelStatsDialog(it, st, s.models) { statsM = null } }
     var deleteM by remember { mutableStateOf<ModelInfo?>(null) }
     var storeView by remember { mutableStateOf(false) }
     var typeSel by remember { mutableStateOf(prefs.getStringSet("types", emptySet())!!.toSet()) }

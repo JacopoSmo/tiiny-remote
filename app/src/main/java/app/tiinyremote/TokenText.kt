@@ -44,7 +44,7 @@ object TokenText {
         }.filter { it.third > 0 || it.second.optLong("request_count") > 0 }.sortedByDescending { it.third }.toList()
         append("\nToday, per model:")
         if (models.isEmpty()) append(" nothing yet.")
-        for ((m, c, t) in models) append("\n• ${m.substringAfterLast('/')}: ${c.optLong("request_count")} requests · ${k(c.optLong("prompt_tokens"))} read · ${k(c.optLong("completion_tokens"))} written (${k(t)} in all)")
+        for ((m, c, t) in models) append("\n• ${m.substringAfterLast('/')}: ${c.optLong("request_count")} request${if (c.optLong("request_count") == 1L) "" else "s"} · ${k(c.optLong("prompt_tokens"))} read · ${k(c.optLong("completion_tokens"))} written (${k(t)} in all)")
         val w = apps(week)
         if (w.isNotEmpty()) append("\nThe last 7 days, by who asked:\n").append(w.joinToString("\n"))
         val a = apps(total)

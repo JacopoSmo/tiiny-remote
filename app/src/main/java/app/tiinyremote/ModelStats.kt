@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,7 +27,7 @@ object ModelStatsMath {
 }
 
 @Composable
-fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, onClose: () -> Unit) {
+fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, installedModels: List<ModelInfo>, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val speeds by st.tests.speedHistory.collectAsState()
     val quality by st.tests.qualityHistory.collectAsState()
@@ -37,37 +36,48 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, onClose: () -> Unit) {
     val faults = remember { FaultLog.all(ctx) }
     val uses = remember { LoadAhead.uses(ctx) }
     fun mine(name: String) = ModelStatsMath.same(m.id, name)
-    val lines = remember(speeds, quality, decisions, chats) {
+    val lines = remember(speeds, quality, decisions, chats, installedModels) {
         buildList<Pair<String, String>> {
             // Your chats
             ChatStats.of(chats.filter { mine(it.model) }.map { it.copy(model = m.id) }).firstOrNull()?.let { c ->
-                add("Your chats" to "${c.answers} answers · ${ModelStatsMath.n1(c.alone)} t/s alone · first word after ${ModelStatsMath.n1(c.firstWord)} s")
+                add("Your chats" to "${c.answers} answer${if (c.answers == 1) "" else "s"} · ${ModelStatsMath.n1(c.alone)} t/s alone · first word after ${ModelStatsMath.n1(c.firstWord)} s")
             }
             // Speed tests: as the main model, the last ones in order (a trend), and as a helper.
             val asBig = speeds.filter { mine(it.big) }.sortedBy { it.at }
-            if (asBig.isNotEmpty()) add(
-                "Speed tests" to "${asBig.size} as the main model; last ${ModelStatsMath.n1(asBig.last().bigRate)} t/s (${ModelStatsMath.date(asBig.last().at)})" +
-                    (if (asBig.size > 1) "; the last ones: " + asBig.takeLast(5).joinToString(" → ") { ModelStatsMath.n1(it.bigRate) } else ""),
-            )
-            val asSmall = speeds.filter { mine(it.small) }.sortedBy { it.at }
-            if (asSmall.isNotEmpty()) add("As a helper" to "${asSmall.size} speed tests; last ${ModelStatsMath.n1(asSmall.last().smallRate)} t/s")
-            // Quality: the newest grade, and its place among the models graded in the same set.
-            quality.filter { mine(it.model) && !it.average.isNaN() }.maxByOrNull { it.at }?.let { q ->
-                val newestPerModel = quality.filter { it.set == q.set && !it.average.isNaN() }.groupBy { it.model.substringAfterLast('/') }.mapValues { (_, l) -> l.maxBy { it.at }.average }
-                val place = newestPerModel.values.sortedDescending().indexOf(q.average) + 1
-                add("Quality" to "${ModelStatsMath.n1(q.average)}/10 (${ModelStatsMath.date(q.at)}); place $place of ${newestPerModel.size} in that set")
+            if (asBig.isNotEmpty()) {
+                val rates = asBig.map { it.bigRate }.filter { !it.isNaN() }
+                add(
+                    "Speed tests" to "${asBig.size} as the main model · on average ${ModelStatsMath.n1(if (rates.isEmpty()) Double.NaN else rates.average())} t/s · " +
+                        "last ${ModelStatsMath.n1(asBig.last().bigRate)} t/s (${ModelStatsMath.date(asBig.last().at)})" +
+                        (if (asBig.size > 1) " · the last ones: " + asBig.takeLast(5).joinToString(" → ") { ModelStatsMath.n1(it.bigRate) } else ""),
+                )
             }
-            // Decisions: right answers, and the place among the models tested.
+            val asSmall = speeds.filter { mine(it.small) }.sortedBy { it.at }
+            if (asSmall.isNotEmpty()) add("As a helper" to "${asSmall.size} speed test${if (asSmall.size == 1) "" else "s"} · last ${ModelStatsMath.n1(asSmall.last().smallRate)} t/s")
+            // Quality: one line per set, as in Quality statistics (Quick check, Reference, the Quality sets): the newest
+            // grade, and its place among the installed models graded in that set.
+            // Installed now: from the Tiiny's own list (the Test page's list may not be read yet).
+            val names = installedModels.flatMap { listOf(it.id, it.id.substringAfterLast('/'), it.name) }.map { it.lowercase() }.toSet()
+            val installed: (String) -> Boolean = { n -> n.lowercase() in names || n.substringAfterLast('/').lowercase() in names }
+            for (set in st.tests.statSets()) {
+                val inSet = quality.filter { it.set == set.id && !it.average.isNaN() && installed(it.model) }
+                val q = inSet.filter { mine(it.model) }.maxByOrNull { it.at } ?: continue
+                val newest = inSet.groupBy { it.model.substringAfterLast('/') }.mapValues { (_, l) -> l.maxBy { it.at }.average }
+                val place = newest.values.sortedDescending().indexOf(q.average) + 1
+                add(set.title.substringBefore(" (") to "${ModelStatsMath.n1(q.average)}/10 (${ModelStatsMath.date(q.at)}) · place $place of ${newest.size}")
+            }
+            // Decisions: right answers, and the place among the installed models tested.
             decisions.filter { mine(it.id) }.maxByOrNull { it.at }?.let { d ->
-                val best = decisions.groupBy { it.id.substringAfterLast('/') }.mapValues { (_, l) -> l.maxBy { it.at }.let { r -> if (r.asked > 0) r.right.toDouble() / r.asked else 0.0 } }
+                val best = decisions.filter { installed(it.id) }.groupBy { it.id.substringAfterLast('/') }.mapValues { (_, l) -> l.maxBy { it.at }.let { r -> if (r.asked > 0) r.right.toDouble() / r.asked else 0.0 } }
                 val mineShare = if (d.asked > 0) d.right.toDouble() / d.asked else 0.0
-                add("Decision test" to "${d.right}/${d.asked} right (${ModelStatsMath.date(d.at)}); place ${best.values.sortedDescending().indexOf(mineShare) + 1} of ${best.size}")
+                if (mineShare !in best.values) return@let add("Decision test" to "${d.right}/${d.asked} right (${ModelStatsMath.date(d.at)})")
+                add("Decision test" to "${d.right}/${d.asked} right (${ModelStatsMath.date(d.at)}) · place ${best.values.sortedDescending().indexOf(mineShare) + 1} of ${best.size}")
             }
             // NPU faults while it was on the Tiiny.
             val f = faults.filter { fl -> fl.models.any { mine(it) } }
             add(
-                "NPU faults" to if (f.isEmpty()) "none noted" else "${f.size}, the last on ${ModelStatsMath.date(f.maxOf { it.at })}" +
-                    (f.mapNotNull { it.temp.takeIf { t -> !t.isNaN() } }.maxOrNull()?.let { "; hottest then ${Math.round(it)} °C" } ?: ""),
+                "NPU faults" to if (f.isEmpty()) "none noted" else "${f.size} · the last on ${ModelStatsMath.date(f.maxOf { it.at })}" +
+                    (f.mapNotNull { it.temp.takeIf { t -> !t.isNaN() } }.maxOrNull()?.let { " · hottest then ${Math.round(it)} °C" } ?: ""),
             )
             // Use: hours it was used in the last four weeks (Load ahead's record keeps that long, at most one per hour).
             val since = System.currentTimeMillis() - LoadAheadMath.WINDOW_DAYS * 86_400_000L

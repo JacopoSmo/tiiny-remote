@@ -403,7 +403,8 @@ private fun AutomationEditor(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = timed, onCheckedChange = { timed = it; a = a.copy(time = if (it) a.time.ifBlank { "07:00" } else "") })
                     Spacer(Modifier.width(8.dp))
-                    Text(if (timed) "At a set time" else "Only when I tap Run", style = MaterialTheme.typography.bodyMedium)
+                    // One label that doesn't flip: a switch saying "Only when I tap Run" while off read as the opposite.
+                    Text("At a set time" + if (timed) "" else " (off: only when you tap Run now)", style = MaterialTheme.typography.bodyMedium)
                 }
                 if (timed) {
                     OutlinedTextField(

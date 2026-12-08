@@ -79,6 +79,7 @@ val TAG_ICONS = linkedMapOf(
     "Mixture of experts" to "🧩",
     "Main chat model" to "◉",
     "Helper" to "⚡",
+    "Suggestions" to "💡",
     "working" to "⏳",
     // The chat's switches use the same signs as the model labels.
     "Thinking" to "💭",

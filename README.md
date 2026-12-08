@@ -50,7 +50,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   model, Save or incognito, web search (your SearXNG, else Tavily, Bing,
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and a jump-to-newest button.
-  🔍 Search this chat and History; 🔁 Another model under an answer; an error offers its next step as a button.
+  🔍 Search (Chat options) and History; 🔁 Another model under an answer; an error offers its next step as a button.
   Share to the app from others (text, images, documents); a message sent while the Tiiny can't be reached waits (⏳ Queued).
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; images and
   files attached as in Chat; the same Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room
@@ -91,7 +91,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Help:** a welcome tour at the first start and a ? beside every page's title. A greyed-out control says why when
   tapped.
 - **Updates:** Settings → App updates; with Beta on, each version a day before everyone (same app). Problems go to
-  the developer as a GitHub issue (Activity → 🐞 Report a problem).
+  the developer as a GitHub issue (Activity → 🐞 Bug reporter).
 - **From outside the app:** the icon's long-press menu, two widgets (quick ways in; the Tiiny's status) and two Quick
   Settings tiles (Ask Tiiny, Translate copied).
 - **What's new:** after an update, only what changed since your last version, each with a button to it.
@@ -124,7 +124,7 @@ and the NAS login for the SSH unlock fallback.
 ## Security notes
 
 - Keys and passwords are stored encrypted with a key in the Android Keystore; app backups are off.
-- Single chats can be kept encrypted on the phone (🔒 Encrypt this chat, AES-256-GCM with a key in the Android
+- Single chats can be kept encrypted on the phone (Chat options → 🔒 Encrypt, AES-256-GCM with a key in the Android
   Keystore that never leaves the phone): their files can't be read from a backup or a copy elsewhere; in the app they
   open after an unlock. If that key is lost (some resets, a backup restored on another phone) such a chat can't be
   read any more. Older backups and what the Tiiny keeps of a chat aren't affected.

@@ -22,9 +22,15 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.16" to listOf(
+            Item("↕", "A to Z", "Settings, Chat options, Test automations, Translate and the NPU list in alphabetical order; Chat options say just Encrypt, Search, Share, Summarise."),
+            Item("📊", "Model statistics, clearer", "Speed with its average; quality per set (Quick check, Reference, Quality), places among installed models."),
+            Item("🐞", "Bug reporter", "Now at the top of Activity, beside ⚠ NPU faults.", "activity", "Activity"),
+            Item("🧹", "A quieter log", "Routine reads of the NAS and the lists at each start go to the log only when something changed or failed."),
+        ),
         "5.8.15" to listOf(
             Item("📊", "A model's statistics", "Models: 📊 beside ✎ shows how a model did here: chats, tests, NPU faults, use.", "models", "Models"),
-            Item("🐞", "Report a problem", "Activity: a GitHub issue for the developer, filled in with your text and the log's issues.", "activity", "Activity"),
+            Item("🐞", "Bug reporter", "Activity: a GitHub issue for the developer, filled in with your text and the log's issues.", "activity", "Activity"),
             Item("⤓", "Beta", "Settings → App updates: new versions a day early, in this same app.", "settings", "Settings"),
             Item("🧰", "What you have", "Settings, at the top: no NAS or VPN? Their settings stay out of the way."),
         ),

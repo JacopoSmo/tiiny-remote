@@ -231,7 +231,7 @@ object NasAgent {
     private const val OLD_JOBS = "Tests and the night shift on the NAS need NAS agent 2.0 or newer: update it (Automate → Connectors → Set up NAS, step 5)."
 
     fun backups(c: Connectors): List<Backup.Entry> = try {
-        Backup.parseList(call(c, "GET", "/backups").second)
+        Backup.parseList(call(c, "GET", "/backups", log = false) /* a routine read: only refusals go to the log */.second)
     } catch (e: MediaException) {
         throw if (e.message?.contains("HTTP 404") == true) MediaException(OLD_AGENT) else e
     }
@@ -554,7 +554,7 @@ object NasAgent {
     }
 
     fun runs(c: Connectors): List<AutoRun> {
-        val (_, t) = call(c, "GET", "/runs")
+        val (_, t) = call(c, "GET", "/runs", log = false) // a routine read: only refusals go to the log
         val a = JSONObject(t).optJSONArray("runs") ?: JSONArray()
         return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> AutoRun.from(o, "nas") } }
     }

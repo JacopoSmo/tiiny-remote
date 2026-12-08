@@ -43,6 +43,19 @@ object LogKeep {
         }
     }
 
+    /**
+     * For what's written to the log at each start (the model list, the Store, the NPU's first reading): true only when
+     * it differs from the last time ([hash] of what matters), so the kept log isn't filled with the same lists.
+     */
+    fun changed(name: String, hash: Int, prefix: String): Boolean {
+        // Not kept, or not in the log any more (cleared, or rotated out): written again.
+        if (!::app.isInitialized || !on(app) || ApiLog.entries.value.none { it.text.startsWith(prefix) }) return true
+        val p = app.getSharedPreferences("log_once", Context.MODE_PRIVATE)
+        if (p.getInt(name, 0) == hash && p.contains(name)) return false
+        p.edit().putInt(name, hash).apply()
+        return true
+    }
+
     /** Something was added or cleared: written within 5 s. */
     fun changed() {
         if (!::app.isInitialized || !on(app)) return
@@ -56,13 +69,19 @@ object LogKeep {
 
     /** Clear (Activity): gone from the phone at once, not 5 s later. */
     fun clearNow() {
-        if (::app.isInitialized) writer.execute { write() }
+        if (::app.isInitialized) {
+            forgetOnce()
+            writer.execute { write() }
+        }
     }
+
+    /** What changed() remembers: gone with the log (Clear, switched off), so the lists come again. */
+    private fun forgetOnce() = app.getSharedPreferences("log_once", Context.MODE_PRIVATE).edit().clear().apply()
 
     fun setOn(ctx: Context, keep: Boolean) {
         app = ctx.applicationContext
         prefs().edit().putBoolean("keep", keep).apply()
-        if (keep) changed() else writer.execute { file().delete() }
+        if (keep) changed() else { forgetOnce(); writer.execute { file().delete() } }
     }
 
     @Synchronized
