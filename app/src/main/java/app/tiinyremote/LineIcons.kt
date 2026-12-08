@@ -55,7 +55,7 @@ val LINE_COLOURS: Map<String, Color> by lazy {
         "✍" to brown, "🙂" to amber, "🎯" to red, "📶" to green, "📬" to blue, "📍" to red, "🎙" to slate, "🖌" to orange,
         "🎞" to slate, "🌐" to blue, "🌡" to red, "🎲" to red, "📰" to slate, "🎧" to purple, "📝" to brown, "➰" to teal,
         "🗑" to red, "🧹" to brown, "📜" to brown, "🎤" to slate, "🕘" to blue, "💾" to blue, "🌙" to amber, "🔍" to blue,
-        "👤" to slate, "🔊" to blue, "🎨" to pink, "✨" to amber, "🙋" to amber, "📦" to brown, "🗃" to brown, "📲" to green, "✋" to teal, "✂" to red, "👍" to green, "🏆" to amber, "🪜" to brown, "✗" to red, "⏻" to slate, "◎" to teal, "🔁" to blue, "↺" to slate, "🙈" to slate, "🩺" to red, "🛡" to green,
+        "👤" to slate, "🔊" to blue, "🎨" to pink, "✨" to amber, "🙋" to amber, "📦" to brown, "🗃" to brown, "📲" to green, "✋" to teal, "✂" to red, "👍" to green, "🏆" to amber, "🪜" to brown, "✗" to red, "⏻" to slate, "◎" to teal, "🔁" to blue, "↺" to slate, "🙈" to slate, "🩺" to red, "🛡" to green, "🔑" to amber, "☑" to green, "🔋" to green, "👆" to teal, "↗" to blue,
     )
 }
 
@@ -157,6 +157,12 @@ val LINE_ICONS: Map<String, ImageVector> by lazy {
         "◎" to "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
         "🔁" to "M4 12V10a3 3 0 0 1 3-3h12M16 4l3 3-3 3M20 12v2a3 3 0 0 1-3 3H5M8 20l-3-3 3-3",
         "↺" to "M4 12a8 8 0 1 0 2.3-5.6M4 4v5h5",
+        // Added in 5.8.7 to 5.8.12: new key, all, battery, tap to hear why, shared from another app.
+        "🔑" to "M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM10.8 12.2L20 3M16.5 6.5l2.5 2.5M14 9l2 2",
+        "☑" to "M4 4h16v16H4zM8 12l3 3 5-6",
+        "🔋" to "M3 8h15v8H3zM18 10.5h2v3h-2M6 11v2M9 11v2",
+        "👆" to "M10 11V4.5a1.5 1.5 0 0 1 3 0V11M13 10.5a1.5 1.5 0 0 1 3 0V12M16 11.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5.2-3L5 14.5a1.5 1.5 0 0 1 2.6-1.5L10 16",
+        "↗" to "M7 17L17 7M9 7h8v8",
         "🙈" to "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 20L20 4",
         "🩺" to "M6 3v5a4 4 0 0 0 8 0V3M10 12v3a4 4 0 0 0 8 0v-1M18 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
         "🛡" to "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4",

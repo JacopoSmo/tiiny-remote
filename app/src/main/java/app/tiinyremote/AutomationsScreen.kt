@@ -101,7 +101,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
     }
     // The NAS agent said a result came: read again (agent 2.9.0).
     val nasNews by NasEvents.runs.collectAsState()
-    LaunchedEffect(nasNews) { if (nasNews > 0) av.refresh() }
+    LaunchedEffect(nasNews) { if (nasNews > 0) av.refresh(force = true) }
 
     Column(Modifier.fillMaxSize().verticalScroll(av.scroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Automate and Results on the left, Connectors (their set-up) at the right edge.
@@ -479,7 +479,16 @@ private fun AutomationEditor(
             val valid = a.name.isNotBlank() && a.instruction.isNotBlank() &&
                 (!timed || normTime(a.time) != null && a.days.isNotEmpty()) &&
                 (a.kind != "agent" || a.tools.isNotEmpty()) && (a.where != "nas" || conn.nasReady)
-            TextButton(onClick = { onSave(a.copy(time = if (timed) normTime(a.time) ?: "" else "")) }, enabled = valid, modifier = Modifier.whyOff(off(!valid to "Fill in a name and what it should do (and a valid time, if timed)."))) { BtnLabel("Save", symbol = "✓") }
+            TextButton(onClick = { onSave(a.copy(time = if (timed) normTime(a.time) ?: "" else "")) }, enabled = valid, modifier = Modifier.whyOff(
+                    off(
+                        a.name.isBlank() to "Give it a name.",
+                        a.instruction.isBlank() to "Say what it should do.",
+                        (timed && normTime(a.time) == null) to "Enter a time, e.g. 07:00.",
+                        (timed && a.days.isEmpty()) to "Pick at least one day.",
+                        (a.kind == "agent" && a.tools.isEmpty()) to "Pick at least one tool.",
+                        (a.where == "nas" && !conn.nasReady) to "Needs the NAS agent: Automate → Connectors.",
+                    ),
+                )) { BtnLabel("Save", symbol = "✓") }
         },
         dismissButton = if (start.id.isNotBlank()) ({ TextButton(onClick = { confirmDelete = true }) { Text("Delete", color = MaterialTheme.colorScheme.error) } }) else null,
     )

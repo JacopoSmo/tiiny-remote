@@ -6,6 +6,8 @@ services:
     image: ghcr.io/jacoposmo/tiiny-remote-agent:latest
     container_name: tiiny-agent
     restart: unless-stopped
+    # A small init process: whatever the agent started is tidied up when it starts again (e.g. after 🔑 New key).
+    init: true
     ports:
       - "8765:8765"
     environment:

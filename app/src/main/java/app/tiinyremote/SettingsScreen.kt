@@ -121,7 +121,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🕘" to "Load ahead: the model you usually use around now",
         "⚠" to "A problem, or an NPU fault (Activity → NPU faults); Test: warn again for every pair",
         HistoryIcon to "History: earlier chats, past speed tests",
-        Icons.Filled.Add to "New chat; beside the message (Chat, Code): attach an image or a file",
+        Icons.Filled.Add to "New chat; Create a project, add an account; beside the message (Chat, Code): attach an image or a file",
         MicIcon to "Dictate a message (needs a speech-to-text model)",
         SaveIcon to "Chat: green, chats are saved; red, incognito",
         "🧭" to "Models: help me choose a model (asks the chat)",
@@ -137,6 +137,8 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⇄" to "Pull request (Code → GitHub): a branch's changes into the main branch, on github.com",
         "⏳" to "Queued: the message goes once the Tiiny answers again",
         "🔑" to "New key for the NAS agent (Automate → Connectors): a new token and certificate",
+        "🔋" to "Battery saver: the app checks less often",
+        "👆" to "Greyed out? Tap it: it says why",
         "↗" to "Shared from another app (Share → Tiiny Remote)",
         "✓ ✗ —" to "Works, fails, skipped (System test and other checks)",
         "● ○" to "Loaded, not loaded (models)",
@@ -172,7 +174,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🎵" to "Continue a song to its full length",
         "⛶" to "Full view of a result",
         "⤴" to "Push to GitHub (Code)",
-        "🧹" to "Clear this conversation (Code; asks first)",
+        "🧹" to "Clear this conversation (Code; asks first), or what you drew (Edit a part of an image)",
         "⇄" to "Swap the languages (Translate)",
         "📷" to "Take a photo (Translate)",
         "👁" to "Show or hide (a password, a token)",
@@ -669,7 +671,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Column(Modifier.weight(1f)) {
                     Text("Stay connected in the background", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "A silent notification keeps the app checking the Tiiny every minute, so it unlocks it after a restart even when closed. A little battery.",
+                        "A silent notification keeps the app checking the Tiiny every minute (every 5 minutes with the screen off or on battery saver; a locked Tiiny still every minute), so it unlocks it after a restart even when closed. A little battery.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

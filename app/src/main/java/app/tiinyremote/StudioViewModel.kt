@@ -186,6 +186,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         _suggestions.update { it - shut }
         _lockedChats.update { it + shut }
     }
+    /** The NAS agent's events reach the app (agent 2.9.0+): the 2-minute look for finished jobs isn't needed. */
+    @Volatile private var waiting = false
     private val osChecked = AtomicBoolean(false)
 
     private val _note = MutableStateFlow<String?>(null)
@@ -619,31 +621,53 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun followNas() = viewModelScope.launch(Dispatchers.IO) {
         var since = 0L
+        var boot = ""
+        var primed = false // the first answer only sets the starting point
         var fails = 0
         val app = getApplication<Application>()
+        // Not reached (away from home, say): 15 s, then slower up to 2 minutes (5 on battery saver). Refused (token,
+        // certificate): 30 s, then slower up to 5 minutes, so the log isn't filled.
+        suspend fun later(e: Throwable?) {
+            fails++
+            val refused = e != null && generateSequence<Throwable>(e) { it.cause }.any { (it.message ?: "").let { m -> "refused the token" in m || "certificate" in m } }
+            val busy = e != null && "HTTP 429" in (e.message ?: "")
+            val cap = if (Pace.saver(app)) 300_000L else 120_000L
+            kotlinx.coroutines.delay(
+                when {
+                    refused -> minOf(300_000L, 30_000L * fails)
+                    busy -> 60_000L
+                    else -> minOf(cap, 15_000L * fails)
+                },
+            )
+        }
         while (true) {
             if (!Background.visible || !NightShift.ready(app)) { kotlinx.coroutines.delay(5_000); continue }
             val c = NightShift.connectors(app)
-            val f = NasAgent.features(c)
-            if (f == null) { kotlinx.coroutines.delay(15_000); continue } // not reached now: soon again
-            if ("wait" !in f) { kotlinx.coroutines.delay(60_000); continue } // an older agent: asked again after an update
+            val f = try { NasAgent.features(c) } catch (e: Exception) { later(e); continue }
+            if (f == null) { later(null); continue } // not reached now
+            if ("wait" !in f) { waiting = false; kotlinx.coroutines.delay(60_000); continue } // an older agent: asked again after an update
             try {
-                val (seq, kinds) = NasAgent.waitEvents(c, since)
-                if (since > 0 && kinds.isNotEmpty()) {
+                val asked = System.currentTimeMillis()
+                val (seq, kinds, b) = NasAgent.waitEvents(c, since, boot)
+                if (primed && kinds.isNotEmpty()) {
                     kotlinx.coroutines.delay(1_000) // queued → running → done: once for a burst
                     if ("jobs" in kinds || "reset" in kinds) syncNas()
                     if ("runs" in kinds || "reset" in kinds) NasEvents.runs.value = System.currentTimeMillis()
                 }
                 since = seq
+                boot = b
+                primed = true
                 fails = 0
+                waiting = true
+                // An answer at once with nothing new (a proxy cutting the wait short, say): not again at once.
+                if (kinds.isEmpty() && System.currentTimeMillis() - asked < 2_000) kotlinx.coroutines.delay(3_000)
             } catch (e: Exception) {
-                // Not reached: soon again; refused (token, certificate): seldom, so the log isn't flooded.
-                val refused = generateSequence<Throwable>(e) { it.cause }.any { (it.message ?: "").contains("refused the token") || (it.message ?: "").contains("certificate") }
-                fails++
-                kotlinx.coroutines.delay(if (refused) minOf(300_000L, 30_000L * fails) else 15_000L)
+                waiting = false
+                later(e)
             }
         }
     }
+
 
     fun syncNas() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -707,7 +731,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         // Now and then while the app is open (and when it opens): the NAS agent's finished jobs come in.
         viewModelScope.launch {
             while (true) {
-                if (Background.visible) syncNas()
+                if (Background.visible && !waiting) syncNas()
                 kotlinx.coroutines.delay(120_000)
             }
         }

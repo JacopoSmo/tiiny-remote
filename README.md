@@ -61,10 +61,11 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇄ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.0; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.1; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
-  and whether its key exchange is quantum-safe.
+  and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent
+  2.9.0 or newer, results and job changes show the moment they're there.
   Sort automations (newest, A–Z, type, last or next run) and results (also by type, From: one automation); 🔍 Search both.
 - **Translate:** typed text, a photo (or any image) or speech.
 - **Create:** 3D · Audio · Image · Text · Video, each with its choices: images (create, edit, describe, read text), voice (built-in, described or cloned; with TiinyOS 0.1.61 heard while it's spoken), transcription, loops and
@@ -85,7 +86,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Activity:** one colour-coded log with filters and Share (secrets and the phone's own address removed).
   🔍 Search the log.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
-- **Help:** a welcome tour at the first start and a ? beside every page's title.
+- **Help:** a welcome tour at the first start and a ? beside every page's title. A greyed-out control says why when
+  tapped.
 - **From outside the app:** the icon's long-press menu, two widgets (quick ways in; the Tiiny's status) and two Quick
   Settings tiles (Ask Tiiny, Translate copied).
 - **What's new:** after an update, only what changed since your last version, each with a button to it.

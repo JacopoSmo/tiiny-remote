@@ -7,7 +7,21 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.0** (Automate → Connectors → Set up NAS, step 5).
+- Update the NAS agent to **2.9.1** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.8.12 (NAS agent 2.9.1)
+- **Results after a restart:** after the NAS agent starts again (e.g. after 🔑 New key), the first result or job
+  change shows at once; a job starting shows at once too. Away from home the app asks the NAS less and less often
+  (up to every 2 minutes, 5 on battery saver), and a refused token no longer fills the log.
+- **🔑 New key, safer:** none while a job or automation runs on the agent; if its answer can't reach the app, the
+  agent drops the new key and keeps the old one; when the answer is lost the error says how to get the token back.
+  Changing `AGENT_TOKEN` in docker-compose.yml replaces the token from New key again. The agent's own reason shows
+  (e.g. "try again in 5 minutes"), and the address being edited is saved first.
+- **Clearer reasons:** the automation editor's Save says what is missing (name, task, time, day, tool, NAS agent).
+- **Wording and pictograms:** "can't be reached" throughout (also from the agent), "image" in Video's default prompt;
+  🔑 ☑ 🔋 👆 ↗ drawn as line pictograms with a legend; Clear and Create/Save with their signs.
+- Update the NAS agent to **2.9.1** (Automate → Connectors → Set up NAS, step 5); docker-compose.yml now has
+  `init: true` (optional).
 
 ## What's new in 5.8.11
 - **Lighter code:** chat storage (saving, the index, encrypted chats, History search) has its own file, and every

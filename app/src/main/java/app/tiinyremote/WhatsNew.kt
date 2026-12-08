@@ -22,6 +22,13 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.12" to listOf(
+            Item("📬", "Results after a restart too", "After the NAS agent starts again, the first result shows at once, and the agent's own reason shows when it refuses."),
+            Item("🔑", "Safer new key", "Agent 2.9.1: no new key while a job runs, the old key stays if the answer is lost, and a changed AGENT_TOKEN wins again.", "automations", "Automate"),
+        ),
+        "5.8.11" to listOf(
+            Item("🕘", "Dates in your language", "Dates follow the phone's language after a change, without restarting the app."),
+        ),
         "5.8.10" to listOf(
             Item("🔑", "New key for the agent", "Automate → Connectors → NAS agent: a new token and certificate in one step (agent 2.9.0).", "automations", "Automate"),
             Item("📬", "Results at once", "With agent 2.9.0 a finished result or a job change shows the moment it's there."),

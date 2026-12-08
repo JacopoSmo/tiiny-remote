@@ -18,7 +18,7 @@ object NextStep {
     fun of(error: String): List<Step> {
         val e = error.lowercase()
         val out = ArrayList<Step>()
-        if (Regex("unreachable|couldn't reach|can't reach|couldn't find|failed to connect|connection (refused|reset|lost)|timed? ?out|no route|network is unreachable|vpn").containsMatchIn(e))
+        if (Regex("unreachable|couldn't reach|can't reach|can't be reached|couldn't be reached|not reached|couldn't find|failed to connect|connection (refused|reset|lost)|timed? ?out|no route|network is unreachable|vpn").containsMatchIn(e))
             out += Step("🩺 System test", "systemtest")
         if (Regex("\\b(401|403)\\b|api key|unauthori[sz]ed|refused \\(http").containsMatchIn(e)) out += Step("$SIGN_SETTINGS Settings", "settings")
         if (Regex("not loaded|no (chat )?model (is )?(loaded|running)|load (it|the model) first|isn't loaded").containsMatchIn(e)) out += Step("$SIGN_MODELS Models", "models")

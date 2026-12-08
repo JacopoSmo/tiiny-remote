@@ -46,7 +46,7 @@ object NasAgent {
         pins = ctx.getSharedPreferences("agent_tls", Context.MODE_PRIVATE)
     }
 
-    private const val REFUSED = "The NAS agent refused the token: it must be exactly the agent's token (on the NAS: after 🔑 New key " +
+    private const val REFUSED = "The NAS agent refused the token: it must be exactly the agent's token (on the NAS: after 🔑 New key, " +
         "sudo docker exec tiiny-agent cat /data/token, else grep AGENT_TOKEN ~/tiiny-agent/docker-compose.yml)."
 
     // ---- The encrypted link (agent 1.7+): the agent makes its own certificate; the app trusts the one it meets first
@@ -98,7 +98,7 @@ object NasAgent {
     }
 
     private const val CHANGED = "The NAS agent's certificate has changed, so the app stopped (someone could be posing as your NAS). " +
-        "If you set the agent up again, tap \"Forget certificate\" under Automate → Connectors → NAS agent."
+        "If you set the agent up again, or made a 🔑 New key in another app, tap \"Forget certificate\" under Automate → Connectors → NAS agent."
 
     /**
      * A connection to the agent: always encrypted with its pinned certificate. (Agents before 1.7, without TLS, were
@@ -150,11 +150,15 @@ object NasAgent {
             }
             val code = conn.responseCode
             val text = (if (code >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
-            if (log || (code >= 400 && code != 404)) ApiLog.add("NAS agent: $method $path -> HTTP $code", "Automate", isProblem = code >= 400)
+            if (log || (code >= 400 && code != 404 && code != 429)) ApiLog.add("NAS agent: $method $path -> HTTP $code", "Automate", isProblem = code >= 400)
             if (code == 401) throw MediaException(REFUSED)
             if (code == 404 && !log) throw MediaException("The NAS agent answered HTTP 404.")
             if (code == 426) throw MediaException("The NAS agent only takes the encrypted link, and this connection wasn't encrypted. Tap Test again; if it stays, tap \"Forget certificate\" in Connectors → NAS agent.")
-            if (code >= 400) throw MediaException("The NAS agent answered HTTP $code.")
+            // The agent's own reason where it gives one (e.g. "try again in 5 minutes"); HTTP 429 kept in it for callers.
+            if (code >= 400) throw MediaException(
+                runCatching { JSONObject(text).optString("error") }.getOrNull()?.takeIf { it.isNotBlank() && code != 404 }
+                    ?.let { "The NAS agent: $it" + (if (code == 429) " (HTTP 429)" else "") } ?: "The NAS agent answered HTTP $code.",
+            )
             return code to text
         } catch (e: java.io.IOException) {
             if (generateSequence<Throwable>(e) { it.cause }.take(6).any { it.message?.contains("pinned certificate differs") == true }) {
@@ -409,7 +413,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.0"
+    const val NEWEST = "2.9.1"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)
@@ -434,14 +438,17 @@ object NasAgent {
     // What the agent can do beyond the basics (its "features", 2.9.0), asked now and then, not on every use.
     private val known = java.util.concurrent.ConcurrentHashMap<String, Pair<Set<String>, Long>>()
 
-    /** The agent's features ("wait", "rotate"…); empty for an older agent, null when it couldn't be asked now. */
+    /**
+     * The agent's features ("wait", "rotate"…); empty for an older agent, null when it couldn't be reached now. A
+     * refused token or a changed certificate is thrown (the caller waits longer then).
+     */
     fun features(c: Connectors): Set<String>? {
         val key = c.nasUrl.trim()
         known[key]?.let { (f, at) -> if (System.currentTimeMillis() - at < 10 * 60_000) return f }
         val f = runCatching {
             val a = JSONObject(call(c, "GET", "/status", log = false).second).optJSONArray("features") ?: JSONArray()
             (0 until a.length()).map { a.optString(it) }.toSet()
-        }.getOrElse { return null }
+        }.getOrElse { e -> if (e.message == REFUSED || e.message == CHANGED) throw e else return null }
         known[key] = f to System.currentTimeMillis()
         return f
     }
@@ -453,10 +460,11 @@ object NasAgent {
      * Waits (up to about 25 s) for a change of this app's results or jobs on the agent; the event number and the
      * kinds changed ("runs", "jobs"). The app asks again at once: results show the moment they're there.
      */
-    fun waitEvents(c: Connectors, since: Long): Pair<Long, Set<String>> {
-        val o = JSONObject(call(c, "GET", "/wait?since=$since", timeoutSec = 40, log = false).second)
+    fun waitEvents(c: Connectors, since: Long, boot: String): Triple<Long, Set<String>, String> {
+        val q = "/wait?since=$since" + (if (boot.matches(Regex("[0-9a-f]{1,16}"))) "&boot=$boot" else "")
+        val o = JSONObject(call(c, "GET", q, timeoutSec = 40, log = false).second)
         val a = o.optJSONArray("changed") ?: JSONArray()
-        return o.optLong("seq") to (0 until a.length()).map { a.optString(it) }.toSet()
+        return Triple(o.optLong("seq"), (0 until a.length()).map { a.optString(it) }.toSet(), o.optString("boot"))
     }
 
     /**
@@ -465,9 +473,18 @@ object NasAgent {
      * "trust the first one met" moment). Another app using this agent needs the new token entered.
      */
     fun rotate(c: Connectors): String {
-        val (code, t) = call(c, "POST", "/rotate", JSONObject())
+        // Up to a minute: the agent makes the certificate first.
+        val (_, t) = try {
+            call(c, "POST", "/rotate", JSONObject(), timeoutSec = 70)
+        } catch (e: MediaException) {
+            if (e.message?.contains("can't be reached") != true) throw e
+            // No answer (perhaps after it was sent): the agent may have a new key the app hasn't got.
+            throw MediaException(
+                "No answer to 🔑 New key. Tap Test: if the token is refused, the agent made a new one — on the NAS, " +
+                    "sudo docker exec tiiny-agent cat /data/token, paste it here, then ⊘ Forget certificate and Test.",
+            )
+        }
         val o = JSONObject(t)
-        if (code != 200) throw MediaException(o.optString("error").ifBlank { "The agent refused (HTTP $code)." })
         val token = o.optString("token")
         val fp = o.optString("fingerprint").lowercase()
         if (token.length < 32 || !fp.matches(Regex("[0-9a-f]{64}"))) throw MediaException("The agent's answer didn't hold a new key.")

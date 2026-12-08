@@ -107,20 +107,24 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
     private var asking: kotlinx.coroutines.Job? = null
     private var askedAt = 0L
 
-    fun refresh() {
+    /** [force]: the NAS agent said a result came (read even within 5 s of the last time). */
+    fun refresh(force: Boolean = false) {
         _list.value = store.automations()
         _runs.value = store.runs()
         // One question to the NAS at a time, and none again within 5 s: opening the page doesn't ask twice.
         val now = System.currentTimeMillis()
-        if (_conn.value.nasReady && asking?.isActive != true && now - askedAt > 5_000) asking = viewModelScope.launch {
+        if (force && asking?.isActive == true) { again = true; return } // read once more when this one is done
+        if (_conn.value.nasReady && asking?.isActive != true && (force || now - askedAt > 5_000)) asking = viewModelScope.launch {
             askedAt = now
             _nasRuns.value = try {
                 withContext(Dispatchers.IO) { NasAgent.runs(_conn.value) }
             } catch (e: Exception) {
                 emptyList()
             }
+            if (again) { again = false; asking = null; refresh(force = true) }
         }
     }
+    private var again = false
 
     fun save(a: Automation) {
         val item = if (a.id.isBlank()) a.copy(id = Automation.newId()) else a
@@ -241,6 +245,12 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Saves; answerAt names the card ("email", "nas") whose Save was tapped: the answer shows right under its button. */
+    /** Kept only (no settings sent to the NAS): before 🔑 New key, whose own check sends them after. */
+    fun keepConnectors(c: Connectors) {
+        store.saveConnectors(c.copy(mail = c.mail.map { m -> m.copy(ok = store.connectors().mail.any { it.same(m) && it.ok }) }))
+        _conn.value = store.connectors()
+    }
+
     fun saveConnectors(c: Connectors, answerAt: String? = null) {
         // An account keeps "tested ✓" only while nothing in it changed.
         val before = store.connectors().mail

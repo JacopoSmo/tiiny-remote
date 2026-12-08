@@ -1338,3 +1338,75 @@ class RotateTest(unittest.TestCase):
             self.assertEqual(open(agent.TOKEN_F).read(), "new token")
         finally:
             agent.NEXT_DIR, agent.TOKEN_F = old
+
+
+class KeyAndEvents291(unittest.TestCase):
+    def _dirs(self):
+        d = tempfile.mkdtemp()
+        old = (agent.NEXT_DIR, agent.TOKEN_F, agent.TOKEN_ENV_F)
+        agent.NEXT_DIR = os.path.join(d, "tls", "next")
+        agent.TOKEN_F, agent.TOKEN_ENV_F = os.path.join(d, "token"), os.path.join(d, "token.env")
+        self.addCleanup(lambda: setattr(agent, "NEXT_DIR", old[0]) or setattr(agent, "TOKEN_F", old[1]) or setattr(agent, "TOKEN_ENV_F", old[2]))
+        return d
+
+    def test_a_changed_agent_token_wins_over_the_new_key(self):
+        self._dirs()
+        new = "n" * 20 + "0123456789abcdef"
+        with mock.patch.dict(os.environ, {"AGENT_TOKEN": "first-token-0123456789"}):
+            self.assertEqual(agent.read_token(), "first-token-0123456789")  # remembers AGENT_TOKEN as seen
+            open(agent.TOKEN_F, "w").write(new)  # 🔑 New key
+            self.assertEqual(agent.read_token(), new)
+        with mock.patch.dict(os.environ, {"AGENT_TOKEN": "second-token-0123456789"}):
+            self.assertEqual(agent.read_token(), "second-token-0123456789")
+            self.assertFalse(os.path.exists(agent.TOKEN_F))
+        self.assertNotIn("second-token", open(agent.TOKEN_ENV_F).read())  # only a fingerprint is kept
+
+    def test_another_start_or_a_too_old_number_says_reset(self):
+        agent.bump("runs", "normal")
+        seq = agent.EVENTS["seq"]
+        self.assertEqual(agent.wait_events(seq - 1, "normal", timeout=0, boot="other")[1], ["reset"])
+        self.assertEqual(agent.wait_events(seq - 1, "normal", timeout=0, boot=agent.BOOT)[1], ["runs"])
+        for _ in range(60):
+            agent.bump("jobs", "exp")
+        self.assertEqual(agent.wait_events(seq - 1, "normal", timeout=0, boot=agent.BOOT)[1], ["reset"])
+
+    def test_a_reply_that_fails_drops_the_new_key(self):
+        import shutil
+        if not shutil.which("openssl"):
+            self.skipTest("no openssl")
+        self._dirs()
+
+        class H:
+            def encrypted(self):
+                return True
+
+            def reply(self, code, obj, retry_after=None):
+                if code == 200:
+                    raise BrokenPipeError()
+                self.code = code
+
+        agent.ROTATE["at"] = 0.0
+        with self.assertRaises(BrokenPipeError):
+            agent.rotate(H())
+        self.assertFalse(os.path.exists(agent.NEXT_DIR))
+        self.assertTrue(agent.ROTATE_LOCK.acquire(blocking=False))  # not left held
+        agent.ROTATE_LOCK.release()
+        self.assertEqual(agent.ROTATE["at"], 0.0)
+
+    def test_the_five_minutes_hold_across_a_restart(self):
+        self._dirs()
+        open(agent.TOKEN_F, "w").write("x" * 40)  # made just now (its time), before a restart
+        agent.ROTATE["at"] = 0.0
+
+        class H:
+            code = None
+
+            def encrypted(self):
+                return True
+
+            def reply(self, code, obj, retry_after=None):
+                self.code = code
+
+        h = H()
+        agent.rotate(h)
+        self.assertEqual(h.code, 429)

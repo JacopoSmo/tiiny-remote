@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.7
+# Tiiny Remote NAS agent 2.9.1
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -71,15 +71,19 @@ old images nothing uses any more: `sudo docker image prune -f`.
 
 Lost the token? The NAS still has it: `grep AGENT_TOKEN ~/tiiny-agent/docker-compose.yml`, or from the running agent:
 `sudo docker exec tiiny-agent printenv AGENT_TOKEN`. After **🔑 New key** in the app (agent 2.9.0) the agent uses a new
-token kept in its data volume instead: `sudo docker exec tiiny-agent cat /data/token`.
+token kept in its data volume instead: `sudo docker exec tiiny-agent cat /data/token`. Changing `AGENT_TOKEN` in
+docker-compose.yml and deploying again replaces that one (agent 2.9.1): the way back if a token was seen.
 
 ## New key, events (agent 2.9.0)
 - **🔑 New key** (Automate → Connectors → NAS agent): the agent makes a new token and certificate, sends them to the
   app that asked over the encrypted link, and starts again with them (in the same container; a stop at any moment
   leaves the old key or the new one, never half). The app pins the new certificate once the agent shows it. The old
-  token stops working; another app using the agent needs the new one. At most one new key every 5 minutes.
+  token stops working; another app using the agent needs the new one. At most one new key every 5 minutes, and none
+  while a job or automation runs (2.9.1). If the answer can't reach the app, the new key is dropped and the old one
+  stays (2.9.1).
 - **Events:** the app waits on `/wait` while it's open and hears at once when a result or a job changes, instead of
-  asking again and again. `/status` names the agent's `features`, so the app knows what it can do.
+  asking again and again, also when a job starts. After a restart (`boot` differs) it reads everything anew.
+  `/status` names the agent's `features`, so the app knows what it can do.
 
 The image is built from this folder by GitHub Actions (`ghcr.io/jacoposmo/tiiny-remote-agent`). If you'd rather build it
 yourself, replace the `image:` line with `build: https://github.com/JacopoSmo/tiiny-remote.git#main:nas-agent`.

@@ -379,7 +379,7 @@ object WebSearch {
         val (code, res) = try {
             get("$root/search?q=${enc(query)}&format=json&safesearch=0$extra", 25, 2_000_000, connectSec = connectSec)
         } catch (e: Exception) {
-            throw MediaException("not reachable at $root (${e.message}); at home or on the VPN?")
+            throw MediaException("can't be reached at $root (${e.message}); at home or on the VPN?")
         }
         if (code == 403) throw MediaException("it refused JSON answers: add json under search → formats in its settings.yml")
         if (code != 200) throw MediaException("HTTP $code")
