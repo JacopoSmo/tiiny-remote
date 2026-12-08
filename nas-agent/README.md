@@ -70,7 +70,15 @@ After an update (`sudo docker compose pull && sudo docker compose up -d`), optio
 old images nothing uses any more: `sudo docker image prune -f`.
 
 Lost the token? The NAS still has it: `grep AGENT_TOKEN ~/tiiny-agent/docker-compose.yml`, or from the running agent:
-`sudo docker exec tiiny-agent printenv AGENT_TOKEN`.
+`sudo docker exec tiiny-agent printenv AGENT_TOKEN`. After **🔑 New key** in the app (agent 2.9.0) the agent uses a new
+token kept in its data volume instead: `sudo docker exec tiiny-agent cat /data/token`.
+
+## New key, events (agent 2.9.0)
+- **🔑 New key** (Automate → Connectors → NAS agent): the agent makes a new token and certificate, sends them to the
+  app that asked over the encrypted link, and starts again with them (in the same container). The app pins the new
+  certificate at once. The old token stops working; another app using the agent needs the new one.
+- **Events:** the app waits on `/wait` while it's open and hears at once when a result or a job changes, instead of
+  asking again and again. `/status` names the agent's `features`, so the app knows what it can do.
 
 The image is built from this folder by GitHub Actions (`ghcr.io/jacoposmo/tiiny-remote-agent`). If you'd rather build it
 yourself, replace the `image:` line with `build: https://github.com/JacopoSmo/tiiny-remote.git#main:nas-agent`.

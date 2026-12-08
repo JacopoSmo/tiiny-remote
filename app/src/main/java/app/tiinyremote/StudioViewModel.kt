@@ -343,6 +343,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- the copies of chats the Tiiny keeps (TiinyOS's vault, per day, from every app) ----------
 
     init {
+        followNas()
         loadMessages(_currentChat.value)
         chatDisk.execute { _chatList.value = loadChatList() }
         // The app locked (App lock): encrypted chats close until it's unlocked and they're opened again.
@@ -786,6 +787,30 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             val all = try { NasAgent.jobs(NightShift.connectors(getApplication()), log = false) } catch (e: Exception) { return@launch }
             val shown = all.filter { it.active || (it.status == "failed" && it.kind in NightShift.MADE) }
             if (shown.map { it.id }.toSet() != _nasQueue.value.map { it.id }.toSet()) syncNas() else _nasQueue.value = shown
+        }
+    }
+
+    /**
+     * While the app is on screen: the NAS agent tells it when a result or a job changes (agent 2.9.0, "wait"), so the
+     * queue and Automate's results update at once instead of at the next round. Older agents: nothing changes.
+     */
+    private fun followNas() = viewModelScope.launch(Dispatchers.IO) {
+        var since = 0L
+        val app = getApplication<Application>()
+        while (true) {
+            if (!Background.visible || !NightShift.ready(app)) { kotlinx.coroutines.delay(5_000); continue }
+            val c = NightShift.connectors(app)
+            if ("wait" !in NasAgent.features(c)) { kotlinx.coroutines.delay(10 * 60_000L); continue }
+            try {
+                val (seq, kinds) = NasAgent.waitEvents(c, since)
+                if (since > 0 && kinds.isNotEmpty()) {
+                    if ("jobs" in kinds) syncNas()
+                    if ("runs" in kinds) NasEvents.runs.value = System.currentTimeMillis()
+                }
+                since = seq
+            } catch (e: Exception) {
+                kotlinx.coroutines.delay(15_000) // the NAS not reached: try again a little later
+            }
         }
     }
 

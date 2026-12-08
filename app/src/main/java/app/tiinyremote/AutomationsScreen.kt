@@ -99,6 +99,9 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
         }
         av.refresh()
     }
+    // The NAS agent said a result came: read again (agent 2.9.0).
+    val nasNews by NasEvents.runs.collectAsState()
+    LaunchedEffect(nasNews) { if (nasNews > 0) av.refresh() }
 
     Column(Modifier.fillMaxSize().verticalScroll(av.scroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Automate and Results on the left, Connectors (their set-up) at the right edge.

@@ -129,7 +129,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     modelsCheckedAt = System.currentTimeMillis()
                     viewModelScope.launch { refresh() } // a slow Tiiny doesn't hold up the live channels
                 }
-                val every = if (statsOpen) 3_000L else 5_000L
+                // The live numbers: every 3 s with the details open, 5 s otherwise, 15 s on battery saver.
+                val every = if (statsOpen) 3_000L else if (Pace.saver(app)) 15_000L else 5_000L
                 if (kick.getAndSet(false) || System.currentTimeMillis() - last >= every) {
                     readStats()
                     last = System.currentTimeMillis()
@@ -154,7 +155,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 s.models.any { it.status == "loading" }
             // With the live models channel open, a change is checked the moment it happens (refreshNow): once a minute is enough.
             val live = s.settings.tiinyConfigured && NpuFeed.models.live(TiinyApi.normalize(s.settings.tiinyUrl))
-            delay(if (fast) 5_000 else if (live) 60_000 else 15_000)
+            // Not reached for 2 minutes: every 30 s (the VPN or the Tiiny may take a while); battery saver: 3 times slower.
+            val away = s.device == DeviceState.UNREACHABLE && lastOnline > 0 && System.currentTimeMillis() - lastOnline > 120_000
+            val base = if (live) 60_000L else if (away) 30_000L else 15_000L
+            delay(if (fast) 5_000L else if (Pace.saver(app)) base * 3 else base)
         }
     }
 
@@ -656,9 +660,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // "Stay connected": while the app is away, the Tiiny is still checked every minute (status, auto-unlock).
         viewModelScope.launch {
+            var tick = 0
             while (true) {
                 delay(60_000)
-                if (!Background.visible && settings.stayConnected) refresh()
+                tick++
+                // With the screen off, every 5 minutes is enough (a locked Tiiny is still unlocked within a minute).
+                val slow = (!Pace.screenOn(app) || Pace.saver(app)) && _state.value.device != DeviceState.LOCKED
+                if (!Background.visible && settings.stayConnected && (!slow || tick % 5 == 0)) refresh()
             }
         }
     }

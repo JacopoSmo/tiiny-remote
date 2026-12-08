@@ -21,6 +21,7 @@ import json
 import math
 import os
 import re
+import secrets
 import shutil
 import socket
 import ssl
@@ -37,9 +38,27 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.8.1"
-TOKEN = os.environ.get("AGENT_TOKEN", "")
+VERSION = "2.9.0"
 DATA = os.environ.get("DATA_DIR", "/data")
+# The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
+# AGENT_TOKEN from docker-compose.yml (2.9.0).
+TOKEN_F = os.path.join(DATA, "token")
+
+
+def read_token():
+    try:
+        with open(TOKEN_F, encoding="ascii") as f:
+            t = f.read().strip()
+        if len(t) >= 32:
+            return t
+    except OSError:
+        pass
+    return os.environ.get("AGENT_TOKEN", "")
+
+
+TOKEN = read_token()
+# What this agent can do beyond the basics, for the app to know without guessing from the version (2.9.0).
+FEATURES = ["wait", "rotate"]
 PORT = int(os.environ.get("PORT", "8765"))
 LOCK = threading.Lock()
 RUN_LOCK = threading.Lock()  # one automation at a time on the Tiiny (two at once share its speed; a load during writing can upset the NPU)
@@ -153,10 +172,34 @@ def config():
     return configs().get(getattr(CTX, "app", "normal"), {})
 
 
+# ---------- Events: the app waits for them instead of asking again and again (2.9.0) ----------
+
+EVENT_CV = threading.Condition()
+EVENTS = {"seq": 0, "log": []}  # the last changes: (number, kind, app)
+
+
+def bump(kind, app=None):
+    """Something changed that the app shows (a result, a job): an app waiting on /wait hears it at once."""
+    with EVENT_CV:
+        EVENTS["seq"] += 1
+        EVENTS["log"] = (EVENTS["log"] + [(EVENTS["seq"], kind, app or getattr(CTX, "app", "normal"))])[-50:]
+        EVENT_CV.notify_all()
+
+
+def wait_events(since, app, timeout=25):
+    """The kinds changed for [app] after event number [since], waiting up to [timeout] s for one."""
+    def mine():
+        return [k for n, k, a in EVENTS["log"] if n > since and a == app]
+    with EVENT_CV:
+        EVENT_CV.wait_for(lambda: mine() or EVENTS["seq"] < since, timeout=timeout)
+        return EVENTS["seq"], sorted(set(mine()))
+
+
 def add_run(run):
     with LOCK:
         runs = [run] + load(RUNS_F, [])
         save(RUNS_F, runs[:100])
+    bump("runs")
 
 
 # ---------- HTTP helpers ----------
@@ -1165,12 +1208,16 @@ def job_update(jid, **kw):
         PROGRESS[jid] = kw["progress"]
         return
     PROGRESS.pop(jid, None) if "status" in kw else None
+    app = None
     with LOCK:
         lst = load(JOBS_F, [])
         for j in lst:
             if j.get("id") == jid:
                 j.update(kw)
+                app = j.get("app", "normal")
         save(JOBS_F, lst)
+    if "status" in kw:
+        bump("jobs", app)
 
 
 def job_dir(jid):
@@ -3702,6 +3749,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/tls":
             return self.reply(200, tls_report())
+        if path == "/wait":
+            # Long wait: answers when a result or a job of this app changes, or after 25 s with nothing.
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                since = int((q.get("since") or ["0"])[0])
+            except ValueError:
+                since = 0
+            seq, kinds = wait_events(since, CTX.app)
+            return self.reply(200, {"seq": seq, "changed": kinds})
         if path == "/status":
             err = ""
             try:
@@ -3712,7 +3768,7 @@ class Handler(BaseHTTPRequestHandler):
                 if err != STATUS_SEEN.get(CTX.app):
                     log(f"Status check: the Tiiny isn't reachable: {err}")
             STATUS_SEEN[CTX.app] = err
-            return self.reply(200, {"version": VERSION, "automations": len(config().get("automations", [])),
+            return self.reply(200, {"version": VERSION, "features": FEATURES, "automations": len(config().get("automations", [])),
                                     "tiiny_ok": not err, "tiiny_error": err, "app": CTX.app, "encrypted": self.encrypted(),
                                     "running": sorted(r.split(":", 1)[1] for r in list(RUNNING) if r.startswith(CTX.app + ":")),
                                     "jobs": sum(1 for j in jobs_all() if j.get("app", "normal") == CTX.app and j.get("status") in ("queued", "running"))})
@@ -3870,6 +3926,10 @@ class Handler(BaseHTTPRequestHandler):
         path = self.route()
         if not self.authorized():
             return
+        if path == "/rotate":
+            # "New key for the agent": a new token and a new certificate. The answer goes over the current encrypted
+            # link (so only the app that asked learns them); then the agent starts again with them.
+            return rotate(self)
         if path == "/notify-test":
             try:
                 notify("Tiiny Remote", "Test push from the NAS agent: results will arrive like this.", strict=True)
@@ -3914,6 +3974,37 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(409, {"error": "this automation is running already"})
         threading.Thread(target=run, args=(a, CTX.app), daemon=True).start()
         self.reply(202, {"started": True})
+
+
+def rotate(h):
+    if not h.encrypted():
+        return h.reply(400, {"error": "Only over the encrypted link."})
+    new = secrets.token_hex(24)
+    nxt_c, nxt_k = os.path.join(TLS_DIR, "next-cert.pem"), os.path.join(TLS_DIR, "next-key.pem")
+    try:
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                        "-days", "7300", "-subj", "/CN=Tiiny Remote NAS agent", "-keyout", nxt_k, "-out", nxt_c],
+                       check=True, capture_output=True, timeout=60)
+        os.chmod(nxt_k, 0o600)
+        with open(nxt_c, encoding="ascii") as f:
+            fp = hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).hexdigest()
+        tmp = TOKEN_F + ".new"
+        with open(tmp, "w", encoding="ascii") as f:
+            f.write(new)
+        os.chmod(tmp, 0o600)
+    except Exception as e:
+        return h.reply(500, {"error": f"Couldn't make the new key: {e}"})
+    log(f"New key asked by the {CTX.app} app: a new token and certificate ({fp[:16]}…); starting again with them.")
+    h.reply(200, {"token": new, "fingerprint": fp})
+
+    def swap():
+        time.sleep(1.5)  # the answer reaches the app first
+        os.replace(nxt_c, os.path.join(TLS_DIR, "cert.pem"))
+        os.replace(nxt_k, os.path.join(TLS_DIR, "key.pem"))
+        os.replace(TOKEN_F + ".new", TOKEN_F)
+        os.execv(sys.executable, [sys.executable] + sys.argv)  # the same process anew, with the new key
+    threading.Thread(target=swap, daemon=True).start()
+    return None
 
 
 def main():

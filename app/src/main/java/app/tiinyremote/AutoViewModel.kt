@@ -317,6 +317,15 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
 
     fun testNas(c: Connectors) = test("nas", "NAS agent") { NasAgent.test(c) }
 
+    /** 🔑 New key for the agent: a new token and certificate, kept here at once ([onToken] fills the field). */
+    fun rotateNas(c: Connectors, onToken: (String) -> Unit) = test("nas", "NAS agent: new key") {
+        val t = NasAgent.rotate(c)
+        saveConnectors(c.copy(nasToken = t), "nas")
+        viewModelScope.launch { onToken(t) }
+        "New key made and kept here; the agent starts again with it (a few seconds). Another app using this agent needs " +
+            "the new token: on the NAS, docker exec tiiny-agent cat /data/token (then ⊘ Forget certificate there)."
+    }
+
     /** A card's answer goes once one of its fields changes: it was about what was there before. */
     fun clearTest(key: String) {
         if (_tests.value[key] != null) _tests.value = _tests.value - key

@@ -1275,3 +1275,20 @@ class PlainHttpTest(unittest.TestCase):
             agent.plain_ok("http://no-such-host.invalid/x")
         with self.assertRaises(RuntimeError):
             agent.need_plain_ok("http://1.1.1.1/topic", "ntfy")
+
+
+class EventsTest(unittest.TestCase):
+    def test_wait_hears_a_change_of_its_app_only(self):
+        seq, _ = agent.wait_events(10**9, "normal", timeout=0)  # agent restarted: answers at once
+        start = agent.EVENTS["seq"]
+        agent.bump("runs", "exp")
+        seq, kinds = agent.wait_events(start, "normal", timeout=0.1)
+        self.assertEqual(kinds, [])
+        agent.bump("jobs", "normal")
+        seq, kinds = agent.wait_events(start, "normal", timeout=0.1)
+        self.assertEqual(kinds, ["jobs"])
+        self.assertGreater(seq, start)
+
+    def test_features_name_wait_and_rotate(self):
+        self.assertIn("wait", agent.FEATURES)
+        self.assertIn("rotate", agent.FEATURES)
