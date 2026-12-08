@@ -115,7 +115,7 @@ fun pageGuide(tab: Int): Pair<String, List<GuideStep>> = when (tab) {
     3 -> "Activity" to listOf(
         GuideStep(SIGN_ACTIVITY, "Logs", "Everything the app did and what the Tiiny answered, newest first (the last 1200 entries; an app restart starts anew). Problems are red with ⚠."),
         GuideStep("🔍", "Search", "🔍 Search finds log entries with every word, within the kinds chosen; Share then sends what's shown.", "Logs"),
-        GuideStep("🏷", "Filters", "The chips show only the kinds chosen (Device, Models, Test, VPN, Chat…); ⚠ Problems only hides the rest.", "Top"),
+        GuideStep("🏷", "Filters", "The chips show only the kinds chosen (Device, Models, Test, VPN, Chat…); ⚠ Issues shows only the problems.", "Top"),
         GuideStep("⚠", "NPU faults", "Each time the Tiiny reports an NPU fault (it then restarts the NPU), the models on it are noted per pair, with the hottest temperature then (with the NAS reading temperatures); faults during the NAS's tests too. Kept across restarts, unlike the log. From two faults on, loading that pair asks first: unload one first, load anyway, or don't warn again. Forget the faults (tap twice) starts the list anew.", "Top, beside Unlock"),
         GuideStep(SIGN_LOCK, "Unlock", "$SIGN_LOCK unlocks the Tiiny's system pages, when it asks for that.", "Top right"),
         GuideStep("📊", "Tiiny stats", "📊 adds what the Tiiny itself counted: tokens per model today, and per app (this app, the NAS agent, others) over 7 days and in all.", "Above the list"),

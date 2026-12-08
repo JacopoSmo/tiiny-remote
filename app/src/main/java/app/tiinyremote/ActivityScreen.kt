@@ -74,7 +74,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("log_ui", android.content.Context.MODE_PRIVATE) }
     val entries by ApiLog.entries.collectAsState()
-    // Which kinds to show (empty = all), and "problems only"; remembered.
+    // Which kinds to show (empty = all), and "issues only"; remembered.
     var shown by remember { mutableStateOf(prefs.getStringSet("types", emptySet())!!.toSet()) }
     var problems by remember { mutableStateOf(prefs.getBoolean("problems", false)) }
     // 🔍 Search: within the chosen kinds, the entries holding every word.
@@ -140,7 +140,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
             FilterChip(
                 selected = problems,
                 onClick = { problems = !problems; prefs.edit().putBoolean("problems", problems).apply() },
-                label = { Text("⚠ Problems only") },
+                label = { Text("⚠ Issues") },
                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.errorContainer),
             )
         }
