@@ -140,6 +140,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔋" to "Battery saver: the app checks less often",
         "👆" to "Greyed out? Tap it: it says why",
         "↗" to "Shared from another app (Share → Tiiny Remote)",
+        "↕" to "A to Z: lists in alphabetical order (What's new)",
         "🎚" to "Mode (Chat options): how the chat answers",
         "🧰" to "What you have besides the Tiiny (Settings, at the top): a NAS, a VPN",
         "🐞" to "Bug reporter (Activity): a GitHub issue, opened pre-filled in your browser",
