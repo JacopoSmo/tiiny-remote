@@ -11,7 +11,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 ## What's new in 5.8.10 (NAS agent 2.9.0)
 - **🔑 New key for the agent** (Automate → Connectors → NAS agent): a new token and certificate in one step, e.g.
-  after a phone was lost; the app keeps the new token and pins the new certificate at once.
+  after a phone was lost; the app keeps the new token and pins the new certificate once the agent shows it.
 - **The agent tells the app:** while the app is open, a finished result or a job change shows at once (no waiting
   for the next round). The agent names what it can do, so a button that needs a newer agent says so when tapped.
 - **Fewer checks when they can't matter:** on battery saver the Tiiny is checked 3 times less often, with the screen

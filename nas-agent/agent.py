@@ -43,6 +43,29 @@ DATA = os.environ.get("DATA_DIR", "/data")
 # The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
 # AGENT_TOKEN from docker-compose.yml (2.9.0).
 TOKEN_F = os.path.join(DATA, "token")
+# A new key is made whole in this folder first (certificate, key, token); starting, the agent moves it into place.
+# So a stop at any moment leaves either the old key or the new one, never half of each (2.9.0).
+NEXT_DIR = os.path.join(DATA, "tls", "next")
+
+
+def finish_rotate():
+    names = ("cert.pem", "key.pem", "token")
+    if not os.path.isdir(NEXT_DIR):
+        return
+    if not all(os.path.exists(os.path.join(NEXT_DIR, n)) for n in names):
+        shutil.rmtree(NEXT_DIR, ignore_errors=True)  # not finished being made: the old key stays
+        return
+    tls = os.path.dirname(NEXT_DIR)
+    os.replace(os.path.join(NEXT_DIR, "cert.pem"), os.path.join(tls, "cert.pem"))
+    os.replace(os.path.join(NEXT_DIR, "key.pem"), os.path.join(tls, "key.pem"))
+    os.replace(os.path.join(NEXT_DIR, "token"), TOKEN_F)
+    shutil.rmtree(NEXT_DIR, ignore_errors=True)
+
+
+try:
+    finish_rotate()
+except OSError as e:
+    print(f"The new key couldn't be put in place ({e}); the old one stays.", flush=True)
 
 
 def read_token():
@@ -186,11 +209,17 @@ def bump(kind, app=None):
         EVENT_CV.notify_all()
 
 
+WAITERS = {}  # per app, how many wait now (at most 8: a client can't tie up every thread)
+
+
 def wait_events(since, app, timeout=25):
-    """The kinds changed for [app] after event number [since], waiting up to [timeout] s for one."""
+    """The kinds changed for [app] after event number [since], waiting up to [timeout] s for one; "reset" when the
+    agent started again since (the app then reads everything anew)."""
     def mine():
         return [k for n, k, a in EVENTS["log"] if n > since and a == app]
     with EVENT_CV:
+        if since > EVENTS["seq"]:
+            return EVENTS["seq"], ["reset"]
         EVENT_CV.wait_for(lambda: mine() or EVENTS["seq"] < since, timeout=timeout)
         return EVENTS["seq"], sorted(set(mine()))
 
@@ -199,7 +228,7 @@ def add_run(run):
     with LOCK:
         runs = [run] + load(RUNS_F, [])
         save(RUNS_F, runs[:100])
-    bump("runs")
+    bump("runs", run.get("app"))
 
 
 # ---------- HTTP helpers ----------
@@ -3756,7 +3785,15 @@ class Handler(BaseHTTPRequestHandler):
                 since = int((q.get("since") or ["0"])[0])
             except ValueError:
                 since = 0
-            seq, kinds = wait_events(since, CTX.app)
+            with LOCK:
+                if WAITERS.get(CTX.app, 0) >= 8:
+                    return self.reply(429, {"error": "Too many waiting."})
+                WAITERS[CTX.app] = WAITERS.get(CTX.app, 0) + 1
+            try:
+                seq, kinds = wait_events(since, CTX.app)
+            finally:
+                with LOCK:
+                    WAITERS[CTX.app] -= 1
             return self.reply(200, {"seq": seq, "changed": kinds})
         if path == "/status":
             err = ""
@@ -3976,34 +4013,48 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(202, {"started": True})
 
 
+ROTATE = {"at": 0.0}
+ROTATE_LOCK = threading.Lock()
+
+
 def rotate(h):
+    """New key: made whole in NEXT_DIR, sent to the app over the current encrypted link, then the agent starts again
+    and puts it in place (finish_rotate). One at a time, at most one every 5 minutes."""
     if not h.encrypted():
         return h.reply(400, {"error": "Only over the encrypted link."})
-    new = secrets.token_hex(24)
-    nxt_c, nxt_k = os.path.join(TLS_DIR, "next-cert.pem"), os.path.join(TLS_DIR, "next-key.pem")
+    if not ROTATE_LOCK.acquire(blocking=False):
+        return h.reply(409, {"error": "A new key is being made already."})
+    if time.time() - ROTATE["at"] < 300:
+        ROTATE_LOCK.release()
+        return h.reply(409, {"error": "A new key was made a moment ago: wait 5 minutes."})
+    ROTATE["at"] = time.time()
     try:
+        shutil.rmtree(NEXT_DIR, ignore_errors=True)
+        os.makedirs(NEXT_DIR, exist_ok=True)
+        c, k = os.path.join(NEXT_DIR, "cert.pem"), os.path.join(NEXT_DIR, "key.pem")
         subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
-                        "-days", "7300", "-subj", "/CN=Tiiny Remote NAS agent", "-keyout", nxt_k, "-out", nxt_c],
+                        "-days", "7300", "-subj", "/CN=Tiiny Remote NAS agent", "-keyout", k, "-out", c],
                        check=True, capture_output=True, timeout=60)
-        os.chmod(nxt_k, 0o600)
-        with open(nxt_c, encoding="ascii") as f:
+        os.chmod(k, 0o600)
+        with open(c, encoding="ascii") as f:
             fp = hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).hexdigest()
-        tmp = TOKEN_F + ".new"
-        with open(tmp, "w", encoding="ascii") as f:
+        new = secrets.token_hex(24)
+        fd = os.open(os.path.join(NEXT_DIR, "token.part"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="ascii") as f:
             f.write(new)
-        os.chmod(tmp, 0o600)
+        os.replace(os.path.join(NEXT_DIR, "token.part"), os.path.join(NEXT_DIR, "token"))  # last: the set is whole
     except Exception as e:
+        shutil.rmtree(NEXT_DIR, ignore_errors=True)
+        ROTATE_LOCK.release()
         return h.reply(500, {"error": f"Couldn't make the new key: {e}"})
     log(f"New key asked by the {CTX.app} app: a new token and certificate ({fp[:16]}…); starting again with them.")
     h.reply(200, {"token": new, "fingerprint": fp})
 
-    def swap():
+    def restart():
         time.sleep(1.5)  # the answer reaches the app first
-        os.replace(nxt_c, os.path.join(TLS_DIR, "cert.pem"))
-        os.replace(nxt_k, os.path.join(TLS_DIR, "key.pem"))
-        os.replace(TOKEN_F + ".new", TOKEN_F)
-        os.execv(sys.executable, [sys.executable] + sys.argv)  # the same process anew, with the new key
-    threading.Thread(target=swap, daemon=True).start()
+        # Started anew the same way (python -I agent.py); starting, it puts the new key in place.
+        os.execv(sys.executable, getattr(sys, "orig_argv", [sys.executable] + sys.argv))
+    threading.Thread(target=restart, daemon=True).start()
     return None
 
 

@@ -75,8 +75,9 @@ token kept in its data volume instead: `sudo docker exec tiiny-agent cat /data/t
 
 ## New key, events (agent 2.9.0)
 - **🔑 New key** (Automate → Connectors → NAS agent): the agent makes a new token and certificate, sends them to the
-  app that asked over the encrypted link, and starts again with them (in the same container). The app pins the new
-  certificate at once. The old token stops working; another app using the agent needs the new one.
+  app that asked over the encrypted link, and starts again with them (in the same container; a stop at any moment
+  leaves the old key or the new one, never half). The app pins the new certificate once the agent shows it. The old
+  token stops working; another app using the agent needs the new one. At most one new key every 5 minutes.
 - **Events:** the app waits on `/wait` while it's open and hears at once when a result or a job changes, instead of
   asking again and again. `/status` names the agent's `features`, so the app knows what it can do.
 

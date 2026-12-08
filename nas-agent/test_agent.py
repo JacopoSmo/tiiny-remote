@@ -1292,3 +1292,32 @@ class EventsTest(unittest.TestCase):
     def test_features_name_wait_and_rotate(self):
         self.assertIn("wait", agent.FEATURES)
         self.assertIn("rotate", agent.FEATURES)
+
+
+class RotateTest(unittest.TestCase):
+    def test_a_whole_new_key_is_put_in_place_and_half_a_one_dropped(self):
+        import tempfile
+        d = tempfile.mkdtemp()
+        tls, nxt = os.path.join(d, "tls"), os.path.join(d, "tls", "next")
+        os.makedirs(nxt)
+        old = (agent.NEXT_DIR, agent.TOKEN_F)
+        agent.NEXT_DIR, agent.TOKEN_F = nxt, os.path.join(d, "token")
+        try:
+            for n in ("cert.pem", "key.pem"):
+                open(os.path.join(nxt, n), "w").write(n)
+            agent.finish_rotate()  # no token yet: half a key, dropped
+            self.assertFalse(os.path.exists(nxt))
+            self.assertFalse(os.path.exists(agent.TOKEN_F))
+            os.makedirs(nxt)
+            for n in ("cert.pem", "key.pem", "token"):
+                open(os.path.join(nxt, n), "w").write(n)
+            agent.finish_rotate()
+            self.assertEqual(open(os.path.join(tls, "cert.pem")).read(), "cert.pem")
+            self.assertEqual(open(agent.TOKEN_F).read(), "token")
+            self.assertFalse(os.path.exists(nxt))
+        finally:
+            agent.NEXT_DIR, agent.TOKEN_F = old
+
+    def test_a_restarted_agent_says_reset(self):
+        seq, kinds = agent.wait_events(10**9, "normal", timeout=0)
+        self.assertEqual(kinds, ["reset"])

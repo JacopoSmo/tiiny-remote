@@ -796,20 +796,28 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun followNas() = viewModelScope.launch(Dispatchers.IO) {
         var since = 0L
+        var fails = 0
         val app = getApplication<Application>()
         while (true) {
             if (!Background.visible || !NightShift.ready(app)) { kotlinx.coroutines.delay(5_000); continue }
             val c = NightShift.connectors(app)
-            if ("wait" !in NasAgent.features(c)) { kotlinx.coroutines.delay(10 * 60_000L); continue }
+            val f = NasAgent.features(c)
+            if (f == null) { kotlinx.coroutines.delay(15_000); continue } // not reached now: soon again
+            if ("wait" !in f) { kotlinx.coroutines.delay(60_000); continue } // an older agent: asked again after an update
             try {
                 val (seq, kinds) = NasAgent.waitEvents(c, since)
                 if (since > 0 && kinds.isNotEmpty()) {
-                    if ("jobs" in kinds) syncNas()
-                    if ("runs" in kinds) NasEvents.runs.value = System.currentTimeMillis()
+                    kotlinx.coroutines.delay(1_000) // queued → running → done: once for a burst
+                    if ("jobs" in kinds || "reset" in kinds) syncNas()
+                    if ("runs" in kinds || "reset" in kinds) NasEvents.runs.value = System.currentTimeMillis()
                 }
                 since = seq
+                fails = 0
             } catch (e: Exception) {
-                kotlinx.coroutines.delay(15_000) // the NAS not reached: try again a little later
+                // Not reached: soon again; refused (token, certificate): seldom, so the log isn't flooded.
+                val refused = generateSequence<Throwable>(e) { it.cause }.any { (it.message ?: "").contains("refused the token") || (it.message ?: "").contains("certificate") }
+                fails++
+                kotlinx.coroutines.delay(if (refused) minOf(300_000L, 30_000L * fails) else 15_000L)
             }
         }
     }

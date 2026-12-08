@@ -46,8 +46,8 @@ object NasAgent {
         pins = ctx.getSharedPreferences("agent_tls", Context.MODE_PRIVATE)
     }
 
-    private const val REFUSED = "The NAS agent refused the token: it must be exactly the AGENT_TOKEN in the setup file on the NAS " +
-        "(on the NAS: grep AGENT_TOKEN ~/tiiny-agent/docker-compose.yml)."
+    private const val REFUSED = "The NAS agent refused the token: it must be exactly the agent's token (on the NAS: after 🔑 New key " +
+        "sudo docker exec tiiny-agent cat /data/token, else grep AGENT_TOKEN ~/tiiny-agent/docker-compose.yml)."
 
     // ---- The encrypted link (agent 1.7+): the agent makes its own certificate; the app trusts the one it meets first
     // and from then on only that one (pinned), so the token and the settings travel encrypted on the home network.
@@ -70,7 +70,7 @@ object NasAgent {
     fun forgetPin(c: Connectors) {
         runCatching {
             val key = hostKey(c.nasUrl.trim())
-            pins?.edit()?.remove(key)?.apply()
+            pins?.edit()?.remove(key)?.remove("$key#next")?.apply()
             Tls.forget(key)
         }
     }
@@ -82,9 +82,14 @@ object NasAgent {
             val fp = java.security.MessageDigest.getInstance("SHA-256").digest(chain[0].encoded).joinToString("") { "%02x".format(it) }
             val p = pins ?: throw java.security.cert.CertificateException("no store")
             val known = p.getString(key, null)
+            val next = p.getString("$key#next", null)
             if (known == null) {
                 p.edit().putString(key, fp).apply()
                 ApiLog.add("$label: encrypted link set up; certificate pinned (${fp.take(16)}…)", "Automate")
+            } else if (next != null && next == fp) {
+                // The new key (🔑 New key): the agent shows it now, so it's the pinned one from here on.
+                p.edit().putString(key, fp).remove("$key#next").apply()
+                ApiLog.add("$label: the new certificate is in use and pinned (${fp.take(16)}…)", "Automate")
             } else if (known != fp) {
                 throw java.security.cert.CertificateException("pinned certificate differs")
             }
@@ -426,18 +431,17 @@ object NasAgent {
     /** The line that says how to update an older agent. */
     fun updateLine(version: String) = "NAS agent $version is older than $NEWEST, which this app comes with: update it (Automate → Connectors → Set up NAS, step 5)."
 
-    /** The agent's version, from /status ("" when it doesn't say). */
     // What the agent can do beyond the basics (its "features", 2.9.0), asked now and then, not on every use.
     private val known = java.util.concurrent.ConcurrentHashMap<String, Pair<Set<String>, Long>>()
 
-    /** The agent's features ("wait", "rotate"…); empty for an older agent (or one not reached). */
-    fun features(c: Connectors): Set<String> {
+    /** The agent's features ("wait", "rotate"…); empty for an older agent, null when it couldn't be asked now. */
+    fun features(c: Connectors): Set<String>? {
         val key = c.nasUrl.trim()
         known[key]?.let { (f, at) -> if (System.currentTimeMillis() - at < 10 * 60_000) return f }
         val f = runCatching {
             val a = JSONObject(call(c, "GET", "/status", log = false).second).optJSONArray("features") ?: JSONArray()
             (0 until a.length()).map { a.optString(it) }.toSet()
-        }.getOrElse { return emptySet() }
+        }.getOrElse { return null }
         known[key] = f to System.currentTimeMillis()
         return f
     }
@@ -467,14 +471,16 @@ object NasAgent {
         val token = o.optString("token")
         val fp = o.optString("fingerprint").lowercase()
         if (token.length < 32 || !fp.matches(Regex("[0-9a-f]{64}"))) throw MediaException("The agent's answer didn't hold a new key.")
+        // Until the agent starts again with it (a second or two), it still shows the old certificate: the new one is
+        // kept beside the old as the one to come, and takes its place when the agent first shows it.
         val key = hostKey(c.nasUrl.trim())
-        pins?.edit()?.putString(key, fp)?.apply()
-        Tls.forget(key) // the next contact is a new handshake, with the new certificate
+        pins?.edit()?.putString("$key#next", fp)?.apply()
         known.remove(c.nasUrl.trim())
-        ApiLog.add("NAS agent: new key made; the new certificate is pinned (${fp.take(16)}…)", "Automate")
+        ApiLog.add("NAS agent: new key made; its certificate (${fp.take(16)}…) is pinned once the agent shows it", "Automate")
         return token
     }
 
+    /** The agent's version, from /status ("" when it doesn't say). */
     fun version(c: Connectors): String = runCatching { JSONObject(call(c, "GET", "/status", log = false).second).optString("version") }.getOrDefault("")
 
     fun jobs(c: Connectors, log: Boolean = true): List<NasJob> {
