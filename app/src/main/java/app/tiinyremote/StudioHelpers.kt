@@ -252,7 +252,7 @@ internal const val ANALYSE_LOG_PROMPT =
         "other side. \"Can't be reached\", \"timed out\" or \"no route\" is the network (at home, or the VPN on?). " +
         "\"Certificate differs\" means the NAS agent's certificate changed. NPU faults come from the Tiiny itself. " +
         "Keys, passwords and email addresses were removed before. My notes in this project (\"Note …\" files) " +
-        "say what I know already: follow them."
+        "say what I know already: take them into account."
 
 /**
  * 🔬 Analyse (Activity): [report] (what Share would send) goes to a new chat in the project "Log analysis", with
@@ -280,10 +280,10 @@ private fun StudioViewModel.logProject(): String {
  */
 fun StudioViewModel.addLogNote(entries: List<LogEntry>, what: String) {
     val about = entries.take(5).joinToString("\n") { "[${it.type}] ${it.text.take(300)}" }
-    val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy HH:mm"))
+    val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy HH:mm:ss"))
     val text = "My note on these log entries:\n${what.trim()}\n\nThe entries:\n$about"
     addProjectFiles(logProject(), listOf(PickedFile("Note $stamp", text, false))) { bad ->
-        note(if (bad.isEmpty()) "Note kept in the project Log analysis: 🔬 Analyse uses it from now on." else "The note couldn't be kept: ${bad.first()}")
+        note(if (bad.isEmpty()) "Note saved in the project Log analysis: 🔬 Analyse takes it into account." else "The note couldn't be kept: ${bad.first()}")
     }
 }
 

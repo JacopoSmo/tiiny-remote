@@ -9,16 +9,25 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.9.1** (Automate → Connectors → Set up NAS, step 5).
 
-## What's new in 5.8.14
+## What's new in 5.8.14 (NAS agent 2.9.2)
 - **The log stays after a restart:** the newest 500 entries (already without keys, passwords and email addresses) are
   kept encrypted on the phone and come back after a restart or a crash, with a line where the new start begins. A
   crash is written to the log first. Off in Settings → Privacy and backup deletes them.
-- **🔬 Analyse beside errors** (with the next-step buttons) and **after a failed System test**: the last 15 minutes of
-  the log go to a new chat in Log analysis.
-- **✍ Note** (Activity, long-press entries): what you know about them is kept as a file of the project Log analysis;
-  every Analyse follows it.
+- **🔬 Analyse beside errors** (with the next-step buttons) and **after a failed System test**: the 15 minutes before
+  (the System test's own time; in Chat, only on the newest answer) go to a new chat in Log analysis.
+- **✍ Note** (Activity, long-press entries): what you know about them is saved as a file of the project Log analysis;
+  Analyse takes it into account.
+- **🌡 Heat alert:** a notification when the Tiiny's hottest sensor goes above 75 °C (Settings → In the background:
+  on/off and a slider, 60–95 °C). Once per crossing, again after 5 °C cooler, at most every 30 minutes; while the app
+  is away with Stay connected on, read every 5 minutes. Create warns in red before a job on a hot Tiiny.
+- **🩺 System test each night** (off to start with): between 3 and 5 while the app runs; a notification only when
+  something fails, and tapping it opens 🔬 Analyse.
+- **🪙 Tokens per automation** (Automate → Results): today and in the last 7 days, per automation, the biggest first;
+  each result shows its tokens. Phone runs from now on; NAS runs from agent 2.9.2.
+- **Share this chat** (Chat options): the whole chat as text or as a PDF.
 - **✕ clears** (tap twice) in Chat's and Code's message boxes, Translate, Automate's task, Make an image's negative
   prompt, a character's description and the loop prompt.
+- Update the NAS agent to **2.9.2** for tokens of NAS automations (Automate → Connectors → Set up NAS, step 5).
 
 ## What's new in 5.8.13
 - **🔬 Analyse** (Activity, left of Share): what's shown, or the entries you chose, goes to a new chat in the project

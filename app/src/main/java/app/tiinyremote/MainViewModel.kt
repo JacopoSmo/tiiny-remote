@@ -103,6 +103,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 st.copy(temps = t.temps, npuTempC = st.npuTempC ?: t.temps.first().second)
             else st
         }
+        HeatAlert.check(app, _stats.value?.npuTempC)
     }
 
     /** Runs while the app is on screen, beside pollLoop. */
@@ -667,6 +668,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // With the screen off, every 5 minutes is enough (a locked Tiiny is still unlocked within a minute).
                 val slow = (!Pace.screenOn(app) || Pace.saver(app)) && _state.value.device != DeviceState.LOCKED
                 if (!Background.visible && settings.stayConnected && (!slow || tick % 5 == 0)) refresh()
+                // 🌡 Heat alert while the app is away: the temperatures every 5 minutes.
+                if (!Background.visible && settings.stayConnected && tick % 5 == 0 && HeatAlert.on(app)) readStats()
             }
         }
     }

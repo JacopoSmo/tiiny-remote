@@ -278,7 +278,7 @@ object ApiLog {
 
     fun clear() {
         synchronized(this) { _entries.value = emptyList() }
-        LogKeep.changed()
+        LogKeep.clearNow()
     }
 
     /** Newest first, as text: "08:55:07  [VPN] …". */

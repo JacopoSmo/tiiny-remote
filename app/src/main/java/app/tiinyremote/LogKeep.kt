@@ -18,6 +18,8 @@ object LogKeep {
     private lateinit var app: Context
     private val writer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "log-keep").apply { isDaemon = true } }
     private val pending = AtomicBoolean(false)
+    /** The kept entries are back (read on [writer], not at the start's main thread): writing before would lose them. */
+    private val restored = AtomicBoolean(false)
 
     private fun file() = File(app.filesDir, "log.enc")
     private fun prefs() = app.getSharedPreferences("log_ui", Context.MODE_PRIVATE)
@@ -26,16 +28,19 @@ object LogKeep {
     /** At the app's start: the kept entries come back, with a line where this start begins. */
     fun start(ctx: Context, version: String) {
         app = ctx.applicationContext
-        if (!on(app)) { file().delete(); return }
-        val kept = runCatching {
-            val a = JSONArray(Crypto.decrypt(file().readText()) ?: return@runCatching emptyList<LogEntry>())
-            (0 until a.length()).map { i ->
-                val o = a.getJSONObject(i)
-                LogEntry(o.getLong("ms"), o.getString("type"), o.getString("text"), o.optBoolean("error"), o.getString("time"))
-            }
-        }.getOrDefault(emptyList())
-        ApiLog.restore(kept)
-        ApiLog.add("App started ($version); the ${kept.size} entries below are from before.", "Device", isProblem = false)
+        writer.execute {
+            if (!on(app)) { file().delete(); restored.set(true); return@execute }
+            val kept = runCatching {
+                val a = JSONArray(Crypto.decrypt(file().readText()) ?: return@runCatching emptyList<LogEntry>())
+                (0 until a.length()).map { i ->
+                    val o = a.getJSONObject(i)
+                    LogEntry(o.getLong("ms"), o.getString("type"), o.getString("text"), o.optBoolean("error"), o.getString("time"))
+                }
+            }.getOrDefault(emptyList())
+            ApiLog.restore(kept)
+            restored.set(true)
+            ApiLog.add("App started ($version)" + if (kept.isNotEmpty()) "; the ${kept.size} entries below are from before." else ".", "Device", isProblem = false)
+        }
     }
 
     /** Something was added or cleared: written within 5 s. */
@@ -49,6 +54,11 @@ object LogKeep {
         if (::app.isInitialized && on(app)) write()
     }
 
+    /** Clear (Activity): gone from the phone at once, not 5 s later. */
+    fun clearNow() {
+        if (::app.isInitialized) writer.execute { write() }
+    }
+
     fun setOn(ctx: Context, keep: Boolean) {
         app = ctx.applicationContext
         prefs().edit().putBoolean("keep", keep).apply()
@@ -57,6 +67,8 @@ object LogKeep {
 
     @Synchronized
     private fun write() {
+        if (!on(app)) { file().delete(); return }
+        if (!restored.get()) return
         runCatching {
             val list = ApiLog.entries.value.take(KEEP)
             if (list.isEmpty()) { file().delete(); return }

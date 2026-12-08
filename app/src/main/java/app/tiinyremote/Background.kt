@@ -150,12 +150,14 @@ object Notifier {
     const val WORK_ID = 1
     private const val WORK = "work"
     private const val DONE = "done"
+    private const val HEAT = "heat"
     private val ids = AtomicInteger(100)
 
     private fun channels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(WORK, "Working in the background", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(DONE, "Finished jobs", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(HEAT, "Heat alerts", NotificationManager.IMPORTANCE_HIGH))
     }
 
     private fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
@@ -235,6 +237,40 @@ object Notifier {
         // Its own number per run: each run starts the app afresh, and a counter from 100 made the evening's result
         // replace the morning's.
         app.getSystemService(NotificationManager::class.java).notify(0x4000_0000 or (run.id.hashCode() and 0x3FFF_FFFF), n)
+    }
+
+    /** 🌡 The Tiiny is hotter than the limit (HeatAlert): also while the app is open. */
+    fun heat(ctx: Context, title: String, text: String) {
+        val app = ctx.applicationContext
+        if (!allowed(app)) return
+        channels(app)
+        val n = NotificationCompat.Builder(app, HEAT)
+            .setSmallIcon(R.drawable.ic_stat_tiiny)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(openApp(app))
+            .build()
+        app.getSystemService(NotificationManager::class.java).notify(HEAT_ID, n)
+    }
+    private const val HEAT_ID = 7501
+
+    /** 🩺 The nightly System test found problems: tapping opens 🔬 Analyse with the night's log. */
+    fun nightCheck(ctx: Context, title: String, text: String) {
+        val app = ctx.applicationContext
+        if (!allowed(app)) return
+        channels(app)
+        val n = NotificationCompat.Builder(app, DONE)
+            .setSmallIcon(R.drawable.ic_stat_tiiny)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text + "\nTap: 🔬 Analyse"))
+            .setAutoCancel(true)
+            .setContentIntent(QuickAccess.pending(app, "analyse", 40))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .build()
+        app.getSystemService(NotificationManager::class.java).notify(7502, n)
     }
 
     /** "Done" notice, when that's turned on and the app isn't on screen (you'd see it there anyway). */

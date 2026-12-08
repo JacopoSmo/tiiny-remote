@@ -50,7 +50,7 @@ object AutoRunner {
             model = pickModel(api, a, progress, started)
             val text = if (a.kind == "agent") agent(app, c, s, conn, model, a, steps, progress, started)
             else process(app, c, s, conn, model, a, steps, progress, started)
-            AutoRun(Automation.newId(), a.id, a.name, System.currentTimeMillis(), true, text, "phone", model.substringAfterLast('/'), steps)
+            AutoRun(Automation.newId(), a.id, a.name, System.currentTimeMillis(), true, text, "phone", model.substringAfterLast('/'), steps, c.tokensUsed)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             val why = when {

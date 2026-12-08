@@ -36,8 +36,9 @@ object QuickAccess {
     /** Where [i] asks to go; "dictate" and "translate_clip" only with this install's secret (else "chat", "translate"). */
     fun open(ctx: Context, i: Intent?): String? {
         val open = i?.getStringExtra(MainActivity.OPEN) ?: return null
-        if (open != "dictate" && open != "translate_clip") return open
-        return if (i.getStringExtra(TOKEN) == token(ctx)) open else if (open == "dictate") "chat" else "translate"
+        // Ones that act (dictate, paste, a new chat with the log) only from the app's own tiles and notices.
+        if (open != "dictate" && open != "translate_clip" && open != "analyse") return open
+        return if (i.getStringExtra(TOKEN) == token(ctx)) open else when (open) { "dictate" -> "chat"; "analyse" -> "activity"; else -> "translate" }
     }
 
     /** The icon's long-press menu, made here (not in a fixed file) so its intents carry the secret. */

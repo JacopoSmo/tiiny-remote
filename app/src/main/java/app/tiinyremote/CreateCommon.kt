@@ -389,6 +389,14 @@ internal fun RunPanel(
     if (whyNot != null && mine?.running != true) {
         Text(whyNot, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    // 🌡 Hot before a long job: said, not blocked.
+    val heatCtx = androidx.compose.ui.platform.LocalContext.current
+    if (mine?.running != true) HeatAlert.hot(heatCtx)?.let { t ->
+        Text(
+            "🌡 The Tiiny is at ${"%.0f".format(java.util.Locale.ROOT, t)} °C, above your ${HeatAlert.limit(heatCtx)} °C limit: a long job may end in an NPU fault. Let it cool first?",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+        )
+    }
     if (mine?.running == true) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

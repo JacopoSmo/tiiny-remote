@@ -122,9 +122,11 @@ data class AutoRun(
     val where: String = "phone",
     val model: String = "",
     val steps: List<String> = emptyList(),
+    /** Tokens the run used (prompts and answers, as the Tiiny counted them); 0 when not counted (older runs, agent before 2.9.2). */
+    val tokens: Int = 0,
 ) {
     fun json(): JSONObject = JSONObject().put("id", id).put("automation_id", automationId).put("name", name).put("at", at)
-        .put("ok", ok).put("text", text).put("where", where).put("model", model).put("steps", JSONArray(steps))
+        .put("ok", ok).put("text", text).put("where", where).put("model", model).put("steps", JSONArray(steps)).put("tokens", tokens)
 
     companion object {
         fun from(o: JSONObject, where: String? = null) = AutoRun(
@@ -137,6 +139,7 @@ data class AutoRun(
             where = where ?: o.optString("where", "phone"),
             model = o.optString("model"),
             steps = o.optJSONArray("steps")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
+            tokens = o.optInt("tokens").coerceAtLeast(0),
         )
     }
 }

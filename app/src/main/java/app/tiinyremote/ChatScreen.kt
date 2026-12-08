@@ -204,6 +204,17 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 DropdownMenuItem(text = { Text("◂ Back") }, onClick = { sub = null })
                                 ModeChoices(chatMode) { setMode(it); sub = null }
                             }
+                            "share" -> {
+                                DropdownMenuItem(text = { Text("◂ Back") }, onClick = { sub = null })
+                                val title = st.chatList.value.firstOrNull { it.id == current }?.title?.takeIf { it.isNotBlank() } ?: "Chat"
+                                for ((pdf, label) in listOf(false to "As text", true to "As PDF")) DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        options = false; sub = null
+                                        runCatching { ChatExport.share(ctx, title, msgs, pdf) }.onFailure { attachError = "Couldn't share the chat: ${it.message}" }
+                                    },
+                                )
+                            }
                             else -> {
                                 DropdownMenuItem(
                                     text = { Text("Thinking: " + (if (thinksNow) DEPTH_LABELS[shownDepth] else "—") + "  ▸") },
@@ -227,6 +238,11 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                     text = { Text("📝 Summarise this chat") },
                                     enabled = msgs.isNotEmpty() && !busy && helperBusy == null, modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first.", (helperBusy != null) to WhyOff.HELPER)),
                                     onClick = { options = false; st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
+                                )
+                                DropdownMenuItem(
+                                    text = { SignText("$SIGN_SHARE Share this chat  ▸") }, enabled = msgs.isNotEmpty() && !busy,
+                                    modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first.")),
+                                    onClick = { sub = "share" },
                                 )
                                 DropdownMenuItem(
                                     text = { SignText("🔍 Search this chat") }, enabled = msgs.isNotEmpty(), modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.")),
@@ -457,7 +473,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 val asked = msgs.getOrNull(i - 1)?.takeIf { m.role == "assistant" && it.role == "user" }?.text
                 val shownHit = hits.getOrNull(hitAt)
                 Box(Modifier.onGloballyPositioned { msgTop[i] = it.positionInParent().y.toInt() }) {
-                ChatBubble(m, live = live, st = st, question = asked, found = i in hits, current = i == shownHit,
+                ChatBubble(m, live = live, st = st, question = asked, found = i in hits, current = i == shownHit, newest = i == msgs.lastIndex,
                     onAnother = if (live || busy || m.role != "assistant" || m.text.isBlank() || m.by != null ||
                         msgs.getOrNull(i - 1)?.let { q -> q.role != "user" || (q.text.isBlank() && q.image == null) } != false) null else { { anotherFor = msgs[i - 1] } },
                     onTranslate = if (live || helperBusy != null) null else { lang ->

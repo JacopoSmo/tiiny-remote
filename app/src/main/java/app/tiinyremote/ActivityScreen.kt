@@ -95,7 +95,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "What you know about the ${pickedEntries.size} chosen entr${if (pickedEntries.size == 1) "y" else "ies"}. Kept in the project Log analysis; every 🔬 Analyse takes it into account. Change or remove it there.",
+                        "What you know about the ${pickedEntries.size} chosen entr${if (pickedEntries.size == 1) "y" else "ies"}. Saved as a file of the project Log analysis: 🔬 Analyse finds it among the project's files and takes it into account. Change or remove it there.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Field(note, { note = it.take(1000) }, "Your note", lines = 3, placeholder = "e.g. This NPU warning right after loading is harmless.")
@@ -105,7 +105,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 TextButton(
                     onClick = { st.addLogNote(pickedEntries, note); noteAsk = false; picked = emptySet() },
                     enabled = note.isNotBlank(), modifier = Modifier.whyOff(off(note.isBlank() to "Write the note first.")),
-                ) { BtnLabel("Keep", symbol = "✓") }
+                ) { BtnLabel("Save", symbol = "✓") }
             },
             dismissButton = { TextButton(onClick = { noteAsk = false }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },
         )

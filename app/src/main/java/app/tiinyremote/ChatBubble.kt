@@ -95,6 +95,8 @@ internal fun ChatBubble(
     found: Boolean = false,
     /** The match the search is on now: framed more strongly. */
     current: Boolean = false,
+    /** The chat's newest message: its error gets 🔬 Analyse (the log's last minutes fit it). */
+    newest: Boolean = false,
 ) {
     val mine = m.role == "user"
     var showThinking by remember { mutableStateOf(false) }
@@ -124,7 +126,7 @@ internal fun ChatBubble(
                 if (m.text.isNotEmpty()) SelectionContainer { if (mine) Text(m.text) else MarkdownText(m.text) }
                 else if (live && m.reasoning.isBlank() && m.status.isBlank()) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 // The app's own error (it starts the answer, or follows what came before it): the likely next step as a button.
-                if (!mine && !live && (m.text.startsWith("Error: ") || "\n\nError: " in m.text)) NextStepButtons(m.text.substringAfterLast("Error: "))
+                if (!mine && !live && (m.text.startsWith("Error: ") || "\n\nError: " in m.text)) NextStepButtons(m.text.substringAfterLast("Error: "), analyse = newest)
                 for (r in m.results) ResultCard(r, st, expanded = true)
                 if (m.sources.isNotEmpty()) {
                     val uri = androidx.compose.ui.platform.LocalUriHandler.current
