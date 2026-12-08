@@ -1321,3 +1321,20 @@ class RotateTest(unittest.TestCase):
     def test_a_restarted_agent_says_reset(self):
         seq, kinds = agent.wait_events(10**9, "normal", timeout=0)
         self.assertEqual(kinds, ["reset"])
+
+    def test_a_stop_part_way_through_the_move_is_finished_next_time(self):
+        import tempfile
+        d = tempfile.mkdtemp()
+        tls, nxt = os.path.join(d, "tls"), os.path.join(d, "tls", "next")
+        os.makedirs(nxt)
+        old = (agent.NEXT_DIR, agent.TOKEN_F)
+        agent.NEXT_DIR, agent.TOKEN_F = nxt, os.path.join(d, "token")
+        try:
+            open(os.path.join(tls, "cert.pem"), "w").write("new cert")  # moved before the stop
+            for n, t in (("key.pem", "new key"), ("token", "new token")):
+                open(os.path.join(nxt, n), "w").write(t)
+            agent.finish_rotate()
+            self.assertEqual(open(os.path.join(tls, "key.pem")).read(), "new key")
+            self.assertEqual(open(agent.TOKEN_F).read(), "new token")
+        finally:
+            agent.NEXT_DIR, agent.TOKEN_F = old

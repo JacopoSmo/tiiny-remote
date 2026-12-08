@@ -49,16 +49,20 @@ NEXT_DIR = os.path.join(DATA, "tls", "next")
 
 
 def finish_rotate():
-    names = ("cert.pem", "key.pem", "token")
+    """The token in NEXT_DIR marks a whole new key (it's written last, and moved last): with it there, whatever of the
+    certificate and key is still in the folder moves (a stop part-way is finished next time); without it, the
+    half-made set goes and the old key stays."""
     if not os.path.isdir(NEXT_DIR):
         return
-    if not all(os.path.exists(os.path.join(NEXT_DIR, n)) for n in names):
-        shutil.rmtree(NEXT_DIR, ignore_errors=True)  # not finished being made: the old key stays
+    tok = os.path.join(NEXT_DIR, "token")
+    if not os.path.exists(tok):
+        shutil.rmtree(NEXT_DIR, ignore_errors=True)
         return
     tls = os.path.dirname(NEXT_DIR)
-    os.replace(os.path.join(NEXT_DIR, "cert.pem"), os.path.join(tls, "cert.pem"))
-    os.replace(os.path.join(NEXT_DIR, "key.pem"), os.path.join(tls, "key.pem"))
-    os.replace(os.path.join(NEXT_DIR, "token"), TOKEN_F)
+    for n in ("cert.pem", "key.pem"):
+        if os.path.exists(os.path.join(NEXT_DIR, n)):
+            os.replace(os.path.join(NEXT_DIR, n), os.path.join(tls, n))
+    os.replace(tok, TOKEN_F)
     shutil.rmtree(NEXT_DIR, ignore_errors=True)
 
 
@@ -3786,9 +3790,11 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 since = 0
             with LOCK:
-                if WAITERS.get(CTX.app, 0) >= 8:
-                    return self.reply(429, {"error": "Too many waiting."})
-                WAITERS[CTX.app] = WAITERS.get(CTX.app, 0) + 1
+                full = WAITERS.get(CTX.app, 0) >= 8
+                if not full:
+                    WAITERS[CTX.app] = WAITERS.get(CTX.app, 0) + 1
+            if full:
+                return self.reply(429, {"error": "Too many waiting."})
             try:
                 seq, kinds = wait_events(since, CTX.app)
             finally:
@@ -4027,7 +4033,6 @@ def rotate(h):
     if time.time() - ROTATE["at"] < 300:
         ROTATE_LOCK.release()
         return h.reply(409, {"error": "A new key was made a moment ago: wait 5 minutes."})
-    ROTATE["at"] = time.time()
     try:
         shutil.rmtree(NEXT_DIR, ignore_errors=True)
         os.makedirs(NEXT_DIR, exist_ok=True)
@@ -4047,13 +4052,19 @@ def rotate(h):
         shutil.rmtree(NEXT_DIR, ignore_errors=True)
         ROTATE_LOCK.release()
         return h.reply(500, {"error": f"Couldn't make the new key: {e}"})
+    ROTATE["at"] = time.time()
     log(f"New key asked by the {CTX.app} app: a new token and certificate ({fp[:16]}…); starting again with them.")
     h.reply(200, {"token": new, "fingerprint": fp})
 
     def restart():
         time.sleep(1.5)  # the answer reaches the app first
         # Started anew the same way (python -I agent.py); starting, it puts the new key in place.
-        os.execv(sys.executable, getattr(sys, "orig_argv", [sys.executable] + sys.argv))
+        try:
+            os.execv(sys.executable, getattr(sys, "orig_argv", [sys.executable] + sys.argv))
+        except Exception as e:
+            # Not started anew: the process ends, Docker starts it again, and the new key goes in place then.
+            log(f"Couldn't start again with the new key ({e}): stopping, so Docker starts the agent again.")
+            os._exit(1)
     threading.Thread(target=restart, daemon=True).start()
     return None
 
