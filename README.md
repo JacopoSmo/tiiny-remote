@@ -83,7 +83,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   install), plus an optional daily check with a notification.
 - **VPN:** automatic WireGuard switching (on away from home, off at home), 🛡 in the status bar while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.
   DuckDuckGo's App Tracking Protection) isn't taken for WireGuard.
-- **Activity:** one colour-coded log with filters and Share (secrets and the phone's own address removed).
+- **Activity:** one colour-coded log with filters (⚠ Issues), 🔬 Analyse (your Tiiny explains the log in a new chat of the
+  project Log analysis) and Share (secrets and the phone's own address removed).
   🔍 Search the log.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
 - **Help:** a welcome tour at the first start and a ? beside every page's title. A greyed-out control says why when

@@ -475,7 +475,7 @@ fun AppRoot(vm: MainViewModel) {
                         6 -> CreationsScreen(st, galleryStart) { t -> openCreate(t) }
                         7 -> TranslateScreen(s, st)
                         2 -> ChatScreen(s, vm, st)
-                        3 -> UnlockScreen(s, vm)
+                        3 -> UnlockScreen(s, vm, st)
                         5 -> AutomationsScreen(s, st, av, openChat = { goTab(2) }, openLogs = {
                             // The log, showing only what Automate did (the filter stays until you change it there).
                             ctx.getSharedPreferences("log_ui", android.content.Context.MODE_PRIVATE).edit()
