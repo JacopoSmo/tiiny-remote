@@ -89,7 +89,8 @@ import kotlin.random.Random
 // A result's card in the Gallery and under a tool.
 internal val TEXT_KINDS = setOf("ocr", "description", "transcript", "embedding", "rerank", "classification")
 
-internal val dateFmt = SimpleDateFormat("d MMM, HH:mm", Locale.getDefault())
+/** Made per call so a language change while the app runs is followed. */
+internal val dateFmt get() = SimpleDateFormat("d MMM, HH:mm", Locale.getDefault())
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
