@@ -131,7 +131,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                     st.setSetting("translate.from", from); st.setSetting("translate.to", to)
                     result?.let { r -> input = r; result = null }
                 },
-                enabled = from.isNotBlank() && mode == "text",
+                enabled = from.isNotBlank() && mode == "text", modifier = Modifier.whyOff(off(from.isBlank() to "Pick the language to translate from first.", (mode != "text") to "Only for text.")),
             ) { Text("⇄") }
             Box(Modifier.weight(1f)) {
                 SettingDropdown("To", LANGUAGES.map { it to it }, to) { to = it; st.setSetting("translate.to", it) }
@@ -178,7 +178,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 }
             },
             enabled = ready,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.whyOff(off(!ready to "Type or pick something to translate first, and a model.")).fillMaxWidth(),
         ) { SignText(choiceLabel(SIGN_TRANSLATE, "Translate into $to")) }
         busy?.let {
             Row(verticalAlignment = Alignment.CenterVertically) {

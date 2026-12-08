@@ -304,13 +304,13 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
                 Field(clipText, { clipText = it }, "Transcript", lines = 3, placeholder = "Word for word what the clip says (the clone gets much better)")
                 if (models.any { it.isAsr }) {
                     OutlinedButton(
-                        enabled = clip != null && helper == null,
+                        enabled = clip != null && helper == null, modifier = Modifier.whyOff(off((clip == null) to "Record or pick a voice first.", (helper != null) to WhyOff.HELPER)),
                         onClick = { clip?.let { a -> st.autoTranscribe(a, models) { clipText = it } } },
                     ) { Text(if (helper?.startsWith("Transcrib") == true) helper!! else "Auto-transcribe") }
                 }
                 Field(clipName, { clipName = it }, "Voice name", placeholder = "e.g. Me, Grandpa, Narrator")
                 Button(
-                    enabled = clip != null && clipText.isNotBlank(),
+                    enabled = clip != null && clipText.isNotBlank(), modifier = Modifier.whyOff(off((clip == null) to "Record or pick a voice first.", clipText.isBlank() to "Write what the recording says first.")),
                     onClick = {
                         val v = st.addVoice(clipName, clip!!.bytes, clipText)
                         clip = null
@@ -431,7 +431,7 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     Field(desc, { desc = it }, "In your own words", lines = 2, placeholder = "e.g. warm lo-fi piano with soft vinyl crackle, for studying")
     if (models.any { it.isChat }) {
         OutlinedButton(
-            enabled = desc.isNotBlank() && helper == null,
+            enabled = desc.isNotBlank() && helper == null, modifier = Modifier.whyOff(off(desc.isBlank() to "Describe the voice first.", (helper != null) to WhyOff.HELPER)),
             onClick = {
                 val vocab = "Vocabulary\nInstruments: ${FAMILIES.values.flatten().joinToString(", ")}\nCharacter: ${CHARACTER.joinToString(", ")}\n" +
                     "Phrase: ${PHRASE.joinToString(", ")}\nEffects: ${FX.joinToString(", ")}"
@@ -619,7 +619,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         }
         if (models.any { it.isChat }) {
             OutlinedButton(
-                enabled = caption.isNotBlank() && helper == null,
+                enabled = caption.isNotBlank() && helper == null, modifier = Modifier.whyOff(off(caption.isBlank() to "Write a caption first.", (helper != null) to WhyOff.HELPER)),
                 onClick = {
                     val shape = when {
                         secs <= 45 -> "one verse and one chorus"

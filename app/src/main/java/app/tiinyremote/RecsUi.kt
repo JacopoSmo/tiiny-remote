@@ -87,12 +87,12 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(enabled = !tooBig, onClick = {
+            TextButton(enabled = !tooBig, modifier = Modifier.whyOff(off(tooBig to "Too big for the room left on the Tiiny.")), onClick = {
                 ids.forEach { shop.download(it, shop.nameOf(it)) }
                 onClose()
             }) { Text("Download") }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }
 
@@ -170,7 +170,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(
-                        enabled = busy == null && reviewer != null && shop?.store != null,
+                        enabled = busy == null && reviewer != null && shop?.store != null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, (reviewer == null) to "No chat model to review with.", (shop?.store == null) to "The Store isn't loaded yet.")),
                         onClick = { st.reviewRecommendations(shop?.store.orEmpty(), models) },
                     ) { BtnLabel("Update with the Tiiny's AI", symbol = "✦") }
                     var prompt by remember { mutableStateOf(false) }
@@ -207,7 +207,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                         onClick = { st.reviewRecommendationsTonight(shop?.store.orEmpty(), models) },
                     )
                     var resetAsk by remember { mutableStateOf(false) }
-                    if (!Recs.isBuiltIn(set)) TextButton(onClick = { resetAsk = true }, enabled = busy == null) { BtnLabel("Back to the built-in set", symbol = SIGN_REFRESH) }
+                    if (!Recs.isBuiltIn(set)) TextButton(onClick = { resetAsk = true }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Back to the built-in set", symbol = SIGN_REFRESH) }
                     if (resetAsk) ConfirmDelete(
                         "Back to the built-in recommendations?", "The reviewed set (and why each model was picked) goes for good; the built-in one comes back.",
                         onDelete = { resetAsk = false; Recs.reset(ctx) }, onCancel = { resetAsk = false }, deleteText = "Back to built-in",

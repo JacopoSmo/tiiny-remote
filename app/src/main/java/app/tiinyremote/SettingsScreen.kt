@@ -139,7 +139,8 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "✓ ✗ —" to "Works, fails, skipped (System test and other checks)",
         "● ○" to "Loaded, not loaded (models)",
         "★ ☆" to "A favourite model, not one (tap to switch); ★ first sorts them first",
-        "☑ ☐" to "On, off (in menus)",
+        "☑ ☐" to "On, off (in menus); ☑ All marks every one",
+        "⏻" to "Close the app (unloading its models, or keeping them loaded)",
         "▸ ▾" to "Folded, unfolded (tap the title); ▸ in a menu: more inside",
         "▴ ▾" to "A panel open, closed (tap to switch), e.g. the statistics",
         "▼ ▲" to "A table sorted by this column, falling or rising (tap the column title to switch)",
@@ -448,11 +449,11 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             var powerAsk by remember { mutableStateOf<Boolean?>(null) } // true: restart, false: power off
             val tiinyOn = s.device == DeviceState.ONLINE
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn) { BtnLabel("Restart", Icons.Filled.Refresh) }
+                OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", Icons.Filled.Refresh) }
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(
                     onClick = { powerAsk = false },
-                    enabled = tiinyOn,
+                    enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { BtnLabel("Power off", PowerIcon) }
             }
@@ -583,7 +584,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Text("Switch the VPN on automatically when I'm away from home (or the Tiiny isn't reachable)")
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = offHome, onCheckedChange = { offHome = it }, enabled = autoVpn)
+                Switch(checked = offHome, onCheckedChange = { offHome = it }, enabled = autoVpn, modifier = Modifier.whyOff(off(!autoVpn to "Turn on switching by itself first.")))
                 Spacer(Modifier.width(10.dp))
                 Text("…and off again when I'm back on my home network")
             }
@@ -836,10 +837,10 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { checkNow() }, enabled = updBusy == null) { BtnLabel("Check for updates", Icons.Filled.Refresh) }
+                OutlinedButton(onClick = { checkNow() }, enabled = updBusy == null, modifier = Modifier.whyOff(off((updBusy != null) to WhyOff.WORKING))) { BtnLabel("Check for updates", Icons.Filled.Refresh) }
                 Spacer(Modifier.width(8.dp))
                 if (release != null || AppUpdate.known(ctx) != null) {
-                    Button(onClick = { release?.let { updateNow(it) } ?: checkNow { updateNow(it) } }, enabled = updBusy == null) {
+                    Button(onClick = { release?.let { updateNow(it) } ?: checkNow { updateNow(it) } }, enabled = updBusy == null, modifier = Modifier.whyOff(off((updBusy != null) to WhyOff.WORKING))) {
                         BtnLabel("Update app", symbol = "⤓")
                     }
                 }

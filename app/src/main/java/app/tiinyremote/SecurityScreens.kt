@@ -136,8 +136,8 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     // Without the NAS agent the buttons stay, greyed, with where to set it up.
     if (!c.nasReady) Text("Needs the NAS agent: Automate → Connectors → NAS agent.", style = MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { makeAsk = true }, enabled = busy == null && c.nasReady) { BtnLabel("Back up now", symbol = "📦") }
-        OutlinedButton(onClick = { refresh() }, enabled = busy == null && c.nasReady) { BtnLabel("Reload", symbol = SIGN_REFRESH) }
+        OutlinedButton(onClick = { makeAsk = true }, enabled = busy == null && c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to "Needs the NAS agent: Automate → Connectors.", (busy != null) to WhyOff.WORKING))) { BtnLabel("Back up now", symbol = "📦") }
+        OutlinedButton(onClick = { refresh() }, enabled = busy == null && c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to "Needs the NAS agent: Automate → Connectors.", (busy != null) to WhyOff.WORKING))) { BtnLabel("Reload", symbol = SIGN_REFRESH) }
     }
     if (!c.nasReady) return
     busy?.let {
@@ -153,8 +153,8 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
                 Text(fmt.format(java.util.Date(e.time * 1000)), style = MaterialTheme.typography.bodyMedium)
                 Text("${e.name.substringAfter('_').substringAfter('_')} · ${Backup.mb(e.size)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = { ask = e }, enabled = busy == null) { BtnLabel("Restore", symbol = "⤓") }
-            TextButton(onClick = { delAsk = e }, enabled = busy == null) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
+            TextButton(onClick = { ask = e }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Restore", symbol = "⤓") }
+            TextButton(onClick = { delAsk = e }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
         }
     }
 
@@ -205,7 +205,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
                 }) { Text("Restore and close") }
             },
             dismissButton = {
-                TextButton(onClick = cancelRestore) { Text("Cancel") }
+                TextButton(onClick = cancelRestore) { BtnLabel("Cancel", symbol = "✕") }
             },
         )
     }
@@ -238,7 +238,7 @@ private fun PasswordDialog(
             }
         },
         confirmButton = { TextButton(onClick = { onOk(pw, keep) }, enabled = okEnabled) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onCancel) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }
 

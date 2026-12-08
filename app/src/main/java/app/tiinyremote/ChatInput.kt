@@ -184,7 +184,7 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (Pi
             )
             DropdownMenuItem(
                 text = { Text("🖼 Image from the phone") },
-                enabled = seesImages,
+                enabled = seesImages, modifier = Modifier.whyOff(off(!seesImages to "This model doesn't see images: pick one with 👁.")),
                 contentPadding = pad,
                 onClick = {
                     open = false
@@ -194,13 +194,13 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (Pi
             )
             DropdownMenuItem(
                 text = { Text("🖼 Image from the Gallery") },
-                enabled = seesImages,
+                enabled = seesImages, modifier = Modifier.whyOff(off(!seesImages to "This model doesn't see images: pick one with 👁.")),
                 contentPadding = pad,
                 onClick = { open = false; fromGallery = true },
             )
             DropdownMenuItem(
                 text = { Text("📷 Take a photo") },
-                enabled = seesImages,
+                enabled = seesImages, modifier = Modifier.whyOff(off(!seesImages to "This model doesn't see images: pick one with 👁.")),
                 contentPadding = pad,
                 onClick = { open = false; runCatching { camera.launch(shotUri) }.onFailure { otherAppFailed(it); onError("No camera app found.") } },
             )
@@ -297,7 +297,7 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
                     android.content.pm.PackageManager.PERMISSION_GRANTED
                 ) start() else ask.launch(android.Manifest.permission.RECORD_AUDIO)
             },
-            enabled = enabled && hasAsr,
+            enabled = enabled && hasAsr, modifier = Modifier.whyOff(off(!hasAsr to "Dictating needs a speech-to-text (ASR) model on the Tiiny.", !enabled to WhyOff.HELPER)),
         ) { Icon(MicIcon, contentDescription = if (hasAsr) "Dictate" else "Dictating needs a speech-to-text (ASR) model on the Tiiny") }
     }
 }

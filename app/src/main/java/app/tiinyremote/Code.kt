@@ -367,7 +367,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             } else {
                 Button(
                     onClick = { doSend() },
-                    enabled = canSend,
+                    enabled = canSend, modifier = Modifier.whyOff(off((model == null) to "Pick a model first.", (current == null) to "Pick or make a project first.", (busy != null) to WhyOff.WORKING, (image.isNotEmpty() && model?.seesImages == false) to "This model doesn't see images.", (input.isBlank() && image.isEmpty() && files.isEmpty()) to "Type something first.")),
                 ) { BtnLabel("Send", Icons.AutoMirrored.Filled.Send) }
             }
         }
@@ -388,7 +388,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 }
             },
             confirmButton = { TextButton(onClick = { if (cv.newProject(name)) newProject = false }) { BtnLabel("Make it", symbol = SIGN_ADD) } },
-            dismissButton = { TextButton(onClick = { newProject = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { newProject = false }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
     if (confirmClear) ConfirmDelete(
@@ -424,7 +424,7 @@ private fun CodeBubble(m: CodeMsg, live: Boolean) {
         if (m.reasoning.isNotBlank()) {
             var open by remember { mutableStateOf(false) }
             TextButton(onClick = { open = !open }) {
-                Text(if (open) "Hide thinking" else if (live && m.text.isEmpty()) "Thinking… (show)" else "Show thinking")
+                SignText("💭 " + if (open) "Hide thinking" else if (live && m.text.isEmpty()) "Thinking… (show)" else "Show thinking")
             }
             if (open) SelectionContainer {
                 Text(m.reasoning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -484,8 +484,8 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
         confirmButton = {
             if (original != null || path.isEmpty()) TextButton(
                 onClick = { if (cv.write(name, text)) onClose() },
-                enabled = name.isNotBlank() && (path.isEmpty() || text != original),
-            ) { Text("Save") }
+                enabled = name.isNotBlank() && (path.isEmpty() || text != original), modifier = Modifier.whyOff(off(name.isBlank() to "Give the file a name.", (path.isNotEmpty() && text == original) to "Nothing changed yet.")),
+            ) { BtnLabel("Save", symbol = "✓") }
         },
         dismissButton = {
             Row {
@@ -702,14 +702,14 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(
                             onClick = { cv.setGithubToken(token); cv.setGitTarget(owner, repo, branch); cv.push(message) },
-                            enabled = busy == null && owner.isNotBlank() && repo.isNotBlank() && token.isNotBlank(),
+                            enabled = busy == null && owner.isNotBlank() && repo.isNotBlank() && token.isNotBlank(), modifier = Modifier.whyOff(pushOff),
                         ) { BtnLabel("Push", symbol = "⤴") }
-                        OutlinedButton(onClick = { cv.setGithubToken(token); cv.createRepo() }, enabled = busy == null && token.isNotBlank()) { BtnLabel("New private repository", symbol = SIGN_ADD) }
+                        OutlinedButton(onClick = { cv.setGithubToken(token); cv.createRepo() }, enabled = busy == null && token.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, token.isBlank() to "Needs the GitHub token (the field at the top)."))) { BtnLabel("New private repository", symbol = SIGN_ADD) }
                     }
                     // A branch other than the main one: its changes can be asked into the main branch.
                     val target = remember(project, busy) { cv.gitTarget() } // read again after a push
                     if (target != null && branch.isNotBlank() && branch.trim() == target.branch && target.default != null && branch.trim() != target.default)
-                        OutlinedButton(onClick = { cv.setGithubToken(token); cv.pullRequest(message) }, enabled = busy == null && token.isNotBlank()) {
+                        OutlinedButton(onClick = { cv.setGithubToken(token); cv.pullRequest(message) }, enabled = busy == null && token.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, token.isBlank() to "Needs the GitHub token (the field at the top)."))) {
                             BtnLabel("Pull request into ${target.default}", symbol = "⇄")
                         }
                     Text(
@@ -723,7 +723,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                 }
                 Text("Copy a repository into a new project", style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(value = from, onValueChange = { from = it }, singleLine = true, label = { Text("owner/repository or its link") }, modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = { if (token.isNotBlank()) cv.setGithubToken(token); cv.importRepo(from, "") }, enabled = busy == null && from.isNotBlank()) { BtnLabel("Copy it here", symbol = "⤓") }
+                OutlinedButton(onClick = { if (token.isNotBlank()) cv.setGithubToken(token); cv.importRepo(from, "") }, enabled = busy == null && from.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, from.isBlank() to "Enter owner/repository or its link first."))) { BtnLabel("Copy it here", symbol = "⤓") }
                 Text("Text files up to 300 KB (at most 400); images and other binary files are left out.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 busy?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             }

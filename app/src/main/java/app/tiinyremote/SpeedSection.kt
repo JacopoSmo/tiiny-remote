@@ -116,7 +116,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         var ask by remember { mutableStateOf(false) }
         val shop = LocalModelShop.current
         LaunchedEffect(Unit) { if (shop?.store == null) shop?.loadStore() }
-        TextButton(onClick = { ask = true }, enabled = shop?.downloading?.contains(r.id) != true) {
+        TextButton(onClick = { ask = true }, enabled = shop?.downloading?.contains(r.id) != true, modifier = Modifier.whyOff(off((shop?.downloading?.contains(r.id) == true) to "Downloading already…"))) {
             Text("👍 " + (shop?.nameOf(r.id) ?: r.id) + " · " + r.why + (shop?.sizeOf(r.id)?.let { " · $it" } ?: "") + "  ⤓")
         }
         if (ask) DownloadAsk(listOf(r.id), "👍 " + r.why) { ask = false }
@@ -171,7 +171,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     Box {
         var pick by remember { mutableStateOf(false) }
         // A test on the NAS leaves the phone free: the next one can be chosen meanwhile (for 🌙 Tonight).
-        OutlinedButton(onClick = { pick = true }, modifier = Modifier.fillMaxWidth(), enabled = !testing || nas) {
+        OutlinedButton(onClick = { pick = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth(), enabled = !testing || nas) {
             Text(
                 "Models: " + (if (!batch) "the loaded pair" else
                     "${testHelpers.size} helper${if (testHelpers.size > 1) "s" else ""} × ${testMains.size} main · $pairs pair${if (pairs != 1) "s" else ""}") + "  ▾",
@@ -206,7 +206,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 if (alsoHelper) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f) else Color.Unspecified,
                             )
                         },
-                        enabled = on || chosen.size < most,
+                        enabled = on || chosen.size < most, modifier = Modifier.whyOff(off((!on && chosen.size >= most) to "At most $most models: take one off first.")),
                         onClick = { put(if (on) chosen - m.id else chosen + m.id) },
                     )
                 }
@@ -237,7 +237,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         else if (batch) OutlinedButton(
             onClick = { if (nas) st.tests.speedOnNas(pairList(), cur.speedRuns, night = false) else st.tests.speedTestAll(mainList(), helperList(), cur.speedRuns) },
             enabled = pairs > 0 && !testing,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.whyOff(off((pairs == 0) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).weight(1f),
         ) { Text("Speed tests: $pairs pair${if (pairs != 1) "s" else ""}, one after the other") }
         else OutlinedButton(
             onClick = {
@@ -246,7 +246,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 }
             },
             enabled = big != null && small != null && !testing,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.whyOff(off((big == null || small == null) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).weight(1f),
         ) { Text("Speed test: one at a time or both at once?") }
         // As in the quality test: start, 📊 Statistics, ⓘ.
         TextButton(onClick = { history = true }) { BtnLabel("Statistics", symbol = "📊") }
@@ -299,7 +299,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 if (nas) st.tests.speedOnNas(again, cur.speedRuns, night = false)
                 else if (again.size == 1) st.tests.speedTest(again[0].first, again[0].second, cur.speedRuns)
                 else st.tests.speedTestPairs(again, cur.speedRuns)
-            }, enabled = again.isNotEmpty()) { BtnLabel("Test only these again", symbol = SIGN_REFRESH) }
+            }, enabled = again.isNotEmpty(), modifier = Modifier.whyOff(off(again.isEmpty() to "Mark results to test again first."))) { BtnLabel("Test only these again", symbol = SIGN_REFRESH) }
             TonightButton(onClick = { st.tests.speedOnNas(again, cur.speedRuns, night = true) }, enabled = again.isNotEmpty())
             ClearX(true, onClear = { st.tests.forgetSpeedFailed() }, what = "forget them")
         }
