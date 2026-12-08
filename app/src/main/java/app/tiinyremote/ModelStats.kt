@@ -27,7 +27,7 @@ object ModelStatsMath {
 }
 
 @Composable
-fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, onClose: () -> Unit) {
+fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, installedModels: List<ModelInfo>, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val speeds by st.tests.speedHistory.collectAsState()
     val quality by st.tests.qualityHistory.collectAsState()
@@ -36,7 +36,7 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, onClose: () -> Unit) {
     val faults = remember { FaultLog.all(ctx) }
     val uses = remember { LoadAhead.uses(ctx) }
     fun mine(name: String) = ModelStatsMath.same(m.id, name)
-    val lines = remember(speeds, quality, decisions, chats) {
+    val lines = remember(speeds, quality, decisions, chats, installedModels) {
         buildList<Pair<String, String>> {
             // Your chats
             ChatStats.of(chats.filter { mine(it.model) }.map { it.copy(model = m.id) }).firstOrNull()?.let { c ->
@@ -56,18 +56,21 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, onClose: () -> Unit) {
             if (asSmall.isNotEmpty()) add("As a helper" to "${asSmall.size} speed test${if (asSmall.size == 1) "" else "s"} · last ${ModelStatsMath.n1(asSmall.last().smallRate)} t/s")
             // Quality: one line per set, as in Quality statistics (Quick check, Reference, the Quality sets): the newest
             // grade, and its place among the installed models graded in that set.
-            val installed = st.tests.installedMatcher(true)
+            // Installed now: from the Tiiny's own list (the Test page's list may not be read yet).
+            val names = installedModels.flatMap { listOf(it.id, it.id.substringAfterLast('/'), it.name) }.map { it.lowercase() }.toSet()
+            val installed: (String) -> Boolean = { n -> n.lowercase() in names || n.substringAfterLast('/').lowercase() in names }
             for (set in st.tests.statSets()) {
                 val inSet = quality.filter { it.set == set.id && !it.average.isNaN() && installed(it.model) }
                 val q = inSet.filter { mine(it.model) }.maxByOrNull { it.at } ?: continue
                 val newest = inSet.groupBy { it.model.substringAfterLast('/') }.mapValues { (_, l) -> l.maxBy { it.at }.average }
                 val place = newest.values.sortedDescending().indexOf(q.average) + 1
-                add(set.title to "${ModelStatsMath.n1(q.average)}/10 (${ModelStatsMath.date(q.at)}) · place $place of ${newest.size}")
+                add(set.title.substringBefore(" (") to "${ModelStatsMath.n1(q.average)}/10 (${ModelStatsMath.date(q.at)}) · place $place of ${newest.size}")
             }
             // Decisions: right answers, and the place among the installed models tested.
             decisions.filter { mine(it.id) }.maxByOrNull { it.at }?.let { d ->
                 val best = decisions.filter { installed(it.id) }.groupBy { it.id.substringAfterLast('/') }.mapValues { (_, l) -> l.maxBy { it.at }.let { r -> if (r.asked > 0) r.right.toDouble() / r.asked else 0.0 } }
                 val mineShare = if (d.asked > 0) d.right.toDouble() / d.asked else 0.0
+                if (mineShare !in best.values) return@let add("Decision test" to "${d.right}/${d.asked} right (${ModelStatsMath.date(d.at)})")
                 add("Decision test" to "${d.right}/${d.asked} right (${ModelStatsMath.date(d.at)}) · place ${best.values.sortedDescending().indexOf(mineShare) + 1} of ${best.size}")
             }
             // NPU faults while it was on the Tiiny.

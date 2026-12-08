@@ -132,8 +132,10 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         // 🐞 Bug reporter: a GitHub issue for the developer (Report.kt).
         var reporting by remember { mutableStateOf(false) }
         if (reporting) ReportDialog(s) { reporting = false }
+        // The title, and its buttons on the right; on a narrow phone they wrap under each other instead of squeezing it.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Logs", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text("Logs", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 8.dp))
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.Center) {
             // The faults kept across restarts (the log forgets them): per pair, with the warning before loading such a pair.
             // Counted anew when the window closes and when the log changes (a new fault is logged).
             val faultsN = remember(showFaults, entries.firstOrNull()?.id) { FaultLog.all(ctx).size }
@@ -141,6 +143,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             TextButton(onClick = { showFaults = true }) { BtnLabel(if (faultsN > 0) "NPU faults $faultsN" else "NPU faults", symbol = "⚠", tag = if (faultsN > 0) "$faultsN" else null) }
             OutlinedButton(onClick = { vm.unlock() }, enabled = !s.unlocking, modifier = Modifier.whyOff(off(s.unlocking to "Unlocking already…"))) {
                 BtnLabel(if (s.unlocking) "Unlocking…" else "Unlock Tiiny", androidx.compose.material.icons.Icons.Filled.Lock)
+            }
             }
         }
         if (s.unlocking) LinearProgressIndicator(Modifier.fillMaxWidth())

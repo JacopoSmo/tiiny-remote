@@ -151,7 +151,7 @@ object Stats {
                     // Once, and again only when the NPU's kind or state differs from the last time logged.
                     val dev0 = o.optJSONArray("devices")?.optJSONObject(0)
                     val what = listOf(dev0?.optString("model"), dev0?.optInt("mem_total_mb"), o.optJSONObject("npu")?.optString("status"), o.optBoolean("hm_smi_available"))
-                    if (LogKeep.changed("npu_status", what.hashCode())) ApiLog.add("npu/status: ${o.toString().take(600)}")
+                    if (LogKeep.changed("npu_status", what.hashCode(), "npu/status: ")) ApiLog.add("npu/status: ${o.toString().take(600)}")
                 }
                 val dev = o.optJSONArray("devices")?.optJSONObject(0) ?: JSONObject()
                 // A fault reported by the NPU: logged once each time it happens (it's kept in the status afterwards).

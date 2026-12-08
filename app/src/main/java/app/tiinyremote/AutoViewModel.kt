@@ -117,14 +117,18 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
         if (_conn.value.nasReady && asking?.isActive != true && (force || now - askedAt > 5_000)) asking = viewModelScope.launch {
             askedAt = now
             _nasRuns.value = try {
-                withContext(Dispatchers.IO) { NasAgent.runs(_conn.value) }
+                withContext(Dispatchers.IO) { NasAgent.runs(_conn.value) }.also { runsFailed = false }
             } catch (e: Exception) {
+                // The read itself is quiet: a failure goes to the log once, when it starts failing.
+                if (!runsFailed) ApiLog.add("NAS agent: the results couldn't be read (${e.message})", "Automate", isProblem = true)
+                runsFailed = true
                 emptyList()
             }
             if (again) { again = false; asking = null; refresh(force = true) }
         }
     }
     private var again = false
+    private var runsFailed = false
 
     fun save(a: Automation) {
         val item = if (a.id.isBlank()) a.copy(id = Automation.newId()) else a

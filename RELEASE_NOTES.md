@@ -18,7 +18,8 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **🐞 Bug reporter** (the new name) sits at the top of Activity, beside ⚠ NPU faults.
 - **Pictograms:** the statistics window, the Bug reporter, What you have and the statistics tables show line
   pictograms again (they used Android's plain text); every build now checks that no screen does that.
-- **A quieter log:** the NAS's backup list and results are read without a log line (failures still show); the model
+- **A quieter log:** the NAS's backup list and results are read without a log line (a failure shows once, when it
+  starts; the backup list says it in Settings); the model
   list, the Store and the NPU's first reading are logged at a start only when they changed.
 - **Smaller things:** the heat alert's slider without dots, 60 °C and 95 °C at its ends; "Check for updates" keeps a
   word with pictograms only; Choose photo and Pick a file have their signs; the automation editor's switch always
