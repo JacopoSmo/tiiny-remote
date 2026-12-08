@@ -129,10 +129,10 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🧊" to "A 3D model: opens in the app's 3D viewer",
         "🎬" to "A video",
         "↓" to "Jump to the newest message",
-        "🔒" to "An encrypted chat (Chat options: Encrypt this chat); in Create: the seed kept",
+        "🔒" to "An encrypted chat (Chat options → Encrypt); in Create: the seed kept",
         "🔓" to "Open an encrypted chat (after unlocking); in Create: a new seed each time",
-        "🔍" to "Search this chat (Chat options), Find a project (Code)",
-        "📝" to "Summarise this chat",
+        "🔍" to "Search (Chat options), Find a project (Code)",
+        "📝" to "Summarise (Chat options)",
         "💭" to "Thinking: a model that thinks first (Show thinking shows it)",
         "⇄" to "Pull request (Code → GitHub): a branch's changes into the main branch, on github.com",
         "⏳" to "Queued: the message goes once the Tiiny answers again",
@@ -140,8 +140,9 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔋" to "Battery saver: the app checks less often",
         "👆" to "Greyed out? Tap it: it says why",
         "↗" to "Shared from another app (Share → Tiiny Remote)",
+        "🎚" to "Mode (Chat options): how the chat answers",
         "🧰" to "What you have besides the Tiiny (Settings, at the top): a NAS, a VPN",
-        "🐞" to "Report a problem to the developer (Activity): a GitHub issue, opened pre-filled in your browser",
+        "🐞" to "Bug reporter (Activity): a GitHub issue, opened pre-filled in your browser",
         "🪙" to "Tokens the automations used, today and in 7 days (Automate → Results)",
         "✍" to "Note (Activity, entries chosen): what you know about them, taken into account by Analyse",
         "🔬" to "Analyse (Activity): your Tiiny explains the log shown, in a new chat of the project Log analysis",
@@ -364,31 +365,12 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         val secDisplay: @Composable () -> Unit = {
             Fold("set_display", "Display", listOf(LAYOUTS.firstOrNull { it.first == cur.layout }?.second, Look.STYLES.firstOrNull { it.first == cur.style }?.second, "text " + (TEXT_SCALES.firstOrNull { it.first == cur.textScale }?.second ?: "normal")).filterNotNull().joinToString(" · "), open = false) {
             Text("Changes apply right away.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SettingDropdown("Layout", LAYOUTS, cur.layout) { vm.setDisplay(cur.copy(layout = it)) }
-            Text(
-                "Square · compact: sections in the ☰ sidebar, a slim top bar and the chat options on one line: more room for content.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            // The look: colours, pictograms, typefaces and status bar, each on its own (alphabetical after Mode's light/dark).
-            SettingDropdown("Style", Look.STYLES, cur.style) { vm.setDisplay(cur.copy(style = it)) }
-            SettingDropdown("Mode", THEMES, cur.theme) { vm.setDisplay(cur.copy(theme = it)) }
-            SettingDropdown(
-                "Pictograms",
-                listOf("emoji" to "Colourful (the phone's emoji)", "lines_colour" to "Line icons (colourful)", "lines_style" to "Line icons (the style's colour)"),
-                if (!cur.lineIcons) "emoji" else if (cur.lineColour) "lines_colour" else "lines_style",
-            ) { vm.setDisplay(cur.copy(lineIcons = it != "emoji", lineColour = it == "lines_colour")) }
-            SettingDropdown("Recommended models", listOf("shown" to "Shown (👍 in the model menus)", "hidden" to "Hidden"), if (cur.showRecs) "shown" else "hidden") {
-                vm.setDisplay(cur.copy(showRecs = it == "shown"))
+            // A–Z by name (a hint stays under its setting).
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(checked = cur.enterSends, onCheckedChange = { vm.setDisplay(cur.copy(enterSends = it)) })
+                Spacer(Modifier.width(10.dp))
+                Text("Enter key sends messages in Chat and Code (Shift+Enter for a new line), for the hardware keyboard")
             }
-            SettingDropdown("Status bar", listOf("standard" to "Standard (coloured)", "quiet" to "Quiet (one thin line)"), if (cur.quietStatus) "quiet" else "standard") {
-                vm.setDisplay(cur.copy(quietStatus = it == "quiet"))
-            }
-            SettingDropdown("Typefaces", Look.TYPEFACES, if (!cur.designedFonts) "system" else if (cur.oneFace) "one" else "pair") {
-                vm.setDisplay(cur.copy(designedFonts = it != "system", oneFace = it == "one"))
-            }
-            SettingDropdown("Size of everything", UI_SCALES, cur.uiScale) { vm.setDisplay(cur.copy(uiScale = it)) }
-            SettingDropdown("Text size", TEXT_SCALES, cur.textScale) { vm.setDisplay(cur.copy(textScale = it)) }
             var legend by remember { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
@@ -399,10 +381,29 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 }
             }
             if (legend) PictogramLegend { legend = false }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = cur.enterSends, onCheckedChange = { vm.setDisplay(cur.copy(enterSends = it)) })
-                Spacer(Modifier.width(10.dp))
-                Text("Enter key sends messages in Chat and Code (Shift+Enter for a new line), for the hardware keyboard")
+            SettingDropdown("Layout", LAYOUTS, cur.layout) { vm.setDisplay(cur.copy(layout = it)) }
+            Text(
+                "Square · compact: sections in the ☰ sidebar, a slim top bar and the chat options on one line: more room for content.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SettingDropdown("Mode", THEMES, cur.theme) { vm.setDisplay(cur.copy(theme = it)) }
+            SettingDropdown(
+                "Pictograms",
+                listOf("emoji" to "Colourful (the phone's emoji)", "lines_colour" to "Line icons (colourful)", "lines_style" to "Line icons (the style's colour)"),
+                if (!cur.lineIcons) "emoji" else if (cur.lineColour) "lines_colour" else "lines_style",
+            ) { vm.setDisplay(cur.copy(lineIcons = it != "emoji", lineColour = it == "lines_colour")) }
+            SettingDropdown("Recommended models", listOf("shown" to "Shown (👍 in the model menus)", "hidden" to "Hidden"), if (cur.showRecs) "shown" else "hidden") {
+                vm.setDisplay(cur.copy(showRecs = it == "shown"))
+            }
+            SettingDropdown("Size of everything", UI_SCALES, cur.uiScale) { vm.setDisplay(cur.copy(uiScale = it)) }
+            SettingDropdown("Status bar", listOf("standard" to "Standard (coloured)", "quiet" to "Quiet (one thin line)"), if (cur.quietStatus) "quiet" else "standard") {
+                vm.setDisplay(cur.copy(quietStatus = it == "quiet"))
+            }
+            SettingDropdown("Style", Look.STYLES, cur.style) { vm.setDisplay(cur.copy(style = it)) }
+            SettingDropdown("Text size", TEXT_SCALES, cur.textScale) { vm.setDisplay(cur.copy(textScale = it)) }
+            SettingDropdown("Typefaces", Look.TYPEFACES, if (!cur.designedFonts) "system" else if (cur.oneFace) "one" else "pair") {
+                vm.setDisplay(cur.copy(designedFonts = it != "system", oneFace = it == "one"))
             }
 
             }
@@ -672,6 +673,63 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 "connected".takeIf { cur.stayConnected }, "keeps working".takeIf { cur.keepRunning }, "notifies".takeIf { cur.notifyDone },
                 "load ahead: ${cur.loadAhead}".takeIf { cur.loadAhead.isNotBlank() && cur.loadAhead != "off" },
             ).joinToString(" · ").ifBlank { "All off" }, open = false) {
+            // A–Z by name (the heat slider stays under its switch).
+            // 🌡 Heat alert
+            var heatOn by remember { mutableStateOf(HeatAlert.on(ctx)) }
+            var heatLimit by remember { mutableStateOf(HeatAlert.limit(ctx).toFloat()) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("🌡 Heat alert above ${heatLimit.toInt()} °C", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "A notification when the Tiiny's hottest sensor goes above it (needs its temperatures: the NAS agent reads them). " +
+                            "While the app is away, with Stay connected on, checked every 5 minutes. Create warns before a long job too.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = heatOn, onCheckedChange = { heatOn = it; HeatAlert.set(ctx, it, heatLimit.toInt()); if (it) askIfNeeded() })
+            }
+            // No tick marks (36 of them were a row of dots): the ends say the range, the title the value.
+            if (heatOn) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("60 °C", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.material3.Slider(
+                    value = heatLimit, onValueChange = { heatLimit = Math.round(it).toFloat() }, valueRange = 60f..95f,
+                    onValueChangeFinished = { HeatAlert.set(ctx, heatOn, heatLimit.toInt()) },
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                )
+                Text("95 °C", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Keep working in the background", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Jobs, answers, tests and downloads go on when you switch away or lock the phone (quiet notification until done).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = cur.keepRunning, onCheckedChange = {
+                    vm.setDisplay(cur.copy(keepRunning = it))
+                    if (it) askIfNeeded()
+                    Background.refresh(bgCtx)
+                })
+            }
+            LoadAheadSettings(s, vm)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Notify when a job is done", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "A notification when a creation, chat answer, speed test or model download finishes while the app " +
+                            "isn't on screen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = cur.notifyDone, onCheckedChange = {
+                    vm.setDisplay(cur.copy(notifyDone = it))
+                    if (it) askIfNeeded()
+                })
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Stay connected in the background", style = MaterialTheme.typography.bodyLarge)
@@ -699,56 +757,6 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 }
                 Switch(checked = nightOn, onCheckedChange = { nightOn = it; NightCheck.set(ctx, it); if (it) askIfNeeded() })
             }
-            // 🌡 Heat alert
-            var heatOn by remember { mutableStateOf(HeatAlert.on(ctx)) }
-            var heatLimit by remember { mutableStateOf(HeatAlert.limit(ctx).toFloat()) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("🌡 Heat alert above ${heatLimit.toInt()} °C", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "A notification when the Tiiny's hottest sensor goes above it (needs its temperatures: the NAS agent reads them). " +
-                            "While the app is away, with Stay connected on, checked every 5 minutes. Create warns before a long job too.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = heatOn, onCheckedChange = { heatOn = it; HeatAlert.set(ctx, it, heatLimit.toInt()); if (it) askIfNeeded() })
-            }
-            if (heatOn) androidx.compose.material3.Slider(
-                value = heatLimit, onValueChange = { heatLimit = it.toInt().toFloat() }, valueRange = 60f..95f, steps = 34,
-                onValueChangeFinished = { HeatAlert.set(ctx, heatOn, heatLimit.toInt()) },
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Keep working in the background", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Jobs, answers, tests and downloads go on when you switch away or lock the phone (quiet notification until done).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = cur.keepRunning, onCheckedChange = {
-                    vm.setDisplay(cur.copy(keepRunning = it))
-                    if (it) askIfNeeded()
-                    Background.refresh(bgCtx)
-                })
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Notify when a job is done", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "A notification when a creation, chat answer, speed test or model download finishes while the app " +
-                            "isn't on screen.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = cur.notifyDone, onCheckedChange = {
-                    vm.setDisplay(cur.copy(notifyDone = it))
-                    if (it) askIfNeeded()
-                })
-            }
-            LoadAheadSettings(s, vm)
             Text(
                 "The log (with Share) is on the Activity page.",
                 style = MaterialTheme.typography.bodySmall,
@@ -876,32 +884,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     updNote = "Couldn't open the browser: ${e.message}"
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { checkNow() }, enabled = updBusy == null, modifier = Modifier.whyOff(off((updBusy != null) to WhyOff.WORKING))) { BtnLabel("Check for updates", Icons.Filled.Refresh) }
-                Spacer(Modifier.width(8.dp))
-                if (release != null || AppUpdate.known(ctx) != null) {
-                    Button(onClick = { release?.let { updateNow(it) } ?: checkNow { updateNow(it) } }, enabled = updBusy == null, modifier = Modifier.whyOff(off((updBusy != null) to WhyOff.WORKING))) {
-                        BtnLabel("Update app", symbol = "⤓")
-                    }
-                }
-            }
-            (updBusy ?: updNote)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Check for updates once a day", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Looks for a newer ${if (AppUpdate.experimental(ctx)) "experimental version" else "version"} on GitHub " +
-                            "and sends a notification when there is one. Updating is always your tap.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = cur.dailyUpdateCheck, onCheckedChange = {
-                    vm.setDisplay(cur.copy(dailyUpdateCheck = it))
-                    AppUpdate.schedule(ctx, it)
-                    if (it) askIfNeeded()
-                })
-            }
+            // A–Z (Beta, then the daily check); the buttons last.
             // Beta: new versions a day early, in this same app.
             if (!AppUpdate.experimental(ctx)) {
                 var beta by remember { mutableStateOf(AppUpdate.beta(ctx)) }
@@ -918,6 +901,32 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     Switch(checked = beta, onCheckedChange = { beta = it; AppUpdate.setBeta(ctx, it); release = null; updNote = null })
                 }
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Check for updates once a day", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Looks for a newer ${if (AppUpdate.experimental(ctx)) "experimental version" else "version"} on GitHub " +
+                            "and sends a notification when there is one. Updating is always your tap.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = cur.dailyUpdateCheck, onCheckedChange = {
+                    vm.setDisplay(cur.copy(dailyUpdateCheck = it))
+                    AppUpdate.schedule(ctx, it)
+                    if (it) askIfNeeded()
+                })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { checkNow() }, enabled = updBusy == null, modifier = Modifier.whyOff(off((updBusy != null) to WhyOff.WORKING))) { BtnLabel("Check for updates", Icons.Filled.Refresh, tag = "Check now") }
+                Spacer(Modifier.width(8.dp))
+                if (release != null || AppUpdate.known(ctx) != null) {
+                    Button(onClick = { release?.let { updateNow(it) } ?: checkNow { updateNow(it) } }, enabled = updBusy == null, modifier = Modifier.whyOff(off((updBusy != null) to WhyOff.WORKING))) {
+                        BtnLabel("Update app", symbol = "⤓")
+                    }
+                }
+            }
+            (updBusy ?: updNote)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }
         // The sections in your order: long-press a title and drag it (SettingsOrder); ↺ A–Z puts them back.

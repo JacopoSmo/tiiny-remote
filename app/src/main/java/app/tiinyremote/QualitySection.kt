@@ -334,10 +334,10 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
     for ((level, title, text, needsNight) in listOf(
         Quad(QualityMath.QUICK, "Quick check", "The floor: 3 tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
         Quad(QualityMath.REFERENCE, "Reference", "The 8 fixed tasks (strong or weak). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
-        Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). The same, up to 4 a night. ${open(q.id)} without results." }
+        Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). Models without results run in a night shift with nothing else queued, up to 4 a night. ${open(q.id)} without results." }
             ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
         Quad("gaps", "Gaps", "Results out of date or incomplete, tested again in a night shift with nothing else queued, one kind a night, the recommended models first: renewed tasks of the Quality set (each model answers only them, graded by their writer), the kept tests' missing answers (or a grader's own answers, by the second), Reference results of models updated since (up to 8) or graded by another grader than the kept one, Quality results of updated models (up to 4), speed pairs with \u201c—\u201d columns or an updated model (up to 8), tasks answered without thinking (asked again with twice the room, up to 4). Each gap is tried once. ${gapCount} open.", true),
-    )) {
+    ).sortedBy { it.second }) { // A–Z: Gaps, Quality, Quick check, Reference
         val can = if (needsNight) tonight else nas
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

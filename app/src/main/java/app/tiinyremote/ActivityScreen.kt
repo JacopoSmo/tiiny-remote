@@ -129,11 +129,15 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             .padding(if (compact) 10.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // 🐞 Bug reporter: a GitHub issue for the developer (Report.kt).
+        var reporting by remember { mutableStateOf(false) }
+        if (reporting) ReportDialog(s) { reporting = false }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Logs", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             // The faults kept across restarts (the log forgets them): per pair, with the warning before loading such a pair.
             // Counted anew when the window closes and when the log changes (a new fault is logged).
             val faultsN = remember(showFaults, entries.firstOrNull()?.id) { FaultLog.all(ctx).size }
+            TextButton(onClick = { reporting = true }) { BtnLabel("Bug reporter", symbol = "🐞") }
             TextButton(onClick = { showFaults = true }) { BtnLabel(if (faultsN > 0) "NPU faults $faultsN" else "NPU faults", symbol = "⚠", tag = if (faultsN > 0) "$faultsN" else null) }
             OutlinedButton(onClick = { vm.unlock() }, enabled = !s.unlocking, modifier = Modifier.whyOff(off(s.unlocking to "Unlocking already…"))) {
                 BtnLabel(if (s.unlocking) "Unlocking…" else "Unlock Tiiny", androidx.compose.material.icons.Icons.Filled.Lock)
@@ -201,9 +205,6 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             TextButton(onClick = { shareLog(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() }) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
             DangerButton("Clear", onClick = { vm.clearLog() }, icon = androidx.compose.material.icons.Icons.Filled.Clear, twice = true)
         }
-        var reporting by remember { mutableStateOf(false) }
-        if (reporting) ReportDialog(s) { reporting = false }
-        if (pickedEntries.isEmpty()) TextButton(onClick = { reporting = true }) { BtnLabel("Report a problem", symbol = "🐞") }
         Text(
             if (pickedEntries.isNotEmpty()) "Tap entries to add or remove them. Analyse, Share and Copy use only the chosen ones."
             else "Share sends what's shown, without keys, passwords or email addresses; 🔬 Analyse has your Tiiny explain it in a new chat. " +

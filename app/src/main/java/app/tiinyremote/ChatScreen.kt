@@ -222,44 +222,45 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 )
                             }
                             else -> {
+                                // A–Z by name (☑/☐ and the sign before it don't count).
+                                DropdownMenuItem(text = { SignText((if (canMake) "☑ " else "☐ ") + "Can make things") }, onClick = { canMake = !canMake })
                                 DropdownMenuItem(
-                                    text = { Text("Thinking: " + (if (thinksNow) DEPTH_LABELS[shownDepth] else "—") + "  ▸") },
-                                    enabled = thinksNow, modifier = Modifier.whyOff(off(!thinksNow to "This model doesn't think: nothing to set.")),
-                                    onClick = { sub = "depth" },
+                                    text = { SignText((if (st.isEncrypted(current)) "☑ " else "☐ ") + "🔒 Encrypt" + if (!saving) " (not while incognito)" else "") },
+                                    enabled = current !in locked && current !in unreadable && !busy && saving, modifier = Modifier.whyOff(off((current in locked) to "Open it first (🔓 Open).", (current in unreadable) to "This chat can't be read any more.", busy to "Wait for the answer first.", !saving to "Not while incognito.")),
+                                    onClick = { options = false; toggleEncrypt() },
                                 )
-                                DropdownMenuItem(text = { Text((if (canMake) "☑ " else "☐ ") + "Can make things") }, onClick = { canMake = !canMake })
-                                DropdownMenuItem(
-                                    text = { Text((if (web && hasSearx) "☑ " else "☐ ") + "Web search") },
-                                    enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")),
-                                    onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") },
-                                )
-                                DropdownMenuItem(text = { Text((if (suggest) "☑ " else "☐ ") + "Suggestions") }, onClick = { toggleSuggest() })
                                 DropdownMenuItem(
                                     text = { SignText(if (helperM == null) "☐ Helper: choose one in Test" else (if (s.settings.helperOn) "☑ " else "☐ ") + "Helper " + sign("Helper")) },
                                     enabled = helperM != null, modifier = Modifier.whyOff(off((helperM == null) to "No helper model: choose one in Test.")),
                                     onClick = { toggleHelper() },
                                 )
-                                DropdownMenuItem(text = { Text("Mode: $modeLabel  ▸") }, onClick = { sub = "mode" })
+                                DropdownMenuItem(text = { SignText("🎚 Mode: $modeLabel  ▸") }, onClick = { sub = "mode" })
+                                DropdownMenuItem(text = { SignText("＋ New chat") }, enabled = msgs.isNotEmpty() || current in locked || current in unreadable, modifier = Modifier.whyOff(off((msgs.isEmpty() && current !in locked && current !in unreadable) to "This chat is new already.")), onClick = { st.newChat(); options = false })
                                 DropdownMenuItem(
-                                    text = { Text("📝 Summarise this chat") },
+                                    text = { SignText("🔍 Search") }, enabled = msgs.isNotEmpty(), modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.")),
+                                    onClick = { options = false; searching = true },
+                                )
+                                DropdownMenuItem(
+                                    text = { SignText("$SIGN_SHARE Share  ▸") }, enabled = msgs.isNotEmpty() && !busy,
+                                    modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first.")),
+                                    onClick = { sub = "share" },
+                                )
+                                DropdownMenuItem(text = { SignText((if (suggest) "☑ " else "☐ ") + "Suggestions") }, onClick = { toggleSuggest() })
+                                DropdownMenuItem(
+                                    text = { SignText("📝 Summarise") },
                                     enabled = msgs.isNotEmpty() && !busy && helperBusy == null, modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first.", (helperBusy != null) to WhyOff.HELPER)),
                                     onClick = { options = false; st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
                                 )
                                 DropdownMenuItem(
-                                    text = { SignText("$SIGN_SHARE Share this chat  ▸") }, enabled = msgs.isNotEmpty() && !busy,
-                                    modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first.")),
-                                    onClick = { sub = "share" },
+                                    text = { SignText("💭 Thinking: " + (if (thinksNow) DEPTH_LABELS[shownDepth] else "—") + "  ▸") },
+                                    enabled = thinksNow, modifier = Modifier.whyOff(off(!thinksNow to "This model doesn't think: nothing to set.")),
+                                    onClick = { sub = "depth" },
                                 )
                                 DropdownMenuItem(
-                                    text = { SignText("🔍 Search this chat") }, enabled = msgs.isNotEmpty(), modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.")),
-                                    onClick = { options = false; searching = true },
+                                    text = { SignText((if (web && hasSearx) "☑ " else "☐ ") + "Web search") },
+                                    enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")),
+                                    onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text((if (st.isEncrypted(current)) "☑ " else "☐ ") + "🔒 Encrypt this chat" + if (!saving) " (not while incognito)" else "") },
-                                    enabled = current !in locked && current !in unreadable && !busy && saving, modifier = Modifier.whyOff(off((current in locked) to "Open it first (🔓 Open).", (current in unreadable) to "This chat can't be read any more.", busy to "Wait for the answer first.", !saving to "Not while incognito.")),
-                                    onClick = { options = false; toggleEncrypt() },
-                                )
-                                DropdownMenuItem(text = { Text("New chat") }, enabled = msgs.isNotEmpty() || current in locked || current in unreadable, modifier = Modifier.whyOff(off((msgs.isEmpty() && current !in locked && current !in unreadable) to "This chat is new already.")), onClick = { st.newChat(); options = false })
                             }
                         }
                     }
@@ -353,7 +354,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         if (encryptAsk) ScaledAlertDialog(
             onDismissRequest = { encryptAsk = false },
-            title = { Text("🔒 Encrypt this chat?") },
+            title = { Text("🔒 Encrypt?") },
             text = {
                 Text(
                     "Its file is kept encrypted, with a key that never leaves this phone: a backup or a copy of the " +

@@ -455,7 +455,7 @@ class TiinyApi(url: String, private val key: String) {
             val lines = (0 until arr.length()).mapNotNull { i ->
                 arr.optJSONObject(i)?.let { m -> "${m.optString("id")} · ${m.optString("type")} · ${m.optString("status")} · ${m.optInt("npu_usage")}% NPU" }
             }
-            ApiLog.add("Model list as the Tiiny reports it (${lines.size}):\n" + lines.joinToString("\n"))
+            if (LogKeep.changed("models", lines.hashCode())) ApiLog.add("Model list as the Tiiny reports it (${lines.size}):\n" + lines.joinToString("\n"))
         }
 
         val instances = run.optJSONObject("instances") ?: JSONObject()
@@ -606,7 +606,7 @@ class TiinyApi(url: String, private val key: String) {
             val key = lines.hashCode()
             if (key != storeLogged) {
                 storeLogged = key
-                ApiLog.add("Store as the Tiiny offers it (${lines.size}):\n" + lines.joinToString("\n"), "Models")
+                if (LogKeep.changed("store", key)) ApiLog.add("Store as the Tiiny offers it (${lines.size}):\n" + lines.joinToString("\n"), "Models")
             }
         }
     }

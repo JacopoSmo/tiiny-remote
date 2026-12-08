@@ -24,6 +24,8 @@ jobs:
           python3 .github/scripts/regexes.py app/src | ./icu_regex
       - name: No unused code
         run: python3 .github/scripts/unused.py app/src/main
+      - name: The app's own Text everywhere (line pictograms)
+        run: python3 .github/scripts/own_text.py app/src/main
       - name: Automated checks and compile
         run: |
           python3 -m unittest discover -s nas-agent -p "test_*.py" -v

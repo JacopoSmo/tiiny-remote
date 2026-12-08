@@ -43,6 +43,18 @@ object LogKeep {
         }
     }
 
+    /**
+     * For what's written to the log at each start (the model list, the Store, the NPU's first reading): true only when
+     * it differs from the last time ([hash] of what matters), so the kept log isn't filled with the same lists.
+     */
+    fun changed(name: String, hash: Int): Boolean {
+        if (!::app.isInitialized) return true
+        val p = app.getSharedPreferences("log_once", Context.MODE_PRIVATE)
+        if (p.getInt(name, 0) == hash && p.contains(name)) return false
+        p.edit().putInt(name, hash).apply()
+        return true
+    }
+
     /** Something was added or cleared: written within 5 s. */
     fun changed() {
         if (!::app.isInitialized || !on(app)) return

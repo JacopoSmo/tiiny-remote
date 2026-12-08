@@ -284,7 +284,7 @@ private fun Meter(label: String, v: Double?, modifier: Modifier, sub: String) {
 /** The full panel: NPU memory per loaded model, live activity, temperatures and storage. */
 @Composable
 private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: StudioViewModel, onClose: () -> Unit) {
-    val running = s.models.filter { it.running }
+    val running = s.models.filter { it.running }.sortedBy { it.name.lowercase() } // A–Z
     val used = running.sumOf { it.npuUsage ?: 0.0 }
     Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
         val on = s.device == DeviceState.ONLINE

@@ -148,7 +148,10 @@ object Stats {
                 val o = live ?: r!!.json()
                 if (!logged) {
                     logged = true
-                    ApiLog.add("npu/status: ${o.toString().take(600)}")
+                    // Once, and again only when the NPU's kind or state differs from the last time logged.
+                    val dev0 = o.optJSONArray("devices")?.optJSONObject(0)
+                    val what = listOf(dev0?.optString("model"), dev0?.optInt("mem_total_mb"), o.optJSONObject("npu")?.optString("status"), o.optBoolean("hm_smi_available"))
+                    if (LogKeep.changed("npu_status", what.hashCode())) ApiLog.add("npu/status: ${o.toString().take(600)}")
                 }
                 val dev = o.optJSONArray("devices")?.optJSONObject(0) ?: JSONObject()
                 // A fault reported by the NPU: logged once each time it happens (it's kept in the status afterwards).
@@ -369,7 +372,7 @@ object TiinyInfo {
         return buildString {
             // It counts only what its system service answers itself (status, settings…), not chats or models.
             append("The Tiiny's request statistics for its system service (status, device info, settings; chats and models aren't counted there): ")
-            append("${sum.optInt("total_requests")} requests, ")
+            append("${sum.optInt("total_requests")} request${if (sum.optInt("total_requests") == 1) "" else "s"}, ")
             val total = sum.optInt("total_requests")
             append(if (errors == 0) "none failed" else "$errors failed" + if (total > 0) String.format(java.util.Locale.ROOT, " (%.1f%%)", errors * 100.0 / total) else "")
             append(".")

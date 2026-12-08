@@ -137,7 +137,7 @@ internal fun ImagePickerRow(images: List<PickedImage>, max: Int, label: String, 
                     ApiLog.add("Choose image: the phone's picker refused (${e.javaClass.name}: ${e.message})\n" + e.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "Create")
                     runCatching { single.launch(req) }.onFailure { error = "The phone's image picker didn't open: ${it.message ?: it.javaClass.simpleName}" }
                 }
-            }) { Text(if (images.isEmpty()) label else "Choose again") }
+            }) { BtnLabel(if (images.isEmpty()) label else "Choose again", symbol = "🖼") }
             if (st != null) {
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = { fromGallery = true }) { BtnLabel("From the Gallery", symbol = SIGN_GALLERY) }
@@ -229,7 +229,7 @@ internal fun AudioInput(
                     else perm.launch(Manifest.permission.RECORD_AUDIO)
                 }) { BtnLabel("Record", symbol = SIGN_MIC) }
                 Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { pick.launch(mimes) }) { Text(pickLabel) }
+                OutlinedButton(onClick = { pick.launch(mimes) }) { BtnLabel(pickLabel, symbol = "📄") }
                 if (st != null) {
                     Spacer(Modifier.width(8.dp))
                     OutlinedButton(onClick = { fromResults = true }) { BtnLabel("From your audio", symbol = "🎧") }

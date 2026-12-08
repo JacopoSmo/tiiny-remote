@@ -11,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,7 +23,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
 /**
- * 🐞 Report a problem (Activity): a GitHub issue for the developer, opened pre-filled in the browser. The user signs in
+ * 🐞 Bug reporter (Activity): a GitHub issue for the developer, opened pre-filled in the browser. The user signs in
  * with their own GitHub account and taps Submit there; the app holds no GitHub key. The issue carries the description,
  * the app and Android version and the log's issues (cleaned, as all of the log is); the whole cleaned log is copied to
  * paste below it. GitHub only: issues there are public, which the dialog says.
@@ -80,7 +79,7 @@ fun ReportDialog(s: UiState, onClose: () -> Unit) {
     val body = remember(title, what) { Report.body(ctx, title, what, issues) }
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { ClosableTitle(onClose) { Text("Report a problem") } },
+        title = { ClosableTitle(onClose) { Text("🐞 Bug reporter") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -100,7 +99,7 @@ fun ReportDialog(s: UiState, onClose: () -> Unit) {
             TextButton(
                 onClick = {
                     runCatching { Report.open(ctx, title, body, buildReport(ctx, s)) }
-                        .onFailure { ApiLog.add("Report a problem: couldn't open the browser (${it.message})", "Device") }
+                        .onFailure { ApiLog.add("Bug reporter: couldn't open the browser (${it.message})", "Device") }
                     onClose()
                 },
                 enabled = title.isNotBlank() && what.isNotBlank(),

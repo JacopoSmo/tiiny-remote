@@ -9,11 +9,26 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.9.2** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.16
+- **A to Z:** Settings sections sort their settings by name (a setting that belongs to another stays under it; buttons
+  last), and so do Chat options (now just Encrypt, Search, Share ▸, Summarise, with a sign each), Test automations,
+  Translate's kinds and the NPU memory list in the status panel.
+- **📊 Model statistics:** speed with the average before the last runs; quality one line per set (Quick check,
+  Reference, each Quality set) as in Quality statistics, with places among the installed models; "1 answer".
+- **🐞 Bug reporter** (the new name) sits at the top of Activity, beside ⚠ NPU faults.
+- **Pictograms:** the statistics window, the Bug reporter, What you have and the statistics tables show line
+  pictograms again (they used Android's plain text); every build now checks that no screen does that.
+- **A quieter log:** the NAS's backup list and results are read without a log line (failures still show); the model
+  list, the Store and the NPU's first reading are logged at a start only when they changed.
+- **Smaller things:** the heat alert's slider without dots, 60 °C and 95 °C at its ends; "Check for updates" keeps a
+  word with pictograms only; Choose photo and Pick a file have their signs; the automation editor's switch always
+  reads "At a set time"; "1 request" in Tiiny stats; no stray space after the status in shared logs.
+
 ## What's new in 5.8.15
 - **📊 A model's statistics** (Models, beside ✎ Rename): your chats with it, its speed tests (the last ones in a row),
   its newest quality grade and place, the decision test, NPU faults with the hottest temperature then, and the hours
   it was used in the last 28 days.
-- **🐞 Report a problem** (Activity): a title and what happened, then a GitHub issue opens in your
+- **🐞 Bug reporter** (Activity): a title and what happened, then a GitHub issue opens in your
   browser, filled in with your text, the app and Android version and the log's issues (shown before; cleaned like the
   log). You sign in with your own GitHub account and tap Submit; the whole cleaned log is copied to paste below.
   GitHub issues are public; it goes only to GitHub.
