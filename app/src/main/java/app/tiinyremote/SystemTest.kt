@@ -30,6 +30,21 @@ data class SystemReport(val checks: List<SysCheck> = emptyList(), val at: Long =
         else -> "${checks.count { it.state == "ok" }} ✓ · ${checks.count { it.state == "fail" }} ✗ · ${checks.count { it.state == "skip" }} —"
     }
 
+    /** Kept as JSON (the last check only, Tests.keepSystem). */
+    fun json(): String = org.json.JSONObject().put("at", at).put("checks", org.json.JSONArray(checks.map {
+        org.json.JSONObject().put("n", it.name).put("s", it.state).put("r", it.reason).put("h", it.hint)
+    })).toString()
+
+    companion object {
+        fun fromJson(t: String?): SystemReport = try {
+            val o = org.json.JSONObject(t ?: "")
+            val a = o.getJSONArray("checks")
+            SystemReport((0 until a.length()).map { i -> a.getJSONObject(i).let { SysCheck(it.optString("n"), it.optString("s"), it.optString("r"), it.optString("h")) } }, o.optLong("at"))
+        } catch (e: Exception) {
+            SystemReport()
+        }
+    }
+
     fun text() = "System test (" + java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(at)) + "): " +
         summary() + "\n" + checks.joinToString("\n") { it.line() }
 }
@@ -70,10 +85,13 @@ fun Tests.systemTest(vm: MainViewModel) {
                 }
                 check("TiinyOS") {
                     val r = DeviceClient(s.tiinyUrl, s.apiKey).request("GET", "/upgrade/api/v2/device", null, 10, log = false)
-                    val v = if (r.ok) runCatching { versionIn(r.json()) }.getOrNull() else null
+                    // TiinyOS's own version is data.versions.current (as Activity's Tiiny stats read it); other
+                    // "…version" values there belong to single packages, so only named when that one is missing.
+                    val os = if (r.ok) runCatching { r.json().optJSONObject("data")?.optJSONObject("versions")?.optString("current") }.getOrNull()?.takeIf { it.isNotBlank() && it != "null" } else null
+                    val v = if (r.ok && os == null) runCatching { versionIn(r.json()) }.getOrNull() else null
                     when {
-                        // The device answer's "version" may be its hardware's or firmware's, not TiinyOS's: named as found.
-                        r.ok -> SysCheck("TiinyOS", "ok", "0.1.60 or newer" + (v?.let { (k, x) -> " (the device reports $k $x)" } ?: ""))
+                        r.ok && os != null -> SysCheck("TiinyOS", "ok", os)
+                        r.ok -> SysCheck("TiinyOS", "ok", "1.1.0 or newer" + (v?.let { (k, x) -> " (its $k: $x)" } ?: ""))
                         r.code == 404 -> SysCheck("TiinyOS", "ok", "older than 0.1.60 (some live features need an update)")
                         else -> SysCheck("TiinyOS", "fail", r.error(), "Check the Tiiny is on and reachable (at home, or the VPN)")
                     }
@@ -199,6 +217,7 @@ fun Tests.systemTest(vm: MainViewModel) {
         } finally {
             val done = SystemReport(out.toList(), _system.value.at, running = false)
             _system.value = done
+            keepSystem(done)
             ApiLog.add(done.text(), "Device", isProblem = out.any { it.state == "fail" })
         }
     }
@@ -263,7 +282,7 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
     Text(
         "One tap runs every Test button of the app: the Tiiny, unlocking, token count, Store, live channels, email, " +
             "calendars, NAS agent, web search, SearXNG, app updates and VPN. It only reads (it unlocks only a locked " +
-            "Tiiny). ✗ says why and what to do; the list also goes to the log.",
+            "Tiiny). ✗ says why and what to do; the list also goes to the log, and the last check is kept here.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -271,6 +290,11 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
         BtnLabel(if (report.running) "Checking…" else "Run the system test", symbol = "🩺")
     }
     if (report.checks.isNotEmpty()) Column(Modifier.padding(top = 4.dp)) {
+        // The last check stays (also after a restart) until the next one replaces it.
+        if (!report.running && report.at > 0) Text(
+            "Last check: " + java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(report.at)) + " · " + report.summary(),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         for (c in report.checks) Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 2.dp)) {
             Text(
                 c.mark, modifier = Modifier.padding(end = 8.dp),

@@ -72,11 +72,11 @@ fun Tests.speedTest(big: ModelInfo, small: ModelInfo, runs: Int = 1) {
             val out = withContext(Dispatchers.IO) { measurePair(client().also { speedClient = it }, big, small, n, "") }
             setSpeedFailed(_speedFailed.value.filter { !(it.bigId == big.id && it.smallId == small.id) })
             _speed.value = out
-            ApiLog.add("Speed test: " + out.replace("\n", " "), "Chat")
+            ApiLog.add("Speed test: " + out.replace("\n", " "), "Test")
             Notifier.done(app, "Speed test finished", out)
         } catch (e: Exception) {
             _speed.value = if (speedStop) "Speed test stopped." else "Speed test failed: ${e.message}"
-            ApiLog.add(if (speedStop) "Speed test stopped" else "Speed test failed: ${e.message}", "Chat")
+            ApiLog.add(if (speedStop) "Speed test stopped" else "Speed test failed: ${e.message}", "Test")
             if (!speedStop) setSpeedFailed(failedOf(listOf(big to small)))
         } finally {
             speedStop = false
@@ -102,7 +102,7 @@ fun Tests.stopSpeedTest(now: Boolean) {
     _speedStopping.value = true
     stopOnNas(now)
     if (now) {
-        ApiLog.add("Speed test: stopped at once", "Chat")
+        ApiLog.add("Speed test: stopped at once", "Test")
         speedClient?.abortAll()
     }
 }
@@ -180,7 +180,7 @@ fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
                                 break
                             } catch (e: Exception) {
                                 if (speedStop) break
-                                ApiLog.add("Speed test, ${big.name} + ${small.name} failed: ${e.message}", "Chat", isProblem = true)
+                                ApiLog.add("Speed test, ${big.name} + ${small.name} failed: ${e.message}", "Test", isProblem = true)
                                 val lost = e.message?.startsWith("Lost the connection") == true
                                 if (lost && !awaitBack()) {
                                     lines += "${big.name} + ${small.name}: failed, the Tiiny didn't answer for 3 minutes; the test ended here"
@@ -189,7 +189,7 @@ fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
                                     break
                                 }
                                 if (lost && attempt == 1) {
-                                    ApiLog.add("Speed test: the Tiiny is back, trying ${big.name} + ${small.name} once more", "Chat")
+                                    ApiLog.add("Speed test: the Tiiny is back, trying ${big.name} + ${small.name} once more", "Test")
                                     continue
                                 }
                                 lines += "${big.name} + ${small.name}: failed (${e.message})"
@@ -212,7 +212,7 @@ fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
                         }
                         for (id in before - now) Tools.waitLoaded(c, id, quiet)
                     } catch (e: Exception) {
-                        ApiLog.add("Speed test: couldn't load the earlier models back: ${e.message}", "Chat", isProblem = true)
+                        ApiLog.add("Speed test: couldn't load the earlier models back: ${e.message}", "Test", isProblem = true)
                     }
                 }
             }
@@ -221,11 +221,11 @@ fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
             // The pairs that didn't finish can be tested again on their own (a stop isn't a failure).
             setSpeedFailed(failedOf(failed.distinct()))
             _speed.value = head + "\n" + lines.joinToString("\n")
-            ApiLog.add("Speed test of several pairs: $head " + lines.joinToString(" | "), "Chat")
+            ApiLog.add("Speed test of several pairs: $head " + lines.joinToString(" | "), "Test")
             Notifier.done(app, "Speed test finished", head)
         } catch (e: Exception) {
             _speed.value = "Speed test failed: ${e.message}"
-            ApiLog.add("Speed test of several pairs failed: ${e.message}", "Chat", isProblem = true)
+            ApiLog.add("Speed test of several pairs failed: ${e.message}", "Test", isProblem = true)
         } finally {
             speedStop = false
             _speedStopping.value = false

@@ -55,7 +55,7 @@ val LINE_COLOURS: Map<String, Color> by lazy {
         "✍" to brown, "🙂" to amber, "🎯" to red, "📶" to green, "📬" to blue, "📍" to red, "🎙" to slate, "🖌" to orange,
         "🎞" to slate, "🌐" to blue, "🌡" to red, "🎲" to red, "📰" to slate, "🎧" to purple, "📝" to brown, "➰" to teal,
         "🗑" to red, "🧹" to brown, "📜" to brown, "🎤" to slate, "🕘" to blue, "💾" to blue, "🌙" to amber, "🔍" to blue,
-        "👤" to slate, "🔊" to blue, "🎨" to pink, "✨" to amber, "🙋" to amber, "📦" to brown, "🗃" to brown, "📲" to green, "✋" to teal, "✂" to red, "👍" to green, "🏆" to amber, "🪜" to brown,
+        "👤" to slate, "🔊" to blue, "🎨" to pink, "✨" to amber, "🙋" to amber, "📦" to brown, "🗃" to brown, "📲" to green, "✋" to teal, "✂" to red, "👍" to green, "🏆" to amber, "🪜" to brown, "◎" to teal, "🔁" to blue, "↺" to slate, "🙈" to slate, "🩺" to red, "🛡" to green,
     )
 }
 
@@ -151,6 +151,13 @@ val LINE_ICONS: Map<String, ImageVector> by lazy {
         "✋" to "M12 3v18M3 12h18M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5",
         // Signs that were the font's own (buttons and notes): drawn in the same family too.
         "⟳" to "M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5",
+        // Added in 5.8.2 to 5.8.5: full size, another model, A–Z again, hide in recent apps, system test, VPN.
+        "◎" to "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+        "🔁" to "M4 12V10a3 3 0 0 1 3-3h12M16 4l3 3-3 3M20 12v2a3 3 0 0 1-3 3H5M8 20l-3-3 3-3",
+        "↺" to "M4 12a8 8 0 1 0 2.3-5.6M4 4v5h5",
+        "🙈" to "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 20L20 4",
+        "🩺" to "M6 3v5a4 4 0 0 0 8 0V3M10 12v3a4 4 0 0 0 8 0v-1M18 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+        "🛡" to "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4",
         "✎" to "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
         "⤓" to "M12 4v11M7 10l5 5 5-5M5 20h14",
         "⧉" to "M8 8h12v12H8zM4 16V4h12",

@@ -123,6 +123,12 @@ object StartLook {
         p.edit().putString("uses", o.toString()).apply()
     }
 
+    /** Whether anything was learnt (Start settings → ⊘ Forget learning is offered then). */
+    fun learnt(ctx: Context): Boolean = runCatching { JSONObject(prefs(ctx).getString("uses", "{}") ?: "{}").length() > 0 }.getOrDefault(false)
+
+    /** Forgets every counted use (taps within 12 h too): the tiles go back to the order chosen above. */
+    fun forget(ctx: Context) = prefs(ctx).edit().remove("uses").apply()
+
     /** Each tile's use as it stands now (decayed). */
     fun scores(ctx: Context): Map<String, Double> {
         val o = runCatching { JSONObject(prefs(ctx).getString("uses", "{}") ?: "{}") }.getOrDefault(JSONObject())

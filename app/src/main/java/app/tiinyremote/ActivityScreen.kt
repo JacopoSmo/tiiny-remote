@@ -65,6 +65,7 @@ internal fun logColor(type: String): Color = when (type) {
     "Create" -> Color(0xFFFFB300)
     "Automate" -> Color(0xFF6D4C41)
     "Code" -> Color(0xFF00ACC1)
+    "Test" -> Color(0xFF5E35B1)
     else -> Color.Gray
 }
 

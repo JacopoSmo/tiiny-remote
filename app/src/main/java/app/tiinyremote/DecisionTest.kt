@@ -105,13 +105,13 @@ object DecisionTest {
             val got = try {
                 if (kind == "classify") {
                     val d = decide(c, m.id, qa.first)
-                    if (!logged) { logged = true; ApiLog.add("Decision test, ${m.name}: /v1/systemone answered: ${d.raw}", "Chat") }
+                    if (!logged) { logged = true; ApiLog.add("Decision test, ${m.name}: /v1/systemone answered: ${d.raw}", "Test") }
                     easySent += d.easy >= EASY
                     d.depth
                 } else helper(c, m.id, qa.first)
             } catch (e: Exception) {
                 if (kind == "classify" && easySent.size <= i) easySent += false
-                ApiLog.add("Decision test, ${m.name}: ${e.message}", "Chat", isProblem = true)
+                ApiLog.add("Decision test, ${m.name}: ${e.message}", "Test", isProblem = true)
                 null
             }
             secs += (System.nanoTime() - t0) / 1e9

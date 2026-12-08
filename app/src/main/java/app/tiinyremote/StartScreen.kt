@@ -310,6 +310,17 @@ private fun StartSettingsDialog(onClose: () -> Unit) {
                         "within each type when sorted by type, the others in the order above. The order changes only when you come " +
                         "back to Start.",
                 ) { put(look.copy(learn = it)) }
+                // Forgets what was learnt; asks first (it can't be undone).
+                var learnt by remember { mutableStateOf(StartLook.learnt(ctx)) }
+                var askForget by remember { mutableStateOf(false) }
+                TextButton(onClick = { askForget = true }, enabled = learnt) { BtnLabel("Forget learning", symbol = "⊘") }
+                if (askForget) ScaledAlertDialog(
+                    onDismissRequest = { askForget = false },
+                    title = { Text("⊘ Forget learning?") },
+                    text = { Text("Every counted use is forgotten; the tiles go back to the order chosen above. This can't be undone.") },
+                    confirmButton = { TextButton(onClick = { StartLook.forget(ctx); learnt = false; askForget = false }) { BtnLabel("Forget", symbol = "⊘") } },
+                    dismissButton = { TextButton(onClick = { askForget = false }) { Text("Cancel") } },
+                )
                 Text("Colours by type", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))
                 StartSwitch("On Start", look.colourStart, "Each type its colour; Create's kinds as shades of Create's.") { put(look.copy(colourStart = it)) }
                 StartSwitch("Elsewhere", look.colourElse, "The same colours in the bottom bar, Create's kinds and the page titles.") { put(look.copy(colourElse = it)) }
