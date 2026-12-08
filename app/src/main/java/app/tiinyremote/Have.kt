@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -42,7 +41,7 @@ fun HaveDialog(onClose: () -> Unit) {
     val ctx = LocalContext.current
     var nas by remember { mutableStateOf(Have.nas(ctx)) }
     var vpn by remember { mutableStateOf(Have.vpn(ctx)) }
-    AlertDialog(
+    ScaledAlertDialog(
         onDismissRequest = {},
         title = { Text("What do you have?") },
         text = {

@@ -137,7 +137,7 @@ internal fun buildReport(ctx: Context, s: UiState, types: Set<String>? = null, e
     }
     return buildString {
         append("Tiiny Remote ").append(version).append('\n')
-        append("Status: ").append(s.device).append(' ').append(s.deviceMessage).append("\n\n")
+        append("Status: ").append(s.device).append(' ').append(ApiLog.redact(s.deviceMessage)).append("\n\n")
         // The same choice as the Activity screen, so Share sends exactly what's shown.
         val shown = picked ?: ApiLog.entries.value.filter { (types == null || it.type in types) && (!errorsOnly || it.error) }
         append("== Log (newest first)")

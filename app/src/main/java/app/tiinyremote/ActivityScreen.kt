@@ -203,7 +203,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         var reporting by remember { mutableStateOf(false) }
         if (reporting) ReportDialog(s) { reporting = false }
-        if (pickedEntries.isEmpty()) TextButton(onClick = { reporting = true }) { BtnLabel("Report a problem to the developer", symbol = "🐞") }
+        if (pickedEntries.isEmpty()) TextButton(onClick = { reporting = true }) { BtnLabel("Report a problem", symbol = "🐞") }
         Text(
             if (pickedEntries.isNotEmpty()) "Tap entries to add or remove them. Analyse, Share and Copy use only the chosen ones."
             else "Share sends what's shown, without keys, passwords or email addresses; 🔬 Analyse has your Tiiny explain it in a new chat. " +

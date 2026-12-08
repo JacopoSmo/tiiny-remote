@@ -1,7 +1,7 @@
 name: Beta to everyone
 
 # A beta ("beta-X", a pre-release) older than a day becomes the release for everyone: the same .apk and text as
-# "vX", marked Latest. Only the newest such beta (older ones it replaces are skipped). By hand: Run workflow, with a
+# "vX", marked Latest: the newest one no newer beta followed within a day (see below). By hand: Run workflow, with a
 # version to promote it at once (e.g. after a fix you've tested).
 on:
   schedule:
@@ -33,14 +33,23 @@ jobs:
           if [ -n "${WANT:-}" ]; then
             V="$WANT"
           else
-            CUTOFF=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
-            V=$(gh api "repos/$R/releases?per_page=30" --jq "[.[] | select(.prerelease and (.draft|not) and (.tag_name|startswith(\"beta-\")) and .published_at <= \"$CUTOFF\")] | sort_by(.published_at) | last | .tag_name // \"\"" | sed 's/^beta-//')
+            # The newest beta older than a day that no newer beta followed within its first day (a quick fix replaces
+            # it: the fix goes out a day after it instead). To hold one back: make its beta release a draft.
+            V=$(gh api "repos/$R/releases?per_page=50" --jq '
+              [.[] | select(.prerelease and (.draft|not) and (.tag_name|startswith("beta-")))
+                   | {tag: .tag_name, t: (.published_at|fromdateiso8601)}] as $b
+              | [ $b[] | . as $x
+                  | select($x.t <= (now - 86400))
+                  | select([ $b[] | select(.t > $x.t and .t <= $x.t + 86400) ] | length == 0) ]
+              | sort_by(.t) | last | .tag // ""' | sed 's/^beta-//')
           fi
           if [ -z "$V" ]; then echo "No beta to promote."; exit 0; fi
           if ! printf '%s' "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "::error::Not a version: $V"; exit 1; fi
           if gh release view "v$V" -R "$R" >/dev/null 2>&1; then echo "v$V is out already."; exit 0; fi
           # Not when a newer release is out already (a version promoted by hand).
-          LATEST=$(gh api "repos/$R/releases/latest" --jq .tag_name 2>/dev/null | sed 's/^v//' || true)
+          LATEST=$(gh release view -R "$R" --json tagName -q .tagName 2>/dev/null || echo "")
+          LATEST="${LATEST#v}"
+          if ! printf '%s' "$LATEST" | grep -Eq '^[0-9]+(\.[0-9]+)*$'; then LATEST=""; fi
           if [ -n "$LATEST" ] && [ "$(printf '%s\n%s\n' "$LATEST" "$V" | sort -V | tail -1)" != "$V" ]; then echo "v$LATEST is newer; $V stays a beta."; exit 0; fi
           mkdir -p out && cd out
           gh release download "beta-$V" -R "$R" -p "TiinyRemote-*.apk"

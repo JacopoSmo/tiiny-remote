@@ -13,10 +13,10 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **📊 A model's statistics** (Models, beside ✎ Rename): your chats with it, its speed tests (the last ones in a row),
   its newest quality grade and place, the decision test, NPU faults with the hottest temperature then, and the hours
   it was used in the last 28 days.
-- **🐞 Report a problem to the developer** (Activity): a title and what happened, then a GitHub issue opens in your
+- **🐞 Report a problem** (Activity): a title and what happened, then a GitHub issue opens in your
   browser, filled in with your text, the app and Android version and the log's issues (shown before; cleaned like the
   log). You sign in with your own GitHub account and tap Submit; the whole cleaned log is copied to paste below.
-  GitHub issues are public. No email.
+  GitHub issues are public; it goes only to GitHub.
 - **Beta** (Settings → App updates): each new version as soon as it's built; everyone else gets it a day later, as
   the release marked Latest. The same app, updated the same way.
 - **🧰 What you have** (asked once after the welcome tour; Settings, at the top): a NAS, a WireGuard VPN. What you

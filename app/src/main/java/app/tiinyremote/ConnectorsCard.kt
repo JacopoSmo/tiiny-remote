@@ -297,7 +297,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             val haveNasCtx = LocalContext.current
             var showNas by remember { mutableStateOf(Have.nas(haveNasCtx) || conn.nasReady) }
             if (!showNas) TextButton(onClick = { showNas = true }) {
-                Text("NAS agent hidden: you said you have no NAS (Settings → What you have). Show it", style = MaterialTheme.typography.bodySmall)
+                Text("NAS agent hidden (Settings → What you have). Show", style = MaterialTheme.typography.bodySmall)
             }
             if (showNas) Fold(
                 "conn_nas", "NAS agent (optional, runs 24/7)",

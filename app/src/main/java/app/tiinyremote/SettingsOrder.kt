@@ -57,7 +57,11 @@ object SettingsOrder {
         return out
     }
 
-    fun save(ctx: Context, order: List<String>) = prefs(ctx).edit().putString("order", order.joinToString(",")).apply()
+    /** Sections left out now (What you have) keep their saved place: after the ones shown. */
+    fun save(ctx: Context, order: List<String>) {
+        val hidden = prefs(ctx).getString("order", null)?.split(',')?.filter { it.isNotBlank() && it !in order }.orEmpty()
+        prefs(ctx).edit().putString("order", (order + hidden).joinToString(",")).apply()
+    }
 }
 
 /**
@@ -75,7 +79,8 @@ fun SettingsSections(sections: List<Pair<String, @Composable () -> Unit>>) {
     val haptic = LocalHapticFeedback.current
     val keys = sections.map { it.first }
     val byKey = sections.toMap()
-    var order by remember { mutableStateOf(SettingsOrder.load(ctx, keys)) }
+    // Again when the sections change (Settings → What you have adds or leaves out one).
+    var order by remember(keys) { mutableStateOf(SettingsOrder.load(ctx, keys)) }
     var dragging by remember { mutableStateOf<String?>(null) }
     var from by remember { mutableStateOf<List<String>>(emptyList()) }
     var finger by remember { mutableStateOf(0f) }

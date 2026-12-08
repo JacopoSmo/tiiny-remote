@@ -925,7 +925,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         var haveAsk by remember { mutableStateOf(false) }
         var haveTick by remember { mutableStateOf(0) }
         if (haveAsk) HaveDialog { haveAsk = false; haveTick++ }
-        val hasNas = remember(haveTick) { Have.nas(ctx) } || cur.nightShift
+        val hasNas = remember(haveTick) { Have.nas(ctx) || AutoStore(ctx).connectors().nasReady } || cur.nightShift
         val hasVpn = remember(haveTick) { Have.vpn(ctx) } || cur.wgTunnel.isNotBlank()
         Row(verticalAlignment = Alignment.CenterVertically) {
             SignText("🧰 What you have: " + remember(haveTick) { Have.summary(ctx) }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))

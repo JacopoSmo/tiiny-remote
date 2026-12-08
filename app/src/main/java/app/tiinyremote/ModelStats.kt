@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,7 +40,7 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, onClose: () -> Unit) {
     val lines = remember(speeds, quality, decisions, chats) {
         buildList<Pair<String, String>> {
             // Your chats
-            ChatStats.of(chats.filter { mine(it.model) }).firstOrNull()?.let { c ->
+            ChatStats.of(chats.filter { mine(it.model) }.map { it.copy(model = m.id) }).firstOrNull()?.let { c ->
                 add("Your chats" to "${c.answers} answers · ${ModelStatsMath.n1(c.alone)} t/s alone · first word after ${ModelStatsMath.n1(c.firstWord)} s")
             }
             // Speed tests: as the main model, the last ones in order (a trend), and as a helper.
@@ -53,14 +52,14 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, onClose: () -> Unit) {
             val asSmall = speeds.filter { mine(it.small) }.sortedBy { it.at }
             if (asSmall.isNotEmpty()) add("As a helper" to "${asSmall.size} speed tests; last ${ModelStatsMath.n1(asSmall.last().smallRate)} t/s")
             // Quality: the newest grade, and its place among the models graded in the same set.
-            quality.filter { mine(it.model) }.maxByOrNull { it.at }?.let { q ->
-                val newestPerModel = quality.filter { it.set == q.set }.groupBy { it.model.substringAfterLast('/') }.mapValues { (_, l) -> l.maxBy { it.at }.average }
+            quality.filter { mine(it.model) && !it.average.isNaN() }.maxByOrNull { it.at }?.let { q ->
+                val newestPerModel = quality.filter { it.set == q.set && !it.average.isNaN() }.groupBy { it.model.substringAfterLast('/') }.mapValues { (_, l) -> l.maxBy { it.at }.average }
                 val place = newestPerModel.values.sortedDescending().indexOf(q.average) + 1
                 add("Quality" to "${ModelStatsMath.n1(q.average)}/10 (${ModelStatsMath.date(q.at)}); place $place of ${newestPerModel.size} in that set")
             }
             // Decisions: right answers, and the place among the models tested.
             decisions.filter { mine(it.id) }.maxByOrNull { it.at }?.let { d ->
-                val best = decisions.groupBy { it.id }.mapValues { (_, l) -> l.maxBy { it.at }.let { r -> if (r.asked > 0) r.right.toDouble() / r.asked else 0.0 } }
+                val best = decisions.groupBy { it.id.substringAfterLast('/') }.mapValues { (_, l) -> l.maxBy { it.at }.let { r -> if (r.asked > 0) r.right.toDouble() / r.asked else 0.0 } }
                 val mineShare = if (d.asked > 0) d.right.toDouble() / d.asked else 0.0
                 add("Decision test" to "${d.right}/${d.asked} right (${ModelStatsMath.date(d.at)}); place ${best.values.sortedDescending().indexOf(mineShare) + 1} of ${best.size}")
             }
@@ -76,9 +75,9 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, onClose: () -> Unit) {
             add("Used" to if (hours == 0) "not in the last ${LoadAheadMath.WINDOW_DAYS} days" else "in $hours hour${if (hours == 1) "" else "s"} of the last ${LoadAheadMath.WINDOW_DAYS} days")
         }
     }
-    AlertDialog(
+    ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { ClosableTitle(onClose) { Text("📊 ${m.name}") } },
+        title = { ClosableTitle(onClose) { SignText("📊 ${m.name}") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((k, v) in lines) Column {

@@ -8,7 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,19 +34,28 @@ object Report {
     /** GitHub's address can't be much longer: the issue text is kept under this. */
     private const val URL_ROOM = 6_000
 
-    fun body(ctx: Context, what: String, issues: List<LogEntry>): String {
+    fun body(ctx: Context, title: String, what: String, issues: List<LogEntry>): String {
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
+        // Four backticks around the log: a line with ``` in it can't end the block (and turn the rest into links or @mentions).
+        fun clean(t: String) = t.replace("````", "` ` ` `")
+        var room = URL_ROOM - Uri.encode(title).length
+        val tail = "````\n\nThe whole cleaned log was copied by the app: paste it below if it helps."
+        // What happened: cut so the address stays short (text in other scripts takes more room encoded).
+        var w = what.trim()
+        while (w.isNotEmpty() && Uri.encode(w).length > room / 2) w = w.dropLast(maxOf(1, w.length / 10))
         val head = buildString {
-            append(what.trim()).append("\n\n")
+            append(w).append("\n\n")
             append("**App:** ").append(AppUpdate.appName(ctx)).append(' ').append(version)
             append(" · **Android:** ").append(android.os.Build.VERSION.RELEASE).append("\n\n")
-            append("**Issues in the log** (newest first; keys, passwords, email addresses and the phone's address removed):\n```\n")
+            append("**Issues in the log** (newest first; keys, passwords, email addresses and the phone's address removed; the Tiiny's and NAS's home addresses stay):\n````\n")
         }
-        val tail = "```\n\nThe whole cleaned log was copied by the app: paste it below if it helps."
+        room -= Uri.encode(head).length + Uri.encode(tail).length
         val lines = StringBuilder()
         for (e in issues) {
-            val l = "${e.time}  [${e.type}] ${e.text.take(500)}\n"
-            if (Uri.encode(head + lines + l + tail).length > URL_ROOM) break
+            val l = clean("${e.time}  [${e.type}] ${e.text.take(500)}\n")
+            val n = Uri.encode(l).length
+            if (n > room) break
+            room -= n
             lines.append(l)
         }
         if (issues.isEmpty()) lines.append("(none)\n")
@@ -54,7 +64,7 @@ object Report {
 
     fun open(ctx: Context, title: String, body: String, fullLog: String) {
         val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
-        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Tiiny Remote log", fullLog.take(60_000)))
+        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Tiiny Remote log", fullLog.take(50_000)))
         val url = "https://github.com/$REPO/issues/new?title=" + Uri.encode(title.trim()) + "&body=" + Uri.encode(body)
         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
@@ -67,14 +77,14 @@ fun ReportDialog(s: UiState, onClose: () -> Unit) {
     var title by remember { mutableStateOf("") }
     var what by remember { mutableStateOf("") }
     val issues = remember { ApiLog.entries.value.filter { it.error }.take(40) }
-    val body = Report.body(ctx, what, issues)
-    AlertDialog(
+    val body = remember(title, what) { Report.body(ctx, title, what, issues) }
+    ScaledAlertDialog(
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Report a problem") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Opens a GitHub issue for the developer in your browser: sign in there and tap Submit. Issues on GitHub are public: anyone can read them.",
+                    "Opens a GitHub issue for the developer in your browser: sign in there and tap Submit. Issues on GitHub are public: anyone can read them (keys, passwords, email addresses and your phone's address are removed; the home addresses of the Tiiny and NAS stay).",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Field(title, { title = it.take(120) }, "Title", placeholder = "e.g. Chat stops after the first answer")
@@ -97,6 +107,6 @@ fun ReportDialog(s: UiState, onClose: () -> Unit) {
                 modifier = Modifier.whyOff(off(title.isBlank() to "Give it a title.", what.isBlank() to "Say what happened.")),
             ) { BtnLabel("Open GitHub", symbol = "↗") }
         },
-        dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },
+        dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", Icons.Filled.Close) } },
     )
 }

@@ -34,7 +34,7 @@ object AppUpdate {
 
     /** Beta (Settings → App updates): new versions as soon as they're built, a day before everyone. Same app. */
     fun beta(ctx: Context) = !experimental(ctx) && ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("beta", false)
-    fun setBeta(ctx: Context, on: Boolean) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("beta", on).apply()
+    fun setBeta(ctx: Context, on: Boolean) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("beta", on).putString("available", "").apply()
 
     /** Whether [tag] belongs to this app's channel: "exp-…" for Exp; "v…", and with Beta also "beta-…", otherwise. */
     private fun mine(ctx: Context, tag: String): Boolean = when {
