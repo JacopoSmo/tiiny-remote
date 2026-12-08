@@ -9,6 +9,9 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.9.2** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.17
+- **Attach (＋ in Chat and Code) A to Z:** File, Image from the Gallery, Image from the phone, Take a photo.
+
 ## What's new in 5.8.16
 - **A to Z:** Settings sections sort their settings by name (a setting that belongs to another stays under it; buttons
   last), and so do Chat options (now just Encrypt, Search, Share ▸, Summarise, with a sign each), Test automations,

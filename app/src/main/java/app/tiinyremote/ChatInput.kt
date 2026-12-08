@@ -177,10 +177,22 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (Pi
         IconButton(onClick = { open = true }) { Icon(androidx.compose.material.icons.Icons.Filled.Add, contentDescription = "Attach an image or a file") }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)
+            // A–Z: File, Image from the Gallery, Image from the phone, Take a photo.
+            DropdownMenuItem(
+                text = { Text("📄 File: PDF, Office, text") },
+                contentPadding = pad,
+                onClick = { open = false; runCatching { pickFile.launch(Docs.MIMES) }.onFailure { otherAppFailed(it); onError("No file picker found.") } },
+            )
             if (!seesImages) Text(
                 "Images: pick a model that sees them (👁)",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+            DropdownMenuItem(
+                text = { Text("🖼 Image from the Gallery") },
+                enabled = seesImages, modifier = Modifier.whyOff(off(!seesImages to "This model doesn't see images: pick one with 👁.")),
+                contentPadding = pad,
+                onClick = { open = false; fromGallery = true },
             )
             DropdownMenuItem(
                 text = { Text("🖼 Image from the phone") },
@@ -193,21 +205,10 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (Pi
                 },
             )
             DropdownMenuItem(
-                text = { Text("🖼 Image from the Gallery") },
-                enabled = seesImages, modifier = Modifier.whyOff(off(!seesImages to "This model doesn't see images: pick one with 👁.")),
-                contentPadding = pad,
-                onClick = { open = false; fromGallery = true },
-            )
-            DropdownMenuItem(
                 text = { Text("📷 Take a photo") },
                 enabled = seesImages, modifier = Modifier.whyOff(off(!seesImages to "This model doesn't see images: pick one with 👁.")),
                 contentPadding = pad,
                 onClick = { open = false; runCatching { camera.launch(shotUri) }.onFailure { otherAppFailed(it); onError("No camera app found.") } },
-            )
-            DropdownMenuItem(
-                text = { Text("📄 File: PDF, Office, text") },
-                contentPadding = pad,
-                onClick = { open = false; runCatching { pickFile.launch(Docs.MIMES) }.onFailure { otherAppFailed(it); onError("No file picker found.") } },
             )
         }
     }
