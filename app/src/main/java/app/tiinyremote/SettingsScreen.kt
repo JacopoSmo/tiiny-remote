@@ -101,7 +101,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         Icons.Filled.Search to "Search (🔍): this chat and History, Code, Automate, the log; ↑ ↓ through the matches; ✕ or Back closes it",
         Icons.Filled.MoreVert to "More actions (Code: the project's)",
         Icons.Filled.Info to "About this, what it can do; a model learnt to take 1 image: 🖼 Allow 3 images again",
-        PowerIcon to "Power off the Tiiny; in the sidebar: shut the app down",
+        PowerIcon to "Power off the Tiiny; in the sidebar: shut the app down; ⏻ Close in its dialog: unloading the models, or keeping them loaded",
         Icons.Filled.Refresh to "Try again, check again, reload, reset to the original, restart the Tiiny",
         Icons.Filled.Lock to "Unlock the Tiiny",
         Icons.Filled.Settings to "Open Settings; on Start: Start settings (order, learning from use, colours)",
@@ -133,6 +133,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔓" to "Open an encrypted chat (after unlocking); in Create: a new seed each time",
         "🔍" to "Search this chat (Chat options), Find a project (Code)",
         "📝" to "Summarise this chat",
+        "💭" to "Thinking: a model that thinks first (Show thinking shows it)",
         "⇄" to "Pull request (Code → GitHub): a branch's changes into the main branch, on github.com",
         "⏳" to "Queued: the message goes once the Tiiny answers again",
         "↗" to "Shared from another app (Share → Tiiny Remote)",
@@ -140,7 +141,6 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "● ○" to "Loaded, not loaded (models)",
         "★ ☆" to "A favourite model, not one (tap to switch); ★ first sorts them first",
         "☑ ☐" to "On, off (in menus); ☑ All marks every one",
-        "⏻" to "Close the app (unloading its models, or keeping them loaded)",
         "▸ ▾" to "Folded, unfolded (tap the title); ▸ in a menu: more inside",
         "▴ ▾" to "A panel open, closed (tap to switch), e.g. the statistics",
         "▼ ▲" to "A table sorted by this column, falling or rising (tap the column title to switch)",
@@ -584,7 +584,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Text("Switch the VPN on automatically when I'm away from home (or the Tiiny can't be reached)")
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = offHome, onCheckedChange = { offHome = it }, enabled = autoVpn, modifier = Modifier.whyOff(off(!autoVpn to "Turn on switching by itself first.")))
+                Switch(checked = offHome, onCheckedChange = { offHome = it }, enabled = autoVpn, modifier = Modifier.whyOff(off(!autoVpn to "Switch on \"Switch the VPN on automatically\" first.")))
                 Spacer(Modifier.width(10.dp))
                 Text("…and off again when I'm back on my home network")
             }

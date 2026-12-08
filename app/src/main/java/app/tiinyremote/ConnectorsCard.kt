@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import android.Manifest
 import android.app.Application
@@ -221,7 +222,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                         )
                         OutlinedTextField(b.user, { set(b.copy(user = it)) }, label = { Text("User (your email address)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         SecretField(b.password, { set(b.copy(password = it)) }, if (b.pin) "Bridge password (from info)" else "App password")
-                        if (boxes.size > 1 || b.ready) TextButton(onClick = { removing = i }) { BtnLabel("Remove this account", symbol = "✕") }
+                        if (boxes.size > 1 || b.ready) TextButton(onClick = { removing = i }) { BtnLabel("Delete this account", Icons.Filled.Delete) }
                     }
                 }
             }
@@ -229,10 +230,10 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 val b = boxes.getOrNull(i)
                 if (b == null) removing = null
                 else ConfirmDelete(
-                    "Remove ${b.user.ifBlank { "this account" }}?",
+                    "Delete ${b.user.ifBlank { "this account" }}?",
                     "Its address and password are deleted from this phone${if (conn.nasReady) " and the NAS agent" else ""}. " +
                         "Automations stop reading its mail. To use it again, enter it anew.",
-                    deleteText = "Remove",
+                    deleteText = "Delete",
                     onDelete = {
                         removing = null
                         boxes = boxes.filterIndexed { j, _ -> j != i }.ifEmpty { listOf(Mailbox()) }

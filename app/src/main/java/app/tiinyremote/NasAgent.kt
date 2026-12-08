@@ -177,7 +177,7 @@ object NasAgent {
         val o = JSONObject(t)
         val why = o.optString("tiiny_error").takeIf { it.isNotBlank() }
         val agentLine = "NAS agent ${o.optString("version")} works: ${o.optInt("automations").let { if (it == 1) "1 automation" else "$it automations" }}, Tiiny " +
-            if (o.optBoolean("tiiny_ok")) "reachable from the NAS." else "not reachable from the NAS" + (why?.let { ": $it" } ?: ".")
+            if (o.optBoolean("tiiny_ok")) "reachable from the NAS." else "not reached from the NAS" + (why?.let { ": $it" } ?: ".")
         val link = "\nEncrypted link: on (certificate ${pinOf(c) ?: "pinned"}; the agent's log shows the same)."
         val agent = agentLine + link + (o.optString("version").takeIf { outdated(it) }?.let { "\n" + updateLine(it) } ?: "") +
             "\n" + encryptionReport(c)

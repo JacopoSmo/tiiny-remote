@@ -178,7 +178,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 }
             },
             enabled = ready,
-            modifier = Modifier.whyOff(off(!ready to "Type or pick something to translate first, and a model.")).fillMaxWidth(),
+            modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, (needs != null) to (needs ?: ""), !ready to "Type or pick something to translate first.")).fillMaxWidth(),
         ) { SignText(choiceLabel(SIGN_TRANSLATE, "Translate into $to")) }
         busy?.let {
             Row(verticalAlignment = Alignment.CenterVertically) {
