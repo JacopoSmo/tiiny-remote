@@ -86,8 +86,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the log.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
 - **Help:** a welcome tour at the first start and a ? beside every page's title.
-- **From outside the app:** the icon's long-press menu, two widgets (quick ways in; the Tiiny's status) and three Quick
-  Settings tiles (Ask Tiiny, Translate copied, Tiiny VPN).
+- **From outside the app:** the icon's long-press menu, two widgets (quick ways in; the Tiiny's status) and two Quick
+  Settings tiles (Ask Tiiny, Translate copied).
 - **What's new:** after an update, only what changed since your last version, each with a button to it.
 - **Settings in your order:** A–Z to start with; long-press a section's title and drag it; ↺ A–Z sorts them again.
 - **Sidebar and navigation:** Start on top, the pages alphabetical (your own order and start screen with ⚙), ⏻ to shut the app down completely, ← Back and

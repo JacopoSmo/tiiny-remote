@@ -26,7 +26,7 @@ object WhatsNew {
             Item("⇄", "Branches and pull requests", "Code → GitHub: a new branch is made from the main one; after a push, ⇄ Pull request opens on github.com."),
             Item("↗", "Share to the app", "Share → Tiiny Remote in another app: text, images or a document, to Chat or Translate."),
             Item("⏳", "Queued messages", "Sent while the Tiiny can't be reached: the message goes once it answers again.", "chat", "Chat"),
-            Item("🛡", "VPN tile and status widget", "A Quick Settings tile switches the VPN; a home-screen widget shows the Tiiny's status."),
+            Item("📲", "Status widget", "A home-screen widget shows whether the Tiiny answers, the chat model and the NPU."),
         ),
         "5.8.5" to listOf(
             Item("🩺", "System test kept", "The last check stays, with its date, also after a restart, until the next replaces it.", "systemtest", "System test"),

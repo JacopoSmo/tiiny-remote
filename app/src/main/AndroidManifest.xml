@@ -71,12 +71,6 @@
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
 
-        <service android:name=".VpnTile" android:exported="true" android:label="@string/tile_vpn"
-            android:icon="@drawable/ic_q_vpn" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
-            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
-        </service>
-
         <!-- The home-screen widgets: quick ways in, and the Tiiny's status. -->
         <receiver android:name=".QuickWidget" android:exported="true" android:label="@string/widget_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
