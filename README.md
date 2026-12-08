@@ -51,6 +51,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and a jump-to-newest button.
   🔍 Search this chat and History; 🔁 Another model under an answer; an error offers its next step as a button.
+  Share to the app from others (text, images, documents); a message sent while the Tiiny can't be reached waits (⏳ Queued).
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; images and
   files attached as in Chat; the same Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room
   to think (Ask, Learn 8k–64k; Build 16k–128k) is learnt per model and depth from its own answers (shown in the thinking
@@ -58,6 +59,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser), Share as .zip and GitHub (import, push, new private
   repository).
   🔍 Search the conversation and the project's files; Find a project.
+  GitHub: new branches made from the main one, and ⇄ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
   around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.8.1; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
@@ -84,6 +86,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the log.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
 - **Help:** a welcome tour at the first start and a ? beside every page's title.
+- **From outside the app:** the icon's long-press menu, two widgets (quick ways in; the Tiiny's status) and three Quick
+  Settings tiles (Ask Tiiny, Translate copied, Tiiny VPN).
 - **What's new:** after an update, only what changed since your last version, each with a button to it.
 - **Settings in your order:** A–Z to start with; long-press a section's title and drag it; ↺ A–Z sorts them again.
 - **Sidebar and navigation:** Start on top, the pages alphabetical (your own order and start screen with ⚙), ⏻ to shut the app down completely, ← Back and
@@ -137,7 +141,9 @@ and the NAS login for the SSH unlock fallback.
 - Code's preview of a web page can't reach your home network (the Tiiny, the NAS); the web (e.g. a CDN) still works.
   🌐 Open in Chrome serves the page only to the phone itself (127.0.0.1, a secret path, read-only), with a rule that
   allows only its own files and encrypted addresses, so it still can't reach the home network; it stops after 30 idle minutes.
-- The quick ways in (tile, widget, the icon's long-press menu) carry a secret of this install: another app opening
+- Things shared to the app from another one are only attached, never sent by themselves; images are saved anew
+  (without location or camera details).
+- The quick ways in (tiles, widgets, the icon's long-press menu) carry a secret of this install: another app opening
   Tiiny Remote can't start the microphone or read the clipboard through them.
 - What no Undo brings back (clearing a history or the log, deleting, forgetting a key, Unload all, Interrupt,
   Reinstall) takes two taps; the first says what will happen.

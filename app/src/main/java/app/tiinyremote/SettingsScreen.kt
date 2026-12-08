@@ -133,6 +133,9 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔓" to "Open an encrypted chat (after unlocking); in Create: a new seed each time",
         "🔍" to "Search this chat (Chat options), Find a project (Code)",
         "📝" to "Summarise this chat",
+        "⇄" to "Pull request (Code → GitHub): a branch's changes into the main branch, on github.com",
+        "⏳" to "Queued: the message goes once the Tiiny answers again",
+        "↗" to "Shared from another app (Share → Tiiny Remote)",
         "✓ ✗ —" to "Works, fails, skipped (System test and other checks)",
         "● ○" to "Loaded, not loaded (models)",
         "★ ☆" to "A favourite model, not one (tap to switch); ★ first sorts them first",
@@ -321,6 +324,17 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             if (readyFocus == "ready") {
                 kotlinx.coroutines.delay(350)
                 readyAt.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 100_000f))
+                Nav.focus.value = null
+            }
+        }
+        // The VPN tile, when the VPN isn't set up yet, opens here.
+        val vpnAt = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        var vpnOpen by remember { mutableStateOf(false) }
+        LaunchedEffect(readyFocus) {
+            if (readyFocus == "vpn") {
+                vpnOpen = true
+                kotlinx.coroutines.delay(350)
+                vpnAt.bringIntoView(androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 100_000f))
                 Nav.focus.value = null
             }
         }
@@ -536,7 +550,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
         }
         val secVpn: @Composable () -> Unit = {
-            Fold("set_vpn", "WireGuard VPN", if (cur.wgTunnel.isBlank()) "No tunnel set" else "Tunnel ${cur.wgTunnel}" + (if (cur.autoVpn) " · switches by itself" else ""), open = false) {
+            Fold("set_vpn", "WireGuard VPN", if (cur.wgTunnel.isBlank()) "No tunnel set" else "Tunnel ${cur.wgTunnel}" + (if (cur.autoVpn) " · switches by itself" else ""), open = false,
+                modifier = Modifier.bringIntoViewRequester(vpnAt), openNow = vpnOpen) {
             val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                 vm.permissionResult(granted)
             }

@@ -40,7 +40,7 @@ data class CodeMsg(val role: String, val text: String, val steps: List<String> =
 data class CodeFile(val path: String, val size: Long)
 
 /** Where a project goes on GitHub, and which files were last in sync there (only those are ever deleted there). */
-data class GitTarget(val owner: String, val repo: String, val branch: String, val known: Set<String> = emptySet())
+data class GitTarget(val owner: String, val repo: String, val branch: String, val known: Set<String> = emptySet(), val default: String? = null)
 
 /**
  * Code: projects on the phone (a folder each, under the app's private files), a conversation per project with a coding
@@ -588,7 +588,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         try {
             val o = JSONObject(File(meta(p), "github.json").readText())
             GitTarget(o.optString("owner"), o.optString("repo"), o.optString("branch", "main"),
-                o.optJSONArray("known")?.let { k -> (0 until k.length()).map { k.optString(it) }.toSet() } ?: emptySet())
+                o.optJSONArray("known")?.let { k -> (0 until k.length()).map { k.optString(it) }.toSet() } ?: emptySet(),
+                o.optString("default").takeIf { it.isNotBlank() })
         } catch (e: Exception) {
             null
         }
@@ -596,7 +597,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun saveTarget(p: String, t: GitTarget) {
         File(meta(p), "github.json").writeText(
-            JSONObject().put("owner", t.owner).put("repo", t.repo).put("branch", t.branch).put("known", JSONArray(t.known.toList())).toString(),
+            JSONObject().put("owner", t.owner).put("repo", t.repo).put("branch", t.branch).put("known", JSONArray(t.known.toList()))
+                .put("default", t.default ?: "").toString(),
         )
     }
 
@@ -604,7 +606,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val p = _current.value ?: return
         val old = gitTarget()
         val same = old != null && old.owner == owner.trim() && old.repo == repo.trim()
-        saveTarget(p, GitTarget(owner.trim(), repo.trim(), branch.trim().ifBlank { "main" }, if (same) old!!.known else emptySet()))
+        saveTarget(p, GitTarget(owner.trim(), repo.trim(), branch.trim().ifBlank { "main" }, if (same) old!!.known else emptySet(), if (same) old!!.default else null))
     }
 
     private class Gh(val code: Int, val text: String) {
@@ -712,8 +714,17 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val t = gitTarget() ?: return@github "Choose the repository first."
         if (githubToken().isBlank()) return@github "Enter a GitHub token first."
         val repo = "/repos/${t.owner}/${t.repo}"
+        // The repository's main branch (a pull request goes into it), known after the first push.
+        val def = t.default ?: gh("GET", repo).takeIf { it.ok }?.json()?.optString("default_branch")?.takeIf { it.isNotBlank() }
         var ref = gh("GET", "$repo/git/ref/heads/${t.branch}")
-        if (ref.code == 404 || ref.code == 409) {
+        val base = if ((ref.code == 404 || ref.code == 409) && def != null && t.branch != def) gh("GET", "$repo/git/ref/heads/$def") else null
+        if (base != null && base.ok) {
+            // A branch that isn't there yet: made from the main branch, so the push builds on what's there.
+            val made = gh("POST", "$repo/git/refs", JSONObject().put("ref", "refs/heads/${t.branch}").put("sha", base.json().optJSONObject("object")?.optString("sha")))
+            if (!made.ok) return@github "Couldn't make the branch ${t.branch}: ${why(made)}"
+            ApiLog.add("Made the branch ${t.branch} in ${t.owner}/${t.repo} from $def", "Code")
+            ref = gh("GET", "$repo/git/ref/heads/${t.branch}")
+        } else if (ref.code == 404 || ref.code == 409) {
             // An empty repository has no branch yet: the first file through the simple API makes one.
             val first = _files.value.firstOrNull() ?: return@github "The project has no files to push."
             val bytes = File(dir(p), first.path).readBytes()
@@ -753,9 +764,40 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         if (!commit.ok) return@github "Couldn't push: ${why(commit)}"
         val moved = gh("PATCH", "$repo/git/refs/heads/${t.branch}", JSONObject().put("sha", commit.json().optString("sha")))
         if (!moved.ok) return@github "Couldn't push: ${why(moved)}"
-        saveTarget(p, t.copy(known = here))
+        saveTarget(p, t.copy(known = here, default = def ?: t.default))
         ApiLog.add("Pushed $p to ${t.owner}/${t.repo} (${t.branch}): $changed changed, ${gone.size} deleted", "Code")
         "Pushed to ${t.owner}/${t.repo}: $changed file${if (changed == 1) "" else "s"} changed" + if (gone.isNotEmpty()) ", ${gone.size} deleted." else "."
+    }
+
+    private val _openUrl = MutableStateFlow<String?>(null)
+    /** An address to open in the browser (a pull request), once. */
+    val openUrl: StateFlow<String?> = _openUrl.asStateFlow()
+    fun urlOpened() { _openUrl.value = null }
+
+    /**
+     * Asks to bring the project's branch into the repository's main branch (a pull request, opened in the browser,
+     * where the changes show and are merged). One already open for the branch is opened instead.
+     */
+    fun pullRequest(title: String) = github("Opening a pull request…") {
+        val t = gitTarget() ?: return@github "Choose the repository first."
+        if (githubToken().isBlank()) return@github "Enter a GitHub token first."
+        val repo = "/repos/${t.owner}/${t.repo}"
+        val def = t.default ?: gh("GET", repo).takeIf { it.ok }?.json()?.optString("default_branch")?.takeIf { it.isNotBlank() }
+            ?: return@github "Couldn't read the repository's main branch."
+        if (t.branch == def) return@github "Push to another branch first: a pull request brings a branch into $def."
+        val r = gh("POST", "$repo/pulls", JSONObject().put("title", title.ifBlank { "From Tiiny Remote: ${t.branch}" })
+            .put("head", t.branch).put("base", def).put("body", "Made with Tiiny Remote."))
+        val url = when {
+            r.ok -> r.json().optString("html_url")
+            // One is open already (or nothing differs): the open one, if any.
+            r.code == 422 -> gh("GET", "$repo/pulls?state=open&head=${java.net.URLEncoder.encode("${t.owner}:${t.branch}", "UTF-8")}")
+                .takeIf { it.ok }?.let { org.json.JSONArray(it.text).optJSONObject(0)?.optString("html_url") }
+                ?: return@github "No pull request: ${t.branch} has nothing that $def hasn't, or GitHub refused (${why(r)})."
+            else -> return@github "Couldn't open a pull request: ${why(r)}" + if (r.code == 403) " (the token needs Pull requests: read and write)" else ""
+        }
+        ApiLog.add("Pull request for ${t.owner}/${t.repo}: ${t.branch} into $def: $url", "Code")
+        _openUrl.value = url
+        "Pull request: ${t.branch} into $def. It opens on github.com, where the changes show and can be merged."
     }
 
     /** Copies a repository into a new project (text files up to 300 KB, at most 400; pictures and other binaries are left out). */

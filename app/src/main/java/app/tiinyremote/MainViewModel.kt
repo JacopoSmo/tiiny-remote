@@ -184,6 +184,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (_state.value.unavailable.any { it in nowRunning }) setUnavailable(_state.value.unavailable - nowRunning)
             logOccupants(cat.models)
             keepReady(cat.models)
+            // The status widget and the VPN tile: what the app sees now.
+            StatusWidget.push(app, true, cat.models.filter { it.running && it.isChat }.joinToString(", ") { it.name },
+                Math.round(cat.models.filter { it.onNpu }.sumOf { it.npuUsage ?: 0.0 }).toInt())
             lastOnline = System.currentTimeMillis()
             _state.update {
                 it.copy(
@@ -208,6 +211,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 TiinyException.Kind.NOT_FOUND, TiinyException.Kind.HTTP -> DeviceState.ERROR
             }
             _state.update { it.copy(device = ds, deviceMessage = e.message ?: "") }
+            if (ds == DeviceState.UNREACHABLE) StatusWidget.push(app, false, "", 0)
             if (Background.visible) autoVpn(reachable = ds != DeviceState.UNREACHABLE)
             if (ds == DeviceState.LOCKED) maybeAutoUnlock()
             connectedNote()

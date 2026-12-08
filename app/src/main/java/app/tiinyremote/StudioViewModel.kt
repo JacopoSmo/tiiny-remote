@@ -755,7 +755,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     val editSource: StateFlow<String?> = _editSource.asStateFlow()
 
     /** A result handed to the chat: a picture as the next message's image, a text as its attached file, or a question to finish. */
-    class ToChat(val image: PickedImage?, val file: PickedFile?, val draft: String? = null)
+    class ToChat(val image: PickedImage?, val file: PickedFile?, val draft: String? = null, val moreImages: List<PickedImage> = emptyList())
 
     internal val _toChat = MutableStateFlow<ToChat?>(null)
     val toChat: StateFlow<ToChat?> = _toChat.asStateFlow()

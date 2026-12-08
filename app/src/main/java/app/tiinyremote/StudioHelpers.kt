@@ -239,6 +239,11 @@ fun StudioViewModel.askInChat(draft: String) {
     _toChat.value = ToChat(null, null, draft)
 }
 
+/** Shared from another app: images, a document and text, attached in Chat (Shared). */
+fun StudioViewModel.handToChat(images: List<PickedImage>, file: PickedFile?, draft: String?) {
+    _toChat.value = ToChat(images.firstOrNull(), file, draft, images.drop(1))
+}
+
 fun StudioViewModel.toChatTaken() {
     _toChat.value = null
 }

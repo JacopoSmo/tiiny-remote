@@ -9,4 +9,6 @@
     <string name="tile_ask">Ask Tiiny</string>
     <string name="tile_translate">Translate copied</string>
     <string name="widget_name">Tiiny Remote</string>
+    <string name="widget_status">Tiiny status</string>
+    <string name="tile_vpn">Tiiny VPN</string>
 </resources>
