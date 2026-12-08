@@ -113,6 +113,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var shrinkHintHidden by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var queued by remember { mutableStateOf(false) } // the message waits for the Tiiny (doSend)
     // 🔍 Search this chat: the messages with every word, framed; ↑ ↓ steps through them.
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -135,10 +136,10 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val handed by st.toChat.collectAsState()
     LaunchedEffect(handed) {
         handed?.let { h ->
-            h.image?.let { image = (image + it).takeLast(MultiImage.MAX) }
-            h.file?.let { files = listOf(it) }
+            (listOfNotNull(h.image) + h.moreImages).takeIf { it.isNotEmpty() }?.let { image = (image + it).takeLast(MultiImage.MAX) }
+            h.file?.let { files = if (h.shared) (files + it).takeLast(5) else listOf(it) }
             // A question to finish (from Models → Store): in the box, with "Can make things" on so it can look up models.
-            h.draft?.let { input = it; canMake = true }
+            h.draft?.let { if (h.shared) input = listOf(input, it).filter { s -> s.isNotBlank() }.joinToString("\n") else { input = it; canMake = true } }
             st.toChatTaken()
         }
     }
@@ -552,11 +553,23 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val loadingIt = chosen != null && (chosen.id in s.working || chosen.status == "loading")
         fun doSend() {
             val m = chosen ?: return
+            // The Tiiny can't be reached (the VPN dozing, say): the message waits and goes once it answers again.
+            if (s.device == DeviceState.UNREACHABLE && hasMessage) { queued = true; return }
             if (m.running) sendText(input, typed = true)
             else if (hasMessage) {
                 sendWhenLoaded = m.id
                 if (!loadingIt) vm.load(m)
             }
+        }
+        LaunchedEffect(queued, s.device) {
+            if (queued && s.device == DeviceState.ONLINE) { queued = false; if (hasMessage) doSend() }
+        }
+        if (queued) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+            Text(
+                "⏳ Queued: goes out once the Tiiny answers again (while Chat is open).",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { queued = false }) { BtnLabel("Cancel", symbol = "✕") }
         }
         LaunchedEffect(sendWhenLoaded, chosen?.id, chosen?.running, loadingIt) {
             when {

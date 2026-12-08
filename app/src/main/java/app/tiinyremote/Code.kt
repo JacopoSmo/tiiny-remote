@@ -655,6 +655,9 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
     var message by remember { mutableStateOf("") }
     var from by remember { mutableStateOf("") }
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    // A pull request opens in the browser.
+    val toOpen by cv.openUrl.collectAsState()
+    LaunchedEffect(toOpen) { toOpen?.let { u -> runCatching { uri.openUri(u) }; cv.urlOpened() } }
     // After "New private repository" (or a copy), the fields show where the project now goes.
     LaunchedEffect(busy) {
         if (busy == null) cv.gitTarget()?.let { g -> owner = g.owner; repo = g.repo; branch = g.branch }
@@ -695,9 +698,16 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                         ) { BtnLabel("Push", symbol = "⤴") }
                         OutlinedButton(onClick = { cv.setGithubToken(token); cv.createRepo() }, enabled = busy == null && token.isNotBlank()) { BtnLabel("New private repository", symbol = SIGN_ADD) }
                     }
+                    // A branch other than the main one: its changes can be asked into the main branch.
+                    val target = remember(project, busy) { cv.gitTarget() } // read again after a push
+                    if (target != null && branch.isNotBlank() && branch.trim() == target.branch && target.default != null && branch.trim() != target.default)
+                        OutlinedButton(onClick = { cv.setGithubToken(token); cv.pullRequest(message) }, enabled = busy == null && token.isNotBlank()) {
+                            BtnLabel("Pull request into ${target.default}", symbol = "⇄")
+                        }
                     Text(
                         "Push sends the project's files in one commit; files only on GitHub stay, unless they came from here and " +
-                            "were deleted here.",
+                            "were deleted here. A branch that isn't there yet is made from the main branch. After a push to it, " +
+                            "Pull request opens on github.com, to see the changes and merge them (the token needs Pull requests: read and write).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

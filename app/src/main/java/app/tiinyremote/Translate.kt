@@ -74,6 +74,9 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
     var error by remember { mutableStateOf<String?>(null) }
     val done: (Pair<String, String>) -> Unit = { (src, text) -> detected = src; result = text }
     // Asked from outside (Quick Settings tile, widget, shortcut): the copied text goes in, ready to translate.
+    // Text shared from another app (Shared): in the box.
+    val sharedText by Nav.translateText.collectAsState()
+    LaunchedEffect(sharedText) { sharedText?.let { t -> Nav.translateText.value = null; mode = "text"; input = t; result = null; error = null } }
     val clip by Nav.translateClip.collectAsState()
     LaunchedEffect(clip) {
         if (clip) {

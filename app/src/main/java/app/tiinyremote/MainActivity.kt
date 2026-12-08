@@ -37,6 +37,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         QuickAccess.open(this, intent)?.let { Nav.request.value = it }
+        Shared.take(this, intent) // shared from another app (Android's share menu)
     }
 
     override fun onStart() {
@@ -76,7 +77,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         // Scheduled automations stay queued (after an update, say); what's already waiting is kept.
         AutoScheduler.scheduleAll(this)
         // Only on a fresh start: rebuilt after a rotation or a theme change, the launch request isn't run again.
-        if (savedInstanceState == null) QuickAccess.open(this, intent)?.let { Nav.request.value = it }
+        if (savedInstanceState == null) {
+            QuickAccess.open(this, intent)?.let { Nav.request.value = it }
+            Shared.take(this, intent)
+        }
         QuickAccess.shortcuts(this)
         // Check the Tiiny only while the app is on screen; stops in the background to save battery.
         lifecycleScope.launch {
@@ -160,6 +164,8 @@ object Nav {
     val dictate = kotlinx.coroutines.flow.MutableStateFlow(0L)
     /** Put the copied text into Translate (tile, widget, shortcut). */
     val translateClip = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Text shared into the app, for Translate. */
+    val translateText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     /** A part of a page to scroll to once it's open ("night": Settings → Night shift, with the queue). */
     val focus = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }

@@ -202,6 +202,7 @@ fun AppRoot(vm: MainViewModel) {
             // Next steps after an error (NextStep).
             "systemtest" -> { goTab(10); Nav.focus.value = "system" }
             "models" -> goTab(0)
+            "vpn" -> { goTab(4); Nav.focus.value = "vpn" }
             "activity" -> goTab(3)
         }
         Nav.request.value = null
@@ -499,6 +500,9 @@ fun AppRoot(vm: MainViewModel) {
     var news by remember { mutableStateOf<List<Pair<String, List<WhatsNew.Item>>>>(emptyList()) }
     LaunchedEffect(Unit) { news = WhatsNew.due(newsCtx) }
     if (news.isNotEmpty() && Guides.request.value == null) WhatsNewDialog(news) { WhatsNew.done(newsCtx); news = emptyList() }
+    // Shared from another app: where it goes (Chat or Translate).
+    val sharedIn by Shared.incoming.collectAsState()
+    sharedIn?.let { inc -> SharedDialog(inc, st) { Shared.incoming.value = null } }
     val guide by Guides.request.collectAsState()
     guide?.let { g ->
         val (title, steps) = if (g == -1) "Welcome" to WELCOME_TOUR else pageGuide(g)

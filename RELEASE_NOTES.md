@@ -9,6 +9,17 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.8.1** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.7
+- **Code → GitHub:** a branch that isn't there yet is made from the main branch; after pushing to it, **⇄ Pull
+  request** opens on github.com to see the changes and merge them (the token needs Pull requests: read and write).
+- **Share to the app:** in another app, Share → Tiiny Remote: text or a link, up to 3 images, or a document, to
+  Chat (attached, ready to ask about) or, for text, Translate.
+- **⏳ Queued:** a message sent while the Tiiny can't be reached waits and goes once it answers again (while Chat
+  is open).
+- **Tiiny VPN tile** (Quick Settings): switches the tunnel, pausing the automatic switching for 10 minutes, and says
+  whether the Tiiny answered. **Tiiny status widget:** whether the Tiiny answers, the chat model and the NPU, as the
+  app last saw them, and Chat. The quick widget and the two tiles stay as they were.
+
 ## What's new in 5.8.6
 - **Legend complete:** the remaining marks have entries too: ▴ ▾ (a panel open or closed), ▼ ▲ (a table's
   sort), ◂ (back in a menu), ▸ (more inside a menu), ◩ (transparent background) and ▫ (a model of a kind without
