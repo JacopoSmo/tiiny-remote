@@ -19,18 +19,16 @@ object HeatAlert {
 
     @Volatile private var armed = true
     @Volatile private var saidAt = 0L
-    /** The last reading (for "hot now" before a long job), with its time. */
-    @Volatile var last: Double = Double.NaN
-        private set
-    @Volatile private var lastAt = 0L
+    /** The last reading and its time (for "hot now" before a long job; state, so Create's line follows it). */
+    val last = kotlinx.coroutines.flow.MutableStateFlow(Double.NaN to 0L)
 
     /** Hotter than the limit in a reading of the last 5 minutes. */
-    fun hot(ctx: Context): Double? = last.takeIf { on(ctx) && !it.isNaN() && System.currentTimeMillis() - lastAt < 300_000 && it > limit(ctx) }
+    fun hot(ctx: Context, reading: Pair<Double, Long> = last.value): Double? =
+        reading.first.takeIf { on(ctx) && !it.isNaN() && System.currentTimeMillis() - reading.second < 300_000 && it > limit(ctx) }
 
     fun check(ctx: Context, hottest: Double?) {
         if (hottest == null || hottest.isNaN()) return
-        last = hottest
-        lastAt = System.currentTimeMillis()
+        last.value = hottest to System.currentTimeMillis()
         if (!on(ctx)) return
         val lim = limit(ctx)
         if (hottest <= lim - 5) armed = true

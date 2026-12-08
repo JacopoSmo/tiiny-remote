@@ -113,7 +113,6 @@ class DeviceClient(url: String, private val key: String) {
         return call()
     }
 
-    /** log = false for frequent polls (device stats), so they don't push the useful entries out of the log. */
     /** Tokens of the chat answers through this client (prompts and answers, as the Tiiny counted them): an automation's budget. */
     @Volatile var tokensUsed = 0
         private set
@@ -124,6 +123,7 @@ class DeviceClient(url: String, private val key: String) {
         if (n > 0) synchronized(this) { tokensUsed += n }
     }
 
+    /** log = false for frequent polls (device stats), so they don't push the useful entries out of the log. */
     fun request(method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 60, log: Boolean = true): Reply =
         requestRaw(method, path, body, timeoutSec, log).also { r ->
             if (path.startsWith("/v1/chat/completions") && r.code in 200..299) countUsage(runCatching { r.json() }.getOrNull())

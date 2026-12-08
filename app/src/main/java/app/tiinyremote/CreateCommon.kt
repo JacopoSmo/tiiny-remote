@@ -391,7 +391,8 @@ internal fun RunPanel(
     }
     // 🌡 Hot before a long job: said, not blocked.
     val heatCtx = androidx.compose.ui.platform.LocalContext.current
-    if (mine?.running != true) HeatAlert.hot(heatCtx)?.let { t ->
+    val heatNow by HeatAlert.last.collectAsState()
+    if (mine?.running != true) HeatAlert.hot(heatCtx, heatNow)?.let { t ->
         Text(
             "🌡 The Tiiny is at ${"%.0f".format(java.util.Locale.ROOT, t)} °C, above your ${HeatAlert.limit(heatCtx)} °C limit: a long job may end in an NPU fault. Let it cool first?",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,

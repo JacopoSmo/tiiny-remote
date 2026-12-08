@@ -551,5 +551,5 @@ private fun normTime(t: String): String? {
     return if (h in 0..23 && min in 0..59) String.format(java.util.Locale.ROOT, "%02d:%02d", h, min) else null
 }
 
-/** A token count, with thousands marks (12,345). */
+/** A token count, with the phone's thousands marks (12’345 in Switzerland). */
 internal fun fmtTokens(n: Int): String = "%,d".format(n)

@@ -118,11 +118,12 @@ internal fun fmtSec(s: Int): String =
     if (s >= 60) "${s / 60} min" + (if (s % 60 > 0) " ${s % 60} s" else "") else "$s s"
 
 /**
- * For 🔬 Analyse after an error or a failed System test: the 15 minutes before [at] (now when 0) and 2 after; when the
+ * For 🔬 Analyse after an error or a failed System test: the 15 minutes before [at] (now when 0) and 10 after; when the
  * log holds nothing then, the newest 50 entries.
  */
 internal fun recentEntries(at: Long = 0L): List<LogEntry> {
-    val end = if (at > 0) at + 2 * 60_000L else Long.MAX_VALUE
+    // From a System test's start: its whole run (up to 10 minutes) and its report at the end.
+    val end = if (at > 0) at + 10 * 60_000L else Long.MAX_VALUE
     val start = (if (at > 0) at else System.currentTimeMillis()) - 15 * 60_000L
     return ApiLog.entries.value.filter { it.ms in start..end }.take(400).ifEmpty { ApiLog.entries.value.take(50) }
 }

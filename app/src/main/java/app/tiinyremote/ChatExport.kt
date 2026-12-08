@@ -76,9 +76,10 @@ object ChatExport {
         return f
     }
 
-    private fun safeName(t: String) = t.replace(Regex("[^A-Za-z0-9 _-]"), "").trim().replace(' ', '-').take(40).ifBlank { "chat" }
+    private fun safeName(t: String) = t.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().replace(' ', '-').take(40).ifBlank { "chat" }
 
-    fun share(ctx: Context, title: String, msgs: List<ChatMsg>, asPdf: Boolean) {
+    /** The share sheet's intent, with the file made (off the main thread: a long chat's PDF takes a moment). */
+    fun prepare(ctx: Context, title: String, msgs: List<ChatMsg>, asPdf: Boolean): Intent {
         val send = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_SUBJECT, title)
         if (asPdf) {
             val f = pdf(ctx, title, msgs)
@@ -96,6 +97,6 @@ object ChatExport {
                 send.clipData = android.content.ClipData.newRawUri(f.name, uri)
             } else send.setType("text/plain").putExtra(Intent.EXTRA_TEXT, t)
         }
-        ctx.startActivity(Intent.createChooser(send, "Share this chat"))
+        return Intent.createChooser(send, "Share this chat")
     }
 }

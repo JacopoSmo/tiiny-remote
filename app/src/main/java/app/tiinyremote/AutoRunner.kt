@@ -40,12 +40,13 @@ object AutoRunner {
         val started = System.currentTimeMillis()
         val steps = ArrayList<String>()
         var model = ""
+        var client: DeviceClient? = null
         val run = try {
             val s = Store(app).load()
             if (!s.tiinyConfigured) throw MediaException("The Tiiny isn't set up in Settings.")
             val conn = AutoStore(app).connectors()
             val api = TiinyApi(s.tiinyUrl, s.apiKey)
-            val c = DeviceClient(s.tiinyUrl, s.apiKey)
+            val c = DeviceClient(s.tiinyUrl, s.apiKey).also { client = it }
             progress("Checking the model…")
             model = pickModel(api, a, progress, started)
             val text = if (a.kind == "agent") agent(app, c, s, conn, model, a, steps, progress, started)
@@ -58,7 +59,7 @@ object AutoRunner {
                     "The Tiiny couldn't be reached. Phone automations need it at home or over your VPN."
                 else -> e.message ?: e.javaClass.simpleName
             }
-            AutoRun(Automation.newId(), a.id, a.name, System.currentTimeMillis(), false, why, "phone", model.substringAfterLast('/'), steps)
+            AutoRun(Automation.newId(), a.id, a.name, System.currentTimeMillis(), false, why, "phone", model.substringAfterLast('/'), steps, client?.tokensUsed ?: 0)
         }
         AutoStore(app).addRun(run)
         ApiLog.add("Automation \"${a.name}\" ${if (run.ok) "done" else "failed: ${run.text.take(200)}"} (${(System.currentTimeMillis() - started) / 1000} s)", "Automate", isProblem = !run.ok)

@@ -690,7 +690,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Column(Modifier.weight(1f)) {
                     Text("🩺 System test each night", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "Between 3 and 5, while the app runs (Stay connected keeps it running). A notification only when something fails; tapping it opens 🔬 Analyse.",
+                        "Between 3 and 5, while the app runs in the background (Stay connected helps; swiped away from recent apps, it doesn't run). A notification only when something fails (a newer app version doesn't count); tapping it opens 🔬 Analyse for that night.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

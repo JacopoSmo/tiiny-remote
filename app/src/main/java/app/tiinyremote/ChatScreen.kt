@@ -211,7 +211,13 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                     text = { Text(label) },
                                     onClick = {
                                         options = false; sub = null
-                                        runCatching { ChatExport.share(ctx, title, msgs, pdf) }.onFailure { attachError = "Couldn't share the chat: ${it.message}" }
+                                        val shown = msgs
+                                        scope.launch {
+                                            // A long chat's PDF takes a moment: made off the main thread.
+                                            runCatching { withContext(kotlinx.coroutines.Dispatchers.IO) { ChatExport.prepare(ctx, title, shown, pdf) } }
+                                                .onSuccess { runCatching { ctx.startActivity(it) } }
+                                                .onFailure { attachError = "Couldn't share the chat: ${it.message}" }
+                                        }
                                     },
                                 )
                             }

@@ -23,8 +23,9 @@ object NightCheck {
     fun ran(ctx: Context) = prefs(ctx).edit().putString("day", java.time.LocalDate.now().toString()).apply()
 
     fun report(ctx: Context, r: SystemReport) {
-        val bad = r.checks.filter { it.state == "fail" }
+        // A newer app version shows as ✗ in the test, but isn't a fault: no notification every night for it.
+        val bad = r.checks.filter { it.state == "fail" && it.name != "App updates" }
         if (bad.isEmpty()) return
-        Notifier.nightCheck(ctx, "Night check: ${bad.size} problem${if (bad.size == 1) "" else "s"}", bad.joinToString("\n") { it.line() })
+        Notifier.nightCheck(ctx, "Night check: ${bad.size} problem${if (bad.size == 1) "" else "s"}", bad.joinToString("\n") { it.line() }, r.at)
     }
 }

@@ -257,7 +257,7 @@ object Notifier {
     private const val HEAT_ID = 7501
 
     /** 🩺 The nightly System test found problems: tapping opens 🔬 Analyse with the night's log. */
-    fun nightCheck(ctx: Context, title: String, text: String) {
+    fun nightCheck(ctx: Context, title: String, text: String, at: Long) {
         val app = ctx.applicationContext
         if (!allowed(app)) return
         channels(app)
@@ -267,7 +267,7 @@ object Notifier {
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text + "\nTap: 🔬 Analyse"))
             .setAutoCancel(true)
-            .setContentIntent(QuickAccess.pending(app, "analyse", 40))
+            .setContentIntent(QuickAccess.pending(app, "analyse@$at", 40))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .build()
         app.getSystemService(NotificationManager::class.java).notify(7502, n)
