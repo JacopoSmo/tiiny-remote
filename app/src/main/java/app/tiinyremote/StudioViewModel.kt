@@ -427,10 +427,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    /**
-     * History's 🔍 Search: the chats whose title or messages hold every word of [q], and how many encrypted chats
-     * weren't searched (closed ones aren't opened for it).
-     */
+    /** History search's plain text of each chat, read once per change (ChatStore.searchChats). */
     internal val searchText = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String>>()
 
     /** Marks (or unmarks) image [i] of message [m] in the current chat as ◎ Full size: it isn't shrunk later. */

@@ -158,6 +158,10 @@ internal fun StudioViewModel.writeChat(id: String, msgs: List<ChatMsg>) {
     _chatList.update { l -> (listOf(ChatInfo(id, shown, now, if (sealed != null) "" else lastModels[id] ?: "", chatProject[id])) + l.filter { it.id != id }).sortedByDescending { it.updated } }
 }
 
+/**
+ * History's 🔍 Search: the chats whose title or messages hold every word of [q], and how many encrypted chats
+ * weren't searched (closed ones aren't opened for it).
+ */
 suspend fun StudioViewModel.searchChats(q: String): Pair<Set<String>, Int> = withContext(Dispatchers.IO) {
     val hits = HashSet<String>()
     var skipped = 0
