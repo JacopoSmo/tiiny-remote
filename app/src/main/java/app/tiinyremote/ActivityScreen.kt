@@ -70,11 +70,11 @@ internal fun logColor(type: String): Color = when (type) {
 }
 
 @Composable
-internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
+internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("log_ui", android.content.Context.MODE_PRIVATE) }
     val entries by ApiLog.entries.collectAsState()
-    // Which kinds to show (empty = all), and "problems only"; remembered.
+    // Which kinds to show (empty = all), and "issues only"; remembered.
     var shown by remember { mutableStateOf(prefs.getStringSet("types", emptySet())!!.toSet()) }
     var problems by remember { mutableStateOf(prefs.getBoolean("problems", false)) }
     // 🔍 Search: within the chosen kinds, the entries holding every word.
@@ -140,7 +140,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
             FilterChip(
                 selected = problems,
                 onClick = { problems = !problems; prefs.edit().putBoolean("problems", problems).apply() },
-                label = { Text("⚠ Problems only") },
+                label = { Text("⚠ Issues") },
                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.errorContainer),
             )
         }
@@ -151,6 +151,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
+            TextButton(onClick = { st.analyseLog(buildReport(ctx, s, picked = pickedEntries)); picked = emptySet() }) { BtnLabel("Analyse", symbol = "🔬") }
             TextButton(onClick = { shareLog(ctx, s, picked = pickedEntries) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
             TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(buildReport(ctx, s, picked = pickedEntries))); picked = emptySet() }) {
                 BtnLabel("Copy", symbol = "⧉")
@@ -166,13 +167,18 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
             // The Tiiny's own request statistics, added to the log as one entry.
             if (!searching) SearchButton { searching = true }
             TextButton(onClick = { vm.logTiinyStats() }, enabled = s.device == DeviceState.ONLINE, modifier = Modifier.whyOff(off((s.device != DeviceState.ONLINE) to WhyOff.TIINY))) { BtnLabel("Tiiny stats", symbol = "📊") }
+            TextButton(
+                onClick = { st.analyseLog(buildReport(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() })) },
+                enabled = list.isNotEmpty(),
+                modifier = Modifier.whyOff(off(list.isEmpty() to "Nothing shown to analyse.")),
+            ) { BtnLabel("Analyse", symbol = "🔬") }
             TextButton(onClick = { shareLog(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() }) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
             DangerButton("Clear", onClick = { vm.clearLog() }, icon = androidx.compose.material.icons.Icons.Filled.Clear, twice = true)
         }
         Text(
-            if (pickedEntries.isNotEmpty()) "Tap entries to add or remove them. Share and Copy send only the chosen ones."
-            else "Share sends what's shown, without keys, passwords or email addresses. Long-press an entry to choose just some. " +
-                "Tiiny stats adds what the Tiiny itself counted.",
+            if (pickedEntries.isNotEmpty()) "Tap entries to add or remove them. Analyse, Share and Copy use only the chosen ones."
+            else "Share sends what's shown, without keys, passwords or email addresses; 🔬 Analyse has your Tiiny explain it in a new chat. " +
+                "Long-press an entry to choose just some. Tiiny stats adds what the Tiiny itself counted.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

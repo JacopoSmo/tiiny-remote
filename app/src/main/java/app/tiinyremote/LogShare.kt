@@ -133,7 +133,7 @@ internal fun buildReport(ctx: Context, s: UiState, types: Set<String>? = null, e
         if (picked != null) append(": ${picked.size} chosen entr${if (picked.size == 1) "y" else "ies"}")
         else {
             if (types != null) append(": ").append(types.joinToString(", "))
-            if (errorsOnly) append(", problems only")
+            if (errorsOnly) append(", issues only")
         }
         append(" ==\n")
         append(if (shown.isEmpty()) "(none)" else shown.joinToString("\n\n") { "${it.time}  [${it.type}] ${it.text}" })

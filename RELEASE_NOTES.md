@@ -9,6 +9,13 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.9.1** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.13
+- **🔬 Analyse** (Activity, left of Share): what's shown, or the entries you chose, goes to a new chat in the project
+  Log analysis with a prompt: what went wrong and why, what's normal, what to do next. A new chat each time, so an
+  old log can't mislead; a very long log loses its oldest part.
+- **⚠ Issues** instead of ⚠ Problems only: the filter chips fit on two lines.
+- **Start:** the original order is now asking first, then making things, then the tests (Original order under the tiles brings it back).
+
 ## What's new in 5.8.12 (NAS agent 2.9.1)
 - **Results after a restart:** after the NAS agent starts again (e.g. after 🔑 New key), the first result or job
   change shows at once; a job starting shows at once too. Away from home the app asks the NAS less and less often

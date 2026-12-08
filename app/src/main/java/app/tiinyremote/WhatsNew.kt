@@ -22,6 +22,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.13" to listOf(
+            Item("🔬", "Analyse the log", "Activity → 🔬 Analyse: your Tiiny explains what's shown, in a new chat of the project Log analysis.", "activity", "Activity"),
+            Item("✨", "Start in a new order", "Asking first, then making things, then the tests; Original order under the tiles brings it back."),
+        ),
         "5.8.12" to listOf(
             Item("📬", "Results after a restart too", "After the NAS agent starts again, the first result shows at once, and the agent's own reason shows when it refuses."),
             Item("🔑", "Safer new key", "Agent 2.9.1: no new key while a job runs, the old key stays if the answer is lost, and a changed AGENT_TOKEN wins again.", "automations", "Automate"),

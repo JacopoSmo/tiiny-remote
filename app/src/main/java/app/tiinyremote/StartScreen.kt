@@ -84,12 +84,16 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
     val decisionLatest = decisions.maxByOrNull { it.at }?.let { last ->
         decisions.filter { it.at == last.at }.sortedWith(DecisionTest.RANK).firstOrNull()?.let { "Best last time: ${it.name}, ${it.right}/${it.asked}" }
     }
+    // The original order: asking first, then making things, then the tests ("Original order" under the tiles brings it back).
     val tasks = listOf(
         Task("chat", "💬", "Ask anything", "Chat with a model on your Tiiny") { goTab(2) },
         Task("dictate", SIGN_MIC, "Dictate a question", "Speak; the answer comes as text") { goTab(2); Nav.dictate.value = System.currentTimeMillis() },
         Task("document", "📄", "Ask about a document", "Attach a PDF or text in Chat") { goTab(2) },
-        Task("translate", SIGN_TRANSLATE, "Translate", "A text, a photo or speech") { goTab(7) },
         Task("image", "🖼", "Make an image", "From a description") { tool("image") },
+        Task("choose", "🧭", "Help me choose a model", "Say what you want to do") { st.askInChat(HELP_CHOOSE_DRAFT) },
+        Task("translate", SIGN_TRANSLATE, "Translate", "A text, a photo or speech") { goTab(7) },
+        Task("code", SIGN_CODE, "Build a web page", "The model writes it; preview it here") { goTab(8) },
+        Task("automate", SIGN_AUTOMATE, "Automate something", "Daily email summaries, news, reminders") { goTab(5) },
         Task("edit", "✎", "Change an image", "Edit one of yours") { tool("edit") },
         Task("describe", "👁", "Describe an image", "What's in an image") { tool("describe") },
         Task("ocr", SIGN_OCR, "Read text from an image", "OCR: a receipt, a sign, a page, a screenshot") { tool("ocr") },
@@ -99,11 +103,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
         Task("loop", "➰", "Make a music loop", "Short loops at a set tempo and key") { tool("loop") },
         Task("video", "🎬", "Make a short video", "From a scene or an image") { tool("video") },
         Task("mesh", "🧊", "Make a 3D model", "From an image") { tool("mesh") },
-        Task("code", SIGN_CODE, "Build a web page", "The model writes it; preview it here") { goTab(8) },
-        Task("automate", SIGN_AUTOMATE, "Automate something", "Daily email summaries, news, reminders") { goTab(5) },
         Task("gallery", SIGN_GALLERY, "See what you made", "Images, sound, video, 3D, texts") { goTab(6) },
-        Task("choose", "🧭", "Help me choose a model", "Say what you want to do") { st.askInChat(HELP_CHOOSE_DRAFT) },
-        // The tests, with the latest result in small text; each opens its part of the Test page.
         Task("decisiontest", "🔀", "Decision test", decisionLatest ?: "Which model decides how deeply to think?") { goTab(10); Nav.focus.value = "decision" },
         Task("qualitytest", "🎓", "Quality test", qualityLatest ?: "Which model answers best?") { goTab(10); Nav.focus.value = "quality" },
         Task("speedtest", "📊", "Speed test", speedLatest ?: "Is a helper beside your model worth it?") { goTab(10); Nav.focus.value = "speed" },

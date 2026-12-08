@@ -239,6 +239,35 @@ fun StudioViewModel.askInChat(draft: String) {
     _toChat.value = ToChat(null, null, draft)
 }
 
+/** The prompt for 🔬 Analyse (Activity): the log explained in plain words, like a support answer. */
+internal const val ANALYSE_LOG_PROMPT =
+    "Explain the attached Tiiny Remote log to me in plain words, short and newest first:\n" +
+        "1. What went wrong, and the likely cause of each problem.\n" +
+        "2. What is normal and can be ignored.\n" +
+        "3. What I should do next, step by step, naming the app's pages and buttons (e.g. Test → System test, " +
+        "Automate → Connectors → NAS agent, Settings).\n" +
+        "Say when the log doesn't show enough to be sure, and don't guess beyond it.\n" +
+        "How to read it: each entry is \"time [kind] text\", newest first; entries with error words are the issues. " +
+        "HTTP 2xx worked; 401 or \"refused the token\" is a wrong token or key; other 4xx were refused; 5xx failed on the " +
+        "other side. \"Can't be reached\", \"timed out\" or \"no route\" is the network (at home, or the VPN on?). " +
+        "\"Certificate differs\" means the NAS agent's certificate changed. NPU faults come from the Tiiny itself. " +
+        "Keys, passwords and email addresses were removed before."
+
+/**
+ * 🔬 Analyse (Activity): [report] (what Share would send) goes to a new chat in the project "Log analysis", with
+ * the prompt in the message box. A new chat each time: an old log in the same chat would mislead and fill the room.
+ */
+fun StudioViewModel.analyseLog(report: String) {
+    val name = "Log analysis"
+    val pid = projectList.value.firstOrNull { it.name == name }?.id ?: createProject(name).id
+    newChatIn(pid)
+    // Newest first: what's cut is the oldest end.
+    val cut = report.length > 40_000
+    val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm"))
+    // As shared: joins what's typed, and "Can make things" stays as set (no tools needed here).
+    _toChat.value = ToChat(null, PickedFile("Tiiny Remote log, $stamp", report.take(40_000), cut), ANALYSE_LOG_PROMPT, shared = true)
+}
+
 /** Shared from another app: images, a document and text, attached in Chat (Shared). */
 fun StudioViewModel.handToChat(images: List<PickedImage>, file: PickedFile?, draft: String?) {
     _toChat.value = ToChat(images.firstOrNull(), file, draft, images.drop(1), shared = true)

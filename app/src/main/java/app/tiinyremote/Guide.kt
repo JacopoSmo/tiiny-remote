@@ -115,10 +115,11 @@ fun pageGuide(tab: Int): Pair<String, List<GuideStep>> = when (tab) {
     3 -> "Activity" to listOf(
         GuideStep(SIGN_ACTIVITY, "Logs", "Everything the app did and what the Tiiny answered, newest first (the last 1200 entries; an app restart starts anew). Problems are red with ⚠."),
         GuideStep("🔍", "Search", "🔍 Search finds log entries with every word, within the kinds chosen; Share then sends what's shown.", "Logs"),
-        GuideStep("🏷", "Filters", "The chips show only the kinds chosen (Device, Models, Test, VPN, Chat…); ⚠ Problems only hides the rest.", "Top"),
+        GuideStep("🏷", "Filters", "The chips show only the kinds chosen (Device, Models, Test, VPN, Chat…); ⚠ Issues shows only the problems.", "Top"),
         GuideStep("⚠", "NPU faults", "Each time the Tiiny reports an NPU fault (it then restarts the NPU), the models on it are noted per pair, with the hottest temperature then (with the NAS reading temperatures); faults during the NAS's tests too. Kept across restarts, unlike the log. From two faults on, loading that pair asks first: unload one first, load anyway, or don't warn again. Forget the faults (tap twice) starts the list anew.", "Top, beside Unlock"),
         GuideStep(SIGN_LOCK, "Unlock", "$SIGN_LOCK unlocks the Tiiny's system pages, when it asks for that.", "Top right"),
         GuideStep("📊", "Tiiny stats", "📊 adds what the Tiiny itself counted: tokens per model today, and per app (this app, the NAS agent, others) over 7 days and in all.", "Above the list"),
+        GuideStep("🔬", "Analyse", "🔬 Analyse sends what's shown (or the entries you chose) to a new chat in the project Log analysis, with a prompt asking your Tiiny what went wrong, what's normal and what to do next; tap Send there. A new chat each time, so an old log can't mislead; the oldest part of a very long log is left out.", "Above the list"),
         GuideStep(SIGN_SHARE, "Share", "$SIGN_SHARE sends what's shown, without keys, passwords or email addresses. Long-press entries to choose just some. Clear empties the log (tap twice).", "Above the list"),
     )
     4 -> "Settings" to listOf(
