@@ -287,7 +287,7 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    OutlinedButton(onClick = { st.tests.systemTest(vm) }, enabled = !report.running, modifier = Modifier.fillMaxWidth()) {
+    OutlinedButton(onClick = { st.tests.systemTest(vm) }, enabled = !report.running, modifier = Modifier.whyOff(off(report.running to "Checking already…")).fillMaxWidth()) {
         BtnLabel(if (report.running) "Checking…" else "Run the system test", symbol = "🩺")
     }
     if (report.checks.isNotEmpty()) Column(Modifier.padding(top = 4.dp)) {

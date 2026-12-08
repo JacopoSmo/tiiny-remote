@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import android.Manifest
 import android.app.Application
@@ -158,7 +159,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                         )
                     }) { BtnLabel(if (android.os.Build.VERSION.SDK_INT >= 33) "Revoke" else "Open app settings", symbol = "⊘") }
                 },
-                dismissButton = { TextButton(onClick = { revoking = false }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { revoking = false }) { BtnLabel("Cancel", symbol = "✕") } },
             )
             }
         }
@@ -217,11 +218,11 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                             title = { ClosableTitle({ forgetMail = false }) { Text("Forget the Bridge's certificate?") } },
                             text = { Text("Only if you set the Bridge up again (its certificate is new then). The next Test trusts the certificate it meets, so do it at home on your own Wi-Fi.") },
                             confirmButton = { TextButton(onClick = { forgetMail = false; NasAgent.forgetMailPin(b); set(b.copy(ok = false, pinReset = b.pinReset + 1)) }) { Text("Forget") } },
-                            dismissButton = { TextButton(onClick = { forgetMail = false }) { Text("Cancel") } },
+                            dismissButton = { TextButton(onClick = { forgetMail = false }) { BtnLabel("Cancel", symbol = "✕") } },
                         )
                         OutlinedTextField(b.user, { set(b.copy(user = it)) }, label = { Text("User (your email address)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         SecretField(b.password, { set(b.copy(password = it)) }, if (b.pin) "Bridge password (from info)" else "App password")
-                        if (boxes.size > 1 || b.ready) TextButton(onClick = { removing = i }) { BtnLabel("Remove this account", symbol = "✕") }
+                        if (boxes.size > 1 || b.ready) TextButton(onClick = { removing = i }) { BtnLabel("Delete this account", Icons.Filled.Delete) }
                     }
                 }
             }
@@ -229,10 +230,10 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 val b = boxes.getOrNull(i)
                 if (b == null) removing = null
                 else ConfirmDelete(
-                    "Remove ${b.user.ifBlank { "this account" }}?",
+                    "Delete ${b.user.ifBlank { "this account" }}?",
                     "Its address and password are deleted from this phone${if (conn.nasReady) " and the NAS agent" else ""}. " +
                         "Automations stop reading its mail. To use it again, enter it anew.",
-                    deleteText = "Remove",
+                    deleteText = "Delete",
                     onDelete = {
                         removing = null
                         boxes = boxes.filterIndexed { j, _ -> j != i }.ifEmpty { listOf(Mailbox()) }
@@ -245,7 +246,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
                     TextButton(onClick = { av.saveConnectors(current(), "email") }) { BtnLabel("Save", symbol = "✓") }
-                    TextButton(onClick = { av.saveConnectors(current()); av.testEmail(current()) }, enabled = boxes.any { it.ready } && testing.none { it.startsWith("email") }) {
+                    TextButton(onClick = { av.saveConnectors(current()); av.testEmail(current()) }, enabled = boxes.any { it.ready } && testing.none { it.startsWith("email") }, modifier = Modifier.whyOff(off(boxes.none { it.ready } to "Fill in an account first (server, user, password).", testing.any { it.startsWith("email") } to "Testing already…"))) {
                         BtnLabel("Test", symbol = "🔌")
                     }
                     // Another account, while there's room and the last one has something in it.
@@ -380,7 +381,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             }
             Row {
                 TextButton(onClick = { av.saveConnectors(current(), "nas") }) { BtnLabel("Save", symbol = "✓") }
-                TextButton(onClick = { av.saveConnectors(current()); av.testNas(current()) }, enabled = nasUrl.isNotBlank() && token.isNotBlank() && "nas" !in testing) {
+                TextButton(onClick = { av.saveConnectors(current()); av.testNas(current()) }, enabled = nasUrl.isNotBlank() && token.isNotBlank() && "nas" !in testing, modifier = Modifier.whyOff(off(nasUrl.isBlank() to "Enter the NAS agent's address first.", token.isBlank() to "Enter the NAS agent's token first.", ("nas" in testing) to "Testing already…"))) {
                     BtnLabel("Test", symbol = "🔌")
                 }
                 // The pinned certificate of the encrypted link (agent 1.7+): only needed after setting the agent up anew.
@@ -396,7 +397,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                         )
                     },
                     confirmButton = { TextButton(onClick = { forget = false; NasAgent.forgetPin(current()) }) { Text("Forget") } },
-                    dismissButton = { TextButton(onClick = { forget = false }) { Text("Cancel") } },
+                    dismissButton = { TextButton(onClick = { forget = false }) { BtnLabel("Cancel", symbol = "✕") } },
                 )
             }
             TestAnswer("nas", testing, tests, openLogs)

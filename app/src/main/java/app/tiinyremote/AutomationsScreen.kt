@@ -208,7 +208,7 @@ private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, onEdit
                 )
             }
             Row {
-                TextButton(onClick = onRun, enabled = doing == null) { BtnLabel("Run now", symbol = "▶") }
+                TextButton(onClick = onRun, enabled = doing == null, modifier = Modifier.whyOff(off((doing != null) to WhyOff.WORKING))) { BtnLabel("Run now", symbol = "▶") }
                 TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎") }
             }
         }
@@ -274,7 +274,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("${marked.size} marked", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        TextButton(onClick = { selected = runs.map { it.id }.toSet() }) { Text("All") }
+        TextButton(onClick = { selected = runs.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑") }
         TextButton(onClick = { share(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
         TextButton(onClick = { av.deleteRuns(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
         TextButton(onClick = { selected = emptySet() }) { Text("✕") }
@@ -476,7 +476,7 @@ private fun AutomationEditor(
             val valid = a.name.isNotBlank() && a.instruction.isNotBlank() &&
                 (!timed || normTime(a.time) != null && a.days.isNotEmpty()) &&
                 (a.kind != "agent" || a.tools.isNotEmpty()) && (a.where != "nas" || conn.nasReady)
-            TextButton(onClick = { onSave(a.copy(time = if (timed) normTime(a.time) ?: "" else "")) }, enabled = valid) { BtnLabel("Save", symbol = "✓") }
+            TextButton(onClick = { onSave(a.copy(time = if (timed) normTime(a.time) ?: "" else "")) }, enabled = valid, modifier = Modifier.whyOff(off(!valid to "Fill in a name and what it should do (and a valid time, if timed)."))) { BtnLabel("Save", symbol = "✓") }
         },
         dismissButton = if (start.id.isNotBlank()) ({ TextButton(onClick = { confirmDelete = true }) { Text("Delete", color = MaterialTheme.colorScheme.error) } }) else null,
     )

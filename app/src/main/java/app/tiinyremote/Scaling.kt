@@ -220,9 +220,9 @@ fun isSquare(widthDp: Int, heightDp: Int): Boolean {
  * the menu as wide as its longest entry (at most the screen), and only then cuts with "…".
  */
 @androidx.compose.runtime.Composable
-fun WideMenuItem(text: @androidx.compose.runtime.Composable () -> Unit, onClick: () -> Unit, enabled: Boolean = true) {
+fun WideMenuItem(text: @androidx.compose.runtime.Composable () -> Unit, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
     androidx.compose.foundation.layout.Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,

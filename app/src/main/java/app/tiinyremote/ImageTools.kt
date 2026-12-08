@@ -299,7 +299,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                         ": it writes ${if (edit) "edit instructions" else "prompts"} the way Qwen-Image understands them best.",
                 )
             },
-            confirmButton = { TextButton(enabled = rec != null, onClick = { peOffer = false; peAsk = true }) { BtnLabel("Download it", symbol = "⤓") } },
+            confirmButton = { TextButton(enabled = rec != null, modifier = Modifier.whyOff(off((rec == null) to "Not offered in the Store right now.")), onClick = { peOffer = false; peAsk = true }) { BtnLabel("Download it", symbol = "⤓") } },
             dismissButton = { TextButton(onClick = { peOffer = false; improve() }) { BtnLabel("Use the chat model now", symbol = SIGN_CHAT) } },
         )
     }
@@ -307,7 +307,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (models.any { it.isChat }) {
             OutlinedButton(
-                enabled = prompt.text.isNotBlank() && helper == null,
+                enabled = prompt.text.isNotBlank() && helper == null, modifier = Modifier.whyOff(off(prompt.text.isBlank() to "Describe the image first.", (helper != null) to WhyOff.HELPER)),
                 onClick = { if (qwenImage && pe == null && showRecs) peOffer = true else improve() },
             ) { Text(if (helper?.startsWith("Improving") == true) helper!! else "✦ Improve prompt") }
         }
@@ -626,9 +626,9 @@ private fun CharacterDialog(ch: PicCharacter, onClose: () -> Unit, onDelete: () 
         confirmButton = {
             TextButton(
                 onClick = { onSave(PicCharacter(name.trim(), desc.trim(), (seed.toLongOrNull() ?: ch.seed).coerceIn(0, Int.MAX_VALUE.toLong()))) },
-                enabled = name.isNotBlank() && desc.isNotBlank(),
-            ) { Text("Save") }
+                enabled = name.isNotBlank() && desc.isNotBlank(), modifier = Modifier.whyOff(off(name.isBlank() to "Give the character a name.", desc.isBlank() to "Describe the character.")),
+            ) { BtnLabel("Save", symbol = "✓") }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }

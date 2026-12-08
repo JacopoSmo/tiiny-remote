@@ -82,6 +82,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -189,7 +190,7 @@ internal fun ChatHistoryMenu(
                             // Deleted at once; the Undo bar brings it back.
                             IconButton(onClick = { onDelete(c) }) {
                                 Icon(
-                                    Icons.Filled.Delete, contentDescription = if (confirm == c.id) "Tap again to delete" else "Delete",
+                                    Icons.Filled.Delete, contentDescription = "Delete",
                                     tint = if (confirm == c.id) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -251,8 +252,8 @@ internal fun TiinyCopiesDialog(st: StudioViewModel, onClose: () -> Unit) {
         confirmButton = {
             val d = days.orEmpty()
             Row {
-                if (today in d) TextButton(onClick = { ask = listOf(today) }) { Text("Delete today", color = MaterialTheme.colorScheme.error) }
-                if (d.isNotEmpty()) TextButton(onClick = { ask = d }) { Text("Delete all", color = MaterialTheme.colorScheme.error) }
+                if (today in d) TextButton(onClick = { ask = listOf(today) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { BtnLabel("Delete today", Icons.Filled.Delete) }
+                if (d.isNotEmpty()) TextButton(onClick = { ask = d }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { BtnLabel("Delete all", Icons.Filled.Delete) }
             }
         },
     )
@@ -391,15 +392,15 @@ internal fun QuitDialog(s: UiState, vm: MainViewModel, working: Boolean, onClose
         },
         confirmButton = {
             if (loaded.isNotEmpty()) {
-                Button(onClick = { quit(true) }, enabled = !closing) { Text("Unload and close") }
+                Button(onClick = { quit(true) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Unload and close", symbol = "■") }
             } else {
-                Button(onClick = { quit(false) }, enabled = !closing) { Text("Close") }
+                Button(onClick = { quit(false) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Close", symbol = "⏻") }
             }
         },
         dismissButton = {
             Row {
-                if (loaded.isNotEmpty()) TextButton(onClick = { quit(false) }, enabled = !closing) { Text("Keep loaded, close") }
-                TextButton(onClick = onClose, enabled = !closing) { Text("Cancel") }
+                if (loaded.isNotEmpty()) TextButton(onClick = { quit(false) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Keep loaded, close", symbol = "⏻") }
+                TextButton(onClick = onClose, enabled = !closing) { BtnLabel("Cancel", symbol = "✕") }
             }
         },
     )

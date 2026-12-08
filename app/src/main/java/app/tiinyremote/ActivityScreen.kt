@@ -110,7 +110,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
             // Counted anew when the window closes and when the log changes (a new fault is logged).
             val faultsN = remember(showFaults, entries.firstOrNull()?.id) { FaultLog.all(ctx).size }
             TextButton(onClick = { showFaults = true }) { BtnLabel(if (faultsN > 0) "NPU faults $faultsN" else "NPU faults", symbol = "⚠", tag = if (faultsN > 0) "$faultsN" else null) }
-            OutlinedButton(onClick = { vm.unlock() }, enabled = !s.unlocking) {
+            OutlinedButton(onClick = { vm.unlock() }, enabled = !s.unlocking, modifier = Modifier.whyOff(off(s.unlocking to "Unlocking already…"))) {
                 BtnLabel(if (s.unlocking) "Unlocking…" else "Unlock Tiiny", androidx.compose.material.icons.Icons.Filled.Lock)
             }
         }
@@ -165,7 +165,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel) {
             )
             // The Tiiny's own request statistics, added to the log as one entry.
             if (!searching) SearchButton { searching = true }
-            TextButton(onClick = { vm.logTiinyStats() }, enabled = s.device == DeviceState.ONLINE) { BtnLabel("Tiiny stats", symbol = "📊") }
+            TextButton(onClick = { vm.logTiinyStats() }, enabled = s.device == DeviceState.ONLINE, modifier = Modifier.whyOff(off((s.device != DeviceState.ONLINE) to WhyOff.TIINY))) { BtnLabel("Tiiny stats", symbol = "📊") }
             TextButton(onClick = { shareLog(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() }) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
             DangerButton("Clear", onClick = { vm.clearLog() }, icon = androidx.compose.material.icons.Icons.Filled.Clear, twice = true)
         }

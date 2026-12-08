@@ -140,7 +140,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     val chosenList = candidates.filter { it.id in picked }
     Box {
         var open by remember { mutableStateOf(false) }
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth(), enabled = !testing || nas) {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth(), enabled = !testing || nas) {
             Text("Models: ${chosenList.size} of ${candidates.size}  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -170,7 +170,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         OutlinedButton(
             onClick = { if (nas) t.decisionOnNas(chosenList, night = false) else t.decisionBatch(chosenList) },
             enabled = chosenList.isNotEmpty() && !testing,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.whyOff(off(chosenList.isEmpty() to "Pick models first.", testing to WhyOff.TESTING)).weight(1f),
         ) {
             Text("Decision test: ${chosenList.size} model${if (chosenList.size != 1) "s" else ""}", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

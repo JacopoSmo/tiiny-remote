@@ -340,7 +340,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val label = if (!s.settings.stayConnected) null else when (s.device) {
             DeviceState.ONLINE -> "Connected to the Tiiny · " + s.models.count { it.running }.let { if (it == 0) "no model loaded" else "$it loaded" }
             DeviceState.LOCKED -> "Connected · the Tiiny is locked" + if (s.settings.autoUnlock) ", unlocking" else ""
-            else -> "Connected · the Tiiny isn't reachable right now"
+            else -> "Connected · the Tiiny can't be reached right now"
         }
         Background.set(app, Background.CONNECTED, label)
     }

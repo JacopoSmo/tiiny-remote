@@ -313,13 +313,13 @@ private fun StartSettingsDialog(onForget: () -> Unit, onClose: () -> Unit) {
                 // Forgets what was learnt; asks first (it can't be undone).
                 var learnt by remember { mutableStateOf(StartLook.learnt(ctx)) }
                 var askForget by remember { mutableStateOf(false) }
-                TextButton(onClick = { askForget = true }, enabled = learnt) { BtnLabel("Forget learning", symbol = "⊘") }
+                TextButton(onClick = { askForget = true }, enabled = learnt, modifier = Modifier.whyOff(off(!learnt to "Nothing learnt yet."))) { BtnLabel("Forget learning", symbol = "⊘") }
                 if (askForget) ScaledAlertDialog(
                     onDismissRequest = { askForget = false },
                     title = { Text("⊘ Forget learning?") },
                     text = { Text("Every counted use is forgotten; the tiles go back to the order chosen above. This can't be undone.") },
                     confirmButton = { TextButton(onClick = { StartLook.forget(ctx); learnt = false; askForget = false; onForget() }) { BtnLabel("Forget", symbol = "⊘") } },
-                    dismissButton = { TextButton(onClick = { askForget = false }) { Text("Cancel") } },
+                    dismissButton = { TextButton(onClick = { askForget = false }) { BtnLabel("Cancel", symbol = "✕") } },
                 )
                 Text("Colours by type", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))
                 StartSwitch("On Start", look.colourStart, "Each type its colour; Create's kinds as shades of Create's.") { put(look.copy(colourStart = it)) }

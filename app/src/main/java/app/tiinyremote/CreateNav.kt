@@ -173,7 +173,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("${marked.size} marked", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        TextButton(onClick = { selected = shown.map { it.id }.toSet() }) { Text("All") }
+        TextButton(onClick = { selected = shown.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑") }
         TextButton(onClick = { st.shareMany(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
         // Deleted at once; the Undo bar brings them back.
         TextButton(onClick = { st.deleteMany(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }

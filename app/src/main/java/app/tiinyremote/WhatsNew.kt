@@ -22,6 +22,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.9" to listOf(
+            Item("👆", "Greyed out? Tap it", "A greyed-out button, chip or switch says why when you tap it, with the fix where there is one."),
+        ),
         "5.8.7" to listOf(
             Item("⇄", "Branches and pull requests", "Code → GitHub: a new branch is made from the main one; after a push, ⇄ Pull request opens on github.com."),
             Item("↗", "Share to the app", "Share → Tiiny Remote in another app: text, images or a document, to Chat or Translate."),

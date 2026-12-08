@@ -9,6 +9,15 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.8.1** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.9
+- **Greyed out? Tap it:** a greyed-out button, chip or switch says why in a short note, with the fix where there is
+  one (no model loaded, the Tiiny can't be reached, a test running, the NAS agent needed…). Across the app, the same
+  way 🌙 Tonight already did.
+- **Buttons:** the last ones without a pictogram have one (💭 Show thinking, ✓ Save, ☑ All, 🗑 Delete today / all,
+  ⏻ Close); Cancel is ✕ Cancel everywhere.
+- **One word list** (WORDS.md in the code): e.g. the Tiiny "can't be reached" in sentences, "not reached" in short
+  lines; Delete is for good, Remove only takes off a list.
+
 ## What's new in 5.8.8
 - **Widgets:** pictograms only, no words under them (their names stay for screen readers).
 - **The Tiiny VPN tile is gone:** WireGuard's own tile does it.

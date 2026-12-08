@@ -102,7 +102,7 @@ internal fun QuickEdits(st: StudioViewModel, models: List<ModelInfo>, source: Pi
     LabelRow("Quick edits", "one tap, a model made for each")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (q in QUICK_EDITS) AssistChip(
-            enabled = source != null || modelFor(q) == null,
+            enabled = source != null || modelFor(q) == null, modifier = Modifier.whyOff(off((source == null && modelFor(q) != null) to "Pick an image first.")),
             onClick = {
                 when {
                     modelFor(q) == null -> missing = q
@@ -166,10 +166,10 @@ private fun MarkDialog(src: Bitmap, title: String, onClose: () -> Unit, onDone: 
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onClose) { Text("Cancel") }
-                TextButton(onClick = { strokes.clear() }, enabled = strokes.isNotEmpty()) { Text("Clear") }
+                TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") }
+                TextButton(onClick = { strokes.clear() }, enabled = strokes.isNotEmpty(), modifier = Modifier.whyOff(off(strokes.isEmpty() to "Nothing drawn yet."))) { Text("Clear") }
                 Spacer(Modifier.weight(1f))
-                Button(enabled = strokes.isNotEmpty(), onClick = {
+                Button(enabled = strokes.isNotEmpty(), modifier = Modifier.whyOff(off(strokes.isEmpty() to "Draw over the part to change first.")), onClick = {
                     val out = src.copy(Bitmap.Config.ARGB_8888, true)
                     val c = Canvas(out)
                     val paint = Paint().apply {
@@ -210,6 +210,6 @@ private fun ExtendDialog(onClose: () -> Unit, onDone: (String, Float) -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = { onDone(sides, extra) }) { Text("Extend") } },
-        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }

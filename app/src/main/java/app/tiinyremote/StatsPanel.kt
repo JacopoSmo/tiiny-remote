@@ -313,7 +313,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
             ) {
                 if (!on) {
                     Text(
-                        s.deviceMessage.ifBlank { "The Tiiny isn't reachable, so there are no live numbers." },
+                        s.deviceMessage.ifBlank { "The Tiiny can't be reached, so there are no live numbers." },
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -370,7 +370,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                                     }
                                 }
                                 Text(fmt(m.npuUsage, "%", 1), style = MaterialTheme.typography.labelMedium)
-                                TextButton(onClick = { vm.unload(m) }, enabled = m.id !in s.working) { BtnLabel("Unload", symbol = "■") }
+                                TextButton(onClick = { vm.unload(m) }, enabled = m.id !in s.working, modifier = Modifier.whyOff(off((m.id in s.working) to WhyOff.WORKING))) { BtnLabel("Unload", symbol = "■") }
                             }
                         }
                         // Several loaded: all off in one go (TiinyOS's "unload all"); "Always ready" ones come back by themselves.
