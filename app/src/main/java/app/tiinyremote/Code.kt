@@ -699,7 +699,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                         OutlinedButton(onClick = { cv.setGithubToken(token); cv.createRepo() }, enabled = busy == null && token.isNotBlank()) { BtnLabel("New private repository", symbol = SIGN_ADD) }
                     }
                     // A branch other than the main one: its changes can be asked into the main branch.
-                    val target = cv.gitTarget()
+                    val target = remember(project, busy) { cv.gitTarget() } // read again after a push
                     if (target != null && branch.isNotBlank() && branch.trim() == target.branch && target.default != null && branch.trim() != target.default)
                         OutlinedButton(onClick = { cv.setGithubToken(token); cv.pullRequest(message) }, enabled = busy == null && token.isNotBlank()) {
                             BtnLabel("Pull request into ${target.default}", symbol = "⇄")

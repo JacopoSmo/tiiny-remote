@@ -137,9 +137,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     LaunchedEffect(handed) {
         handed?.let { h ->
             (listOfNotNull(h.image) + h.moreImages).takeIf { it.isNotEmpty() }?.let { image = (image + it).takeLast(MultiImage.MAX) }
-            h.file?.let { files = listOf(it) }
+            h.file?.let { files = if (h.shared) (files + it).takeLast(5) else listOf(it) }
             // A question to finish (from Models → Store): in the box, with "Can make things" on so it can look up models.
-            h.draft?.let { input = it; canMake = true }
+            h.draft?.let { if (h.shared) input = listOf(input, it).filter { s -> s.isNotBlank() }.joinToString("\n") else { input = it; canMake = true } }
             st.toChatTaken()
         }
     }
@@ -566,7 +566,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         if (queued) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             Text(
-                "⏳ Queued: goes out once the Tiiny answers again (while the app is open).",
+                "⏳ Queued: goes out once the Tiiny answers again (while Chat is open).",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { queued = false }) { BtnLabel("Cancel", symbol = "✕") }

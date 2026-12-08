@@ -14,7 +14,7 @@ Download the .apk below on your phone and open it to install or update (or in th
   request** opens on github.com to see the changes and merge them (the token needs Pull requests: read and write).
 - **Share to the app:** in another app, Share → Tiiny Remote: text or a link, up to 3 images, or a document, to
   Chat (attached, ready to ask about) or, for text, Translate.
-- **⏳ Queued:** a message sent while the Tiiny can't be reached waits and goes once it answers again (while the app
+- **⏳ Queued:** a message sent while the Tiiny can't be reached waits and goes once it answers again (while Chat
   is open).
 - **Tiiny VPN tile** (Quick Settings): switches the tunnel, pausing the automatic switching for 10 minutes, and says
   whether the Tiiny answered. **Tiiny status widget:** whether the Tiiny answers, the chat model and the NPU, as the

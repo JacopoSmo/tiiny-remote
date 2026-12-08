@@ -754,7 +754,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val gone = t.known.filter { it !in here && it in remote }
         for (g in gone) entries.put(JSONObject().put("path", g).put("mode", "100644").put("type", "blob").put("sha", JSONObject.NULL))
         if (entries.length() == 0) {
-            saveTarget(p, t.copy(known = here))
+            saveTarget(p, t.copy(known = here, default = def ?: t.default))
             return@github "Nothing to push: GitHub already has these files."
         }
         val tree = gh("POST", "$repo/git/trees", JSONObject().put("base_tree", baseTree).put("tree", entries))
@@ -788,10 +788,11 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val r = gh("POST", "$repo/pulls", JSONObject().put("title", title.ifBlank { "From Tiiny Remote: ${t.branch}" })
             .put("head", t.branch).put("base", def).put("body", "Made with Tiiny Remote."))
         val url = when {
-            r.ok -> r.json().optString("html_url")
+            r.ok -> r.json().optString("html_url").takeIf { it.startsWith("https://github.com/") }
+                ?: return@github "GitHub made the pull request but gave no address: see the repository's Pull requests."
             // One is open already (or nothing differs): the open one, if any.
             r.code == 422 -> gh("GET", "$repo/pulls?state=open&head=${java.net.URLEncoder.encode("${t.owner}:${t.branch}", "UTF-8")}")
-                .takeIf { it.ok }?.let { org.json.JSONArray(it.text).optJSONObject(0)?.optString("html_url") }
+                .takeIf { it.ok }?.let { org.json.JSONArray(it.text).optJSONObject(0)?.optString("html_url") }?.takeIf { it.startsWith("https://github.com/") }
                 ?: return@github "No pull request: ${t.branch} has nothing that $def hasn't, or GitHub refused (${why(r)})."
             else -> return@github "Couldn't open a pull request: ${why(r)}" + if (r.code == 403) " (the token needs Pull requests: read and write)" else ""
         }

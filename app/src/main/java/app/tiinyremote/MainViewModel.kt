@@ -211,7 +211,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 TiinyException.Kind.NOT_FOUND, TiinyException.Kind.HTTP -> DeviceState.ERROR
             }
             _state.update { it.copy(device = ds, deviceMessage = e.message ?: "") }
-            if (ds == DeviceState.UNREACHABLE) StatusWidget.push(app, false, "", 0)
+            StatusWidget.push(app, false, "", 0, when (ds) {
+                DeviceState.LOCKED -> "locked"
+                DeviceState.UNAUTHORIZED -> "refused the key"
+                DeviceState.UNREACHABLE -> "not reached"
+                else -> "answered with an error"
+            })
             if (Background.visible) autoVpn(reachable = ds != DeviceState.UNREACHABLE)
             if (ds == DeviceState.LOCKED) maybeAutoUnlock()
             connectedNote()

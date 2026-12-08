@@ -23,10 +23,14 @@ class StatusWidget : AppWidgetProvider() {
         private fun prefs(ctx: Context) = ctx.getSharedPreferences("status_widget", Context.MODE_PRIVATE)
 
         /** The app saw the Tiiny: [online], the chat models loaded and the NPU in use (%). Only a change redraws. */
-        fun push(ctx: Context, online: Boolean, models: String, npu: Int) {
-            val line = if (online) "● Tiiny · ${models.ifBlank { "no chat model" }} · NPU $npu%" else "○ Tiiny not reached"
+        fun push(ctx: Context, online: Boolean, models: String, npu: Int, why: String = "not reached") {
+            val line = if (online) "● Tiiny · ${models.ifBlank { "no chat model" }} · NPU $npu%" else "○ Tiiny $why"
             val p = prefs(ctx)
-            if (p.getString("line", null) == line && System.currentTimeMillis() - p.getLong("at", 0) < 15 * 60_000) return
+            // The same as before (NPU within 2 points): redrawn at most every 15 minutes, for its time.
+            val before = p.getString("line", null)
+            val near = before == line || (before != null && online && before.substringBeforeLast("NPU") == line.substringBeforeLast("NPU") &&
+                kotlin.math.abs((before.substringAfterLast("NPU ").trimEnd('%').toIntOrNull() ?: -99) - npu) <= 2)
+            if (near && System.currentTimeMillis() - p.getLong("at", 0) < 15 * 60_000) return
             p.edit().putString("line", line).putLong("at", System.currentTimeMillis()).apply()
             runCatching {
                 val mgr = AppWidgetManager.getInstance(ctx)
@@ -62,16 +66,17 @@ class VpnTile : TileService() {
     override fun onStartListening() = show()
 
     override fun onClick() {
-        val s = Store(this).load()
-        if (!s.vpnConfigured || !Vpn.permitted(this)) {
+        // The tunnel's name only (not every setting, which would be decrypted on the main thread).
+        val tunnel = getSharedPreferences("tiiny_remote", MODE_PRIVATE).getString("wg_tunnel", "")?.trim().orEmpty()
+        if (tunnel.isBlank() || !Vpn.permitted(this)) {
             // Not set up (or not allowed yet): the app's VPN settings.
             if (android.os.Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(QuickAccess.pending(this, "vpn", 8))
             else @Suppress("DEPRECATION") startActivityAndCollapse(QuickAccess.intent(this, "vpn"))
             return
         }
-        val on = !Vpn.active(this)
+        val on = !wireGuard()
         VpnPause.until = System.currentTimeMillis() + 10 * 60_000
-        Vpn.setTunnel(this, s.wgTunnel, on)
+        Vpn.setTunnel(this, tunnel, on)
         ApiLog.add("VPN tile: switching the VPN ${if (on) "on" else "off"} (automatic switching paused for 10 minutes)", "VPN")
         qsTile?.let { t ->
             t.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
@@ -82,7 +87,7 @@ class VpnTile : TileService() {
 
     private fun show() {
         val t = qsTile ?: return
-        val on = Vpn.active(this)
+        val on = wireGuard()
         t.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         if (android.os.Build.VERSION.SDK_INT >= 29) t.subtitle = when (StatusWidget.online(this)) {
             true -> if (on) "On · Tiiny answers" else "Off · Tiiny answers"
@@ -90,6 +95,13 @@ class VpnTile : TileService() {
             null -> if (on) "On" else "Off"
         }
         t.updateTile()
+    }
+
+    /** WireGuard on (by its learnt address, so another app's VPN doesn't count; any VPN until that's learnt). */
+    private fun wireGuard(): Boolean {
+        val p = getSharedPreferences("vpn", MODE_PRIVATE)
+        val own = p.getStringSet("wg_addresses", null)?.toSet().orEmpty()
+        return if (own.isEmpty()) Vpn.active(this) else Vpn.wireGuardOn(this, own, p.getStringSet("other_addresses", null)?.toSet().orEmpty())
     }
 
     companion object {

@@ -27,18 +27,26 @@ object Shared {
 
     val incoming = MutableStateFlow<Incoming?>(null)
 
-    /** What [i] shares, if it's a share (else nothing changes). */
-    fun take(i: Intent?) {
-        if (i == null || (i.action != Intent.ACTION_SEND && i.action != Intent.ACTION_SEND_MULTIPLE)) return
+    /**
+     * What [i] shares, if it's a share (else nothing changes). Another app's files only (content:), never this app's
+     * own (a share can't make the app attach its own results), nor a path on the phone (file:).
+     */
+    fun take(ctx: Context, i: Intent?) = runCatching {
+        if (i == null || (i.action != Intent.ACTION_SEND && i.action != Intent.ACTION_SEND_MULTIPLE)) return@runCatching
         @Suppress("DEPRECATION")
-        val uris = if (i.action == Intent.ACTION_SEND_MULTIPLE) i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+        val uris = if (i.action == Intent.ACTION_SEND_MULTIPLE) (i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM) ?: arrayListOf()).filterNotNull()
         else listOfNotNull(i.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri)
-        val text = i.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.take(100_000)
-        if (text == null && uris.isEmpty()) return
-        incoming.value = Incoming(text, i.getStringExtra(Intent.EXTRA_SUBJECT), uris.filter { it.scheme == "content" }.take(5), i.type ?: "")
+        // Styled text (notes, mail) comes as a CharSequence.
+        val text = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }?.take(100_000)
+        val own = ctx.packageName + ".files"
+        val files = uris.filter { it.scheme == "content" && it.authority != own }.take(5)
+        if (text == null && files.isEmpty()) return@runCatching
+        incoming.value = Incoming(text, i.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString(), files, i.type ?: "")
     }
 
-    fun isImage(ctx: Context, u: Uri) = (ctx.contentResolver.getType(u) ?: "").startsWith("image/")
+    /** An image? Asked of the app that shared it (off the main thread); the share's own type if it doesn't say. */
+    fun isImage(ctx: Context, u: Uri, shareType: String) =
+        (runCatching { ctx.contentResolver.getType(u) }.getOrNull() ?: shareType).startsWith("image/")
 }
 
 /** Where something shared into the app goes: Chat (attached, ready to ask) or Translate (text). */
@@ -47,8 +55,10 @@ fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) 
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
-    val images = remember(inc) { inc.uris.filter { Shared.isImage(ctx, it) } }
-    val docs = remember(inc) { inc.uris - images.toSet() }
+    // Which are images: asked off the main thread (a slow app can't freeze this one).
+    var images by remember(inc) { mutableStateOf<List<Uri>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(inc) { images = withContext(Dispatchers.IO) { inc.uris.filter { Shared.isImage(ctx, it, inc.mime) } } }
+    val docs = inc.uris - images.toSet()
     val what = listOfNotNull(
         inc.text?.let { "text: “${it.replace(Regex("\\s+"), " ").take(80)}${if (it.length > 80) "…" else ""}”" },
         images.size.takeIf { it > 0 }?.let { if (it == 1) "1 image" else "$it images" + if (it > MultiImage.MAX) " (the first ${MultiImage.MAX} go)" else "" },
@@ -72,7 +82,7 @@ fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) 
     }
     ScaledAlertDialog(
         onDismissRequest = onDone,
-        title = { ClosableTitle(onDone) { Text("Shared with Tiiny Remote") } },
+        title = { ClosableTitle(onDone) { Text("↗ Shared with Tiiny Remote") } },
         text = {
             Column {
                 Text(what, style = MaterialTheme.typography.bodyMedium)
@@ -89,6 +99,6 @@ fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) 
                 onDone()
             }) { BtnLabel("Translate", symbol = SIGN_TRANSLATE) }
         },
-        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDone) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }

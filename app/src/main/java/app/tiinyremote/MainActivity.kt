@@ -37,7 +37,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         QuickAccess.open(this, intent)?.let { Nav.request.value = it }
-        Shared.take(intent) // shared from another app (Android's share menu)
+        Shared.take(this, intent) // shared from another app (Android's share menu)
     }
 
     override fun onStart() {
@@ -79,7 +79,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         // Only on a fresh start: rebuilt after a rotation or a theme change, the launch request isn't run again.
         if (savedInstanceState == null) {
             QuickAccess.open(this, intent)?.let { Nav.request.value = it }
-            Shared.take(intent)
+            Shared.take(this, intent)
         }
         QuickAccess.shortcuts(this)
         // Check the Tiiny only while the app is on screen; stops in the background to save battery.
