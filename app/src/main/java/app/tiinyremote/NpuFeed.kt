@@ -138,7 +138,7 @@ class LiveFeed(
             if (!shook && current()) off("no answer (timeout)")
         } catch (e: Exception) {
             // Lost (Wi-Fi changed, the Tiiny restarted): the next keep() opens it again. Closed by stop(): nothing to say.
-            if (!accepted && current()) off("couldn't connect (${e.javaClass.simpleName}: ${e.message?.take(80)})")
+            if (!accepted && current()) off("couldn't connect (${e.javaClass.simpleName}: ${e.message?.let { m -> if (m.length <= 160) m else m.take(160).substringBeforeLast(' ') + "…" }})")
         } finally {
             synchronized(this) {
                 if (current()) {

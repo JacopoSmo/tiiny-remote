@@ -143,13 +143,13 @@ class Tests(
                         importJob(j).also { NasAgent.deleteJob(NightShift.connectors(app), j.id) }
                     }
                     flow.value = out
-                    ApiLog.add("$title on the NAS: " + out.replace("\n", " | "), "Chat")
+                    ApiLog.add("$title on the NAS: " + out.replace("\n", " | "), "Test")
                     Notifier.done(app, "$title finished", out)
                     break
                 }
             } catch (e: Exception) {
                 flow.value = if (sent) e.message ?: "The NAS test stopped." else "The NAS couldn't take the test (${e.message}): it runs on the phone instead."
-                if (!sent) ApiLog.add("$title: the NAS couldn't take it (${e.message}); running on the phone", "Chat", isProblem = true)
+                if (!sent) ApiLog.add("$title: the NAS couldn't take it (${e.message}); running on the phone", "Test", isProblem = true)
             } finally {
                 followedJob = null
                 speedStop = false
@@ -170,7 +170,7 @@ class Tests(
             try {
                 NasAgent.stopJob(NightShift.connectors(app), id, now)
             } catch (e: Exception) {
-                ApiLog.add("Couldn't stop the test on the NAS: ${e.message}", "Chat", isProblem = true)
+                ApiLog.add("Couldn't stop the test on the NAS: ${e.message}", "Test", isProblem = true)
             }
         }
     }
@@ -398,7 +398,9 @@ class Tests(
     /** The current Quality set (a list of one, or none yet): the best model's graded tasks plus the app's harder checks. */
     val freshSets: StateFlow<List<QualitySet>> = _sets.asStateFlow()
 
-    internal val _system = MutableStateFlow(SystemReport())
+    // The system test: only the last check is kept (it shows again after a restart), not three as in other tests.
+    internal val _system = MutableStateFlow(SystemReport.fromJson(prefs.getString("system_last", null)))
+    internal fun keepSystem(r: SystemReport) = prefs.edit().putString("system_last", r.json()).apply()
     /** The system test's checklist (Test → System test). */
     val system: StateFlow<SystemReport> = _system.asStateFlow()
 

@@ -397,7 +397,7 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
                     confirm = null
                     scope.launch {
                         runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { t.sendAllGaps(sNow.models, whenToRun) } }
-                            .onFailure { ApiLog.add("Gaps: couldn't send them all (${it.message})", "Chat", isProblem = true) }
+                            .onFailure { ApiLog.add("Gaps: couldn't send them all (${it.message})", "Test", isProblem = true) }
                         check()
                     }
                 }) { BtnLabel(if (whenToRun == "night") "Tonight" else "Run now", symbol = if (whenToRun == "night") "🌙" else null, icon = if (whenToRun == "night") null else Icons.Filled.PlayArrow) }

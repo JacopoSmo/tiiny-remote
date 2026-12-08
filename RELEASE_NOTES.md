@@ -9,6 +9,16 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.8.1** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.5
+- **System test kept:** the last check (only that one) stays, with its date, also after a restart, until the next
+  replaces it. TiinyOS shows its own version now (not a package's).
+- **⊘ Forget learning** (Start settings, below Learn from use): clears what was learnt, after asking.
+- **Pictograms:** ◎ 🔁 ↺ 🙈 🩺 🛡 ✗ have line icons now; 🔓 🔍 📝, ✓ ✗ —, ● ○, ★ ☆, ☑ ☐ and ▸ ▾ have
+  legend entries, ⊘ includes Forget learning.
+- **Log:** the tests (system, quality, speed, gaps, by themselves, decision) are their own kind, **Test**, no longer
+  Chat or Device.
+  A connection error's text is no longer cut off.
+
 ## What's new in 5.8.4
 - **🔍 Search** where lists get long: this chat (↑ ↓ through the matches) and History (titles and messages;
   encrypted chats only while open), Code (the conversation, the project's files, and Find a project from 6 projects),

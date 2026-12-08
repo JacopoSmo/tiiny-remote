@@ -76,7 +76,7 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
         // Not every model or TiinyOS sends them; said once per model in the log.
         val decode = o.optJSONObject("timings")?.optDouble("predicted_per_second")?.takeIf { !it.isNaN() && it > 0 } ?: Double.NaN
         if (timingsSeen.add(model)) ApiLog.add("Speed test: ${model.substringAfterLast('/')} " +
-            if (decode.isNaN()) "sends no timings" else "reports its own timings (writes ${SpeedMath.f(decode)} tok/s)", "Chat")
+            if (decode.isNaN()) "sends no timings" else "reports its own timings (writes ${SpeedMath.f(decode)} tok/s)", "Test")
         return Took(tokens, secs, decode)
     }
 
@@ -183,7 +183,7 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
             } catch (e: Exception) {
                 if (stopped() || e is kotlinx.coroutines.CancellationException) throw e
                 left++
-                ApiLog.add("Speed test$tag: run $i left out (${e.message})", "Chat", isProblem = true)
+                ApiLog.add("Speed test$tag: run $i left out (${e.message})", "Test", isProblem = true)
                 if (e.message?.startsWith("Lost the connection") == true && (++lostInRow >= 2 || onLost?.invoke() != true)) throw e
             }
             // The repeated-start check once per pair, after a run (so both models are warm), for each model.
@@ -195,7 +195,7 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
                         checks += prefix(m.id, m.testKey)
                     } catch (e: Exception) {
                         if (stopped() || e is kotlinx.coroutines.CancellationException) throw e
-                        ApiLog.add("Speed test$tag: repeated-start check of ${m.name} left out (${e.message})", "Chat", isProblem = true)
+                        ApiLog.add("Speed test$tag: repeated-start check of ${m.name} left out (${e.message})", "Test", isProblem = true)
                     }
                 }
             }

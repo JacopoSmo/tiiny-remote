@@ -22,6 +22,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.5" to listOf(
+            Item("🩺", "System test kept", "The last check stays, with its date, also after a restart, until the next replaces it.", "systemtest", "System test"),
+            Item("⊘", "Forget learning", "Start settings: below Learn from use, ⊘ Forget learning clears what was learnt (it asks first)."),
+            Item("🏷", "Test in the log", "The tests now log as their own kind, Test, with their own chip in Activity.", "activity", "Activity"),
+        ),
         "5.8.4" to listOf(
             Item("🔍", "Search", "🔍 Search in Chat (this chat, and History), Code (the conversation and files, and the projects), Automate (automations and results) and Activity (the log).", "chat", "Chat"),
             Item(SIGN_AUTOMATE, "Sorting in Automate", "Automations: newest first, A–Z, by type, last run or next run. Results: also by type, and From: one automation.", "automations", "Automate"),

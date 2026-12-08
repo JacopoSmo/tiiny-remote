@@ -252,10 +252,10 @@ fun Tests.sendAllGaps(models: List<ModelInfo>, whenToRun: String): Int {
         sendAllGapsInner(models, judge, whenToRun, now) { sent++ }
     } catch (e: Exception) {
         // A refusal (the NAS queue holds 50 jobs at most, say): what was sent stays sent, the rest stays open.
-        ApiLog.add("Gaps: ${count(sent, "block")} $label; then the NAS refused one (${e.message}): the other gaps stay open", "Chat", isProblem = true)
+        ApiLog.add("Gaps: ${count(sent, "block")} $label; then the NAS refused one (${e.message}): the other gaps stay open", "Test", isProblem = true)
         return sent
     }
-    ApiLog.add("Gaps: ${count(sent, "block")} $label", "Chat")
+    ApiLog.add("Gaps: ${count(sent, "block")} $label", "Test")
     return sent
 }
 

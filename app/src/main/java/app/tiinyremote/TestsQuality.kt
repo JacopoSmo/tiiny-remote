@@ -91,7 +91,7 @@ fun Tests.decisionBatch(models: List<ModelInfo>) {
                                 DecisionTest.measure(c, m) { _decision.value = "Testing: $at$it…" }
                             }
                         } catch (e: Exception) {
-                            ApiLog.add("Decision test, ${m.name}: ${e.message}", "Chat", isProblem = true)
+                            ApiLog.add("Decision test, ${m.name}: ${e.message}", "Test", isProblem = true)
                         } finally {
                             if (m.id !in before) runCatching { Tools.stop(c, m.id) }
                         }
@@ -101,11 +101,11 @@ fun Tests.decisionBatch(models: List<ModelInfo>) {
                     for (id in unloaded.filter { it in before }) runCatching { if (id !in Tools.runningIds(c, log = false)) Tools.launch(c, id, p, wait = false) }
                 }
                 keepDecision(done)
-                DecisionTest.summary(done).also { ApiLog.add(it, "Chat") }
+                DecisionTest.summary(done).also { ApiLog.add(it, "Test") }
             }
         } catch (e: Exception) {
             _decision.value = "Decision test failed: ${e.message}"
-            ApiLog.add("Decision test failed: ${e.message}", "Chat", isProblem = true)
+            ApiLog.add("Decision test failed: ${e.message}", "Test", isProblem = true)
         } finally {
             NpuGate.testing = false
             deviceBusy.set(false)
@@ -206,13 +206,13 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
                         for (id in now - before) Tools.stop(c, id)
                         for (id in before - now) Tools.launch(c, id, Progress({ _, _ -> }, { false }), wait = false)
                     } catch (e: Exception) {
-                        ApiLog.add("New Quality set: couldn't load the earlier models back: ${e.message}", "Chat", isProblem = true)
+                        ApiLog.add("New Quality set: couldn't load the earlier models back: ${e.message}", "Test", isProblem = true)
                     }
                 }
             }
             _fresh.value = said.joinToString("\n")
         } catch (e: Exception) {
-            ApiLog.add("New Quality set: none (${e.message})", "Chat", isProblem = true)
+            ApiLog.add("New Quality set: none (${e.message})", "Test", isProblem = true)
             _fresh.value = "No new Quality set: ${e.message}"
         } finally {
             deviceBusy.set(false)
@@ -273,7 +273,7 @@ internal fun Tests.markRenewed(setId: String, ids: Set<String>) {
     }
     prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
     _qualityHistory.value = list
-    ApiLog.add("Quality set: ${ids.size} renewed task(s) are gaps until each model has answered them again", "Chat")
+    ApiLog.add("Quality set: ${ids.size} renewed task(s) are gaps until each model has answered them again", "Test")
 }
 
 /**
@@ -290,7 +290,7 @@ internal fun Tests.settleRenewals(setId: String, graded: Map<String, Map<String,
     }.filterValues { it.owed.isNotEmpty() }
     val closed = open.keys - left.keys
     saveRenewals(setId, left)
-    if (closed.isNotEmpty()) ApiLog.add("Quality set: renewed task(s) ${closed.joinToString(", ")} answered and graded by every model again", "Chat")
+    if (closed.isNotEmpty()) ApiLog.add("Quality set: renewed task(s) ${closed.joinToString(", ")} answered and graded by every model again", "Test")
 }
 
 /** The renewed tasks of [setId] alone, as a set with the same id: what a gap test asks. */
@@ -335,13 +335,13 @@ fun Tests.keepFresh(reply: String, by: String, ids: List<String>? = null, base: 
     if (ids != null) {
         val now = chosenTaskSet().id
         if (base != null && base != now && prefs.getString("fresh_parent_$now", null) != base) {
-            ApiLog.add("Quality test: $by's tasks were written for a set that has since been replaced: not used", "Chat")
+            ApiLog.add("Quality test: $by's tasks were written for a set that has since been replaced: not used", "Test")
             return "$by's renewed tasks came for an earlier Quality set: not used."
         }
         val tasks = QualityMath.parseFresh(reply, min = 1)
             ?: return "$by's reply had no usable tasks (it should be a JSON list). The tasks stay as they are."
         val (set, n) = addFreshPart(tasks.map { it.copy(by = key) }, by, ids)
-        ApiLog.add("Quality test: $by wrote $n of ${ids.size} task(s) of the Quality set anew (${set.title})", "Chat")
+        ApiLog.add("Quality test: $by wrote $n of ${ids.size} task(s) of the Quality set anew (${set.title})", "Test")
         if (n == 0) return "$by's reply matched none of its tasks: they stay as they are."
         return "$by (the best at ${if (n != 1) "these $n tasks" else "this task"}) wrote ${if (n != 1) "them" else "it"} anew and grades ${if (n != 1) "them" else "it"} from now on" +
             (if (n < ids.size) "; ${ids.size - n} stay as they were." else ".")
@@ -349,7 +349,7 @@ fun Tests.keepFresh(reply: String, by: String, ids: List<String>? = null, base: 
     val tasks = QualityMath.parseFresh(reply)
         ?: return "$by's reply had no usable set of tasks (it should be a JSON list). Try again, or with another model."
     val set = addFreshSet(tasks.map { it.copy(by = key) }, by)
-    ApiLog.add("Quality test: a new Quality set by $by (${set.title}): ${tasks.size} graded tasks + ${set.tasks.size - tasks.size} checked by the app", "Chat")
+    ApiLog.add("Quality test: a new Quality set by $by (${set.title}): ${tasks.size} graded tasks + ${set.tasks.size - tasks.size} checked by the app", "Test")
     return "A new Quality set: ${tasks.size} tasks by $by and ${set.tasks.size - tasks.size} harder ones the app checks. Chosen for the next quality tests; the Reference stays for comparing over time."
 }
 
