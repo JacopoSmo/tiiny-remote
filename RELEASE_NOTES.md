@@ -7,7 +7,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.2** (Automate → Connectors → Set up NAS, step 5).
+- Update the NAS agent to **2.9.3** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.8.18 (NAS agent 2.9.3)
+- **NAS agent in parts:** the same agent, now in eleven files by topic (storage, sources, model, jobs, tests, make,
+  research, decision, load ahead, link, interface) instead of one of 4,200 lines. Nothing changes in what it does;
+  updating is optional.
 
 ## What's new in 5.8.17
 - **Attach (＋ in Chat and Code) A to Z:** File, Image from the Gallery, Image from the phone, Take a photo.

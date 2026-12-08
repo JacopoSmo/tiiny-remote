@@ -1,0 +1,485 @@
+"""Tiiny Remote NAS agent, part: The speed and quality tests, measured and asked as the app does.
+
+Not a module of its own: agent.py runs it in its own namespace, after the parts before it, so the names
+are shared as when the agent was one file. Run agent.py, not this.
+"""
+# noqa: F821 (names come from agent.py and the parts before this one)
+
+# --- the speed test, measured as the app measures it (SpeedMeasure.kt) ---
+
+def chat_timed(model, body, timeout=600, jid=""):
+    """A chat answer (not streamed), with two tries more on a 500 (a just-loaded model, two requests at once)."""
+    for retry in range(3):
+        t0 = time.monotonic()
+        code, o = call_json("POST", "/v1/chat/completions", body, timeout)
+        secs = time.monotonic() - t0
+        if code < 500 or retry == 2:
+            break
+        check_stop(jid, step_ok=False)
+        time.sleep(10 * (retry + 1))
+    if code >= 300:
+        raise RuntimeError(f"{model.split('/')[-1]}: {error_text(o)}")
+    return o, secs
+
+
+def speed_one(jid, model, story):
+    body = {"model": model, "stream": False, "max_tokens": 300, "temperature": 0.7,
+            "messages": [{"role": "user", "content": story}]}
+    thinking_off(body, model)
+    o, secs = chat_timed(model, body, 600, jid)
+    msg = ((o.get("choices") or [{}])[0]).get("message") or {}
+    written = len((msg.get("content") or "") + (msg.get("reasoning_content") or ""))
+    tokens = ((o.get("usage") or {}).get("completion_tokens") or 0) or max(1, written // 4)
+    out = {"tokens": int(tokens), "secs": secs}
+    # The model's own figures (llama.cpp's "timings", agent 2.5.6): writing speed alone, without the wait for the first
+    # word. Not every model or TiinyOS sends them; said once per model in the log.
+    t = o.get("timings") if isinstance(o.get("timings"), dict) else {}
+    dec = t.get("predicted_per_second")
+    if isinstance(dec, (int, float)) and dec > 0:
+        out["decode"] = float(dec)
+    if model not in TIMINGS_SEEN:
+        TIMINGS_SEEN.add(model)
+        log(f"Speed test: {model.split('/')[-1]} " + (f"reports its own timings (writes {dec:.1f} tok/s)" if "decode" in out else "sends no timings"))
+    return out
+
+
+TIMINGS_SEEN = set()
+
+
+def chat_once(model, system_text, user, max_tokens, timeout=600):
+    """As the app's helper asks (Tools.chatOnce): thinking off, or low for a model that always thinks."""
+    mode = thinking_mode(model)
+    body = {"model": model, "stream": False, "max_tokens": max_tokens + (1024 if mode == "always" else 0),
+            "messages": [{"role": "system", "content": system_text}, {"role": "user", "content": user}]}
+    if mode == "always":
+        body["reasoning_effort"] = "low"
+    else:
+        body["chat_template_kwargs"] = {"enable_thinking": False}
+    code, o = call_json("POST", "/v1/chat/completions", body, timeout)
+    if code >= 300:
+        raise RuntimeError(error_text(o))
+    text = clean((((o.get("choices") or [{}])[0]).get("message") or {}).get("content") or "")
+    text = re.sub(r"^```\w*\n?|\n?```$", "", text).strip().strip('"“”').strip()
+    if not text:
+        raise RuntimeError("The chat model sent an empty answer.")
+    return text
+
+
+def speed_job(jid, model, texts):
+    def once():
+        t0 = time.monotonic()
+        out = chat_once(model, texts["job_system"], texts["job_text"], 700)
+        if len(out) < 150:
+            raise RuntimeError(f"{model.split('/')[-1]}: a summary of {len(out)} characters")
+        return time.monotonic() - t0
+    try:
+        return once()
+    except Lost:
+        raise
+    except RuntimeError:
+        check_stop(jid, step_ok=False)
+        time.sleep(5)
+        return once()
+
+
+def first_word(jid, model, system_text, question):
+    """Seconds until the first piece of a streamed answer (thinking off where possible)."""
+    body = {"model": model, "stream": True, "max_tokens": 24, "temperature": 0.0,
+            "messages": [{"role": "system", "content": system_text}, {"role": "user", "content": question}]}
+    thinking_off(body, model)
+    t0 = time.monotonic()
+    code, r = call("POST", "/v1/chat/completions", body, 600, stream=True)
+    try:
+        if code >= 300:
+            raise RuntimeError(f"{model.split('/')[-1]}: HTTP {code}")
+        for raw in r:
+            line = raw.decode("utf-8", "replace").strip()
+            if not line.startswith("data:"):
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            try:
+                d = ((json.loads(data).get("choices") or [{}])[0]).get("delta") or {}
+            except ValueError:
+                continue
+            if d.get("content") or d.get("reasoning_content") or d.get("reasoning"):
+                return time.monotonic() - t0
+        raise RuntimeError(f"{model.split('/')[-1]}: no answer in the repeated-start check")
+    except OSError as e:
+        raise Lost(f"Lost the connection to the Tiiny ({e}).")
+    finally:
+        r.close()
+        r.tr_conn.close()
+        with LOCK:
+            JOB_CONNS.discard(r.tr_conn)
+
+
+def speed_prefix(jid, model, name, texts, say):
+    system_text = f"Reference {uuid.uuid4()}\n\n" + texts["prefix_text"]
+    say(f"the repeated-start check, {name} (reading {len(system_text) // 1000}k characters fresh)")
+    cold = first_word(jid, model, system_text, texts["q1"])
+    time.sleep(0.25)
+    say(f"the repeated-start check, {name} (the same again)")
+    same = first_word(jid, model, system_text, texts["q1"])
+    time.sleep(0.25)
+    say(f"the repeated-start check, {name} (a new question)")
+    new_end = first_word(jid, model, system_text, texts["q2"])
+    return {"model": name, "chars": len(system_text), "cold": cold, "same": same, "new_end": new_end}
+
+
+def both(fn_a, fn_b):
+    """Two requests at the same time; the first error is raised."""
+    out, errs = [None, None], []
+
+    app = getattr(CTX, "app", "normal")  # the job's app: its Tiiny (CTX is per thread)
+
+    def go(i, fn):
+        CTX.app = app
+        try:
+            out[i] = fn()
+        except BaseException as e:  # noqa: BLE001 (raised again below)
+            errs.append(e)
+    ts = [threading.Thread(target=go, args=(0, fn_a)), threading.Thread(target=go, args=(1, fn_b))]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    if errs:
+        raise errs[0]
+    return out
+
+
+def speed_pair(jid, big, small, n, texts, say):
+    """[n] runs for a loaded pair; a run with an error is left out, not the pair (as on the phone)."""
+    runs, checks, left, lost_in_row = [], [], 0, 0
+    reloaded = set()
+
+    def pause():
+        check_stop(jid)
+        time.sleep(0.25)
+    for i in range(1, n + 1):
+        tag = f" (run {i} of {n})" if n > 1 else ""
+        try:
+            if i > 1:
+                pause()
+            say(f"{big['name']} alone{tag}")
+            a = speed_one(jid, big["id"], texts["story"])
+            pause()
+            # The main model writing code (agent 2.5.4): speculative decoding guesses code far better than prose,
+            # so the same model can write it much faster.
+            ac = None
+            if texts.get("code"):
+                say(f"{big['name']} alone, writing code{tag}")
+                ac = speed_one(jid, big["id"], texts["code"])
+                pause()
+            say(f"{small['name']} alone{tag}")
+            b = speed_one(jid, small["id"], texts["story"])
+            pause()
+            say(f"both at the same time{tag}")
+            a2, b2 = both(lambda: speed_one(jid, big["id"], texts["story"]), lambda: speed_one(jid, small["id"], texts["story"]))
+            pause()
+            say(f"{small['name']} twice at the same time{tag}")
+            h1, h2 = both(lambda: speed_one(jid, small["id"], texts["story"]), lambda: speed_one(jid, small["id"], texts["story"]))
+            pause()
+            say(f"a helper job (condensing a chat), {small['name']}{tag}")
+            sj = speed_job(jid, small["id"], texts)
+            pause()
+            say(f"the same job, {big['name']}{tag}")
+            bj = speed_job(jid, big["id"], texts)
+            runs.append({"big_alone": a, "small_alone": b, "big_both": a2, "small_both": b2, "help1": h1, "help2": h2,
+                         "small_job": sj, "big_job": bj, **({"big_code": ac} if ac else {})})
+            lost_in_row = 0
+        except (Stopped, NightOver):
+            raise
+        except Exception as e:
+            left += 1
+            log(f"Speed test: run {i} of {big['name']} + {small['name']} left out ({e})")
+            # A model taken off the NPU meanwhile (unloaded in the app, 4 Dec: all 5 runs lost in 4 s): loaded again
+            # before the next run, once per model and test.
+            try:
+                gone = [m for m in (big, small) if m["id"] not in running_ids()]
+            except Exception:
+                gone = []
+            if gone and not reloaded:
+                reloaded.add("pair")
+                log(f"Speed test: {', '.join(m['name'] for m in gone)} taken off the NPU meanwhile; loading the pair again")
+                try:
+                    only_loaded(jid, [big["id"], small["id"]], say)
+                except Exception as e2:
+                    log(f"Speed test: couldn't load the pair again ({e2})")
+            if isinstance(e, Lost):
+                lost_in_row += 1
+                if lost_in_row >= 2 or not wait_back(jid, say):
+                    raise
+        if i == 1 or (not checks and runs):
+            for m in (big, small):
+                if any(c["model"] == m["name"] for c in checks):
+                    continue
+                try:
+                    pause()
+                    checks.append(speed_prefix(jid, m["id"], m["name"], texts, say))
+                except (Stopped, NightOver):
+                    raise
+                except Exception as e:
+                    log(f"Speed test: repeated-start check of {m['name']} left out ({e})")
+    if not runs:
+        raise RuntimeError("no run finished")
+    return {"big_id": big["id"], "big_name": big["name"], "small_id": small["id"], "small_name": small["name"],
+            "left": left, "runs": runs, "prefix": checks}
+
+
+def run_speed(j, say):
+    s = j["spec"]
+    raws, lines = [], []
+    pairs = s.get("pairs") or []
+    for i, p in enumerate(pairs):
+        check_stop(j["id"])
+        big, small = p["big"], p["small"]
+        name = f"{big['name']} + {small['name']}"
+
+        def say_pair(msg, i=i):
+            say(f"pair {i + 1} of {len(pairs)}, {msg}" if len(pairs) > 1 else msg)
+        for attempt in (1, 2):
+            try:
+                only_loaded(j["id"], [big["id"], small["id"]], say_pair)
+                raws.append(speed_pair(j["id"], big, small, int(s.get("runs", 1)), s["texts"], say_pair))
+                lines.append(f"{name}: measured")
+                break
+            except (Stopped, NightOver):
+                raise
+            except Exception as e:
+                log(f"Speed test, {name} failed: {e}")
+                if isinstance(e, Lost) and attempt == 1 and wait_back(j["id"], say_pair):
+                    continue
+                lines.append(f"{name}: failed ({e})")
+                break
+    return {"raws": raws, "lines": lines}, f"{len(raws)} of {len(pairs)} pairs measured"
+
+
+# --- the quality test, asked as the app asks it (TestRunner.kt) ---
+
+# Room for the grader per task. 16,000 let Qwen3.8 think 14 minutes over the German letter (and write nothing).
+# Measured 29 Nov with one model's answers (Qwen3.8): 387 to 2,941 tokens per task. So 6,000 for one answer, 1,500
+# more for each further answer side by side, at most 16,000; the log keeps measuring, to tune it with nine.
+GRADE_ROOM = 6000
+
+
+# The most room a grading gets, also what an empty grading at its cap is given once more (2.7.9); answers this long
+# side by side (about 6,000 tokens of them) get the reasoning task's room too, whatever the task is called.
+MAX_GRADE_ROOM = 32000
+LONG_GRADE_CHARS = 24000
+
+
+def grade_room(answers, task=None, chars=0):
+    """Room per grading; a reasoning task, or long answers (2.7.9), up to 32,000 (2.7.4): grading nine answers to the
+    reasoning task thought until 16,000 and wrote nothing (6 Dec)."""
+    base = GRADE_ROOM + 1500 * max(0, answers - 1)
+    if is_reasoning(task) or chars >= LONG_GRADE_CHARS:
+        return max(16000, min(MAX_GRADE_ROOM, 2 * base))
+    return min(16000, base)
+
+
+def is_reasoning(task):
+    return isinstance(task, dict) and (task.get("id") == "reason" or "reason" in str(task.get("title", "")).lower())
+
+
+# Room for a thinking model to think before it answers a task. 8,192 wasn't enough for the fresh, harder tasks
+# (reasoning and code came back empty from Arete, Huihui, gpt-oss and Qwen3.8); more costs time only when used.
+THINK_ROOM = 16384
+
+
+def run_quality(j, say):
+    """A quality test from a clean slate, as the speed test (2.7.5): only the model answering, or the one grading, is
+    loaded; everything else (the helper, the decision, embedding, OCR, voice models…) is unloaded meanwhile. The models
+    loaded before come back afterwards (run_job; a night shift's at its end)."""
+    return quality_job(j, say)
+
+
+def quality_job(j, say):
+    s = j["spec"]
+    jid = j["id"]
+    models, judge, tasks = s["models"], s["judge"], s["tasks"]
+    # Asking again only what failed (agent 2.2.2): the answers and grades that came are given back and kept; only the
+    # missing answers are asked, and only the tasks with a new answer (or no grade) are graded again.
+    given = [a for a in s.get("given_answers") or [] if isinstance(a, dict) and a.get("text")]
+    given_verdicts = {k: v for k, v in (s.get("given_verdicts") or {}).items() if v}
+    answers = list(given)
+    asked = set()
+    for i, m in enumerate(models):
+        todo = [t for t in tasks if not any(a["task"] == t["id"] and a["model"] == m["name"] for a in given)]
+        if not todo:
+            continue
+        check_stop(jid)
+        only_loaded(jid, [m["id"]], say)
+        thinks = thinking_mode(m["id"]) != "none"
+        # A Gaps job for tasks answered without thinking starts with twice the room (2.7.9).
+        try:
+            room = min(4 * THINK_ROOM, max(THINK_ROOM, int(s.get("think_room") or THINK_ROOM)))
+        except (TypeError, ValueError, OverflowError):
+            room = THINK_ROOM
+        for k, t in enumerate(tasks):
+            if t not in todo:
+                continue
+            asked.add(t["id"])
+            check_stop(jid)
+            say(f"{m['name']} ({i + 1} of {len(models)}), task {k + 1} of {len(tasks)}: {t['title']}")
+            base = int(t.get("max_tokens", 1500))
+            body = {"model": m["id"], "temperature": 0.3, "max_tokens": base + (room if thinks else 0),
+                    "messages": [{"role": "system", "content": s["answer_system"]}, {"role": "user", "content": t["prompt"]}]}
+            try:
+                # Streamed: a long think outlasts the Tiiny's 10-minute wait for a silent request.
+                info = {}
+                text, secs = chat_streamed_retry(jid, m["id"], body, lambda _m: None, info=info)
+                no_think = double = False
+                # Ran out of room (no answer, or one cut off at the cap; 2.7.9): twice the room first, then without
+                # thinking (2.5.8), each marked, as the app does.
+                if thinks and (not text or info.get("finish") == "length") and room < 2 * THINK_ROOM:
+                    log(f"Quality test: {m['name']}, {t['title']}: the thinking used up its room; asked again with twice the room")
+                    info = {}
+                    text2, secs2 = chat_streamed_retry(jid, m["id"], dict(body, max_tokens=base + 2 * THINK_ROOM), lambda _m: None, info=info)
+                    secs += secs2
+                    text, double = text2, True
+                if thinks and (not text or info.get("finish") == "length"):
+                    check_stop(jid)
+                    log(f"Quality test: {m['name']}, {t['title']}: the thinking used up all its room; asked again without thinking")
+                    again = dict(body, max_tokens=base)
+                    thinking_off(again, m["id"])
+                    text, secs2 = chat_streamed_retry(jid, m["id"], again, lambda _m: None)
+                    secs += secs2
+                    no_think, double = True, False
+                if not text:
+                    raise RuntimeError("an empty answer" + (", also without thinking" if no_think else ""))
+                answers.append({"task": t["id"], "model": m["name"], "text": text, "secs": secs,
+                                **({"no_think": True} if no_think else {}), **({"double_room": True} if double else {})})
+            except (Stopped, NightOver):
+                raise
+            except Exception as e:
+                log(f"Quality test: {m['name']}, {t['title']}: no answer ({e})")
+                answers.append({"task": t["id"], "model": m["name"], "text": "", "secs": 0.0})
+        # Done with this model: out of the way, so the next one (and the grader) loads into free room.
+        if m["id"] != judge["id"]:
+            try:
+                call("POST", f"/api/v1/models/{urllib.parse.quote(m['id'], safe='')}/stop", timeout=120)
+            except Exception:
+                pass
+    check_stop(jid)
+    verdicts = {}
+    # Tasks with one right answer ("check") are graded by the app's code when the result arrives: no grader here.
+    regrade = [t for t in tasks if not t.get("check") and (t["id"] in asked or t["id"] not in given_verdicts)]
+    for t in tasks:
+        if t not in regrade and t["id"] in given_verdicts:
+            verdicts[t["id"]] = given_verdicts[t["id"]]
+    # Each task by its own grader where the app names one (agent 2.6.7: the model best at it, which wrote it), else
+    # the set's grader; grouped so each grader loads once.
+    def grader_of(t):
+        g = t.get("judge")
+        return g if isinstance(g, dict) and g.get("id") else judge
+    default2 = s.get("judge2") if isinstance(s.get("judge2"), dict) and s["judge2"].get("id") else None
+
+    def second_of(t):
+        g = t.get("judge2")
+        g = g if isinstance(g, dict) and g.get("id") else default2
+        return g if g and g["id"] != grader_of(t)["id"] else None
+    for gid in dict.fromkeys(grader_of(t)["id"] for t in regrade):
+        g = next(grader_of(t) for t in regrade if grader_of(t)["id"] == gid)
+        only_loaded(jid, [gid], say)
+        for k, t in enumerate(tasks):
+            if t in regrade and grader_of(t)["id"] == gid:
+                verdicts[t["id"]] = grade_task(jid, g, s, t, answers, k, len(tasks), say)
+    # A grader among the tested models (agent 2.5.9): its own answers are graded by the second grader as well, in
+    # the same side-by-side way; the app takes the grader's own grade from that, the others' from the first.
+    verdicts2 = {k: v for k, v in (s.get("given_verdicts2") or {}).items() if v}
+    # Its answers may be among the given ones only: grading the grader's own answers afterwards, nothing asked again.
+    tested = {m["name"] for m in models} | {a["model"] for a in given}
+    again2 = [t for t in tasks if not t.get("check") and grader_of(t)["name"] in tested and second_of(t)
+              and second_of(t)["id"] != grader_of(t)["id"] and (t["id"] in asked or t["id"] not in verdicts2)]
+    judges2 = {k: v for k, v in (s.get("given_judges2") or {}).items() if k in verdicts2 and isinstance(v, str)}
+    for gid in dict.fromkeys(second_of(t)["id"] for t in again2):
+        g2 = next(second_of(t) for t in again2 if second_of(t)["id"] == gid)
+        only_loaded(jid, [gid], say)
+        for k, t in enumerate(tasks):
+            if t in again2 and second_of(t)["id"] == gid:
+                verdicts2[t["id"]] = grade_task(jid, g2, s, t, answers, k, len(tasks), say, own=grader_of(t)["name"])
+                judges2[t["id"]] = g2["name"]
+    for t in tasks:
+        if not t.get("check") and grader_of(t)["name"] in tested and not second_of(t):
+            log(f"Quality test: {grader_of(t)['name']} graded its own answer to {t['title']} (no second grader known)")
+    # The set's second grader named only when it graded something of the set's grader.
+    judge2 = default2 if default2 and any(judges2.get(k) == default2["name"] or (k in verdicts2 and k not in judges2)
+                                          for k in verdicts2) else None
+    raw = {"judge": judge["name"], "answers": answers, "order": s["order"], "verdicts": verdicts, "set": s.get("set", "reference")}
+    per_task = {t["id"]: t["judge"]["name"] for t in tasks if isinstance(t.get("judge"), dict) and t["judge"].get("name")}
+    # A kept grade keeps who gave it (the app sends them back when it asks again).
+    for k, v in (s.get("given_judges") or {}).items():
+        if isinstance(v, str) and k in verdicts and not any(t["id"] == k for t in regrade):
+            per_task[k] = v
+    if per_task:
+        raw["judges"] = {k: v for k, v in per_task.items() if k in verdicts}
+        raw["judges2"] = {k: v for k, v in judges2.items() if k in per_task}
+    if judge2 or verdicts2:
+        raw.update({"judge2": judge2["name"] if judge2 else "", "verdicts2": verdicts2})
+    graded = [t for t in tasks if not t.get("check")]
+    by = (("graded per task by the model best at it" if len(set(per_task.values()) | ({judge["name"]} if len(per_task) < len(graded) else set())) > 1
+           else f"graded by {judge['name']}") if graded else "checked by the app")
+    if graded and judge2:
+        by += f" (its own answers by {judge2['name']})"
+    if graded and len(graded) < len(tasks):
+        by += f" ({len(tasks) - len(graded)} checked by the app)"
+    if not models:
+        return {"raw": raw}, (f"{judge['name']}'s own answers graded by {judge2['name']}" if judge2 else "nothing to ask or grade")
+    return {"raw": raw}, f"{len(models)} models answered {len(tasks)} tasks, {by}"
+
+
+def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
+    """One task graded by [judge]: all its answers side by side as A, B, C… in the app's order; streamed, with room
+    to think; an empty reply graded again without thinking. [own]: whose answers it grades for (the first grader's)."""
+    check_stop(jid)
+    say(f"{judge['name']} grades task {k + 1} of {n}: {t['title']}" + (f" ({own}'s own answers)" if own else ""))
+    shown = s["order"][t["id"]]
+    prompt = grade_prompt(s["grade"], t, [(chr(65 + i), next((a["text"] for a in answers if a["task"] == t["id"] and a["model"] == name), ""))
+                                         for i, name in enumerate(shown)])
+    # Room to think over nine long answers, and streamed (the Tiiny cuts a silent request after 10 minutes):
+    # with less, long tasks (summary, code, the letter) came back without a grade.
+    room = grade_room(len(shown), t, len(prompt))
+    body = {"model": judge["id"], "temperature": 0.0, "max_tokens": room, "messages": [{"role": "user", "content": prompt}]}
+    if "qwen" in judge["id"].lower():
+        # Thinking at temperature 0 is what Qwen warns makes it repeat (grading that wrote nothing after 14 min).
+        del body["temperature"]
+        qwen_sampling(body, judge["id"], True)
+    try:
+        info = {}
+        verdict, secs = chat_streamed_retry(jid, judge["id"], body, lambda _m: None, info=info)
+        # Measured, to set GRADE_ROOM from what grading really takes: time, thinking, and whether it hit the cap.
+        log(f"Quality test: grading {t['title']}: {int(secs) // 60} min {int(secs) % 60} s, "
+            f"{info.get('thought', 0) // 1000}k characters"
+            + (f", {info['tokens']} tokens" if info.get("tokens") else "")
+            + (f", stopped at the cap ({room} tokens)" if info.get("finish") == "length" else "")
+            + ("" if verdict else ", nothing written"))
+        if not verdict and info.get("finish") == "length" and room < MAX_GRADE_ROOM:
+            # Thought to the cap and wrote nothing: once more with the most room (2.7.9), before grading without thinking.
+            log(f"Quality test: grading {t['title']}: the thinking used up its room; again with {MAX_GRADE_ROOM // 1000}k")
+            verdict, _ = chat_streamed_retry(jid, judge["id"], dict(body, max_tokens=MAX_GRADE_ROOM), lambda _m: None)
+        if not verdict:
+            check_stop(jid)
+            # Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): graded again
+            # without thinking, which writes the grades straight away.
+            log(f"Quality test: grading {t['title']}: empty reply; graded again without thinking")
+            thinking_off(body, judge["id"])
+            verdict, _ = chat_streamed_retry(jid, judge["id"], body, lambda _m: None)
+            if not verdict:
+                log(f"Quality test: grading {t['title']}: empty again, left ungraded")
+        return verdict
+    except (Stopped, NightOver):
+        raise
+    except Exception as e:
+        log(f"Quality test: grading {t['title']} failed ({e})")
+        return ""
+
+
+def grade_prompt(g, task, answers):
+    """The grader's prompt, built exactly as QualityMath.gradePrompt builds it (the app sends the fixed parts)."""
+    out = g["intro"] + "TASK:\n" + task["prompt"] + "\n\n" + "WHAT A GOOD ANSWER DOES:\n" + task["rubric"] + "\n\n"
+    for label, text in answers:
+        out += f"=== ANSWER {label} ===\n" + ((text or "").strip() and text or "(no answer)")[:6000] + "\n\n"
+    return out + g["outro"]

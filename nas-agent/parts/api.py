@@ -1,0 +1,380 @@
+"""Tiiny Remote NAS agent, part: The app's interface (HTTP endpoints).
+
+Not a module of its own: agent.py runs it in its own namespace, after the parts before it, so the names
+are shared as when the agent was one file. Run agent.py, not this.
+"""
+# noqa: F821 (names come from agent.py and the parts before this one)
+
+# ---------- the app's interface ----------
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "TiinyRemoteNasAgent/" + VERSION
+    timeout = 30  # a connection that sends nothing (or drip-feeds) is dropped instead of holding a thread
+
+    def log_message(self, fmt, *args):  # no request log: it would show paths and addresses only
+        pass
+
+    def reply(self, code, obj, retry_after=None):
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        if retry_after:
+            self.send_header("Retry-After", str(max(1, math.ceil(retry_after))))
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def encrypted(self):
+        return getattr(self.connection, "cipher", None) is not None
+
+    def authorized(self):
+        # Once the app has used the encrypted link, plain HTTP is refused (except /health): the token and settings
+        # can't be sent unencrypted by mistake. Deleting /data/tls/https-only allows it again.
+        if not self.encrypted() and os.path.exists(HTTPS_ONLY_F):
+            self.reply(426, {"error": "this agent only takes the encrypted link now: update Tiiny Remote (4.4 or newer)"})
+            return False
+        got = self.headers.get("Authorization", "")
+        if hmac.compare_digest(got.encode(), ("Bearer " + TOKEN).encode()):
+            if self.encrypted() and not os.path.exists(HTTPS_ONLY_F):
+                open(HTTPS_ONLY_F, "w").close()
+                log("The app now uses the encrypted link: plain HTTP is refused from here on.")
+            return True
+        time.sleep(1)  # slows down guessing
+        self.reply(401, {"error": "unauthorized"})
+        return False
+
+    def route(self):
+        """The path without its query, and the app asking: header X-Tiiny-App (or ?app=), "exp" for the experimental
+        one; none: the normal app."""
+        u = urllib.parse.urlsplit(self.path)
+        CTX.app = app_of(self.headers.get("X-Tiiny-App") or (urllib.parse.parse_qs(u.query).get("app") or [""])[0])
+        return u.path
+
+    def body(self, limit=1_000_000):
+        try:
+            n = int(self.headers.get("Content-Length", "0") or 0)
+        except ValueError:
+            raise ValueError("bad size")
+        if n < 0 or n > limit:
+            raise ValueError("bad size")
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_GET(self):
+        path = self.route()
+        if path == "/health":
+            # "tls": this agent speaks the encrypted link, so the app never falls back to plain HTTP (with its
+            # token) after a passing TLS hiccup. Nothing secret here: /health needs no token.
+            return self.reply(200, {"ok": True, "tls": True})
+        if not self.authorized():
+            return
+        if path == "/tls":
+            return self.reply(200, tls_report())
+        if path == "/wait":
+            # Long wait: answers when a result or a job of this app changes, or after 25 s with nothing.
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                since = int((q.get("since") or ["0"])[0])
+            except ValueError:
+                return self.reply(400, {"error": "since: a number"})
+            boot = (q.get("boot") or [""])[0][:16]
+            with LOCK:
+                full = WAITERS.get(CTX.app, 0) >= 8 or sum(WAITERS.values()) >= 16
+                if not full:
+                    WAITERS[CTX.app] = WAITERS.get(CTX.app, 0) + 1
+            if full:
+                return self.reply(429, {"error": "Too many waiting."}, retry_after=5)
+            try:
+                seq, kinds = wait_events(since, CTX.app, boot=boot)
+            finally:
+                with LOCK:
+                    WAITERS[CTX.app] -= 1
+                    if WAITERS[CTX.app] <= 0:
+                        del WAITERS[CTX.app]
+            return self.reply(200, {"seq": seq, "changed": kinds, "boot": BOOT})
+        if path == "/status":
+            err = ""
+            try:
+                # One try, no waits: the app gives /status 15 s, and "busy" is an answer too.
+                tiiny("/v1/models", timeout=8, retries=False)
+            except Exception as e:  # why, for the app's Test (no keys in it: only the address and the answer)
+                err = str(e)[:300]
+                if err != STATUS_SEEN.get(CTX.app):
+                    log(f"Status check: the Tiiny can't be reached: {err}")
+            STATUS_SEEN[CTX.app] = err
+            return self.reply(200, {"version": VERSION, "features": FEATURES, "automations": len(config().get("automations", [])),
+                                    "tiiny_ok": not err, "tiiny_error": err, "app": CTX.app, "encrypted": self.encrypted(),
+                                    "running": sorted(r.split(":", 1)[1] for r in list(RUNNING) if r.startswith(CTX.app + ":")),
+                                    "jobs": sum(1 for j in jobs_all() if j.get("app", "normal") == CTX.app and j.get("status") in ("queued", "running"))})
+        if path == "/backups":
+            return self.reply(200, {"backups": backups()})
+        if path == "/backup":
+            name = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("name") or [""])[0]
+            f = os.path.join(backup_dir(), name + ".trb")
+            if not BACKUP_NAME.fullmatch(name) or not os.path.exists(f):
+                return self.reply(404, {"error": "no such backup"})
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(os.path.getsize(f)))
+            self.end_headers()
+            with open(f, "rb") as fh:
+                while True:
+                    chunk = fh.read(1 << 20)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+            return
+        if path == "/runs":
+            with LOCK:
+                runs = load(RUNS_F, [])
+            # Each app sees its own results (results from before 1.5 are the normal app's).
+            return self.reply(200, {"runs": [r for r in runs if r.get("app", "normal") == CTX.app]})
+        if path == "/temps":
+            return self.reply(200, public_temps())
+        if path == "/log":
+            # The agent's log since a time (epoch seconds), for the app's log: what happened at night.
+            try:
+                since = float(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("since", ["0"])[0])
+            except ValueError:
+                since = 0.0
+            # Compared as sent (to the millisecond): else the app's "since" fell just below the line and it came again.
+            with LOG_LOCK:
+                buf = list(LOG_BUF)
+            lines = [[round(t, 3), m] for t, m in buf if round(t, 3) > since][-1000:]
+            return self.reply(200, {"lines": lines, "now": time.time(), "version": VERSION})
+        if path == "/jobs":
+            return self.reply(200, {"jobs": [public_job(j) for j in jobs_all() if j.get("app", "normal") == CTX.app]})
+        m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/(result|files/([A-Za-z0-9_.-]{1,80}))", path)
+        if m:
+            j = next((x for x in jobs_all() if x.get("id") == m.group(1) and x.get("app", "normal") == CTX.app), None)
+            if not j:
+                return self.reply(404, {"error": "no such job"})
+            if m.group(2) == "result":
+                return self.reply(200, load(os.path.join(JOBS_DIR, j["id"], "result.json"), {}))
+            name = m.group(3)
+            f = os.path.join(JOBS_DIR, j["id"], name)
+            if name not in (j.get("files") or []) or not os.path.exists(f):
+                return self.reply(404, {"error": "no such file"})
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(os.path.getsize(f)))
+            self.end_headers()
+            with open(f, "rb") as fh:
+                while True:
+                    chunk = fh.read(1 << 20)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+            return
+        self.reply(404, {"error": "not found"})
+
+    def do_PUT(self):
+        path = self.route()
+        if not self.authorized():
+            return
+        if path == "/backup":
+            return self.put_backup()
+        if path != "/config":
+            return self.reply(404, {"error": "not found"})
+        try:
+            cfg = self.body()
+            if not isinstance(cfg, dict) or not isinstance(cfg.get("automations", []), list):
+                raise ValueError("automations must be a list")
+        except Exception as e:
+            return self.reply(400, {"error": str(e)})
+        app = app_of(cfg.get("app")) if "app" in cfg else CTX.app
+        with LOCK:
+            raw = load(CONFIG_F, {})
+            apps = raw["apps"] if isinstance(raw.get("apps"), dict) else ({"normal": raw} if raw else {})
+            apps[app] = cfg  # only this app's setup is replaced; the other app's stays as it is
+            save(CONFIG_F, {"apps": apps})
+        log(f"Config received from the {app} app: {len(cfg.get('automations', []))} automation(s), "
+            f"time zone {cfg.get('time_zone') or 'not sent'}")
+        self.reply(200, {"ok": True})
+
+    def put_backup(self):
+        """A backup from the app: already encrypted on the phone with the user's backup password, which the NAS never
+        sees. Streamed to disk; the newest five are kept."""
+        name = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("name") or [""])[0]
+        try:
+            n = int(self.headers.get("Content-Length", "-1"))
+        except ValueError:
+            n = -1
+        if not BACKUP_NAME.fullmatch(name) or n < 0 or n > BACKUP_MAX:
+            if 0 < n <= 1_000_000:
+                self.rfile.read(n)  # read what was sent, so the answer arrives instead of a cut connection
+            return self.reply(400, {"error": "bad backup name or size"})
+        d = backup_dir()
+        part = os.path.join(d, name + ".part")
+        try:
+            with open(part, "wb") as fh:
+                left = n
+                while left > 0:
+                    chunk = self.rfile.read(min(left, 1 << 20))
+                    if not chunk:
+                        raise IOError("the upload stopped early")
+                    fh.write(chunk)
+                    left -= len(chunk)
+            os.replace(part, os.path.join(d, name + ".trb"))
+        except Exception as e:
+            try:
+                os.remove(part)
+            except OSError:
+                pass
+            return self.reply(500, {"error": str(e)})
+        for old in backups()[BACKUP_KEEP:]:
+            try:
+                os.remove(os.path.join(d, old["name"] + ".trb"))
+            except OSError:
+                pass
+        log(f"Backup received from the {CTX.app} app: {name} ({n / 1048576:.1f} MB, encrypted on the phone).")
+        self.reply(200, {"ok": True})
+
+    def do_DELETE(self):
+        path = self.route()
+        if not self.authorized():
+            return
+        m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})", path)
+        if m:
+            return self.reply(200 if delete_job(m.group(1)) else 404, {"ok": True})
+        if path == "/hold":
+            HOLD.pop(getattr(CTX, "app", "normal"), None)
+            JOB_WAKE.set()
+            return self.reply(200, {"ok": True})
+        if path == "/runs":
+            # Results the app deleted: gone here too (only this app's).
+            ids = set((urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("id") or [""])[0].split(","))
+            with LOCK:
+                runs = load(RUNS_F, [])
+                keep = [r for r in runs if not (r.get("app", "normal") == CTX.app and r.get("id") in ids)]
+                save(RUNS_F, keep)
+            return self.reply(200, {"deleted": len(runs) - len(keep)})
+        name = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("name") or [""])[0]
+        f = os.path.join(backup_dir(), name + ".trb")
+        if path != "/backup" or not BACKUP_NAME.fullmatch(name) or not os.path.exists(f):
+            return self.reply(404, {"error": "no such backup"})
+        os.remove(f)
+        self.reply(200, {"ok": True})
+
+    def do_POST(self):
+        path = self.route()
+        if not self.authorized():
+            return
+        if path == "/rotate":
+            # "New key for the agent": a new token and a new certificate. The answer goes over the current encrypted
+            # link (so only the app that asked learns them); then the agent starts again with them.
+            return rotate(self)
+        if path == "/notify-test":
+            try:
+                notify("Tiiny Remote", "Test push from the NAS agent: results will arrive like this.", strict=True)
+                return self.reply(200, {"ok": True})
+            except Exception as e:
+                return self.reply(200, {"ok": False, "error": str(e)})
+        if path == "/hold":
+            # The phone uses the Tiiny for a while: no job or load ahead starts until it ends or the time runs out.
+            try:
+                b = self.body(limit=10_000)
+                secs = max(0, min(HOLD_MAX_S, int(b.get("seconds", 120))))
+            except (ValueError, TypeError, AttributeError):
+                return self.reply(400, {"error": "bad hold"})
+            HOLD[getattr(CTX, "app", "normal")] = time.time() + secs
+            return self.reply(200, {"ok": True})
+        if path == "/jobs":
+            try:
+                j = new_job(self.body(limit=40_000_000))
+            except ValueError as e:
+                return self.reply(400, {"error": str(e)})
+            return self.reply(202, public_job(j))
+        m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/retry", path)
+        if m:
+            return self.reply(200 if retry_job(m.group(1)) else 404, {"ok": True})
+        m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/now", path)
+        if m:
+            return self.reply(200 if run_now(m.group(1)) else 404, {"ok": True})
+        m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/stop", path)
+        if m:
+            try:
+                now = bool(self.body().get("now"))
+            except Exception:
+                now = False
+            return self.reply(200 if stop_job(m.group(1), now) else 404, {"ok": True})
+        m = re.fullmatch(r"/run/([\w-]{1,64})", path)
+        if not m:
+            return self.reply(404, {"error": "not found"})
+        a = next((x for x in config().get("automations", []) if x.get("id") == m.group(1)), None)
+        if a is None:
+            return self.reply(404, {"error": "no such automation on the NAS: save it in the app first"})
+        if f"{CTX.app}:{a.get('id', '')}" in RUNNING:
+            return self.reply(409, {"error": "this automation is running already"})
+        threading.Thread(target=run, args=(a, CTX.app), daemon=True).start()
+        self.reply(202, {"started": True})
+
+
+ROTATE = {"at": 0.0}
+ROTATE_LOCK = threading.Lock()
+
+
+def rotate(h):
+    """New key: made whole in NEXT_DIR, sent to the app over the current encrypted link, then the agent starts again
+    and puts it in place (finish_rotate). One at a time, at most one every 5 minutes."""
+    if not h.encrypted():
+        return h.reply(426, {"error": "Only over the encrypted link."})
+    if not ROTATE_LOCK.acquire(blocking=False):
+        return h.reply(409, {"error": "A new key is being made already."})
+    # The last new key: kept across the restart it causes (the token file's time), so the limit holds.
+    try:
+        last = max(ROTATE["at"], os.path.getmtime(TOKEN_F))
+    except OSError:
+        last = ROTATE["at"]
+    last = min(last, time.time())  # a clock set back doesn't block it
+    wait = 300 - (time.time() - last)
+    if wait > 0:
+        ROTATE_LOCK.release()
+        return h.reply(429, {"error": "A new key was made a moment ago: try again in 5 minutes."}, retry_after=wait)
+    # Held until the agent starts again: no job or automation starts meanwhile (stopping it half-way would upset a
+    # model loading on the Tiiny).
+    if RUNNING or not RUN_LOCK.acquire(blocking=False):
+        ROTATE_LOCK.release()
+        return h.reply(409, {"error": "A job or automation is running on the agent: try again when it's done."})
+    try:
+        shutil.rmtree(NEXT_DIR, ignore_errors=True)
+        os.makedirs(NEXT_DIR, exist_ok=True)
+        c, k = os.path.join(NEXT_DIR, "cert.pem"), os.path.join(NEXT_DIR, "key.pem")
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                        "-days", "7300", "-subj", "/CN=Tiiny Remote NAS agent", "-keyout", k, "-out", c],
+                       check=True, capture_output=True, timeout=60)
+        os.chmod(k, 0o600)
+        with open(c, encoding="ascii") as f:
+            fp = hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).hexdigest()
+        new = secrets.token_hex(24)
+        fd = os.open(os.path.join(NEXT_DIR, "token.part"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="ascii") as f:
+            f.write(new)
+        os.replace(os.path.join(NEXT_DIR, "token.part"), os.path.join(NEXT_DIR, "token"))  # last: the set is whole
+    except Exception as e:
+        shutil.rmtree(NEXT_DIR, ignore_errors=True)
+        RUN_LOCK.release()
+        ROTATE_LOCK.release()
+        return h.reply(500, {"error": f"Couldn't make the new key: {e}"})
+    try:
+        h.reply(200, {"token": new, "fingerprint": fp})
+    except Exception:
+        # The app didn't get it: the new key is dropped (never put in place on a later start) and the old one stays.
+        shutil.rmtree(NEXT_DIR, ignore_errors=True)
+        RUN_LOCK.release()
+        ROTATE_LOCK.release()
+        log("New key not sent: the app's connection closed first. The old key stays.")
+        raise
+    ROTATE["at"] = time.time()
+    log(f"New key asked by the {CTX.app} app: a new token and certificate ({fp[:16]}…); starting again with them.")
+
+    def restart():
+        time.sleep(1.5)  # the answer reaches the app first
+        # Started anew the same way (python -I agent.py); starting, it puts the new key in place.
+        try:
+            os.execv(sys.executable, getattr(sys, "orig_argv", [sys.executable] + sys.argv))
+        except Exception as e:
+            # Not started anew: the process ends, Docker starts it again, and the new key goes in place then.
+            log(f"Couldn't start again with the new key ({e}): stopping, so Docker starts the agent again.")
+            os._exit(1)
+    threading.Thread(target=restart, daemon=True).start()
+    return None

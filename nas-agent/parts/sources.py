@@ -1,0 +1,394 @@
+"""Tiiny Remote NAS agent, part: Sources: search, web pages, email, calendar, feeds.
+
+Not a module of its own: agent.py runs it in its own namespace, after the parts before it, so the names
+are shared as when the agent was one file. Run agent.py, not this.
+"""
+# noqa: F821 (names come from agent.py and the parts before this one)
+
+# ---------- sources ----------
+
+
+SEARX_GAP_S = 4  # between two SearXNG searches: a review's dozen lookups in seconds got the engines to answer with CAPTCHAs
+SEARX_PACE = {"last": 0.0}
+SEARX_PACE_LOCK = threading.Lock()
+
+
+def searx_pace():
+    """Waits until SEARX_GAP_S have passed since the last SearXNG search (the engines behind it rate-limit bursts)."""
+    with SEARX_PACE_LOCK:
+        wait = SEARX_PACE["last"] + SEARX_GAP_S - time.time()
+        if wait > 0:
+            time.sleep(wait)
+        SEARX_PACE["last"] = time.time()
+
+
+# Engines behind SearXNG blocked (CAPTCHA, "too many requests"): after SEARX_STRIKES empty answers in a row, searches
+# skip SearXNG for SEARX_REST_S and go straight to the other search; the log says so once, not on every search.
+SEARX_STRIKES = 3
+SEARX_REST_S = 15 * 60
+SEARX_DOWN = {"strikes": 0, "until": 0.0, "said": "", "url": "", "rested": False}
+SEARX_DOWN_LOCK = threading.Lock()
+
+
+def searx_blocked(engines):
+    """An empty SearXNG answer with engines that didn't answer: logged when the list changes; rests SearXNG after a few."""
+    with SEARX_DOWN_LOCK:
+        SEARX_DOWN["strikes"] += 1
+        said = ", ".join(engines)
+        if said != SEARX_DOWN["said"]:
+            SEARX_DOWN["said"] = said
+            log("SearXNG gave nothing; engines that didn't answer: " + said)
+        if SEARX_DOWN["strikes"] >= SEARX_STRIKES:
+            SEARX_DOWN["strikes"] = 0
+            SEARX_DOWN["until"] = time.time() + SEARX_REST_S
+            SEARX_DOWN["rested"] = True
+            log(f"SearXNG's engines keep refusing ({said}): searches skip it for {SEARX_REST_S // 60} min (DuckDuckGo, Google News). "
+                "Adding more engines in SearXNG's settings helps (e.g. Brave, Mojeek, Startpage).")
+
+
+def searx_answered():
+    with SEARX_DOWN_LOCK:
+        SEARX_DOWN["strikes"] = 0
+        SEARX_DOWN["said"] = ""
+        if SEARX_DOWN["rested"]:
+            SEARX_DOWN["rested"] = False
+            log("SearXNG answers again.")
+
+
+def search(query, news=False, count=8):
+    cfg = config()
+    searx = (cfg.get("searx_url") or "").rstrip("/")
+    few = []
+    with SEARX_DOWN_LOCK:
+        if searx != SEARX_DOWN["url"]:
+            # Another SearXNG (the app's setting changed): its rest, if any, doesn't carry over.
+            SEARX_DOWN.update(url=searx, until=0.0, strikes=0, said="", rested=False)
+        if searx and time.time() < SEARX_DOWN["until"]:
+            searx = ""
+    try:
+        searx_ok = not searx or plain_ok(searx)
+    except RuntimeError:
+        searx_ok = True  # not found: the search below fails and falls back by itself
+    if searx and not searx_ok:
+        log(f"SearXNG skipped: plain http to {urllib.parse.urlparse(searx).hostname}, not a private address (use https://)")
+        searx = ""
+    if searx:
+        try:
+            # News: of the day, else of the week; a handful only (2 stray items, say) goes on to Google News.
+            for extra in (["&categories=news&time_range=day", "&categories=news&time_range=week"] if news else [""]):
+                searx_pace()
+                _, _, raw = http(f"{searx}/search?q={urllib.parse.quote(query)}&format=json{extra}", timeout=15)
+                got = json.loads(raw)
+                hits = [(r.get("title", ""), r.get("url", ""), r.get("content", "")) for r in got.get("results", [])]
+                if not hits and isinstance(got.get("unresponsive_engines"), list) and got["unresponsive_engines"]:
+                    names = [" ".join(str(x) for x in e) if isinstance(e, (list, tuple)) else str(e)
+                             for e in got["unresponsive_engines"][:6]]
+                    searx_blocked(names)
+                    break  # one strike per search: the week's news isn't asked of blocked engines too
+                elif hits:
+                    searx_answered()
+                hits = [h for h in hits if h[1].startswith(("http://", "https://"))][:count]
+                if hits and (not news or len(hits) >= 4):
+                    return hits, "SearXNG"
+                if len(hits) > len(few):
+                    few = hits
+        except Exception as e:
+            log(f"SearXNG failed ({e}); using another search")
+    if news:
+        try:
+            hits = google_news(query, count)
+            if hits:
+                return hits, "Google News"
+        except Exception as e:
+            log(f"Google News failed ({e})")
+        if few:
+            return few, "SearXNG"
+    q = query + (" news" if news else "")
+    _, _, raw = http("https://lite.duckduckgo.com/lite/", urllib.parse.urlencode({"q": q}).encode(), timeout=20)
+    page = raw.decode("utf-8", "replace")
+    hits = []
+    for m in re.finditer(r'<a[^>]+href="([^"]+)"[^>]*class=.result-link.[^>]*>(.*?)</a>', page, re.S):
+        href = html.unescape(m.group(1))
+        u = re.search(r"[?&]uddg=([^&]+)", href)
+        if u:
+            href = urllib.parse.unquote(u.group(1))
+        if href.startswith(("http://", "https://")):
+            hits.append((strip_html(m.group(2)), href, ""))
+        if len(hits) >= count:
+            break
+    return hits, "DuckDuckGo"
+
+
+def google_news(query, count=8):
+    """Google News' feed for a search, last day; the links are Google's redirects, the source is in the title."""
+    url = "https://news.google.com/rss/search?" + urllib.parse.urlencode(
+        {"q": f"{query} when:1d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
+    _, _, raw = http(url, timeout=20, max_bytes=2_000_000)
+    xml = raw.decode("utf-8", "replace")
+    hits = []
+    for item in re.findall(r"<item>(.*?)</item>", xml, re.S)[:count]:
+        def tag(name):
+            m = re.search(rf"<{name}(?:\s[^>]*)?>(.*?)</{name}>", item, re.S)
+            return html.unescape(re.sub(r"^\s*<!\[CDATA\[|]]>\s*$", "", m.group(1)).strip()) if m else ""
+        title, link = strip_html(tag("title")), tag("link")
+        if title and link.startswith(("http://", "https://")):
+            hits.append((title, link, tag("pubDate")))
+    return hits
+
+
+def hits_text(hits):
+    return "\n".join(f"{i + 1}. {t} — {u}\n   {s}" for i, (t, u, s) in enumerate(hits)) or "Nothing found."
+
+
+def text_of(raw, charset):
+    """Bytes as text in the charset an email names; an unknown name (charset=x-bogus) falls back to UTF-8 instead of
+    failing the whole run (one stranger's email could otherwise stop every email summary)."""
+    try:
+        return raw.decode(charset or "utf-8", "replace")
+    except LookupError:
+        return raw.decode("utf-8", "replace")
+
+
+def decode(h):
+    out = []
+    for part, enc in email.header.decode_header(h or ""):
+        out.append(text_of(part, enc) if isinstance(part, bytes) else part)
+    return "".join(out)
+
+
+def mail_text(msg):
+    if msg.is_multipart():
+        plain = html_part = None
+        for p in msg.walk():
+            if p.get_content_maintype() == "multipart" or p.get("Content-Disposition", "").startswith("attachment"):
+                continue
+            if p.get_content_type() == "text/plain" and plain is None:
+                plain = p
+            elif p.get_content_type() == "text/html" and html_part is None:
+                html_part = p
+        msg = plain or html_part
+        if msg is None:
+            return ""
+    payload = msg.get_payload(decode=True) or b""
+    text = text_of(payload, msg.get_content_charset())
+    return strip_html(text) if msg.get_content_type() == "text/html" else text
+
+
+def mailboxes():
+    """Every email account the app sent ("imaps", app 5.5+), else the one of older apps ("imap")."""
+    boxes = config().get("imaps")
+    if not isinstance(boxes, list):
+        boxes = [config().get("imap", {})]
+    return [b for b in boxes if isinstance(b, dict) and b.get("host") and b.get("user") and b.get("password")]
+
+
+MAIL_PINS = os.path.join(DATA, "mail_pins.json")
+
+
+def check_mail_pin(key, der):
+    """A mail server's certificate ([der]) pinned on first contact; afterwards it must stay the same."""
+    if not der:
+        raise RuntimeError("the server showed no certificate")
+    fp = hashlib.sha256(der).hexdigest()
+    try:
+        with open(MAIL_PINS) as f:
+            pins = json.load(f)
+    except (OSError, ValueError):
+        pins = {}
+    if key not in pins:
+        pins[key] = fp
+        save(MAIL_PINS, pins)
+        log(f"Email: certificate of {key} pinned ({fp[:16]}…)")
+    elif pins[key] != fp:
+        raise RuntimeError(f"the certificate of {key} differs from the pinned one (set up anew? Forget certificate in the app)")
+
+
+def fetch_mail(c, since, unread_only, limit):
+    """One account's mail since [since]: [(when, msg)], newest first."""
+    if c.get("ssl", True):
+        m = imaplib.IMAP4_SSL(c["host"], int(c.get("port", 993)), ssl_context=ssl.create_default_context(), timeout=30)
+    elif c.get("pin"):
+        # Its own certificate (Proton's Bridge, agent 2.6.7): STARTTLS without the usual check, then the certificate
+        # pinned the first time and required to stay the same, before the password is sent.
+        m = imaplib.IMAP4(c["host"], int(c.get("port", 143)), timeout=30)
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        m.starttls(ssl_context=ctx)
+        try:
+            # A new pin after "Forget certificate" in the app (agent 2.6.7): its count is part of the key.
+            check_mail_pin(f"{c['host'].strip().lower()}:{c.get('port', 143)}#{int(c.get('pin_reset', 0))}",
+                           m.sock.getpeercert(binary_form=True))
+        except Exception:
+            m.shutdown()
+            raise
+    else:
+        m = imaplib.IMAP4(c["host"], int(c.get("port", 143)), timeout=30)
+        m.starttls(ssl_context=ssl.create_default_context())  # never a password in plain text
+    found = []
+    try:
+        m.login(c["user"], c["password"])
+        m.select("INBOX", readonly=True)  # read-only: nothing is marked as read
+        crit = ["SINCE", (since - dt.timedelta(days=1)).strftime("%d-%b-%Y")] + (["UNSEEN"] if unread_only else [])
+        _, data = m.search(None, *crit)
+        ids = data[0].split()[-120:]
+        for i in reversed(ids):
+            # One odd message (no body in the answer, a date that doesn't parse) is skipped or dated "unknown",
+            # never the end of the whole summary.
+            _, parts = m.fetch(i, "(BODY.PEEK[])")
+            raw = parts[0][1] if parts and isinstance(parts[0], tuple) and len(parts[0]) > 1 else None
+            if not isinstance(raw, (bytes, bytearray)):
+                continue
+            msg = email.message_from_bytes(raw)
+            try:
+                when = email.utils.parsedate_to_datetime(msg.get("Date")) if msg.get("Date") else None
+            except (TypeError, ValueError, IndexError):
+                when = None
+            if when and when.tzinfo and when < since:
+                continue
+            found.append((when, msg))
+            if len(found) >= limit:
+                break
+    finally:
+        try:
+            m.logout()
+        except Exception:
+            pass
+    return found
+
+
+def read_email(hours=24, unread_only=False, limit=25):
+    """Every account, merged newest first; with more than one, each email says which account it came to."""
+    boxes = mailboxes()
+    if not boxes:
+        raise RuntimeError("Email isn't set up in the app (Automate → Connectors).")
+    since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=max(1, min(int(hours), 336)))
+    found, failed = [], []
+    for c in boxes:
+        try:
+            found += [(when, msg, c["user"] if len(boxes) > 1 else None) for when, msg in fetch_mail(c, since, unread_only, limit)]
+        except Exception:
+            # One account that fails (password changed, server down) doesn't stop the others.
+            if len(boxes) == 1:
+                raise
+            failed.append(c["user"])
+    if len(failed) == len(boxes):
+        raise RuntimeError("None of the email accounts answered: " + ", ".join(failed) + ".")
+    note = f"\n\n(Couldn't read {', '.join(failed)}.)" if failed else ""
+    oldest = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+    found.sort(key=lambda f: f[0] if f[0] and f[0].tzinfo else oldest, reverse=True)
+    found = found[:limit]
+    if not found:
+        return f"No {'unread ' if unread_only else ''}emails in the last {hours} hours.{note}"
+    out = []
+    for when, msg, to in found:
+        body = re.sub(r"\s+", " ", mail_text(msg)).strip()[:1200]
+        at = when.astimezone(zone()).strftime("%a %d %b %H:%M") if when and when.tzinfo else ""
+        to_line = f"To: {to}\n" if to else ""
+        out.append(f"From: {decode(msg.get('From'))}\n{to_line}Date: {at}\nSubject: {decode(msg.get('Subject'))}\n{body}")
+    return f"{len(out)} emails from the last {hours} hours (newest first):\n\n" + "\n\n---\n\n".join(out) + note
+
+
+def ics_time(value, params, ZONE):
+    if re.fullmatch(r"\d{8}", value):
+        return dt.datetime.strptime(value, "%Y%m%d").replace(tzinfo=ZONE), True
+    if value.endswith("Z"):
+        return dt.datetime.strptime(value, "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc).astimezone(ZONE), False
+    tz = ZONE
+    m = re.search(r"TZID=([^;:]+)", params)
+    if m:
+        try:
+            tz = ZoneInfo(m.group(1))
+        except Exception:
+            pass
+    return dt.datetime.strptime(value[:15], "%Y%m%dT%H%M%S").replace(tzinfo=tz).astimezone(ZONE), False
+
+
+def read_calendar(rng="today"):
+    """Every calendar link the app sent (one or several), merged into one list by time, each event with its calendar."""
+    cfg = config()
+    urls = [u for u in (cfg.get("ics_urls") or [cfg.get("ics_url", "")]) if isinstance(u, str) and u.strip()]
+    if not urls:
+        raise RuntimeError("No calendar link: add your calendar's private iCal link in the app (Connectors → NAS agent).")
+    ZONE = zone()
+    today = dt.datetime.now(ZONE).replace(hour=0, minute=0, second=0, microsecond=0)
+    start, end = {"tomorrow": (today + dt.timedelta(days=1), today + dt.timedelta(days=2)),
+                  "week": (today, today + dt.timedelta(days=7))}.get(rng, (today, today + dt.timedelta(days=1)))
+    events, problems = [], []
+    for i, url in enumerate(urls[:10], 1):
+        try:
+            link = re.sub(r"^webcals?://", "https://", url.strip(), flags=re.I)  # webcal:// is the same link over https
+            if not link.lower().startswith(("http://", "https://")):
+                raise RuntimeError("not a web address")  # never a file on the NAS (file://…)
+            _, _, raw = http(link, timeout=30, max_bytes=8_000_000)
+            name, found = parse_ics(raw, start, end, ZONE)
+            name = name or f"Calendar {i}"
+            events += [ev + (name,) for ev in found]
+        except Exception as e:  # one calendar failing doesn't hide the others (the link itself isn't repeated: it's a secret)
+            problems.append(f"calendar {i} couldn't be read ({e.__class__.__name__})")
+    if problems and not events and len(problems) == len(urls[:10]):
+        raise RuntimeError("The calendar couldn't be read: " + "; ".join(problems))
+    events.sort(key=lambda x: x[0])
+    label = {"tomorrow": "tomorrow", "week": "the next 7 days"}.get(rng, "today")
+    note = ("\n(" + "; ".join(problems) + ")") if problems else ""
+    if not events:
+        return f"No events {label}." + note
+    several = len(urls) > 1
+    out = []
+    for b, e, allday, title, loc, cal in events[:120]:
+        when = "all day" if allday else f"{b:%H:%M}" if e == b else f"{b:%H:%M}–{e:%H:%M}"
+        out.append(f"{b:%a %d %b} {when}: {title}" + (f" @ {loc}" if loc else "") + (f" [{cal}]" if several else ""))
+    return f"Events {label}" + (" (from several calendars, each marked in brackets)" if several else "") + ":\n" + "\n".join(out) + note
+
+
+def parse_ics(raw, start, end, ZONE):
+    """The calendar's own name (X-WR-CALNAME, if it has one) and its events between start and end."""
+    lines = raw.decode("utf-8", "replace").replace("\r\n ", "").replace("\n ", "").splitlines()
+    cal_name = next((l.split(":", 1)[1].strip() for l in lines if l.startswith("X-WR-CALNAME") and ":" in l), "")
+    events, ev = [], None
+    for line in lines:
+        if line == "BEGIN:VEVENT":
+            ev = {}
+        elif line == "END:VEVENT" and ev is not None:
+            if "start" in ev:
+                b, allday = ev["start"]
+                # Without an end: an all-day event lasts its day, another one is a moment (both are shown).
+                e = ev.get("end", (b + dt.timedelta(days=1) if allday else b, allday))[0]
+                # Daily and weekly repeats are expanded into the range (until UNTIL); other rules show their first date.
+                rule = ev.get("rrule", "")
+                freq = re.search(r"FREQ=(\w+)", rule)
+                step = {"DAILY": dt.timedelta(days=1), "WEEKLY": dt.timedelta(weeks=1)}.get(freq.group(1) if freq else "")
+                until_m = re.search(r"UNTIL=(\d{8})", rule)
+                until = dt.datetime.strptime(until_m.group(1), "%Y%m%d").replace(tzinfo=ZONE) + dt.timedelta(days=1) if until_m else None
+                dur = e - b
+                if step and b + dur <= start:
+                    b += ((start - b - dur) // step + 1) * step  # jump to the first repeat that can reach the range
+                n = 0
+                while b < end and n < 400 and (until is None or b < until):
+                    if b + dur > start or (not dur and b >= start):
+                        events.append((b, b + dur, allday, ev.get("summary", "(no title)"), ev.get("location", "")))
+                    if not step:
+                        break
+                    b, n = b + step, n + 1
+            ev = None
+        elif ev is not None and ":" in line:
+            key, value = line.split(":", 1)
+            name, _, params = key.partition(";")
+            # A time that doesn't parse loses that event (no start) or its end, not the whole calendar.
+            if name == "DTSTART":
+                try:
+                    ev["start"] = ics_time(value, params, ZONE)
+                except ValueError:
+                    pass
+            elif name == "DTEND":
+                try:
+                    ev["end"] = ics_time(value, params, ZONE)
+                except ValueError:
+                    pass
+            elif name == "SUMMARY":
+                ev["summary"] = value.replace("\\,", ",").replace("\\n", " ")
+            elif name == "LOCATION":
+                ev["location"] = value.replace("\\,", ",")
+            elif name == "RRULE":
+                ev["rrule"] = value
+    return cal_name.replace("\\,", ","), events

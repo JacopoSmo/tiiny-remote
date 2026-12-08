@@ -128,6 +128,9 @@ dependencies {
     testImplementation("org.json:json:20240303")
     // Starting the app in a test (Robolectric): a crash at start shows in CI, not on the phone.
     testImplementation("org.robolectric:robolectric:4.14.1")
+    // Screen tests: the app's screens driven as a person would (ScreenTest.kt), on Robolectric.
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("androidx.work:work-testing:2.10.0")
 }
