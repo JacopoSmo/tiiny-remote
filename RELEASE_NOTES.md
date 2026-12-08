@@ -9,6 +9,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.8.1** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.6
+- **Legend complete:** the remaining marks have entries too: ▴ ▾ (a panel open or closed), ▼ ▲ (a table's
+  sort), ◂ (back in a menu), ▸ (more inside a menu), ◩ (transparent background) and ▫ (a model of a kind without
+  its own sign).
+
 ## What's new in 5.8.5
 - **System test kept:** the last check (only that one) stays, with its date, also after a restart, until the next
   replaces it. TiinyOS shows its own version now (not a package's).
