@@ -92,22 +92,22 @@ dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
 
-    implementation("androidx.core:core-ktx:1.19.1")
-    implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // The optional daily check for a newer Tiiny Remote.
-    implementation("androidx.work:work-runtime-ktx:2.12.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     // Settings → Privacy → App lock (fingerprint, face or the phone's screen lock).
-    implementation("androidx.biometric:biometric:1.4.0")
+    implementation("androidx.biometric:biometric:1.1.0")
     // biometric brings Fragment 1.2.5, whose FragmentActivity refuses the request codes of the ActivityResult API
     // (every picker, camera and file chooser failed): the current Fragment has no such check.
-    implementation("androidx.fragment:fragment-ktx:1.9.1")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
 
     // Automations: reading email over IMAP (read-only).
     implementation("com.sun.mail:android-mail:1.6.7")
@@ -128,8 +128,8 @@ dependencies {
     testImplementation("org.json:json:20240303")
     // Starting the app in a test (Robolectric): a crash at start shows in CI, not on the phone.
     testImplementation("org.robolectric:robolectric:4.14.1")
-    testImplementation("androidx.test:core:1.7.0")
-    testImplementation("androidx.work:work-testing:2.12.0")
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("androidx.work:work-testing:2.10.0")
 }
 
 // Each automated check by name in the build log, and the full reason when one fails.
