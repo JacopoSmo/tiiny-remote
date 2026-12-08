@@ -7,7 +7,7 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.1** (Automate → Connectors → Set up NAS, step 5).
+- Update the NAS agent to **2.9.2** (Automate → Connectors → Set up NAS, step 5).
 
 ## What's new in 5.8.14 (NAS agent 2.9.2)
 - **The log stays after a restart:** the newest 500 entries (already without keys, passwords and email addresses) are
