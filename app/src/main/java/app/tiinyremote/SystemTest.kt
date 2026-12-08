@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -309,6 +310,10 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
                 Text(c.name + if (c.reason.isNotBlank()) ": ${c.reason}" else "", style = MaterialTheme.typography.bodySmall)
                 if (c.state == "fail" && c.hint.isNotBlank()) Text("→ ${c.hint}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+        // Something failed: the test's lines and what led to them, explained by your Tiiny in a new chat.
+        if (!report.running && report.checks.any { it.state == "fail" }) TextButton(onClick = { Nav.request.value = "analyse@${report.at}" }) {
+            BtnLabel("Analyse", symbol = "🔬")
         }
     }
 }

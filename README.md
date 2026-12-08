@@ -61,7 +61,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇄ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.1; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.2; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent
@@ -84,7 +84,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **VPN:** automatic WireGuard switching (on away from home, off at home), 🛡 in the status bar while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.
   DuckDuckGo's App Tracking Protection) isn't taken for WireGuard.
 - **Activity:** one colour-coded log with filters (⚠ Issues), 🔬 Analyse (your Tiiny explains the log in a new chat of the
-  project Log analysis) and Share (secrets and the phone's own address removed).
+  project Log analysis; ✍ Note adds what you know; also beside errors) and the newest 500 entries kept encrypted
+  across restarts and Share (secrets and the phone's own address removed).
   🔍 Search the log.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
 - **Help:** a welcome tour at the first start and a ? beside every page's title. A greyed-out control says why when

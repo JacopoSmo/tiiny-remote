@@ -27,6 +27,7 @@ object CrashNote {
                         t.stackTrace.take(12).joinToString("\n") { "  at $it" }
                 }
                 file(app).writeText("$version · ${thread.name}\n$frames")
+                runCatching { ApiLog.add("The app crashed: ${e.javaClass.simpleName}: ${e.message ?: ""}", "Device", isProblem = true); LogKeep.flush() }
                 // When, by the same clock as the start's own note (a file's time can be rounded to the second).
                 app.getSharedPreferences("crash", Context.MODE_PRIVATE).edit().putLong("crashed", System.currentTimeMillis()).commit()
             }

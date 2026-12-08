@@ -38,7 +38,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.9.1"
+VERSION = "2.9.2"
 DATA = os.environ.get("DATA_DIR", "/data")
 # The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
 # AGENT_TOKEN from docker-compose.yml (2.9.0).
@@ -123,7 +123,19 @@ PORT = int(os.environ.get("PORT", "8765"))
 LOCK = threading.Lock()
 RUN_LOCK = threading.Lock()  # one automation at a time on the Tiiny (two at once share its speed; a load during writing can upset the NPU)
 RUNNING = set()  # "app:automation id" running right now
-CTX = threading.local()  # which app's setup the current thread works with (CTX.app)
+CTX = threading.local()  # which app's setup the current thread works with (CTX.app); CTX.tokens while a run counts
+
+
+def count_tokens(o):
+    """Adds a chat answer's tokens (prompt and answer, as the Tiiny counted them) to the run under way (2.9.2: the
+    token budget in Automate)."""
+    u = o.get("usage") if isinstance(o, dict) else None
+    if isinstance(u, dict) and hasattr(CTX, "tokens"):
+        n = u.get("total_tokens") or (u.get("prompt_tokens") or 0) + (u.get("completion_tokens") or 0)
+        try:
+            CTX.tokens += int(n)
+        except (TypeError, ValueError):
+            pass
 APP_RE = re.compile(r"[a-z]{1,16}")
 CONFIG_F = os.path.join(DATA, "config.json")
 RUNS_F = os.path.join(DATA, "runs.json")
@@ -343,7 +355,10 @@ def tiiny(path, body=None, timeout=60, method=None, retries=True):
             raise RuntimeError(f"The Tiiny answered HTTP {e.code}: {detail[:300]}")
         except OSError as e:
             raise RuntimeError(f"The Tiiny can't be reached from the NAS ({e}).")
-    return json.loads(text) if text.startswith(("{", "[")) else {}
+    o = json.loads(text) if text.startswith(("{", "[")) else {}
+    if path.startswith("/v1/chat/completions"):
+        count_tokens(o)
+    return o
 
 
 def own_prefixes():
@@ -1170,6 +1185,7 @@ def notify(title, text, strict=False, private=False):
 
 def run(a, app="normal"):
     CTX.app = app
+    CTX.tokens = 0
     aid = app + ":" + a.get("id", "")
     with LOCK:
         if aid in RUNNING:
@@ -1196,7 +1212,9 @@ def run(a, app="normal"):
         with LOCK:
             RUNNING.discard(aid)
     r = {"id": uuid.uuid4().hex[:12], "automation_id": a.get("id", ""), "app": app, "name": a.get("name", ""), "at": int(time.time() * 1000),
-         "ok": ok, "text": text, "where": "nas", "model": model.split("/")[-1], "steps": steps}
+         "ok": ok, "text": text, "where": "nas", "model": model.split("/")[-1], "steps": steps,
+         "tokens": getattr(CTX, "tokens", 0)}
+    CTX.__dict__.pop("tokens", None)
     add_run(r)
     log(f"{a.get('name')}: {'done' if ok else 'failed: ' + text[:200]} ({int(time.time() - started)} s)")
     if a.get("notify", True) or not ok:
@@ -1444,7 +1462,10 @@ def call(method, path, body=None, timeout=600, stream=False):
 def call_json(method, path, body=None, timeout=600):
     code, raw = call(method, path, body, timeout)
     try:
-        return code, json.loads(raw.decode("utf-8", "replace") or "{}")
+        o = json.loads(raw.decode("utf-8", "replace") or "{}")
+        if path.startswith("/v1/chat/completions"):
+            count_tokens(o)
+        return code, o
     except ValueError:
         return code, {"error": raw.decode("utf-8", "replace")[:300]}
 
@@ -2283,6 +2304,7 @@ def chat_streamed(jid, model, body, say, info=None):
                 d = ch.get("delta") or {}
             except (ValueError, AttributeError, IndexError):
                 continue
+            count_tokens(o)
             if info is not None:
                 if ch.get("finish_reason"):
                     info["finish"] = ch["finish_reason"]

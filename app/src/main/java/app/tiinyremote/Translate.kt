@@ -156,10 +156,13 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 Text("Record someone speaking, or pick an audio file.", style = MaterialTheme.typography.bodySmall)
                 AudioInput(audio) { audio = it }
             }
-            else -> OutlinedTextField(
-                input, { input = it }, minLines = 4, modifier = Modifier.fillMaxWidth(),
-                label = { Text("Text to translate") },
-            )
+            else -> Box {
+                OutlinedTextField(
+                    input, { input = it }, minLines = 4, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Text to translate") },
+                )
+                ClearX(input.isNotEmpty(), { input = "" }, Modifier.align(Alignment.BottomEnd))
+            }
         }
         needs?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         val ready = needs == null && busy == null && when (mode) {

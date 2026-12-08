@@ -66,6 +66,14 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
+    // ---- The log across restarts
+    var keepLog by remember { mutableStateOf(LogKeep.on(ctx)) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(checked = keepLog, onCheckedChange = { keepLog = it; LogKeep.setOn(ctx, it) })
+        Spacer(Modifier.width(10.dp))
+        Text("Keep the log after a restart: the newest ${LogKeep.KEEP} entries, encrypted on this phone, without keys or passwords. Off deletes them.")
+    }
+
     // ---- Backup
     val c = remember { AutoStore(ctx).connectors() }
     val scope = rememberCoroutineScope()

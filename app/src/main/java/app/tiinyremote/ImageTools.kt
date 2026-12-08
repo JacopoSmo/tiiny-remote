@@ -408,13 +408,16 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
             }
             if (advanced) {
                 LabelRow("Negative prompt", "what to avoid")
-                OutlinedTextField(
-                    value = negative,
-                    onValueChange = { negative = it; st.setSetting("img.$mid.neg", it) },
-                    placeholder = { Text("e.g. text, extra fingers, oversaturated colours") },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Box {
+                    OutlinedTextField(
+                        value = negative,
+                        onValueChange = { negative = it; st.setSetting("img.$mid.neg", it) },
+                        placeholder = { Text("e.g. text, extra fingers, oversaturated colours") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    ClearX(negative.isNotEmpty(), { negative = ""; st.setSetting("img.$mid.neg", "") }, Modifier.align(Alignment.BottomEnd))
+                }
                 LabelRow("Seed", if (seedLocked) "locked" else if (seed.isNotBlank()) "used once, then re-rolled" else "new each run")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
@@ -611,10 +614,13 @@ private fun CharacterDialog(ch: PicCharacter, onClose: () -> Unit, onDelete: () 
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
-                    desc, { desc = it.take(600) }, label = { Text("How they look") }, minLines = 3, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("e.g. a small scruffy wheat-coloured terrier with one folded left ear and a red collar") },
-                )
+                Box {
+                    OutlinedTextField(
+                        desc, { desc = it.take(600) }, label = { Text("How they look") }, minLines = 3, modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("e.g. a small scruffy wheat-coloured terrier with one folded left ear and a red collar") },
+                    )
+                    ClearX(desc.isNotEmpty(), { desc = "" }, Modifier.align(Alignment.BottomEnd))
+                }
                 Text(
                     "Colours, clothes, hair and marks work best. Used word for word, with the seed, in every image.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

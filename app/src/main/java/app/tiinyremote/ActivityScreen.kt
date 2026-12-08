@@ -85,6 +85,31 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     // Long-press picks entries: then Share and Copy send only those (an error with what came before and after it).
     var picked by remember { mutableStateOf(setOf<Long>()) }
     val pickedEntries = entries.filter { it.id in picked }
+    // ✍ Note: what you know about the chosen entries, for every later 🔬 Analyse.
+    var noteAsk by remember { mutableStateOf(false) }
+    if (noteAsk) {
+        var note by remember { mutableStateOf("") }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { noteAsk = false },
+            title = { ClosableTitle({ noteAsk = false }) { Text("Note for Analyse") } },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "What you know about the ${pickedEntries.size} chosen entr${if (pickedEntries.size == 1) "y" else "ies"}. Saved as a file of the project Log analysis: 🔬 Analyse finds it among the project's files and takes it into account. Change or remove it there.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Field(note, { note = it.take(1000) }, "Your note", lines = 3, placeholder = "e.g. This NPU warning right after loading is harmless.")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { st.addLogNote(pickedEntries, note); noteAsk = false; picked = emptySet() },
+                    enabled = note.isNotBlank(), modifier = Modifier.whyOff(off(note.isBlank() to "Write the note first.")),
+                ) { BtnLabel("Save", symbol = "✓") }
+            },
+            dismissButton = { TextButton(onClick = { noteAsk = false }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },
+        )
+    }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var showFaults by remember { mutableStateOf(false) }
     if (showFaults) ScaledAlertDialog(
@@ -151,6 +176,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
+            TextButton(onClick = { noteAsk = true }) { BtnLabel("Note", symbol = "✍") }
             TextButton(onClick = { st.analyseLog(buildReport(ctx, s, picked = pickedEntries)); picked = emptySet() }) { BtnLabel("Analyse", symbol = "🔬") }
             TextButton(onClick = { shareLog(ctx, s, picked = pickedEntries) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
             TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(buildReport(ctx, s, picked = pickedEntries))); picked = emptySet() }) {

@@ -186,7 +186,22 @@ fun AppRoot(vm: MainViewModel) {
     }
     BackHandler(enabled = canGoBack) { back() }
     // A notification can ask for a screen (an automation's result opens Automate).
+    // 🩺 Nightly System test (NightCheck): looked at every 10 minutes while the app runs.
+    val nightCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(10 * 60_000L)
+            if (NightCheck.due(nightCtx) && !st.tests.system.value.running) {
+                NightCheck.ran(nightCtx)
+                st.tests.systemTest(vm)
+                kotlinx.coroutines.delay(2_000)
+                while (st.tests.system.value.running) kotlinx.coroutines.delay(5_000)
+                NightCheck.report(nightCtx, st.tests.system.value)
+            }
+        }
+    }
     val navRequest by Nav.request.collectAsState()
+    val navCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(navRequest) {
         // From a notification, a Quick Settings tile, the widget or the icon's long-press menu (QuickAccess).
         when (navRequest) {
@@ -204,6 +219,11 @@ fun AppRoot(vm: MainViewModel) {
             "models" -> goTab(0)
             "vpn" -> { goTab(4); Nav.focus.value = "vpn" }
             "activity" -> goTab(3)
+            // 🔬 Analyse beside an error: the last minutes of the log to a new chat in Log analysis.
+            "analyse" -> st.analyseLog(buildReport(navCtx, s, picked = recentEntries()))
+            else -> navRequest?.takeIf { it.startsWith("analyse@") }?.let { r ->
+                st.analyseLog(buildReport(navCtx, s, picked = recentEntries(r.substringAfter('@').toLongOrNull() ?: 0L)))
+            }
         }
         Nav.request.value = null
     }

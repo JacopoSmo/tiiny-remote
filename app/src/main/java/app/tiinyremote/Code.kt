@@ -353,6 +353,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         },
                     )
                 },
+                trailingIcon = if (input.isNotEmpty()) { { ClearX(true, { input = "" }) } } else null,
             )
             Spacer(Modifier.width(6.dp))
             if (busy != null) {

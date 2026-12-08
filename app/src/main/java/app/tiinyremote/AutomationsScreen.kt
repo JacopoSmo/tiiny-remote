@@ -289,6 +289,29 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         if (sources.size > 1) SettingDropdown("From", listOf("" to "All automations") + sources, from) { fromPicked = it }
         if (searching) SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Names and results")
     }
+    // 🪙 Token budget: what the automations used today and in the last 7 days, the biggest first (counted from 5.8.14
+    // and NAS agent 2.9.2 on), so one that runs away (a loop, a too-broad email rule) shows.
+    if (marked.isEmpty() && all0.any { it.tokens > 0 }) {
+        var budgetOpen by remember { mutableStateOf(false) }
+        val now = System.currentTimeMillis()
+        val dayStart = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val week = all0.filter { now - it.at < 7 * 86_400_000L }
+        val today = week.filter { it.at >= dayStart }.sumOf { it.tokens }
+        val perName = week.groupBy { it.name }.mapValues { (_, l) -> l.sumOf { it.tokens } to l.size }.entries.sortedByDescending { it.value.first }
+        TextButton(onClick = { budgetOpen = !budgetOpen }) {
+            SignText((if (budgetOpen) "▾ " else "▸ ") + "🪙 Tokens: ${fmtTokens(today)} today · ${fmtTokens(week.sumOf { it.tokens })} in 7 days")
+        }
+        if (budgetOpen) Column(Modifier.padding(start = 12.dp)) {
+            for ((name, v) in perName) Text(
+                "$name: ${fmtTokens(v.first)} in ${v.second} run${if (v.second == 1) "" else "s"}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(
+                "Prompts and answers, as the Tiiny counted them; runs before 5.8.14 (NAS: agent 2.9.2) weren't counted.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
     if (all0.isEmpty()) Text("No results yet. Run an automation, or wait for its time.", style = MaterialTheme.typography.bodyMedium)
     else if (all.isEmpty()) Text("No result matches.", style = MaterialTheme.typography.bodyMedium)
     else if (marked.isEmpty()) Text(
@@ -317,7 +340,8 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
                     color = if (r.ok) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
                 )
                 Text(
-                    fmtTime(r.at) + (if (r.where == "nas") " · NAS" else " · phone") + (r.model.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
+                    fmtTime(r.at) + (if (r.where == "nas") " · NAS" else " · phone") + (r.model.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "") +
+                        (if (r.tokens > 0) " · ${fmtTokens(r.tokens)} tokens" else ""),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -457,8 +481,11 @@ private fun AutomationEditor(
                 }
                 // 4. Task
                 Text(if (a.kind == "agent") "Goal" else "What to do with it", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(a.instruction, { a = a.copy(instruction = it.take(2000)) }, minLines = 3, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(if (a.kind == "agent") "e.g. Find this week's best offers for a wing foil board under 900 CHF" else "e.g. Summarise in 5 bullet points") })
+                Box {
+                    OutlinedTextField(a.instruction, { a = a.copy(instruction = it.take(2000)) }, minLines = 3, modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(if (a.kind == "agent") "e.g. Find this week's best offers for a wing foil board under 900 CHF" else "e.g. Summarise in 5 bullet points") })
+                    ClearX(a.instruction.isNotEmpty(), { a = a.copy(instruction = "") }, Modifier.align(Alignment.BottomEnd))
+                }
                 // 5. Result
                 // Android 13 on: notices need the permission, asked here (without it, no result and no failure showed).
                 val notifyCtx = LocalContext.current
@@ -523,3 +550,6 @@ private fun normTime(t: String): String? {
     val h = m.groupValues[1].toInt(); val min = m.groupValues[2].toInt()
     return if (h in 0..23 && min in 0..59) String.format(java.util.Locale.ROOT, "%02d:%02d", h, min) else null
 }
+
+/** A token count, with the phone's thousands marks (12’345 in Switzerland). */
+internal fun fmtTokens(n: Int): String = "%,d".format(n)

@@ -140,6 +140,8 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔋" to "Battery saver: the app checks less often",
         "👆" to "Greyed out? Tap it: it says why",
         "↗" to "Shared from another app (Share → Tiiny Remote)",
+        "🪙" to "Tokens the automations used, today and in 7 days (Automate → Results)",
+        "✍" to "Note (Activity, entries chosen): what you know about them, taken into account by Analyse",
         "🔬" to "Analyse (Activity): your Tiiny explains the log shown, in a new chat of the project Log analysis",
         "✓ ✗ —" to "Works, fails, skipped (System test and other checks)",
         "● ○" to "Loaded, not loaded (models)",
@@ -164,7 +166,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "📜" to "A set-up guide, with what it sets up beside it (Automate → Connectors: IMAP, Proton, iCal, NAS, ntfy, temperatures; Settings: SearXNG)",
         "⊘" to "Revoke or forget: the calendar access, a pinned certificate (Automate → Connectors); what Start learnt from use (Start settings)",
         "🌐" to "Code → Preview: open the page in Chrome (the camera, the microphone and everything else a browser offers)",
-        "🌡" to "The Tiiny's hottest sensor (status bar; read by the NAS agent, Connectors → Set up temperatures)",
+        "🌡" to "The Tiiny's hottest sensor (status bar; read by the NAS agent, Connectors → Set up temperatures); heat alert above your limit (Settings → In the background)",
         "🗃" to "Copies the Tiiny keeps of texts and chats (Chat's history, Create, Gallery)",
         "↩" to "Undo a delete (the bar at the bottom)",
         "✎" to "Change an image (Create, Start)",
@@ -682,6 +684,38 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     if (it) askIfNeeded()
                 })
             }
+            // 🩺 Nightly System test
+            var nightOn by remember { mutableStateOf(NightCheck.on(ctx)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("🩺 System test each night", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Between 3 and 5, while the app runs in the background (Stay connected helps; swiped away from recent apps, it doesn't run). A notification only when something fails (a newer app version doesn't count); tapping it opens 🔬 Analyse for that night.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = nightOn, onCheckedChange = { nightOn = it; NightCheck.set(ctx, it); if (it) askIfNeeded() })
+            }
+            // 🌡 Heat alert
+            var heatOn by remember { mutableStateOf(HeatAlert.on(ctx)) }
+            var heatLimit by remember { mutableStateOf(HeatAlert.limit(ctx).toFloat()) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("🌡 Heat alert above ${heatLimit.toInt()} °C", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "A notification when the Tiiny's hottest sensor goes above it (needs its temperatures: the NAS agent reads them). " +
+                            "While the app is away, with Stay connected on, checked every 5 minutes. Create warns before a long job too.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = heatOn, onCheckedChange = { heatOn = it; HeatAlert.set(ctx, it, heatLimit.toInt()); if (it) askIfNeeded() })
+            }
+            if (heatOn) androidx.compose.material3.Slider(
+                value = heatLimit, onValueChange = { heatLimit = it.toInt().toFloat() }, valueRange = 60f..95f, steps = 34,
+                onValueChangeFinished = { HeatAlert.set(ctx, heatOn, heatLimit.toInt()) },
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Keep working in the background", style = MaterialTheme.typography.bodyLarge)

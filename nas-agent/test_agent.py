@@ -1410,3 +1410,19 @@ class KeyAndEvents291(unittest.TestCase):
         h = H()
         agent.rotate(h)
         self.assertEqual(h.code, 429)
+
+
+class TokenCount292(unittest.TestCase):
+    def test_counts_only_inside_a_run_and_falls_back_to_parts(self):
+        agent.CTX.__dict__.pop("tokens", None)
+        agent.count_tokens({"usage": {"total_tokens": 50}})  # no run: nothing to add to, no error
+        self.assertFalse(hasattr(agent.CTX, "tokens"))
+        agent.CTX.tokens = 0
+        try:
+            agent.count_tokens({"usage": {"total_tokens": 50}})
+            agent.count_tokens({"usage": {"total_tokens": 0, "prompt_tokens": 7, "completion_tokens": 3}})
+            agent.count_tokens({"usage": {"total_tokens": "many"}})
+            agent.count_tokens({"choices": []})
+            self.assertEqual(agent.CTX.tokens, 60)
+        finally:
+            agent.CTX.__dict__.pop("tokens", None)

@@ -113,8 +113,23 @@ class DeviceClient(url: String, private val key: String) {
         return call()
     }
 
+    /** Tokens of the chat answers through this client (prompts and answers, as the Tiiny counted them): an automation's budget. */
+    @Volatile var tokensUsed = 0
+        private set
+
+    private fun countUsage(o: JSONObject?) {
+        val u = o?.optJSONObject("usage") ?: return
+        val n = u.optInt("total_tokens").takeIf { it > 0 } ?: (u.optInt("prompt_tokens") + u.optInt("completion_tokens"))
+        if (n > 0) synchronized(this) { tokensUsed += n }
+    }
+
     /** log = false for frequent polls (device stats), so they don't push the useful entries out of the log. */
     fun request(method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 60, log: Boolean = true): Reply =
+        requestRaw(method, path, body, timeoutSec, log).also { r ->
+            if (path.startsWith("/v1/chat/completions") && r.code in 200..299) countUsage(runCatching { r.json() }.getOrNull())
+        }
+
+    private fun requestRaw(method: String, path: String, body: JSONObject?, timeoutSec: Int, log: Boolean): Reply =
         // A POST to /v1/… has a model at work: loads wait for it (NpuGate).
         if (method == "POST" && path.startsWith("/v1/")) NpuGate.work {
             if (path.startsWith("/v1/chat/completions")) Work.name(body)
@@ -438,6 +453,7 @@ class DeviceClient(url: String, private val key: String) {
         } finally {
             conn.disconnect()
         }
+        if (usage > 0 || prompt > 0) synchronized(this) { tokensUsed += usage.coerceAtLeast(0) + prompt.coerceAtLeast(0) }
         // The first piece isn't timed (it's the wait before writing), so it's left out of the count too.
         val tokens = (if (usage > 0) usage else pieces) - 1
         fun after(t: Long) = if (t == 0L) 0.0 else (t - sent) / 1e9
