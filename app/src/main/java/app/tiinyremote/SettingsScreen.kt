@@ -140,6 +140,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔋" to "Battery saver: the app checks less often",
         "👆" to "Greyed out? Tap it: it says why",
         "↗" to "Shared from another app (Share → Tiiny Remote)",
+        "✍" to "Note (Activity, entries chosen): what you know about them, for every Analyse",
         "🔬" to "Analyse (Activity): your Tiiny explains the log shown, in a new chat of the project Log analysis",
         "✓ ✗ —" to "Works, fails, skipped (System test and other checks)",
         "● ○" to "Loaded, not loaded (models)",

@@ -310,5 +310,9 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
                 if (c.state == "fail" && c.hint.isNotBlank()) Text("→ ${c.hint}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        // Something failed: the test's lines and what led to them, explained by your Tiiny in a new chat.
+        if (!report.running && report.checks.any { it.state == "fail" }) TextButton(onClick = { Nav.request.value = "analyse" }) {
+            BtnLabel("Analyse", symbol = "🔬")
+        }
     }
 }

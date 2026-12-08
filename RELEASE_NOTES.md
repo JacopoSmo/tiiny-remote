@@ -9,6 +9,17 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.9.1** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.14
+- **The log stays after a restart:** the newest 500 entries (already without keys, passwords and email addresses) are
+  kept encrypted on the phone and come back after a restart or a crash, with a line where the new start begins. A
+  crash is written to the log first. Off in Settings → Privacy and backup deletes them.
+- **🔬 Analyse beside errors** (with the next-step buttons) and **after a failed System test**: the last 15 minutes of
+  the log go to a new chat in Log analysis.
+- **✍ Note** (Activity, long-press entries): what you know about them is kept as a file of the project Log analysis;
+  every Analyse follows it.
+- **✕ clears** (tap twice) in Chat's and Code's message boxes, Translate, Automate's task, Make an image's negative
+  prompt, a character's description and the loop prompt.
+
 ## What's new in 5.8.13
 - **🔬 Analyse** (Activity, left of Share): what's shown, or the entries you chose, goes to a new chat in the project
   Log analysis with a prompt: what went wrong and why, what's normal, what to do next. A new chat each time, so an

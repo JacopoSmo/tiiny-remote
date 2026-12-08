@@ -117,6 +117,12 @@ internal fun pct(v: Double?): String {
 internal fun fmtSec(s: Int): String =
     if (s >= 60) "${s / 60} min" + (if (s % 60 > 0) " ${s % 60} s" else "") else "$s s"
 
+/** For 🔬 Analyse after an error or a failed System test: the last 15 minutes of the log (else the newest 50 entries). */
+internal fun recentEntries(): List<LogEntry> {
+    val now = System.currentTimeMillis()
+    return ApiLog.entries.value.filter { now - it.ms < 15 * 60_000L }.take(400).ifEmpty { ApiLog.entries.value.take(50) }
+}
+
 /** Everything useful for debugging in one text: status, the API log and the unlock log. No keys or passwords. */
 internal fun buildReport(ctx: Context, s: UiState, types: Set<String>? = null, errorsOnly: Boolean = false, picked: List<LogEntry>? = null): String {
     val version = try {

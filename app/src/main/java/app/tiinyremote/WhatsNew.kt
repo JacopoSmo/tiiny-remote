@@ -22,6 +22,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.14" to listOf(
+            Item(SIGN_ACTIVITY, "The log stays", "The newest 500 entries stay after a restart or a crash, encrypted on the phone (Settings → Privacy and backup).", "activity", "Activity"),
+            Item("🔬", "Analyse where it went wrong", "Errors and a failed System test have 🔬 Analyse: the last 15 minutes of the log, explained in a new chat."),
+            Item("✍", "Notes for Analyse", "Activity: long-press entries, ✍ Note what you know about them; every Analyse follows it.", "activity", "Activity"),
+            Item("✕", "Clear more fields", "Chat, Code, Translate, Automate's task, the negative prompt, a character and the loop prompt: ✕ clears (tap twice)."),
+        ),
         "5.8.13" to listOf(
             Item("🔬", "Analyse the log", "Activity → 🔬 Analyse: your Tiiny explains what's shown, in a new chat of the project Log analysis.", "activity", "Activity"),
             Item("✨", "Start in a new order", "Asking first, then making things, then the tests; Original order under the tiles brings it back."),

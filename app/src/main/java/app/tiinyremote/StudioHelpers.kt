@@ -251,21 +251,40 @@ internal const val ANALYSE_LOG_PROMPT =
         "HTTP 2xx worked; 401 or \"refused the token\" is a wrong token or key; other 4xx were refused; 5xx failed on the " +
         "other side. \"Can't be reached\", \"timed out\" or \"no route\" is the network (at home, or the VPN on?). " +
         "\"Certificate differs\" means the NAS agent's certificate changed. NPU faults come from the Tiiny itself. " +
-        "Keys, passwords and email addresses were removed before."
+        "Keys, passwords and email addresses were removed before. My notes in this project (\"Note …\" files) " +
+        "say what I know already: follow them."
 
 /**
  * 🔬 Analyse (Activity): [report] (what Share would send) goes to a new chat in the project "Log analysis", with
  * the prompt in the message box. A new chat each time: an old log in the same chat would mislead and fill the room.
  */
 fun StudioViewModel.analyseLog(report: String) {
-    val name = "Log analysis"
-    val pid = projectList.value.firstOrNull { it.name == name }?.id ?: createProject(name).id
+    val pid = logProject()
     newChatIn(pid)
     // Newest first: what's cut is the oldest end.
     val cut = report.length > 40_000
     val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm"))
     // As shared: joins what's typed, and "Can make things" stays as set (no tools needed here).
     _toChat.value = ToChat(null, PickedFile("Tiiny Remote log, $stamp", report.take(40_000), cut), ANALYSE_LOG_PROMPT, shared = true)
+}
+
+/** The project 🔬 Analyse uses (made the first time). */
+private fun StudioViewModel.logProject(): String {
+    val name = "Log analysis"
+    return projectList.value.firstOrNull { it.name == name }?.id ?: createProject(name).id
+}
+
+/**
+ * ✍ Note (Activity, entries chosen): what you know about them ("harmless after a restart"), kept as a file of the
+ * project Log analysis, so every 🔬 Analyse takes it into account.
+ */
+fun StudioViewModel.addLogNote(entries: List<LogEntry>, what: String) {
+    val about = entries.take(5).joinToString("\n") { "[${it.type}] ${it.text.take(300)}" }
+    val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy HH:mm"))
+    val text = "My note on these log entries:\n${what.trim()}\n\nThe entries:\n$about"
+    addProjectFiles(logProject(), listOf(PickedFile("Note $stamp", text, false))) { bad ->
+        note(if (bad.isEmpty()) "Note kept in the project Log analysis: 🔬 Analyse uses it from now on." else "The note couldn't be kept: ${bad.first()}")
+    }
 }
 
 /** Shared from another app: images, a document and text, attached in Chat (Shared). */

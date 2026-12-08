@@ -457,8 +457,11 @@ private fun AutomationEditor(
                 }
                 // 4. Task
                 Text(if (a.kind == "agent") "Goal" else "What to do with it", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(a.instruction, { a = a.copy(instruction = it.take(2000)) }, minLines = 3, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(if (a.kind == "agent") "e.g. Find this week's best offers for a wing foil board under 900 CHF" else "e.g. Summarise in 5 bullet points") })
+                Box {
+                    OutlinedTextField(a.instruction, { a = a.copy(instruction = it.take(2000)) }, minLines = 3, modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(if (a.kind == "agent") "e.g. Find this week's best offers for a wing foil board under 900 CHF" else "e.g. Summarise in 5 bullet points") })
+                    ClearX(a.instruction.isNotEmpty(), { a = a.copy(instruction = "") }, Modifier.align(Alignment.BottomEnd))
+                }
                 // 5. Result
                 // Android 13 on: notices need the permission, asked here (without it, no result and no failure showed).
                 val notifyCtx = LocalContext.current

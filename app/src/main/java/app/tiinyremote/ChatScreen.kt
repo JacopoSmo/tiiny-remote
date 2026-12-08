@@ -628,6 +628,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         } else false
                     },
                 maxLines = if (ui.compact) 3 else 5,
+                // ✕ clears what's typed (tap twice), as in Create.
+                trailingIcon = if (input.isNotEmpty()) { { ClearX(true, { input = "" }) } } else null,
             )
             // ✎: the helper (or the chat model) shortens or rewords what's typed; Undo puts the original back.
             var draftMenu by remember { mutableStateOf(false) }

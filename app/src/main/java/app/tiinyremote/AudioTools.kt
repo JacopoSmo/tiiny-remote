@@ -508,7 +508,10 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         Text("%.1f s loop".format(secs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (custom != null) TextButton(onClick = { custom = null }) { BtnLabel("Reset", symbol = SIGN_REFRESH) }
     }
-    OutlinedTextField(value = prompt, onValueChange = { custom = it }, minLines = 3, modifier = Modifier.fillMaxWidth())
+    Box {
+        OutlinedTextField(value = prompt, onValueChange = { custom = it }, minLines = 3, modifier = Modifier.fillMaxWidth())
+        ClearX(prompt.isNotEmpty(), { custom = "" }, Modifier.align(Alignment.BottomEnd))
+    }
     Hint("Foundation-1 works best with tag-style prompts at these exact tempos. No drums in this release.")
 
     Advanced("${steps.toInt()} steps · guidance ${"%.1f".format(cfg)}" + (if (seed.isNotBlank()) " · seed $seed" else ""), advanced, { advanced = !advanced }) {

@@ -261,17 +261,24 @@ object ApiLog {
     /** [isProblem] decides the ⚠ when the caller knows better than the wording (e.g. "0 errors" isn't one). */
     private val nextId = java.util.concurrent.atomic.AtomicLong()
 
-    /** Entries kept (in memory, newest first; gone after a restart). */
+    /** Entries kept (in memory, newest first; the newest LogKeep.KEEP also across a restart, unless turned off). */
     const val MAX = 1200
 
     fun add(line: String, type: String? = null, isProblem: Boolean? = null) {
         val text = redact(line)
         val e = LogEntry(System.currentTimeMillis(), type ?: classify(text), text, isProblem ?: problem.containsMatchIn(text), clock.format(java.time.LocalTime.now()), nextId.incrementAndGet())
         synchronized(this) { _entries.value = (listOf(e) + _entries.value).take(MAX) }
+        LogKeep.changed()
+    }
+
+    /** At the start: the entries kept from before (LogKeep), behind any already logged. */
+    fun restore(kept: List<LogEntry>) {
+        synchronized(this) { _entries.value = (_entries.value + kept.map { it.copy(id = nextId.incrementAndGet()) }).take(MAX) }
     }
 
     fun clear() {
         synchronized(this) { _entries.value = emptyList() }
+        LogKeep.changed()
     }
 
     /** Newest first, as text: "08:55:07  [VPN] …". */

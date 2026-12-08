@@ -187,6 +187,7 @@ fun AppRoot(vm: MainViewModel) {
     BackHandler(enabled = canGoBack) { back() }
     // A notification can ask for a screen (an automation's result opens Automate).
     val navRequest by Nav.request.collectAsState()
+    val navCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(navRequest) {
         // From a notification, a Quick Settings tile, the widget or the icon's long-press menu (QuickAccess).
         when (navRequest) {
@@ -204,6 +205,8 @@ fun AppRoot(vm: MainViewModel) {
             "models" -> goTab(0)
             "vpn" -> { goTab(4); Nav.focus.value = "vpn" }
             "activity" -> goTab(3)
+            // 🔬 Analyse beside an error: the last minutes of the log to a new chat in Log analysis.
+            "analyse" -> st.analyseLog(buildReport(navCtx, s, picked = recentEntries()))
         }
         Nav.request.value = null
     }

@@ -29,12 +29,12 @@ object NextStep {
     }
 }
 
-/** The next steps for [error], as buttons (nothing when none fits). */
+/** The next steps for [error], as buttons, and 🔬 Analyse (the last minutes of the log, explained in a new chat). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NextStepButtons(error: String) {
-    val steps = NextStep.of(error)
-    if (steps.isEmpty()) return
+    if (error.isBlank()) return
+    val steps = NextStep.of(error) + NextStep.Step("🔬 Analyse", "analyse")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (s in steps) TextButton(onClick = { Nav.request.value = s.go }) { SignText(s.label) }
     }
