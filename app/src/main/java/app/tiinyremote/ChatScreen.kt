@@ -169,6 +169,14 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
     }
     // ✎ Edit and ask again (5.8.22): the newest question back into the box with its images and file; ↶ Undo above the box.
+    // A question given back unsent (■ Stop before the answer started): into the box, when it's empty.
+    val returned by st.returned.collectAsState()
+    LaunchedEffect(returned, current) {
+        val r = returned ?: return@LaunchedEffect
+        if (r.first != current) return@LaunchedEffect
+        if (input.isBlank()) input = r.second
+        st.returnedTaken()
+    }
     fun editQuestion() {
         // Something typed already: not overwritten.
         if (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) { attachError = "Send or clear what's in the box first, then ✎ Edit."; return }

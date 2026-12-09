@@ -395,6 +395,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun draftOf(chat: String): String = drafts[chat].orEmpty()
 
+    /** A question given back unsent (■ Stop while d3 rated it): chat and text, for the box. */
+    private val _returned = MutableStateFlow<Pair<String, String>?>(null)
+    val returned: StateFlow<Pair<String, String>?> = _returned.asStateFlow()
+    fun returnedTaken() { _returned.value = null }
+
     fun setDraft(chat: String, text: String) {
         if (drafts[chat].orEmpty() == text) return
         if (text.isBlank()) drafts.remove(chat) else drafts[chat] = text
@@ -1094,7 +1099,14 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 _busyChats.update { it - id }
             }
-            if (early.get()) { stops.remove(id); ApiLog.add("Chat: ■ stopped by you before the answer started", "Chat"); return@launch }
+            if (early.get()) {
+                // Nothing was sent: the question goes back into the box (the chat's draft, when it's on screen later).
+                stops.remove(id)
+                ApiLog.add("Chat: ■ stopped by you before the answer started; the question is back in the box", "Chat")
+                if (draftOf(id).isBlank()) setDraft(id, text)
+                _returned.value = id to text
+                return@launch
+            }
             val easy = d != null && d.easy >= DecisionTest.EASY
             if (easy) ApiLog.add("Easy question: answered by ${models.firstOrNull { it.id == helper }?.name ?: helper} (${decider!!.name} rated it easy)", "Chat")
             if (easy) sendNow(helper, text, image, "low", chatMode, wantsTools, wantsWeb, suggest, models, file, keepModel = model, chatId = id)

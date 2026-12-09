@@ -383,7 +383,7 @@ class AutoBackupWorker(ctx: Context, params: androidx.work.WorkerParameters) : a
         // NAS agent and a remembered password; else the next day.
         // None remembered here (5.8.22): after a restore onto another phone the remembered one can't be opened, so it's said.
         if (pw == null) {
-            AutoBackup.done(app, NO_PASSWORD_HERE)
+            AutoBackup.done(app, AutoBackup.NO_PASSWORD_HERE)
             return Result.success()
         }
         if (!c.nasReady || Vpn.onHomeNetwork(app, s.tiinyUrl) != true) return Result.success()
