@@ -153,11 +153,12 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (Pi
         if (uri != null) load { onImage(withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.image(ctx, uri, 2048) }) }
     }
     val shot = remember { java.io.File(ctx.cacheDir, "camera").apply { mkdirs() }.let { java.io.File(it, "chat.jpg") } }
-    val shotUri = remember { androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", shot) }
+    // Made only when a photo is taken: nothing to look up while the screen is drawn.
+    fun shotUri() = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", shot)
     val camera = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok ->
         if (ok) load {
             try {
-                onImage(withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.image(ctx, shotUri, 2048) })
+                onImage(withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.image(ctx, shotUri(), 2048) })
             } finally {
                 shot.delete()
             }
@@ -208,7 +209,7 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (Pi
                 text = { Text("📷 Take a photo") },
                 enabled = seesImages, modifier = Modifier.whyOff(off(!seesImages to "This model doesn't see images: pick one with 👁.")),
                 contentPadding = pad,
-                onClick = { open = false; runCatching { camera.launch(shotUri) }.onFailure { otherAppFailed(it); onError("No camera app found.") } },
+                onClick = { open = false; runCatching { camera.launch(shotUri()) }.onFailure { otherAppFailed(it); onError("No camera app found.") } },
             )
         }
     }

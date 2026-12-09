@@ -1,0 +1,327 @@
+"""Tiiny Remote NAS agent, part: Things to make: images, video, speech, music, chat answers.
+
+Not a module of its own: agent.py runs it in its own namespace, after the parts before it, so the names
+are shared as when the agent was one file. Run agent.py, not this.
+"""
+# noqa: F821 (names come from agent.py and the parts before this one)
+
+# --- things to make ---
+
+def make_room(jid, model, say):
+    """[model] loaded, unloading only what must go for it: how much the Tiiny says (unload_candidate), which as the app
+    chooses (pick_room: the smallest that frees enough, the app's helper and d3 last; the Tiiny's own pick if that
+    can't say). Small models kept ready beside it stay. Tests instead use only_loaded (a clean slate)."""
+    if model in running_ids():
+        return
+    for _ in range(4):  # as the app does: ask again after each round, in case one unload wasn't enough
+        try:
+            code, o = call_json("GET", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/unload_candidate", timeout=30)
+        except Exception:
+            code, o = 0, {}
+        if code != 200 or not isinstance(o, dict):
+            return only_loaded(jid, [model], say)  # a Tiiny that can't say: everything else goes, as before
+        victims = [str(m) for m in (o.get("model_id") or []) if m] or \
+            [str((o.get("candidate") or {}).get("model_id") or "")]
+        victims = [m for m in victims if m and m != model]
+        # Filled to exactly 100% the load hangs (Arete 56% into 56% free, 2 Dec): it needs NPU_MARGIN to spare, so
+        # the smallest other model that gives it goes too (agent 2.5.15).
+        try:
+            spare = float(o.get("npu_available")) - float(o.get("npu_required"))
+        except (TypeError, ValueError):
+            spare = NPU_MARGIN
+        # What goes, chosen as the app does (2.7.7): the smallest model that frees enough, the app's helper and d3 last.
+        # The Tiiny's own pick is the fallback (it names one at a time, often too small).
+        if o.get("unload_required") or spare < NPU_MARGIN:
+            try:
+                picked = pick_room(shares_other(model), -spare + NPU_MARGIN, keep_ids())
+            except Exception:
+                picked = []
+            if picked:
+                for m in picked:
+                    say(f"unloading {m.split('/')[-1]} (for room)")
+                    call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
+                # Asked again only once they're gone: a Tiiny that still counts them would make it pick more.
+                until = time.time() + 60
+                while time.time() < until:
+                    try:
+                        if not set(picked) & running_ids():
+                            break
+                    except Exception:
+                        pass  # a blip: asked again in 2 s, at most until the minute is up
+                    time.sleep(2)
+                continue
+        if not o.get("unload_required") and spare < NPU_MARGIN:
+            small = smallest_other(model, NPU_MARGIN - spare)
+            if not small:
+                break
+            say(f"unloading {small.split('/')[-1]} (the NPU would be full to the last percent)")
+            call("POST", f"/api/v1/models/{urllib.parse.quote(small, safe='')}/stop", timeout=120)
+            continue
+        if not o.get("unload_required") or not victims:
+            break
+        for m in victims:
+            say(f"unloading {m.split('/')[-1]} (for room)")
+            call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
+    say(f"loading {model.split('/')[-1]}")
+    code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/launch", {"model_id": model}, timeout=120)
+    if code >= 300:
+        raise RuntimeError(f"{model.split('/')[-1]}: {error_text(o)}")
+    try:
+        wait_loaded(jid, model, limit=LOAD_PATIENCE_S)
+    except RuntimeError:
+        big = biggest_other(model)
+        if not big:
+            raise
+        name = model.split('/')[-1]
+        log(f"{name} didn't finish loading in {LOAD_PATIENCE_S // 60} min beside the others: unloading {big.split('/')[-1]} and trying again.")
+        say(f"unloading {big.split('/')[-1]} (the load hung)")
+        call("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/stop", timeout=120)
+        call("POST", f"/api/v1/models/{urllib.parse.quote(big, safe='')}/stop", timeout=120)
+        say(f"loading {name} again")
+        code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/launch", {"model_id": model}, timeout=120)
+        if code >= 300:
+            raise RuntimeError(f"{name}: {error_text(o)}")
+        wait_loaded(jid, model)
+
+
+def save_file(jid, name, data):
+    with open(os.path.join(job_dir(jid), name), "wb") as f:
+        f.write(data)
+    return name
+
+
+def audio_ext(b):
+    return "wav" if b[:4] == b"RIFF" else "mp3"
+
+
+def run_image(j, say):
+    s, jid = j["spec"], j["id"]
+    make_room(jid, s["model"], say)
+    body = dict(s["body"])
+    count, seed = max(1, min(4, int(s.get("count", 1)))), s.get("seed")
+    files = []
+    for i in range(count):
+        check_stop(jid)
+        if seed is not None:
+            body["seed"] = int(seed) + i
+        for attempt in range(7):
+            say("making the image" if count == 1 else f"making image {i + 1} of {count}")
+            code, o = call_json("POST", "/v1/images/generations", body, 3600)
+            data = o.get("data") if isinstance(o, dict) else None
+            if code < 300 and data:
+                b64 = data[0].get("b64_json") or ""
+                if not b64:
+                    raise RuntimeError("The Tiiny sent no image back.")
+                files.append(save_file(jid, "image.png" if count == 1 else f"image_{i + 1}.png", base64.b64decode(b64)))
+                break
+            err = error_text(o)
+            if "backend fail" not in err or attempt == 6:
+                if files:
+                    break
+                raise RuntimeError(err)
+            time.sleep(10)
+    return {"files": files}, f"{len(files)} image{'s' if len(files) != 1 else ''}"
+
+
+def run_video(j, say):
+    s, jid = j["spec"], j["id"]
+    make_room(jid, s["model"], say)
+    say("starting the video")
+    code, o = call_json("POST", "/v1/videos", s["body"], 120)
+    vid = o.get("id") if isinstance(o, dict) else None
+    if code >= 300 or not vid:
+        raise RuntimeError(error_text(o) if code >= 300 else "The Tiiny didn't start the clip.")
+    path = f"/v1/videos/{urllib.parse.quote(vid, safe='')}"
+    started, last = time.time(), {}
+    try:
+        while time.time() - started < 3 * 3600:
+            check_stop(jid, step_ok=False)
+            time.sleep(5)
+            try:
+                code, last = call_json("GET", path, timeout=30)
+            except Lost:
+                continue
+            if code == 404:
+                raise RuntimeError("The Tiiny no longer has this clip.")
+            st = (last or {}).get("status", "")
+            if st in ("completed", "failed", "cancelled"):
+                break
+            say(f"rendering, {int(float((last or {}).get('progress') or 0))}%")
+        if last.get("status") != "completed":
+            raise RuntimeError(error_text(last) if last.get("error") else f"The video ended: {last.get('status') or 'too long'}")
+        code, data = call("GET", path + "/content", timeout=600)
+        if code >= 300 or len(data) < 1000:
+            raise RuntimeError("The video was made but couldn't be downloaded.")
+        return {"files": [save_file(jid, "video.mp4", data)]}, "a video"
+    finally:
+        try:
+            call("DELETE", path, timeout=30)
+        except Exception:
+            pass
+
+
+def run_speech(j, say):
+    s, jid = j["spec"], j["id"]
+    make_room(jid, s["model"], say)
+    say("speaking")
+    code, data = call("POST", "/v1/audio/speech", s["body"], 3600)
+    if code >= 300 or len(data) < 500:
+        raise RuntimeError(data.decode("utf-8", "replace")[:300] or f"HTTP {code}")
+    return {"files": [save_file(jid, "speech." + audio_ext(data), data)]}, "speech"
+
+
+def run_music(j, say):
+    s, jid = j["spec"], j["id"]
+    model = s["model"]
+    make_room(jid, model, say)
+    cfg, seconds = dict(s["config"]), int(s.get("seconds", 60))
+
+    def post(path, c, session=None):
+        b = {"model": model, "config": c}
+        if session:
+            b["session_id"] = session
+        return call_json("POST", "/v1/music/generate" + path, b, 3600)
+    say("composing")
+    if s.get("plain"):
+        code, o = post("", {**cfg, "seconds_total": seconds})
+    elif seconds >= 240:
+        code, o = post("/preview", {**cfg, "preview_seconds": 8})
+        sid = o.get("session_id") if isinstance(o, dict) else None
+        if code < 300 and sid:
+            check_stop(jid)
+            say("composing the full song")
+            code, o = post("/resume", cfg, sid)
+    else:
+        code, o = post("/preview", {**cfg, "preview_seconds": seconds})
+    if code >= 300:
+        raise RuntimeError(error_text(o))
+    if o.get("audio_data"):
+        data = base64.b64decode(o["audio_data"])
+    elif o.get("session_id"):
+        code, data = call("GET", f"/v1/music/sessions/{urllib.parse.quote(o['session_id'], safe='')}/download?format=mp3", timeout=120)
+        if code >= 300 or len(data) < 1000:
+            raise RuntimeError("The song was made but couldn't be downloaded.")
+    else:
+        raise RuntimeError(error_text(o))
+    return {"files": [save_file(jid, "song." + audio_ext(data), data)]}, "a song"
+
+
+STREAM_IDLE_S = 240
+
+
+def chat_streamed(jid, model, body, say, info=None):
+    """A long answer, streamed: the Tiiny's gateway cuts a request that sends nothing for about 10 minutes (a long
+    think, a long text), so the pieces keep the line busy. Returns (the answer without its thinking, seconds).
+    [info], if given, gets "thought" (characters of thinking and answer), "finish" (why it ended: "length" = at
+    max_tokens) and "tokens" (as the Tiiny counted them, when it says)."""
+    body = dict(body, stream=True)
+    t0 = time.monotonic()
+    # The socket waits at most STREAM_IDLE_S for each piece: a model that thinks keeps sending; silence that long means
+    # it's stuck (Qwen3.6 once stopped mid-answer with the NPU idle), so it ends here instead of after half an hour.
+    code, r = call("POST", "/v1/chat/completions", body, STREAM_IDLE_S, stream=True)
+    text, thought, last = [], 0, 0.0
+    try:
+        if code >= 300:
+            raise RuntimeError(f"{model.split('/')[-1]}: HTTP {code}: {r.read(500).decode('utf-8', 'replace')}")
+        for raw in r:
+            check_stop(jid, step_ok=False)
+            line = raw.decode("utf-8", "replace").strip()
+            if not line.startswith("data:"):
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            try:
+                o = json.loads(data)
+                ch = (o.get("choices") or [{}])[0]
+                d = ch.get("delta") or {}
+            except (ValueError, AttributeError, IndexError):
+                continue
+            count_tokens(o)
+            if info is not None:
+                if ch.get("finish_reason"):
+                    info["finish"] = ch["finish_reason"]
+                if isinstance(o.get("usage"), dict) and o["usage"].get("completion_tokens"):
+                    info["tokens"] = o["usage"]["completion_tokens"]
+            if d.get("content"):
+                text.append(d["content"])
+            # Tool calls come in pieces (the review's lookups, 2.6.4): gathered per index into info["calls"].
+            if info is not None and isinstance(d.get("tool_calls"), list):
+                slots = info.setdefault("calls", {})
+                for tc in d["tool_calls"]:
+                    if not isinstance(tc, dict):
+                        continue
+                    slot = slots.setdefault(int(tc.get("index") or 0), {"id": "", "name": "", "args": ""})
+                    if tc.get("id"):
+                        slot["id"] = tc["id"]
+                    f = tc.get("function") or {}
+                    if f.get("name") and slot["name"] != f["name"]:
+                        slot["name"] += f["name"]
+                    if isinstance(f.get("arguments"), str):
+                        slot["args"] += f["arguments"]
+            thought += len(d.get("reasoning_content") or d.get("reasoning") or "") + len(d.get("content") or "")
+            if info is not None:
+                info["thought"] = thought
+            if time.monotonic() - last > 5:
+                last = time.monotonic()
+                say(f"writing ({thought // 1000}k characters)")
+    except TimeoutError:
+        raise Lost(f"No word from {model.split('/')[-1]} for {STREAM_IDLE_S // 60} minutes: it seems stuck.")
+    except OSError as e:
+        raise Lost(f"Lost the connection to the Tiiny ({e}).")
+    finally:
+        r.close()
+        r.tr_conn.close()
+        with LOCK:
+            JOB_CONNS.discard(r.tr_conn)
+    return clean("".join(text)), time.monotonic() - t0
+
+
+def interrupt_stuck():
+    """Ends what the Tiiny is still working on (TiinyOS's "interrupt all tasks"), so a stuck model is free again without
+    reloading it. Not while the phone uses the Tiiny (hold): that would end its chat answer or test as well."""
+    if held():
+        log("Not interrupting: the phone is using the Tiiny.")
+        return
+    try:
+        code, _ = call("POST", "/api/v1/models/interrupt_all", {}, timeout=30)
+        log(f"Interrupted what the Tiiny was still working on (HTTP {code}).")
+    except Exception as e:  # noqa: BLE001 - asking again works without it, as before
+        log(f"Interrupting failed ({e}); asking again anyway.")
+
+
+def chat_streamed_retry(jid, model, body, say, info=None):
+    """chat_streamed with two tries more on a 5xx (a just-loaded model, the Tiiny busy for a moment)."""
+    for retry in range(3):
+        try:
+            return chat_streamed(jid, model, body, say, info)
+        except Lost as e:
+            # Stuck once: asked again (the model reloaded if it's gone); stuck twice: given up, the test goes on.
+            if "seems stuck" not in str(e) or retry >= 1:
+                raise
+            log(f"{model.split('/')[-1]}: {e} Asking again.")
+            interrupt_stuck()
+            if model not in running_ids():
+                make_room(jid, model, say)
+        except RuntimeError as e:
+            if "HTTP 5" not in str(e) or retry == 2:
+                raise
+        check_stop(jid, step_ok=False)
+        time.sleep(10 * (retry + 1))
+
+
+def run_chat(j, say):
+    s, jid = j["spec"], j["id"]
+    make_room(jid, s["model"], say)
+    if isinstance(s.get("rounds"), list):
+        return chat_rounds(jid, s, say)
+    say("writing")
+    body = {"model": s["model"], "max_tokens": int(s.get("max_tokens", 4000)),
+            "messages": [{"role": "system", "content": s.get("system") or system()}, {"role": "user", "content": s["prompt"]}]}
+    if s.get("thinking") == "off":
+        thinking_off(body, s["model"])  # a long answer (a fresh set of tasks) that long thinking left no room for
+    qwen_sampling(body, s["model"], s.get("thinking") != "off")
+    text, secs = chat_streamed_retry(jid, s["model"], body, say)
+    if not text:
+        raise RuntimeError("The model sent an empty answer (its thinking may have used up all its room).")
+    return {"text": text, "secs": secs}, "an answer"

@@ -7,6 +7,7 @@ ENV PYTHONUNBUFFERED=1 DATA_DIR=/data PORT=8765
 RUN apt-get update && apt-get install -y --no-install-recommends openssl openssh-client && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir tzdata && useradd --uid 10001 --create-home agent && mkdir -p /data && chown agent /data
 COPY agent.py /app/agent.py
+COPY parts/ /app/parts/
 USER agent
 EXPOSE 8765
 VOLUME ["/data"]

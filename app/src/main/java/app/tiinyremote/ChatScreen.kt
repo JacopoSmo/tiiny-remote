@@ -3,6 +3,7 @@
 package app.tiinyremote
 
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -184,7 +185,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 val thinksNow = model?.thinks == true
                 val shownDepth = if (model?.alwaysThinks == true && depth == "off") "low" else depth
                 Box {
-                    TextButton(onClick = { options = true }) {
+                    TextButton(onClick = { options = true }, modifier = Modifier.testTag("chat_options")) {
                         SignText(listOfNotNull(
                             if (thinksNow && shownDepth != "off") sign("Thinking") else null,
                             if (canMake) sign("Can make things") else null,
@@ -271,7 +272,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         val thinks = model?.thinks == true
         val makes = model?.makesThings == true
-        if (!ui.compact) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.horizontalScroll(rememberScrollState())) {
+        if (!ui.compact) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("chat_options_row").horizontalScroll(rememberScrollState())) {
             // As in the options menu: switches A–Z, then Mode and Thinking, then the actions A–Z.
             FilterChip(selected = canMake, onClick = { canMake = !canMake }, label = { SignText(tag("Can make things")) })
             Spacer(Modifier.width(8.dp))

@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.2
+# Tiiny Remote NAS agent 2.9.3
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -85,6 +85,7 @@ docker-compose.yml and deploying again replaces that one (agent 2.9.1): the way 
   asking again and again, also when a job starts. After a restart (`boot` differs) it reads everything anew.
   `/status` names the agent's `features`, so the app knows what it can do.
 
+The agent is `agent.py` and its parts in `parts/` (one program: `agent.py` runs them in order in its own namespace).
 The image is built from this folder by GitHub Actions (`ghcr.io/jacoposmo/tiiny-remote-agent`). If you'd rather build it
 yourself, replace the `image:` line with `build: https://github.com/JacopoSmo/tiiny-remote.git#main:nas-agent`.
 

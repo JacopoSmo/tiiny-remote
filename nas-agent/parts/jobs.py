@@ -1,0 +1,348 @@
+"""Tiiny Remote NAS agent, part: Jobs: the queue, the night shift, holds, and talking to the Tiiny without retries.
+
+Not a module of its own: agent.py runs it in its own namespace, after the parts before it, so the names
+are shared as when the agent was one file. Run agent.py, not this.
+"""
+# noqa: F821 (names come from agent.py and the parts before this one)
+
+# ---------- jobs: tests and the night shift (2.0) ----------
+#
+# The app sends jobs: a speed or quality test, or something to make (image, video, music, speech, a chat answer).
+# "now" jobs start at once; "night" jobs wait for the night shift's hours (the app's Settings → Background efficiency
+# tools). One job at a time, and never beside an automation (they share RUN_LOCK). Tests send back the raw
+# measurements; the app turns them into results exactly as it does for tests on the phone. Made files wait here
+# until the app has fetched them.
+
+JOBS_F = os.path.join(DATA, "jobs.json")
+JOBS_DIR = os.path.join(DATA, "jobs")
+NIGHT_F = os.path.join(DATA, "night.json")
+JOB_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
+JOB_KINDS = ("decision", "speed", "quality", "image", "video", "music", "speech", "chat")
+JOB_WAKE = threading.Event()
+JOB_STOP = {}            # job id → "step" (after the current step) or "now"
+JOB_CONNS = set()        # the running job's open connections to the Tiiny (Stop now closes them)
+JOB_KEEP_S = 14 * 86400  # finished jobs the app never fetched are cleared after two weeks
+
+
+class Stopped(Exception):
+    pass
+
+
+class NightOver(Exception):
+    """The night window closed while a night job ran: it stops between steps and waits for the next night."""
+
+
+NIGHT_JOBS = {}  # running night jobs: id -> app (their window is checked between steps)
+
+
+def jobs_all():
+    with LOCK:
+        return load(JOBS_F, [])
+
+
+# A running job's progress line lives here, not in jobs.json (agent 2.7.0): rewriting the whole file (with every
+# queued job) on each line, every few seconds while a model writes, wore the NAS's disk and held the lock.
+PROGRESS = {}
+
+
+def job_update(jid, **kw):
+    if set(kw) == {"progress"}:
+        PROGRESS[jid] = kw["progress"]
+        return
+    PROGRESS.pop(jid, None) if "status" in kw else None
+    app = None
+    with LOCK:
+        lst = load(JOBS_F, [])
+        for j in lst:
+            if j.get("id") == jid:
+                j.update(kw)
+                app = j.get("app", "normal")
+        save(JOBS_F, lst)
+    if "status" in kw:
+        bump("jobs", app)
+
+
+def job_dir(jid):
+    d = os.path.join(JOBS_DIR, jid)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def in_window(hour, minute, frm, to):
+    """Whether hh:mm lies in the night window [frm, to) o'clock; it can run over midnight (22 → 6). frm == to: never."""
+    t = hour + minute / 60
+    if frm == to:
+        return False
+    return frm <= t < to if frm < to else (t >= frm or t < to)
+
+
+# A night job starts only with this much of the night left: one queued (or left) near its end waits for the next night
+# rather than running into the morning, when the phone wants the Tiiny.
+NIGHT_START_LEFT_MIN = 45
+
+
+def night_left_min(hour, minute, to):
+    """Minutes from hh:mm to the window's end at [to] o'clock (over midnight too)."""
+    return (to * 60 - (hour * 60 + minute)) % (24 * 60)
+
+
+def night_open(cfg, starting=False):
+    n = cfg.get("night") or {}
+    if not n.get("on"):
+        return False
+    now = dt.datetime.now(zone())
+    to = int(n.get("to", 6))
+    if not in_window(now.hour, now.minute, int(n.get("from", 1)), to):
+        return False
+    return not starting or night_left_min(now.hour, now.minute, to) >= NIGHT_START_LEFT_MIN
+
+
+# The phone is using the Tiiny (a chat answer, something made in Create, a test on the phone): it says so every half
+# minute (POST /hold), and no job starts meanwhile, so a job never takes the NPU room out from under it.
+STATUS_SEEN = {}  # each app's last /status error: logged only when it changes
+HOLD = {}  # each app's hold: until when (epoch seconds); one app's release doesn't lift the other's
+HOLD_MAX_S = 600
+BUSY_UTIL = 30  # NPU busy at least this much (%), twice 3 s apart: someone else uses the Tiiny (Tiiny Studio, say)
+BUSY_SEEN = {"at": 0.0}
+
+
+def held():
+    return time.time() < max(HOLD.values(), default=0.0)
+
+
+def tiiny_busy():
+    """The NPU is working for someone else right now (two readings, 3 s apart, both busy)."""
+    def util():
+        st = tiiny("/api/v1/npu/status", timeout=10)
+        return max([float(d.get("util_percent") or 0) for d in st.get("devices") or []] or [0])
+    try:
+        if util() < BUSY_UTIL:
+            return False
+        time.sleep(3)
+        return util() >= BUSY_UTIL
+    except Exception:
+        return False
+
+
+def next_job():
+    """The next job to run: "now" jobs first (oldest first), then night jobs of an app whose night shift is open.
+    None while the phone holds the Tiiny, or while the NPU works for someone else."""
+    lst = [j for j in jobs_all() if j.get("status") == "queued"]
+    if not lst:
+        return None
+    if held():
+        return None
+    # The busy check reads the Tiiny of the oldest waiting job's app, not whichever app this thread saw last.
+    CTX.app = min(lst, key=lambda j: j.get("created", 0)).get("app", "normal")
+    if tiiny_busy():
+        if time.time() - BUSY_SEEN["at"] > 600:
+            log("A job waits: the Tiiny's NPU is busy with something else")
+        BUSY_SEEN["at"] = time.time()
+        return None
+    for j in sorted(lst, key=lambda j: j.get("created", 0)):
+        if j.get("when") == "now":
+            return j
+    open_apps = {}
+    for j in sorted(lst, key=lambda j: j.get("created", 0)):
+        app = j.get("app", "normal")
+        if app not in open_apps:
+            CTX.app = app
+            open_apps[app] = night_open(config(), starting=True)
+        if open_apps[app]:
+            return j
+    return None
+
+
+def check_stop(jid, step_ok=True):
+    """Raises Stopped when the job was asked to stop: at once for "now", between steps for "step"."""
+    s = JOB_STOP.get(jid)
+    if s in ("now", "delete") or (s == "step" and step_ok):
+        raise Stopped()
+    # A night job past the window's end: morning automations get the Tiiny (2.7.2); it goes on the next night.
+    if step_ok and jid in NIGHT_JOBS:
+        try:
+            closed = not night_open(configs().get(NIGHT_JOBS[jid]) or {})
+        except Exception:
+            closed = False
+        if closed:
+            raise NightOver()
+
+
+# --- talking to the Tiiny without the automations' retries (tests must time each request) ---
+
+def tiiny_target():
+    t = config().get("tiiny", {})
+    url = t.get("url", "").strip().rstrip("/")
+    if not url:
+        raise RuntimeError("The app hasn't sent the Tiiny's address yet.")
+    if url.endswith("/v1"):
+        url = url[:-3].rstrip("/")
+    if not url.startswith(("http://", "https://")):
+        url = "http://" + url
+    u = urllib.parse.urlsplit(url)
+    return u, {"Authorization": "Bearer " + t.get("api_key", ""), "Content-Type": "application/json"}
+
+
+class Lost(RuntimeError):
+    """The connection to the Tiiny broke (the Tiiny restarting, the network, or Stop now)."""
+
+
+def call(method, path, body=None, timeout=600, stream=False):
+    """One request, no retries. Returns (status, bytes); with stream=True (status, response) to read line by line
+    (the caller closes it). Lost on a broken connection."""
+    u, headers = tiiny_target()
+    cls = httpclient.HTTPSConnection if u.scheme == "https" else httpclient.HTTPConnection
+    conn = cls(u.hostname, u.port or (443 if u.scheme == "https" else 80), timeout=timeout)
+    with LOCK:
+        JOB_CONNS.add(conn)
+    try:
+        data = json.dumps(named(path, body)).encode() if body is not None else None
+        conn.request(method, (u.path.rstrip("/") or "") + path, body=data, headers={"User-Agent": UA, **headers})
+        r = conn.getresponse()
+        if stream:
+            r.tr_conn = conn  # closed by the reader (first_word)
+            return r.status, r
+        return r.status, r.read(200_000_000)
+    except OSError as e:
+        with LOCK:
+            JOB_CONNS.discard(conn)
+        conn.close()
+        raise Lost(f"Lost the connection to the Tiiny ({e}).")
+    finally:
+        if not stream:
+            with LOCK:
+                JOB_CONNS.discard(conn)
+            conn.close()
+
+
+def call_json(method, path, body=None, timeout=600):
+    code, raw = call(method, path, body, timeout)
+    try:
+        o = json.loads(raw.decode("utf-8", "replace") or "{}")
+        if path.startswith("/v1/chat/completions"):
+            count_tokens(o)
+        return code, o
+    except ValueError:
+        return code, {"error": raw.decode("utf-8", "replace")[:300]}
+
+
+def error_text(o):
+    e = o.get("error") if isinstance(o, dict) else None
+    if isinstance(e, dict):
+        return str(e.get("message") or e)[:300]
+    return str(e or o)[:300]
+
+
+THINKING = {}
+
+
+def thinking_mode(model):
+    """How a model thinks, as the app decides it: "switch" (can be turned off), "always" (gpt-oss), "none"."""
+    if model in THINKING:
+        return THINKING[model]
+    t = None
+    try:
+        for item in tiiny("/v1/models", timeout=15).get("data", []):
+            if item.get("id") == model:
+                t = item.get("thinking")
+    except Exception:
+        pass
+    # As the app (Tools.thinkingMode): only gpt-oss truly can't stop; a model reported as thinking but not switchable
+    # (Ornith-1.5) switches off with enable_thinking all the same.
+    if "gpt-oss" in model:
+        mode = "always"
+    elif not isinstance(t, dict):
+        mode = "switch"
+    elif not t.get("supported"):
+        mode = "none"
+    else:
+        mode = "switch"
+    if isinstance(t, dict):
+        THINKING[model] = mode
+    return mode
+
+
+def qwen_sampling(body, model, thinking=True):
+    """Qwen's own sampling for its models (model card), as the app does since 5.6.5: thinking temperature 0.6 and
+    top_p 0.95, without 0.7 and 0.8. Qwen warns that greedy decoding makes thinking repeat endlessly (agent 2.6.7). Other
+    models and a temperature already set (grading at 0) are left as they are."""
+    if "qwen" in model.lower() and "temperature" not in body:
+        # top_k left out: the Tiiny is known to pass temperature and top_p through (device notes); top_k isn't.
+        body.update({"temperature": 0.6 if thinking else 0.7, "top_p": 0.95 if thinking else 0.8})
+    return body
+
+
+def thinking_off(body, model):
+    """As the app's Tools.thinking(on = false): gpt-oss by its effort, every other model by enable_thinking, "none"
+    too (a model that reports it can't think may reason anyway, like Qwen-Image's prompt enhancers)."""
+    if thinking_mode(model) == "always":
+        body["reasoning_effort"] = "low"
+    else:
+        body["chat_template_kwargs"] = {"enable_thinking": False}
+
+
+def ready_ids():
+    """The models that are loaded and ready: a loading model is in the running list already, but answers "not loaded"
+    until its instance says status running and progress 100 (Tiiny Studio's device notes)."""
+    r = tiiny("/api/v1/models/running", timeout=30)
+    out = set()
+    for m in (r.get("instances") or {}).get("running") or []:
+        if not isinstance(m, dict) or not m.get("model_id"):
+            continue
+        status, progress = str(m.get("status") or "running").lower(), m.get("progress")
+        if status == "running" and (not isinstance(progress, (int, float)) or progress >= 100):
+            out.add(m["model_id"])
+    return out
+
+
+def wait_loaded(jid, model, limit=12 * 60):
+    started = time.time()
+    while time.time() - started < limit:
+        check_stop(jid, step_ok=False)
+        if model in ready_ids():
+            return
+        time.sleep(5)
+    raise RuntimeError(f"{model.split('/')[-1]} didn't finish loading.")
+
+
+def only_loaded(jid, models, say):
+    """Only these models on the Tiiny: the others unloaded, the missing ones loaded (and waited for)."""
+    for m in running_ids() - set(models):
+        say(f"unloading {m.split('/')[-1]}")
+        call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
+    for m in models:
+        if m not in running_ids():
+            say(f"loading {m.split('/')[-1]}")
+            code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/launch", {"model_id": m}, timeout=120)
+            if code >= 300:
+                raise RuntimeError(f"{m.split('/')[-1]}: {error_text(o)}")
+            wait_loaded(jid, m)
+
+
+def load_back(models):
+    """Loads [models] back (best effort): after a test, or when the night shift ends. While the phone holds the Tiiny
+    (a chat right now), nothing it may be using is stopped: only missing models are loaded."""
+    try:
+        now = running_ids()
+        if held():
+            log("Models back: the phone is using the Tiiny, so nothing is unloaded now")
+        for m in (set() if held() else now - set(models)):
+            call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
+        for m in set(models) - now:
+            call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/launch", {"model_id": m}, timeout=120)
+    except Exception as e:
+        log(f"Couldn't load the earlier models back: {e}")
+
+
+def wait_back(jid, say, limit=180):
+    """After a lost connection: asks every 10 s whether the Tiiny answers again, for up to 3 minutes."""
+    until = time.time() + limit
+    while time.time() < until:
+        check_stop(jid, step_ok=False)
+        say("the Tiiny doesn't answer, waiting for it")
+        try:
+            running_ids()
+            return True
+        except Exception:
+            time.sleep(10)
+    return False

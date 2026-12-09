@@ -89,11 +89,12 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
 
     // The camera app saves a full-size photo here; it's read, then deleted.
     val shot = remember { File(ctx.cacheDir, "camera").apply { mkdirs() }.let { File(it, "photo.jpg") } }
-    val shotUri = remember { FileProvider.getUriForFile(ctx, ctx.packageName + ".files", shot) }
+    // Made only when a photo is taken: nothing to look up while the screen is drawn.
+    fun shotUri() = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", shot)
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         if (ok) scope.launch {
             try {
-                photo = withContext(Dispatchers.IO) { Inputs.image(ctx, shotUri, 2048) }
+                photo = withContext(Dispatchers.IO) { Inputs.image(ctx, shotUri(), 2048) }
                 error = null
             } catch (e: Exception) {
                 error = e.message ?: "Couldn't read the photo."
@@ -141,7 +142,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
             "photo" -> {
                 Text("A menu, a sign, a letter: take a photo or choose one.", style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { runCatching { camera.launch(shotUri) }.onFailure { ApiLog.add("Opening another app failed: ${it.javaClass.name}: ${it.message}\n" + it.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "App"); error = "No camera app found." } }) {
+                    OutlinedButton(onClick = { runCatching { camera.launch(shotUri()) }.onFailure { ApiLog.add("Opening another app failed: ${it.javaClass.name}: ${it.message}\n" + it.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "App"); error = "No camera app found." } }) {
                         Text(choiceLabel("📷", "Take photo"))
                     }
                     Box(Modifier.padding(start = 8.dp)) {
