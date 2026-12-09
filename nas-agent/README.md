@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.4
+# Tiiny Remote NAS agent 2.9.5
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -66,8 +66,17 @@ sudo docker logs tiiny-agent                    # "… on port 8765"
 hostname -I                                     # the NAS's address for the app
 ```
 
-After an update (`sudo docker compose pull && sudo docker compose up -d`), optionally free space by deleting the
-old images nothing uses any more: `sudo docker image prune -f`.
+The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
+"latest" is at the time. To update, set the version the app expects (it says which) and start it:
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.5#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+(the app's step 5 has the command with the right version). Optionally free space by deleting the old images
+nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.5 adds: a night check at 03:40 (the Tiiny, the NPU, temperatures, email logins, calendars, SearXNG's age,
+the disk; a push when something fails; `GET /check`, `?now=1` runs one), a push after it restarted without shutting
+down properly and when the Tiiny seems to have restarted by itself, no answers for 15 minutes to an address after 10
+wrong tokens, pages and emails to the model in parts (`email_text` reads one whole), ⏩ Answer now for a running
+chat job, an empty automation list from a new phone kept from wiping its list, and results older than 90 days gone.
 
 Lost the token? The NAS still has it: `grep AGENT_TOKEN ~/tiiny-agent/docker-compose.yml`, or from the running agent:
 `sudo docker exec tiiny-agent printenv AGENT_TOKEN`. After **🔑 New key** in the app (agent 2.9.0) the agent uses a new

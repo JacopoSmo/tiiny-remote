@@ -61,7 +61,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇄ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.4; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.5; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent
@@ -88,6 +88,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   across restarts and Share (secrets and the phone's own address removed).
   🔍 Search the log.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
+- **Undo and second chances:** ↶ Undo for every Code Build round, automations and project files; ⏩ Answer now while
+  a model thinks; ↻ Again with more room after a cut-off answer; a set-up checklist on Start.
 - **Help:** a welcome tour at the first start and a ? beside every page's title. A greyed-out control says why when
   tapped.
 - **Updates:** Settings → App updates; with Beta on, each version a day before everyone (same app). Problems go to
@@ -132,6 +134,15 @@ and the NAS login for the SSH unlock fallback.
 - Plain http (the Tiiny, SearXNG, ntfy, in the app and the NAS agent) only goes to private addresses: your home
   network, the VPN (or the network you're on); anything else needs https. Names are looked up (kept 30 s). Pages the
   chat reads from the web, and the System test's plain checks, send nothing of yours and are the exception.
+- With the app lock on, Code projects and the chat projects' documents are sealed on the phone the same way
+  (5.8.21), and 👁 Show on a key or password asks for the lock first. Backups carry encrypted chats and sealed files
+  opened, inside the backup's own encryption, and seal them again with the new phone's key, so they open there.
+- Screenshots and screen recordings are blocked only while a key or password shows, in an open encrypted chat and in
+  Code. A copied key or token is marked sensitive (the keyboard and Android's preview don't show it) and cleared from
+  the clipboard after 60 seconds.
+- A new backup password needs 12 characters or more; the weekly backup keeps it on the phone, sealed with its key.
+- The NAS agent's setup file names a fixed image version (2.9.5 on): an update is a choice, never whatever "latest"
+  is. After 10 wrong tokens from one address within 15 minutes, the agent doesn't answer that address for 15 minutes.
 - Images go out without metadata (camera details, location, a generator's prompt).
 - 🙈 Hide in recent apps (Settings → Privacy and backup): no preview of the app there (Android 12 and older: no screenshots either).
 - The NAS's SSH key is saved at the first connection; a different key later is refused.
@@ -143,9 +154,12 @@ and the NAS login for the SSH unlock fallback.
 - Builds are signed with a key kept only in this repository's Actions secrets (`SIGNING_KEYSTORE_B64`,
   `SIGNING_PASSWORD`). Without them the build stops.
 - Pages the chat opens can only be on the public internet, never on your home network, and only addresses from
-  the chat's own search results or that you typed: a web page can't make the model send your chat elsewhere.
+  the chat's own search results or that you typed: a web page can't make the model send your chat elsewhere. Any
+  other address is asked about first, once per site, with the whole address shown.
+- A link in an answer whose words aren't its address shows where it really goes.
 - Only web links (http/https) can be tapped in answers and sources.
-- Code's preview of a web page can't reach your home network (the Tiiny, the NAS); the web (e.g. a CDN) still works.
+- Code's preview of a web page can't reach your home network (the Tiiny, the NAS); the web (e.g. a CDN) still works,
+  once you allow each site (asked once per site).
   🌐 Open in Chrome serves the page only to the phone itself (127.0.0.1, a secret path, read-only), with a rule that
   allows only its own files and encrypted addresses, so it still can't reach the home network; it stops after 30 idle minutes.
 - Things shared to the app from another one are only attached, never sent by themselves; images are saved anew

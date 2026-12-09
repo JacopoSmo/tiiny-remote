@@ -194,6 +194,13 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⚙" to "Keep it loaded (Test → Decision test); settings of a part",
         "🎨 🎯 🐙 📅 📍 📶 🖥 🗂 🙂 🪜 ✂ ✋ ❓ 📬 📲 ↔ ▤" to "The topics of the welcome tour and What's new (each named beside its sign)",
         "↑ ↓" to "Move up or down; sort direction; the previous or next search match",
+        "⏩" to "Answer now: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS)",
+        "↻" to "Again with more room: a cut-off answer once more, with twice the room (Chat, Code)",
+        "⤒" to "To the start of the newest answer (Chat)",
+        "↶" to "Undo: a Code Build round, a changed or deleted automation, a removed project file",
+        "📚" to "A big file (Code): the model reads it in parts",
+        "📅" to "Back up weekly by itself (Settings → Privacy and backup)",
+        "▸ (after a word)" to "A button in a line of text: \"helper off ▸\" loads the helper",
     )
     ScaledAlertDialog(
         onDismissRequest = onClose,

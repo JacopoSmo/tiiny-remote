@@ -7,9 +7,47 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.4** (Automate → Connectors → Set up NAS, step 5).
+- Update the NAS agent to **2.9.5** (Automate → Connectors → Set up NAS, step 5: it now sets the fixed version in
+  the setup file).
 
 ## What's new in 5.8.21
+- **Night check, also with the phone in flight mode:** the NAS agent (2.9.5) checks its side at 03:40 (the Tiiny,
+  the NPU, temperatures, email logins, calendars, SearXNG's age, its disk) and pushes via ntfy when something fails.
+  The phone runs its System test from 3:00, in the background too, or in the morning once it's online again; the
+  NAS's result is part of it, and one notification opens 🔬 Analyse.
+- **Backups that travel:** encrypted chats, and Code files sealed while the app lock is on, go into a backup opened
+  (inside its own encryption) and are sealed again with the new phone's key, so they open there. 📅 A weekly backup
+  by itself: at night, while charging, on the home Wi-Fi, with the password remembered on the phone. A new backup
+  password needs 12 characters or more (with a strength hint).
+- **Stay connected with the app closed:** the connection's checks and unlocking go on after the screen is closed or
+  swiped away, as long as Android keeps the app running; every 15 minutes on battery saver, every 5 after 10
+  minutes without reaching the Tiiny.
+- **⏩ Answer now** (Chat, Code, a chat job on the NAS): the thinking stops and the model answers from what it has
+  thought. **↻ Again with more room** after a cut-off answer, **⤒** back to the start of a long answer, and the
+  💭 line shows how long and how much it has thought.
+- **↶ Undo:** every Code Build round (the last 10 per project), changed or deleted automations, removed project
+  files. Code refuses a rewrite that would make a big file much shorter (unless asked), and 📚 marks big files.
+- **Reading on:** a long chat attachment, a long web page and one whole email (NAS agent) come to the model in parts.
+- **Helpers first, Create first:** d3 is loaded before an answer on Auto when it's kept ready; a Create model makes
+  room by unloading the helper and d3 first (they come back by themselves).
+- **Safer:** screenshots are blocked only while a key or password shows, in an open encrypted chat and in Code;
+  copied keys are marked sensitive and cleared after 60 s; with the app lock on, 👁 Show asks for it and Code
+  projects are sealed like encrypted chats. Code's preview and the chat's open_page load a new site only after you
+  allow it (once per site). A link whose words aren't its address shows where it goes. An http:// ntfy address
+  outside your home is marked. More keys are cleaned from the log, and CI checks it.
+- **NAS agent 2.9.5:** a fixed image version in the setup file (updates are a choice), no answers after 10 wrong
+  tokens from one address for 15 minutes, a push after an unclean restart or when the Tiiny seems to have restarted,
+  an empty automation list from a new phone doesn't wipe the NAS's, results older than 90 days go, the loaded
+  models are shared between its watchers.
+- **Faster:** long chats draw only what's on screen; answers are drawn paragraph by paragraph; settings are read
+  from memory; Gallery previews are kept; project search keeps its pieces; the Store and the WebSocket look wait
+  until after the start; the model list is shared for 2 s.
+- **Clearer:** a set-up checklist on Start; a state line on top of 🔬 Analyse, Share log, the 🐞 bug reporter and a
+  copied System test; the newest System test goes with every analysis; each ✗ opens its fix; Copy as text for the
+  System, speed, quality and decision tests; "helper off" is a button; empty pages say what to do; offline says why;
+  loading shows how far and how long; a long press on a sign-only button says what it does; History's search opens
+  a chat at its match; chats are named by their source (a result, a shared file); TiinyOS updates and an old SearXNG
+  are marked in the System test; what repeats in the log is written once.
 - **🔬 Analyse thinks at Very high:** on Auto, d3 once picked Medium for a log: 8k of room, all of it used for
   thinking, and no answer came. Log analysis now thinks at Very high unless you choose another level yourself.
 - **🔬 Analyse reads up to 80,000 characters** of the log (40,000 before), and its chat is named "Log 9 Dec 15:30"

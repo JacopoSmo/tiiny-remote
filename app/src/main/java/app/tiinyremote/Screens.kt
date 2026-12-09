@@ -217,6 +217,7 @@ fun AppRoot(vm: MainViewModel) {
             // Next steps after an error (NextStep).
             "systemtest" -> { goTab(10); Nav.focus.value = "system" }
             "models" -> goTab(0)
+            "start" -> goTab(9)
             "vpn" -> { goTab(4); Nav.focus.value = "vpn" }
             "activity" -> goTab(3)
             // 🔬 Analyse beside an error: the last minutes of the log to a new chat in Log analysis.
