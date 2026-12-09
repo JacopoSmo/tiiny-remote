@@ -218,6 +218,11 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                     when {
                         t == null -> SysCheck("Temperatures", "skip", "this agent doesn't read them")
                         t.temps.isNotEmpty() -> SysCheck("Temperatures", "ok", "${t.temps.size} sensors read")
+                        // Set up, but not reading (5.8.22: shown as skipped, so a lost key went unnoticed).
+                        t.state == "needs-key" -> SysCheck("Temperatures", "fail", "the Tiiny doesn't know the agent's key yet",
+                            "Automate → Connectors → NAS agent → 📜 Set up temperatures")
+                        t.state == "error" -> SysCheck("Temperatures", "fail", t.why.ifBlank { "the agent can't read them" },
+                            "Automate → Connectors → NAS agent: temperatures")
                         else -> SysCheck("Temperatures", "skip", t.why.ifBlank { "none read yet (the agent asks every minute)" })
                     }
                 }

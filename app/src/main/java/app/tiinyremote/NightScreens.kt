@@ -266,7 +266,8 @@ internal fun NightQueue(st: StudioViewModel) {
             }
         }, modifier = Modifier.hint("Run now")) { Icon(Icons.Filled.PlayArrow, contentDescription = "Run now", tint = MaterialTheme.colorScheme.primary) }
         // ⏩ Answer now (agent 2.9.5): a chat job writing right now ends with what it has, as done.
-        if (j.status == "running" && j.kind == "chat" && NasAgent.featuresKnown(NightShift.connectors(ctx))?.contains("answer") == true) TextButton(onClick = {
+        // Not for a review (5.8.22): its rounds build on each other, and a round cut short spoils the verdict.
+        if (j.status == "running" && j.kind == "chat" && !NightShift.isRecs(j.title) && NasAgent.featuresKnown(NightShift.connectors(ctx))?.contains("answer") == true) TextButton(onClick = {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 try {
                     NasAgent.answerNow(NightShift.connectors(ctx), j.id)

@@ -25,18 +25,18 @@ def preload_tick():
             mark = f"{app} {model} {key}"
             if e.get("dow") != soon.isoweekday() or e.get("hour") != soon.hour or mark in PRELOADED:
                 continue
+            # Busy now (a job, the phone): not marked, so it's tried again at the next tick within the hour (2.9.6:
+            # it was marked tried, and a busy minute cost the whole hour).
+            if not model or RUN_LOCK.locked() or any(j.get("status") == "running" for j in jobs_all()):
+                continue
             try:
-                if not model or RUN_LOCK.locked() or any(j.get("status") == "running" for j in jobs_all()):
-                    continue
                 loaded = running_ids(max_age=60)
-                if model in loaded:
-                    continue
-                # Only into free room: never unloads anything (the app's rule for Automatic).
-                code, plan = call_json("GET", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/unload_candidate", timeout=30)
-                if code >= 300 or plan.get("unload_required"):
-                    continue
-                call("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/launch", {"model_id": model}, timeout=120)
-                log(f"Load ahead ({app}): loading {model.split('/')[-1]} for {soon:%H}:00")
+                if model not in loaded:
+                    # Only into free room: never unloads anything (the app's rule for Automatic).
+                    code, plan = call_json("GET", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/unload_candidate", timeout=30)
+                    if code < 300 and not plan.get("unload_required"):
+                        call("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/launch", {"model_id": model}, timeout=120)
+                        log(f"Load ahead ({app}): loading {model.split('/')[-1]} for {soon:%H}:00")
             except Exception as e:
                 log(f"Load ahead ({app}) failed: {e}")
             finally:

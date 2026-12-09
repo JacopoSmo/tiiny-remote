@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.5
+# Tiiny Remote NAS agent 2.9.6
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -68,9 +68,16 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.5#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
-(the app's step 5 has the command with the right version). Optionally free space by deleting the old images
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.6#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+(the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
+file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.6 adds: the night check stops after 90 seconds (what's left is marked as not tested in time) and skips its
+own run when the app's nightly test asked within 2 hours; the night shift's push says only how many jobs were done; a
+busy minute no longer costs load ahead its hour; wrong tokens from many addresses (200 in 15 minutes) get no answer;
+an empty automation list doesn't wipe a single one either; the Tiiny's API key goes over plain http only to private
+addresses in jobs too; `/health` says `tls` only when the agent speaks it.
 
 What 2.9.5 adds: a night check at 03:40 (the Tiiny, the NPU, temperatures, email logins, calendars, SearXNG's age,
 the disk; a push when something fails; `GET /check`, `?now=1` runs one), a push after it restarted without shutting

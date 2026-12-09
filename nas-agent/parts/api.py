@@ -7,13 +7,18 @@ are shared as when the agent was one file. Run agent.py, not this.
 
 # ---------- the app's interface ----------
 
-# Wrong tokens (2.9.5): after FAIL_MAX within FAIL_WINDOW_S from one address, it gets no answers for FAIL_LOCK_S.
-# A right token clears the count. ip -> (wrong so far, locked until, first wrong at).
+# Wrong tokens (2.9.5): after FAIL_MAX within FAIL_WINDOW_S from one address, only the right token gets an answer
+# from it for FAIL_LOCK_S (a wrong one: the connection just ends). A right token clears the count.
+# ip -> (wrong so far, locked until, first wrong at).
+# From many addresses at once (2.9.6): after FAIL_ALL wrong tokens within FAIL_WINDOW_S in all, every wrong one is
+# treated as locked out until the window has passed.
 FAILS = {}
 FAILS_LOCK = threading.Lock()
 FAIL_MAX = 10
 FAIL_WINDOW_S = 15 * 60
 FAIL_LOCK_S = 15 * 60
+FAIL_ALL = 200
+FAILS_ALL = collections.deque()  # when each recent wrong token came, from anywhere
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -40,12 +45,14 @@ class Handler(BaseHTTPRequestHandler):
         # Once the app has used the encrypted link, plain HTTP is refused (except /health): the token and settings
         # can't be sent unencrypted by mistake. Deleting /data/tls/https-only allows it again.
         if not self.encrypted() and os.path.exists(HTTPS_ONLY_F):
-            self.reply(426, {"error": "this agent only takes the encrypted link now: update Tiiny Remote (4.4 or newer)"})
+            self.reply(426, {"error": "this agent takes only the encrypted link now (https://…:8765); in Tiiny Remote: Automate → Connectors → NAS agent → Test"})
             return False
         ip = self.client_address[0] if self.client_address else "?"
         with FAILS_LOCK:
             f = FAILS.get(ip)
-            locked = f is not None and f[1] > time.time()
+            while FAILS_ALL and time.time() - FAILS_ALL[0] > FAIL_WINDOW_S:
+                FAILS_ALL.popleft()
+            locked = (f is not None and f[1] > time.time()) or len(FAILS_ALL) >= FAIL_ALL
         got = self.headers.get("Authorization", "")
         right = hmac.compare_digest(got.encode(), ("Bearer " + TOKEN).encode())
         if locked and not right:
@@ -63,6 +70,9 @@ class Handler(BaseHTTPRequestHandler):
                 log("The app now uses the encrypted link: plain HTTP is refused from here on.")
             return True
         with FAILS_LOCK:
+            FAILS_ALL.append(time.time())
+            if len(FAILS_ALL) == FAIL_ALL:
+                log(f"{FAIL_ALL} wrong tokens within {FAIL_WINDOW_S // 60} minutes from several addresses: wrong ones get no answer for now.")
             n, _, first = FAILS.get(ip, (0, 0.0, time.time()))
             if time.time() - first > FAIL_WINDOW_S:
                 n, first = 0, time.time()
@@ -73,7 +83,7 @@ class Handler(BaseHTTPRequestHandler):
                 for k in sorted((k for k in FAILS if FAILS[k][1] <= time.time()), key=lambda k: FAILS[k][2])[:500]:
                     FAILS.pop(k, None)
         if until:
-            log(f"{FAIL_MAX} wrong tokens from {ip}: no answers to it for {FAIL_LOCK_S // 60} minutes.")
+            log(f"{FAIL_MAX} wrong tokens from {ip}: only the right token gets an answer from it for {FAIL_LOCK_S // 60} minutes.")
         time.sleep(1)  # slows down guessing
         self.reply(401, {"error": "unauthorized"})
         return False
@@ -97,9 +107,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.route()
         if path == "/health":
-            # "tls": this agent speaks the encrypted link, so the app never falls back to plain HTTP (with its
+            # "tls": this agent speaks the encrypted link (2.9.6: said only when it does), so the app never falls back to plain HTTP (with its
             # token) after a passing TLS hiccup. Nothing secret here: /health needs no token.
-            return self.reply(200, {"ok": True, "tls": True})
+            return self.reply(200, {"ok": True, "tls": getattr(self.server, "tls", None) is not None})
         if not self.authorized():
             return
         if path == "/tls":
@@ -228,10 +238,10 @@ class Handler(BaseHTTPRequestHandler):
             apps = raw["apps"] if isinstance(raw.get("apps"), dict) else ({"normal": raw} if raw else {})
             before = apps.get(app) if isinstance(apps.get(app), dict) else {}
             had = len(before.get("automations") or []) if isinstance(before.get("automations"), list) else 0
-            # An empty list over several automations (2.9.5) is taken only when the app says it means it: a fresh
+            # An empty list over existing automations (2.9.5; 2.9.6 also over a single one) is taken only when the app says it means it: a fresh
             # install or a damaged settings file on the phone mustn't wipe the NAS's automations by accident. Apps
             # before 5.8.21 don't say (no allow_empty): theirs is taken as before.
-            if had >= 2 and "allow_empty" in cfg and not cfg.get("automations") and not cfg.get("allow_empty"):
+            if had >= 1 and "allow_empty" in cfg and not cfg.get("automations") and not cfg.get("allow_empty"):
                 log(f"Config from the {app} app had no automations, but the NAS has {had}: kept them (the app asks first).")
                 return self.reply(409, {"error": "empty", "had": had})
             apps[app] = cfg  # only this app's setup is replaced; the other app's stays as it is

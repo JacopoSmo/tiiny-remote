@@ -7,8 +7,8 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.5** (Automate → Connectors → Set up NAS, step 5: it now sets the fixed version in
-  the setup file).
+- Update the NAS agent to **2.9.6** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+  setup file; built on the NAS yourself, the line below it builds it again).
 
 ## What's new in 5.8.22
 - **The answer's row, A to Z:** ↻ Again with more room (after a cut-off, an answer with no room left, one the Tiiny
@@ -59,6 +59,10 @@ Download the .apk below on your phone and open it to install or update (or in th
   "Waiting for your OK" shows meanwhile; ■ Stop is heard while d3 rates a question and while a site question waits.
 - **One sign per action:** ↶ Undo everywhere (↩ is Back), ↺ Restart and Restore; Delete and Cancel in confirmations
   carry 🗑 and ✕; menus A to Z (Labels, Status bar, Recommended models, Typefaces).
+- **NAS agent 2.9.6:** its night check stops after 90 seconds and isn't run twice when the phone's nightly test
+  asked; the night shift's push says how many jobs were done, not what they were; load ahead tries again after a busy
+  minute; wrong tokens from many addresses at once get no answer. The System test shows a temperature reading that
+  stopped (a missing key) as a problem; Test sends the settings first; a backup the NAS refused says why.
 - **Smaller things:** Always ready loads back to back after an unlock and pauses after Unload all (until you load a
   model, or 10 minutes); web pages' encryption lines are tagged Search; GitHub's expected 404 for a new branch isn't
   a problem any more; Create asks a song model about itself only once it's loaded; the chat searches less often.
