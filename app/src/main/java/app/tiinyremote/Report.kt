@@ -63,7 +63,12 @@ object Report {
 
     fun open(ctx: Context, title: String, body: String, fullLog: String) {
         val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
-        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Tiiny Remote log", fullLog.take(50_000)))
+        val clip = android.content.ClipData.newPlainText("Tiiny Remote log", fullLog.take(50_000))
+        // Marked sensitive: the keyboard and Android's clipboard preview don't show it (Android 13 on).
+        if (android.os.Build.VERSION.SDK_INT >= 33) clip.description.extras = android.os.PersistableBundle().apply {
+            putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+        cm?.setPrimaryClip(clip)
         val url = "https://github.com/$REPO/issues/new?title=" + Uri.encode(title.trim()) + "&body=" + Uri.encode(body)
         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }

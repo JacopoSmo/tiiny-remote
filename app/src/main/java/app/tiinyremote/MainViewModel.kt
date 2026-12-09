@@ -359,9 +359,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val gap = minOf(base shl minOf(autoUnlockFails, 5), 15 * 60_000L)
         if (s.settings.autoUnlock && canUnlock(s.settings) && !s.unlocking && now - lastAutoUnlock > gap) {
             lastAutoUnlock = now
+            // Only where the Tiiny can be trusted to be the Tiiny: on its home network, or through WireGuard. On
+            // another Wi-Fi (a hotel, say) a device at the same address could answer "locked" to get the login key
+            // and the password, which unlocking sends.
+            val home = runCatching { Vpn.onHomeNetwork(getApplication(), s.settings.tiinyUrl) }.getOrNull()
+            val tunnel = s.vpn.active && s.vpn.known
+            if (home != true && !tunnel) {
+                if (!autoUnlockHeld) ApiLog.add("Unlocking automatically: held, not on the home network and not through WireGuard. Unlock by hand if this is your Tiiny.", "Unlock")
+                autoUnlockHeld = true
+                return
+            }
+            autoUnlockHeld = false
             unlock(automatic = true)
         }
     }
+    private var autoUnlockHeld = false
 
     // ---------- models ----------
 
@@ -811,5 +823,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toastShown() {
         _state.update { it.copy(toast = null) }
+    }
+
+    override fun onCleared() {
+        // The screen is gone (swiped away): "Stay connected" ran here and stopped with it, so its notice goes too.
+        Background.set(getApplication(), Background.CONNECTED, null)
+        super.onCleared()
     }
 }

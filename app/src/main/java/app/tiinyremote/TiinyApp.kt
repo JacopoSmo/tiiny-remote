@@ -7,6 +7,8 @@ class TiinyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashNote.install(this) // first: a crash anywhere after this is written down for the next start
+        // The NAS agent's pinned certificates and the app's name: also for work WorkManager starts with no screen open.
+        NasAgent.init(this)
         // The log from before this start (encrypted on the phone), unless turned off in Privacy and backup.
         LogKeep.start(this, runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?")
         // The quantum-safe TLS loads a native library. If the last start ended while loading it (a crash no note can

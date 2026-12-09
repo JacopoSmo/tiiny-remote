@@ -145,7 +145,7 @@ private fun AnnotatedString.Builder.inlines(text: String, link: Color, code: Col
 }
 
 private fun AnnotatedString.Builder.linkOrText(label: String, url: String, color: Color) {
-    if (url.startsWith("https://", true) || url.startsWith("http://", true)) {
+    if ((url.startsWith("https://", true) || url.startsWith("http://", true)) && !WebSearch.linkIntoHome(url)) {
         withLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = color, textDecoration = TextDecoration.Underline)))) {
             append(label)
         }

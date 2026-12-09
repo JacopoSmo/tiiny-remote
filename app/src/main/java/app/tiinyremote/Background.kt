@@ -127,8 +127,8 @@ class WorkService : Service() {
             startForeground(Notifier.WORK_ID, n)
         }
         if (intent?.action == STOP) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            // Only if no start came after this stop (work that began right after other work ended keeps the service).
+            if (stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_REMOVE)
         }
         return START_NOT_STICKY
     }
