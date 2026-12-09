@@ -28,7 +28,7 @@ def preload_tick():
             try:
                 if not model or RUN_LOCK.locked() or any(j.get("status") == "running" for j in jobs_all()):
                     continue
-                loaded = running_ids()
+                loaded = running_ids(max_age=60)
                 if model in loaded:
                     continue
                 # Only into free room: never unloads anything (the app's rule for Automatic).
@@ -141,7 +141,9 @@ def move_specs():
         log(f"Jobs: {moved} spec(s) moved to their own files")
 
 
-def stop_job(jid, now):
+def stop_job(jid, now, answer=False):
+    """Stop: between steps, or [now]. [answer] (2.9.5, ⏩ Answer now): a chat job writing right now ends its answer
+    with what it has, and the job finishes as done."""
     with LOCK:
         lst = load(JOBS_F, [])
         j = next((x for x in lst if x.get("id") == jid and x.get("app", "normal") == CTX.app), None)
@@ -156,6 +158,9 @@ def stop_job(jid, now):
     if j.get("status") == "running" and not mine:
         # Marked running but nothing runs it (left over): stopped at once.
         job_update(jid, status="stopped", summary="Stopped (it wasn't running anymore).", finished=int(time.time() * 1000))
+        return True
+    if j.get("status") == "running" and answer:
+        JOB_STOP[jid] = "answer"
         return True
     if j.get("status") == "running":
         JOB_STOP[jid] = "now" if now else "step"

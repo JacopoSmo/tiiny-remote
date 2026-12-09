@@ -240,17 +240,19 @@ internal val NAS_STEPS = listOf(
     "1. Connect to the NAS with your SSH app (on Ugreen: Control Panel → Terminal → SSH on). Then make a folder and a secret token, and copy the long token it prints:" to
         "mkdir -p ~/tiiny-agent && cd ~/tiiny-agent\nTOKEN=$(openssl rand -hex 24); echo \$TOKEN",
     "2. Write the setup file (paste the whole block; it puts the token in). The last line shows it: AGENT_TOKEN must not be empty." to
-        "cat > docker-compose.yml <<EOF\nservices:\n  tiiny-agent:\n    image: ghcr.io/jacoposmo/tiiny-remote-agent:latest\n" +
+        "cat > docker-compose.yml <<EOF\nservices:\n  tiiny-agent:\n    image: ghcr.io/jacoposmo/tiiny-remote-agent:${NasAgent.NEWEST}\n" +
         "    container_name: tiiny-agent\n    restart: unless-stopped\n    init: true\n    cap_drop: [ALL]\n    security_opt: [\"no-new-privileges:true\"]\n    pids_limit: 256\n    ports:\n      - \"8765:8765\"\n    environment:\n" +
         "      AGENT_TOKEN: \"\$TOKEN\"\n    volumes:\n      - tiiny-agent-data:/data\nvolumes:\n" +
         "  tiiny-agent-data:\nEOF\ncat docker-compose.yml",
     "3. Start it (if \"compose\" isn't known: sudo docker-compose up -d):" to "sudo docker compose up -d",
     "If it says denied or unauthorized while pulling the image, let the NAS build it itself instead:" to
-        "sed -i 's#image: ghcr.io/jacoposmo/tiiny-remote-agent:latest#build: https://github.com/JacopoSmo/tiiny-remote.git\\#main:nas-agent#' docker-compose.yml\nsudo docker compose up -d --build",
+        "sed -i 's#image: ghcr.io/jacoposmo/tiiny-remote-agent:.*#build: https://github.com/JacopoSmo/tiiny-remote.git\\#main:nas-agent#' docker-compose.yml\nsudo docker compose up -d --build",
     "4. Check it: the log says \"Tiiny Remote NAS agent … on port 8765\", the status comes back in {…}. The last line shows the NAS's address (192.168.…):" to
         "sudo docker logs tiiny-agent\ncurl -s -H \"Authorization: Bearer \$TOKEN\" http://localhost:8765/status\nhostname -I",
-    "5. Here in the app: address http://<NAS address>:8765 and the token, Save, Test. Later, to update the agent:" to
-        "cd ~/tiiny-agent && sudo docker compose pull && sudo docker compose up -d",
+    "5. Here in the app: address http://<NAS address>:8765 and the token, Save, Test. Later, to update the agent: the " +
+        "setup file names a fixed version (since 2.9.5), so this sets it to ${NasAgent.NEWEST}, the one this app expects, and starts it:" to
+        "cd ~/tiiny-agent && sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*\$#tiiny-remote-agent:${NasAgent.NEWEST}#' docker-compose.yml && " +
+        "sudo docker compose pull && sudo docker compose up -d",
     "6. Optional, after an update: delete the old images nothing uses any more, to free space on the NAS (images of " +
         "running containers stay):" to "sudo docker image prune -f",
     "7. Optional, for an agent set up before 5.8.21: tighter Docker settings (no special rights, a process limit). It adds " +

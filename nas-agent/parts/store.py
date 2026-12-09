@@ -107,9 +107,13 @@ def wait_events(since, app, timeout=25, boot=None):
         return EVENTS["seq"], sorted(set(mine()))
 
 
+RUNS_KEEP_S = 90 * 86400  # results older than 90 days go (2.9.5): the file stays small and quick to load
+
+
 def add_run(run):
+    cutoff = (time.time() - RUNS_KEEP_S) * 1000
     with LOCK:
-        runs = [run] + load(RUNS_F, [])
+        runs = [run] + [r for r in load(RUNS_F, []) if (r.get("at") or 0) > cutoff]
         save(RUNS_F, runs[:100])
     bump("runs", run.get("app"))
 
@@ -328,6 +332,12 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def read_page(url, limit=8000):
+    """A public page as text, at most [limit] characters."""
+    return page_text(url)[:limit]
+
+
+def page_text(url):
+    """A public page as text, whole (up to 3 MB of HTML): open_page hands it on in parts (2.9.5)."""
     # Redirects are followed by hand, so each hop is checked to be public too.
     for _ in range(5):
         public_only(url)
@@ -348,7 +358,7 @@ def read_page(url, limit=8000):
         raise RuntimeError("Too many redirects.")
     m = re.search(r"charset=([\w-]+)", ctype, re.I)
     text = raw.decode(m.group(1) if m else "utf-8", "replace")
-    return strip_html(text)[:limit]
+    return strip_html(text)
 
 
 _BLOCK_OPEN = re.compile(r"(?i)<(script|style|noscript|svg|head|nav|footer|header|form)\b[^>]{0,4000}>")

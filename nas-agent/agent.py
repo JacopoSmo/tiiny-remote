@@ -38,7 +38,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.9.4"
+VERSION = "2.9.5"
 DATA = os.environ.get("DATA_DIR", "/data")
 # The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
 # AGENT_TOKEN from docker-compose.yml (2.9.0).
@@ -118,7 +118,7 @@ def read_token():
 
 TOKEN = read_token()
 # What this agent can do beyond the basics, for the app to know without guessing from the version (2.9.0).
-FEATURES = ["wait", "rotate"]
+FEATURES = ["wait", "rotate", "check", "answer", "parts"]
 PORT = int(os.environ.get("PORT", "8765"))
 LOCK = threading.Lock()
 RUN_LOCK = threading.Lock()  # one automation at a time on the Tiiny (two at once share its speed; a load during writing can upset the NPU)
@@ -202,7 +202,7 @@ def load_log():
 # The agent is one program in several files (2.9.3): parts/*.py, run here in this order, in this file's namespace, so
 # every name is shared as when it was one file (and the tests' patches of agent.<name> still reach every part). Only
 # files from the image are run: the folder beside this file, which the agent's user can't write to.
-PARTS = ("store", "sources", "model", "jobs", "tests", "make", "research", "decision", "load_ahead", "link", "api")
+PARTS = ("store", "sources", "model", "jobs", "tests", "make", "research", "decision", "load_ahead", "link", "watch", "api")
 _HERE = os.path.dirname(os.path.abspath(__file__))
 for _part in PARTS:
     _path = os.path.join(_HERE, "parts", _part + ".py")
@@ -218,11 +218,15 @@ def main():
         raise SystemExit("AGENT_TOKEN is the example or too simple: set a random secret (e.g. openssl rand -hex 24).")
     os.makedirs(DATA, exist_ok=True)
     load_log()
+    unclean = start_mark()
     move_specs()
     requeue_interrupted()
     threading.Thread(target=scheduler, daemon=True).start()
     threading.Thread(target=worker, daemon=True).start()
     threading.Thread(target=temps_loop, daemon=True).start()
+    threading.Thread(target=watch_loop, daemon=True).start()
+    if unclean:
+        threading.Thread(target=tell_unclean, daemon=True).start()
     log(f"Tiiny Remote NAS agent {VERSION} on port {PORT} (time zone: {zone().key}; the app sends the phone's)")
     srv = Server(("0.0.0.0", PORT), Handler)
     srv.tls = tls_context()

@@ -203,8 +203,8 @@ def check_mail_pin(key, der):
         raise RuntimeError(f"the certificate of {key} differs from the pinned one (set up anew? Forget certificate in the app)")
 
 
-def fetch_mail(c, since, unread_only, limit):
-    """One account's mail since [since]: [(when, msg)], newest first."""
+def mail_connect(c):
+    """A logged-in, read-only connection to one account's inbox (its certificate checked or pinned first)."""
     if c.get("ssl", True):
         m = imaplib.IMAP4_SSL(c["host"], int(c.get("port", 993)), ssl_context=ssl.create_default_context(), timeout=30)
     elif c.get("pin"):
@@ -225,10 +225,32 @@ def fetch_mail(c, since, unread_only, limit):
     else:
         m = imaplib.IMAP4(c["host"], int(c.get("port", 143)), timeout=30)
         m.starttls(ssl_context=ssl.create_default_context())  # never a password in plain text
-    found = []
     try:
         m.login(c["user"], c["password"])
         m.select("INBOX", readonly=True)  # read-only: nothing is marked as read
+    except Exception:
+        try:
+            m.logout()
+        except Exception:
+            pass
+        raise
+    return m
+
+
+def mail_check(c):
+    """The night check (2.9.5): the account logs in and its inbox opens; nothing is read."""
+    m = mail_connect(c)
+    try:
+        m.logout()
+    except Exception:
+        pass
+
+
+def fetch_mail(c, since, unread_only, limit):
+    """One account's mail since [since]: [(when, msg)], newest first."""
+    m = mail_connect(c)
+    found = []
+    try:
         crit = ["SINCE", (since - dt.timedelta(days=1)).strftime("%d-%b-%Y")] + (["UNSEEN"] if unread_only else [])
         _, data = m.search(None, *crit)
         ids = data[0].split()[-120:]
@@ -259,8 +281,27 @@ def fetch_mail(c, since, unread_only, limit):
     return found
 
 
-def read_email(hours=24, unread_only=False, limit=25):
-    """Every account, merged newest first; with more than one, each email says which account it came to."""
+PART_CHARS = 8000  # a page or an email's whole text comes in parts of this size, each saying where to read on (2.9.5)
+
+
+def part_of(text, start, what):
+    """[text] from [start], at most PART_CHARS, with a note where to read on when there's more."""
+    try:
+        start = max(0, int(start or 0))
+    except (TypeError, ValueError):
+        start = 0
+    if start >= len(text) > 0:
+        return f"(The {what} has only {len(text)} characters: nothing from {start} on.)"
+    piece = text[start:start + PART_CHARS]
+    end = start + len(piece)
+    if end < len(text):
+        piece += f"\n\n(Characters {start}–{end} of {len(text)}. Read on with start={end} if you need more.)"
+    return piece
+
+
+def read_email(hours=24, unread_only=False, limit=25, keep=None):
+    """Every account, merged newest first; with more than one, each email says which account it came to. [keep], a
+    list, gets each email's whole text, so the run can read one in full (email_text, 2.9.5)."""
     boxes = mailboxes()
     if not boxes:
         raise RuntimeError("Email isn't set up in the app (Automate → Connectors).")
@@ -284,10 +325,16 @@ def read_email(hours=24, unread_only=False, limit=25):
         return f"No {'unread ' if unread_only else ''}emails in the last {hours} hours.{note}"
     out = []
     for when, msg, to in found:
-        body = re.sub(r"\s+", " ", mail_text(msg)).strip()[:1200]
+        whole = re.sub(r"\s+", " ", mail_text(msg)).strip()
+        body = whole[:1200]
+        if keep is not None:
+            keep.append(whole)
+            if len(whole) > 1200:
+                body += f" … ({len(whole)} characters: email_text number={len(keep)} reads it all)"
         at = when.astimezone(zone()).strftime("%a %d %b %H:%M") if when and when.tzinfo else ""
         to_line = f"To: {to}\n" if to else ""
-        out.append(f"From: {decode(msg.get('From'))}\n{to_line}Date: {at}\nSubject: {decode(msg.get('Subject'))}\n{body}")
+        num = f"#{len(keep)} " if keep is not None else ""
+        out.append(f"{num}From: {decode(msg.get('From'))}\n{to_line}Date: {at}\nSubject: {decode(msg.get('Subject'))}\n{body}")
     return f"{len(out)} emails from the last {hours} hours (newest first):\n\n" + "\n\n---\n\n".join(out) + note
 
 
