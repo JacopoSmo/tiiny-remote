@@ -306,7 +306,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
                     OutlinedButton(
                         enabled = clip != null && helper == null, modifier = Modifier.whyOff(off((clip == null) to "Record or pick a voice first.", (helper != null) to WhyOff.HELPER)),
                         onClick = { clip?.let { a -> st.autoTranscribe(a, models) { clipText = it } } },
-                    ) { Text(if (helper?.startsWith("Transcrib") == true) helper!! else null)?.let { Text(it) } ?: BtnLabel("Auto-transcribe", symbol = "👂") }
+                    ) { if (helper?.startsWith("Transcrib") == true) Text(helper!!) else BtnLabel("Auto-transcribe", symbol = "👂") }
                 }
                 Field(clipName, { clipName = it }, "Voice name", placeholder = "e.g. Me, Grandpa, Narrator")
                 Button(
@@ -472,7 +472,7 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
                     } else null
                 }
             },
-        ) { Text(if (helper?.startsWith("Suggest") == true) helper!! else null)?.let { Text(it) } ?: BtnLabel("Suggest tags", symbol = "🏷") }
+        ) { if (helper?.startsWith("Suggest") == true) Text(helper!!) else BtnLabel("Suggest tags", symbol = "🏷") }
     }
 
     LabelRow("Instrument")
@@ -635,7 +635,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
                         lyrics = TextFieldValue(it)
                     }
                 },
-            ) { Text(if (helper?.startsWith("Writing") == true) helper!! else null)?.let { Text(it) } ?: BtnLabel("Write lyrics", symbol = "✍") }
+            ) { if (helper?.startsWith("Writing") == true) Text(helper!!) else BtnLabel("Write lyrics", symbol = "✍") }
             if (caption.isBlank()) Hint("Describe the style first: the lyrics follow it.")
         }
     }
