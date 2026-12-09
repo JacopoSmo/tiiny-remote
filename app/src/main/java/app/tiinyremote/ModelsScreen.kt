@@ -96,7 +96,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     var statsM by remember { mutableStateOf<ModelInfo?>(null) }
     statsM?.let { ModelStatsDialog(it, st, s.models) { statsM = null } }
     var deleteM by remember { mutableStateOf<ModelInfo?>(null) }
-    var storeView by remember { mutableStateOf(false) }
+    var storeView by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var typeSel by remember { mutableStateOf(prefs.getStringSet("types", emptySet())!!.toSet()) }
     var typesOpen by remember { mutableStateOf(false) }
     val typeOrder = remember(s.models) {
@@ -104,7 +104,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     }
     val stats by vm.stats.collectAsState()
     var sortOpen by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
     val active = FILTERS.filter { it.first in filters }
     val recIds = if (s.settings.showRecs) recSet.recs.map { it.id }.toSet() else emptySet()
@@ -317,7 +317,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             }
                         }
                         TextButton(onClick = { descending = !descending; prefs.edit().putBoolean("desc", descending).apply() }) {
-                            Text(if (descending) "↓" else "↑")
+                            BtnLabel(if (descending) "Falling" else "Rising", symbol = if (descending) "↓" else "↑")
                         }
                     }
                 }

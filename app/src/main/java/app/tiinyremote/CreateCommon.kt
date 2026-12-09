@@ -457,7 +457,10 @@ internal fun RunPanel(
             onClick = onRun,
             enabled = ready && !busyElsewhere,
             modifier = Modifier.whyOff(off(busyElsewhere to "Something else is being made: wait until it's done.", !ready to "Fill in what's needed above first.")).fillMaxWidth(),
-        ) { Text(if (busyElsewhere) "Busy with another tool…" else label) }
+        ) {
+            // The tool's own sign before its word (picto and word, as every button).
+            if (busyElsewhere) Text("Busy with another tool…") else BtnLabel(label, symbol = CHOICES[tool]?.first ?: "▶")
+        }
         // 🌙 Tonight: the same, made by the NAS agent in the night shift (Settings → Night shift).
         if (tonight != null) {
             val ctx = LocalContext.current

@@ -105,7 +105,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         Icons.Filled.Refresh to "Try again, check again, reload, reset to the original, restart the Tiiny",
         Icons.Filled.Lock to "Unlock the Tiiny",
         Icons.Filled.Settings to "Open Settings; on Start: Start settings (order, learning from use, colours)",
-        "▶" to "Run an automation now; play a sound",
+        "▶" to "Run an automation now; play a sound; start: make it (Create), run a test (Test), Next (the tour); Load anyway (fault warning)",
         "🔌" to "Test a connection (email, NAS agent)",
         Icons.Filled.Delete to "Delete",
         "📊" to "Statistics: decision, speed and quality tests with chat speeds and waits (Test), load ahead (Settings), the Tiiny's own request counts (Activity), a model's own statistics (Models, beside ✎)",
@@ -134,7 +134,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔍" to "Search (Chat options), Find a project (Code)",
         "📝" to "Summarise (Chat options)",
         "💭" to "Thinking: a model that thinks first (Show thinking shows it)",
-        "⇄" to "Pull request (Code → GitHub): a branch's changes into the main branch, on github.com",
+        "⇄" to "Swap the languages (Translate); Unload & load (Models); pull request (Code → GitHub): a branch's changes into the main branch, on github.com",
         "⏳" to "Queued: the message goes once the Tiiny answers again",
         "🔑" to "New key for the NAS agent (Automate → Connectors): a new token and certificate",
         "🔋" to "Battery saver: the app checks less often",
@@ -145,7 +145,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🧰" to "What you have besides the Tiiny (Settings, at the top): a NAS, a VPN",
         "🐞" to "Bug reporter (Activity): a GitHub issue, opened pre-filled in your browser",
         "🪙" to "Tokens the automations used, today and in 7 days (Automate → Results)",
-        "✍" to "Note (Activity, entries chosen): what you know about them, taken into account by Analyse",
+        "✍" to "Note (Activity, entries chosen): what you know about them, taken into account by Analyse; Write lyrics (Create → Song)",
         "🔬" to "Analyse (Activity): your Tiiny explains the log shown, in a new chat of the project Log analysis",
         "✓ ✗ —" to "Works, fails, skipped (System test and other checks)",
         "● ○" to "Loaded, not loaded (models)",
@@ -159,7 +159,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "▫" to "A model of a kind without its own sign",
         "🙈" to "Hide in recent apps (Settings → Privacy and backup)",
         "🔁" to "Another model: an answer's question asked of a model you pick (its answer comes at the end, named)",
-        "↺" to "Settings: A–Z order again (after you dragged sections; long-press a title to drag it)",
+        "↺" to "Settings: A–Z order again (after you dragged sections; long-press a title to drag it); Restart the Tiiny; Restore a backup",
         "◎" to "Full size: a chat image kept as it is (the others shrink to ${ChatImages.SMALL} px once you send the next message)",
         "🖼" to "A message's images: tap one to attach it again",
         "✨" to "Start: what you can do, as tasks",
@@ -168,11 +168,11 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔎" to "Find (Settings: the Tiiny on your Wi-Fi)",
         "📦" to "Back up now (Settings → Privacy and backup)",
         "📜" to "A set-up guide, with what it sets up beside it (Automate → Connectors: IMAP, Proton, iCal, NAS, ntfy, temperatures; Settings: SearXNG)",
-        "⊘" to "Revoke or forget: the calendar access, a pinned certificate (Automate → Connectors); what Start learnt from use (Start settings)",
+        "⊘" to "Revoke or forget: the calendar access, a pinned certificate (Automate → Connectors); what Start learnt from use (Start settings); unload the other model first (fault warning)",
         "🌐" to "Code → Preview: open the page in Chrome (the camera, the microphone and everything else a browser offers)",
         "🌡" to "The Tiiny's hottest sensor (status bar; read by the NAS agent, Connectors → Set up temperatures); heat alert above your limit (Settings → In the background)",
         "🗃" to "Copies the Tiiny keeps of texts and chats (Chat's history, Create, Gallery)",
-        "↩" to "Undo a delete (the bar at the bottom)",
+        "↩" to "Undo a delete (the bar at the bottom); Back (the tour)",
         "✎" to "Change an image (Create, Start)",
         "💬" to "Continue in chat (Automate's results)",
         "🎲" to "Roll: a new random seed or example",
@@ -182,11 +182,17 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⛶" to "Full view of a result",
         "⤴" to "Push to GitHub (Code)",
         "🧹" to "Clear this conversation (Code; asks first), or what you drew (Edit a part of an image)",
-        "⇄" to "Swap the languages (Translate)",
         "📷" to "Take a photo (Translate)",
         "👁" to "Show or hide (a password, a token)",
         "👋" to "The welcome tour again (Settings, at the bottom)",
         "‹ ›" to "Previous, next (in the full view)",
+        "✓" to "OK, Done; Don't warn again for this pair (fault warning)",
+        "🏷" to "Suggest tags (Create → Song); Classification",
+        "👂" to "Auto-transcribe a voice recording (Create → Voice); Transcribe",
+        "🎙" to "A voice you saved (Create → Voice)",
+        "📄" to "A file: attach one (Chat, Code), a new file (Code), a document on Start",
+        "⚙" to "Keep it loaded (Test → Decision test); settings of a part",
+        "🎨 🎯 🐙 📅 📍 📶 🖥 🗂 🙂 🪜 ✂ ✋ ❓ 📬 📲 ↔ ▤" to "The topics of the welcome tour and What's new (each named beside its sign)",
         "↑ ↓" to "Move up or down; sort direction; the previous or next search match",
     )
     ScaledAlertDialog(
@@ -240,8 +246,9 @@ internal fun PictogramLegend(onClose: () -> Unit) {
                     }
                 }
                 Text("Model types (Models → Types)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-                for (t in listOf("ASR", "Image-Text-to-Text", "Image-to-3D", "Image-to-Text", "Image-to-Video", "Music Generation",
-                    "Text Classification", "Text Embedding", "Text Generation", "Text Reranking", "Text-to-Image", "Text-to-Speech", "Text-to-Video")) {
+                for (t in listOf("ASR", "Image-Text-to-Text", "Image-to-3D", "Image-to-Image", "Image-to-Text", "Image-to-Video", "Music Generation",
+                    "Text Classification", "Text Embedding", "Text Generation", "Text Reranking", "Text-to-3D", "Text-to-Image", "Text-to-Speech",
+                    "Text-to-Video", "Translation")) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SignText(typeIcon(t), modifier = Modifier.width(36.dp))
                         Text(t, style = MaterialTheme.typography.bodyMedium)
@@ -488,10 +495,10 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     },
                     confirmButton = {
                         TextButton(onClick = { vm.power(restart); powerAsk = null }) {
-                            Text(if (restart) "Restart" else "Power off", color = MaterialTheme.colorScheme.error)
+                            Text(if (restart) "↺ Restart" else "⏻ Power off", color = MaterialTheme.colorScheme.error)
                         }
                     },
-                    dismissButton = { TextButton(onClick = { powerAsk = null }) { Text("Keep it on") } },
+                    dismissButton = { TextButton(onClick = { powerAsk = null }) { BtnLabel("Keep it on", symbol = "✕") } },
                 )
             }
 
@@ -663,7 +670,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                             e.message ?: e.toString()
                         }
                     }
-                }) { Text("Test search") }
+                }) { BtnLabel("Test search", symbol = "🔍") }
             }
             searxTest?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 

@@ -238,7 +238,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             onClick = { if (nas) st.tests.speedOnNas(pairList(), cur.speedRuns, night = false) else st.tests.speedTestAll(mainList(), helperList(), cur.speedRuns) },
             enabled = pairs > 0 && !testing,
             modifier = Modifier.whyOff(off((pairs == 0) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).weight(1f),
-        ) { Text("Speed tests: $pairs pair${if (pairs != 1) "s" else ""}, one after the other") }
+        ) { Text("▶ Speed tests: $pairs pair${if (pairs != 1) "s" else ""}, one after the other") }
         else OutlinedButton(
             onClick = {
                 if (big != null && small != null) {
@@ -247,7 +247,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             },
             enabled = big != null && small != null && !testing,
             modifier = Modifier.whyOff(off((big == null || small == null) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).weight(1f),
-        ) { Text("Speed test: one at a time or both at once?") }
+        ) { Text("▶ Speed test: one at a time or both at once?") }
         // As in the quality test: start, 📊 Statistics, ⓘ.
         TextButton(onClick = { history = true }) { BtnLabel("Statistics", symbol = "📊") }
         IconButton(onClick = { speedInfo = true }) {

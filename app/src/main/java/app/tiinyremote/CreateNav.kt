@@ -141,8 +141,11 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
     var query by rememberSaveable { mutableStateOf("") }
     var newest by rememberSaveable { mutableStateOf(true) }
     var group by rememberSaveable { mutableStateOf("day") }
-    var full by remember { mutableStateOf<ResultEntry?>(null) }
-    var viewing by remember { mutableStateOf<ResultEntry?>(null) }
+    // Kept by id, so the full view and the 3D viewer stay open when the screen is rebuilt (a tablet turned).
+    var fullId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var viewingId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val full = fullId?.let { id -> results.firstOrNull { it.id == id } }
+    val viewing = viewingId?.let { id -> results.firstOrNull { it.id == id } }
     var viewed by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // Long-press marks results; then a tap marks or unmarks, and the bar on top shares or deletes them.
     var selected by remember { mutableStateOf(setOf<String>()) }
@@ -234,14 +237,14 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (e in row) androidx.compose.runtime.key(e.id, viewed) {
                         Thumb(e, st, Modifier.weight(1f), e.id in selected, onLongPress = { toggle(e) }) {
-                            if (marked.isNotEmpty()) toggle(e) else if (e.kind == "mesh") viewing = e else full = e
+                            if (marked.isNotEmpty()) toggle(e) else if (e.kind == "mesh") viewingId = e.id else fullId = e.id
                         }
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             items(list.filter { it !in pics }, key = { it.id }) { e ->
-                ResultCard(e, st, marked = e.id in selected, selecting = marked.isNotEmpty(), onMark = { toggle(e) }, onFull = { full = e })
+                ResultCard(e, st, marked = e.id in selected, selecting = marked.isNotEmpty(), onMark = { toggle(e) }, onFull = { fullId = e.id })
             }
         }
         item {
@@ -257,10 +260,10 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
     full?.let { e ->
         val browse = sections.flatMap { (_, l) -> l.filter { it.kind in TILE_KINDS && it.mainFile != null } + l.filter { !(it.kind in TILE_KINDS && it.mainFile != null) } }
             .filter(::browsable)
-        FullView(browse, browse.indexOfFirst { it.id == e.id }.coerceAtLeast(0), st) { full = null }
+        FullView(browse, browse.indexOfFirst { it.id == e.id }.coerceAtLeast(0), st) { fullId = null }
     }
     viewing?.let { e ->
-        e.mainFile?.let { MeshViewer(e.title, st.store.file(it), st.store.renderOf(e)) { viewing = null; viewed++ } }
+        e.mainFile?.let { MeshViewer(e.title, st.store.file(it), st.store.renderOf(e)) { viewingId = null; viewed++ } }
     }
 }
 

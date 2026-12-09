@@ -154,6 +154,6 @@ fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("OK") } },
+        confirmButton = { TextButton(onClick = onClose) { BtnLabel("OK", symbol = "✓") } },
     )
 }

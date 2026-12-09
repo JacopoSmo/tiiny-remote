@@ -143,7 +143,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 Text("A menu, a sign, a letter: take a photo or choose one.", style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = { runCatching { camera.launch(shotUri()) }.onFailure { ApiLog.add("Opening another app failed: ${it.javaClass.name}: ${it.message}\n" + it.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "App"); error = "No camera app found." } }) {
-                        Text(choiceLabel("📷", "Take photo"))
+                        Text(choiceLabel("📷", "Take a photo"))
                     }
                     Box(Modifier.padding(start = 8.dp)) {
                         ImagePickerRow(emptyList(), 1, "Choose photo", st) { photo = it.firstOrNull() }

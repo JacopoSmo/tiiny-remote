@@ -79,7 +79,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var problems by remember { mutableStateOf(prefs.getBoolean("problems", false)) }
     // 🔍 Search: within the chosen kinds, the entries holding every word.
     var searching by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val list = entries.filter { (shown.isEmpty() || it.type in shown) && (!problems || it.error) && Find.matchesAny(query, it.text, it.type) }
     val compact = LocalUi.current.compact
     // Long-press picks entries: then Share and Copy send only those (an error with what came before and after it).

@@ -90,7 +90,7 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
             TextButton(enabled = !tooBig, modifier = Modifier.whyOff(off(tooBig to "Too big for the room left on the Tiiny.")), onClick = {
                 ids.forEach { shop.download(it, shop.nameOf(it)) }
                 onClose()
-            }) { Text("Download") }
+            }) { BtnLabel("Download", symbol = "⤓") }
         },
         dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") } },
     )

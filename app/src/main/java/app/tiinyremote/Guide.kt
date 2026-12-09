@@ -164,7 +164,7 @@ fun pageGuide(tab: Int): Pair<String, List<GuideStep>> = when (tab) {
     )
     7 -> "Translate" to listOf(
         GuideStep(SIGN_TRANSLATE, "Translate", "Text, a photo (a sign, a menu, a letter) or speech, with the models on your Tiiny."),
-        GuideStep("🗂", "What to translate", "Text (Aa), Photo (📷) or Speech (👂) at the top. A photo can come from the camera or the phone.", "Top"),
+        GuideStep("🗂", "What to translate", "Photo (📷), Speech (👂) or Text (Aa) at the top, A to Z (Text is chosen at the start). A photo can come from the camera or the phone.", "Top"),
         GuideStep("⇄", "Languages", "From (Detect finds it by itself) and To; ⇄ swaps them.", "Below"),
         GuideStep(SIGN_TRANSLATE, "Go", "\"$SIGN_TRANSLATE Translate into …\" starts it; the result can be copied or shared.", "Bottom"),
     )
@@ -224,11 +224,11 @@ fun GuideOverlay(title: String, steps: List<GuideStep>, onClose: () -> Unit) {
         androidx.compose.runtime.LaunchedEffect(Unit) { onClose() }
         return
     }
-    var i by remember(steps) { mutableIntStateOf(0) }
+    var i by androidx.compose.runtime.saveable.rememberSaveable(steps.size) { mutableIntStateOf(0) }
     val step = steps[i.coerceIn(steps.indices)]
     // Its own window over the page (which stays visible, shaded); taps beside the card do nothing.
     androidx.compose.ui.window.Dialog(
-        // Back goes to the step before; on the first step it closes the tour. A tap outside closes it too.
+        // Back goes to the step before; on the first step it closes the tour. A tap outside does nothing (dismissOnClickOutside = false: a stray tap would lose the place).
         onDismissRequest = { if (i > 0) i-- else onClose() },
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) { AppScale {
@@ -250,7 +250,7 @@ fun GuideOverlay(title: String, steps: List<GuideStep>, onClose: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = onClose) { Text(if (i == steps.lastIndex) "Close" else "Skip") }
+                    TextButton(onClick = onClose) { BtnLabel(if (i == steps.lastIndex) "Close" else "Skip", symbol = "✕") }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SignText(step.icon, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 30.sp), modifier = Modifier.padding(end = 12.dp))
@@ -274,9 +274,9 @@ fun GuideOverlay(title: String, steps: List<GuideStep>, onClose: () -> Unit) {
                                 .clickable { i = n },
                         )
                     }
-                    if (i > 0) TextButton(onClick = { i-- }) { Text("Back") }
+                    if (i > 0) TextButton(onClick = { i-- }) { BtnLabel("Back", symbol = "↩") }
                     Spacer(Modifier.size(4.dp))
-                    Button(onClick = { if (i < steps.lastIndex) i++ else onClose() }) { Text(if (i < steps.lastIndex) "Next" else "Done") }
+                    Button(onClick = { if (i < steps.lastIndex) i++ else onClose() }) { BtnLabel(if (i < steps.lastIndex) "Next" else "Done", symbol = if (i < steps.lastIndex) "▶" else "✓") }
                 }
             }
         }

@@ -291,7 +291,7 @@ internal fun StoreList(
                 }
             }
             TextButton(onClick = { descending = !descending; prefs.edit().putBoolean("store_desc", descending).apply() }) {
-                Text(if (descending) "↓" else "↑")
+                BtnLabel(if (descending) "Falling" else "Rising", symbol = if (descending) "↓" else "↑")
             }
         }
     }
