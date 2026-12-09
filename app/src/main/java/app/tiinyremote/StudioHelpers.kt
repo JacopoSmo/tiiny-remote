@@ -298,6 +298,9 @@ internal fun forAnalysis(report: String): String {
     }.joinToString("\n\n")
 }
 
+/** The project 🔬 Analyse uses, if it's there (not made here). */
+internal fun StudioViewModel.logProjectId(): String? = projectList.value.firstOrNull { it.name == "Log analysis" }?.id
+
 /** The project 🔬 Analyse uses (made the first time). */
 private fun StudioViewModel.logProject(): String {
     val name = "Log analysis"

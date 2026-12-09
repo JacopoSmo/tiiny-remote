@@ -78,7 +78,9 @@ object Tls {
     private fun note(host: String, group: String?, label: String?) {
         val g = group ?: return
         val before = seen.put(host.lowercase(), g)
-        if (before != g) ApiLog.add("Encryption: ${label ?: host}: key exchange ${describe(g)}", "Automate", isProblem = false)
+        // Once, and again only when it changes or has left the log (not at every app start).
+        val line = "Encryption: ${label ?: host}: key exchange "
+        if (before != g && LogKeep.changed("tls:${host.lowercase()}", g.hashCode(), line)) ApiLog.add(line + describe(g), "Automate", isProblem = false)
     }
 
     private class Recording(val base: SSLSocketFactory, val conscrypt: Boolean, val label: String?) : SSLSocketFactory() {

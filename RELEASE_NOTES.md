@@ -10,6 +10,10 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.4** (Automate → Connectors → Set up NAS, step 5).
 
 ## What's new in 5.8.21
+- **🔬 Analyse thinks at High:** on Auto, d3 once picked Medium for a log: 8k of room, all of it used for thinking,
+  and no answer came. Log analysis now thinks at High unless you choose another level yourself.
+- **Calmer log:** the encryption line of each server is written once (again only when it changes), not at every app
+  start, and the NPU status's 502 while the Tiiny restarts is written once, not every 5 seconds.
 - **NAS setup guide:** a new agent gets the tighter Docker settings from the start, and step 7 adds them to an agent
   set up earlier (one command, shown without the token).
 
