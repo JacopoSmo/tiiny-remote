@@ -29,9 +29,17 @@ fun Tools.loop(
 }
 
 fun Tools.songInfo(c: DeviceClient, model: String): SongInfo {
+    // Asked each time a song model is picked in Create: a failure (most often "not loaded") is logged once per model
+    // and answer, not on every pick.
+    val path = "/v1/music/info?model=${c.quote(model)}"
+    fun once(what: String) {
+        val text = "GET $path -> $what"
+        if (LogKeep.changed("music_info:$model", what.hashCode(), "GET $path ")) ApiLog.add(text)
+    }
     val r = try {
-        c.request("GET", "/v1/music/info?model=${c.quote(model)}", null, 15)
+        c.request("GET", path, null, 15, log = false, quiet = true).also { if (!it.ok) once("HTTP ${it.code}: ${it.text.take(400)}") }
     } catch (e: Exception) {
+        once("${e.javaClass.simpleName}: ${e.message}")
         null
     }
     val o = if (r?.ok == true) r.json() else JSONObject()

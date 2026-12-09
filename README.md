@@ -92,7 +92,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   tapped.
 - **Updates:** Settings → App updates; with Beta on, each version a day before everyone (same app). Problems go to
   the developer as a GitHub issue (Activity → 🐞 Bug reporter).
-- **From outside the app:** the icon's long-press menu, two widgets (quick ways in; the Tiiny's status) and two Quick
+- **From outside the app:** the icon's long-press menu, two widgets (quick ways in, with a
+  line below: a green or red dot, the models loaded and the NPU; the Tiiny's status) and two Quick
   Settings tiles (Ask Tiiny, Translate copied).
 - **What's new:** after an update, only what changed since your last version, each with a button to it.
 - **Settings in your order:** A–Z to start with; long-press a section's title and drag it; ↺ A–Z sorts them again.

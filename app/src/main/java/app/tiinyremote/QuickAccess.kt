@@ -86,6 +86,8 @@ class QuickWidget : AppWidgetProvider() {
             setOnClickPendingIntent(R.id.w_chat, QuickAccess.pending(ctx, "chat", 3))
             setOnClickPendingIntent(R.id.w_dictate, QuickAccess.pending(ctx, "dictate", 4))
             setOnClickPendingIntent(R.id.w_translate, QuickAccess.pending(ctx, "translate_clip", 5))
+            setTextViewText(R.id.w_status, StatusWidget.quickLine(ctx))
+            setOnClickPendingIntent(R.id.w_status, QuickAccess.pending(ctx, "models", 8))
         }
         ids.forEach { mgr.updateAppWidget(it, v) }
     }

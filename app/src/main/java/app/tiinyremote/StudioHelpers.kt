@@ -251,8 +251,9 @@ internal const val ANALYSE_LOG_PROMPT =
         "HTTP 2xx worked; 401 or \"refused the token\" is a wrong token or key; other 4xx were refused; 5xx failed on the " +
         "other side. \"Can't be reached\", \"timed out\" or \"no route\" is the network (at home, or the VPN on?). " +
         "\"Certificate differs\" means the NAS agent's certificate changed. NPU faults come from the Tiiny itself. " +
-        "Keys, passwords and email addresses were removed before. My notes in this project (\"Note …\" files) " +
-        "say what I know already: take them into account."
+        "Keys, passwords and email addresses were removed before. Long listings (the Store, older model lists, " +
+        "WebSocket looks) were shortened for you on purpose, and a long log is sent only from its newest end: neither is a fault. If this project has notes of mine " +
+        "(\"Note …\" files), they say what I know already: take them into account; if there are none, don't mention it."
 
 /**
  * 🔬 Analyse (Activity): [report] (what Share would send) goes to a new chat in the project "Log analysis", with
@@ -261,11 +262,40 @@ internal const val ANALYSE_LOG_PROMPT =
 fun StudioViewModel.analyseLog(report: String) {
     val pid = logProject()
     newChatIn(pid)
-    // Newest first: what's cut is the oldest end.
-    val cut = report.length > 40_000
+    val full = forAnalysis(report)
+    // Newest first: what's cut is the oldest end, at the start of an entry (not mid-line), and the model is told.
+    val cut = full.length > 40_000
+    val report = if (!cut) full else full.take(40_000).let { t ->
+        t.take(t.lastIndexOf("\n\n").takeIf { it > 0 } ?: t.length) + "\n\n(Older entries left out on purpose: only the newest part of the log is sent.)"
+    }
     val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm"))
     // As shared: joins what's typed, and "Can make things" stays as set (no tools needed here).
-    _toChat.value = ToChat(null, PickedFile("Tiiny Remote log, $stamp", report.take(40_000), cut), ANALYSE_LOG_PROMPT, shared = true)
+    _toChat.value = ToChat(null, PickedFile("Tiiny Remote log, $stamp", report, cut), ANALYSE_LOG_PROMPT, shared = true)
+}
+
+/**
+ * The log for 🔬 Analyse, without the bulk that says nothing about problems: each Store listing becomes one line, and
+ * of the model lists and WebSocket looks only the newest stays (the others repeat it). The 40,000 characters a model
+ * reads then cover hours more of the log (on 9 Dec, two Store lists alone took about 20,000).
+ */
+internal fun forAnalysis(report: String): String {
+    val start = Regex("""\n\n(?=\d{2}:\d{2}:\d{2}  \[)""")
+    val parts = report.split(start)
+    var seenModels = false
+    var seenLook = false
+    return parts.mapNotNull { p ->
+        val body = p.substringAfter("] ", "")
+        val head = p.substringBefore("] ", "") + "] "
+        when {
+            body.startsWith("Store as the Tiiny offers it") ->
+                head + body.substringBefore("\n").trimEnd(':') + " (the listing is left out here)"
+            body.startsWith("Model list as the Tiiny reports it") ->
+                if (seenModels) null else { seenModels = true; p }
+            body.startsWith("WebSocket look") ->
+                if (seenLook) null else { seenLook = true; p }
+            else -> p
+        }
+    }.joinToString("\n\n")
 }
 
 /** The project 🔬 Analyse uses (made the first time). */
