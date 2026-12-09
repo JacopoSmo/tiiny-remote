@@ -43,3 +43,48 @@ internal fun MainViewModel.autoHelper() {
     helperNoRoomFor = null
     autoLoad(helper, main)
 }
+
+
+/** The chat models loaded when the helper was unloaded by hand: shared by the Models screen and the chat. */
+internal object HelperPause {
+    @Volatile var pausedFor: Set<String>? = null
+}
+
+/**
+ * The helper first, then the answer (5.8.21): when the helper would be loaded by itself beside [mainId] ("Load
+ * automatically when useful": measured faster, fits, not unloaded by you), it's loaded before the answer starts, not
+ * during it (a load while a model writes may upset the NPU, so it waited up to 5 minutes and then loaded anyway).
+ * Waits for the load; anything unclear (the Tiiny or the NAS not answering): the answer just starts. Returns the
+ * helper's id when it was loaded here (so this answer can use it already).
+ */
+internal fun helperFirst(app: android.app.Application, c: DeviceClient, st: AppSettings, mainId: String, status: (String) -> Unit): String? {
+    if (!st.autoHelper || !st.helperOn || st.helperModel.isBlank() || st.helperModel == mainId || NpuGate.testing) return null
+    val models = runCatching { TiinyApi(st.tiinyUrl, st.apiKey).catalog().models }.getOrNull() ?: return null
+    val helper = models.firstOrNull { it.id == st.helperModel && it.isChat } ?: return null
+    if (helper.running || models.any { it.status == "loading" }) return null
+    val main = models.firstOrNull { it.id == mainId && it.running } ?: return null
+    val chats = models.filter { it.running && it.isChat && it.id != helper.id }
+    if (HelperPause.pausedFor == chats.map { it.id }.toSet()) return null
+    val prefs = app.getSharedPreferences("tiiny_remote_studio", Context.MODE_PRIVATE)
+    val h = prefs.getFloat("speed_${helper.id}", 0f)
+    val m = prefs.getFloat("speed_${main.id}", 0f)
+    if (h <= 0f || m <= 0f || h < m * SpeedMath.PAGE_RULE) return null
+    val used = models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
+    val need = helper.npuUsage ?: return null
+    if (used + need > 100 - NPU_MARGIN) return null
+    val loaded = models.filter { it.running && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.testKey }
+    if (FaultMath.warn(FaultLog.all(app), helper.testKey, loaded, FaultLog.silenced(app)) != null) return null
+    // Never while a test runs on the NAS; not sure: not now either (as when it loads by itself).
+    val nasBusy = NightShift.ready(app) &&
+        runCatching { NasAgent.jobs(NightShift.connectors(app), log = false).any { it.status == "running" } }.getOrDefault(true)
+    if (nasBusy) return null
+    status("Loading the helper ${helper.name} first, then the answer…")
+    ApiLog.add("Helper: loading ${helper.name} before the answer starts (beside ${main.name}: a load while it writes may upset the NPU)", "Models")
+    return try {
+        Tools.launch(c, helper.id, Progress({ _, _ -> }, { false }), wait = true)
+        helper.id
+    } catch (e: Exception) {
+        ApiLog.add("Helper: couldn't load ${helper.name} first (${e.message}); the answer starts without it", "Models")
+        null
+    }
+}

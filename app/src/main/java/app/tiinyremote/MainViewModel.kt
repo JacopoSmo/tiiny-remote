@@ -29,7 +29,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     internal val settings get() = _state.value.settings
 
     /** The chat models loaded when the helper was unloaded by hand (auto-load waits until they change); null: none. */
-    @Volatile internal var helperPausedFor: Set<String>? = null
+    internal var helperPausedFor: Set<String>?
+        get() = HelperPause.pausedFor
+        set(v) { HelperPause.pausedFor = v }
 
     /** The chat model the helper didn't fit beside, said once. */
     @Volatile internal var helperNoRoomFor: String? = null

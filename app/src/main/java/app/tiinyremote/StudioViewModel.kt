@@ -914,9 +914,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         /** Images marked ◎ Full size (by place, 0 = the first). */
         fullImages: Set<Int> = emptySet(),
     ) {
-        // 🔬 Log analysis thinks at High (on Auto, d3 picked Medium for a log once: 8k of room, all of it thinking, no
+        // 🔬 Log analysis thinks at Very high (on Auto, d3 picked Medium for a log once: 8k of room, all of it thinking, no
         // answer). Chosen by hand (another level, or off), it stays as chosen.
-        val depth = if (depth == "auto" && logProjectId()?.let { chatProject[_currentChat.value] == it } == true) "high" else depth
+        val depth = if (depth == "auto" && logProjectId()?.let { chatProject[_currentChat.value] == it } == true) "veryhigh" else depth
         // Easy questions to the helper (Test → Fast helper): with d3 and the helper loaded, Thinking on Auto, a short
         // chat with nothing attached and no web search, a question d3 rates easy is answered by the faster helper.
         val cfg = settingsStore.load()
@@ -1012,7 +1012,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) {
                     val c = client()
                     val cfg = settingsStore.load()
-                    val helper = fastHelper(cfg, models, model)
+                    // The helper due beside this model is loaded before the answer, not while it's written.
+                    val loadedFirst = if (contextUpTo == null) helperFirst(getApplication(), c, cfg, model) { setStatus(id, it) } else null
+                    val helper = fastHelper(cfg, models, model) ?: loadedFirst?.takeIf { it == cfg.activeHelper && it != model }
                     val pageHelper = helper?.takeIf { web && helperCondensesPages(it, model) }
                     if (web && helper != null && pageHelper == null) {
                         ApiLog.add("Pages go to the chat model directly: by the speed test, the helper isn't clearly faster than it", "Chat")

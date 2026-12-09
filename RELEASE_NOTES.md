@@ -10,8 +10,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.4** (Automate → Connectors → Set up NAS, step 5).
 
 ## What's new in 5.8.21
-- **🔬 Analyse thinks at High:** on Auto, d3 once picked Medium for a log: 8k of room, all of it used for thinking,
-  and no answer came. Log analysis now thinks at High unless you choose another level yourself.
+- **🔬 Analyse thinks at Very high:** on Auto, d3 once picked Medium for a log: 8k of room, all of it used for
+  thinking, and no answer came. Log analysis now thinks at Very high unless you choose another level yourself.
+- **Helper first, then the answer:** when the helper would load by itself beside your chat model (Load automatically
+  when useful), sending loads it first and the answer starts after it, instead of the helper loading while the model
+  writes (which waited up to 5 minutes and then loaded anyway). That answer can already use it.
 - **Calmer log:** the encryption line of each server is written once (again only when it changes), not at every app
   start, and the NPU status's 502 while the Tiiny restarts is written once, not every 5 seconds.
 - **Code reads long files to the end:** read_file showed at most 60,000 characters, so the end of a bigger file (a
