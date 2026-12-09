@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.3
+# Tiiny Remote NAS agent 2.9.4
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 

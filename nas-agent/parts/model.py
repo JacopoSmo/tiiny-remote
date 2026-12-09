@@ -284,7 +284,9 @@ def notify(title, text, strict=False, private=False):
         return
     try:
         if not urllib.parse.urlsplit(url).path.strip("/"):
-            raise RuntimeError(f"{url} has no topic: add it at the end, e.g. {url.rstrip('/')}/tiiny")
+            # Only the host in what's said or logged: an ntfy address can carry a token (?auth=…).
+            host = urllib.parse.urlsplit(url).netloc
+            raise RuntimeError(f"the ntfy address ({host}) has no topic: add it at the end, e.g. https://{host}/tiiny")
         need_plain_ok(url, "ntfy")
         sep = "&" if "?" in url else "?"
         token = str(cfg.get("ntfy_token", "")).strip()
@@ -292,7 +294,7 @@ def notify(title, text, strict=False, private=False):
              headers={"Authorization": f"Bearer {token}"} if token else None)
         log(f"ntfy: sent \"{title[:60]}\"")
     except Exception as e:
-        log(f"ntfy failed: {e}")
+        log(f"ntfy failed: {str(e).replace(url, urllib.parse.urlsplit(url).netloc)}")
         if strict:
             raise RuntimeError(f"ntfy didn't take it: {e}")
 
@@ -353,7 +355,9 @@ def scheduler():
                     due = now.replace(hour=h, minute=m, second=0, microsecond=0)
                     key = f"{app}:{a.get('id')}@{now:%Y-%m-%d}"
                     # Due now, or up to 30 minutes ago (after a restart, say), and not yet run today.
-                    if due <= now < due + dt.timedelta(minutes=30) and key not in done:
+                    # As moments, not clock readings (2.9.4): on the night the clocks go forward, 02:30 doesn't exist
+                    # on the clock and was never "due"; as a moment it's 03:30, so the automation still runs.
+                    if due.timestamp() <= now.timestamp() < due.timestamp() + 1800 and key not in done:
                         done[key] = int(time.time())
                         with LOCK:
                             save(DONE_F, {k: v for k, v in done.items() if v > time.time() - 8 * 86400})

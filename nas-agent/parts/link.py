@@ -445,6 +445,25 @@ class Server(ThreadingHTTPServer):
     apps, /health). Worked out in the connection's own thread, so a silent client never holds up the others."""
     daemon_threads = True
     tls = None
+    # At most 64 connections at once (2.9.4): a device on the network opening thousands couldn't use up the NAS's
+    # threads and memory any more; beyond that, a new one is closed at once.
+    slots = threading.BoundedSemaphore(64)
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
 
     def finish_request(self, request, client_address):
         request.settimeout(30)

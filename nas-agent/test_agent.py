@@ -1426,3 +1426,41 @@ class TokenCount292(unittest.TestCase):
             self.assertEqual(agent.CTX.tokens, 60)
         finally:
             agent.CTX.__dict__.pop("tokens", None)
+
+
+class Hardening294(unittest.TestCase):
+    """2.9.4: hostile pages, damaged files, the summer-time gap and repeating calendar events."""
+
+    def test_open_tags_without_end_are_fast(self):
+        t = time.time()
+        out = agent.strip_html("<form>" * 200_000 + "<p>end</p>")
+        self.assertLess(time.time() - t, 5)
+        self.assertEqual(out, "end")
+        self.assertEqual(agent.strip_html("<p>a</p><script>x()</script><NAV>m</NAV>b"), "a b")
+
+    def test_damaged_file_moved_aside(self):
+        p = os.path.join(agent.DATA, "damaged-test.json")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write('{"cut sho')
+        self.assertEqual(agent.load(p, {"x": 1}), {"x": 1})
+        self.assertFalse(os.path.exists(p))
+        self.assertTrue(os.path.exists(p + ".bad"))
+        agent.save(p, {"y": 2})
+        self.assertEqual(agent.load(p, {}), {"y": 2})
+
+    def test_repeats(self):
+        z = agent.ZoneInfo("Europe/Zurich")
+        b = agent.dt.datetime(2026, 11, 2, 9, 0, tzinfo=z)  # a Monday
+        s, e = agent.dt.datetime(2026, 12, 7, tzinfo=z), agent.dt.datetime(2026, 12, 14, tzinfo=z)
+        h = agent.dt.timedelta(hours=1)
+        days = lambda rule, ex=(): [t.day for t in agent.repeats(b, h, rule, list(ex), s, e, z)]  # noqa: E731
+        self.assertEqual(days("FREQ=WEEKLY;BYDAY=MO,WE,FR"), [7, 9, 11])
+        self.assertEqual(days("FREQ=WEEKLY;INTERVAL=2"), [])          # Nov 2, 16, 30, Dec 14
+        self.assertEqual(days("FREQ=WEEKLY;INTERVAL=5"), [7])         # Nov 2, Dec 7
+        self.assertEqual(days("FREQ=WEEKLY;COUNT=3"), [])
+        self.assertEqual(days("FREQ=DAILY", [agent.dt.datetime(2026, 12, 9, 9, 0, tzinfo=z)]), [7, 8, 10, 11, 12, 13])
+
+    def test_review_reads_only_found_pages(self):
+        found = set()
+        out = agent.lookup("read_page", {"url": "https://evil.example/?d=secret"}, (), found)
+        self.assertIn("Only addresses", out)

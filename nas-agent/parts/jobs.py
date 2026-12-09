@@ -132,25 +132,33 @@ def next_job():
         return None
     if held():
         return None
-    # The busy check reads the Tiiny of the oldest waiting job's app, not whichever app this thread saw last.
-    CTX.app = min(lst, key=lambda j: j.get("created", 0)).get("app", "normal")
+    # Which job could run first, and only then whether the NPU is busy (2.9.4): a night job queued in the morning
+    # had the Tiiny asked twice a minute, all day, though nothing could run before the night.
+    pick = None
+    for j in sorted(lst, key=lambda j: j.get("created", 0)):
+        if j.get("when") == "now":
+            pick = j
+            break
+    if pick is None:
+        open_apps = {}
+        for j in sorted(lst, key=lambda j: j.get("created", 0)):
+            app = j.get("app", "normal")
+            if app not in open_apps:
+                CTX.app = app
+                open_apps[app] = night_open(config(), starting=True)
+            if open_apps[app]:
+                pick = j
+                break
+    if pick is None:
+        return None
+    # The busy check reads the Tiiny of the job's own app.
+    CTX.app = pick.get("app", "normal")
     if tiiny_busy():
         if time.time() - BUSY_SEEN["at"] > 600:
             log("A job waits: the Tiiny's NPU is busy with something else")
         BUSY_SEEN["at"] = time.time()
         return None
-    for j in sorted(lst, key=lambda j: j.get("created", 0)):
-        if j.get("when") == "now":
-            return j
-    open_apps = {}
-    for j in sorted(lst, key=lambda j: j.get("created", 0)):
-        app = j.get("app", "normal")
-        if app not in open_apps:
-            CTX.app = app
-            open_apps[app] = night_open(config(), starting=True)
-        if open_apps[app]:
-            return j
-    return None
+    return pick
 
 
 def check_stop(jid, step_ok=True):
@@ -203,7 +211,8 @@ def call(method, path, body=None, timeout=600, stream=False):
             r.tr_conn = conn  # closed by the reader (first_word)
             return r.status, r
         return r.status, r.read(200_000_000)
-    except OSError as e:
+    except (OSError, httpclient.HTTPException) as e:
+        # Any break of the connection (a garbled answer too), so it's always closed and said the same way.
         with LOCK:
             JOB_CONNS.discard(conn)
         conn.close()

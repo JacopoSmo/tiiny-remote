@@ -8,6 +8,11 @@ services:
     restart: unless-stopped
     # A small init process: whatever the agent started is tidied up when it starts again (e.g. after 🔑 New key).
     init: true
+    # Tighter (2.9.4): the agent needs no special rights (it runs as its own user on port 8765), so it gets none, and
+    # nothing in it can gain any. A limit on processes keeps a fault from taking the NAS with it.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
     ports:
       - "8765:8765"
     environment:

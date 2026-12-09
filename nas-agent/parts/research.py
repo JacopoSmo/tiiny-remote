@@ -90,8 +90,13 @@ def evals(info):
         if not isinstance(entry, dict):
             continue
         for r in entry.get("results") or []:
-            ds = (r.get("dataset") or {}).get("name") or (r.get("dataset") or {}).get("type") or ""
+            if not isinstance(r, dict):
+                continue  # a card's own data, in any shape: an odd entry is skipped, not the end of the review
+            d = r.get("dataset") if isinstance(r.get("dataset"), dict) else {}
+            ds = d.get("name") or d.get("type") or ""
             for m in r.get("metrics") or []:
+                if not isinstance(m, dict):
+                    continue
                 v = m.get("value")
                 if isinstance(v, (int, float)) and ds:
                     out.append(f"{ds} {round(v, 2)}" + (f" ({m.get('type')})" if m.get("type") not in (None, "", "accuracy", "acc") else ""))
@@ -252,19 +257,25 @@ LOOKUP_TOOLS = [
 NO_LOOKUP = ("youtube.com", "youtu.be", "reddit.com", "x.com", "twitter.com", "facebook.com", "tiktok.com", "instagram.com")
 
 
-def lookup(name, args, names=()):
-    """One lookup for the review; returns what the model reads (at most 4000 characters)."""
+def lookup(name, args, names=(), allowed=None):
+    """One lookup for the review; returns what the model reads (at most 4000 characters). [allowed]: the addresses
+    this round's searches found; read_page opens only those and the benchmark sites (2.9.4), so text in a result
+    can't send the agent to an address of its choosing."""
     if name == "web_search":
         q = str(args.get("query", "")).strip()[:200]
         if not q:
             return "No query given."
         hits, _ = search(q, count=10)
         hits = [h for h in hits if not on_site(h[1], NO_LOOKUP)][:8]
+        if allowed is not None:
+            allowed.update(u for _, u, _ in hits)
         return "\n".join(f"{n + 1}. {t} — {u}\n   {(c or '')[:300]}" for n, (t, u, c) in enumerate(hits)) or "Nothing found."
     if name == "read_page":
         url = str(args.get("url", "")).strip()
         if not url.startswith(("http://", "https://")):
             return "Give a full address from web_search."
+        if allowed is not None and url not in allowed and not on_site(url, COMPARE_SITES):
+            return "Only addresses from this round's web_search results (or the benchmark sites) can be read."
         text = read_page(url, 300_000)
         want = [name_pattern(x) for x in names]
         keep = []
@@ -288,6 +299,7 @@ def review_round(jid, s, prompt, names, n, said):
     most = max(0, min(int(s.get("lookups") or 0), 20))
     msgs = [{"role": "system", "content": s.get("system") or system()}, {"role": "user", "content": prompt}]
     used, think = 0, True
+    found = set()  # addresses this round's searches returned: the only pages read_page opens (with the benchmark sites)
     for step in range(most + 3):
         tools_on = used < most and think
         said(("thinking it over" if think else "writing the list") + (f" ({used} lookups)" if used else ""))
@@ -327,7 +339,7 @@ def review_round(jid, s, prompt, names, n, said):
                     args = {}
                 check_stop(jid)
                 try:
-                    res = lookup(c["name"], args, names) if used < most else "No more lookups in this round: answer now."
+                    res = lookup(c["name"], args, names, found) if used < most else "No more lookups in this round: answer now."
                 except Exception as e:
                     res = f"That didn't work: {e}"
                 used += 1

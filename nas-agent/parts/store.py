@@ -8,20 +8,44 @@ are shared as when the agent was one file. Run agent.py, not this.
 # ---------- storage ----------
 
 def load(path, default):
+    """The default when the file isn't there. A damaged one (cut short by a power cut, say) is moved aside as .bad
+    first, with a note in the log: the next save starts afresh, but what was in it is still there to recover (2.9.4;
+    before, the next save wrote over it)."""
     try:
         with open(path, encoding="utf-8") as f:
             return json.load(f)
-    except Exception:
+    except FileNotFoundError:
+        return default
+    except Exception as e:
+        bad = path + ".bad"
+        if os.path.exists(bad):
+            bad = path + time.strftime(".%Y%m%d-%H%M%S.bad")
+        try:
+            os.replace(path, bad)
+        except OSError:
+            pass
+        log(f"{os.path.basename(path)} couldn't be read ({type(e).__name__}): moved aside as {os.path.basename(bad)}, starting afresh")
         return default
 
 
 def save(path, data):
-    """Written beside it, then swapped in; readable only by this service (it holds keys and passwords)."""
+    """Written beside it (readable only by this service: it holds keys and passwords), on the disk, then swapped in:
+    a power cut can't leave a half-written file."""
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(data, f)
-    os.chmod(tmp, 0o600)
+        f.flush()
+        os.fsync(f.fileno())
     os.replace(tmp, path)
+    try:
+        d = os.open(os.path.dirname(path) or ".", os.O_RDONLY)
+        try:
+            os.fsync(d)
+        finally:
+            os.close(d)
+    except OSError:
+        pass
 
 
 def configs():
@@ -111,6 +135,26 @@ def http(url, data=None, headers=None, timeout=30, method=None, max_bytes=3_000_
     req = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": UA, **(headers or {})})
     with HTTP_OPENER.open(req, timeout=timeout) as r:
         return r.status, r.headers.get("Content-Type", ""), r.read(max_bytes)
+
+
+def http_owner_link(url, timeout=30, max_bytes=3_000_000):
+    """An address the owner set (a calendar link): fetched as given, even on the home network, but a redirect is
+    followed only to a public address (2.9.4): a calendar host couldn't send the NAS into the home network."""
+    for _ in range(5):
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        try:
+            with urllib.request.build_opener(NoRedirect).open(req, timeout=timeout) as r:
+                return r.status, r.headers.get("Content-Type", ""), r.read(max_bytes)
+        except urllib.error.HTTPError as e:
+            if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
+                new = urllib.parse.urljoin(url, e.headers["Location"])
+                if not new.lower().startswith(("http://", "https://")):
+                    raise RuntimeError("redirected to something that isn't a web address")
+                public_only(new)
+                url = new
+                continue
+            raise
+    raise RuntimeError("Too many redirects.")
 
 
 # The name the agent's chat requests carry: the Tiiny lists each task under it (npu/status → occupants) and counts tokens
@@ -303,7 +347,37 @@ def read_page(url, limit=8000):
     return strip_html(text)[:limit]
 
 
+_BLOCK_OPEN = re.compile(r"(?i)<(script|style|noscript|svg|head|nav|footer|header|form)\b[^>]{0,4000}>")
+
+
+def strip_blocks(s):
+    """Script, style, navigation and the like left out in one pass (2.9.4). The regex before went to the end of the
+    text for every tag left open: a hostile page or email took minutes (120 KB of "<form>": 8 s, 3 MB: hours)."""
+    out, at, no_close = [], 0, set()
+    low = None
+    while at < len(s):
+        m = _BLOCK_OPEN.search(s, at)
+        if not m:
+            break
+        out.append(s[at:m.start()])
+        out.append(" ")
+        name = m.group(1).lower()
+        end = -1
+        if name not in no_close:
+            if low is None:
+                low = s.lower()
+            end = low.find("</" + name, m.end())
+        if end < 0:
+            no_close.add(name)
+            at = m.end()
+        else:
+            close = s.find(">", end)
+            at = len(s) if close < 0 else close + 1
+    out.append(s[at:])
+    return "".join(out)
+
+
 def strip_html(s):
-    s = re.sub(r"(?is)<(script|style|noscript|svg|head|nav|footer|header|form)[^>]*>.*?</\1>", " ", s)
-    s = re.sub(r"(?s)<[^>]+>", " ", s)
+    s = strip_blocks(s[:3_000_000])
+    s = re.sub(r"<[^>]{0,4000}>", " ", s)
     return re.sub(r"\s+", " ", html.unescape(s)).strip()
