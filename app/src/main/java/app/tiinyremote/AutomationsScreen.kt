@@ -135,7 +135,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Alphabetical: Agent, then Process.
                     OutlinedButton(onClick = { editing = Automation("", "New agent", kind = "agent", time = "", tools = setOf("web", "pages")) }) {
                         BtnLabel("Agent", AgentIcon)
@@ -275,15 +275,14 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
             }
         }
     }
-    if (marked.isNotEmpty()) Row(
+    if (marked.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+        ) {
         Text("${marked.size} marked", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         TextButton(onClick = { selected = runs.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑") }
         TextButton(onClick = { share(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
         TextButton(onClick = { av.deleteRuns(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
-        TextButton(onClick = { selected = emptySet() }) { Text("✕") }
+        TextButton(onClick = { selected = emptySet() }, modifier = Modifier.hint("Done choosing")) { Text("✕") }
     } else if (all0.isNotEmpty()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SettingDropdown("Sort", RESULT_SORTS, sort) { sort = it } }

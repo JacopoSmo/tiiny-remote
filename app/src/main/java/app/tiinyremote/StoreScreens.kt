@@ -305,7 +305,7 @@ internal fun StoreList(
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
-                            IconButton(onClick = { info = m }, modifier = Modifier.size(36.dp)) {
+                            IconButton(onClick = { info = m }, modifier = Modifier.hint("About this model").then(Modifier.size(36.dp))) {
                                 Icon(Icons.Filled.Info, contentDescription = "About this model", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                             }
                         }

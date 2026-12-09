@@ -428,7 +428,7 @@ fun AppRoot(vm: MainViewModel) {
                                     if (newProject) ProjectNameDialog(null) { n -> newProject = false; if (n != null) openProject = st.createProject(n) }
                                 }
                                 // Save: green, chats are kept in History; red, incognito (nothing is kept from now on).
-                                IconButton(onClick = { st.setSaving(!saving) }) {
+                                IconButton(onClick = { st.setSaving(!saving) }, modifier = Modifier.hint("Keep chats (green) or incognito (red)")) {
                                     Icon(
                                         SaveIcon, tint = if (saving) Color(0xFF43A047) else MaterialTheme.colorScheme.error,
                                         contentDescription = if (saving) "Chats are saved (tap for incognito)" else "Incognito: chats aren't saved (tap to save them)",
@@ -678,7 +678,7 @@ internal fun SecretField(value: String, onChange: (String) -> Unit, label: Strin
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // ⧉ Copy: marked sensitive, cleared from the clipboard after 60 s.
-                if (visible && value.isNotEmpty()) TextButton(onClick = { Clip.copy(ctx, value, label, secret = true) }) { Text("⧉") }
+                if (visible && value.isNotEmpty()) TextButton(onClick = { Clip.copy(ctx, value, label, secret = true) }, modifier = Modifier.hint("Copy")) { Text("⧉") }
                 TextButton(onClick = {
                     var c: android.content.Context? = ctx
                     while (c is android.content.ContextWrapper && c !is androidx.fragment.app.FragmentActivity) c = c.baseContext

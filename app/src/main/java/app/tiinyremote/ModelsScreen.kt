@@ -524,20 +524,20 @@ internal fun ModelCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
                     if (m.isMoE) MoeBadge()
-                    if (recommendedFor.isNotEmpty()) IconButton(onClick = onRecs, modifier = Modifier.size(36.dp)) {
+                    if (recommendedFor.isNotEmpty()) IconButton(onClick = onRecs, modifier = Modifier.hint("Recommended for").then(Modifier.size(36.dp))) {
                         // The same 👍 as at the top of the page (a line pictogram with line icons on).
                         SignText("👍", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { contentDescription = "Recommended: for what" })
                     }
-                    IconButton(onClick = onInfo, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = onInfo, modifier = Modifier.hint("About this model").then(Modifier.size(36.dp))) {
                         Icon(Icons.Filled.Info, contentDescription = "About this model", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                     }
-                    IconButton(onClick = onRename, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onRename, modifier = Modifier.hint("Rename in this app").then(Modifier.size(32.dp))) {
                         Icon(Icons.Filled.Edit, contentDescription = "Rename in this app", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }
-                    IconButton(onClick = onStats, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onStats, modifier = Modifier.hint("Statistics").then(Modifier.size(32.dp))) {
                         SignText("📊", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { contentDescription = "Statistics of this model" })
                     }
-                    if (m.status == "stopped" && !m.protected) IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                    if (m.status == "stopped" && !m.protected) IconButton(onClick = onDelete, modifier = Modifier.hint("Delete from the Tiiny").then(Modifier.size(32.dp))) {
                         Icon(Icons.Filled.Delete, contentDescription = "Delete from the Tiiny", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
                     }
                 }
@@ -600,7 +600,7 @@ internal fun ModelCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                IconButton(onClick = onFavourite) {
+                IconButton(onClick = onFavourite, modifier = Modifier.hint("Favourite")) {
                     Text(
                         if (favourite) "★" else "☆",
                         style = MaterialTheme.typography.titleLarge,

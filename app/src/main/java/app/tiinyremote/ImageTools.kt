@@ -386,9 +386,9 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Images", style = MaterialTheme.typography.labelLarge)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { n = maxOf(1, n - 1) }, enabled = n > 1) { Text("−") }
+                TextButton(onClick = { n = maxOf(1, n - 1) }, enabled = n > 1, modifier = Modifier.hint("One image fewer")) { Text("−") }
                 Text("$n", style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = { n = minOf(4, n + 1) }, enabled = n < 4) { Text("+") }
+                TextButton(onClick = { n = minOf(4, n + 1) }, enabled = n < 4, modifier = Modifier.hint("One image more")) { Text("+") }
             }
         }
     }

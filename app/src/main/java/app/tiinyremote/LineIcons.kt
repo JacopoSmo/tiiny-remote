@@ -193,6 +193,12 @@ val LINE_ICONS: Map<String, ImageVector> by lazy {
         "✂" to "M6 3.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 15.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8.2 7.2L20 18M8.2 16.8L20 6",
         "■" to "M6.5 6.5h11v11h-11z",
         "ⓘ" to "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.1",
+        // 5.8.22: these were the font's own glyphs, tiny beside the others (the legend, the answer's row).
+        "↶" to "M4 9h11a5 5 0 0 1 0 10H9M8 5L4 9l4 4",
+        "⤒" to "M12 20V8M7 13l5-5 5 5M5 4h14",
+        "↻" to "M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5",
+        "⏩" to "M3 6l8 6-8 6zM12 6l8 6-8 6z",
+
     ).mapValues { (k, d) -> line(k, d) }
 }
 

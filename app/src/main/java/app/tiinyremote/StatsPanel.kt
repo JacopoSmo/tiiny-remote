@@ -320,7 +320,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                 modifier = Modifier.weight(1f),
             )
             if (on) Text("$loadedN model${if (loadedN == 1) "" else "s"} loaded", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+            androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close").then(Modifier.size(36.dp))) {
                 Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close")
             }
         }
@@ -395,7 +395,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                                 TextButton(onClick = { vm.unload(m) }, enabled = m.id !in s.working, modifier = Modifier.whyOff(off((m.id in s.working) to WhyOff.WORKING))) { BtnLabel("Unload", symbol = "■") }
                             }
                         }
-                        // Several loaded: all off in one go (TiinyOS's "unload all"); "Always ready" ones come back by themselves.
+                        // Several loaded: all off in one go (TiinyOS's "unload all"); "Always ready" ones wait until you load one, or 10 minutes.
                         if (running.size > 1) {
                             DangerButton("Unload all", onClick = { vm.unloadAll() }, enabled = s.working.isEmpty(), symbol = "■", twice = true,
                                 asks = "Tap again: unload all ${running.size}")

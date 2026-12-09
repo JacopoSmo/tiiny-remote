@@ -132,7 +132,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                     st.setSetting("translate.from", from); st.setSetting("translate.to", to)
                     result?.let { r -> input = r; result = null }
                 },
-                enabled = from.isNotBlank() && mode == "text", modifier = Modifier.whyOff(off(from.isBlank() to "Pick the language to translate from first.", (mode != "text") to "Only for text.")),
+                enabled = from.isNotBlank() && mode == "text", modifier = Modifier.hint("Swap the languages").then(Modifier.whyOff(off(from.isBlank() to "Pick the language to translate from first.", (mode != "text") to "Only for text."))),
             ) { Text("⇄") }
             Box(Modifier.weight(1f)) {
                 SettingDropdown("To", LANGUAGES.map { it to it }, to) { to = it; st.setSetting("translate.to", it) }

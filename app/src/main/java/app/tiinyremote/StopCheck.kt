@@ -1,0 +1,78 @@
+package app.tiinyremote
+
+import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * ■ Stop closes the app's connection, but the Tiiny may write the stopped answer to its end anyway (9 Dec: the NPU at
+ * 100% for minutes after a stop). After a stop this watches the model: still working after a few seconds, it's said
+ * (and logged); after a minute, ■ Interrupt on the Tiiny ends it there (5.8.22).
+ */
+object StopCheck {
+    /** The model still finishing a stopped answer, and since when (null: nothing to say). */
+    data class Still(val model: String, val name: String, val since: Long)
+
+    private val _still = MutableStateFlow<Still?>(null)
+    val still: StateFlow<Still?> = _still.asStateFlow()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile private var job: Job? = null
+
+    fun after(ctx: Context, model: String) {
+        val app = ctx.applicationContext
+        job?.cancel()
+        job = scope.launch {
+            val cfg = Store(app).load()
+            val api = TiinyApi(cfg.tiinyUrl, cfg.apiKey)
+            val stoppedAt = System.currentTimeMillis()
+            delay(6_000) // the Tiiny's own bookkeeping after a closed connection
+            fun busy(): Boolean? = runCatching {
+                TiinyApi.invalidate()
+                api.catalog().models.firstOrNull { it.id == model }?.busy
+            }.getOrNull()
+            if (busy() != true) return@launch
+            val name = model.substringAfterLast('/')
+            ApiLog.add("Chat: ⏳ the Tiiny is still finishing the stopped answer ($name)", "Chat")
+            _still.value = Still(model, name, stoppedAt)
+            // Up to 30 minutes, every 10 s: when it's done, said and the note goes.
+            while (System.currentTimeMillis() - stoppedAt < 30 * 60_000L) {
+                delay(10_000)
+                val b = busy() ?: continue
+                if (!b) {
+                    ApiLog.add("Chat: the Tiiny finished the stopped answer ${(System.currentTimeMillis() - stoppedAt) / 1000} s after ■ Stop ($name)", "Chat")
+                    break
+                }
+            }
+            _still.value = null
+        }
+    }
+
+    /** ■ Interrupt on the Tiiny: every task there ends (its "interrupt all"); the models stay loaded. */
+    fun interrupt(ctx: Context) {
+        val app = ctx.applicationContext
+        val s = _still.value ?: return
+        scope.launch {
+            val cfg = Store(app).load()
+            runCatching { TiinyApi(cfg.tiinyUrl, cfg.apiKey).interruptAll() }
+                .onSuccess {
+                    ApiLog.add("Chat: ■ interrupted on the Tiiny ${(System.currentTimeMillis() - s.since) / 1000} s after ■ Stop (${s.name}); the models stay loaded", "Chat")
+                    job?.cancel()
+                    _still.value = null
+                }
+                .onFailure { ApiLog.add("Chat: interrupting on the Tiiny failed: ${it.message}", "Chat", isProblem = true) }
+        }
+    }
+
+    fun dismiss() {
+        job?.cancel()
+        _still.value = null
+    }
+}

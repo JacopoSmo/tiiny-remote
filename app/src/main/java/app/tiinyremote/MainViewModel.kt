@@ -235,6 +235,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var readyTried = 0L
+    /** The model Always ready last asked to load: once it's running, the next one follows at once (5.8.22). */
+    private var readyLastId: String? = null
+    /** After Unload all: Always ready leaves the NPU alone until you load a model, or 10 minutes at most (5.8.22). */
+    @Volatile private var readyPausedUntil = 0L
     /** The models "no room" was said for: once each, until there's room for it again (not every minute). */
     private val readyNoRoom = HashSet<String>()
     @Volatile private var readyNasWait = ""
@@ -251,7 +255,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val st = settings
         if (!st.keepAsr && !st.keepOcr && !st.keepEmbed && !st.keepRerank && !st.keepTts && !st.keepDecide) return
         val now = System.currentTimeMillis()
-        if (now - readyTried < 60_000 || NpuGate.busy || NpuGate.testing || models.any { it.status == "loading" }) return
+        if (now < readyPausedUntil) return
+        // The last one loaded fine: the next follows at once (after an unlock all came one a minute, 6 minutes in all).
+        // Still loading or failed: a minute between tries, as before.
+        val lastDone = readyLastId?.let { id -> models.any { it.id == id && it.running } } == true
+        if (now - readyTried < (if (lastDone) 3_000 else 60_000) || NpuGate.busy || NpuGate.testing || models.any { it.status == "loading" }) return
         // Not to the last percent: filled to exactly 100%, a load hangs (MOSS was tried every minute beside Arete).
         val free = 100 - NPU_MARGIN - models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
         // What, its recommendation task (kept loaded: picked for a small NPU share), and which models are of its kind.
@@ -276,6 +284,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 continue
             }
             readyTried = now
+            readyLastId = m.id
             readyNoRoom.remove(m.id)
             viewModelScope.launch {
                 try {
@@ -395,6 +404,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return
             }
         }
+        // Loading a model yourself ends Always ready's pause after Unload all.
+        if (readyPausedUntil > System.currentTimeMillis()) { readyPausedUntil = 0L; ApiLog.add("Always ready: on again (you loaded ${model.name})", "Models") }
         viewModelScope.launch {
             setWorking(model.id, true)
             try {
@@ -550,12 +561,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The NPU panel's "Unload all": every model off in one go; "Always ready" ones come back by themselves. */
+    /** The NPU panel's "Unload all": every model off in one go; "Always ready" ones come back after you load one, or in 10 minutes. */
     fun unloadAll() {
         viewModelScope.launch {
             try {
+                // Always ready doesn't load straight back what you just unloaded (it did, 4 s before Unload all, 9 Dec).
+                readyPausedUntil = System.currentTimeMillis() + 10 * 60_000L
                 withContext(Dispatchers.IO) { api().unloadAll() }
                 ApiLog.add("All models unloaded (asked from the app)", "Models")
+                if (settings.let { it.keepAsr || it.keepOcr || it.keepEmbed || it.keepRerank || it.keepTts || it.keepDecide })
+                    ApiLog.add("Always ready: paused because you unloaded, until you load a model or for 10 minutes", "Models")
                 toast("All models unloaded")
             } catch (e: TiinyException) {
                 ApiLog.add("Unloading all failed: ${e.message}", "Models", isProblem = true)
@@ -683,6 +698,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // "Stay connected": while the app is away, the Tiiny is still checked every minute (status, auto-unlock).
         viewModelScope.launch {
+            // Started with no screen (Android started the app again, or the 15-minute check): said, and checked at once.
+            delay(3_000)
+            if (!Background.visible && settings.stayConnected) {
+                ApiLog.add("Stay connected: checks running with no screen open (the app was started in the background)", "Device")
+                refresh()
+            }
+            connectedNote()
             var tick = 0
             while (true) {
                 delay(60_000)
@@ -797,6 +819,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Settings → "Stay connected in the background": saved, and the notification shown or removed at once. */
     fun setStayConnected(on: Boolean) {
         setDisplay(settings.copy(stayConnected = on))
+        connectedNote()
+        StayConnected.schedule(app)
+    }
+
+    /** When this model of the connection began: right before a background check, Android had ended the app. */
+    private val madeAt = System.currentTimeMillis()
+
+    /** Stay connected's fallback check (5.8.22): with no screen open, the status read now (and unlocked if locked). */
+    suspend fun backgroundCheck(by: String) {
+        if (Background.visible) return
+        // Logged only when the app had been ended by Android: every 15 minutes would fill the log otherwise.
+        if (System.currentTimeMillis() - madeAt < 60_000) ApiLog.add("Stay connected: the app was started again by $by (Android had ended it)", "Device")
+        refresh()
         connectedNote()
     }
 

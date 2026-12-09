@@ -94,7 +94,34 @@ class ScreenTest {
         open(2)
         rule.onNodeWithContentDescription("Attach an image or a file").performClick()
         val lines = menu()
-        val want = listOf("File", "Image from the Gallery", "Image from the phone", "Take a photo")
+        val want = listOf("File", "Images from the Gallery", "Images from the phone", "Take a photo")
         assertEquals("Attach menu as shown: $lines", want, orderOf(lines, want))
+    }
+
+    /** In a row that scrolls sideways (chips): its buttons may go past the edge on purpose. */
+    private fun inSideScroll(n: SemanticsNode): Boolean {
+        var p: SemanticsNode? = n.parent
+        while (p != null) {
+            if (p.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null) return true
+            p = p.parent
+        }
+        return false
+    }
+
+    /** On a narrow phone with big text (5.8.22: a slab phone pushed Activity's Share and Clear off the screen), no button ends past the screen's edge. */
+    @Test
+    @Config(qualifiers = "w320dp-h640dp")
+    fun narrowScreenKeepsButtonsOnScreen() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+        for (tab in listOf(0, 2)) {
+            open(tab)
+            val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes()
+            val width = roots.maxOf { it.boundsInRoot.right }
+            val off = rule.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
+                .filter { it.boundsInRoot.width > 0 && it.boundsInRoot.right > width + 1 && it.boundsInRoot.left < width && !inSideScroll(it) }
+                .map { textOf(it).trim() + " ends at ${it.boundsInRoot.right} of $width" }
+            assertEquals("Tab $tab: buttons past the screen's edge: $off", emptyList<String>(), off)
+            scenario?.close()
+        }
     }
 }

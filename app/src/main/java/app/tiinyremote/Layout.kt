@@ -80,8 +80,9 @@ fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector
     val gap = if (showWord) Modifier.padding(end = 6.dp) else Modifier
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        // The word for TalkBack when only the sign shows (when the word shows, it's read already).
-        modifier = if (showWord) Modifier else Modifier.clearAndSetSemantics { contentDescription = text },
+        // The word for TalkBack when only the sign shows (when the word shows, it's read already), and on a long press
+        // (5.8.22: with Labels on Signs only, every such button says what it does, and the long press doesn't do it).
+        modifier = if (showWord) Modifier else Modifier.clearAndSetSemantics { contentDescription = text }.hint(text),
     ) {
         if (showSign) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = gap.size(18.dp))
@@ -98,7 +99,7 @@ fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector
 fun ClosableTitle(onClose: () -> Unit, content: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.Top) {
         Box(Modifier.weight(1f)) { content() }
-        androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+        androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close").then(Modifier.size(36.dp))) {
             Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close")
         }
     }
@@ -209,7 +210,7 @@ fun ClearX(visible: Boolean, onClear: () -> Unit, modifier: Modifier = Modifier,
     }
     androidx.compose.material3.IconButton(
         onClick = { if (armed) { armed = false; onClear() } else armed = true },
-        modifier = modifier,
+        modifier = modifier.hint(what.replaceFirstChar { it.uppercase() } + " (tap twice)"),
     ) {
         androidx.compose.material3.Icon(
             androidx.compose.material.icons.Icons.Filled.Close,
@@ -369,6 +370,6 @@ internal fun UndoBar(what: String, onUndo: () -> Unit, onClose: () -> Unit) {
         .background(MaterialTheme.colorScheme.secondaryContainer, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(horizontal = 8.dp)) {
         Text(what, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         androidx.compose.material3.TextButton(onClick = onUndo) { BtnLabel("Undo", symbol = "↶") }
-        androidx.compose.material3.TextButton(onClick = onClose) { Text("✕") }
+        androidx.compose.material3.TextButton(onClick = onClose, modifier = Modifier.hint("Hide")) { Text("✕") }
     }
 }

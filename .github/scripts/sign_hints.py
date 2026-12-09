@@ -1,0 +1,68 @@
+"""Every button that shows only a sign explains itself on a long press (5.8.22): an IconButton, or a TextButton whose
+content is a sign alone (Text("✕")), needs Modifier.hint("…") in its call. Buttons drawn with BtnLabel get it by
+themselves when the words are hidden. Fails the build for one without."""
+import pathlib
+import re
+import sys
+
+
+def call_span(src, start):
+    """From the '(' after start to its matching ')', then the following {...} content block if any."""
+    i = src.index("(", start)
+    depth = 0
+    j = i
+    while j < len(src):
+        ch = src[j]
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                break
+        j += 1
+    args = src[i:j + 1]
+    k = j + 1
+    while k < len(src) and src[k] in " \t":
+        k += 1
+    body = ""
+    if k < len(src) and src[k] == "{":
+        d = 0
+        m = k
+        while m < len(src):
+            if src[m] == "{":
+                d += 1
+            elif src[m] == "}":
+                d -= 1
+                if d == 0:
+                    break
+            m += 1
+        body = src[k:m + 1]
+    return args, body
+
+
+SIGN_ONLY = re.compile(r'^\{\s*Text\("([^"A-Za-z0-9]{1,4})"[^)]*\)\s*\}$')
+
+
+def main():
+    bad = []
+    for f in sorted(pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "app/src/main").rglob("*.kt")):
+        src = f.read_text(encoding="utf-8")
+        for m in re.finditer(r"\b(IconButton|TextButton)\(", src):
+            # Not a definition or an import.
+            before = src[max(0, m.start() - 12):m.start()]
+            if "fun " in before or "import" in src[src.rfind("\n", 0, m.start()):m.start()]:
+                continue
+            args, body = call_span(src, m.start())
+            if "hint(" in args:
+                continue
+            if m.group(1) == "IconButton" or SIGN_ONLY.match(body.strip()):
+                line = src.count("\n", 0, m.start()) + 1
+                bad.append(f"{f}:{line}: {m.group(1)} {body.strip()[:60]}")
+    for b in bad:
+        print(b)
+    print(f"{len(bad)} sign-only button(s) without a long-press hint (Modifier.hint)")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

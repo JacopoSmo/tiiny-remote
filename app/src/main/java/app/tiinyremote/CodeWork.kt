@@ -35,12 +35,24 @@ internal const val CODING = "Coding"
 
 /** A message in a project's conversation; steps are what the model did with the files ("✎ wrote index.html"). */
 /** [reasoning]: the model's thinking, shown folded (not kept with the project's chat). */
+/** The Tiiny's answer when a tool call's arguments came broken (HTTP 500). */
+internal val TOOL_PARSE = Regex("(?i)failed to parse tool call|tool call arguments")
+
 data class CodeMsg(val role: String, val text: String, val steps: List<String> = emptyList(), val reasoning: String = "")
 
 data class CodeFile(val path: String, val size: Long)
 
 /** Where a project goes on GitHub, and which files were last in sync there (only those are ever deleted there). */
-data class GitTarget(val owner: String, val repo: String, val branch: String, val known: Set<String> = emptySet(), val default: String? = null)
+data class GitTarget(
+    val owner: String, val repo: String, val branch: String, val known: Set<String> = emptySet(), val default: String? = null,
+    /** The files as they were at the last import, push or pull (path → git's id of its content): what ⤓ Pull compares with (5.8.22). */
+    val base: Map<String, String> = emptyMap(),
+    /** The branch's commit at that moment: Push checks GitHub hasn't moved on since. */
+    val head: String? = null,
+)
+
+/** ⤓ Pull: a file changed both here and on GitHub since the last sync; you choose which stays. */
+data class PullConflict(val path: String, val remoteSha: String?, val mineGone: Boolean, val theirsGone: Boolean)
 
 /**
  * Code: projects on the phone (a folder each, under the app's private files), a conversation per project with a coding
@@ -97,6 +109,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun switchTo(p: String?) {
+        if (p != _current.value) { _editUndo.value = null; _answeredEarly.value = false }
         _current.value = p
         prefs.edit().putString("current", p).apply()
         _msgs.value = if (p == null) emptyList() else loadMsgs(p)
@@ -242,6 +255,34 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     private var answerNowFlag = AtomicBoolean(false)
     fun answerNow() { answerNowFlag.set(true) }
 
+    /** The last request was answered early (⏩): ↻ Again with more room shows for it too (5.8.22). */
+    private val _answeredEarly = MutableStateFlow(false)
+    val answeredEarly: StateFlow<Boolean> = _answeredEarly.asStateFlow()
+
+    /** ✎ Edit and ask again (5.8.22): what the edit took out, for ↶ Undo until the next request goes. */
+    private val _editUndo = MutableStateFlow<List<CodeMsg>?>(null)
+    val editUndo: StateFlow<List<CodeMsg>?> = _editUndo.asStateFlow()
+
+    /** The newest request and what came after it go; its text comes back to be changed. Files stay as they are (↶ Undo a Build round for those). */
+    fun editLast(): String? {
+        val msgs = _msgs.value
+        val qi = msgs.indexOfLast { it.role == "user" }
+        if (qi < 0 || _busy.value != null) return null
+        _editUndo.value = msgs.drop(qi)
+        _msgs.value = msgs.take(qi)
+        _current.value?.let { saveMsgs(it) }
+        ApiLog.add("Code: ✎ the newest request taken back to edit", "Code")
+        return msgs[qi].text.substringBefore("\n\n(Attached:")
+    }
+
+    fun undoEdit() {
+        val back = _editUndo.value ?: return
+        if (_busy.value != null) return
+        _editUndo.value = null
+        _msgs.value = _msgs.value + back
+        _current.value?.let { saveMsgs(it) }
+    }
+
     /** ↻ Again with more room (5.8.21): the next request gets twice the room. */
     @Volatile private var roomBoost = 1
     fun againWithMoreRoom(): String? {
@@ -298,6 +339,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The request being answered: write_file checks a rewrite that shrinks a big file against it. */
     @Volatile private var request = ""
+    /** Files written in parts in this request, with their length before (checked at its end: much shorter is said). */
+    private val partsFrom = java.util.concurrent.ConcurrentHashMap<String, Int>()
     /** This Build round's files are copied aside before its first change (one copy per round). */
     @Volatile private var snapshotted = false
 
@@ -323,12 +366,15 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val shown = (text.trim() + if (attached.isEmpty()) "" else "\n\n(Attached: ${attached.joinToString(", ")})").trim()
         _msgs.value = before + CodeMsg("user", shown) + CodeMsg("assistant", "")
         saveMsgs(p)
+        _editUndo.value = null
+        _answeredEarly.value = false
         val halt = AtomicBoolean(false)
         stop = halt
         val answerNowNow = AtomicBoolean(false)
         answerNowFlag = answerNowNow
         request = text
         snapshotted = false
+        partsFrom.clear()
         val boost = roomBoost
         roomBoost = 1
         _busy.value = if (mode == "build") "Building…" else "Writing…"
@@ -398,6 +444,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     var most = 0
                     var cutOff = false
                     var spoiled = false
+                    var parseRetries = 0
                     record = { if (!spoiled && !halt.get()) ThinkRoom.note(getApplication(), place, model, level, most, cutOff, false, false) }
                     for (round in 0..rounds) {
                         if (halt.get()) break
@@ -425,6 +472,17 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             val d = try {
                                 Work.labelled("Code: working on a project") { c.streamChat(sent, onDelta, { halt.get() || watch.looped || answerNowNow.get() }) }
                             } catch (e: MediaException) {
+                                // The Tiiny couldn't read the tool call (a file too long for one write_file, 5.8.22: an
+                                // 86k-character write ended in HTTP 500 "Failed to parse tool call arguments"): nothing was
+                                // written; the model is told so and goes on, writing in parts.
+                                if (TOOL_PARSE.containsMatchIn(e.message ?: "") && parseRetries < 2) {
+                                    parseRetries++
+                                    ApiLog.add("Code: the Tiiny couldn't read a tool call (too long?); the model is asked to write in parts", "Code", isProblem = true)
+                                    convo.put(JSONObject().put("role", "user").put("content",
+                                        "(Your last tool call arrived broken (too long to read), so nothing was written. Write big files in parts: " +
+                                            "write_file with the first ~20,000 characters and more_follows=true, then append_file for each next part.)"))
+                                    return ask()
+                                }
                                 when {
                                     // More images than this model takes: once more with one, and one from now on.
                                     MultiImage.refused(e) && MultiImage.count(convo) > 1 -> {
@@ -474,6 +532,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                                     "\n\nGo on from that now, without thinking further.)"))
                             thinkNow = false
                             spoiled = true
+                            _answeredEarly.value = true
                             done = ask()
                         }
                         // A file cut off mid-write by the limit (its tool call incomplete): that step once more with twice the room.
@@ -535,6 +594,14 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                         if (_msgs.value.last().text.isNotBlank()) withContext(Dispatchers.Main) { show(if (_msgs.value.last().text.endsWith("\n\n")) "" else "\n\n") }
                     }
                 }
+                // Written in parts: much shorter than before at the end is said (↶ Undo brings it back).
+                for ((path, was) in partsFrom) {
+                    val now = safe(p, path)?.takeIf { it.isFile }?.let { textOf(it) }?.length ?: continue
+                    if (now < was * 0.7 && !SHORTER.containsMatchIn(request)) {
+                        steps.add("⚠ $path is now $now characters, was $was: ↶ Undo a Build round brings it back")
+                        ApiLog.add("Code: $path written in parts ended much shorter ($was → $now characters)", "Code", isProblem = true)
+                    }
+                }
                 if (_msgs.value.last().text.isBlank() && steps.isNotEmpty()) show("Done.")
             } catch (e: Exception) {
                 show((if (_msgs.value.last().text.isEmpty()) "" else "\n\n") + "Error: ${e.message}")
@@ -565,7 +632,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             "build" -> "Build what the user asks by changing the files yourself with the tools: look at the relevant files " +
                 "first (read_file; a long file comes in parts: read on with from_line until you have the part you change), then " +
                 "write them (write_file replaces a whole file; edit_file changes one exact piece: change code where it is, never " +
-                "by adding a second copy at the end). Write " +
+                "by adding a second copy at the end). A file over about 20,000 characters is written in parts: write_file with the " +
+                "first part and more_follows=true, then append_file for each next part of about 20,000. No backup copies " +
+                "(index.html.bak and the like): ↶ Undo keeps the files as they were. Write " +
                 "complete, working files, never placeholders like \"rest unchanged\". Keep to what was asked. When done, say in a " +
                 "few lines what you changed and how to try it. Answer in the user's language."
             "learn" -> "Teach: the user is learning to code. Explain step by step in plain words, one idea at a time, with " +
@@ -593,8 +662,15 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     .put("from_line", JSONObject().put("type", "integer").put("description", "First line to read (1 = the start; default 1)")),
                 listOf("path")))
         if (write) {
-            a.put(fn("write_file", "Create or replace a whole file with the given content.",
-                JSONObject().put("path", str("Path inside the project")).put("content", str("The complete new content of the file")), listOf("path", "content")))
+            a.put(fn("write_file", "Create or replace a whole file with the given content. Over about 20,000 characters: " +
+                "write the first part here with more_follows=true, then the rest with append_file.",
+                JSONObject().put("path", str("Path inside the project")).put("content", str("The new content of the file (its first part when more_follows)"))
+                    .put("more_follows", JSONObject().put("type", "boolean").put("description", "true when append_file calls will add the rest")),
+                listOf("path", "content")))
+            a.put(fn("append_file", "Add text to the end of a file (the next part of a big file written in parts, about 20,000 characters each).",
+                JSONObject().put("path", str("Path inside the project")).put("content", str("The text to add at the end")), listOf("path", "content")))
+            a.put(fn("copy_file", "Copy a file of the project to a new path. Only when the user asks for a copy: ↶ Undo already keeps the files as they were.",
+                JSONObject().put("from", str("Path of the file to copy")).put("to", str("Path of the copy")), listOf("from", "to")))
             a.put(fn("edit_file", "Replace one exact piece of a file (it must occur exactly once) with new text.",
                 JSONObject().put("path", str("Path inside the project")).put("old", str("The exact text to replace")).put("new", str("The new text")),
                 listOf("path", "old", "new")))
@@ -631,7 +707,10 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 // A big file rewritten much shorter (5.8.21): usually parts lost to a model that didn't read it all.
                 // Refused unless the request asks for something shorter.
                 val old = if (existed && f.length() > 8_192) textOf(f) else null
-                if (old != null && content.length < old.length * 0.7 && !SHORTER.containsMatchIn(request)) {
+                // Written in parts (5.8.22): the first part is short by design; the whole is checked once the request is done.
+                val inParts = a.optBoolean("more_follows", false)
+                if (inParts && old != null) partsFrom.putIfAbsent(path, old.length)
+                if (!inParts && old != null && content.length < old.length * 0.7 && !SHORTER.containsMatchIn(request)) {
                     ApiLog.add("Code: refused rewriting $path from ${old.length} to ${content.length} characters", "Code", isProblem = true)
                     return "Refused: that would rewrite $path from ${old.length} to ${content.length} characters (${content.length * 100 / old.length}%). " +
                         "A big file rewritten much shorter loses parts. Read it whole (read_file in parts) and change it with edit_file; " +
@@ -664,6 +743,28 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
+            "append_file" -> {
+                if (!write) return "Changing files needs Build mode."
+                val f = safe(p, path) ?: return "Not allowed: $path"
+                if (!snapshotted) { snapshotted = true; snapshot(p, request) }
+                val t = if (f.isFile) textOf(f) ?: return "$path isn't a text file." else ""
+                f.parentFile?.mkdirs()
+                val add = a.optString("content")
+                CodeSeal.writeText(f, t + add)
+                steps.add("✎ added to $path (${kb(add.toByteArray().size)})")
+                "Added to $path: now ${t.length + add.length} characters"
+            }
+            "copy_file" -> {
+                if (!write) return "Changing files needs Build mode."
+                val from = safe(p, a.optString("from")) ?: return "Not allowed: ${a.optString("from")}"
+                val to = safe(p, a.optString("to")) ?: return "Not allowed: ${a.optString("to")}"
+                if (!from.isFile) return "No such file: ${a.optString("from")}"
+                if (!snapshotted) { snapshotted = true; snapshot(p, request) }
+                to.parentFile?.mkdirs()
+                from.copyTo(to, overwrite = true) // as stored (sealed or not)
+                steps.add("⧉ copied ${a.optString("from")} to ${a.optString("to")}")
+                "Copied to ${a.optString("to")}"
+            }
             "delete_file" -> {
                 if (!write) return "Changing files needs Build mode."
                 val f = safe(p, path) ?: return "Not allowed: $path"
@@ -691,7 +792,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             val o = JSONObject(CodeSeal.readText(File(meta(p), "github.json")))
             GitTarget(o.optString("owner"), o.optString("repo"), o.optString("branch", "main"),
                 o.optJSONArray("known")?.let { k -> (0 until k.length()).map { k.optString(it) }.toSet() } ?: emptySet(),
-                o.optString("default").takeIf { it.isNotBlank() })
+                o.optString("default").takeIf { it.isNotBlank() },
+                o.optJSONObject("base")?.let { b -> b.keys().asSequence().associateWith { b.optString(it) } } ?: emptyMap(),
+                o.optString("head").takeIf { it.isNotBlank() })
         } catch (e: Exception) {
             null
         }
@@ -701,7 +804,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         CodeSeal.writeText(
             File(meta(p), "github.json"),
             JSONObject().put("owner", t.owner).put("repo", t.repo).put("branch", t.branch).put("known", JSONArray(t.known.toList()))
-                .put("default", t.default ?: "").toString(),
+                .put("default", t.default ?: "").put("base", JSONObject(t.base as Map<*, *>)).put("head", t.head ?: "").toString(),
         )
     }
 
@@ -709,7 +812,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val p = _current.value ?: return
         val old = gitTarget()
         val same = old != null && old.owner == owner.trim() && old.repo == repo.trim()
-        saveTarget(p, GitTarget(owner.trim(), repo.trim(), branch.trim().ifBlank { "main" }, if (same) old!!.known else emptySet(), if (same) old!!.default else null))
+        val sameBranch = same && old!!.branch == branch.trim().ifBlank { "main" }
+        saveTarget(p, GitTarget(owner.trim(), repo.trim(), branch.trim().ifBlank { "main" }, if (same) old!!.known else emptySet(), if (same) old!!.default else null,
+            if (sameBranch) old!!.base else emptyMap(), if (sameBranch) old!!.head else null))
     }
 
     private class Gh(val code: Int, val text: String) {
@@ -717,7 +822,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         fun json() = JSONObject(text)
     }
 
-    private fun gh(method: String, path: String, body: JSONObject? = null, raw: Boolean = false): Gh {
+    /** [quiet404]: a 404 that's expected (a branch not made yet) isn't logged as a problem (5.8.22). */
+    private fun gh(method: String, path: String, body: JSONObject? = null, raw: Boolean = false, quiet404: Boolean = false): Gh {
         val conn = URL("https://api.github.com$path").openConnection() as HttpURLConnection
         // Android's HttpURLConnection (OkHttp inside) takes PATCH; the plain Java one doesn't: then POST with an override header.
         try {
@@ -740,7 +846,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             }
             val code = conn.responseCode
             val text = (if (code >= 400) conn.errorStream else conn.inputStream)?.use { String(it.readBytes(), Charsets.UTF_8) } ?: ""
-            if (code >= 400) ApiLog.add("GitHub $method $path -> HTTP $code: ${text.take(200)}", "Code")
+            if (code >= 400 && !(quiet404 && code == 404)) ApiLog.add("GitHub $method $path -> HTTP $code: ${text.take(200)}", "Code")
             return Gh(code, text)
         } finally {
             conn.disconnect()
@@ -821,7 +927,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val repo = "/repos/${t.owner}/${t.repo}"
         // The repository's main branch (a pull request goes into it), known after the first push.
         val def = t.default ?: gh("GET", repo).takeIf { it.ok }?.json()?.optString("default_branch")?.takeIf { it.isNotBlank() }
-        var ref = gh("GET", "$repo/git/ref/heads/${t.branch}")
+        var ref = gh("GET", "$repo/git/ref/heads/${t.branch}", quiet404 = true)
         val base = if ((ref.code == 404 || ref.code == 409) && def != null && t.branch != def) gh("GET", "$repo/git/ref/heads/$def") else null
         if (base != null && base.ok) {
             // A branch that isn't there yet: made from the main branch, so the push builds on what's there.
@@ -845,6 +951,12 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val remote = gh("GET", "$repo/git/trees/$baseTree?recursive=1").takeIf { it.ok }?.json()?.optJSONArray("tree")?.let { a ->
             (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("type") == "blob" }.associate { it.optString("path") to it.optString("sha") }
         } ?: emptyMap()
+        // GitHub has changes the project doesn't (5.8.22): pushing would undo them there. ⤓ Pull first.
+        if (t.head != null && t.head != head && t.base.isNotEmpty()) {
+            val theirs = (remote.keys + t.base.keys).count { remote[it] != t.base[it] }
+            if (theirs > 0) return@github "GitHub has newer changes on ${t.branch} ($theirs file${if (theirs == 1) "" else "s"}) that this project doesn't. " +
+                "⤓ Pull them first (🐙 GitHub → Pull), then push."
+        }
         val entries = JSONArray()
         var changed = 0
         for (f in _files.value) {
@@ -859,7 +971,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val gone = t.known.filter { it !in here && it in remote }
         for (g in gone) entries.put(JSONObject().put("path", g).put("mode", "100644").put("type", "blob").put("sha", JSONObject.NULL))
         if (entries.length() == 0) {
-            saveTarget(p, t.copy(known = here, default = def ?: t.default))
+            saveTarget(p, t.copy(known = here, default = def ?: t.default, base = localShas(p), head = head))
             return@github "Nothing to push: GitHub already has these files."
         }
         val tree = gh("POST", "$repo/git/trees", JSONObject().put("base_tree", baseTree).put("tree", entries))
@@ -869,9 +981,112 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         if (!commit.ok) return@github "Couldn't push: ${why(commit)}"
         val moved = gh("PATCH", "$repo/git/refs/heads/${t.branch}", JSONObject().put("sha", commit.json().optString("sha")))
         if (!moved.ok) return@github "Couldn't push: ${why(moved)}"
-        saveTarget(p, t.copy(known = here, default = def ?: t.default))
+        saveTarget(p, t.copy(known = here, default = def ?: t.default, base = localShas(p), head = commit.json().optString("sha")))
         ApiLog.add("Pushed $p to ${t.owner}/${t.repo} (${t.branch}): $changed changed, ${gone.size} deleted", "Code")
         "Pushed to ${t.owner}/${t.repo}: $changed file${if (changed == 1) "" else "s"} changed" + if (gone.isNotEmpty()) ", ${gone.size} deleted." else "."
+    }
+
+    /** The project's files as git names their content (path → id), to compare with GitHub. */
+    private fun localShas(p: String): Map<String, String> {
+        refreshFiles()
+        return _files.value.associate { f -> f.path to blobSha(CodeSeal.read(File(dir(p), f.path))) }
+    }
+
+    private val _conflicts = MutableStateFlow<List<PullConflict>>(emptyList())
+    /** ⤓ Pull's files changed on both sides: shown, and you choose for each (mine or GitHub's). */
+    val conflicts: StateFlow<List<PullConflict>> = _conflicts.asStateFlow()
+    @Volatile private var pullHead: String? = null
+
+    /**
+     * ⤓ Pull from GitHub (5.8.22): what changed on GitHub since the last import, push or pull comes into the project.
+     * The project is copied aside first (↶ Undo a Build round brings it back). A file changed here too isn't
+     * overwritten: it's listed, and you choose.
+     */
+    fun pull() = github("Pulling from GitHub…") {
+        val p = _current.value ?: return@github "No project open."
+        val t = gitTarget() ?: return@github "Choose the repository first."
+        val repo = "/repos/${t.owner}/${t.repo}"
+        val ref = gh("GET", "$repo/git/ref/heads/${java.net.URLEncoder.encode(t.branch, "UTF-8")}", quiet404 = true)
+        if (ref.code == 404) return@github "GitHub has no branch ${t.branch} yet: nothing to pull."
+        if (!ref.ok) return@github "Couldn't pull: ${why(ref)}"
+        val head = ref.json().optJSONObject("object")?.optString("sha") ?: return@github "Couldn't pull: no branch ${t.branch}."
+        if (head == t.head) return@github "Nothing to pull: GitHub has nothing new on ${t.branch} since the last sync."
+        val treeSha = gh("GET", "$repo/git/commits/$head").takeIf { it.ok }?.json()?.optJSONObject("tree")?.optString("sha")
+            ?: return@github "Couldn't pull: couldn't read the branch."
+        val remote = gh("GET", "$repo/git/trees/$treeSha?recursive=1").takeIf { it.ok }?.json()?.optJSONArray("tree")?.let { a ->
+            (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("type") == "blob" }.associate { it.optString("path") to it.optString("sha") }
+        } ?: return@github "Couldn't pull: couldn't read the files there."
+        val mine = localShas(p)
+        val take = ArrayList<Pair<String, String?>>() // path → GitHub's id (null: deleted there)
+        val clash = ArrayList<PullConflict>()
+        for (path in (remote.keys + t.base.keys + mine.keys).toSortedSet()) {
+            val r = remote[path]; val b = t.base[path]; val m = mine[path]
+            if (r == b && t.base.isNotEmpty()) continue   // not changed on GitHub
+            if (r == m) continue                           // the same on both sides
+            if (r == null && b == null) continue           // only here: left alone
+            val mineChanged = if (t.base.isEmpty()) m != null else m != b
+            if (!mineChanged) take.add(path to r) else clash.add(PullConflict(path, r, m == null, r == null))
+        }
+        if (take.isEmpty() && clash.isEmpty()) {
+            saveTarget(p, t.copy(head = head, base = mine))
+            return@github "Nothing to pull: the files are the same as on GitHub."
+        }
+        snapshot(p, "⤓ Pull from GitHub")
+        var got = 0; var gone = 0; var skipped = 0
+        for ((path, sha) in take) {
+            val f = safe(p, path)
+            if (f == null) { skipped++; continue }
+            if (sha == null) { if (f.delete()) gone++; continue }
+            val bytes = blob(repo, sha)
+            if (bytes == null) { skipped++; continue }
+            f.parentFile?.mkdirs()
+            CodeSeal.write(f, bytes)
+            got++
+        }
+        // The new base: what came in now counts as synced; files in conflict keep their old base until chosen.
+        val newBase = t.base.toMutableMap()
+        for ((path, sha) in take) if (sha == null) newBase.remove(path) else newBase[path] = sha
+        if (t.base.isEmpty()) for ((path, sha) in remote) if (clash.none { it.path == path }) newBase[path] = sha
+        saveTarget(p, t.copy(head = if (clash.isEmpty()) head else t.head, base = newBase, known = t.known + remote.keys))
+        pullHead = head
+        _conflicts.value = clash
+        ApiLog.add("Code: ⤓ pulled ${t.owner}/${t.repo} (${t.branch}): $got changed, $gone deleted, ${clash.size} in conflict" +
+            if (skipped > 0) ", $skipped left out (large or binary)" else "", "Code")
+        "Pulled from ${t.owner}/${t.repo}: $got file${if (got == 1) "" else "s"} changed" + (if (gone > 0) ", $gone deleted" else "") +
+            (if (skipped > 0) ", $skipped left out (large or binary)" else "") +
+            (if (clash.isNotEmpty()) ". ${clash.size} changed both here and on GitHub: choose for each." else ".") +
+            " ↶ Undo a Build round brings back the project as it was."
+    }
+
+    /** One file of a ⤓ Pull conflict decided: [theirs] takes GitHub's, else this project's stays (and goes with the next push). */
+    fun resolve(c: PullConflict, theirs: Boolean) = github(if (theirs) "Taking GitHub's ${c.path}…" else "Keeping ${c.path}…") {
+        val p = _current.value ?: return@github "No project open."
+        val t = gitTarget() ?: return@github "Choose the repository first."
+        val f = safe(p, c.path) ?: return@github "Not allowed: ${c.path}"
+        if (theirs) {
+            if (c.remoteSha == null) f.delete() else {
+                val bytes = blob("/repos/${t.owner}/${t.repo}", c.remoteSha) ?: return@github "Couldn't get ${c.path} from GitHub (large or binary)."
+                f.parentFile?.mkdirs()
+                CodeSeal.write(f, bytes)
+            }
+        }
+        val base = t.base.toMutableMap()
+        if (c.remoteSha == null) base.remove(c.path) else base[c.path] = c.remoteSha
+        val left = _conflicts.value.filter { it.path != c.path }
+        _conflicts.value = left
+        saveTarget(p, t.copy(base = base, head = if (left.isEmpty()) pullHead ?: t.head else t.head))
+        ApiLog.add("Code: ⤓ pull conflict ${c.path}: ${if (theirs) "took GitHub's" else "kept this project's"}", "Code")
+        if (theirs) "${c.path}: GitHub's version now." else "${c.path}: this project's version stays; the next push sends it."
+    }
+
+    /** A file's content from GitHub by its id, up to 300 KB of text (as import takes); null otherwise. */
+    private fun blob(repo: String, sha: String): ByteArray? {
+        val r = gh("GET", "$repo/git/blobs/$sha")
+        if (!r.ok) return null
+        val o = r.json()
+        if (o.optLong("size") > 300_000) return null
+        val bytes = runCatching { Base64.decode(o.optString("content"), Base64.DEFAULT) }.getOrNull() ?: return null
+        return bytes.takeIf { b -> b.take(4000).none { it == 0.toByte() } }
     }
 
     private val _openUrl = MutableStateFlow<String?>(null)
@@ -941,7 +1156,10 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 e = z.nextEntry
             }
         }
-        saveTarget(p, GitTarget(owner, name, br, got))
+        // What was copied, as it was: ⤓ Pull later brings what changed on GitHub since (5.8.22).
+        val headSha = gh("GET", "/repos/$owner/$name/git/ref/heads/${java.net.URLEncoder.encode(br, "UTF-8")}", quiet404 = true)
+            .takeIf { it.ok }?.json()?.optJSONObject("object")?.optString("sha")
+        saveTarget(p, GitTarget(owner, name, br, got, base = localShas(p), head = headSha))
         withContext(Dispatchers.Main) {
             _projects.value = listProjects()
             switchTo(p)
@@ -982,3 +1200,16 @@ internal fun readPart(t: String, fromLine: Int, max: Int = 60_000): Pair<String,
 
 /** A half-written copy left by a stop mid-write (CodeSeal.write): not one of the project's files. */
 private val PART_LEFT = Regex(".+\\.part[0-9a-z]+")
+
+/** The first line of each part [readPart] cuts [t] into (5.8.22): part N of a long file can be read directly. */
+internal fun partLines(t: String, max: Int = 60_000): List<Int> {
+    val total = t.split('\n').size
+    val out = ArrayList<Int>()
+    var from = 1
+    while (from <= total) {
+        out.add(from)
+        val note = readPart(t, from, max).second
+        from = Regex("from_line=(\\d+)").find(note)?.groupValues?.get(1)?.toInt() ?: break
+    }
+    return out.ifEmpty { listOf(1) }
+}

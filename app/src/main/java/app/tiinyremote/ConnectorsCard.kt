@@ -244,7 +244,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             }
             var imapGuide by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                androidx.compose.foundation.layout.FlowRow(Modifier.weight(1f)) {
                     TextButton(onClick = { av.saveConnectors(current(), "email") }) { BtnLabel("Save", symbol = "✓") }
                     TextButton(onClick = { av.saveConnectors(current()); av.testEmail(current()) }, enabled = boxes.any { it.ready } && testing.none { it.startsWith("email") }, modifier = Modifier.whyOff(off(boxes.none { it.ready } to "Fill in an account first (server, user, password).", testing.any { it.startsWith("email") } to WhyOff.TESTING))) {
                         BtnLabel("Test", symbol = "🔌")
@@ -258,7 +258,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             }
             // Proton Mail through Proton's Bridge on the NAS: a guide, and the account filled in for it.
             var protonGuide by remember { mutableStateOf(false) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.FlowRow() {
                 TextButton(onClick = { imapGuide = true }) { BtnLabel("Set up IMAP", symbol = "📜", tag = "IMAP") }
                 TextButton(onClick = { protonGuide = true }) { BtnLabel("Set up Proton", symbol = "📜", tag = "Proton") }
                 val nasHost = conn.nasUrl.substringAfter("://").substringBefore('/').substringBefore(':')
@@ -343,7 +343,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                     if (ics.size > 1 || link.isNotBlank()) TextButton(onClick = {
                         ics = if (ics.size > 1) ics.filterIndexed { j, _ -> j != i } else listOf("")
                         dropped = 0
-                    }) { Text("✕") }
+                    }, modifier = Modifier.hint("Remove this calendar")) { Text("✕") }
                 }
             }
             if (ics.size < 10 && ics.last().isNotBlank()) TextButton(onClick = { ics = ics + "" }) { BtnLabel("Another calendar", symbol = "＋") }
@@ -434,7 +434,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             TestAnswer("nas", testing, tests, openLogs)
             var guide by remember { mutableStateOf<String?>(null) }
             // The three set-up guides, side by side (scrolling sideways when the screen is narrow).
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
+            androidx.compose.foundation.layout.FlowRow() {
                 TextButton(onClick = { guide = "ical" }) { BtnLabel("Set up iCal", symbol = "📜", tag = "iCal") }
                 TextButton(onClick = { guide = "nas" }) { BtnLabel("Set up NAS", symbol = "📜", tag = "NAS") }
                 TextButton(onClick = { guide = "ntfy" }) { BtnLabel("Set up ntfy", symbol = "📜", tag = "ntfy") }

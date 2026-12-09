@@ -27,9 +27,11 @@ object SiteConsent {
 
     fun all(ctx: Context, use: String): Set<String> = prefs(ctx).getStringSet(use, emptySet())!!.toSortedSet()
 
+    /** ⊘ Revoke (Settings → Privacy, 5.8.22): the site is asked about again next time. */
     fun forget(ctx: Context, use: String, host: String) {
         val p = prefs(ctx)
         p.edit().putStringSet(use, p.getStringSet(use, emptySet())!! - host).apply()
+        ApiLog.add("Revoked for ${if (use == "chat") "the chat" else "previews"}: $host", "Settings")
     }
 
     // ---------- the preview: sites a page tried to load from, waiting for your OK ----------
@@ -59,7 +61,10 @@ object SiteConsent {
             answer = f
             _ask.value = Ask(chat, h, url)
         }
-        val ok = runCatching { f.get(120, java.util.concurrent.TimeUnit.SECONDS) }.getOrDefault(false)
+        ApiLog.add("🌐 Asked you whether the chat may read $h", "Search")
+        val answered = runCatching { f.get(120, java.util.concurrent.TimeUnit.SECONDS) }
+        val ok = answered.getOrDefault(false)
+        if (!ok) ApiLog.add(if (answered.isSuccess) "🌐 Not allowed by you: $h" else "🌐 No answer in 2 minutes: $h not read", "Search")
         synchronized(this) { if (answer === f) { answer = null; _ask.value = null } }
         return ok
     }

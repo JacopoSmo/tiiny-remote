@@ -74,6 +74,29 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         Text("Keep the log after a restart: the newest ${LogKeep.KEEP} entries, encrypted on this phone, without keys or passwords. Off deletes them.")
     }
 
+    // ---- 🌐 Sites allowed (5.8.22): those you allowed for the chat and for Code's previews, each with ⊘ Revoke.
+    var siteTick by remember { mutableStateOf(0) }
+    val chatSites = remember(siteTick) { SiteConsent.all(ctx, "chat") }
+    val previewSites = remember(siteTick) { SiteConsent.all(ctx, "preview") }
+    Text("🌐 Sites allowed", style = MaterialTheme.typography.titleSmall)
+    if (chatSites.isEmpty() && previewSites.isEmpty()) Text(
+        "None yet. A chat asks before reading a page from a site outside its search results; Code's preview asks before loading from a site.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    for ((use, label, sites) in listOf(Triple("chat", "Chats", chatSites), Triple("preview", "Code previews", previewSites))) {
+        if (sites.isEmpty()) continue
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        for (h in sites) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(h, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            TextButton(onClick = { SiteConsent.forget(ctx, use, h); siteTick++ }) { BtnLabel("Revoke", symbol = "⊘") }
+        }
+    }
+    if (chatSites.isNotEmpty() || previewSites.isNotEmpty()) Text(
+        "A revoked site is asked about again the next time.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
     // ---- Backup
     val c = remember { AutoStore(ctx).connectors() }
     val scope = rememberCoroutineScope()

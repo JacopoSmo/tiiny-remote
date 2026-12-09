@@ -26,6 +26,10 @@ jobs:
         run: python3 .github/scripts/unused.py app/src/main
       - name: The app's own Text everywhere (line pictograms)
         run: python3 .github/scripts/own_text.py app/src/main
+      - name: Every sign-only button explains itself on a long press
+        run: python3 .github/scripts/sign_hints.py app/src/main
+      - name: The pictogram legend has one sign per row
+        run: python3 .github/scripts/legend_rows.py
       - name: Automated checks and compile
         run: |
           python3 -m unittest discover -s nas-agent -p "test_*.py" -v

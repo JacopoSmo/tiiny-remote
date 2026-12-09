@@ -251,7 +251,7 @@ internal fun NightQueue(st: StudioViewModel) {
                 }
                 st.syncNas()
             }
-        }) { SignText(SIGN_REFRESH, color = MaterialTheme.colorScheme.primary) }
+        }, modifier = Modifier.hint("Send again")) { SignText(SIGN_REFRESH, color = MaterialTheme.colorScheme.primary) }
         // A night job waiting: run it now instead of tonight (agent 2.6.9).
         if (j.status == "queued" && j.whenToRun == "night") IconButton(onClick = {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {

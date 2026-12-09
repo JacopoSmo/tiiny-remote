@@ -119,8 +119,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var newProject by remember { mutableStateOf(false) }
     var github by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    // Code: no screenshots while it's open (5.8.21).
-    SecureWhile(true)
+    // Screenshots are blocked only while a file that looks secret is open (5.8.22; in 5.8.21 always in Code): FileEditor.
     var confirmClear by remember { mutableStateOf(false) }
     var undoOpen by remember { mutableStateOf(false) }
     // ↶ Undo a Build round (5.8.21): the project as it was before that round; later rounds are undone with it.
@@ -299,14 +298,21 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     if (i in hits) Modifier.border(if (hits.getOrNull(hitAt) == i) 3.dp else 1.dp, MaterialTheme.colorScheme.tertiary, RoundedCornerShape(12.dp)) else Modifier,
                 ),
             ) {
-                CodeBubble(m, live = busy != null && i == msgs.lastIndex)
+                CodeBubble(m, live = busy != null && i == msgs.lastIndex, onAnswerNow = { cv.answerNow() })
             }
         }
         busy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-        // Cut off at the length limit: ↻ the same request once more, with twice the room (5.8.21).
+        // Under the newest answer, A to Z (5.8.22): ↻ Again with more room (cut off, out of room, or answered early) and
+        // ✎ Edit (the newest request back into the box; ↶ Undo puts it back while nothing new went).
         val lastCode = msgs.lastOrNull()
-        if (busy == null && lastCode != null && lastCode.role == "assistant" && CUT_NOTE in lastCode.text && model?.running == true) {
-            TextButton(onClick = { cv.againWithMoreRoom()?.let { q -> input = q } }) { BtnLabel("Again with more room", symbol = "↻") }
+        val early by cv.answeredEarly.collectAsState()
+        val codeEditUndo by cv.editUndo.collectAsState()
+        val moreRoomFits = lastCode != null && lastCode.role == "assistant" && model?.running == true &&
+            (early || listOf(CUT_NOTE, NO_ROOM_NOTE, STOPPED_SENDING_NOTE).any { it in lastCode.text })
+        if (busy == null && (moreRoomFits || msgs.any { it.role == "user" } || codeEditUndo != null)) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            if (moreRoomFits) TextButton(onClick = { cv.againWithMoreRoom()?.let { q -> input = q } }) { BtnLabel("Again with more room", symbol = "↻") }
+            if (msgs.any { it.role == "user" }) TextButton(onClick = { cv.editLast()?.let { q -> input = q } }) { BtnLabel("Edit my last request", symbol = "✎") }
+            if (codeEditUndo != null) TextButton(onClick = { cv.undoEdit(); input = "" }) { BtnLabel("Undo the edit", symbol = "↶") }
         }
         if (model != null && !model.makesThings && mode == "build") Text(
             "${model.name} isn't marked for tool use, so it can't change the files itself: it writes them out for you to copy (Files).",
@@ -397,10 +403,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             )
             Spacer(Modifier.width(6.dp))
             if (busy != null) {
-                // ⏩ Answer now (5.8.21): while it's thinking, on from what it has thought so far.
-                val last = msgs.lastOrNull()
-                if (last != null && last.role == "assistant" && last.text.isBlank() && last.reasoning.isNotBlank())
-                    TextButton(onClick = { cv.answerNow() }) { BtnLabel("Answer now", symbol = "⏩") }
+                // ⏩ Answer now is in the 💭 thinking line since 5.8.22.
                 StopAsking(
                     "the coding work", "Files already changed stay as they are; the step under way is left unfinished.",
                     onStop = { cv.stopNow() },
@@ -453,7 +456,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
 
 /** A message: text with Markdown, code blocks in monospace with a Copy button, and what was done with the files. */
 @Composable
-private fun CodeBubble(m: CodeMsg, live: Boolean) {
+private fun CodeBubble(m: CodeMsg, live: Boolean, onAnswerNow: (() -> Unit)? = null) {
     val mine = m.role == "user"
     val clipboard = LocalClipboardManager.current
     Column(
@@ -468,8 +471,12 @@ private fun CodeBubble(m: CodeMsg, live: Boolean) {
         // The thinking, folded as in Chat: open it to follow along (a loop shows at once).
         if (m.reasoning.isNotBlank()) {
             var open by remember { mutableStateOf(false) }
-            TextButton(onClick = { open = !open }) {
-                SignText("💭 " + if (open) "Hide thinking" else if (live && m.text.isEmpty()) "Thinking… (show)" else "Show thinking")
+            androidx.compose.foundation.layout.FlowRow {
+                TextButton(onClick = { open = !open }) {
+                    SignText("💭 " + if (open) "Hide thinking" else if (live && m.text.isEmpty()) "Thinking… (show)" else "Show thinking")
+                }
+                // ⏩ Answer now beside the thinking it cuts short, with its word (5.8.22; it was by Stop).
+                if (live && m.text.isEmpty() && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩") }
             }
             if (open) SelectionContainer {
                 Text(m.reasoning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -506,6 +513,9 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
     var name by remember(path) { mutableStateOf(path) }
     var text by remember(path) { mutableStateOf(original ?: "") }
     val clipboard = LocalClipboardManager.current
+    // A file that looks secret (.env, a key, a token or password in it): no screenshots while it's open (5.8.22).
+    val secret = remember(name, text.length) { SecretFiles.looksSecret(name, text) }
+    SecureWhile(secret)
     ScaledAlertDialog(
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
@@ -534,7 +544,7 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
         },
         dismissButton = {
             Row {
-                if (path.isNotEmpty() && original != null) TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { Text("⧉") }
+                if (path.isNotEmpty() && original != null) TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }, modifier = Modifier.hint("Copy")) { Text("⧉") }
                 if (path.isNotEmpty()) DangerButton("Delete", onClick = { cv.delete(path); onClose() }, twice = true)
             }
         },
@@ -740,11 +750,9 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
         title = { ClosableTitle(onClose) { Text("GitHub") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(
-                    value = token, onValueChange = { token = it }, singleLine = true, label = { Text("Token") },
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                // As the API key in Settings (5.8.22): 👁 Show (the phone's unlock first with the app lock on), and no
+                // screenshots while it's shown.
+                SecretField(token, { token = it }, "Token")
                 Text(
                     "A fine-grained token with \"Contents: read and write\" (and \"Administration: write\" to make new repositories), " +
                         "only for the repositories you choose. Kept encrypted on this phone. Public repositories can be copied without one.",
@@ -770,12 +778,32 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                         else -> null
                     }
                     pushOff?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // A to Z, wrapping on narrow screens (5.8.22): ＋ New private repository, ⤓ Pull, ⤴ Push.
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(onClick = { cv.setGithubToken(token); cv.createRepo() }, enabled = busy == null && token.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, token.isBlank() to "Needs the GitHub token (the field at the top)."))) { BtnLabel("New private repository", symbol = SIGN_ADD) }
+                        // ⤓ Pull (5.8.22): what changed on GitHub since the last import, push or pull.
+                        OutlinedButton(
+                            onClick = { if (token.isNotBlank()) cv.setGithubToken(token); cv.setGitTarget(owner, repo, branch); cv.pull() },
+                            enabled = busy == null && owner.isNotBlank() && repo.isNotBlank(),
+                            modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, (owner.isBlank() || repo.isBlank()) to "Needs the owner and the repository.")),
+                        ) { BtnLabel("Pull", symbol = "⤓") }
                         Button(
                             onClick = { cv.setGithubToken(token); cv.setGitTarget(owner, repo, branch); cv.push(message) },
                             enabled = busy == null && owner.isNotBlank() && repo.isNotBlank() && token.isNotBlank(), modifier = Modifier.whyOff(pushOff),
                         ) { BtnLabel("Push", symbol = "⤴") }
-                        OutlinedButton(onClick = { cv.setGithubToken(token); cv.createRepo() }, enabled = busy == null && token.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, token.isBlank() to "Needs the GitHub token (the field at the top)."))) { BtnLabel("New private repository", symbol = SIGN_ADD) }
+                    }
+                    // ⤓ Pull's conflicts: changed here and on GitHub; one choice per file.
+                    val clashes by cv.conflicts.collectAsState()
+                    for (c in clashes) Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Text("⚠ ${c.path}: changed here and on GitHub" + when {
+                            c.theirsGone -> " (deleted there)"
+                            c.mineGone -> " (deleted here)"
+                            else -> ""
+                        }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(onClick = { cv.resolve(c, theirs = false) }, enabled = busy == null) { BtnLabel("Keep mine", symbol = "✓") }
+                            TextButton(onClick = { cv.resolve(c, theirs = true) }, enabled = busy == null) { BtnLabel("Take GitHub's", symbol = "⤓") }
+                        }
                     }
                     // A branch other than the main one: its changes can be asked into the main branch.
                     val target = remember(project, busy) { cv.gitTarget() } // read again after a push
@@ -784,7 +812,9 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                             BtnLabel("Pull request into ${target.default}", symbol = "⇄")
                         }
                     Text(
-                        "Push sends the project's files in one commit; files only on GitHub stay, unless they came from here and " +
+                        "Pull brings what changed on GitHub since the last copy, push or pull (a copy of the project is kept first: " +
+                            "↶ Undo a Build round); a file changed on both sides is listed for you to choose. Push sends the project's " +
+                            "files in one commit, and asks you to pull first when GitHub has newer changes; files only on GitHub stay, unless they came from here and " +
                             "were deleted here. A branch that isn't there yet is made from the main branch. After a push to it, " +
                             "Pull request opens on github.com, to see the changes and merge them (the token needs Pull requests: read and write).",
                         style = MaterialTheme.typography.bodySmall,
