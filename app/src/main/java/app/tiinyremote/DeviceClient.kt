@@ -72,14 +72,14 @@ class DeviceClient(url: String, private val key: String) {
         return conn
     }
 
-    private fun finish(conn: HttpURLConnection, method: String, path: String, log: Boolean = true): Reply {
+    private fun finish(conn: HttpURLConnection, method: String, path: String, log: Boolean = true, quiet: Boolean = false): Reply {
         val code = conn.responseCode
         val stream = if (code >= 400) conn.errorStream else conn.inputStream
         val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
         // A successful answer is your content (chat replies, text read from documents, transcripts): only its size is
         // logged. Errors are short and say what went wrong, so their text is kept.
         val shown = if (code < 400 || bytes.size > 2000 || !looksLikeText(bytes)) "(${bytes.size} bytes)" else String(bytes, Charsets.UTF_8).take(400)
-        if (log || code >= 400) ApiLog.add("$method $path -> HTTP $code: $shown")
+        if (!quiet && (log || code >= 400)) ApiLog.add("$method $path -> HTTP $code: $shown")
         return Reply(code, bytes)
     }
 
@@ -123,13 +123,16 @@ class DeviceClient(url: String, private val key: String) {
         if (n > 0) synchronized(this) { tokensUsed += n }
     }
 
-    /** log = false for frequent polls (device stats), so they don't push the useful entries out of the log. */
-    fun request(method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 60, log: Boolean = true): Reply =
-        requestRaw(method, path, body, timeoutSec, log).also { r ->
+    /**
+     * log = false for frequent polls (device stats), so they don't push the useful entries out of the log.
+     * quiet = true: nothing logged at all, not even errors (the caller logs them itself, e.g. once per model).
+     */
+    fun request(method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 60, log: Boolean = true, quiet: Boolean = false): Reply =
+        requestRaw(method, path, body, timeoutSec, log, quiet).also { r ->
             if (path.startsWith("/v1/chat/completions") && r.code in 200..299) countUsage(runCatching { r.json() }.getOrNull())
         }
 
-    private fun requestRaw(method: String, path: String, body: JSONObject?, timeoutSec: Int, log: Boolean): Reply =
+    private fun requestRaw(method: String, path: String, body: JSONObject?, timeoutSec: Int, log: Boolean, quiet: Boolean): Reply =
         // A POST to /v1/… has a model at work: loads wait for it (NpuGate).
         if (method == "POST" && path.startsWith("/v1/")) NpuGate.work {
             if (path.startsWith("/v1/chat/completions")) Work.name(body)
@@ -138,17 +141,17 @@ class DeviceClient(url: String, private val key: String) {
             val named = path.startsWith("/v1/systemone") && body != null && !body.has("app_id") && systemOneNamed
             if (named) Work.name(body)
             Work.track(path, body) {
-                val r = retryBusy(path, { send(method, path, body, timeoutSec, log) }) { it.code to it.bytes }
+                val r = retryBusy(path, { send(method, path, body, timeoutSec, log, quiet) }) { it.code to it.bytes }
                 if (named && (r.code == 400 || r.code == 422) && r.text.contains("app_id")) {
                     systemOneNamed = false
                     body!!.remove("app_id")
-                    retryBusy(path, { send(method, path, body, timeoutSec, log) }) { it.code to it.bytes }
+                    retryBusy(path, { send(method, path, body, timeoutSec, log, quiet) }) { it.code to it.bytes }
                 } else r
             }
         }
-        else send(method, path, body, timeoutSec, log)
+        else send(method, path, body, timeoutSec, log, quiet)
 
-    private fun send(method: String, path: String, body: JSONObject?, timeoutSec: Int, log: Boolean): Reply {
+    private fun send(method: String, path: String, body: JSONObject?, timeoutSec: Int, log: Boolean, quiet: Boolean = false): Reply {
         val conn = open(method, path, timeoutSec)
         try {
             if (body != null) {
@@ -158,11 +161,11 @@ class DeviceClient(url: String, private val key: String) {
                 conn.setFixedLengthStreamingMode(bytes.size)
                 conn.outputStream.use { it.write(bytes) }
             }
-            return finish(conn, method, path, log)
+            return finish(conn, method, path, log, quiet)
         } catch (e: MediaException) {
             throw e
         } catch (e: Exception) {
-            if (log) ApiLog.add("$method $path -> ${e.javaClass.simpleName}: ${e.message}")
+            if (log && !quiet) ApiLog.add("$method $path -> ${e.javaClass.simpleName}: ${e.message}")
             throw MediaException("Lost the connection to the Tiiny (${e.message ?: e.javaClass.simpleName}).")
         } finally {
             conn.disconnect()

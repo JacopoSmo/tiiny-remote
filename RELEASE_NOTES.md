@@ -9,6 +9,10 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.9.3** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.19
+- **Quieter log:** Create's question about a song model ("is it loaded, what can it do") is logged once per model when it
+  fails, not each time you pick the model.
+
 ## What's new in 5.8.18 (NAS agent 2.9.3)
 - **NAS agent in parts:** the same agent, now in eleven files by topic (storage, sources, model, jobs, tests, make,
   research, decision, load ahead, link, interface) instead of one of 4,200 lines. Nothing changes in what it does;
