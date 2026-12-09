@@ -281,13 +281,31 @@ fun tonightWhyNot(ctx: android.content.Context): String? = when {
 }
 
 /**
+ * [tonightWhyNot] reads the settings and connectors, which decrypts their keys: with ten 🌙 buttons on screen and
+ * progress redrawing them, that was much work on the screen's thread. Now at most every 10 s, off it.
+ */
+private object TonightCheck {
+    @Volatile var last: Pair<String?, Long>? = null
+    fun cached(ctx: android.content.Context): String? {
+        last?.let { (why, at) -> if (System.currentTimeMillis() - at < 10_000) return why }
+        return tonightWhyNot(ctx).also { last = it to System.currentTimeMillis() }
+    }
+}
+
+/**
  * 🌙 Tonight, everywhere the same: without the NAS agent or the night shift it's shown greyed, and a tap says what
  * it needs (hidden, it left people wondering where it went; disabled, it couldn't say why).
  */
 @Composable
 fun TonightButton(onClick: () -> Unit, enabled: Boolean = true, outlined: Boolean = false, modifier: Modifier = Modifier) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val why = tonightWhyNot(ctx)
+    // Checked again every 10 s while shown: setting up the NAS agent or the night shift shows here without leaving.
+    val why by androidx.compose.runtime.produceState(TonightCheck.last?.first, Unit) {
+        while (true) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { TonightCheck.cached(ctx) }
+            kotlinx.coroutines.delay(10_000)
+        }
+    }
     val grey = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     val act = { if (why != null) android.widget.Toast.makeText(ctx, why, android.widget.Toast.LENGTH_LONG).show() else onClick() }
     val label: @Composable () -> Unit = { if (why != null) Text("🌙 Tonight", color = grey) else BtnLabel("Tonight", symbol = "🌙") }

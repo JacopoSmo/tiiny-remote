@@ -1,5 +1,6 @@
 package app.tiinyremote
 
+import androidx.compose.foundation.layout.safeDrawingPadding
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -177,7 +178,7 @@ private fun CrashScreen(why: String, onShare: () -> Unit, onStart: () -> Unit) {
     androidx.compose.material3.MaterialTheme {
         androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize()) {
             androidx.compose.foundation.layout.Column(
-                androidx.compose.ui.Modifier.fillMaxSize().padding(16.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                androidx.compose.ui.Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
             ) {
                 androidx.compose.material3.Text("Tiiny Remote stopped as it started", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)

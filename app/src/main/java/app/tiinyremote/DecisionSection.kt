@@ -172,7 +172,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             enabled = chosenList.isNotEmpty() && !testing,
             modifier = Modifier.whyOff(off(chosenList.isEmpty() to "Pick models first.", testing to WhyOff.TESTING)).weight(1f),
         ) {
-            Text("Decision test: ${chosenList.size} model${if (chosenList.size != 1) "s" else ""}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("▶ Decision test: ${chosenList.size} model${if (chosenList.size != 1) "s" else ""}", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊") }
     }

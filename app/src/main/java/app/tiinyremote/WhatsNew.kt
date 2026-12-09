@@ -22,6 +22,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.20" to listOf(
+            Item("🛡", "Safer away from home", "The Tiiny is unlocked by itself only at home or through WireGuard; pages and emails count as data."),
+            Item("💬", "Messages stay in their chat", "Switching chats while it thinks no longer moves your question; attachments stay too."),
+            Item("🧰", "Android 16, smaller and smoother", "Targets Android 16, R8 makes the app smaller, and slow work left the screen's thread."),
+        ),
         "5.8.19" to listOf(
             Item("📲", "Widget with status", "Below Chat, Dictate and Translate: a green or red dot, the models loaded and the NPU."),
         ),
@@ -154,6 +159,6 @@ fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("OK") } },
+        confirmButton = { TextButton(onClick = onClose) { BtnLabel("OK", symbol = "✓") } },
     )
 }

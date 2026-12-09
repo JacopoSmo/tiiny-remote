@@ -12,7 +12,9 @@ val experimental = System.getenv("APP_CHANNEL") == "experimental"
 
 android {
     namespace = "app.tiinyremote"
-    // 36: what the current AndroidX libraries need. targetSdk stays 35 until Android 16's changes are checked.
+    // 36: Android 16. Its changes for apps that target it were checked (5.8.20): edge to edge without an opt-out (the
+    // app never opted out), predictive back (only BackHandler is used, no onBackPressed or back key), no fixed
+    // orientation or size (ignored on tablets anyway), no elegantTextHeight, no scheduleAtFixedRate.
     compileSdk = 36
 
     defaultConfig {
@@ -20,7 +22,7 @@ android {
         manifestPlaceholders["appLabel"] = if (experimental) "Tiiny Remote Exp" else "Tiiny Remote"
         manifestPlaceholders["appIcon"] = if (experimental) "@mipmap/ic_launcher_exp" else "@mipmap/ic_launcher"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = buildNumber
         // The workflows set APP_VERSION (5.8.N is build 298+N; 5.7.N was 276+N; 5.6.N was 257+N; 5.4.N was build 222+N, from 5.4.7; 5.4.0–5.4.6 were 221+N; 5.3.N was 201+N).
         versionName = System.getenv("APP_VERSION") ?: "3.0.$buildNumber-local"
@@ -43,8 +45,19 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 (5.8.20): unused code and resources left out, the rest optimised. Names stay as they are
+            // (-dontobfuscate in proguard-rules.pro), so the log and bug reports read the same as before. Every native
+            // library (all ABIs) stays in.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("release")
+        }
+        // The same as release, signed with the debug key: CI installs it on an emulator and opens every page (check.yml).
+        create("smoke") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
         }
     }
 

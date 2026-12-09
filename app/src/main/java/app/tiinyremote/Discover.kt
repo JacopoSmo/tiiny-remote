@@ -58,7 +58,8 @@ object Discover {
         null
     }
 
-    private fun looksTiiny(body: String) = "hm_smi_available" in body || ("\"npu\"" in body && "status" in body) || body.contains("tiiny", true)
+    // The Tiiny's own NPU answer, not just the word "tiiny" (any page or device can say that).
+    private fun looksTiiny(body: String) = "hm_smi_available" in body || ("\"npu\"" in body && "status" in body)
 
     /** The Tiinys found, as addresses ("http://192.168.x.y"); [step] gets how far the search is (0–1). */
     suspend fun find(ctx: Context, step: (Float) -> Unit): List<String> = withContext(Dispatchers.IO) {

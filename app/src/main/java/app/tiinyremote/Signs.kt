@@ -91,7 +91,7 @@ val TAG_ICONS = linkedMapOf(
     "Translates" to SIGN_TRANSLATE,
     "Translate" to SIGN_TRANSLATE,
     "Coding" to "💻",
-    "Suggestions" to "💡",
+    "Recommended" to "👍",
     "Socratic" to "🤔",
     "Decision" to "🔀",
     "Student" to "🎓",

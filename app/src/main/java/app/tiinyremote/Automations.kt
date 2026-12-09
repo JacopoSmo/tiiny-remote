@@ -199,15 +199,23 @@ data class Connectors(
 }
 
 /** Automations, their runs and the connectors, in the app's private storage; passwords encrypted (Android Keystore). */
+/** The damaged-automations note: once per app start. */
+@Volatile private var badSaid = false
+
 class AutoStore(context: Context) {
     private val dir = context.applicationContext.filesDir
     private val prefs = context.applicationContext.getSharedPreferences("connectors", Context.MODE_PRIVATE)
 
     fun automations(): List<Automation> = synchronized(LOCK) {
+        val f = File(dir, "automations.json")
+        if (!f.exists()) return@synchronized emptyList()
         try {
-            val a = JSONArray(File(dir, "automations.json").readText())
+            val a = JSONArray(f.readText())
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { Automation.from(it) } }.filter { it.id.isNotBlank() }
         } catch (e: Exception) {
+            // Unreadable (cut short): kept aside, so saving the next change doesn't make the loss final, and said.
+            if (!File(dir, "automations.json.bad").exists()) runCatching { f.copyTo(File(dir, "automations.json.bad")) }
+            if (!badSaid) ApiLog.add("Your automations couldn't be read (the file is damaged): a copy is kept as automations.json.bad", "Automate", isProblem = true).also { badSaid = true }
             emptyList()
         }
     }

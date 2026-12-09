@@ -104,6 +104,9 @@ object NasAgent {
      * A connection to the agent: always encrypted with its pinned certificate. (Agents before 1.7, without TLS, were
      * asked plainly until 5.6; that fallback could be forced by someone in between and is gone.)
      */
+    /** One instance for every request: connections are pooled by it, so a new one each time meant a new handshake each time. */
+    private val ANY_NAME = javax.net.ssl.HostnameVerifier { _, _ -> true }
+
     private fun open(c: Connectors, method: String, path: String, timeoutSec: Int): HttpURLConnection {
         if (!c.nasReady) throw MediaException("The NAS agent isn't set up: Automate → Connectors → NAS agent.")
         // Spaces or a line break copied along with the address or the token would break the request.
@@ -113,7 +116,7 @@ object NasAgent {
         val conn = run {
             (URL("https://" + base.substringAfter("://") + path).openConnection() as javax.net.ssl.HttpsURLConnection).apply {
                 sslSocketFactory = Tls.factoryFor(key, PinTrust(key), "NAS agent")
-                hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true } // the pinned certificate is the check
+                hostnameVerifier = ANY_NAME // the pinned certificate is the check
             }
         }
         conn.connectTimeout = 8_000
@@ -413,7 +416,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.3"
+    const val NEWEST = "2.9.4"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)
@@ -591,6 +594,11 @@ data class NasTemps(
         fun addCommand(line: String, host: String, port: Int, windows: Boolean): String {
             val b64 = android.util.Base64.encodeToString("\n$line\n".toByteArray(), android.util.Base64.NO_WRAP)
             val blob = line.substringAfter("ssh-ed25519 ").substringBefore(' ')
+            // Everything here goes into a command you paste into your computer's shell: only a real key and address
+            // get through (a hostile or broken answer could otherwise run something on your computer).
+            val okHost = Regex("""[A-Za-z0-9.\-]{1,253}|\[?[0-9A-Fa-f:]{2,39}]?""").matches(host)
+            if (!Regex("""[A-Za-z0-9+/]{40,}={0,2}""").matches(blob) || !okHost || port !in 1..65535)
+                return "# Not shown: the NAS agent's answer doesn't look like a key and an address. Update the agent and try again."
             val k = if (windows) "keys\\" else "keys/"
             val remote = "mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && " +
                 "(grep -qF $blob ~/.ssh/authorized_keys || echo $b64 | base64 -d >> ~/.ssh/authorized_keys) && echo Added"

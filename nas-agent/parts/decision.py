@@ -144,17 +144,25 @@ def requeue_interrupted():
 
 
 def run_job(j):
-    jid, app = j["id"], j.get("app", "normal")
-    CTX.app = app
     if not RUN_LOCK.acquire(timeout=DEADLINE_S):
         return  # an automation keeps the Tiiny busy: tried again in a moment
+    # Let go whatever happens (2.9.4): a full disk while saving the job's state kept the Tiiny locked for every later
+    # job and automation until the agent restarted.
+    try:
+        _run_job(j)
+    finally:
+        RUN_LOCK.release()
+
+
+def _run_job(j):
+    jid, app = j["id"], j.get("app", "normal")
+    CTX.app = app
     started = time.time()
     # Stopped or deleted while it waited for the Tiiny: not run (2.7.1). Marked running in the same step.
     with LOCK:
         lst = load(JOBS_F, [])
         cur = next((x for x in lst if x.get("id") == jid), None)
         if not cur or cur.get("status") != "queued":
-            RUN_LOCK.release()
             return
         CURRENT_JOB["id"] = jid
         JOB_STOP.pop(jid, None)
@@ -229,20 +237,22 @@ def run_job(j):
             deleting = JOB_STOP.get(jid) == "delete"
             CURRENT_JOB["id"] = None
         NIGHT_JOBS.pop(jid, None)
-        if status == "queued":
-            job_update(jid, status="queued", started=0, progress="", summary=summary)
-        else:
-            job_update(jid, status=status, finished=int(time.time() * 1000), progress="", summary=summary,
-                       files=result.get("files", []), fault=bool(fault))
-        if deleting:
-            with LOCK:
-                lst = load(JOBS_F, [])
-                save(JOBS_F, [x for x in lst if x.get("id") != jid])
-            remove_job_files(jid)
+        try:
+            if status == "queued":
+                job_update(jid, status="queued", started=0, progress="", summary=summary)
+            else:
+                job_update(jid, status=status, finished=int(time.time() * 1000), progress="", summary=summary,
+                           files=result.get("files", []), fault=bool(fault))
+            if deleting:
+                with LOCK:
+                    lst = load(JOBS_F, [])
+                    save(JOBS_F, [x for x in lst if x.get("id") != jid])
+                remove_job_files(jid)
+        except OSError as e:
+            log(f"Job {jid}: its state couldn't be saved ({e}); is the NAS's disk full?")
         JOB_STOP.pop(jid, None)
         with LOCK:
             JOB_CONNS.clear()
-        RUN_LOCK.release()
 
 
 def morning(app):

@@ -78,22 +78,22 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
     // The fields start again from what's saved only when something other than a test's "tested ✓" changed: a test
     // that passes while you type in another account doesn't throw your typing away.
     val connKey = remember(conn) { conn.copy(mail = conn.mail.map { it.copy(ok = false) }) }
-    var boxes by remember(connKey) { mutableStateOf(conn.mail.ifEmpty { listOf(Mailbox()) }) }
+    var boxes by rememberDraft(connKey, "connectors.boxes") { conn.mail.ifEmpty { listOf(Mailbox()) } }
     LaunchedEffect(conn) { boxes = boxes.map { b -> b.copy(ok = conn.mail.any { it.same(b) && it.ok }) } }
     var removing by remember { mutableStateOf<Int?>(null) }
-    var nasUrl by remember(connKey) { mutableStateOf(conn.nasUrl) }
-    var token by remember(connKey) { mutableStateOf(conn.nasToken) }
+    var nasUrl by rememberDraft(connKey, "connectors.nasUrl") { conn.nasUrl }
+    var token by rememberDraft(connKey, "connectors.token") { conn.nasToken }
     // One field per calendar; at least one (empty) field.
-    var ics by remember(connKey) { mutableStateOf(conn.icsLinks.ifEmpty { listOf("") }) }
-    var dropped by remember(connKey) { mutableStateOf(0) }
-    var ntfy by remember(connKey) { mutableStateOf(conn.ntfyUrl) }
-    var ntfyToken by remember(connKey) { mutableStateOf(conn.ntfyToken) }
-    var ntfyFull by remember(connKey) { mutableStateOf(conn.ntfyFull) }
+    var ics by rememberDraft(connKey, "connectors.ics") { conn.icsLinks.ifEmpty { listOf("") } }
+    var dropped by rememberDraft(connKey, "connectors.dropped") { 0 }
+    var ntfy by rememberDraft(connKey, "connectors.ntfy") { conn.ntfyUrl }
+    var ntfyToken by rememberDraft(connKey, "connectors.ntfyToken") { conn.ntfyToken }
+    var ntfyFull by rememberDraft(connKey, "connectors.ntfyFull") { conn.ntfyFull }
     // An answer under Save/Test is about the fields as they were: it goes when one of them changes (not on coming back).
     val emailFields = listOf(boxes.map { it.copy(ok = false) }) // "tested ✓" coming in isn't an edit
     val nasFields = listOf(nasUrl, token, ics, ntfy, ntfyToken, ntfyFull)
-    var seenEmail by remember(connKey) { mutableStateOf(emailFields) }
-    var seenNas by remember(connKey) { mutableStateOf(nasFields) }
+    var seenEmail by rememberDraft(connKey, "connectors.seenEmail") { emailFields }
+    var seenNas by rememberDraft(connKey, "connectors.seenNas") { nasFields }
     if (emailFields != seenEmail) androidx.compose.runtime.SideEffect {
         (seenEmail.first() + boxes).forEach { av.clearTest("email:${it.user}") }
         seenEmail = emailFields; av.clearTest("email")
@@ -217,7 +217,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                             onDismissRequest = { forgetMail = false },
                             title = { ClosableTitle({ forgetMail = false }) { Text("Forget the Bridge's certificate?") } },
                             text = { Text("Only if you set the Bridge up again (its certificate is new then). The next Test trusts the certificate it meets, so do it at home on your own Wi-Fi.") },
-                            confirmButton = { TextButton(onClick = { forgetMail = false; NasAgent.forgetMailPin(b); set(b.copy(ok = false, pinReset = b.pinReset + 1)) }) { Text("Forget") } },
+                            confirmButton = { TextButton(onClick = { forgetMail = false; NasAgent.forgetMailPin(b); set(b.copy(ok = false, pinReset = b.pinReset + 1)) }) { BtnLabel("Forget", symbol = "⊘") } },
                             dismissButton = { TextButton(onClick = { forgetMail = false }) { BtnLabel("Cancel", symbol = "✕") } },
                         )
                         OutlinedTextField(b.user, { set(b.copy(user = it)) }, label = { Text("User (your email address)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -426,7 +426,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                                 "certificate it meets, so do it at home on your own Wi-Fi.",
                         )
                     },
-                    confirmButton = { TextButton(onClick = { forget = false; NasAgent.forgetPin(current()) }) { Text("Forget") } },
+                    confirmButton = { TextButton(onClick = { forget = false; NasAgent.forgetPin(current()) }) { BtnLabel("Forget", symbol = "⊘") } },
                     dismissButton = { TextButton(onClick = { forget = false }) { BtnLabel("Cancel", symbol = "✕") } },
                 )
             }

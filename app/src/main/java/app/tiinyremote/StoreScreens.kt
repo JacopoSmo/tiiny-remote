@@ -205,7 +205,8 @@ internal fun StoreList(
         "new" -> compareBy<StoreModel> { it.versionLabel.filter(Char::isDigit).padStart(14, '0') }.thenBy { it.name.lowercase() }
         else -> compareBy { it.name.lowercase() }
     }
-    val list = (s.store ?: emptyList()).filter { m ->
+    // Worked out again only when the Store, a filter, the search or the sort changes, not at every status update.
+    val list = remember(s.store, types, filters, recIds, query, sort, descending) { (s.store ?: emptyList()).filter { m ->
         (types.isEmpty() || m.type in types ||
             CODING in types && (m.type == "Text Generation" || m.type == "Image-Text-to-Text") && codesByName(m.id)) &&
             filters.all { f -> if (f == REC_FILTER) recIds.isEmpty() || m.id in recIds else STORE_FILTERS[f]?.invoke(m) ?: true }
@@ -216,7 +217,7 @@ internal fun StoreList(
         else if (sort == "new") l.sortedWith(compareBy<StoreModel> { it.versionLabel.filter(Char::isDigit).padStart(14, '0') }
             .let { if (descending) it.reversed() else it }.thenBy { it.name.lowercase() })
         else l.sortedWith(if (descending) byKey.reversed() else byKey)
-    }
+    } }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedTextField(
             value = query,
@@ -258,7 +259,7 @@ internal fun StoreList(
                     query.trim().takeIf { it.isNotEmpty() }?.let { "Search: \u201c$it\u201d" },
                     FILTERS.filter { it.first in filters }.map { it.second }.plus(if (REC_FILTER in filters) listOf("👍 recommended") else emptyList())
                         .takeIf { it.isNotEmpty() }?.joinToString(", ", "Only: "),
-                    "Sort: ${STORE_SORTS.first { it.first == sort }.second} ${if (descending) "↓" else "↑"}",
+                    "Sort: ${(STORE_SORTS.firstOrNull { it.first == sort } ?: STORE_SORTS[0]).second} ${if (descending) "↓" else "↑"}",
                 ).joinToString(" · ")
                 val rec = Recs.set.value.recs.map { it.id }.toSet()
                 "The Tiiny's Model Store (${list.size} of ${s.store.size} · ${s.store.count { it.id in installed }} on my Tiiny · " +
@@ -277,7 +278,7 @@ internal fun StoreList(
             }
             // Sorted as on Installed (and by Newest), remembered for the Store.
             Box {
-                TextButton(onClick = { sortOpen = true }) { Text("Sort: ${STORE_SORTS.first { it.first == sort }.second} ▾") }
+                TextButton(onClick = { sortOpen = true }) { Text("Sort: ${(STORE_SORTS.firstOrNull { it.first == sort } ?: STORE_SORTS[0]).second} ▾") }
                 ScaledDropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
                     for ((k, l) in STORE_SORTS) androidx.compose.material3.DropdownMenuItem(
                         text = { Text((if (k == sort) "● " else "○ ") + l) },
@@ -291,7 +292,7 @@ internal fun StoreList(
                 }
             }
             TextButton(onClick = { descending = !descending; prefs.edit().putBoolean("store_desc", descending).apply() }) {
-                Text(if (descending) "↓" else "↑")
+                BtnLabel(if (descending) "Falling" else "Rising", symbol = if (descending) "↓" else "↑")
             }
         }
     }

@@ -139,7 +139,7 @@ internal fun ChatBubble(
                             maxLines = 2,
                             // Only web addresses open: a source can't launch another app through intent:// or similar.
                             modifier = Modifier.clickable {
-                                if (src.url.startsWith("https://", true) || src.url.startsWith("http://", true)) runCatching { uri.openUri(src.url) }
+                                if ((src.url.startsWith("https://", true) || src.url.startsWith("http://", true)) && !WebSearch.linkIntoHome(src.url)) runCatching { uri.openUri(src.url) }
                             },
                         )
                     }

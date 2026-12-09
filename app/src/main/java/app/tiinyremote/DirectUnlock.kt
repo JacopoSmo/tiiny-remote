@@ -101,6 +101,12 @@ class DirectUnlock(tiinyUrl: String, private val store: Store, private val passw
      */
     private fun request(method: String, path: String, body: JSONObject?, bearer: String?, timeoutMs: Int): Pair<Int, String> {
         val payload = body?.toString()?.toByteArray(Charsets.UTF_8) ?: ByteArray(0)
+        // Plain TCP: only to a private address (home, the VPN), as every other plain request (Net.check).
+        try {
+            Net.check(java.net.URL("http", host, port, "/"), "Unlocking")
+        } catch (e: MediaException) {
+            throw UnlockException(e.message ?: "Not a private address: nothing was sent.")
+        }
         try {
             Socket().use { s ->
                 s.connect(InetSocketAddress(host, port), 8_000)

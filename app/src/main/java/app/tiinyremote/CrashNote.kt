@@ -48,7 +48,7 @@ object CrashNote {
         // A crash in the last 10 minutes, at most 2 minutes after a start (or before any start was noted).
         val recent = System.currentTimeMillis() - crashed in 0..600_000L
         val atStart = started == 0L || crashed - started in -5_000L..120_000L
-        return if (recent && atStart) runCatching { f.readText() }.getOrNull() else null
+        return if (recent && atStart) runCatching { ApiLog.redact(f.readText()) }.getOrNull() else null
     }
 
     /**
@@ -70,7 +70,7 @@ object CrashNote {
         if (!crash || System.currentTimeMillis() - e.timestamp > 600_000L) return null
         p.edit().putLong("shown_exit", e.timestamp).commit()
         val trace = runCatching { e.traceInputStream?.bufferedReader()?.use { it.readText().take(6000) } }.getOrNull().orEmpty()
-        "Android: reason ${e.reason} (${e.description ?: "no description"}), status ${e.status}\n$trace"
+        ApiLog.redact("Android: reason ${e.reason} (${e.description ?: "no description"}), status ${e.status}\n$trace")
     }.getOrNull()
 
     /** When this start began (a crash soon after it counts as a crash at start). */

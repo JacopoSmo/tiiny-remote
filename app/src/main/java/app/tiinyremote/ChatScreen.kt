@@ -133,6 +133,16 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         else AppLock.cannot(ctx)?.let { encryptWhy = it } ?: run { encryptAsk = true }
     }
     var files by remember { mutableStateOf<List<PickedFile>>(emptyList()) } // documents attached to the next message (up to 5)
+    // Another chat opened: what was attached (and a message waiting for the Tiiny) stays with the chat it was meant
+    // for, not the next one: a document attached in one chat never goes out in another. Before the effect below, so a
+    // result handed to a new chat (🔬 Analyse) is attached after the clearing, not cleared by it.
+    var attachedIn by remember { mutableStateOf(current) }
+    LaunchedEffect(current) {
+        if (current != attachedIn) {
+            image = emptyList(); fullSize = emptySet(); files = emptyList(); queued = false
+            attachedIn = current
+        }
+    }
     // A result sent here from Create or the Gallery: attached to the next message.
     val handed by st.toChat.collectAsState()
     LaunchedEffect(handed) {
@@ -576,7 +586,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             current !in locked && current !in unreadable &&
             (image.isEmpty() || model?.seesImages == true)
         // Send with the model not loaded yet: it's loaded first, and the message goes once it is (as typed then).
-        var sendWhenLoaded by remember { mutableStateOf<String?>(null) }
+        // Per chat: switching chats while a model loads doesn't send the other chat's draft once it's loaded.
+        var sendWhenLoaded by remember(current) { mutableStateOf<String?>(null) }
         val chosen = model
         val loadingIt = chosen != null && (chosen.id in s.working || chosen.status == "loading")
         fun doSend() {

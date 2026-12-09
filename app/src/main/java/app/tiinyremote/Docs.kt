@@ -53,9 +53,15 @@ object Docs {
         return out.toByteArray()
     }
 
-    /** One part of an Office file, at most 40 MB unpacked. */
-    private fun part(z: ZipInputStream, name: String): String =
-        readAtMost(z, 40L * 1024 * 1024)?.toString(Charsets.UTF_8) ?: throw MediaException("$name is too big to read on the phone.")
+    /**
+     * One part of an Office file, at most 40 MB unpacked, and all parts together at most 120 MB ([left], what's still
+     * allowed): a small file that unpacks to gigabytes (a "zip bomb") stops here instead of filling the memory.
+     */
+    private fun part(z: ZipInputStream, name: String, left: LongArray): String {
+        val bytes = readAtMost(z, minOf(40L * 1024 * 1024, left[0])) ?: throw MediaException("$name is too big to read on the phone.")
+        left[0] -= bytes.size
+        return bytes.toString(Charsets.UTF_8)
+    }
 
     fun read(ctx: Context, uri: Uri): PickedFile {
         val cr = ctx.contentResolver
@@ -66,7 +72,7 @@ object Docs {
         if (size > 50L * 1024 * 1024) throw MediaException("$name is over 50 MB: too big to read on the phone.")
         val ext = name.substringAfterLast('.', "").lowercase()
         val type = cr.getType(uri).orEmpty()
-        val text = cr.openInputStream(uri)?.use { input ->
+        val text = try { cr.openInputStream(uri)?.use { input ->
             when {
                 ext == "pdf" || type == "application/pdf" -> pdf(ctx, input, name)
                 ext == "docx" -> office(input, Regex("word/(document|footnotes|endnotes)\\.xml"), name) { xml -> paragraphs(xml) }
@@ -76,6 +82,8 @@ object Docs {
                 // Text: only the start matters (at most 60,000 characters go along); 4 MB is plenty for that.
                 else -> (readAtMost(input, 4L * 1024 * 1024) ?: throw MediaException("$name is a very large text file: only up to 4 MB can be read.")).toString(Charsets.UTF_8)
             }
+        } } catch (e: OutOfMemoryError) {
+            throw MediaException("$name is too big to read on the phone.")
         } ?: throw MediaException("Couldn't open $name.")
         val clean = text.replace(Regex("[ \\t]+\\n"), "\n").replace(Regex("\\n{3,}"), "\n\n").trim()
         if (clean.isBlank()) throw MediaException("No text found in $name (a scanned PDF? Then attach it as an image, or use OCR).")
@@ -96,11 +104,14 @@ object Docs {
     /** The XML parts of an Office file that match [part], in order (slides by number), each turned into text. */
     private fun office(input: java.io.InputStream, part: Regex, name: String, numbered: String? = null, text: (String) -> String): String {
         val parts = ArrayList<Pair<Int, String>>()
+        val left = longArrayOf(120L * 1024 * 1024)
+        var chars = 0
         ZipInputStream(input).use { z ->
             var e = z.nextEntry
-            while (e != null) {
+            // Only the start goes to the model (MAX_CHARS): beyond 4 million characters the rest isn't read.
+            while (e != null && chars < 4_000_000) {
                 val m = part.matchEntire(e.name)
-                if (m != null) parts += (m.groupValues.getOrNull(1)?.toIntOrNull() ?: parts.size) to text(part(z, name))
+                if (m != null) parts += ((m.groupValues.getOrNull(1)?.toIntOrNull() ?: parts.size) to text(part(z, name, left))).also { chars += it.second.length }
                 e = z.nextEntry
             }
         }
@@ -118,10 +129,11 @@ object Docs {
     private fun xlsx(input: java.io.InputStream, name: String): String {
         var shared = emptyList<String>()
         val sheets = ArrayList<Pair<Int, String>>()
+        val left = longArrayOf(120L * 1024 * 1024)
         ZipInputStream(input).use { z ->
             var e = z.nextEntry
-            while (e != null) {
-                val xml = if (e.name == "xl/sharedStrings.xml" || e.name.matches(Regex("xl/worksheets/sheet\\d+\\.xml"))) part(z, name) else null
+            while (e != null && left[0] > 0) {
+                val xml = if (e.name == "xl/sharedStrings.xml" || e.name.matches(Regex("xl/worksheets/sheet\\d+\\.xml"))) part(z, name, left) else null
                 if (e.name == "xl/sharedStrings.xml" && xml != null) {
                     shared = Regex("(?s)<si>(.*?)</si>").findAll(xml).map { si ->
                         unescape(Regex("(?s)<t[^>]*>(.*?)</t>").findAll(si.groupValues[1]).joinToString("") { it.groupValues[1] })

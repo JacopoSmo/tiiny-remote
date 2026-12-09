@@ -329,7 +329,9 @@ fun Text(
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
     style: TextStyle = LocalTextStyle.current,
 ) {
-    val icons = if (LocalLineIcons.current) iconized(text, lines = true) else null
+    // Remembered: every Text on screen did this scan (and built its pictograms) again at each redraw.
+    val lines = LocalLineIcons.current
+    val icons = androidx.compose.runtime.remember(text, lines) { if (lines) iconized(text, lines = true) else null }
     if (icons == null) {
         androidx.compose.material3.Text(
             text = text, modifier = modifier, color = color, fontSize = fontSize, fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily,
@@ -338,10 +340,11 @@ fun Text(
         )
     } else {
         val tint = color.takeOrElse { style.color.takeOrElse { LocalContentColor.current } }
+        val inline = iconContentTinted(icons, emptyMap(), tint)
         androidx.compose.material3.Text(
             text = icons, modifier = modifier, color = color, fontSize = fontSize, fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily,
             letterSpacing = letterSpacing, textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight, overflow = overflow,
-            softWrap = softWrap, maxLines = maxLines, minLines = minLines, inlineContent = iconContentTinted(icons, emptyMap(), tint),
+            softWrap = softWrap, maxLines = maxLines, minLines = minLines, inlineContent = inline,
             onTextLayout = onTextLayout ?: {}, style = style,
         )
     }

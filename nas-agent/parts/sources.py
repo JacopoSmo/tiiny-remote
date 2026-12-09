@@ -235,7 +235,9 @@ def fetch_mail(c, since, unread_only, limit):
         for i in reversed(ids):
             # One odd message (no body in the answer, a date that doesn't parse) is skipped or dated "unknown",
             # never the end of the whole summary.
-            _, parts = m.fetch(i, "(BODY.PEEK[])")
+            # The first 256 KB of each message: enough for its text; a huge one (attachments, a hostile one) isn't
+            # fetched whole (2.9.4).
+            _, parts = m.fetch(i, "(BODY.PEEK[]<0.262144>)")
             raw = parts[0][1] if parts and isinstance(parts[0], tuple) and len(parts[0]) > 1 else None
             if not isinstance(raw, (bytes, bytearray)):
                 continue
@@ -320,7 +322,7 @@ def read_calendar(rng="today"):
             link = re.sub(r"^webcals?://", "https://", url.strip(), flags=re.I)  # webcal:// is the same link over https
             if not link.lower().startswith(("http://", "https://")):
                 raise RuntimeError("not a web address")  # never a file on the NAS (file://…)
-            _, _, raw = http(link, timeout=30, max_bytes=8_000_000)
+            _, _, raw = http_owner_link(link, timeout=30, max_bytes=8_000_000)
             name, found = parse_ics(raw, start, end, ZONE)
             name = name or f"Calendar {i}"
             events += [ev + (name,) for ev in found]
@@ -341,6 +343,56 @@ def read_calendar(rng="today"):
     return f"Events {label}" + (" (from several calendars, each marked in brackets)" if several else "") + ":\n" + "\n".join(out) + note
 
 
+DAYS = {"MO": 0, "TU": 1, "WE": 2, "TH": 3, "FR": 4, "SA": 5, "SU": 6}
+
+
+def repeats(b, dur, rule, exdates, start, end, ZONE):
+    """The times an event happens that reach into [start, end) (2.9.4): daily and weekly repeats with INTERVAL (every
+    second week), COUNT (n times), UNTIL, BYDAY (Mon, Wed, Fri) and EXDATE (cancelled ones). Other rules (monthly,
+    yearly) show their first date, as before."""
+    def reaches(t):
+        return t < end and (t + dur > start or (not dur and t >= start))
+    freq = (re.search(r"FREQ=(\w+)", rule) or [None, ""])[1]
+    if freq not in ("DAILY", "WEEKLY"):
+        return [b] if reaches(b) else []
+    interval = max(1, int((re.search(r"INTERVAL=(\d+)", rule) or [None, "1"])[1]))
+    count_m = re.search(r"COUNT=(\d+)", rule)
+    count = int(count_m.group(1)) if count_m else None
+    until_m = re.search(r"UNTIL=(\d{8})", rule)
+    until = dt.datetime.strptime(until_m.group(1), "%Y%m%d").replace(tzinfo=ZONE) + dt.timedelta(days=1) if until_m else None
+    days = [DAYS[d[-2:]] for d in (re.search(r"BYDAY=([A-Z0-9,+-]+)", rule) or [None, ""])[1].split(",") if d[-2:] in DAYS]
+    skip = set(exdates)
+    out, n, k = [], 0, 0
+    period = dt.timedelta(days=interval) if freq == "DAILY" else dt.timedelta(weeks=interval)
+    # Without COUNT, whole periods before the range are skipped at once (a daily event from 2015 isn't walked through).
+    if count is None and b + dur <= start:
+        k = max(0, int((start - b - dur) / period) - 1)
+    while k < 5000:
+        base = b + k * period
+        # With weekdays, a period starts on its Monday: a Monday before the start's own weekday still counts.
+        first = base - dt.timedelta(days=base.weekday()) if freq == "WEEKLY" and days else base
+        if first >= end or (until is not None and first >= until):
+            break
+        if freq == "WEEKLY" and days:
+            monday = first
+            times = sorted(monday + dt.timedelta(days=d) for d in days)
+            times = [t for t in times if t >= b]
+        else:
+            times = [base]
+        for t in times:
+            if until is not None and t >= until:
+                return out
+            n += 1
+            if count is not None and n > count:
+                return out
+            if t not in skip and reaches(t):
+                out.append(t)
+                if len(out) >= 400:
+                    return out
+        k += 1
+    return out
+
+
 def parse_ics(raw, start, end, ZONE):
     """The calendar's own name (X-WR-CALNAME, if it has one) and its events between start and end."""
     lines = raw.decode("utf-8", "replace").replace("\r\n ", "").replace("\n ", "").splitlines()
@@ -354,22 +406,9 @@ def parse_ics(raw, start, end, ZONE):
                 b, allday = ev["start"]
                 # Without an end: an all-day event lasts its day, another one is a moment (both are shown).
                 e = ev.get("end", (b + dt.timedelta(days=1) if allday else b, allday))[0]
-                # Daily and weekly repeats are expanded into the range (until UNTIL); other rules show their first date.
-                rule = ev.get("rrule", "")
-                freq = re.search(r"FREQ=(\w+)", rule)
-                step = {"DAILY": dt.timedelta(days=1), "WEEKLY": dt.timedelta(weeks=1)}.get(freq.group(1) if freq else "")
-                until_m = re.search(r"UNTIL=(\d{8})", rule)
-                until = dt.datetime.strptime(until_m.group(1), "%Y%m%d").replace(tzinfo=ZONE) + dt.timedelta(days=1) if until_m else None
                 dur = e - b
-                if step and b + dur <= start:
-                    b += ((start - b - dur) // step + 1) * step  # jump to the first repeat that can reach the range
-                n = 0
-                while b < end and n < 400 and (until is None or b < until):
-                    if b + dur > start or (not dur and b >= start):
-                        events.append((b, b + dur, allday, ev.get("summary", "(no title)"), ev.get("location", "")))
-                    if not step:
-                        break
-                    b, n = b + step, n + 1
+                for t in repeats(b, dur, ev.get("rrule", ""), ev.get("exdate", []), start, end, ZONE):
+                    events.append((t, t + dur, allday, ev.get("summary", "(no title)"), ev.get("location", "")))
             ev = None
         elif ev is not None and ":" in line:
             key, value = line.split(":", 1)
@@ -391,4 +430,10 @@ def parse_ics(raw, start, end, ZONE):
                 ev["location"] = value.replace("\\,", ",")
             elif name == "RRULE":
                 ev["rrule"] = value
+            elif name == "EXDATE":
+                for v in value.split(","):
+                    try:
+                        ev.setdefault("exdate", []).append(ics_time(v.strip(), params, ZONE)[0])
+                    except ValueError:
+                        pass
     return cal_name.replace("\\,", ","), events

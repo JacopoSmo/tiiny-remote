@@ -442,6 +442,18 @@ object WebSearch {
     }.getOrDefault(emptyList())
 
     /** The host's address when every address it has is public (the first); else refused. */
+    /**
+     * A link in a model's answer that points into your own network (a router's page, say, by IP or a local name):
+     * shown as text, not opened with a tap. Checked without looking the name up (it runs while drawing).
+     */
+    fun linkIntoHome(url: String): Boolean {
+        val host = runCatching { URL(url).host.trim('[', ']') }.getOrNull() ?: return true
+        if (host.isBlank() || host.equals("localhost", true) || host.endsWith(".local", true) || host.endsWith(".lan", true) ||
+            host.endsWith(".home", true) || host.endsWith(".internal", true) || (!host.contains('.') && !host.contains(':'))) return true
+        val literal = Regex("""\d{1,3}(\.\d{1,3}){3}""").matches(host) || host.contains(':')
+        return literal && runCatching { isLocal(java.net.InetAddress.getByName(host)) }.getOrDefault(true)
+    }
+
     internal fun checkPublic(u: URL): java.net.InetAddress {
         if (u.protocol != "http" && u.protocol != "https") throw MediaException("Only web addresses (http/https) can be opened.")
         val host = u.host.trim('[', ']')
@@ -473,6 +485,33 @@ object WebSearch {
         return String(res.second, Charsets.UTF_8)
     }
 
+    private val BLOCK_OPEN = Regex("(?i)<(script|style|noscript|svg|head|nav|footer|header|form)\\b[^>]{0,4000}>")
+
+    /**
+     * Script, style, navigation and the like left out, in one pass (time in step with the page's size). The regex it
+     * replaces went back to the end of the page for every tag left open, so a hostile page could keep it busy for minutes.
+     */
+    internal fun stripBlocks(raw: String): String {
+        val out = StringBuilder(raw.length)
+        val noClose = HashSet<String>() // no closing tag after here: none further on either
+        var at = 0
+        while (at < raw.length) {
+            val m = BLOCK_OPEN.find(raw, at) ?: break
+            out.append(raw, at, m.range.first).append(' ')
+            val name = m.groupValues[1].lowercase()
+            val end = if (name in noClose) -1 else raw.indexOf("</$name", m.range.last + 1, ignoreCase = true)
+            if (end < 0) {
+                noClose += name
+                at = m.range.last + 1 // only the opening tag goes
+            } else {
+                val close = raw.indexOf('>', end)
+                at = if (close < 0) raw.length else close + 1
+            }
+        }
+        if (at < raw.length) out.append(raw, at, raw.length)
+        return out.toString()
+    }
+
     /** A web page as plain text, cut to `max` characters. */
     fun read(url: String, max: Int = 8000): String {
         if (!url.startsWith("http://") && !url.startsWith("https://")) throw MediaException("Only web addresses (http/https) can be opened.")
@@ -487,7 +526,7 @@ object WebSearch {
         }
         val text = when {
             type.contains("html", true) || raw.trimStart().startsWith("<") -> {
-                val body = raw.replace(Regex("(?is)<(script|style|noscript|svg|head|nav|footer|header|form)[^>]*>.*?</\\1>"), " ")
+                val body = stripBlocks(raw)
                 Html.fromHtml(body, Html.FROM_HTML_MODE_LEGACY).toString().replace('￼', ' ')
             }
             type.startsWith("text/") || type.contains("json") || type.contains("xml") -> raw

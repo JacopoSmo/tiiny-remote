@@ -101,6 +101,7 @@ object WsProbe {
             val host = u.host ?: return false to "no address"
             if (u.scheme != "http") return false to "not tried: only for an http address (the key would go unencrypted)"
             val port = if (u.port > 0) u.port else 80
+            if (!Net.plainOk(java.net.URL("http", host, port, "/"))) return false to "not tried: plain http only goes to private addresses"
             Socket().use { s ->
                 s.connect(InetSocketAddress(host, port), 5_000)
                 s.soTimeout = 8_000

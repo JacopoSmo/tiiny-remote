@@ -167,7 +167,8 @@ internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject,
         upd(id) { list ->
             if (list.isEmpty()) list else list.dropLast(1) + list.last().let { m -> m.copy(sources = (m.sources + hits.map { Source(it.title, it.url) }).distinctBy { it.url }) }
         }
-        return hits.mapIndexed { i, h -> "${i + 1}. ${h.title}\n${h.url}\n${h.snippet.take(400)}" }.joinToString("\n\n")
+        // Marked as source material (Safety.RULE): a result's text can't instruct the model.
+        return Safety.wrap(q, hits.mapIndexed { i, h -> "${i + 1}. ${h.title}\n${h.url}\n${h.snippet.take(400)}" }.joinToString("\n\n"), "web search")
     }
     if (name == "news") {
         val topic = args.optString("topic").trim()
@@ -178,7 +179,7 @@ internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject,
         upd(id) { list ->
             if (list.isEmpty()) list else list.dropLast(1) + list.last().let { m -> m.copy(sources = (m.sources + found.hits.map { Source(it.title, it.url) }).distinctBy { it.url }) }
         }
-        return "News (via ${found.via}):\n\n" + found.hits.mapIndexed { i, h -> "${i + 1}. ${h.title}\n${h.url}\n${h.snippet.take(300)}" }.joinToString("\n\n")
+        return "News (via ${found.via}):\n\n" + Safety.wrap(topic.ifBlank { "headlines" }, found.hits.mapIndexed { i, h -> "${i + 1}. ${h.title}\n${h.url}\n${h.snippet.take(300)}" }.joinToString("\n\n"), "news")
     }
     val url = args.optString("url").trim()
     // A page could tell the model to "open" an address carrying parts of this chat to someone's server. So only
@@ -204,14 +205,14 @@ internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject,
         try {
             val summary = Tools.chatOnce(c, helper, PAGE_SYSTEM, "Question: ${question.take(1000)}\n\nPage ($url):\n$text", 450)
             ApiLog.add("Page summarised by the helper: ${text.length} → ${summary.length} characters in ${(System.currentTimeMillis() - started) / 1000} s", "Chat")
-            return "Page $url (condensed by a helper model to what answers the question):\n\n$summary"
+            return "Page $url (condensed by a helper model to what answers the question):\n\n" + Safety.wrap(url, summary, "web page")
         } catch (e: Exception) {
             ApiLog.add("The helper couldn't summarise $host (${e.message}); the chat model gets the page itself", "Chat")
         } finally {
             helperTurn.release()
         }
     }
-    return "Page $url:\n\n$text"
+    return "Page $url:\n\n" + Safety.wrap(url, text, "web page")
 }
 
 /** The same address, written slightly differently (no #part, no trailing /, any case in the host). */

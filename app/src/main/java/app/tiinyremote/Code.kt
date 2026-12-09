@@ -130,6 +130,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val msgTop = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
     var projQuery by remember { mutableStateOf("") }
     val searchScope = rememberCoroutineScope()
+    val zipScope = searchScope
     LaunchedEffect(query, files) {
         fileHits = emptyList()
         if (query.isBlank()) return@LaunchedEffect
@@ -203,7 +204,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                             Act("$SIGN_PLAY Preview (web page)", cv.previewFile() != null) { preview = true }
                             Act("📄 New file", current != null) { editing = "" }
                             Act("$SIGN_SHARE Share as .zip", files.isNotEmpty()) {
-                                cv.zip()?.let { z ->
+                                // Packed off the screen's thread (a big project takes a while), then shared.
+                                zipScope.launch {
+                                    val z = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.zip() } ?: return@launch
                                     val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", z)
                                     ctx.startActivity(Intent.createChooser(
                                         Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)

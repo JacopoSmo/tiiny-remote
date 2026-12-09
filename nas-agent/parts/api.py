@@ -204,6 +204,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.rfile.read(n)  # read what was sent, so the answer arrives instead of a cut connection
             return self.reply(400, {"error": "bad backup name or size"})
         d = backup_dir()
+        # Room for it and 1 GB to spare (2.9.4): a full disk stops the agent's jobs and settings from being saved.
+        try:
+            free = shutil.disk_usage(d).free
+        except OSError:
+            free = None
+        if free is not None and n + (1 << 30) > free:
+            if 0 < n <= 1_000_000:
+                self.rfile.read(n)
+            return self.reply(507, {"error": f"not enough room on the NAS for this backup ({free / 1073741824:.1f} GB free, "
+                                             f"{n / 1073741824:.1f} GB needed plus 1 GB to spare)"})
         part = os.path.join(d, name + ".part")
         try:
             with open(part, "wb") as fh:

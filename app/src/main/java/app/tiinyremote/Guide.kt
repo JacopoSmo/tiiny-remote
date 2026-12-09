@@ -130,7 +130,7 @@ fun pageGuide(tab: Int): Pair<String, List<GuideStep>> = when (tab) {
         GuideStep("🧰", "What you have", "At the top: what you have besides the Tiiny (a NAS, a WireGuard VPN), asked once after the welcome tour. What you don't have is left out (the VPN and night shift sections here, the NAS agent in Automate → Connectors), unless it's set up already. Change it any time.", "Top"),
         GuideStep("↺", "Your order", "Settings start A–Z. Long-press a section's title and drag it elsewhere (all fold while you drag); ↺ A–Z sorts them again.", "Top"),
         GuideStep("🔌", "Tiiny", "Its address (🔎 Find on my Wi-Fi fills it in; a device that wants the API key is only offered, the key goes nowhere until you Save it as the address) and API key, Restart and Power off.", "Settings → Tiiny"),
-        GuideStep(SIGN_LOCK, "Unlocking after a restart", "The Tiiny's password unlocks it directly; the NAS (SSH with its login, running the Tiiny's command there) is the fallback. 🔌 Save and test NAS login checks the NAS part without unlocking; the NAS's key is saved at the first connection, and the log shows the key exchange used.", "Settings → Unlocking after a restart"),
+        GuideStep(SIGN_LOCK, "Unlocking after a restart", "The Tiiny's password unlocks it directly; the NAS (SSH with its login, running the Tiiny's command there) is the fallback. Unlocking by itself happens only at home or through WireGuard (elsewhere, unlock by hand). 🔌 Save and test NAS login checks the NAS part without unlocking; the NAS's key is saved at the first connection, and the log shows the key exchange used.", "Settings → Unlocking after a restart"),
         GuideStep("🛡", "WireGuard VPN", "The tunnel for away from home: the app switches it by itself (on away from home, off at home) once you allow it to control WireGuard.", "Settings → WireGuard VPN"),
         GuideStep("🖥", "Display", "Style: colours from your wallpaper or a designed look (A · Ink & Paper, B · Graphite & Brass, C · Alpine Slate), light or dark. Pictograms: colourful emoji, line icons in colour, or line icons in the style's colour (with line icons, every pictogram in the app is drawn in the same thin line). Recommended models (👍 in the model menus, or hidden), Typefaces (the phone's font, the designed pair, or Inter everywhere; one size scale either way), the quiet one-line status bar, sizes, and labels with words, pictograms or both ($SIGN_INFO beside Labels explains every pictogram)."),
         GuideStep("🩺", "Nightly System test", "Off to start with. When on: once a night between 3 and 5, while the app runs in the background (Stay connected helps; swiping the app away from recent apps stops it, and a phone in deep sleep may skip the night), the System test runs; it only reads (and unlocks a locked Tiiny). A notification only when something fails; tapping it opens 🔬 Analyse with the last 15 minutes of the log.", "In the background"),
@@ -164,7 +164,7 @@ fun pageGuide(tab: Int): Pair<String, List<GuideStep>> = when (tab) {
     )
     7 -> "Translate" to listOf(
         GuideStep(SIGN_TRANSLATE, "Translate", "Text, a photo (a sign, a menu, a letter) or speech, with the models on your Tiiny."),
-        GuideStep("🗂", "What to translate", "Text (Aa), Photo (📷) or Speech (👂) at the top. A photo can come from the camera or the phone.", "Top"),
+        GuideStep("🗂", "What to translate", "Photo (📷), Speech (👂) or Text (Aa) at the top, A to Z (Text is chosen at the start). A photo can come from the camera or the phone.", "Top"),
         GuideStep("⇄", "Languages", "From (Detect finds it by itself) and To; ⇄ swaps them.", "Below"),
         GuideStep(SIGN_TRANSLATE, "Go", "\"$SIGN_TRANSLATE Translate into …\" starts it; the result can be copied or shared.", "Bottom"),
     )
@@ -224,11 +224,11 @@ fun GuideOverlay(title: String, steps: List<GuideStep>, onClose: () -> Unit) {
         androidx.compose.runtime.LaunchedEffect(Unit) { onClose() }
         return
     }
-    var i by remember(steps) { mutableIntStateOf(0) }
+    var i by androidx.compose.runtime.saveable.rememberSaveable(steps.size) { mutableIntStateOf(0) }
     val step = steps[i.coerceIn(steps.indices)]
     // Its own window over the page (which stays visible, shaded); taps beside the card do nothing.
     androidx.compose.ui.window.Dialog(
-        // Back goes to the step before; on the first step it closes the tour. A tap outside closes it too.
+        // Back goes to the step before; on the first step it closes the tour. A tap outside does nothing (dismissOnClickOutside = false: a stray tap would lose the place).
         onDismissRequest = { if (i > 0) i-- else onClose() },
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) { AppScale {
@@ -250,7 +250,7 @@ fun GuideOverlay(title: String, steps: List<GuideStep>, onClose: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = onClose) { Text(if (i == steps.lastIndex) "Close" else "Skip") }
+                    TextButton(onClick = onClose) { BtnLabel(if (i == steps.lastIndex) "Close" else "Skip", symbol = "✕") }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SignText(step.icon, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 30.sp), modifier = Modifier.padding(end = 12.dp))
@@ -274,9 +274,9 @@ fun GuideOverlay(title: String, steps: List<GuideStep>, onClose: () -> Unit) {
                                 .clickable { i = n },
                         )
                     }
-                    if (i > 0) TextButton(onClick = { i-- }) { Text("Back") }
+                    if (i > 0) TextButton(onClick = { i-- }) { BtnLabel("Back", symbol = "↩") }
                     Spacer(Modifier.size(4.dp))
-                    Button(onClick = { if (i < steps.lastIndex) i++ else onClose() }) { Text(if (i < steps.lastIndex) "Next" else "Done") }
+                    Button(onClick = { if (i < steps.lastIndex) i++ else onClose() }) { BtnLabel(if (i < steps.lastIndex) "Next" else "Done", symbol = if (i < steps.lastIndex) "▶" else "✓") }
                 }
             }
         }

@@ -571,9 +571,9 @@ fun AppRoot(vm: MainViewModel) {
             },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = { vm.answerFaultWarn("first") }) { Text("Unload ${w.other.name} first") }
-                    TextButton(onClick = { vm.answerFaultWarn("anyway") }) { Text("Load anyway") }
-                    TextButton(onClick = { vm.answerFaultWarn("silence") }) { Text("Don't warn again for this pair") }
+                    TextButton(onClick = { vm.answerFaultWarn("first") }) { BtnLabel("Unload ${w.other.name} first", symbol = "⊘") }
+                    TextButton(onClick = { vm.answerFaultWarn("anyway") }) { BtnLabel("Load anyway", symbol = "▶") }
+                    TextButton(onClick = { vm.answerFaultWarn("silence") }) { BtnLabel("Don't warn again for this pair", symbol = "✓") }
                 }
             },
             dismissButton = { TextButton(onClick = { vm.answerFaultWarn("cancel") }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },
@@ -592,7 +592,7 @@ fun AppRoot(vm: MainViewModel) {
                         "${pct(sw.plan.npuAvailable)} is free. Unload $victimText to make room?"
                 )
             },
-            confirmButton = { TextButton(onClick = { vm.confirmSwap() }) { Text("Unload & load") } },
+            confirmButton = { TextButton(onClick = { vm.confirmSwap() }) { BtnLabel("Unload & load", symbol = "⇄") } },
             dismissButton = { TextButton(onClick = { vm.cancelSwap() }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },
         )
     }
@@ -620,7 +620,7 @@ internal val STORE_FILTERS = mapOf<String, (StoreModel) -> Boolean>(
 internal val SORTS = listOf("name" to "Name", "npu" to "NPU load", "rec" to "Recommended", "type" to "Type")
 
 /** The Store sorts as Installed does, and by Newest (only the Store gives each model a date). */
-internal val STORE_SORTS = SORTS + ("new" to "Newest")
+internal val STORE_SORTS = (SORTS + ("new" to "Newest")).sortedBy { it.second } // A–Z, as the menus
 
 /** "👍 only the recommended": a filter key beside FILTERS'. */
 internal const val REC_FILTER = "rec"
@@ -644,7 +644,8 @@ internal fun FilterChipsRow(filters: Set<String>, showRecs: Boolean, modifier: a
             selected = REC_FILTER in filters,
             onClick = { onChange(if (REC_FILTER in filters) filters - REC_FILTER else filters + REC_FILTER) },
             label = {
-                SignText("👍", modifier = androidx.compose.ui.Modifier.semantics { contentDescription = "Only recommended models" })
+                // As the other filters: sign and word (or as Labels in Settings says).
+                SignText(tag("Recommended"), modifier = androidx.compose.ui.Modifier.semantics { contentDescription = "Only recommended models" })
             },
         )
     }

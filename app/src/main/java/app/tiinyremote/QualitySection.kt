@@ -199,7 +199,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             },
             enabled = chosen.isNotEmpty() && judge != null,
             modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).weight(1f),
-        ) { Text("Quality test: ${chosen.size} model${if (chosen.size != 1) "s" else ""}") }
+        ) { Text("▶ Quality test: ${chosen.size} model${if (chosen.size != 1) "s" else ""}") }
         TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊") }
         IconButton(onClick = { info = true }) {
             Icon(Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)

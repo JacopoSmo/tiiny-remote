@@ -148,6 +148,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         addAll(prefs.getStringSet("chat.encrypted", emptySet())!!)
     }
     @Volatile internal var chatsOpen = false
+    /** Encrypted chats that were answering when the app locked: they close when the answer is done. */
+    private val closeAfter: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     internal val _lockedChats = MutableStateFlow<Set<String>>(emptySet())
     /** Encrypted chats not opened yet: they ask for the unlock first. */
     val lockedChats: StateFlow<Set<String>> = _lockedChats.asStateFlow()
@@ -172,6 +174,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     /** After unlocking: the encrypted chats open (until the app locks again). */
     fun openChats() {
         chatsOpen = true
+        closeAfter.clear()
         val ids = _lockedChats.value
         _lockedChats.value = emptySet()
         chatDisk.execute { ids.forEach { loadMessages(it) } }
@@ -181,6 +184,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private fun closeChats() {
         chatsOpen = false
         val shut = encrypted.filter { it in _all.value && it !in _busyChats.value }.toSet()
+        // Still answering: closed when the answer is done (sendNow).
+        closeAfter.addAll(encrypted.filter { it in _all.value && it in _busyChats.value })
         if (shut.isEmpty()) return
         _all.update { it - shut }
         _suggestions.update { it - shut }
@@ -346,13 +351,16 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         followNas()
-        loadMessages(_currentChat.value)
+        // Read on the chats' own thread: a chat with images is several MB, too much for the screen's thread.
+        _currentChat.value.let { id -> chatDisk.execute { loadMessages(id) } }
         chatDisk.execute { _chatList.value = loadChatList() }
         // The app locked (App lock): encrypted chats close until it's unlocked and they're opened again.
         viewModelScope.launch { AppLock.locked.collect { if (it) closeChats() } }
     }
 
     override fun onCleared() {
+        // The screen is gone (swiped away): its work stopped with it, so the notice doesn't say it goes on.
+        Background.set(getApplication(), "studio", null)
         chatDisk.shutdown() // what's queued is still written
         super.onCleared()
     }
@@ -420,12 +428,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         question: ChatMsg, model: ModelInfo, keep: String, depth: String, chatMode: String, wantsTools: Boolean, wantsWeb: Boolean,
         models: List<ModelInfo>,
     ) {
-        val at = _all.value[_currentChat.value]?.indexOfFirst { it === question }?.takeIf { it >= 0 } ?: return
+        val chat = _currentChat.value
+        val at = _all.value[chat]?.indexOfFirst { it === question }?.takeIf { it >= 0 } ?: return
         sendNow(
             model.id, question.text, question.image?.takeIf { model.seesImages }, depth, chatMode, wantsTools, wantsWeb, false, models,
             question.fileName?.let { PickedFile(it, question.fileText.orEmpty(), false) },
             keepModel = keep, moreImages = if (model.seesImages) question.moreImages else emptyList(), fullImages = question.fullImages,
-            answerBy = model.name, contextUpTo = at,
+            answerBy = model.name, contextUpTo = at, chatId = chat,
         )
     }
 
@@ -453,7 +462,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectChat(id: String) {
-        loadMessages(id)
+        // Read on the chats' own thread (several MB with images): History opens a chat without a stall.
+        if (id !in _all.value) chatDisk.execute { loadMessages(id) }
         _currentChat.value = id
         prefs.edit().putString("chat_current", id).apply()
     }
@@ -922,9 +932,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             }
             val easy = d != null && d.easy >= DecisionTest.EASY
             if (easy) ApiLog.add("Easy question: answered by ${models.firstOrNull { it.id == helper }?.name ?: helper} (${decider!!.name} rated it easy)", "Chat")
-            if (easy) sendNow(helper, text, image, "low", chatMode, wantsTools, wantsWeb, suggest, models, file, keepModel = model)
+            if (easy) sendNow(helper, text, image, "low", chatMode, wantsTools, wantsWeb, suggest, models, file, keepModel = model, chatId = id)
             // Not easy: d3's depth goes along, so it isn't asked a second time.
-            else sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file, decided = d?.depth, moreImages = moreImages, fullImages = fullImages)
+            else sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file, decided = d?.depth, moreImages = moreImages, fullImages = fullImages, chatId = id)
         }
     }
 
@@ -938,10 +948,26 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         answerBy: String? = null,
         /** 🔁 Another model: the chat up to the question (its place); the question isn't added again. */
         contextUpTo: Int? = null,
+        /** The chat it was sent in, fixed when Send was tapped (switching chats meanwhile doesn't move it). */
+        chatId: String = _currentChat.value,
+        /** Sent again after the chat was read: not waited for a second time. */
+        retry: Boolean = false,
     ) {
-        val id = _currentChat.value
+        val id = chatId
         if (id in _busyChats.value || (text.isBlank() && image == null && file == null)) return
-        if (id !in _all.value) return // a closed encrypted chat: nothing goes out
+        if (id !in _all.value) {
+            // A closed encrypted chat: nothing goes out. One still being read (opened a moment ago): sent once it's
+            // read (the reading is queued on the same thread, so it's done by then).
+            if (id in _lockedChats.value || id in _unreadable.value || (id in encrypted && !chatsOpen) || retry) return
+            chatDisk.execute {
+                viewModelScope.launch {
+                    if (id in _all.value) sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file, keepModel,
+                        decided, moreImages, fullImages, answerBy, contextUpTo, chatId = id, retry = true)
+                    else note("That chat couldn't be opened, so the message wasn't sent.")
+                }
+            }
+            return
+        }
         // Once per app start: a TiinyOS update clears the one-image marks (MultiImage.checkOs).
         if (osChecked.compareAndSet(false, true)) viewModelScope.launch(Dispatchers.IO) { runCatching { MultiImage.checkOs(getApplication(), client()) } }
         // A file in this chat that looks like it gives the model instructions: it still goes along (as data), but this
@@ -1030,7 +1056,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     val firstQuestion = shown.count { it.role == "user" } == 1
                     var system = SYSTEM_PROMPT +
-                        (if (shown.any { it.fileText != null } || chatProject[id] != null) "\n\n" + Safety.RULE else "") +
+                        (if (shown.any { it.fileText != null } || chatProject[id] != null || web) "\n\n" + Safety.RULE else "") +
                         (if (shown.any { it.image != null }) "\n\n" + Safety.IMAGE_RULE else "") +
                         (if (canMake) TOOLS_PROMPT else "") + (if (web) webPrompt() else "") +
                         when (chatMode) {
@@ -1114,30 +1140,53 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     var most = 0
                     var cutOff = false
                     var spoiled = false
+                    // Once the web has been read in this answer, only the web tools stay: a page or result can't get the
+                    // model to make something, speak, or change what's loaded (its text is marked as data too).
+                    var webRead = false
+                    val webOnly = JSONArray().also { a -> if (web) webSpecs().let { w -> for (i in 0 until w.length()) a.put(w.get(i)) } }
                     try {
                         for (round in 0..maxRounds) {
                             penalty = 0.0 // only the way out of a loop, never carried to the next step
                             fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", maxTokens).also { b ->
                                 Tools.thinking(b, mode, level != "off", effort)
                                 Tools.sampling(b, model, level != "off" && mode != "none", penalty)
-                                if (tools.length() > 0 && round < maxRounds) b.put("tools", tools)
+                                val offered = if (webRead) webOnly else tools
+                                if (offered.length() > 0 && round < maxRounds) b.put("tools", offered)
                             }
                             setStatus(id, "")
                             var watch = Tools.LoopWatch()
-                            val onText = { content: String, reasoning: String ->
-                                watch.feed(reasoning)
-                                watch.feedContent(content)
+                            // Shown at most every 50 ms (2.x: every piece copied the chat and redrew every message; a long
+                            // answer cost more the longer it got). What's left is shown when the stream ends.
+                            val pendC = StringBuilder()
+                            val pendR = StringBuilder()
+                            var lastShown = 0L
+                            fun flushText() {
+                                if (pendC.isEmpty() && pendR.isEmpty()) return
+                                val content = pendC.toString()
+                                val reasoning = pendR.toString()
+                                pendC.setLength(0); pendR.setLength(0)
+                                lastShown = System.currentTimeMillis()
                                 upd(id) { list ->
                                     val last = list.lastOrNull() ?: return@upd list
                                     list.dropLast(1) + last.copy(text = last.text + content, reasoning = last.reasoning + reasoning)
                                 }
+                            }
+                            val onText = { content: String, reasoning: String ->
+                                watch.feed(reasoning)
+                                watch.feedContent(content)
+                                pendC.append(content); pendR.append(reasoning)
+                                if (System.currentTimeMillis() - lastShown >= 50) flushText()
                             }
                             fun stream(): DeviceClient.Completion {
                                 watch = Tools.LoopWatch()
                                 val sent = body()
                                 val t0 = System.currentTimeMillis()
                                 val d = try {
-                                    Work.labelled(chatLabel) { c.streamChat(sent, onText, { chatStop.get() || watch.looped }) }
+                                    try {
+                                        Work.labelled(chatLabel) { c.streamChat(sent, onText, { chatStop.get() || watch.looped }) }
+                                    } finally {
+                                        flushText()
+                                    }
                                 } catch (e: MediaException) {
                                     when {
                                         // More images than this model takes: once more with one, and one from now on.
@@ -1149,7 +1198,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                         }
                                         !Tools.samplingRefused(e, model, sent) -> throw e
                                     }
-                                    Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() || watch.looped }) }
+                                    try {
+                                        Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() || watch.looped }) }
+                                    } finally {
+                                        flushText()
+                                    }
                                 }
                                 // How long models really think, to set the room from measurements (logged every time).
                                 if (d.reasoning.isNotEmpty()) ApiLog.add("Chat: ${model.substringAfterLast('/')} thought ${d.reasoning.length} characters" +
@@ -1225,6 +1278,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 }
                                 return try {
                                     if (call.name in WEB_TOOLS) null to webTool(id, call.name, args, cfg, c, pageHelper, question)
+                                    else if (webRead) null to "Not in this answer: after reading the web, only searching and reading pages are possible. Ask the user to request it in their next message."
                                     else runTool(id, c, call.name, args, models, p)
                                 } catch (e: Exception) {
                                     if (chatStop.get()) throw e
@@ -1239,6 +1293,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 for ((i, call) in done.calls.withIndex()) if (call.name !in WEB_TOOLS) answers[i] = doCall(call)
                                 for ((i, r) in pageJobs.awaitAll()) answers[i] = r
                             }
+                            if (done.calls.any { it.name in WEB_TOOLS }) webRead = true
                             for ((i, call) in done.calls.withIndex()) {
                                 val (entry, answer) = answers[i] ?: (null to "No answer.")
                                 if (entry != null) {
@@ -1299,6 +1354,19 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 _busyChats.update { it - id }
                 stops.remove(id)
                 if (_all.value.containsKey(id)) saveChat(id)
+                // The app locked while this answer came: the encrypted chat closes now that it's done (saved first).
+                if (closeAfter.remove(id)) {
+                    // After the save queued above has written it (same thread, in order), then closed on this one.
+                    chatDisk.execute {
+                        viewModelScope.launch {
+                            if (id in encrypted && !chatsOpen && id in _all.value && id !in _busyChats.value) {
+                                _all.update { it - id }
+                                _suggestions.update { it - id }
+                                _lockedChats.update { it + id }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

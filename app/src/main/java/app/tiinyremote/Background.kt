@@ -127,8 +127,8 @@ class WorkService : Service() {
             startForeground(Notifier.WORK_ID, n)
         }
         if (intent?.action == STOP) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            // Only if no start came after this stop (work that began right after other work ended keeps the service).
+            if (stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_REMOVE)
         }
         return START_NOT_STICKY
     }
@@ -309,7 +309,8 @@ object AppScope : kotlinx.coroutines.CoroutineScope {
 /** Written beside it first, then swapped in: an app or phone stopped mid-write can't leave a broken file behind. */
 internal fun atomicWrite(f: java.io.File, text: String) {
     val tmp = java.io.File(f.parentFile, f.name + ".tmp")
-    tmp.writeText(text)
+    // On the storage before the swap: a power cut right after can't leave an empty file behind.
+    java.io.FileOutputStream(tmp).use { out -> out.write(text.toByteArray(Charsets.UTF_8)); out.fd.sync() }
     if (!tmp.renameTo(f)) {
         f.delete()
         if (!tmp.renameTo(f)) { f.writeText(text); tmp.delete() }
