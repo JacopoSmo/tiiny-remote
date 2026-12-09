@@ -1495,12 +1495,12 @@ class Watch295(unittest.TestCase):
         with mock.patch.object(agent.time, "sleep"):
             for _ in range(agent.FAIL_MAX):
                 self.assertFalse(agent.Handler.authorized(h))
-            h.headers = {"Authorization": "Bearer " + agent.TOKEN}
             h.reply.reset_mock()
-            self.assertFalse(agent.Handler.authorized(h))  # even the right token: locked out, no answer
+            self.assertFalse(agent.Handler.authorized(h))  # locked: a wrong token gets no answer at all
             h.reply.assert_not_called()
+            h.headers = {"Authorization": "Bearer " + agent.TOKEN}
+            self.assertTrue(agent.Handler.authorized(h))   # the right token still gets in
         agent.FAILS.clear()
-        self.assertTrue(agent.Handler.authorized(h))
 
     def test_old_results_go(self):
         with agent.LOCK:
@@ -1511,19 +1511,31 @@ class Watch295(unittest.TestCase):
     def test_restart_seen(self):
         agent.TIINY_SEEN.clear()
         cfgs = {"normal": {"tiiny": {"url": "http://t"}, "ntfy_url": "https://n/x"}}
-        state = {"up": True, "ids": {"Q/Big"}}
+        state = {"up": True, "ids": ["Q/Big"], "busy": False}
 
         def tiiny(path, *a, **k):
             if not state["up"]:
-                raise RuntimeError("away")
+                raise RuntimeError("The Tiiny can't be reached from the NAS (timed out).")
+            if state["busy"]:
+                raise RuntimeError("The Tiiny didn't answer (HTTP 503, also when tried again)")
+            if path.endswith("/running"):
+                return {"instances": {"running": [{"model_id": m} for m in state["ids"]], "pending": []}}
             return {"npu": {}}
         with mock.patch.object(agent, "configs", return_value=cfgs), mock.patch.object(agent, "tiiny", tiiny), \
-                mock.patch.object(agent, "running_ids", lambda *a, **k: set(state["ids"])), \
                 mock.patch.object(agent, "notify") as told:
             agent.tiiny_watch_tick()
-            state["up"] = False
+            # Busy (the phone loading a model) isn't away: no push.
+            state["busy"] = True
+            agent.tiiny_watch_tick(); agent.tiiny_watch_tick()
+            state.update(busy=False, ids=[])
             agent.tiiny_watch_tick()
-            state.update(up=True, ids=set())
+            self.assertEqual(told.call_count, 0)
+            state["ids"] = ["Q/Big"]
+            agent.tiiny_watch_tick()
+            # Away twice, then back with nothing loaded: one push.
+            state["up"] = False
+            agent.tiiny_watch_tick(); agent.tiiny_watch_tick()
+            state.update(up=True, ids=[])
             agent.tiiny_watch_tick()
             self.assertEqual(told.call_count, 1)
             agent.tiiny_watch_tick()
@@ -1535,7 +1547,7 @@ class Watch295(unittest.TestCase):
         h = mock.MagicMock()
         h.route.return_value = "/config"
         h.authorized.return_value = True
-        h.body.return_value = {"automations": []}
+        h.body.return_value = {"automations": [], "allow_empty": False}
         agent.CTX.app = "normal"
         agent.Handler.do_PUT(h)
         self.assertEqual(h.reply.call_args[0][0], 409)

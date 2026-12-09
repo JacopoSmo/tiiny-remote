@@ -326,10 +326,12 @@ def read_email(hours=24, unread_only=False, limit=25, keep=None):
     out = []
     for when, msg, to in found:
         whole = re.sub(r"\s+", " ", mail_text(msg)).strip()
-        body = whole[:1200]
+        # With email_text at hand, a shorter start each, so the whole list fits in one tool answer (2.9.5).
+        short = 300 if keep is not None else 1200
+        body = whole[:short]
         if keep is not None:
             keep.append(whole)
-            if len(whole) > 1200:
+            if len(whole) > short:
                 body += f" … ({len(whole)} characters: email_text number={len(keep)} reads it all)"
         at = when.astimezone(zone()).strftime("%a %d %b %H:%M") if when and when.tzinfo else ""
         to_line = f"To: {to}\n" if to else ""

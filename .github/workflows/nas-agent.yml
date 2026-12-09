@@ -29,7 +29,10 @@ jobs:
       # NAS's CPU (x86) and ARM boards alike.
       - name: Agent version
         id: v
-        run: echo "version=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' nas-agent/agent.py)" >> "$GITHUB_OUTPUT"
+        run: |
+          v=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' nas-agent/agent.py)
+          [ -n "$v" ] || { echo "No VERSION in agent.py"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: nas-agent

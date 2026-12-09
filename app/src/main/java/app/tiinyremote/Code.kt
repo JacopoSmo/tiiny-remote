@@ -125,15 +125,17 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var undoOpen by remember { mutableStateOf(false) }
     // ↶ Undo a Build round (5.8.21): the project as it was before that round; later rounds are undone with it.
     if (undoOpen) {
-        val rounds = remember { cv.undoRounds() }
+        val rounds by androidx.compose.runtime.produceState(emptyList<Triple<String, Long, String>>()) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.undoRounds() }
+        }
         val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()) }
         ScaledAlertDialog(
             onDismissRequest = { undoOpen = false },
             title = { ClosableTitle({ undoOpen = false }) { Text("↶ Undo a Build round") } },
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    Text("Puts the project's files back as they were before that round. Rounds after it are undone too. The last 10 rounds are kept.",
-                        style = MaterialTheme.typography.bodySmall)
+                    Text("Puts the project's files back as they were before that round. Rounds after it are undone too. The last 10 rounds are kept." +
+                        if (rounds.isEmpty()) "\n\nNo Build round to undo yet." else "", style = MaterialTheme.typography.bodySmall)
                     for ((name, at, req) in rounds) Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(fmt.format(java.util.Date(at)), style = MaterialTheme.typography.bodyMedium)
@@ -243,7 +245,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 }
                             }
                             Act("🐙 GitHub…") { github = true }
-                            Act("↶ Undo a Build round", busy == null && cv.undoRounds().isNotEmpty()) { undoOpen = true }
+                            Act("↶ Undo a Build round", busy == null) { undoOpen = true }
                             Act("🧹 Clear this conversation", msgs.isNotEmpty() && busy == null) { confirmClear = true }
                             Act("$SIGN_DELETE Delete project", current != null && busy == null) { confirmDelete = true }
                         }

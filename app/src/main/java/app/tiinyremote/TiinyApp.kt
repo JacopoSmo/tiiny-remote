@@ -12,6 +12,9 @@ class TiinyApp : Application(), androidx.lifecycle.ViewModelStoreOwner {
         CrashNote.install(this) // first: a crash anywhere after this is written down for the next start
         // The NAS agent's pinned certificates and the app's name: also for work WorkManager starts with no screen open.
         NasAgent.init(this)
+        // After a restore: its passwords and sealed files sealed again with this phone's key, before any work runs
+        // (the weekly backup, say) that could otherwise send them on still unsealed.
+        Backup.applySecrets(this)
         CodeSeal.init(this) // Code and project files sealed while the app lock is on (5.8.21)
         Pace.init(this)
         // Files shared last time (a chat as PDF or text, a project as .zip): the other app has them by now. An encrypted

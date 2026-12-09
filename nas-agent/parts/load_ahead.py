@@ -160,7 +160,15 @@ def stop_job(jid, now, answer=False):
         job_update(jid, status="stopped", summary="Stopped (it wasn't running anymore).", finished=int(time.time() * 1000))
         return True
     if j.get("status") == "running" and answer:
-        JOB_STOP[jid] = "answer"
+        # Only a chat job that writes one answer (not review rounds, not tests: a cut answer would spoil a grade),
+        # and never over a Stop already asked for.
+        try:
+            spec = load_spec(j) or {}
+        except RuntimeError:
+            spec = {}
+        if j.get("kind") != "chat" or isinstance(spec.get("rounds"), list):
+            return "not-chat"
+        JOB_STOP.setdefault(jid, "answer")
         return True
     if j.get("status") == "running":
         JOB_STOP[jid] = "now" if now else "step"

@@ -28,8 +28,6 @@ data class ModelInfo(
     val loadTimeSec: Int?,
     /** "running", "loading" or "stopped", worked out the same way Tiiny Studio does. */
     val status: String,
-    /** While loading: how far (%), when the Tiiny says (5.8.21); null otherwise. */
-    val loadProgress: Int? = null,
     val busy: Boolean,
     /** e.g. "Text,Image" */
     val input: String = "",
@@ -45,6 +43,8 @@ data class ModelInfo(
     val needUpdate: Boolean = false,
     val versionLabel: String = "",
     val sizeBytes: Long = 0,
+    /** While loading: how far (%), when the Tiiny says (5.8.21); null otherwise. */
+    val loadProgress: Int? = null,
 ) {
     /** Can reason before answering ("Thinking"). */
     val thinks get() = isChat && (thinkingSupported || "Reasoning" in supported)
@@ -218,7 +218,7 @@ object ApiLog {
     /** The HTTP library quotes a bad header whole, line breaks included ("…in header value: Bearer …"): all of it goes. */
     private val headerValue = Regex("(in header value:\\s*)[\\s\\S]*")
     /** The same in plain text, as a command line prints it ("token: …", "password=…"), and any JWT-shaped token. */
-    private val plainSecret = Regex("(?i)\\b([a-z_]*(?:auth[_ ]?key|token|password|passwd|api[_ ]?key|secret))(\\s*[:=]\\s*)(?:\"[^\"]*\"|[^\\s\",}]+)")
+    private val plainSecret = Regex("(?i)\\b([a-z_]*(?:auth[-_ ]?key|token|password|passwd|api[-_ ]?key|secret))(\\s*[:=]\\s*)(?:\"[^\"]*\"|[^\\s\",}]+)")
     private val jwt = Regex("eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]*")
     /** GitHub tokens (Code → GitHub), by their own prefixes; and other services' keys by theirs (Tavily, sk-…, 5.8.21). */
     private val githubToken = Regex("\\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{10,}|\\b(?:tvly|sk)-[A-Za-z0-9_-]{16,}")
@@ -313,6 +313,9 @@ class TiinyApi(url: String, private val key: String) {
     companion object {
         /** The model list as last read, per Tiiny (and key): its time and the answer (5.8.21). */
         private val shared = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Catalog>>()
+
+        /** A model was loaded or unloaded: the next list is asked anew. */
+        fun invalidate() = shared.clear()
 
         /** The full model list is written to the log once per app start, to help debugging. */
         @Volatile
@@ -748,10 +751,12 @@ class TiinyApi(url: String, private val key: String) {
     fun launch(id: String) {
         NpuGate.awaitQuiet(id) // not while a model is writing (see NpuGate)
         modelCall("POST", id, "/launch", JSONObject().put("model_id", id), timeoutSec = 120)
+        invalidate()
     }
 
     fun stop(id: String) {
         modelCall("POST", id, "/stop", timeoutSec = 120)
+        invalidate()
     }
 
     /** Unloads every model in one go (TiinyOS's "unload all"). */

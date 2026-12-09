@@ -337,15 +337,19 @@ object AutoBackup {
 
     /** Packs, encrypts and sends one backup; the same steps as "Back up now". */
     fun run(app: Context, c: Connectors, pw: CharArray, step: (String) -> Unit = {}, progress: (Float) -> Unit = {}): Long {
+      return synchronized(this) {
+        // One at a time: "Back up now" and the weekly one share the file in the cache.
         val file = File(app.cacheDir, "backup.trb")
         try {
             Backup.create(app, pw) { step("Packing: $it") }
             step("Sending to the NAS")
             NasAgent.uploadBackup(c, Backup.newName(), file, progress)
-            return file.length()
+            file.length()
         } finally {
             file.delete() // also when sending failed: no copy left lying in the cache
+            pw.fill('\u0000')
         }
+      }
     }
 
     internal fun done(ctx: Context, error: String?) {
@@ -357,12 +361,12 @@ class AutoBackupWorker(ctx: Context, params: androidx.work.WorkerParameters) : a
     override suspend fun doWork(): Result {
         val app = applicationContext
         if (!AutoBackup.on(app) || System.currentTimeMillis() - AutoBackup.last(app) < 6 * 86_400_000L) return Result.success()
-        val hour = java.time.LocalTime.now().hour
         val s = Store(app).load()
         val c = AutoStore(app).connectors()
         val pw = Store(app).backupPassword()
-        // At night, at home (the Tiiny's network), with the NAS agent and a remembered password; else the next day.
-        if (hour !in 0..5 || !c.nasReady || pw == null || Vpn.onHomeNetwork(app, s.tiinyUrl) != true) return Result.success()
+        // While the phone is idle and charging (Android's night, in practice), at home (the Tiiny's network), with the
+        // NAS agent and a remembered password; else the next day.
+        if (!c.nasReady || pw == null || Vpn.onHomeNetwork(app, s.tiinyUrl) != true) return Result.success()
         return try {
             Background.set(app, "backup", "Backing up to the NAS")
             val size = AutoBackup.run(app, c, pw.toCharArray())

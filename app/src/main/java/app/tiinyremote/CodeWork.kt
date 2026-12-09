@@ -164,7 +164,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val p = _current.value
         _files.value = if (p == null) emptyList() else dir(p).walkTopDown()
             .onEnter { it.name != ".tiiny" && it.name != ".git" }
-            .filter { it.isFile }
+            .filter { it.isFile && !PART_LEFT.matches(it.name) }
             .map { CodeFile(it.relativeTo(dir(p)).path.replace('\\', '/'), it.length()) }
             .sortedBy { it.path.lowercase() }
             .toList()
@@ -278,9 +278,14 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The project back as it was before that round (later rounds' changes go too); the round's copy is used up. */
-    fun undo(name: String): Boolean {
-        val p = _current.value ?: return false
-        if (_busy.value != null) { _note.value = "Wait until the answer is finished first."; return false }
+    fun undo(name: String) {
+        val p = _current.value ?: return
+        if (_busy.value != null) { _note.value = "Wait until the answer is finished first."; return }
+        // Off the screen's thread: up to 50 MB is copied back.
+        viewModelScope.launch(Dispatchers.IO) { undoNow(p, name) }
+    }
+
+    private fun undoNow(p: String, name: String): Boolean {
         val from = File(undoDir(p), name).takeIf { it.isDirectory } ?: return false
         dir(p).listFiles()?.filter { it.name != ".tiiny" && it.name != ".git" }?.forEach { it.deleteRecursively() }
         from.walkTopDown().filter { it.isFile && it.name != ".request" }.forEach { f -> f.copyTo(File(dir(p), f.relativeTo(from).path), overwrite = true) }
@@ -974,3 +979,6 @@ internal fun readPart(t: String, fromLine: Int, max: Int = 60_000): Pair<String,
     }
     return part to note
 }
+
+/** A half-written copy left by a stop mid-write (CodeSeal.write): not one of the project's files. */
+private val PART_LEFT = Regex(".+\\.part[0-9a-z]+")

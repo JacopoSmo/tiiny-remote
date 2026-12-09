@@ -680,9 +680,16 @@ internal fun SecretField(value: String, onChange: (String) -> Unit, label: Strin
                 // ⧉ Copy: marked sensitive, cleared from the clipboard after 60 s.
                 if (visible && value.isNotEmpty()) TextButton(onClick = { Clip.copy(ctx, value, label, secret = true) }) { Text("⧉") }
                 TextButton(onClick = {
-                    val act = ctx as? androidx.fragment.app.FragmentActivity
-                    if (!visible && Store(ctx).load().appLock && act != null) AppLock.confirm(act, "Show $label") { visible = true }
-                    else visible = !visible
+                    var c: android.content.Context? = ctx
+                    while (c is android.content.ContextWrapper && c !is androidx.fragment.app.FragmentActivity) c = c.baseContext
+                    val act = c as? androidx.fragment.app.FragmentActivity
+                    when {
+                        visible -> visible = false
+                        !Store(ctx).load().appLock -> visible = true
+                        act != null -> AppLock.confirm(act, "Show $label") { visible = true }
+                        // The lock is on but can't be asked here: not shown (never shown without it).
+                        else -> WhyOff.say(ctx, "Open it where the app lock can be asked")
+                    }
                 }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁") }
             }
         },

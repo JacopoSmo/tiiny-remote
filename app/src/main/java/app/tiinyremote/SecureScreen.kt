@@ -43,6 +43,9 @@ fun SecureWhile(active: Boolean) {
  * cleared after 60 seconds, if it's still there (5.8.21).
  */
 object Clip {
+    /** Counts the app's copies: a secret is cleared only if nothing newer was copied by the app since. */
+    @Volatile private var copies = 0
+
     fun copy(ctx: Context, text: String, label: String = "Tiiny Remote", secret: Boolean = false, clear: Boolean = secret) {
         val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return
         val clip = ClipData.newPlainText(label, text)
@@ -50,16 +53,22 @@ object Clip {
             putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
         }
         cm.setPrimaryClip(clip)
-        if (clear) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            runCatching {
-                val now = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
-                if (now == text) {
-                    if (Build.VERSION.SDK_INT >= 28) cm.clearPrimaryClip() else cm.setPrimaryClip(ClipData.newPlainText("", ""))
+        if (clear) {
+            val mine = ++copies
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                runCatching {
+                    // In the background Android doesn't let the app read the clipboard (null): then it's cleared anyway,
+                    // unless the app copied something newer since. In the foreground, only if it still holds the secret.
+                    val now = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+                    if (mine == copies && (now == null || now == text)) {
+                        if (Build.VERSION.SDK_INT >= 28) cm.clearPrimaryClip() else cm.setPrimaryClip(ClipData.newPlainText("", ""))
+                    }
                 }
-            }
-        }, 60_000)
+            }, 60_000)
+        } else copies++
     }
 
     /** Text that looks like it holds a key or token (a guide's command with the token, say). */
-    fun looksSecret(text: String) = Regex("(?i)token|api[_ -]?key|password|secret|bearer ").containsMatchIn(text)
+    fun looksSecret(text: String) = SECRET_WORDS.containsMatchIn(text)
+    private val SECRET_WORDS = Regex("(?i)token|api[_ -]?key|password|secret|bearer ")
 }

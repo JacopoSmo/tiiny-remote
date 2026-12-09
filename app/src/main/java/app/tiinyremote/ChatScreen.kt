@@ -170,7 +170,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     fun belowEnd(): Int {
         val info = list.layoutInfo
         val lastSeen = info.visibleItemsInfo.lastOrNull() ?: return 0
-        if (lastSeen.index < info.totalItemsCount - 1) return Int.MAX_VALUE
+        // The foot (the last item) is often 0 px tall: the newest message counts as the end too.
+        if (lastSeen.index < info.totalItemsCount - 2) return Int.MAX_VALUE
         return (lastSeen.offset + lastSeen.size - info.viewportEndOffset).coerceAtLeast(0)
     }
     var lastCount by remember { mutableStateOf(0) }
@@ -187,6 +188,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     // out (a long chat takes a moment), so it really lands on the newest message.
     LaunchedEffect(current) {
         repeat(8) {
+            // Opened from History's search: it goes to the match instead.
+            if (searching) return@LaunchedEffect
             toEnd(animated = false)
             kotlinx.coroutines.delay(120)
         }
@@ -355,15 +358,15 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val askCtx = LocalContext.current
         siteAsk?.let { a ->
             ScaledAlertDialog(
-                onDismissRequest = { SiteConsent.answer(askCtx, false) },
+                onDismissRequest = { SiteConsent.answer(askCtx, a, false) },
                 title = { Text("🌐 Read ${a.host}?") },
                 text = {
                     Text("The model wants to read a page that isn't from this chat's search results:\n\n${a.url.take(300)}\n\n" +
                         "Allow ${a.host} for chats? It's asked once per site. A page could have asked the model to open an " +
                         "address carrying parts of this chat, so allow only what you expect.", style = MaterialTheme.typography.bodySmall)
                 },
-                confirmButton = { TextButton(onClick = { SiteConsent.answer(askCtx, true) }) { BtnLabel("Allow", symbol = "✓") } },
-                dismissButton = { TextButton(onClick = { SiteConsent.answer(askCtx, false) }) { BtnLabel("No", symbol = "✕") } },
+                confirmButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, true) }) { BtnLabel("Allow", symbol = "✓") } },
+                dismissButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, false) }) { BtnLabel("No", symbol = "✕") } },
             )
         }
         // 🔁 Another model: pick one; one that isn't loaded is loaded first, then asked.
@@ -466,7 +469,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 // Message i is item i + 1 (the head comes first).
                 hits.getOrNull(to)?.let { i -> scope.launch { list.animateScrollToItem(i + 1) } }
             }
-            LaunchedEffect(query) { if (hits.isNotEmpty()) jump(hits.size - 1) } // the newest match first
+            // The newest match first; again once the chat's messages are read (opened from History's search).
+            LaunchedEffect(query, msgs.size) { if (hits.isNotEmpty()) jump(hits.size - 1) }
             SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Search this chat") {
                 if (query.isNotBlank()) MatchStepper(hits.size, hitAt.coerceAtMost((hits.size - 1).coerceAtLeast(0))) { jump(it) }
             }
@@ -579,7 +583,14 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             // Cut off at the length limit: ↻ the same question once more, with twice the room (5.8.21).
             val lastMsg = msgs.lastOrNull()
             if (!busy && lastMsg != null && lastMsg.role == "assistant" && CUT_NOTE in lastMsg.text && model?.running == true) {
-                TextButton(onClick = { st.againWithMoreRoom(current)?.let { q -> sendText(q, typed = false) } }) {
+                // The question again as it was: its images and its file too.
+                TextButton(onClick = {
+                    val m = model ?: return@TextButton
+                    st.againWithMoreRoom(current)?.let { (q, f) ->
+                        st.send(m.id, q.text, q.image, if (thinks) depth else "off", chatMode, canMake, web && hasSearx, suggest, s.models, f,
+                            moreImages = q.moreImages, fullImages = q.fullImages)
+                    }
+                }) {
                     BtnLabel("Again with more room", symbol = "↻")
                 }
             }

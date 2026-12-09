@@ -19,6 +19,8 @@ import javax.crypto.spec.GCMParameterSpec
  */
 object CodeSeal {
     private const val ALIAS = "tiiny_remote_files"
+    /** One write at a time, and the lock's conversion step (read, seal, write) never between a write's read and write. */
+    private val LOCK = Any()
     private val MAGIC = "TRS1".toByteArray()
 
     /** New and changed files are sealed (the app lock is on). */
@@ -69,9 +71,9 @@ object CodeSeal {
     fun readText(f: File): String = String(read(f), Charsets.UTF_8)
 
     /** Written whole (a copy, then moved into place), sealed while [on]. */
-    fun write(f: File, bytes: ByteArray) {
+    fun write(f: File, bytes: ByteArray) = synchronized(LOCK) {
         f.parentFile?.mkdirs()
-        val tmp = File(f.parentFile, f.name + ".part")
+        val tmp = File(f.parentFile, f.name + ".part" + System.nanoTime().toString(36))
         tmp.writeBytes(if (on) seal(bytes) else bytes)
         if (!tmp.renameTo(f)) {
             f.delete()
@@ -91,12 +93,14 @@ object CodeSeal {
         kotlin.concurrent.thread(name = "seal-files") {
             var n = 0
             var failed = 0
-            for (root in roots(app)) root.walkTopDown().filter { it.isFile && !it.name.endsWith(".part") }.forEach { f ->
+            for (root in roots(app)) root.walkTopDown().filter { it.isFile && !Regex(".+\\.part[0-9a-z]*").matches(it.name) }.forEach { f ->
                 try {
-                    val b = f.readBytes()
-                    if (isSealed(b) != value) {
-                        write(f, if (value) b else open(b))
-                        n++
+                    synchronized(LOCK) {
+                        val b = f.readBytes()
+                        if (isSealed(b) != value) {
+                            write(f, if (value) b else open(b))
+                            n++
+                        }
                     }
                 } catch (e: Exception) {
                     failed++
@@ -112,17 +116,27 @@ object CodeSeal {
 
     private fun mine(rel: String) = rel.startsWith("files/code/") || rel.startsWith("files/projects/")
 
-    fun sealable(rel: String) = mine(rel)
+    /** Kept sealed always: the whole texts of long chat attachments (5.8.21). */
+    private fun alwaysSealed(rel: String) = rel.startsWith("files/attachments/")
+
+    fun sealable(rel: String) = mine(rel) || alwaysSealed(rel)
 
     /** A backup: a sealed file goes in opened (as Base64, inside the backup's own encryption). */
     fun openForBackup(rel: String, f: File): String? {
-        if (!mine(rel) || f.length() > 64L shl 20) return null
+        if (!sealable(rel)) return null
+        if (f.length() > 64L shl 20) {
+            ApiLog.add("Backup: $rel is over 64 MB, so it goes in sealed with this phone's key (it opens only here)", "Automate", isProblem = true)
+            return null
+        }
         val b = f.readBytes()
         if (!isSealed(b)) return null
-        return runCatching { Base64.encodeToString(open(b), Base64.NO_WRAP) }.getOrNull()
+        return runCatching { Base64.encodeToString(open(b), Base64.NO_WRAP) }.getOrElse {
+            ApiLog.add("Backup: $rel couldn't be opened (${it.javaClass.simpleName}), so it goes in sealed", "Automate", isProblem = true)
+            null
+        }
     }
 
     /** A restore: sealed again with this phone's key. */
     fun sealForRestore(rel: String, text: String): ByteArray? =
-        if (!mine(rel)) null else seal(Base64.decode(text, Base64.NO_WRAP))
+        if (!sealable(rel)) null else seal(Base64.decode(text, Base64.NO_WRAP))
 }

@@ -187,8 +187,10 @@ private fun AnnotatedString.Builder.linkOrText(label: String, url: String, color
             append(label)
         }
         // A link whose words aren't its address (a model's [here](…)): where it really goes, beside it (5.8.21).
-        val host = SiteConsent.host(url)
-        if (label.trim() != url.trim() && host.isNotBlank() && !label.contains(host, true)) append(" ($host)")
+        // The host as ASCII (lookalike letters show as xn--…), and shown unless the words name exactly that host.
+        val host = runCatching { java.net.IDN.toASCII(java.net.URL(url).host).lowercase().removePrefix("www.") }.getOrNull().orEmpty()
+        val named = runCatching { java.net.URL(if ("://" in label) label.trim() else "https://" + label.trim().substringBefore(' ')).host.lowercase().removePrefix("www.") }.getOrNull()
+        if (label.trim() != url.trim() && host.isNotBlank() && named != host) append(" ($host)")
     } else {
         append(label)
     }

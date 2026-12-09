@@ -46,12 +46,16 @@ class Handler(BaseHTTPRequestHandler):
         with FAILS_LOCK:
             f = FAILS.get(ip)
             locked = f is not None and f[1] > time.time()
-        if locked:
-            # Locked out (2.9.5): no answer at all, so guessing learns nothing; the connection just ends.
+        got = self.headers.get("Authorization", "")
+        right = hmac.compare_digest(got.encode(), ("Bearer " + TOKEN).encode())
+        if locked and not right:
+            # Locked out (2.9.5): no answer to a wrong token, so guessing learns nothing; the connection just ends.
+            # The right token still gets in (a shared address, or the other app with an old token, can't lock the
+            # owner out); it's checked after a pause, so guessing stays slow.
+            time.sleep(1)
             self.close_connection = True
             return False
-        got = self.headers.get("Authorization", "")
-        if hmac.compare_digest(got.encode(), ("Bearer " + TOKEN).encode()):
+        if right:
             with FAILS_LOCK:
                 FAILS.pop(ip, None)
             if self.encrypted() and not os.path.exists(HTTPS_ONLY_F):
@@ -65,8 +69,8 @@ class Handler(BaseHTTPRequestHandler):
             n += 1
             until = time.time() + FAIL_LOCK_S if n >= FAIL_MAX else 0.0
             FAILS[ip] = (0 if until else n, until, first)
-            if len(FAILS) > 1000:  # a flood of addresses can't fill the memory
-                for k in sorted(FAILS, key=lambda k: FAILS[k][2])[:500]:
+            if len(FAILS) > 1000:  # a flood of addresses can't fill the memory; locked ones stay
+                for k in sorted((k for k in FAILS if FAILS[k][1] <= time.time()), key=lambda k: FAILS[k][2])[:500]:
                     FAILS.pop(k, None)
         if until:
             log(f"{FAIL_MAX} wrong tokens from {ip}: no answers to it for {FAIL_LOCK_S // 60} minutes.")
@@ -164,7 +168,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/check":
             # The newest night check (2.9.5); ?now=1 runs one now (the app's Test page).
             if (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("now") or [""])[0] == "1":
-                return self.reply(200, run_check(CTX.app))
+                return self.reply(200, check_now(CTX.app))
             with LOCK:
                 return self.reply(200, load(CHECK_F, {}).get(CTX.app) or {})
         if path == "/log":
@@ -222,10 +226,12 @@ class Handler(BaseHTTPRequestHandler):
         with LOCK:
             raw = load(CONFIG_F, {})
             apps = raw["apps"] if isinstance(raw.get("apps"), dict) else ({"normal": raw} if raw else {})
-            had = len((apps.get(app) or {}).get("automations") or [])
+            before = apps.get(app) if isinstance(apps.get(app), dict) else {}
+            had = len(before.get("automations") or []) if isinstance(before.get("automations"), list) else 0
             # An empty list over several automations (2.9.5) is taken only when the app says it means it: a fresh
-            # install or a damaged settings file on the phone mustn't wipe the NAS's automations by accident.
-            if had >= 2 and not cfg.get("automations") and not cfg.get("allow_empty"):
+            # install or a damaged settings file on the phone mustn't wipe the NAS's automations by accident. Apps
+            # before 5.8.21 don't say (no allow_empty): theirs is taken as before.
+            if had >= 2 and "allow_empty" in cfg and not cfg.get("automations") and not cfg.get("allow_empty"):
                 log(f"Config from the {app} app had no automations, but the NAS has {had}: kept them (the app asks first).")
                 return self.reply(409, {"error": "empty", "had": had})
             apps[app] = cfg  # only this app's setup is replaced; the other app's stays as it is
@@ -350,7 +356,10 @@ class Handler(BaseHTTPRequestHandler):
                 now, answer = bool(b.get("now")), bool(b.get("answer"))
             except Exception:
                 now, answer = False, False
-            return self.reply(200 if stop_job(m.group(1), now, answer) else 404, {"ok": True})
+            done = stop_job(m.group(1), now, answer)
+            if done == "not-chat":
+                return self.reply(409, {"error": "Answer now works for a chat job writing one answer"})
+            return self.reply(200 if done else 404, {"ok": True})
         m = re.fullmatch(r"/run/([\w-]{1,64})", path)
         if not m:
             return self.reply(404, {"error": "not found"})
@@ -430,6 +439,7 @@ def rotate(h):
         except Exception as e:
             # Not started anew: the process ends, Docker starts it again, and the new key goes in place then.
             log(f"Couldn't start again with the new key ({e}): stopping, so Docker starts the agent again.")
+            start_mark()  # a stop that isn't clean after all
             os._exit(1)
     threading.Thread(target=restart, daemon=True).start()
     return None

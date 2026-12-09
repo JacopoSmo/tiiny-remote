@@ -128,17 +128,25 @@ class Store(context: Context) {
     fun load(): AppSettings {
         cached?.let { return it }
         watch(prefs)
-        return loadAll().also { Decider.chosen = it.decisionModel; cached = it }
+        val gen = generation
+        return loadAll().also {
+            Decider.chosen = it.decisionModel
+            // Kept only if nothing changed while it was read (else an older read could stay in memory).
+            synchronized(Store) { if (generation == gen) cached = it }
+        }
     }
 
     companion object {
         @Volatile private var cached: AppSettings? = null
+        /** Counts changes: a read that started before one isn't kept. */
+        @Volatile private var generation = 0L
+        private fun changed() = synchronized(Store) { generation++; cached = null }
         @Volatile private var watching: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
 
         @Synchronized private fun watch(p: android.content.SharedPreferences) {
             if (watching != null) return
             // Kept here: the preferences hold their listeners weakly.
-            watching = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> cached = null }.also { p.registerOnSharedPreferenceChangeListener(it) }
+            watching = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> changed() }.also { p.registerOnSharedPreferenceChangeListener(it) }
         }
     }
 
@@ -205,7 +213,7 @@ class Store(context: Context) {
     )
 
     fun save(s: AppSettings) {
-        cached = null
+        changed()
         Decider.chosen = s.decisionModel
         prefs.edit()
             .putString("tiiny_url", s.tiinyUrl.trim())
@@ -264,6 +272,7 @@ class Store(context: Context) {
             .putString("start_screen", s.startScreen)
             .putString("nav_order", s.navOrder)
             .apply()
+        changed() // a read between the first changed() and the write isn't kept either
     }
 
     /** The login key the Tiiny gave in exchange for its password (what "tiiny login" keeps), encrypted. */

@@ -69,7 +69,11 @@ fun Modifier.hint(text: String): Modifier = composed {
                 val c = e.changes.firstOrNull { it.id == down.id } ?: break
                 if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
                 if (!c.pressed) {
-                    if (!moved && c.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) WhyOff.say(ctx, text)
+                    if (!moved && c.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) {
+                        WhyOff.say(ctx, text)
+                        // Asking what it does mustn't do it: the release is taken, so the button's tap doesn't follow.
+                        c.consume()
+                    }
                     break
                 }
             }

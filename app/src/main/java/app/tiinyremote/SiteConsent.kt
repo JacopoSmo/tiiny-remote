@@ -64,9 +64,12 @@ object SiteConsent {
         return ok
     }
 
-    fun answer(ctx: Context, allow: Boolean) {
-        val a = _ask.value ?: return
-        if (allow) allow(ctx, "chat", listOf(a.host))
-        synchronized(this) { answer?.complete(allow); answer = null; _ask.value = null }
+    /** The answer to the request that was shown ([a]); a newer request meanwhile isn't answered by it. */
+    fun answer(ctx: Context, a: Ask, allow: Boolean) {
+        synchronized(this) {
+            if (_ask.value !== a) return
+            if (allow) allow(ctx, "chat", listOf(a.host))
+            answer?.complete(allow); answer = null; _ask.value = null
+        }
     }
 }

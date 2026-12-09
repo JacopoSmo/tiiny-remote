@@ -597,6 +597,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     /** read_attachment: the next part of the chat's long file, marked as data. */
     internal fun readAttachment(id: String, m: ChatMsg?, fromLine: Int): String {
         val key = m?.fileFull ?: return "There's no long file in this chat."
+        // Only a name the app made, inside its folder: a changed chat file can't point it at another file.
+        if (!Regex("[A-Za-z0-9_]{1,120}\\.txt").matches(key)) return "The file's whole text isn't kept any more."
         val text = runCatching { String(CodeSeal.read(java.io.File(attachDir, key)), Charsets.UTF_8) }.getOrNull()
             ?: return "The file's whole text isn't kept any more."
         setStatus(id, "Reading on in ${m.fileName ?: "the file"}" + if (fromLine > 1) " from line $fromLine" else "")
@@ -606,15 +608,19 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     /** ↻ Again with more room (5.8.21): the cut-off answer and its question go; the question comes back to be sent again with twice the room. */
     internal val roomBoost = java.util.concurrent.ConcurrentHashMap<String, Int>()
-    fun againWithMoreRoom(id: String): String? {
+    fun againWithMoreRoom(id: String): Pair<ChatMsg, PickedFile?>? {
         val msgs = _all.value[id] ?: return null
         val qi = msgs.indexOfLast { it.role == "user" }
         if (qi < 0 || id in _busyChats.value) return null
-        val q = msgs[qi].text
+        val q = msgs[qi]
+        // Its file goes again too, with its whole text when that was kept.
+        val whole = q.fileFull?.takeIf { Regex("[A-Za-z0-9_]{1,120}\\.txt").matches(it) }
+            ?.let { k -> runCatching { String(CodeSeal.read(java.io.File(attachDir, k)), Charsets.UTF_8) }.getOrNull() }
+        val file = q.fileName?.let { PickedFile(it, q.fileText.orEmpty(), whole != null, whole) }
         _all.update { it + (id to msgs.take(qi)) }
         roomBoost[id] = 2
         ApiLog.add("Chat: ↻ again with more room", "Chat")
-        return q
+        return q to file
     }
 
     /** ⏩ Answer now (5.8.21): the thinking stops and the model answers from what it has thought so far. */

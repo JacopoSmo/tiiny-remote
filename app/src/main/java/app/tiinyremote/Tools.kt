@@ -112,12 +112,13 @@ object Tools {
     fun launch(c: DeviceClient, id: String, p: Progress, wait: Boolean = true) {
         NpuGate.awaitQuiet(id)
         val r = c.request("POST", "/api/v1/models/${c.quote(id)}/launch", JSONObject().put("model_id", id), 120)
+        TiinyApi.invalidate()
         if (!r.ok) throw MediaException("${short(id)}: ${r.error()}")
         if (wait) waitLoaded(c, id, p)
     }
 
     /** Asks the Tiiny to unload [id]; returns whether it agreed. */
-    fun stop(c: DeviceClient, id: String): Boolean = c.request("POST", "/api/v1/models/${c.quote(id)}/stop", null, 120).ok
+    fun stop(c: DeviceClient, id: String): Boolean = c.request("POST", "/api/v1/models/${c.quote(id)}/stop", null, 120).ok.also { TiinyApi.invalidate() }
 
     /** Loads `target`, unloading what must go to make room (as little as possible). Returns what it unloaded. */
     fun makeRoom(c: DeviceClient, target: String, p: Progress): List<String> {

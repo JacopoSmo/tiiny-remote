@@ -185,14 +185,16 @@ internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject,
     // A page could tell the model to "open" an address carrying parts of this chat to someone's server. So only
     // addresses that came from this chat's search or news results, or that you wrote yourself, can be opened.
     // Any other address only with your OK for its site (asked once per site, 5.8.21): you see the whole address.
-    if (!pageAllowed(id, url) && !(WebSearch.isPublicUrl(url) && SiteConsent.askChat(getApplication(), id, url))) {
+    val listed = pageAllowed(id, url)
+    if (!listed && !(WebSearch.isPublicUrl(url) && SiteConsent.askChat(getApplication(), id, url))) {
         ApiLog.add("open_page refused an address that wasn't in the results or your messages, and its site wasn't allowed", "Search")
         return "That address can't be opened: only pages from this chat's search or news results, addresses " +
             "the user wrote, or sites the user allowed can be read. Search for it first if you need it."
     }
     val host = url.substringAfter("://").substringBefore('/')
     setStatus(id, "Reading $host")
-    val text = WebSearch.read(url)
+    // Allowed by its site only (not from the results): it may not lead on to another site.
+    val text = WebSearch.read(url, sameHost = !listed)
     upd(id) { list ->
         if (list.isEmpty()) list else list.dropLast(1) + list.last().let { m -> if (m.sources.any { it.url == url }) m else m.copy(sources = m.sources + Source(host, url)) }
     }

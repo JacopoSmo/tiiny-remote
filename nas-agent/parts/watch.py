@@ -81,14 +81,23 @@ def tiiny_watch_tick():
             continue
         seen_urls.add(url)
         CTX.app = app
-        prev = TIINY_SEEN.setdefault(url, {"up": None, "models": frozenset(), "down": 0.0, "fault": None})
+        prev = TIINY_SEEN.setdefault(url, {"up": None, "models": frozenset(), "misses": 0, "fault": None})
         try:
             st = tiiny("/api/v1/npu/status", timeout=10, retries=False)
-            ids = frozenset(running_ids())
+            r = tiiny("/api/v1/models/running", timeout=15, retries=False)
+            inst = r.get("instances") or {}
+            # Loading counts as loaded: a model the phone is swapping in isn't a restart.
+            ids = frozenset(m.get("model_id") if isinstance(m, dict) else m
+                            for m in (inst.get("running") or []) + (inst.get("pending") or []) + (r.get("pending") or [])
+                            if (m.get("model_id") if isinstance(m, dict) else m))
+        except RuntimeError as e:
+            # Only "can't be reached" counts as away; a busy answer (502/503/504, the phone loading a model) doesn't.
+            if "can't be reached" in str(e):
+                prev["misses"] += 1
+                if prev["misses"] >= 2:
+                    prev["up"] = False
+            continue
         except Exception:
-            if prev["up"]:
-                prev["down"] = time.time()
-            prev["up"] = False
             continue
         n = st.get("npu") or {}
         reason = n.get("reason") or n.get("failure")
@@ -100,6 +109,8 @@ def tiiny_watch_tick():
         fault = at if isinstance(reason, dict) and at else 0.0
         if prev["fault"] is not None and fault > prev["fault"]:
             why = "its NPU reported a fault (" + " ".join(str(x) for x in (reason.get("code"), reason.get("message")) if x) + ")"
+        # Not reached twice in a row (a minute or more apart), then back with nothing loaded. A restart quicker than the
+        # watch's minute isn't seen this way.
         elif prev["up"] is False and prev["models"] and not ids and not RUN_LOCK.locked() and CURRENT_JOB["id"] is None:
             why = "it didn't answer for a while and came back with none of its models loaded"
         # The first reading only sets where things stand: a fault from before the agent started isn't news.
@@ -109,7 +120,7 @@ def tiiny_watch_tick():
             log(f"The Tiiny seems to have restarted: {why}. Loaded before: {gone}.")
             tell_all("The Tiiny restarted", f"The Tiiny seems to have restarted by itself: {why}. Loaded before: {gone}. "
                      "If it's locked now, Tiiny Remote unlocks it when it next connects at home.")
-        prev.update(up=True, models=ids, down=0.0)
+        prev.update(up=True, models=ids, misses=0)
 
 
 # ---------- the night check ----------
@@ -190,8 +201,9 @@ CHECK_DONE = {}  # app -> the day its check last ran
 def check_tick():
     for app, cfg in configs().items():
         CTX.app = app
-        nc = cfg.get("night_check") or {}
-        if nc.get("on") is False or not (cfg.get("tiiny") or {}).get("url"):
+        nc = cfg.get("night_check") if isinstance(cfg.get("night_check"), dict) else {}
+        t0 = cfg.get("tiiny") if isinstance(cfg.get("tiiny"), dict) else {}
+        if nc.get("on") is False or not t0.get("url"):
             continue
         t = nc.get("time") if re.fullmatch(r"\d{1,2}:\d{2}", str(nc.get("time") or "")) else CHECK_TIME
         now = dt.datetime.now(zone())
@@ -206,6 +218,21 @@ def check_tick():
         run_check(app, push=True)
 
 
+CHECK_LOCK = threading.Lock()
+CHECK_LAST = {}  # app -> (when, result) of the last check asked by the app
+
+
+def check_now(app):
+    """/check?now=1: one at a time, and at most once a minute per app (each run logs into every mailbox)."""
+    with CHECK_LOCK:
+        last = CHECK_LAST.get(app)
+        if last and time.time() - last[0] < 60:
+            return last[1]
+        r = run_check(app)
+        CHECK_LAST[app] = (time.time(), r)
+        return r
+
+
 def run_check(app, push=False):
     r = night_check(app)
     with LOCK:
@@ -217,8 +244,10 @@ def run_check(app, push=False):
     log(f"Night check ({app}): " + (f"{len(bad)} problem(s): " + ", ".join(i["name"] for i in bad) if bad else "all fine"))
     if push and bad:
         CTX.app = app
+        # Only the names go out: a server's error text can carry a login name, and a public ntfy topic can be read by
+        # anyone who guesses it. The details are in the app (Test → System test).
         notify("Night check: " + ", ".join(i["name"] for i in bad),
-               "\n".join(f"✗ {i['name']}: {i['detail']}" for i in bad) + "\n\nTiiny Remote → Test shows it all; 🔬 Analyse looks into it.")
+               "Not working: " + ", ".join(i["name"] for i in bad) + ". Tiiny Remote → Test shows why; 🔬 Analyse looks into it.")
     return r
 
 
