@@ -216,13 +216,27 @@ class Projects(filesDir: File) {
     }
 
     /** The pieces of [pid]'s files that best match [query]; null when the project has no files. */
+    /** Each file's pieces, kept while the file is unchanged (5.8.21): before, every question read and split every file again. */
+    private val pieceCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<String>>>()
+
+    private fun piecesOf(pid: String, did: String): List<String> {
+        val f = textFile(pid, did)
+        val key = f.path
+        val stamp = f.lastModified() xor f.length()
+        pieceCache[key]?.takeIf { it.first == stamp }?.let { return it.second }
+        val ps = pieces(runCatching { CodeSeal.readText(f) }.getOrDefault(""))
+        if (pieceCache.size > 200) pieceCache.clear()
+        pieceCache[key] = stamp to ps
+        return ps
+    }
+
     fun retrieve(c: DeviceClient, pid: String, query: String, models: List<ModelInfo>, p: Progress, picks: Map<String, String> = emptyMap()): Retrieval? {
         val docs = docs(pid)
         if (docs.isEmpty()) return null
         // (file name, piece, file index)
         val all = ArrayList<Triple<String, String, Int>>()
         val perDoc = docs.mapIndexed { di, d ->
-            val ps = pieces(runCatching { CodeSeal.readText(textFile(pid, d.id)) }.getOrDefault(""))
+            val ps = piecesOf(pid, d.id)
             ps.forEach { all.add(Triple(d.name, it, di)) }
             ps
         }

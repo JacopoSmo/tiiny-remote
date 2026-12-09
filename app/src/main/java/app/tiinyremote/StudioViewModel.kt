@@ -1057,7 +1057,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         depth == "auto" -> {
                             // A d3 decision model, when loaded, picks it (right 12 of 12 in the decision test, 0.1 s; the
                             // helper 4 of 12). Else the helper, if asked (Settings); else, or when it fails, the app's own rule.
+                            // Kept ready (Always ready) but unloaded meanwhile (Create needed the room): loaded first (5.8.21).
+                            val wantD3 = if (cfg.keepDecide && decided == null && question.isNotBlank()) models.firstOrNull {
+                                it.isDecider && (cfg.decisionModel.isBlank() || it.id == cfg.decisionModel)
+                            } else null
                             val decider = models.firstOrNull { it.isDecider && it.running }
+                                ?: wantD3?.takeIf { loadFirst(c, cfg, it, "picking the thinking depth") { m -> setStatus(id, m) } }
                             val byD3 = decided ?: if (decider != null && question.isNotBlank()) try {
                                 DecisionTest.d3(c, decider.id, question, timeoutSec = 5).first
                             } catch (e: Exception) {

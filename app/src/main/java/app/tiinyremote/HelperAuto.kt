@@ -88,3 +88,34 @@ internal fun helperFirst(app: android.app.Application, c: DeviceClient, st: AppS
         null
     }
 }
+
+/**
+ * A supporting model loaded before its task, not during it (5.8.21): d3 before an answer on Auto, the embedding model
+ * before a project search, the prompt helper before an image, the cut-out model before a 3D model. Only into free room
+ * (nothing is unloaded for it), never while something loads or a test runs; waits for the load. Returns true when the
+ * model is loaded now (it was already, or just loaded).
+ */
+internal fun loadFirst(c: DeviceClient, st: AppSettings, model: ModelInfo?, why: String, status: (String) -> Unit = {}): Boolean {
+    if (model == null) return false
+    if (model.running) return true
+    if (NpuGate.testing) return false
+    val models = runCatching { TiinyApi(st.tiinyUrl, st.apiKey).catalog().models }.getOrNull() ?: return false
+    val now = models.firstOrNull { it.id == model.id } ?: return false
+    if (now.running) return true
+    if (models.any { it.status == "loading" }) return false
+    val used = models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
+    val need = now.npuUsage ?: return false
+    if (used + need > 100 - NPU_MARGIN) {
+        ApiLog.add("${now.name} isn't loaded and there's no free room for it, so $why goes without it", "Models")
+        return false
+    }
+    status("Loading ${now.name} first ($why)…")
+    ApiLog.add("Loading ${now.name} before $why (a load while a model writes may upset the NPU)", "Models")
+    return try {
+        Tools.launch(c, now.id, Progress({ _, _ -> }, { false }), wait = true)
+        true
+    } catch (e: Exception) {
+        ApiLog.add("Couldn't load ${now.name} first (${e.message}); $why goes without it", "Models")
+        false
+    }
+}

@@ -265,6 +265,18 @@ internal fun NightQueue(st: StudioViewModel) {
                 st.syncNas()
             }
         }) { Icon(Icons.Filled.PlayArrow, contentDescription = "Run now", tint = MaterialTheme.colorScheme.primary) }
+        // ⏩ Answer now (agent 2.9.5): a chat job writing right now ends with what it has, as done.
+        if (j.status == "running" && j.kind == "chat" && NasAgent.featuresKnown(NightShift.connectors(ctx))?.contains("answer") == true) TextButton(onClick = {
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    NasAgent.answerNow(NightShift.connectors(ctx), j.id)
+                    ApiLog.add("\"${j.title}\": ⏩ ends with what it has written", "Automate")
+                } catch (e: Exception) {
+                    ApiLog.add("Couldn't end \"${j.title}\" now: ${e.message}", "Automate", isProblem = true)
+                }
+                st.syncNas()
+            }
+        }) { BtnLabel("Answer now", symbol = "⏩") }
         IconButton(onClick = { out = j }) { Icon(Icons.Filled.Close, contentDescription = "Take it out", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     // ✕ asks first: a job taken out by mistake (a night's quality test) can't be put back.

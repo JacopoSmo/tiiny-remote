@@ -442,7 +442,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val need = (plan.npuRequired ?: return emptyList()) - (plan.npuAvailable ?: return emptyList()) +
             (if (plan.marginTaken) 0.0 else NPU_MARGIN)
         val loaded = _state.value.models.filter { it.running && it.id != targetId && it.npuUsage != null }
-        val ids = Tools.pickRoom(loaded.associate { it.id to it.npuUsage!! }, need)
+        // A Create model (image, video, 3D, sound): the helper and d3 go first (5.8.21).
+        val target = _state.value.models.firstOrNull { it.id == targetId }
+        val create = target != null && !target.isChat && !target.isDecider && !target.isEmbedder && !target.isReranker && !target.isAsr && !target.isOcr
+        val ids = Tools.pickRoom(loaded.associate { it.id to it.npuUsage!! }, need, keepFirst = create)
         return ids.mapNotNull { id -> loaded.firstOrNull { it.id == id } }
     }
 
