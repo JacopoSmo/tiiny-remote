@@ -221,8 +221,16 @@ class AutoStore(context: Context) {
     }
 
     fun saveAutomations(list: List<Automation>) = synchronized(LOCK) {
+        // The last NAS automation removed here, on purpose (5.8.21): the NAS agent may then clear its list too. An
+        // empty list for another reason (a fresh install, a damaged file) leaves the NAS's automations as they are.
+        val nasBefore = automations().any { it.where == "nas" }
+        val nasAfter = list.any { it.where == "nas" }
+        if (nasBefore != nasAfter) prefs.edit().putBoolean("nas_emptied", !nasAfter).apply()
         write(File(dir, "automations.json"), JSONArray(list.map { it.json() }).toString())
     }
+
+    /** The last NAS automation was removed in this app (not lost): the agent may take the empty list. */
+    fun nasEmptiedOnPurpose() = prefs.getBoolean("nas_emptied", false)
 
     fun runs(): List<AutoRun> = synchronized(LOCK) {
         try {

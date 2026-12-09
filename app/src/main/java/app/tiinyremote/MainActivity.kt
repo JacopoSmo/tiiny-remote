@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -27,7 +26,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 
 class MainActivity : androidx.fragment.app.FragmentActivity() {
-    private val vm: MainViewModel by viewModels()
+    // Kept by the app, not this screen (5.8.21): with "Stay connected" its checks and unlocking go on after the screen
+    // is closed or swiped away, as long as Android keeps the app running (its background notice sees to that).
+    private val vm: MainViewModel by lazy {
+        androidx.lifecycle.ViewModelProvider(
+            application as TiinyApp, androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.getInstance(application),
+        )[MainViewModel::class.java]
+    }
 
     companion object {
         /** Extra naming the screen to open (from a notification): "automations". */
@@ -75,6 +80,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         NasAgent.init(this) // which app this is for the NAS agent (normal or exp)
         // The daily update check (Settings) is kept scheduled, or cancelled, to match the setting.
         AppUpdate.schedule(this, Store(this).load().dailyUpdateCheck)
+        NightCheck.schedule(this)
+        AutoBackup.schedule(this)
         // Scheduled automations stay queued (after an update, say); what's already waiting is kept.
         AutoScheduler.scheduleAll(this)
         // Only on a fresh start: rebuilt after a rotation or a theme change, the launch request isn't run again.

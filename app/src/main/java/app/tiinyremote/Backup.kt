@@ -140,9 +140,16 @@ object Backup {
                     val rel = f.relativeTo(root).invariantSeparatorsPath
                     val part = if (top == "files") rel.substringAfter('/').substringBefore('/').let { if ('/' in rel.substringAfter('/')) it else "(app files)" } else "settings"
                     step(part)
-                    zip.putNextEntry(ZipEntry(rel))
-                    f.inputStream().use { it.copyTo(zip, 1 shl 16) }
-                    zip.closeEntry()
+                    // Sealed with this phone's key (an encrypted chat): opened, so it goes in readable only inside the
+                    // backup's encryption, and is sealed again with the new phone's key on restore (5.8.21).
+                    val open = PhoneSealed.open(rel, f)
+                    if (open != null) {
+                        zip.putNextEntry(ZipEntry("sealed/$rel")); zip.write(open.toByteArray(Charsets.UTF_8)); zip.closeEntry()
+                    } else {
+                        zip.putNextEntry(ZipEntry(rel))
+                        f.inputStream().use { it.copyTo(zip, 1 shl 16) }
+                        zip.closeEntry()
+                    }
                     val (n, b) = count[part] ?: (0 to 0L)
                     count[part] = (n + 1) to (b + f.length())
                 }
@@ -173,16 +180,17 @@ object Backup {
                 while (true) {
                     val e = zip.nextEntry ?: break
                     val name = e.name
+                    val plain = name.removePrefix("sealed/")
                     // Only what a backup holds, and nothing that could lead outside the app's folder.
-                    val ok = name == "secrets.json" || (name.startsWith("files/") || name.startsWith("shared_prefs/")) &&
-                        ".." !in name.split('/') && !name.startsWith("/")
+                    val ok = name == "secrets.json" || (plain.startsWith("files/") || plain.startsWith("shared_prefs/")) &&
+                        ".." !in name.split('/') && !name.startsWith("/") && (plain == name || PhoneSealed.sealable(plain))
                     if (!ok || e.isDirectory) continue
                     val f = File(stage, name)
                     if (!f.canonicalPath.startsWith(stage.canonicalPath + File.separator)) continue
                     step(name.substringAfter('/').substringBefore('/'))
                     f.parentFile?.mkdirs()
                     // The passwords never lie on disk in plain text, not even while the restore waits for "Restore".
-                    if (name == "secrets.json") f.writeText(Crypto.encrypt(zip.readBytes().toString(Charsets.UTF_8)))
+                    if (name == "secrets.json" || name != plain) f.writeText(Crypto.encrypt(zip.readBytes().toString(Charsets.UTF_8)))
                     else f.outputStream().use { zip.copyTo(it, 1 shl 16) }
                 }
                 // Read to the sealed end: a backup cut short (pieces missing at the end) is refused, not half restored.
@@ -212,6 +220,11 @@ object Backup {
             if (!from.renameTo(to)) { from.copyRecursively(to, overwrite = true) }
         }
         if (secrets != null) File(root, "files/.restore_secrets").writeText(Crypto.encrypt(secrets))
+        // The opened chats, still sealed with this phone's key for the moment; sealed for good at the next start.
+        File(stage, "sealed").takeIf { it.isDirectory }?.let { sealed ->
+            val to = File(root, "files/.restore_sealed").apply { deleteRecursively() }
+            if (!sealed.renameTo(to)) sealed.copyRecursively(to, overwrite = true)
+        }
         stage.deleteRecursively()
     }
 
@@ -219,6 +232,22 @@ object Backup {
     fun applySecrets(ctx: Context) {
         // A restore left waiting (the app closed while "Ready to restore" showed): its unpacked copy goes.
         File(data(ctx), "restore_stage").takeIf { it.exists() }?.deleteRecursively()
+        // Encrypted chats from the backup: sealed with this phone's own key, in their place.
+        File(ctx.filesDir, ".restore_sealed").takeIf { it.isDirectory }?.let { dir ->
+            val root = data(ctx)
+            dir.walkTopDown().filter { it.isFile }.forEach { f ->
+                val rel = f.relativeTo(dir).invariantSeparatorsPath
+                runCatching {
+                    val text = Crypto.decrypt(f.readText()) ?: return@runCatching
+                    PhoneSealed.seal(rel, text)?.let { b ->
+                        val to = File(root, rel)
+                        to.parentFile?.mkdirs()
+                        File(to.parentFile, to.name + ".part").apply { writeBytes(b); if (!renameTo(to)) { copyTo(to, overwrite = true); delete() } }
+                    }
+                }.onFailure { ApiLog.add("Restore: $rel couldn't be sealed again (${it.javaClass.simpleName})", "Automate", isProblem = true) }
+            }
+            dir.deleteRecursively()
+        }
         val f = File(ctx.filesDir, ".restore_secrets")
         if (!f.exists()) return
         runCatching {
@@ -244,5 +273,109 @@ object Backup {
     fun parseList(json: String): List<Entry> {
         val a = JSONObject(json).optJSONArray("backups") ?: JSONArray()
         return (0 until a.length()).map { a.getJSONObject(it) }.map { Entry(it.getString("name"), it.optLong("size"), it.optLong("time")) }
+    }
+}
+
+
+/**
+ * Files sealed with this phone's key, which no other phone can open: encrypted chats. A backup carries them opened
+ * (inside its own encryption) and a restore seals them again with the new phone's key (5.8.21).
+ */
+internal object PhoneSealed {
+    private val CHAT = Regex("files/chats/([A-Za-z0-9_-]{1,80})\\.json")
+
+    fun sealable(rel: String) = CHAT.matches(rel) || CodeSeal.sealable(rel)
+
+    /** The file's content opened, when it's sealed and this phone can open it; null otherwise (it goes in as it is). */
+    fun open(rel: String, f: File): String? {
+        CHAT.matchEntire(rel)?.let { m ->
+            if (f.length() > 64L shl 20) return null
+            val o = runCatching { JSONObject(f.readText()) }.getOrNull() ?: return null
+            if (!ChatCrypt.isEncrypted(o)) return null
+            return runCatching { ChatCrypt.open(o, m.groupValues[1]).toString() }.getOrNull()
+        }
+        return CodeSeal.openForBackup(rel, f)
+    }
+
+    /** [text] sealed again with this phone's key, as the file at [rel] holds it. */
+    fun seal(rel: String, text: String): ByteArray? {
+        CHAT.matchEntire(rel)?.let { m -> return ChatCrypt.seal(JSONObject(text), m.groupValues[1]).toString().toByteArray(Charsets.UTF_8) }
+        return CodeSeal.sealForRestore(rel, text)
+    }
+}
+
+/**
+ * 📅 Weekly backup to the NAS (5.8.21, off unless turned on): at night, while charging, on the home Wi-Fi, with the
+ * backup password remembered on this phone (sealed with its keystore key). Checked once a day; it backs up when the
+ * last one is six days old or more.
+ */
+object AutoBackup {
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("auto_backup", Context.MODE_PRIVATE)
+    fun on(ctx: Context) = prefs(ctx).getBoolean("on", false)
+    fun last(ctx: Context) = prefs(ctx).getLong("last", 0L)
+    fun lastError(ctx: Context): String? = prefs(ctx).getString("error", null)
+
+    fun set(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean("on", on).apply()
+        schedule(ctx)
+    }
+
+    fun schedule(ctx: Context) {
+        val wm = androidx.work.WorkManager.getInstance(ctx.applicationContext)
+        if (on(ctx)) wm.enqueueUniquePeriodicWork(
+            "auto-backup", androidx.work.ExistingPeriodicWorkPolicy.KEEP,
+            androidx.work.PeriodicWorkRequestBuilder<AutoBackupWorker>(1, java.util.concurrent.TimeUnit.DAYS)
+                .setConstraints(
+                    androidx.work.Constraints.Builder()
+                        .setRequiredNetworkType(androidx.work.NetworkType.UNMETERED)
+                        .setRequiresCharging(true)
+                        .setRequiresDeviceIdle(true)
+                        .build(),
+                ).build(),
+        ) else wm.cancelUniqueWork("auto-backup")
+    }
+
+    /** Packs, encrypts and sends one backup; the same steps as "Back up now". */
+    fun run(app: Context, c: Connectors, pw: CharArray, step: (String) -> Unit = {}, progress: (Float) -> Unit = {}): Long {
+        val file = File(app.cacheDir, "backup.trb")
+        try {
+            Backup.create(app, pw) { step("Packing: $it") }
+            step("Sending to the NAS")
+            NasAgent.uploadBackup(c, Backup.newName(), file, progress)
+            return file.length()
+        } finally {
+            file.delete() // also when sending failed: no copy left lying in the cache
+        }
+    }
+
+    internal fun done(ctx: Context, error: String?) {
+        prefs(ctx).edit().apply { if (error == null) putLong("last", System.currentTimeMillis()).remove("error") else putString("error", error) }.apply()
+    }
+}
+
+class AutoBackupWorker(ctx: Context, params: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext
+        if (!AutoBackup.on(app) || System.currentTimeMillis() - AutoBackup.last(app) < 6 * 86_400_000L) return Result.success()
+        val hour = java.time.LocalTime.now().hour
+        val s = Store(app).load()
+        val c = AutoStore(app).connectors()
+        val pw = Store(app).backupPassword()
+        // At night, at home (the Tiiny's network), with the NAS agent and a remembered password; else the next day.
+        if (hour !in 0..5 || !c.nasReady || pw == null || Vpn.onHomeNetwork(app, s.tiinyUrl) != true) return Result.success()
+        return try {
+            Background.set(app, "backup", "Backing up to the NAS")
+            val size = AutoBackup.run(app, c, pw.toCharArray())
+            AutoBackup.done(app, null)
+            ApiLog.add("Weekly backup: sent to the NAS (${Backup.mb(size)}, encrypted)", "Automate")
+            Result.success()
+        } catch (e: Exception) {
+            val why = e.message ?: e.javaClass.simpleName
+            AutoBackup.done(app, why)
+            ApiLog.add("Weekly backup failed: $why", "Automate", isProblem = true)
+            Result.success()
+        } finally {
+            Background.set(app, "backup", null)
+        }
     }
 }

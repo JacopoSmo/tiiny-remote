@@ -1,22 +1,34 @@
 package app.tiinyremote
 
 import android.content.Context
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import java.util.concurrent.TimeUnit
 
 /**
- * 🩺 Nightly System test (Settings → In the background, off unless turned on): once a night between 3 and 5,
- * while the app runs (with Stay connected on it does in the background). A notice only when something fails; tapping
- * it opens 🔬 Analyse with the night's log.
+ * 🩺 Nightly System test (Settings → In the background, off unless turned on): once a day from 3:00, while the app
+ * runs, or (5.8.21) in the background once the phone is online again: a phone in flight mode overnight runs it in the
+ * morning. The NAS agent checks its side at 03:40 (agent 2.9.5) and its result is part of it. A notice only when
+ * something fails; tapping it opens 🔬 Analyse with the night's log.
  */
 object NightCheck {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("night_check", Context.MODE_PRIVATE)
     fun on(ctx: Context) = prefs(ctx).getBoolean("on", false)
-    fun set(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("on", on).apply()
+    fun set(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean("on", on).apply()
+        schedule(ctx)
+    }
 
-    /** Now's the time: on, between 3:00 and 5:00, and not run yet today. */
+    /** Now's the time: on, from 3:00 until noon (a phone offline at night catches up in the morning), not run today. */
     fun due(ctx: Context): Boolean {
         if (!on(ctx)) return false
         val now = java.time.LocalDateTime.now()
-        if (now.hour !in 3..4) return false
+        if (now.hour !in 3..11) return false
         return prefs(ctx).getString("day", "") != now.toLocalDate().toString()
     }
 
@@ -27,5 +39,36 @@ object NightCheck {
         val bad = r.checks.filter { it.state == "fail" && it.name != "App updates" }
         if (bad.isEmpty()) return
         Notifier.nightCheck(ctx, "Night check: ${bad.size} problem${if (bad.size == 1) "" else "s"}", bad.joinToString("\n") { it.line() }, r.at)
+    }
+
+    /** The background part: every hour while there's a network; it runs the check only when it's due. */
+    fun schedule(ctx: Context) {
+        val wm = WorkManager.getInstance(ctx.applicationContext)
+        if (on(ctx)) wm.enqueueUniquePeriodicWork(
+            "night-check", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<NightCheckWorker>(1, TimeUnit.HOURS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(),
+        ) else wm.cancelUniqueWork("night-check")
+    }
+}
+
+/** The System test in the background, when it's due and the app's screen hasn't run it (5.8.21). */
+class NightCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext as android.app.Application
+        if (!NightCheck.due(app)) return Result.success()
+        NightCheck.ran(app)
+        val at = System.currentTimeMillis()
+        val out = ArrayList<SysCheck>()
+        try {
+            systemChecks(app, Store(app).load(), null) { out += it }
+        } catch (e: Exception) {
+            out += SysCheck("Morning check", "fail", (e.message ?: e.javaClass.simpleName).take(160))
+        }
+        val r = SystemReport(out.toList(), at)
+        app.getSharedPreferences("tiiny_remote_studio", Context.MODE_PRIVATE).edit().putString("system_last", r.json()).apply()
+        ApiLog.add(r.text(), "Test", isProblem = out.any { it.state == "fail" })
+        NightCheck.report(app, r)
+        return Result.success()
     }
 }

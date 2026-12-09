@@ -680,9 +680,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             while (true) {
                 delay(60_000)
                 tick++
-                // With the screen off, every 5 minutes is enough (a locked Tiiny is still unlocked within a minute).
-                val slow = (!Pace.screenOn(app) || Pace.saver(app)) && _state.value.device != DeviceState.LOCKED
-                if (!Background.visible && settings.stayConnected && (!slow || tick % 5 == 0)) refresh()
+                // With the screen off, every 5 minutes is enough; on battery saver every 15 (5.8.21). A locked Tiiny is
+                // still unlocked within a minute.
+                val locked = _state.value.device == DeviceState.LOCKED
+                val every = if (locked) 1 else if (Pace.saver(app)) 15 else if (!Pace.screenOn(app)) 5 else 1
+                if (!Background.visible && settings.stayConnected && tick % every == 0) refresh()
                 // 🌡 Heat alert while the app is away: the temperatures every 5 minutes.
                 if (!Background.visible && settings.stayConnected && tick % 5 == 0 && HeatAlert.on(app)) readStats()
             }
@@ -829,7 +831,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        // The screen is gone (swiped away): "Stay connected" ran here and stopped with it, so its notice goes too.
+        // Kept by the app itself (5.8.21), so this runs only when the app's process ends: its notice goes too.
         Background.set(getApplication(), Background.CONNECTED, null)
         super.onCleared()
     }

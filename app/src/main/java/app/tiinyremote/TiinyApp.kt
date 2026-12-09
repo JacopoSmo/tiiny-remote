@@ -3,12 +3,16 @@ package app.tiinyremote
 import android.app.Application
 
 /** Starts before anything else, in every part of the app (screens and background work alike). */
-class TiinyApp : Application() {
+class TiinyApp : Application(), androidx.lifecycle.ViewModelStoreOwner {
+    /** The app's own view models (the connection's, 5.8.21): they live as long as the app, not one screen. */
+    override val viewModelStore = androidx.lifecycle.ViewModelStore()
+
     override fun onCreate() {
         super.onCreate()
         CrashNote.install(this) // first: a crash anywhere after this is written down for the next start
         // The NAS agent's pinned certificates and the app's name: also for work WorkManager starts with no screen open.
         NasAgent.init(this)
+        CodeSeal.init(this) // Code and project files sealed while the app lock is on (5.8.21)
         // Files shared last time (a chat as PDF or text, a project as .zip): the other app has them by now. An encrypted
         // chat's export doesn't stay on the phone in plain text.
         // Only those older than an hour: a share the other app is still reading (Android restarted the app for it) stays.

@@ -742,7 +742,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Column(Modifier.weight(1f)) {
                     Text("Stay connected in the background", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "A silent notification keeps the app checking the Tiiny every minute (every 5 minutes with the screen off or on battery saver; a locked Tiiny still every minute), so it unlocks it after a restart even when closed. A little battery.",
+                        "A silent notification keeps the app checking the Tiiny every minute (every 5 minutes with the screen off, 15 on battery saver; a locked Tiiny still every minute), so it unlocks it after a restart, also with the app closed or swiped away. A little battery.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -758,7 +758,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Column(Modifier.weight(1f)) {
                     Text("🩺 System test each night", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "Between 3 and 5, while the app runs in the background (Stay connected helps; swiped away from recent apps, it doesn't run). A notification only when something fails (a newer app version doesn't count); tapping it opens 🔬 Analyse for that night.",
+                        "From 3:00, once a day: in the background, or in the morning once the phone is online again (flight mode at night is fine). The NAS agent checks its side at 03:40 (agent 2.9.5). A notification only when something fails (a newer app version doesn't count); tapping it opens 🔬 Analyse.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

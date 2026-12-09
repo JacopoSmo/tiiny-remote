@@ -330,6 +330,22 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         encryptWhy?.let { w -> ScaledAlertDialog(onDismissRequest = { encryptWhy = null }, title = { Text("🔒 Encrypt this chat") }, text = { Text(w) },
             confirmButton = { TextButton(onClick = { encryptWhy = null }) { Text("OK") } }) }
+        // The model wants to read a page outside its search results (5.8.21): asked once per site, the whole address shown.
+        val siteAsk by SiteConsent.ask.collectAsState()
+        val askCtx = LocalContext.current
+        siteAsk?.let { a ->
+            ScaledAlertDialog(
+                onDismissRequest = { SiteConsent.answer(askCtx, false) },
+                title = { Text("🌐 Read ${a.host}?") },
+                text = {
+                    Text("The model wants to read a page that isn't from this chat's search results:\n\n${a.url.take(300)}\n\n" +
+                        "Allow ${a.host} for chats? It's asked once per site. A page could have asked the model to open an " +
+                        "address carrying parts of this chat, so allow only what you expect.", style = MaterialTheme.typography.bodySmall)
+                },
+                confirmButton = { TextButton(onClick = { SiteConsent.answer(askCtx, true) }) { BtnLabel("Allow", symbol = "✓") } },
+                dismissButton = { TextButton(onClick = { SiteConsent.answer(askCtx, false) }) { BtnLabel("No", symbol = "✕") } },
+            )
+        }
         // 🔁 Another model: pick one; one that isn't loaded is loaded first, then asked.
         anotherFor?.let { q ->
             val others = s.models.filter { it.isChat && it.id != model?.id && (q.image == null || it.seesImages) }

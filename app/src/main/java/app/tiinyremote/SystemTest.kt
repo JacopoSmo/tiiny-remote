@@ -61,7 +61,22 @@ fun Tests.systemTest(vm: MainViewModel) {
     _system.value = SystemReport(running = true, at = System.currentTimeMillis())
     scope.launch {
         val out = ArrayList<SysCheck>()
-        fun add(c: SysCheck) { out += c; _system.value = _system.value.copy(checks = out.toList()) }
+        try {
+            systemChecks(app, vm.settings, vm) { c -> out += c; _system.value = _system.value.copy(checks = out.toList()) }
+        } finally {
+            val done = SystemReport(out.toList(), _system.value.at, running = false)
+            _system.value = done
+            keepSystem(done)
+            ApiLog.add(done.text(), "Test", isProblem = out.any { it.state == "fail" })
+        }
+    }
+}
+
+/**
+ * Every check of the System test, each handed to [add] as it's done. Without [vm] (the morning check in the
+ * background, 5.8.21) nothing is unlocked and the VPN is read directly.
+ */
+internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, vm: MainViewModel?, add: (SysCheck) -> Unit) {
         suspend fun check(name: String, block: () -> SysCheck) = add(
             try {
                 withContext(Dispatchers.IO) { block() }
@@ -69,9 +84,8 @@ fun Tests.systemTest(vm: MainViewModel) {
                 SysCheck(name, "fail", (e.message ?: e.javaClass.simpleName).take(160), hintFor(name, e.message.orEmpty()))
             },
         )
-        val s = vm.settings
         val conn = withContext(Dispatchers.IO) { AutoStore(app).connectors() }
-        try {
+        run {
             // The Tiiny: reachable with the key, unlocked (unlocked here only if it's locked), TiinyOS.
             if (!s.tiinyConfigured) add(SysCheck("Tiiny", "skip", "not set up", "Settings → Tiiny"))
             else {
@@ -99,10 +113,11 @@ fun Tests.systemTest(vm: MainViewModel) {
                     }
                 }
             }
-            val device = vm.state.value.device
+            val device = vm?.state?.value?.device
             val locked = device == DeviceState.LOCKED
             when {
                 !s.tiinyConfigured -> {}
+                vm == null -> add(SysCheck("Unlock Tiiny", "skip", "not tried by the morning check: the app unlocks when it next connects"))
                 device != DeviceState.ONLINE && !locked -> add(SysCheck("Unlock Tiiny", "skip", "the Tiiny doesn't answer now, so whether it's locked is unknown"))
                 !locked -> add(SysCheck("Unlock Tiiny", "ok", "unlocked; nothing to do"))
                 !vm.canUnlock(s) -> add(SysCheck("Unlock Tiiny", "fail", "locked, and no way to unlock is set up", "Settings → Unlocking after a restart: the Tiiny's password"))
@@ -181,6 +196,16 @@ fun Tests.systemTest(vm: MainViewModel) {
                     if (!s.nightShift) SysCheck("Night shift", "skip", "off", "Settings → Night shift")
                     else SysCheck("Night shift", "ok", "on, %02d:00 to %02d:00".format(s.nightFrom, s.nightTo)),
                 )
+                // The agent's own night check (agent 2.9.5), run now: what the NAS reaches.
+                if (NasAgent.features(conn)?.contains("check") == true) check("NAS: night check") {
+                    val r = NasAgent.check(conn, now = true)
+                    val items = r.optJSONArray("items")
+                    val bad = (0 until (items?.length() ?: 0)).mapNotNull { items!!.optJSONObject(it) }.filter { !it.optBoolean("ok") }
+                    if (items == null) SysCheck("NAS: night check", "skip", "no answer")
+                    else if (bad.isEmpty()) SysCheck("NAS: night check", "ok", "${items.length()} checks from the NAS, all fine")
+                    else SysCheck("NAS: night check", "fail", bad.joinToString("; ") { it.optString("name") + ": " + it.optString("detail") }.take(300),
+                        "The NAS sees these: check them on the NAS's side (its connectors, its disk)")
+                }
                 check("Temperatures") {
                     val t = NasAgent.temps(conn)
                     when {
@@ -208,7 +233,10 @@ fun Tests.systemTest(vm: MainViewModel) {
                 if (AppUpdate.newer(r.version, now)) SysCheck("App updates", "fail", "${r.version} is out; this is $now", "Settings → App updates → Install")
                 else SysCheck("App updates", "ok", "$now is the newest")
             }
-            val vpn = vm.state.value.vpn
+            val vpn = vm?.state?.value?.vpn ?: VpnStatus(
+                wireguardInstalled = Vpn.installed(app), permitted = Vpn.permitted(app), active = Vpn.active(app),
+                onHome = if (s.tiinyUrl.isBlank()) null else Vpn.onHomeNetwork(app, s.tiinyUrl),
+            )
             add(
                 when {
                     !vpn.wireguardInstalled -> SysCheck("VPN (WireGuard)", "skip", "WireGuard isn't on this phone")
@@ -216,13 +244,7 @@ fun Tests.systemTest(vm: MainViewModel) {
                     else -> SysCheck("VPN (WireGuard)", "ok", (if (vpn.active) "on" else "off") + (vpn.onHome?.let { if (it) ", at home" else ", away from home" } ?: ""))
                 },
             )
-        } finally {
-            val done = SystemReport(out.toList(), _system.value.at, running = false)
-            _system.value = done
-            keepSystem(done)
-            ApiLog.add(done.text(), "Test", isProblem = out.any { it.state == "fail" })
         }
-    }
 }
 
 private const val NEWEST_TEXT = "the newest is"

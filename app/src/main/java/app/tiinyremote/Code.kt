@@ -51,6 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -537,7 +538,19 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                     }) { BtnLabel("Open in Chrome", symbol = "🌐", tag = "Chrome") }
                     androidx.compose.material3.IconButton(onClick = onClose) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
                 }
-                AndroidView(
+                // Sites the page tried to load from, not allowed yet: allowed here once, then the page loads again.
+                val waiting by SiteConsent.waiting.collectAsState()
+                var reload by remember { mutableStateOf(0) }
+                DisposableEffect(Unit) { SiteConsent.clearWaiting(); onDispose { SiteConsent.clearWaiting() } }
+                if (waiting.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    Text("This page wants to load from: ${waiting.sorted().joinToString(", ")}. Nothing is loaded from a site until you allow it (once per site).",
+                        style = MaterialTheme.typography.bodySmall)
+                    Row {
+                        TextButton(onClick = { SiteConsent.allow(ctx, "preview", waiting); SiteConsent.clearWaiting(); reload++ }) { BtnLabel("Allow these", symbol = "✓") }
+                        TextButton(onClick = { SiteConsent.clearWaiting() }) { BtnLabel("Not now", symbol = "✕") }
+                    }
+                }
+                androidx.compose.runtime.key(reload) { AndroidView(
                     factory = { c ->
                         android.webkit.WebView(c).apply {
                             settings.javaScriptEnabled = true
@@ -577,6 +590,12 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                                         if (!request.method.equals("GET", true)) {
                                             return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Only GET in the preview", emptyMap(), "".byteInputStream())
                                         }
+                                        // Asked once per site (5.8.21): nothing loads from a site you haven't allowed.
+                                        val site = SiteConsent.host(u.toString())
+                                        if (!SiteConsent.allowed(c, "preview", site)) {
+                                            SiteConsent.asked(site)
+                                            return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not allowed yet", emptyMap(), "".byteInputStream())
+                                        }
                                         return try {
                                             val (code, type, bytes) = WebSearch.previewGet(u.toString())
                                             val mime = type.substringBefore(';').trim().ifBlank { "application/octet-stream" }
@@ -596,7 +615,15 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                                     // unencrypted, so it's out of reach now.
                                     val f = java.io.File(u.path ?: "")
                                     if (u.scheme.equals("file", true) && f.extension.lowercase() in setOf("html", "htm") && f.isFile) {
-                                        return android.webkit.WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Content-Security-Policy" to PREVIEW_CSP), f.inputStream())
+                                        return android.webkit.WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Content-Security-Policy" to PREVIEW_CSP),
+                                            runCatching { CodeSeal.read(f) }.getOrDefault(ByteArray(0)).inputStream())
+                                    }
+                                    // The project's other files (scripts, styles, images): opened here, as they may be
+                                    // sealed (app lock on, 5.8.21).
+                                    if (u.scheme.equals("file", true) && f.isFile) {
+                                        val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase())
+                                            ?: when (f.extension.lowercase()) { "js", "mjs" -> "text/javascript"; "css" -> "text/css"; "json" -> "application/json"; "svg" -> "image/svg+xml"; else -> "application/octet-stream" }
+                                        return runCatching { android.webkit.WebResourceResponse(mime, null, CodeSeal.read(f).inputStream()) }.getOrNull()
                                     }
                                     return null
                                 }
@@ -635,7 +662,7 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().weight(1f).navigationBarsPadding(),
                     // Closed: the page stops (its timers, sounds and fetches), and the view is let go.
                     onRelease = { it.stopLoading(); it.destroy() },
-                )
+                ) }
             }
     }
 }

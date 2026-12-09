@@ -151,24 +151,15 @@ object PreviewServer {
         if (f.isDirectory) f = File(f, "index.html")
         if (!f.isFile) return reply(out, 404, "Not found")
         val type = MIME[f.extension.lowercase()] ?: "application/octet-stream"
-        // The length as announced, and exactly that much sent (a file still being written can't make them differ).
-        val size = f.length()
+        // Opened first (it may be sealed, app lock on, 5.8.21): the length as announced is exactly what's sent.
+        val body = try { CodeSeal.read(f) } catch (e: Exception) { return reply(out, 500, "Can't be opened") }
+        val size = body.size.toLong()
         out.write(
             ("HTTP/1.1 200 OK\r\nContent-Type: $type\r\nContent-Length: $size\r\nCache-Control: no-store\r\n" +
                 "Content-Security-Policy: $CSP\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n" +
                 "Connection: close\r\n\r\n").toByteArray(),
         )
-        if (method == "GET") f.inputStream().use { inp ->
-            val buf = ByteArray(64 * 1024)
-            var left = size
-            while (left > 0) {
-                val n = inp.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
-                if (n < 0) break
-                out.write(buf, 0, n)
-                left -= n
-            }
-            // Shorter than announced (changed meanwhile): the connection closes, and Chrome sees it as cut off.
-        }
+        if (method == "GET") out.write(body)
         out.flush()
     }
 

@@ -454,6 +454,9 @@ object WebSearch {
         return literal && runCatching { isLocal(java.net.InetAddress.getByName(host)) }.getOrDefault(true)
     }
 
+    /** A web address whose site is public (looked up): may be asked about (the chat's open_page, 5.8.21). */
+    fun isPublicUrl(url: String): Boolean = runCatching { checkPublic(URL(url)) }.isSuccess
+
     internal fun checkPublic(u: URL): java.net.InetAddress {
         if (u.protocol != "http" && u.protocol != "https") throw MediaException("Only web addresses (http/https) can be opened.")
         val host = u.host.trim('[', ']')

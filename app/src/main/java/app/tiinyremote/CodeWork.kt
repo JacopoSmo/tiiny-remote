@@ -141,7 +141,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadMsgs(p: String): List<CodeMsg> = try {
-        val a = JSONArray(File(meta(p), "chat.json").readText())
+        val a = JSONArray(CodeSeal.readText(File(meta(p), "chat.json")))
         (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { o ->
             CodeMsg(o.optString("role"), o.optString("text"), o.optJSONArray("steps")?.let { s -> (0 until s.length()).map { s.optString(it) } } ?: emptyList())
         }
@@ -153,7 +153,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val a = JSONArray()
         for (m in _msgs.value.takeLast(200)) a.put(JSONObject().put("role", m.role).put("text", m.text).put("steps", JSONArray(m.steps)))
         try {
-            File(meta(p), "chat.json").writeText(a.toString())
+            CodeSeal.writeText(File(meta(p), "chat.json"), a.toString())
         } catch (e: Exception) {
         }
     }
@@ -193,15 +193,14 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     fun read(path: String): String? = _current.value?.let { p -> safe(p, path)?.takeIf { it.isFile }?.let { textOf(it) } }
 
     private fun textOf(f: File): String? {
-        val b = f.readBytes()
+        val b = CodeSeal.read(f)
         return if (b.take(4000).any { it == 0.toByte() }) null else String(b, Charsets.UTF_8)
     }
 
     fun write(path: String, text: String): Boolean {
         val p = _current.value ?: return false
         val f = safe(p, path) ?: run { _note.value = "That path isn't allowed."; return false }
-        f.parentFile?.mkdirs()
-        f.writeText(text)
+        CodeSeal.writeText(f, text)
         refreshFiles()
         return true
     }
@@ -219,7 +218,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         ZipOutputStream(out.outputStream()).use { z ->
             for (f in _files.value) {
                 z.putNextEntry(ZipEntry("$p/${f.path}"))
-                File(dir(p), f.path).inputStream().use { it.copyTo(z) }
+                z.write(CodeSeal.read(File(dir(p), f.path)))
                 z.closeEntry()
             }
         }
@@ -565,7 +564,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 val content = a.optString("content")
                 f.parentFile?.mkdirs()
                 val existed = f.exists()
-                f.writeText(content)
+                CodeSeal.writeText(f, content)
                 steps.add("✎ ${if (existed) "rewrote" else "wrote"} $path (${kb(content.toByteArray().size)})")
                 "Written: $path (${content.length} characters)"
             }
@@ -584,7 +583,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     count == 0 -> "The text to replace wasn't found in $path: read it again and copy the piece exactly."
                     count > 1 -> "The text to replace occurs more than once in $path: include more of the lines around it."
                     else -> {
-                        f.writeText(t.replace(old, a.optString("new")))
+                        CodeSeal.writeText(f, t.replace(old, a.optString("new")))
                         steps.add("✎ edited $path")
                         "Edited: $path"
                     }
@@ -613,7 +612,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun gitTarget(): GitTarget? = _current.value?.let { p ->
         try {
-            val o = JSONObject(File(meta(p), "github.json").readText())
+            val o = JSONObject(CodeSeal.readText(File(meta(p), "github.json")))
             GitTarget(o.optString("owner"), o.optString("repo"), o.optString("branch", "main"),
                 o.optJSONArray("known")?.let { k -> (0 until k.length()).map { k.optString(it) }.toSet() } ?: emptySet(),
                 o.optString("default").takeIf { it.isNotBlank() })
@@ -623,7 +622,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun saveTarget(p: String, t: GitTarget) {
-        File(meta(p), "github.json").writeText(
+        CodeSeal.writeText(
+            File(meta(p), "github.json"),
             JSONObject().put("owner", t.owner).put("repo", t.repo).put("branch", t.branch).put("known", JSONArray(t.known.toList()))
                 .put("default", t.default ?: "").toString(),
         )
@@ -756,7 +756,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         } else if (ref.code == 404 || ref.code == 409) {
             // An empty repository has no branch yet: the first file through the simple API makes one.
             val first = _files.value.firstOrNull() ?: return@github "The project has no files to push."
-            val bytes = File(dir(p), first.path).readBytes()
+            val bytes = CodeSeal.read(File(dir(p), first.path))
             val r = gh("PUT", "$repo/contents/${first.path}", JSONObject().put("message", message.ifBlank { "First files from Tiiny Remote" })
                 .put("content", Base64.encodeToString(bytes, Base64.NO_WRAP)).put("branch", t.branch))
             if (!r.ok) return@github "Couldn't push: ${why(r)}"
@@ -772,7 +772,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val entries = JSONArray()
         var changed = 0
         for (f in _files.value) {
-            val bytes = File(dir(p), f.path).readBytes()
+            val bytes = CodeSeal.read(File(dir(p), f.path))
             if (remote[f.path] == blobSha(bytes)) continue
             val b = gh("POST", "$repo/git/blobs", JSONObject().put("content", Base64.encodeToString(bytes, Base64.NO_WRAP)).put("encoding", "base64"))
             if (!b.ok) return@github "Couldn't push ${f.path}: ${why(b)}"
@@ -858,7 +858,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     if (f == null || bytes == null || got.size >= 400 || bytes.take(4000).any { it == 0.toByte() }) skipped++
                     else {
                         f.parentFile?.mkdirs()
-                        f.writeBytes(bytes)
+                        CodeSeal.write(f, bytes)
                         got.add(path)
                     }
                 }

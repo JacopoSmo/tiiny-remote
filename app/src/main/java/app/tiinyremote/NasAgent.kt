@@ -328,6 +328,10 @@ object NasAgent {
             // The phone's time zone: "every day at 07:00" means 07:00 where you are, wherever the NAS's clock is set.
             .put("time_zone", java.time.ZoneId.systemDefault().id)
             .put("automations", JSONArray(store.automations().filter { it.where == "nas" }.map { it.json() }))
+            // An empty list replaces the NAS's only when it was emptied here on purpose (agent 2.9.5 keeps it otherwise).
+            .put("allow_empty", store.nasEmptiedOnPurpose())
+            // The agent's own night check (agent 2.9.5): with the nightly System test, at 03:40 phone time.
+            .put("night_check", JSONObject().put("on", NightCheck.on(ctx)).put("time", "03:40"))
             // The night shift's hours, and the models to load ahead (Settings → Night shift, and In the background).
             .put("night", JSONObject().put("on", s.nightShift).put("from", s.nightFrom).put("to", s.nightTo))
             .put("preload", JSONObject().put("on", s.loadAhead == "auto").put("plan", LoadAhead.plan(ctx)))
@@ -342,7 +346,16 @@ object NasAgent {
         // The same config again within a minute (Save, then Test) isn't sent twice; a change always is.
         val sum = cfg.toString().hashCode()
         if (sum == lastSent && System.currentTimeMillis() - lastSentAt < 60_000) return
-        call(c, "PUT", "/config", cfg, 20)
+        try {
+            call(c, "PUT", "/config", cfg, 20)
+        } catch (e: MediaException) {
+            // HTTP 409 "empty": the phone has no NAS automations but the NAS has some, and they weren't removed here.
+            if (e.message?.contains("The NAS agent: empty") == true) throw MediaException(
+                "The NAS still has automations that this app doesn't know (after a new install, say), so it kept them. " +
+                    "Restore a backup to get them here, or remove them on purpose: add one NAS automation and delete it again.",
+            )
+            throw e
+        }
         lastSent = sum
         lastSentAt = System.currentTimeMillis()
     }
@@ -523,6 +536,15 @@ object NasAgent {
     fun stopJob(c: Connectors, id: String, now: Boolean) {
         call(c, "POST", "/jobs/$id/stop", JSONObject().put("now", now))
     }
+
+    /** ⏩ Answer now (agent 2.9.5): a chat job writing right now ends with what it has written. */
+    fun answerNow(c: Connectors, id: String) {
+        call(c, "POST", "/jobs/$id/stop", JSONObject().put("answer", true))
+    }
+
+    /** The agent's night check (agent 2.9.5): the newest, or one run now (up to 2 minutes: email logins, the Tiiny). */
+    fun check(c: Connectors, now: Boolean = false): JSONObject =
+        JSONObject(call(c, "GET", if (now) "/check?now=1" else "/check", timeoutSec = if (now) 120 else 15, log = false).second)
 
     fun deleteJob(c: Connectors, id: String) {
         call(c, "DELETE", "/jobs/$id")
