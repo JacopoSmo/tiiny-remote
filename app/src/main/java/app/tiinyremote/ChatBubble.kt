@@ -99,7 +99,7 @@ internal fun ChatBubble(
     newest: Boolean = false,
 ) {
     val mine = m.role == "user"
-    var showThinking by remember { mutableStateOf(false) }
+    var showThinking by rememberSaveable { mutableStateOf(false) }
     var langs by remember { mutableStateOf(false) }
     var shareMenu by remember { mutableStateOf(false) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current

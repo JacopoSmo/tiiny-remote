@@ -10,9 +10,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
@@ -47,6 +44,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -119,7 +118,6 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var hitAt by remember { mutableStateOf(0) }
-    val msgTop = remember { mutableStateMapOf<Int, Int>() } // where each message starts in the list
     // 🔁 Another model: the question it's for, then the model (loaded first if needed).
     var anotherFor by remember { mutableStateOf<ChatMsg?>(null) }
     var askPending by remember { mutableStateOf<Pair<ChatMsg, String>?>(null) }
@@ -156,13 +154,29 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
     }
     var attachError by remember { mutableStateOf<String?>(null) }
-    val scroll = rememberScrollState()
+    // The messages as a list that draws only what's on screen (5.8.21): long chats open and stream quickly. Its
+    // items: a head (notes above the messages), one per message, and a foot (follow-ups, buttons).
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    suspend fun toEnd(animated: Boolean) {
+        val last = list.layoutInfo.totalItemsCount - 1
+        if (last < 0) return
+        if (animated) list.animateScrollToItem(last) else list.scrollToItem(last)
+        list.scrollBy(1_000_000f) // the end of a tall last item too
+    }
+    /** How far the newest content is below the screen's bottom (px); 0 at the end. */
+    fun belowEnd(): Int {
+        val info = list.layoutInfo
+        val lastSeen = info.visibleItemsInfo.lastOrNull() ?: return 0
+        if (lastSeen.index < info.totalItemsCount - 1) return Int.MAX_VALUE
+        return (lastSeen.offset + lastSeen.size - info.viewportEndOffset).coerceAtLeast(0)
+    }
     var lastCount by remember { mutableStateOf(0) }
     val ideasNow = suggestions[current]
     LaunchedEffect(msgs.size, msgs.lastOrNull()?.text?.length, ideasNow) {
         // A new message always shows; a streaming answer follows only while you're near the end, so reading higher up stays put.
-        val near = scroll.maxValue - scroll.value < scroll.viewportSize / 2 + 200
-        if (msgs.size != lastCount || near) scroll.animateScrollTo(scroll.maxValue)
+        val viewport = list.layoutInfo.viewportEndOffset - list.layoutInfo.viewportStartOffset
+        val near = belowEnd() < viewport / 2 + 200
+        if (msgs.size != lastCount || near) toEnd(animated = msgs.size != lastCount)
         lastCount = msgs.size
     }
     val ui = LocalUi.current
@@ -170,7 +184,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     // out (a long chat takes a moment), so it really lands on the newest message.
     LaunchedEffect(current) {
         repeat(8) {
-            scroll.scrollTo(scroll.maxValue)
+            toEnd(animated = false)
             kotlinx.coroutines.delay(120)
         }
     }
@@ -446,7 +460,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         if (searching) {
             fun jump(to: Int) {
                 hitAt = to
-                hits.getOrNull(to)?.let { i -> msgTop[i]?.let { y -> scope.launch { scroll.animateScrollTo(y) } } }
+                // Message i is item i + 1 (the head comes first).
+                hits.getOrNull(to)?.let { i -> scope.launch { list.animateScrollToItem(i + 1) } }
             }
             LaunchedEffect(query) { if (hits.isNotEmpty()) jump(hits.size - 1) } // the newest match first
             SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Search this chat") {
@@ -454,12 +469,12 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(scroll),
+        androidx.compose.foundation.lazy.LazyColumn(
+            Modifier.fillMaxSize().testTag("chat_messages"),
+            state = list,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+          item("head") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // An encrypted chat: opened after unlocking; one the phone's key can't open any more, only to delete.
             if (current in unreadable) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
@@ -508,12 +523,14 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     }
                 }
             }
-            for ((i, m) in msgs.withIndex()) {
+          } }
+            // Keyed by place: a message keeps its place, so what's open in it (its thinking) stays open off screen.
+            itemsIndexed(msgs, key = { i, _ -> "$current:$i" }) { i, m ->
                 val live = busy && i == msgs.lastIndex
                 // The question an answer belongs to, for "Share question and answer".
                 val asked = msgs.getOrNull(i - 1)?.takeIf { m.role == "assistant" && it.role == "user" }?.text
                 val shownHit = hits.getOrNull(hitAt)
-                Box(Modifier.onGloballyPositioned { msgTop[i] = it.positionInParent().y.toInt() }) {
+                Box {
                 ChatBubble(m, live = live, st = st, question = asked, found = i in hits, current = i == shownHit, newest = i == msgs.lastIndex,
                     onAnother = if (live || busy || m.role != "assistant" || m.text.isBlank() || m.by != null ||
                         msgs.getOrNull(i - 1)?.let { q -> q.role != "user" || (q.text.isBlank() && q.image == null) } != false) null else { { anotherFor = msgs[i - 1] } },
@@ -530,6 +547,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 })
                 }
             }
+          item("foot") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Opened from History: which model this chat last used, and a tap to use it again. At the bottom, by the
             // newest message, where a reopened chat is shown (nobody scrolls up a long chat to find it).
             val resumed by st.resumed.collectAsState()
@@ -574,23 +592,28 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     }
                 }
             }
+          } }
         }
             // Scrolled up by more than about a screen: a button back down to the newest message.
-            val farUp by remember { derivedStateOf { scroll.maxValue - scroll.value > scroll.viewportSize * 1.2f } }
+            val farUp by remember { derivedStateOf { val v = list.layoutInfo.viewportEndOffset - list.layoutInfo.viewportStartOffset; belowEnd() > v * 1.2f } }
             val jumpScope = rememberCoroutineScope()
             if (farUp) {
                 SmallFloatingActionButton(
-                    onClick = { jumpScope.launch { scroll.animateScrollTo(scroll.maxValue) } },
+                    onClick = { jumpScope.launch { toEnd(animated = true) } },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 ) { Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = "Jump to the newest message") }
             }
             // ⤒ In a long answer, below its start: back to where it begins (5.8.21).
-            val lastTop = msgTop[msgs.lastIndex]
-            val pastStart by remember(lastTop) { derivedStateOf { lastTop != null && scroll.value > lastTop + scroll.viewportSize / 2 } }
+            // The newest message is item msgs.size (after the head): its top above the screen by half a screen or more.
+            val pastStart by remember(msgs.size) { derivedStateOf {
+                val info = list.layoutInfo
+                val v = info.viewportEndOffset - info.viewportStartOffset
+                info.visibleItemsInfo.firstOrNull { it.index == msgs.size }?.let { it.offset < -v / 2 } ?: false
+            } }
             if (pastStart && (msgs.lastOrNull()?.text?.length ?: 0) > 1500) {
                 SmallFloatingActionButton(
-                    onClick = { lastTop?.let { y -> jumpScope.launch { scroll.animateScrollTo(y) } } },
+                    onClick = { jumpScope.launch { list.animateScrollToItem(msgs.size) } },
                     modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 ) { Text("⤒", style = MaterialTheme.typography.titleMedium) }

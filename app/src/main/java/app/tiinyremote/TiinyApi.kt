@@ -309,6 +309,9 @@ class TiinyApi(url: String, private val key: String) {
     private val base = normalize(url)
 
     companion object {
+        /** The model list as last read, per Tiiny (and key): its time and the answer (5.8.21). */
+        private val shared = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Catalog>>()
+
         /** The full model list is written to the log once per app start, to help debugging. */
         @Volatile
         private var catalogLogged = false
@@ -461,7 +464,17 @@ class TiinyApi(url: String, private val key: String) {
     }
 
     /** Installed models with live status: running, loading (pending) or stopped. */
+    /**
+     * One answer shared (5.8.21): asked twice within 2 seconds (the Models page, the chat, a helper check), the
+     * Tiiny is asked once. A load or unload is a few seconds at least, so nothing that waits for one misses it.
+     */
     fun catalog(): Catalog {
+        val k = base + "|" + key.hashCode()
+        shared[k]?.let { (at, c) -> if (System.currentTimeMillis() - at < 2_000) return c }
+        return catalogNow().also { shared[k] = System.currentTimeMillis() to it }
+    }
+
+    private fun catalogNow(): Catalog {
         val inst = json(call("GET", "/api/v1/models/?including_downloading=false", routine = true))
         val run = json(call("GET", "/api/v1/models/running", routine = true))
         if (!catalogLogged) {
