@@ -40,6 +40,8 @@ Download the .apk below on your phone and open it to install or update (or in th
   ↶ ⤒ ↻ ⏩.
 - **Narrow phones:** Activity's count gets its own line and its buttons wrap (A to Z); more button rows wrap instead
   of running off the screen, and a screen test checks a 320 dp phone with large text.
+- **Always ready stops retrying a load that never finishes:** after 2 in a row (a model shown loading, then gone)
+  it says so and waits 30 minutes, or until a model is unloaded.
 - **Smaller things:** Always ready loads back to back after an unlock and pauses after Unload all (until you load a
   model, or 10 minutes); web pages' encryption lines are tagged Search; GitHub's expected 404 for a new branch isn't
   a problem any more; Create asks a song model about itself only once it's loaded; the chat searches less often.
