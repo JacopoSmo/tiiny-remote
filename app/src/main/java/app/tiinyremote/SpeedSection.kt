@@ -94,7 +94,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
           when {
               helperM.id in s.working || helperM.status == "loading" -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
               helperM.running -> IconButton(onClick = { vm.unload(helperM) }) { SignText("■", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-              else -> IconButton(onClick = { vm.load(helperM) }) {
+              else -> IconButton(onClick = { vm.load(helperM) }, modifier = Modifier.hint("Load ${helperM.name}")) {
                   Icon(Icons.Filled.PlayArrow, contentDescription = "Load ${helperM.name}", tint = MaterialTheme.colorScheme.primary)
               }
           }
@@ -251,7 +251,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         ) { Text("▶ Speed test: one at a time or both at once?") }
         // As in the quality test: start, 📊 Statistics, ⓘ.
         TextButton(onClick = { history = true }) { BtnLabel("Statistics", symbol = "📊") }
-        IconButton(onClick = { speedInfo = true }) {
+        IconButton(onClick = { speedInfo = true }, modifier = Modifier.hint("Which models to use, and why")) {
             Icon(Icons.Filled.Info, contentDescription = "Which models to use, and why", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

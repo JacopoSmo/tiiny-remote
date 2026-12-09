@@ -171,7 +171,7 @@ internal fun LoadAheadLine(s: UiState, vm: MainViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         TextButton(onClick = { vm.load(m) }) { BtnLabel("Load", symbol = SIGN_PLAY) }
-        IconButton(onClick = { LoadAhead.dismiss(ctx, m.id); tick++ }) {
+        IconButton(onClick = { LoadAhead.dismiss(ctx, m.id); tick++ }, modifier = Modifier.hint("Not now")) {
             Icon(Icons.Filled.Close, contentDescription = "Not now", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -264,7 +264,7 @@ internal fun NightQueue(st: StudioViewModel) {
                 }
                 st.syncNas()
             }
-        }) { Icon(Icons.Filled.PlayArrow, contentDescription = "Run now", tint = MaterialTheme.colorScheme.primary) }
+        }, modifier = Modifier.hint("Run now")) { Icon(Icons.Filled.PlayArrow, contentDescription = "Run now", tint = MaterialTheme.colorScheme.primary) }
         // ⏩ Answer now (agent 2.9.5): a chat job writing right now ends with what it has, as done.
         if (j.status == "running" && j.kind == "chat" && NasAgent.featuresKnown(NightShift.connectors(ctx))?.contains("answer") == true) TextButton(onClick = {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -277,7 +277,7 @@ internal fun NightQueue(st: StudioViewModel) {
                 st.syncNas()
             }
         }) { BtnLabel("Answer now", symbol = "⏩") }
-        IconButton(onClick = { out = j }) { Icon(Icons.Filled.Close, contentDescription = "Take it out", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        IconButton(onClick = { out = j }, modifier = Modifier.hint("Take it out")) { Icon(Icons.Filled.Close, contentDescription = "Take it out", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     // ✕ asks first: a job taken out by mistake (a night's quality test) can't be put back.
     out?.let { j ->

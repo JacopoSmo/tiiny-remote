@@ -194,7 +194,7 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                     }
                     if (e.kind == "mesh") TextButton(onClick = { view3d = true }) { BtnLabel("View in 3D", symbol = "🧊") }
                     TextButton(onClick = { st.share(e) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
-                    androidx.compose.material3.IconButton(onClick = onClose) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
+                    androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close")) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
                 }
                 when (e.kind) {
                     "image" -> {

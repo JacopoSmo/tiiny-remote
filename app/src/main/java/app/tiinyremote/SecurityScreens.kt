@@ -170,7 +170,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     }
     note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     list?.let { l ->
-        if (l.isEmpty()) Text("No backups on the NAS yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (l.isEmpty()) Text("No backups on the NAS yet: 📦 Back up now makes the first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val fmt = remember { java.text.SimpleDateFormat("EEE d MMM yyyy, HH:mm", java.util.Locale.getDefault()) }
         for (e in l) Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

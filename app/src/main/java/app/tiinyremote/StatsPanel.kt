@@ -206,7 +206,17 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f).clickable { if (v.wireguardInstalled && v.permitted) vm.toggleVpn() else { open = true; vm.statsPanel(true) } },
                 )
-                else Text(if (s.device == DeviceState.CHECKING) "One moment…" else "Tap for details", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                // Offline says why, as far as the phone can tell (5.8.21); a tap opens the details and the System test.
+                else Text(
+                    when {
+                        s.device == DeviceState.CHECKING -> "One moment…"
+                        s.device == DeviceState.UNREACHABLE && v.onHome == true -> "Not reached at home: is the Tiiny on? Tap"
+                        s.device == DeviceState.UNREACHABLE && v.active -> "Not reached through WireGuard: tap for the System test"
+                        s.device == DeviceState.UNREACHABLE && v.onHome == false && !s.settings.vpnConfigured -> "Away from home without a VPN: tap"
+                        else -> "Tap for details"
+                    },
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+                )
             } else {
                 val mu = st?.npuMemUsedMb
                 val mt = st?.npuMemTotalMb

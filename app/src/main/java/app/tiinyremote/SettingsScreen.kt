@@ -384,7 +384,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Box(Modifier.weight(1f)) {
                     SettingDropdown("Labels", LABEL_STYLES, cur.labels) { vm.setDisplay(cur.copy(labels = it)) }
                 }
-                IconButton(onClick = { legend = true }) {
+                IconButton(onClick = { legend = true }, modifier = Modifier.hint("What the pictograms mean")) {
                     Icon(Icons.Filled.Info, contentDescription = "What the pictograms mean", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -447,7 +447,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                             finding = null
                         }
                     }
-                }) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny on my Wi-Fi" }) }
+                }, modifier = Modifier.hint("Find the Tiiny on my Wi-Fi")) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny on my Wi-Fi" }) }
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
@@ -964,7 +964,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { Guides.request.value = -1 }) { BtnLabel("Welcome tour", symbol = "👋") }
-            IconButton(onClick = { about = true }) {
+            IconButton(onClick = { about = true }, modifier = Modifier.hint("About this app")) {
                 Icon(Icons.Filled.Info, contentDescription = "About this app", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

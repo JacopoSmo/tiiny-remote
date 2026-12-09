@@ -28,6 +28,8 @@ data class ModelInfo(
     val loadTimeSec: Int?,
     /** "running", "loading" or "stopped", worked out the same way Tiiny Studio does. */
     val status: String,
+    /** While loading: how far (%), when the Tiiny says (5.8.21); null otherwise. */
+    val loadProgress: Int? = null,
     val busy: Boolean,
     /** e.g. "Text,Image" */
     val input: String = "",
@@ -513,9 +515,12 @@ class TiinyApi(url: String, private val key: String) {
             val id = m.optString("id")
             if (id.isEmpty()) continue
             val r = runningById[id]
+            // In the running list but not done yet (its instance still starting, progress under 100): loading (5.8.21).
+            val prog = r?.optDouble("progress")?.takeIf { !it.isNaN() }
+            val starting = r != null && (r.optString("status").let { it.isNotBlank() && it != "null" && !it.equals("running", true) } || (prog != null && prog < 100))
             val status = when {
-                r != null -> "running"
-                id in pending -> "loading"
+                r != null && !starting -> "running"
+                r != null || id in pending -> "loading"
                 else -> "stopped"
             }
             // Short, without the maker: since TiinyOS 1.1.0 some display names are the full id ("empero-ai/Qwythos-…").
@@ -528,6 +533,7 @@ class TiinyApi(url: String, private val key: String) {
                     npuUsage = m.optDouble("npu_usage").takeIf { !it.isNaN() },
                     loadTimeSec = m.optDouble("load_time").takeIf { !it.isNaN() }?.toInt(),
                     status = status,
+                    loadProgress = prog?.toInt()?.takeIf { status == "loading" },
                     busy = r != null && r.optInt("active_request_count", 0) > 0,
                     input = m.optString("input").takeIf { it != "null" } ?: "",
                     supported = m.optJSONArray("supported")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),

@@ -202,7 +202,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).weight(1f),
         ) { Text("▶ Quality test: ${chosen.size} model${if (chosen.size != 1) "s" else ""}") }
         TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊") }
-        IconButton(onClick = { info = true }) {
+        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the quality test asks")) {
             Icon(Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -429,7 +429,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
         title = { StatsTitle("Quality statistics", st, installedOnly, onClose) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (all.isEmpty()) Text("No quality test yet.", style = MaterialTheme.typography.bodyMedium)
+                if (all.isEmpty()) Text("No quality test yet: tick the models above and tap Test.", style = MaterialTheme.typography.bodyMedium)
                 // Per level (grades compare only within one set of tasks): each model's latest grade, a column per task.
                 for (set in st.tests.statSets()) {
                     val inSet = all.filter { it.set == set.id }

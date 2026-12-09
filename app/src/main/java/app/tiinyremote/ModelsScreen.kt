@@ -584,7 +584,8 @@ internal fun ModelCard(
                 Text(
                     when {
                         m.running -> if (m.busy) "Loaded · ${tag("working")} ›" else "Loaded"
-                        m.status == "loading" -> "Loading…"
+                        // How far, and about how long still (from the Tiiny's own load time), when it says (5.8.21).
+                        m.status == "loading" -> "Loading" + (m.loadProgress?.let { p -> " · $p%" + (m.loadTimeSec?.let { t -> " · about ${fmtSec(maxOf(1, t * (100 - p) / 100))} left" } ?: "") } ?: "…")
                         unavailable -> "Not available on the Tiiny"
                         else -> "Not loaded"
                     },
@@ -630,7 +631,7 @@ internal fun ShareListButton(text: () -> String) {
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
             .putExtra(android.content.Intent.EXTRA_TEXT, text())
         ctx.startActivity(android.content.Intent.createChooser(send, "Share the list"))
-    }) {
+    }, modifier = Modifier.hint("Share the list as shown")) {
         Icon(androidx.compose.material.icons.Icons.Filled.Share, contentDescription = "Share the list as shown",
             tint = MaterialTheme.colorScheme.primary)
     }

@@ -53,3 +53,26 @@ object WhyOff {
     const val HELPER = "The helper model is still at work."
     const val WORKING = "Still at work: wait until it's done."
 }
+
+/**
+ * A long press on a sign-only control says what it is and does (5.8.21), as a short note: the word that isn't
+ * written beside it. The control's own tap is untouched.
+ */
+fun Modifier.hint(text: String): Modifier = composed {
+    val ctx = LocalContext.current
+    pointerInput(text) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var moved = false
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                if (!c.pressed) {
+                    if (!moved && c.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) WhyOff.say(ctx, text)
+                    break
+                }
+            }
+        }
+    }
+}

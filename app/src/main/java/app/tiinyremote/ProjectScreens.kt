@@ -97,7 +97,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 Text("Chats", style = MaterialTheme.typography.titleMedium)
                 val mine = chats.filter { it.project == p.id }
-                if (mine.isEmpty()) Text("None yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (mine.isEmpty()) Text("None yet: ＋ New chat in this project starts one.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 for (c in mine) Text(
                     c.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().clickable { onOpenChat(c.id) }.padding(vertical = 6.dp),

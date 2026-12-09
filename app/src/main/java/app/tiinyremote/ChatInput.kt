@@ -175,7 +175,7 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (Pi
         }
     }
     Box {
-        IconButton(onClick = { open = true }) { Icon(androidx.compose.material.icons.Icons.Filled.Add, contentDescription = "Attach an image or a file") }
+        IconButton(onClick = { open = true }, modifier = Modifier.hint("Attach an image or a file")) { Icon(androidx.compose.material.icons.Icons.Filled.Add, contentDescription = "Attach an image or a file") }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)
             // A–Z: File, Image from the Gallery, Image from the phone, Take a photo.
@@ -227,7 +227,7 @@ internal fun GalleryImagePicker(st: StudioViewModel, onClose: () -> Unit, onPick
                     Text("Pick an image from the Gallery", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     TextButton(onClick = onClose) { Text("✕") }
                 }
-                if (pics.isEmpty()) Text("No images made yet.", style = MaterialTheme.typography.bodyMedium)
+                if (pics.isEmpty()) Text("No images made yet: Create → Make an image, or ask in Chat with Can make things on.", style = MaterialTheme.typography.bodyMedium)
                 // Only the rows on screen are drawn (and their images read): hundreds of images no longer fill the memory.
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),

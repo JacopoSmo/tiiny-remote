@@ -84,7 +84,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             when {
                 m.id in s.working || m.status == "loading" -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                 m.running -> IconButton(onClick = { vm.unload(m) }) { SignText("■", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                else -> IconButton(onClick = { vm.load(m) }) {
+                else -> IconButton(onClick = { vm.load(m) }, modifier = Modifier.hint("Load ${m.name}")) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = "Load ${m.name}", tint = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -207,7 +207,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
         title = { StatsTitle("Decision statistics", st, installedOnly, onClose) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (all.isEmpty()) Text("No decision test yet.", style = MaterialTheme.typography.bodyMedium)
+                if (all.isEmpty()) Text("No decision test yet: tick the models above and tap Test.", style = MaterialTheme.typography.bodyMedium)
                 else {
                     StatsTable(
                         "Ranking", latest,

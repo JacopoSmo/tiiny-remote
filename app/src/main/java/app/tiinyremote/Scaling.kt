@@ -167,7 +167,7 @@ private fun UndoInline() {
             androidx.compose.material3.TextButton(onClick = { undo.undo(); UndoLayer.done(undo) }) {
                 Text("↩ Undo", color = androidx.compose.material3.MaterialTheme.colorScheme.inversePrimary)
             }
-            androidx.compose.material3.IconButton(onClick = { UndoLayer.done(undo) }) {
+            androidx.compose.material3.IconButton(onClick = { UndoLayer.done(undo) }, modifier = Modifier.hint("Close")) {
                 Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close")
             }
         }

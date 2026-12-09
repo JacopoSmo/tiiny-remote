@@ -171,10 +171,12 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
             // ⚙ Start's own settings: the tiles' order, learning from use, colours.
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
                 Text("What would you like to do?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                androidx.compose.material3.IconButton(onClick = { startSettings = true }) {
+                androidx.compose.material3.IconButton(onClick = { startSettings = true }, modifier = Modifier.hint("Start settings: order, learning, colours")) {
                     Icon(androidx.compose.material.icons.Icons.Filled.Settings, contentDescription = "Start settings: order, learning, colours")
                 }
             }
+            // ✅ Set-up checklist (5.8.21): what's set up, and a button for what isn't, until all is (or it's hidden).
+            SetupChecklist()
             TileGrid(cols, gap, slots, Modifier.onGloballyPositioned { slots.origin = it.positionInRoot() }) {
                 for (t in shown) key(t.key) {
                     val lifted = dragging == t.key
@@ -342,5 +344,39 @@ private fun StartSwitch(title: String, on: Boolean, about: String, set: (Boolean
             Text(about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         androidx.compose.material3.Switch(checked = on, onCheckedChange = set)
+    }
+}
+
+
+/** Start's set-up checklist: the Tiiny, unlocking, and what you have (a NAS, a VPN, email); ✓ or a button to it. */
+@Composable
+private fun SetupChecklist() {
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("start", android.content.Context.MODE_PRIVATE) }
+    var hidden by remember { mutableStateOf(prefs.getBoolean("setup_hidden", false)) }
+    if (hidden) return
+    val s = remember { Store(ctx).load() }
+    val conn = remember { AutoStore(ctx).connectors() }
+    // (what, done, where it's set up: a Nav request)
+    val items = listOfNotNull(
+        Triple("Tiiny: address and API key", s.tiinyConfigured, "settings"),
+        Triple("Unlocking after a restart", s.directConfigured || s.nasConfigured, "settings"),
+        Triple("NAS agent", conn.nasReady, "automations").takeIf { Have.nas(ctx) },
+        Triple("WireGuard VPN", s.vpnConfigured, "vpn").takeIf { Have.vpn(ctx) },
+        Triple("Email for automations", conn.mailboxes.isNotEmpty(), "automations"),
+    )
+    if (items.all { it.second }) return
+    androidx.compose.material3.Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Set up · ${items.count { it.second }} of ${items.size} done", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                androidx.compose.material3.TextButton(onClick = { hidden = true; prefs.edit().putBoolean("setup_hidden", true).apply() }) { BtnLabel("Hide", symbol = "✕") }
+            }
+            for ((what, done, go) in items) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (done) "✓" else "○", color = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
+                Text(what, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                if (!done) androidx.compose.material3.TextButton(onClick = { Nav.request.value = go }) { BtnLabel("Set up", symbol = "→") }
+            }
+        }
     }
 }

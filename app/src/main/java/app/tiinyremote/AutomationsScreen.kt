@@ -149,7 +149,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
                         TextButton(onClick = { editing = t }) { BtnLabel(t.name, symbol = SIGN_ADD, tag = t.name) }
                     }
                 }
-                if (list.isEmpty()) Text("No automations yet.", style = MaterialTheme.typography.bodyMedium)
+                if (list.isEmpty()) Text("No automations yet. ＋ New makes one: a morning summary of your email, today's news, a reminder.", style = MaterialTheme.typography.bodyMedium)
                 val lastAt = (runs + nasRuns).groupBy { it.automationId }.mapValues { (_, r) -> r.maxOf { it.at } }
                 if (list.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { SettingDropdown("Sort", AUTO_SORTS, autoSort) { autoSort = it; st.setSetting("auto.sort", it) } }

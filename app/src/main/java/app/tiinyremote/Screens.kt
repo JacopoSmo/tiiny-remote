@@ -348,7 +348,7 @@ fun AppRoot(vm: MainViewModel) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 20.dp, end = 8.dp)) {
                                 Text(AppUpdate.appName(LocalContext.current), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                                IconButton(onClick = { navSettings = true }) { Icon(Icons.Filled.Settings, contentDescription = "Sidebar settings: start screen and order") }
+                                IconButton(onClick = { navSettings = true }, modifier = Modifier.hint("Sidebar settings: start screen and order")) { Icon(Icons.Filled.Settings, contentDescription = "Sidebar settings: start screen and order") }
                             }
                             for ((label, icon, i) in sections) {
                                 // Start alone on top; using the Tiiny in the middle; looking after it (Activity, Models, Settings) below.
@@ -365,7 +365,7 @@ fun AppRoot(vm: MainViewModel) {
                         }
                         // Bottom middle: close the app completely (background connection included).
                         Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
-                            IconButton(onClick = { quitting = true }) {
+                            IconButton(onClick = { quitting = true }, modifier = Modifier.hint("Shut down the app")) {
                                 Icon(PowerIcon, contentDescription = "Shut down the app", tint = MaterialTheme.colorScheme.error)
                             }
                         }
@@ -379,9 +379,9 @@ fun AppRoot(vm: MainViewModel) {
                         expandedHeight = if (compact) 48.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
                         navigationIcon = {
                             Row {
-                                IconButton(onClick = { scope.launch { drawer.open() } }) { Icon(Icons.Filled.Menu, contentDescription = "Menu") }
-                                if (canGoBack) IconButton(onClick = { back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                                if (ahead.isNotEmpty()) IconButton(onClick = { next() }) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next") }
+                                IconButton(onClick = { scope.launch { drawer.open() } }, modifier = Modifier.hint("Menu")) { Icon(Icons.Filled.Menu, contentDescription = "Menu") }
+                                if (canGoBack) IconButton(onClick = { back() }, modifier = Modifier.hint("Back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                                if (ahead.isNotEmpty()) IconButton(onClick = { next() }, modifier = Modifier.hint("Next")) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next") }
                             }
                         },
                         title = {
@@ -417,7 +417,7 @@ fun AppRoot(vm: MainViewModel) {
                             if (tab == 2) {
                                 // History: earlier chats, newest first; tap one to go back to it.
                                 Box {
-                                    IconButton(onClick = { historyOpen = true }) { Icon(HistoryIcon, contentDescription = "Chat history") }
+                                    IconButton(onClick = { historyOpen = true }, modifier = Modifier.hint("Chat history")) { Icon(HistoryIcon, contentDescription = "Chat history") }
                                     ChatHistoryMenu(historyOpen, chats, current, busyChats, { historyOpen = false }, { st.resumeChat(it.id); historyOpen = false },
                                         onRename = { renaming = it; historyOpen = false }, onDelete = { st.deleteChat(it.id) },
                                         projects = projectList, onProject = { openProject = it; historyOpen = false }, onNewProject = { newProject = true; historyOpen = false },
@@ -432,13 +432,13 @@ fun AppRoot(vm: MainViewModel) {
                                         contentDescription = if (saving) "Chats are saved (tap for incognito)" else "Incognito: chats aren't saved (tap to save them)",
                                     )
                                 }
-                                IconButton(onClick = { st.newChat() }) { Icon(Icons.Filled.Add, contentDescription = "New chat") }
+                                IconButton(onClick = { st.newChat() }, modifier = Modifier.hint("New chat")) { Icon(Icons.Filled.Add, contentDescription = "New chat") }
                             }
                             // Chat, Create and the Gallery: what the Tiiny kept of the texts sent from here (chats, Describe,
                             // OCR, prompts…), always just left of ⟳.
                             if (tab == 1 || tab == 2 || tab == 6) {
                                 var copies by remember { mutableStateOf(false) }
-                                IconButton(onClick = { copies = true }) {
+                                IconButton(onClick = { copies = true }, modifier = Modifier.hint("Copies kept on the Tiiny")) {
                                     Text("🗃", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Copies kept on the Tiiny" })
                                 }
                                 if (copies) TiinyCopiesDialog(st) { copies = false }
@@ -446,16 +446,16 @@ fun AppRoot(vm: MainViewModel) {
                             // Models: 👍 the recommended set (a table, downloads, a review by the Tiiny's own AI).
                             if (tab == 0) {
                                 var recsOpen by remember { mutableStateOf(false) }
-                                IconButton(onClick = { recsOpen = true }) {
+                                IconButton(onClick = { recsOpen = true }, modifier = Modifier.hint("Recommended models")) {
                                     Text("👍", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Recommended models" })
                                 }
                                 if (recsOpen) RecsDialog(st, s.models) { recsOpen = false }
                             }
                             // Models: "Help me choose" asks the chat model which model fits what you want to do.
-                            if (tab == 0) IconButton(onClick = { st.askInChat(HELP_CHOOSE_DRAFT) }) {
+                            if (tab == 0) IconButton(onClick = { st.askInChat(HELP_CHOOSE_DRAFT) }, modifier = Modifier.hint("Help me choose a model")) {
                                 Text("🧭", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Help me choose a model" })
                             }
-                            IconButton(onClick = { vm.refreshNow(); if (tab == 5) av.refresh() }) { // in Automate: its results too
+                            IconButton(onClick = { vm.refreshNow(); if (tab == 5) av.refresh() }, modifier = Modifier.hint("Refresh")) { // in Automate: its results too
                                 Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
                             }
                         },
