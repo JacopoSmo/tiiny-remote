@@ -421,7 +421,8 @@ fun AppRoot(vm: MainViewModel) {
                                     ChatHistoryMenu(historyOpen, chats, current, busyChats, { historyOpen = false }, { st.resumeChat(it.id); historyOpen = false },
                                         onRename = { renaming = it; historyOpen = false }, onDelete = { st.deleteChat(it.id) },
                                         projects = projectList, onProject = { openProject = it; historyOpen = false }, onNewProject = { newProject = true; historyOpen = false },
-                                        search = { st.searchChats(it) })
+                                        search = { st.searchChats(it) },
+                                        onOpenFound = { c, q -> st.resumeChat(c.id); Nav.chatSearch.value = q; historyOpen = false })
                                     openProject?.let { pr -> ProjectDialog(st, pr, onOpenChat = { st.resumeChat(it); openProject = null }) { openProject = null } }
                                     if (newProject) ProjectNameDialog(null) { n -> newProject = false; if (n != null) openProject = st.createProject(n) }
                                 }

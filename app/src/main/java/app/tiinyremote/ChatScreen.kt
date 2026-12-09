@@ -117,6 +117,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     // 🔍 Search this chat: the messages with every word, framed; ↑ ↓ steps through them.
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    // Opened from History's search: the same words searched here, at the newest match (5.8.21).
+    val searchAsked by Nav.chatSearch.collectAsState()
+    LaunchedEffect(searchAsked) { searchAsked?.let { q -> searching = true; query = q; Nav.chatSearch.value = null } }
     var hitAt by remember { mutableStateOf(0) }
     // 🔁 Another model: the question it's for, then the model (loaded first if needed).
     var anotherFor by remember { mutableStateOf<ChatMsg?>(null) }

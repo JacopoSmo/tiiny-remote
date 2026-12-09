@@ -178,6 +178,8 @@ object Nav {
     val translateText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     /** A part of a page to scroll to once it's open ("night": Settings → Night shift, with the queue). */
     val focus = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** Words to search in the chat that opens next (History's search, 5.8.21). */
+    val chatSearch = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }
 
 
