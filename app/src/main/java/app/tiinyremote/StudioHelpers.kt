@@ -264,20 +264,26 @@ fun StudioViewModel.analyseLog(report: String) {
     newChatIn(pid)
     val full = forAnalysis(report)
     // Newest first: what's cut is the oldest end, at the start of an entry (not mid-line), and the model is told.
-    val cut = full.length > 40_000
-    val report = if (!cut) full else full.take(40_000).let { t ->
+    // Up to 90,000 characters (about 25,000 tokens; 40,000 before 5.8.21).
+    val cut = full.length > ANALYSE_MAX
+    val report = if (!cut) full else full.take(ANALYSE_MAX).let { t ->
         t.take(t.lastIndexOf("\n\n").takeIf { it > 0 } ?: t.length) + "\n\n(Older entries left out on purpose: only the newest part of the log is sent.)"
     }
     val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm"))
+    // Named by when, not by the helper (it sees only the prompt, not the log).
+    customTitles[_currentChat.value] = "Log $stamp" // kept with the chat when its first message is saved
     // As shared: joins what's typed, and "Can make things" stays as set (no tools needed here).
     _toChat.value = ToChat(null, PickedFile("Tiiny Remote log, $stamp", report, cut), ANALYSE_LOG_PROMPT, shared = true)
 }
 
 /**
  * The log for 🔬 Analyse, without the bulk that says nothing about problems: each Store listing becomes one line, and
- * of the model lists and WebSocket looks only the newest stays (the others repeat it). The 40,000 characters a model
+ * of the model lists and WebSocket looks only the newest stays (the others repeat it). The charactersters a model
  * reads then cover hours more of the log (on 9 Dec, two Store lists alone took about 20,000).
  */
+/** How much of the log 🔬 Analyse sends (characters, newest first). */
+internal const val ANALYSE_MAX = 90_000
+
 internal fun forAnalysis(report: String): String {
     val start = Regex("""\n\n(?=\d{2}:\d{2}:\d{2}  \[)""")
     val parts = report.split(start)

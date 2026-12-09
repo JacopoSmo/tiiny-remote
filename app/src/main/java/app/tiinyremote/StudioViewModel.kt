@@ -1322,7 +1322,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     if (suggest && !chatStop.get()) suggestNext(id, c, helper ?: model, question)
                     if (helper != null && firstQuestion && question.isNotBlank() && customTitles[id] == null && autoTitles[id] == null && !chatStop.get()) {
                         try {
-                            val t = Tools.chatOnce(c, helper, TITLE_SYSTEM, "User: ${question.take(1500)}", 30)
+                            // With the names of what's attached: the helper sees only the question, and a question about
+                            // "the attached log" was once named "No log file was attached".
+                            val attached = file?.name?.let { "\n(Attached: $it)" } ?: ""
+                            val t = Tools.chatOnce(c, helper, TITLE_SYSTEM, "User: ${question.take(1500)}$attached", 30)
                                 .lines().first().trim().trim('"', '“', '”', '*', '#', ' ').trimEnd('.').take(48)
                             if (t.isNotBlank() && _all.value.containsKey(id) && customTitles[id] == null) {
                                 autoTitles[id] = t

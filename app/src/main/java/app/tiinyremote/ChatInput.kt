@@ -97,7 +97,7 @@ internal fun AttachedLine(
     if (images.isEmpty() && files.isEmpty() && error == null) return
     for (f in files) Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "📄 ${f.name}" + if (f.cut) " (first ${Docs.MAX_CHARS / 1000}k characters)" else "",
+            "📄 ${f.name}" + if (f.cut) " (first ${f.text.length / 1000}k characters)" else "",
             style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
