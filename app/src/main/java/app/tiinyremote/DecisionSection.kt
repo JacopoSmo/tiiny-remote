@@ -43,6 +43,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     val ctx = LocalContext.current
     val nas = remember(cur) { NightShift.ready(ctx) }
     val history by t.decisionHistory.collectAsState()
+    if (history.isNotEmpty()) CopyAsText(s, "Decision tests (newest first)") { decisionLines(history) }
     val decision by t.decision.collectAsState()
     val testing = decision?.startsWith("Testing") == true
     val candidates = DecisionTest.candidates(s.models)
@@ -83,7 +84,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             when {
                 m.id in s.working || m.status == "loading" -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                 m.running -> IconButton(onClick = { vm.unload(m) }) { SignText("■", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                else -> IconButton(onClick = { vm.load(m) }) {
+                else -> IconButton(onClick = { vm.load(m) }, modifier = Modifier.hint("Load ${m.name}")) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = "Load ${m.name}", tint = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -182,7 +183,11 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             "at the end. About a minute a model.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    decision?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "decision"); QueueLink() } }
+    decision?.let {
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "decision"); QueueLink() }
+        // A failed test: its likely fix as a button (5.8.21).
+        if (Regex("(?i)failed|couldn't|can't|error|stopped").containsMatchIn(it)) NextStepButtons(it, analyse = true)
+    }
     if (stats) DecisionStatsDialog(st) { stats = false }
 }
 
@@ -202,7 +207,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
         title = { StatsTitle("Decision statistics", st, installedOnly, onClose) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (all.isEmpty()) Text("No decision test yet.", style = MaterialTheme.typography.bodyMedium)
+                if (all.isEmpty()) Text("No decision test yet: tick the models above and tap Test.", style = MaterialTheme.typography.bodyMedium)
                 else {
                     StatsTable(
                         "Ranking", latest,

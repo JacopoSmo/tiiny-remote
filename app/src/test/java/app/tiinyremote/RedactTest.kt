@@ -23,6 +23,17 @@ class RedactTest {
             "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk\n-----END OPENSSH PRIVATE KEY-----" to "b3BlbnNzaC1rZXk",
             """{"token":"a\"b-secret"}""" to "b-secret",
             "mail to someone@example.com" to "someone@example.com",
+            // 5.8.21: every kind of key the app holds, as it could turn up in a line.
+            """{"api_key":"tk-fake-0123456789"}""" to "tk-fake-0123456789",
+            """{"nas_token":"0123456789abcdef0123"}""" to "0123456789abcdef0123",
+            "AGENT_TOKEN=0f1e2d3c4b5a69788796a5b4" to "0f1e2d3c4b5a69788796a5b4",
+            "token: abcdefabcdef1234" to "abcdefabcdef1234",
+            "GitHub said: bad credentials for ghp_FAKEFAKEFAKEFAKE1234" to "ghp_FAKEFAKEFAKEFAKE1234",
+            "Tavily refused tvly-FAKEKEY0123456789abc" to "tvly-FAKEKEY0123456789abc",
+            "ntfy: https://ntfy.sh/x?auth=QmVhcmVyIHRrXzEyMw" to "QmVhcmVyIHRrXzEyMw",
+            "http://admin:hunter2@192.168.1.1/" to "hunter2",
+            "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl" to "eyJzdWIiOiIxIn0",
+            "backup password=\"correct horse battery\"" to "correct horse battery",
         )
         for ((line, secret) in cases) assertFalse("$line -> ${clean(line)}", clean(line).contains(secret))
     }

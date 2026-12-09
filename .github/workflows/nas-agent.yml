@@ -25,11 +25,20 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # main → :latest, experimental → :exp; for the NAS's CPU (x86) and ARM boards alike.
+      # main → :latest and its version (:2.9.5, what setup files name since 2.9.5), experimental → :exp; for the
+      # NAS's CPU (x86) and ARM boards alike.
+      - name: Agent version
+        id: v
+        run: |
+          v=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' nas-agent/agent.py)
+          [ -n "$v" ] || { echo "No VERSION in agent.py"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: nas-agent
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/jacoposmo/tiiny-remote-agent:${{ github.ref_name == 'main' && 'latest' || 'exp' }}
+          tags: |
+            ghcr.io/jacoposmo/tiiny-remote-agent:${{ github.ref_name == 'main' && 'latest' || 'exp' }}
+            ${{ github.ref_name == 'main' && format('ghcr.io/jacoposmo/tiiny-remote-agent:{0}', steps.v.outputs.version) || '' }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}

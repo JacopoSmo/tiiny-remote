@@ -143,7 +143,10 @@ object Stats {
         try {
             // The live feed's last message when it's open (TiinyOS 0.1.61), else asked now.
             val live = NpuFeed.fresh(c.base)
-            val r = if (live == null) c.request("GET", "/api/v1/npu/status", null, 5, log = false) else null
+            // Quiet, logged here once per answer: while the Tiiny restarts it answers 502 every 5 s, which filled the log.
+            val r = if (live == null) c.request("GET", "/api/v1/npu/status", null, 5, log = false, quiet = true) else null
+            if (r != null && !r.ok && LogKeep.changed("npu_status_err", r.code, "GET /api/v1/npu/status -> HTTP "))
+                ApiLog.add("GET /api/v1/npu/status -> HTTP ${r.code}: ${r.text.take(300)}", "Device")
             if (live != null || r!!.ok) {
                 val o = live ?: r!!.json()
                 if (!logged) {
@@ -293,6 +296,7 @@ object TiinyInfo {
         // Since TiinyOS 1.1.0 the version is no longer in device_info: the upgrade service has it, and knows of updates.
         val dev = runCatching { c.request("GET", "/upgrade/api/v2/device", null, 8, log = false).takeIf { it.ok }?.json()?.optJSONObject("data") }.getOrNull()
         val current = dev?.optJSONObject("versions")?.optString("current")?.takeIf { it.isNotBlank() && it != "null" }
+        (v("tiiny_os") ?: current)?.let { StateLine.tiinyOs = it }
         val upd = runCatching { c.request("GET", "/services/hardware-upgrade/status", null, 8, log = false).takeIf { it.ok }?.json()?.optJSONObject("data") }.getOrNull()
         val newer = upd?.takeIf { it.optBoolean("update_available") }?.optString("available_version")?.takeIf { it.isNotBlank() && it != "null" }
         return listOfNotNull(

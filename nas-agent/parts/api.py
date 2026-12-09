@@ -7,6 +7,15 @@ are shared as when the agent was one file. Run agent.py, not this.
 
 # ---------- the app's interface ----------
 
+# Wrong tokens (2.9.5): after FAIL_MAX within FAIL_WINDOW_S from one address, it gets no answers for FAIL_LOCK_S.
+# A right token clears the count. ip -> (wrong so far, locked until, first wrong at).
+FAILS = {}
+FAILS_LOCK = threading.Lock()
+FAIL_MAX = 10
+FAIL_WINDOW_S = 15 * 60
+FAIL_LOCK_S = 15 * 60
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "TiinyRemoteNasAgent/" + VERSION
     timeout = 30  # a connection that sends nothing (or drip-feeds) is dropped instead of holding a thread
@@ -33,12 +42,38 @@ class Handler(BaseHTTPRequestHandler):
         if not self.encrypted() and os.path.exists(HTTPS_ONLY_F):
             self.reply(426, {"error": "this agent only takes the encrypted link now: update Tiiny Remote (4.4 or newer)"})
             return False
+        ip = self.client_address[0] if self.client_address else "?"
+        with FAILS_LOCK:
+            f = FAILS.get(ip)
+            locked = f is not None and f[1] > time.time()
         got = self.headers.get("Authorization", "")
-        if hmac.compare_digest(got.encode(), ("Bearer " + TOKEN).encode()):
+        right = hmac.compare_digest(got.encode(), ("Bearer " + TOKEN).encode())
+        if locked and not right:
+            # Locked out (2.9.5): no answer to a wrong token, so guessing learns nothing; the connection just ends.
+            # The right token still gets in (a shared address, or the other app with an old token, can't lock the
+            # owner out); it's checked after a pause, so guessing stays slow.
+            time.sleep(1)
+            self.close_connection = True
+            return False
+        if right:
+            with FAILS_LOCK:
+                FAILS.pop(ip, None)
             if self.encrypted() and not os.path.exists(HTTPS_ONLY_F):
                 open(HTTPS_ONLY_F, "w").close()
                 log("The app now uses the encrypted link: plain HTTP is refused from here on.")
             return True
+        with FAILS_LOCK:
+            n, _, first = FAILS.get(ip, (0, 0.0, time.time()))
+            if time.time() - first > FAIL_WINDOW_S:
+                n, first = 0, time.time()
+            n += 1
+            until = time.time() + FAIL_LOCK_S if n >= FAIL_MAX else 0.0
+            FAILS[ip] = (0 if until else n, until, first)
+            if len(FAILS) > 1000:  # a flood of addresses can't fill the memory; locked ones stay
+                for k in sorted((k for k in FAILS if FAILS[k][1] <= time.time()), key=lambda k: FAILS[k][2])[:500]:
+                    FAILS.pop(k, None)
+        if until:
+            log(f"{FAIL_MAX} wrong tokens from {ip}: no answers to it for {FAIL_LOCK_S // 60} minutes.")
         time.sleep(1)  # slows down guessing
         self.reply(401, {"error": "unauthorized"})
         return False
@@ -130,6 +165,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"runs": [r for r in runs if r.get("app", "normal") == CTX.app]})
         if path == "/temps":
             return self.reply(200, public_temps())
+        if path == "/check":
+            # The newest night check (2.9.5); ?now=1 runs one now (the app's Test page).
+            if (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("now") or [""])[0] == "1":
+                return self.reply(200, check_now(CTX.app))
+            with LOCK:
+                return self.reply(200, load(CHECK_F, {}).get(CTX.app) or {})
         if path == "/log":
             # The agent's log since a time (epoch seconds), for the app's log: what happened at night.
             try:
@@ -185,6 +226,14 @@ class Handler(BaseHTTPRequestHandler):
         with LOCK:
             raw = load(CONFIG_F, {})
             apps = raw["apps"] if isinstance(raw.get("apps"), dict) else ({"normal": raw} if raw else {})
+            before = apps.get(app) if isinstance(apps.get(app), dict) else {}
+            had = len(before.get("automations") or []) if isinstance(before.get("automations"), list) else 0
+            # An empty list over several automations (2.9.5) is taken only when the app says it means it: a fresh
+            # install or a damaged settings file on the phone mustn't wipe the NAS's automations by accident. Apps
+            # before 5.8.21 don't say (no allow_empty): theirs is taken as before.
+            if had >= 2 and "allow_empty" in cfg and not cfg.get("automations") and not cfg.get("allow_empty"):
+                log(f"Config from the {app} app had no automations, but the NAS has {had}: kept them (the app asks first).")
+                return self.reply(409, {"error": "empty", "had": had})
             apps[app] = cfg  # only this app's setup is replaced; the other app's stays as it is
             save(CONFIG_F, {"apps": apps})
         log(f"Config received from the {app} app: {len(cfg.get('automations', []))} automation(s), "
@@ -303,10 +352,14 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/jobs/([A-Za-z0-9_-]{1,40})/stop", path)
         if m:
             try:
-                now = bool(self.body().get("now"))
+                b = self.body()
+                now, answer = bool(b.get("now")), bool(b.get("answer"))
             except Exception:
-                now = False
-            return self.reply(200 if stop_job(m.group(1), now) else 404, {"ok": True})
+                now, answer = False, False
+            done = stop_job(m.group(1), now, answer)
+            if done == "not-chat":
+                return self.reply(409, {"error": "Answer now works for a chat job writing one answer"})
+            return self.reply(200 if done else 404, {"ok": True})
         m = re.fullmatch(r"/run/([\w-]{1,64})", path)
         if not m:
             return self.reply(404, {"error": "not found"})
@@ -380,11 +433,13 @@ def rotate(h):
     def restart():
         time.sleep(1.5)  # the answer reaches the app first
         # Started anew the same way (python -I agent.py); starting, it puts the new key in place.
+        stop_mark()  # a restart asked for, not a fault: no "restarted unexpectedly" push
         try:
             os.execv(sys.executable, getattr(sys, "orig_argv", [sys.executable] + sys.argv))
         except Exception as e:
             # Not started anew: the process ends, Docker starts it again, and the new key goes in place then.
             log(f"Couldn't start again with the new key ({e}): stopping, so Docker starts the agent again.")
+            start_mark()  # a stop that isn't clean after all
             os._exit(1)
     threading.Thread(target=restart, daemon=True).start()
     return None

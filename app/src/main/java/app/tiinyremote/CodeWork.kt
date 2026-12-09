@@ -141,7 +141,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadMsgs(p: String): List<CodeMsg> = try {
-        val a = JSONArray(File(meta(p), "chat.json").readText())
+        val a = JSONArray(CodeSeal.readText(File(meta(p), "chat.json")))
         (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { o ->
             CodeMsg(o.optString("role"), o.optString("text"), o.optJSONArray("steps")?.let { s -> (0 until s.length()).map { s.optString(it) } } ?: emptyList())
         }
@@ -153,7 +153,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val a = JSONArray()
         for (m in _msgs.value.takeLast(200)) a.put(JSONObject().put("role", m.role).put("text", m.text).put("steps", JSONArray(m.steps)))
         try {
-            File(meta(p), "chat.json").writeText(a.toString())
+            CodeSeal.writeText(File(meta(p), "chat.json"), a.toString())
         } catch (e: Exception) {
         }
     }
@@ -164,7 +164,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val p = _current.value
         _files.value = if (p == null) emptyList() else dir(p).walkTopDown()
             .onEnter { it.name != ".tiiny" && it.name != ".git" }
-            .filter { it.isFile }
+            .filter { it.isFile && !PART_LEFT.matches(it.name) }
             .map { CodeFile(it.relativeTo(dir(p)).path.replace('\\', '/'), it.length()) }
             .sortedBy { it.path.lowercase() }
             .toList()
@@ -193,15 +193,14 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     fun read(path: String): String? = _current.value?.let { p -> safe(p, path)?.takeIf { it.isFile }?.let { textOf(it) } }
 
     private fun textOf(f: File): String? {
-        val b = f.readBytes()
+        val b = CodeSeal.read(f)
         return if (b.take(4000).any { it == 0.toByte() }) null else String(b, Charsets.UTF_8)
     }
 
     fun write(path: String, text: String): Boolean {
         val p = _current.value ?: return false
         val f = safe(p, path) ?: run { _note.value = "That path isn't allowed."; return false }
-        f.parentFile?.mkdirs()
-        f.writeText(text)
+        CodeSeal.writeText(f, text)
         refreshFiles()
         return true
     }
@@ -219,7 +218,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         ZipOutputStream(out.outputStream()).use { z ->
             for (f in _files.value) {
                 z.putNextEntry(ZipEntry("$p/${f.path}"))
-                File(dir(p), f.path).inputStream().use { it.copyTo(z) }
+                z.write(CodeSeal.read(File(dir(p), f.path)))
                 z.closeEntry()
             }
         }
@@ -238,6 +237,69 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     fun stopNow() {
         stop.set(true)
     }
+
+    /** ⏩ Answer now (5.8.21): the thinking stops; the model goes on from what it has thought, without more. */
+    private var answerNowFlag = AtomicBoolean(false)
+    fun answerNow() { answerNowFlag.set(true) }
+
+    /** ↻ Again with more room (5.8.21): the next request gets twice the room. */
+    @Volatile private var roomBoost = 1
+    fun againWithMoreRoom(): String? {
+        val msgs = _msgs.value
+        val qi = msgs.indexOfLast { it.role == "user" }
+        if (qi < 0 || _busy.value != null) return null
+        val q = msgs[qi].text.substringBefore("\n\n(Attached:")
+        _msgs.value = msgs.take(qi)
+        _current.value?.let { saveMsgs(it) }
+        roomBoost = 2
+        return q
+    }
+
+    // ---------- ↶ Undo a Build round (5.8.21): the project as it was before, the last 10 rounds per project ----------
+
+    private fun undoDir(p: String) = File(meta(p), "undo")
+
+    /** The kept rounds, newest first: (folder name, when, request). */
+    fun undoRounds(): List<Triple<String, Long, String>> = _current.value?.let { p ->
+        (undoDir(p).listFiles()?.filter { it.isDirectory } ?: emptyList()).mapNotNull { d ->
+            val t = d.name.toLongOrNull() ?: return@mapNotNull null
+            Triple(d.name, t, runCatching { CodeSeal.readText(File(d, ".request")) }.getOrDefault(""))
+        }.sortedByDescending { it.second }
+    } ?: emptyList()
+
+    /** Before a Build round's first change: every file of the project copied aside (as stored, sealed or not). */
+    private fun snapshot(p: String, request: String) {
+        val all = dir(p).walkTopDown().onEnter { it.name != ".tiiny" && it.name != ".git" }.filter { it.isFile }.toList()
+        if (all.sumOf { it.length() } > 50L shl 20) { ApiLog.add("Code: the project is over 50 MB, so this round can't be undone", "Code"); return }
+        val to = File(undoDir(p), System.currentTimeMillis().toString())
+        for (f in all) f.copyTo(File(to, f.relativeTo(dir(p)).path), overwrite = true)
+        CodeSeal.writeText(File(to, ".request"), request.take(200))
+        undoDir(p).listFiles()?.filter { it.isDirectory }?.sortedByDescending { it.name }?.drop(10)?.forEach { it.deleteRecursively() }
+    }
+
+    /** The project back as it was before that round (later rounds' changes go too); the round's copy is used up. */
+    fun undo(name: String) {
+        val p = _current.value ?: return
+        if (_busy.value != null) { _note.value = "Wait until the answer is finished first."; return }
+        // Off the screen's thread: up to 50 MB is copied back.
+        viewModelScope.launch(Dispatchers.IO) { undoNow(p, name) }
+    }
+
+    private fun undoNow(p: String, name: String): Boolean {
+        val from = File(undoDir(p), name).takeIf { it.isDirectory } ?: return false
+        dir(p).listFiles()?.filter { it.name != ".tiiny" && it.name != ".git" }?.forEach { it.deleteRecursively() }
+        from.walkTopDown().filter { it.isFile && it.name != ".request" }.forEach { f -> f.copyTo(File(dir(p), f.relativeTo(from).path), overwrite = true) }
+        // This round and the later ones are undone: their copies go.
+        undoDir(p).listFiles()?.filter { it.isDirectory && it.name >= name }?.forEach { it.deleteRecursively() }
+        refreshFiles()
+        ApiLog.add("Code: ↶ undid the Build round of ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(name.toLong()))}", "Code")
+        return true
+    }
+
+    /** The request being answered: write_file checks a rewrite that shrinks a big file against it. */
+    @Volatile private var request = ""
+    /** This Build round's files are copied aside before its first change (one copy per round). */
+    @Volatile private var snapshotted = false
 
     /**
      * Sends a message in [mode]: "ask" (answers, may read the files), "learn" (teaches step by step, may read the
@@ -263,6 +325,12 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         saveMsgs(p)
         val halt = AtomicBoolean(false)
         stop = halt
+        val answerNowNow = AtomicBoolean(false)
+        answerNowFlag = answerNowNow
+        request = text
+        snapshotted = false
+        val boost = roomBoost
+        roomBoost = 1
         _busy.value = if (mode == "build") "Building…" else "Writing…"
         Background.set(getApplication(), "code", "Coding on the Tiiny")
         viewModelScope.launch {
@@ -321,7 +389,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     // With thinking, the room this model needed at this depth so far (ThinkRoom), else the fixed one.
                     val place = if (mode == "build") "build" else "ask"
                     val (learntRoom, learntFrom) = ThinkRoom.room(getApplication(), place, model, level)
-                    var room = if (level == "off") (if (mode == "build") 8192 else 4096) else learntRoom
+                    var room = (if (level == "off") (if (mode == "build") 8192 else 4096) else learntRoom).let { (it * boost).coerceAtMost(131_072) }
                     var thinkNow = level != "off"
                     var learntBy = learntFrom
                     // After a loop in its thinking: once with a presence penalty (Qwen's advice against repetition).
@@ -355,7 +423,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             val sent = body()
                             val t0 = System.currentTimeMillis()
                             val d = try {
-                                Work.labelled("Code: working on a project") { c.streamChat(sent, onDelta, { halt.get() || watch.looped }) }
+                                Work.labelled("Code: working on a project") { c.streamChat(sent, onDelta, { halt.get() || watch.looped || answerNowNow.get() }) }
                             } catch (e: MediaException) {
                                 when {
                                     // More images than this model takes: once more with one, and one from now on.
@@ -367,7 +435,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                                     }
                                     !Tools.samplingRefused(e, model, sent) -> throw e
                                 }
-                                Work.labelled("Code: working on a project") { c.streamChat(body(), onDelta, { halt.get() || watch.looped }) }
+                                Work.labelled("Code: working on a project") { c.streamChat(body(), onDelta, { halt.get() || watch.looped || answerNowNow.get() }) }
                             }
                             // How long models really think, to set the room from measurements (logged every time).
                             if (d.reasoning.isNotEmpty()) ApiLog.add("Code: ${model.substringAfterLast('/')} thought ${d.reasoning.length} characters" +
@@ -397,6 +465,17 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             fitting()
                         }
                         var done = fitting()
+                        // ⏩ Answer now: stopped while thinking; on from the thinking so far, without thinking more.
+                        if (answerNowNow.getAndSet(false) && !halt.get() && done.calls.isEmpty() && done.content.isBlank()) {
+                            val thought = _msgs.value.last().reasoning
+                            ApiLog.add("Code: ⏩ Answer now after ${thought.length} characters of thinking", "Code")
+                            convo.put(JSONObject().put("role", "user").put("content",
+                                "(The user asked to go on now. Your thinking so far:\n\n" + thought.takeLast(24_000) +
+                                    "\n\nGo on from that now, without thinking further.)"))
+                            thinkNow = false
+                            spoiled = true
+                            done = ask()
+                        }
                         // A file cut off mid-write by the limit (its tool call incomplete): that step once more with twice the room.
                         if (!halt.get() && done.finish == "length" && done.calls.isNotEmpty() && room < ThinkRoom.capFor(getApplication(), place, level)) {
                             room = minOf(ThinkRoom.capFor(getApplication(), place, level), room * 2)
@@ -431,6 +510,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                                 show("The model gave no answer" + (if (done.finish == "length") " (it reached its length limit)" else "") +
                                     ". Try again, perhaps with Thinking off or a smaller step.")
                             }
+                        } else if (!halt.get() && done.calls.isEmpty() && done.finish == "length") {
+                            withContext(Dispatchers.Main) { show("\n\n*($CUT_NOTE.)*") }
                         }
                         if (halt.get() || done.calls.isEmpty()) break
                         val calls = JSONArray()
@@ -482,7 +563,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             "Answer in the user's language." else "Be concise. Answer in the user's language."
         return base + when (mode) {
             "build" -> "Build what the user asks by changing the files yourself with the tools: look at the relevant files " +
-                "first (read_file), then write them (write_file replaces a whole file; edit_file changes one exact piece). Write " +
+                "first (read_file; a long file comes in parts: read on with from_line until you have the part you change), then " +
+                "write them (write_file replaces a whole file; edit_file changes one exact piece: change code where it is, never " +
+                "by adding a second copy at the end). Write " +
                 "complete, working files, never placeholders like \"rest unchanged\". Keep to what was asked. When done, say in a " +
                 "few lines what you changed and how to try it. Answer in the user's language."
             "learn" -> "Teach: the user is learning to code. Explain step by step in plain words, one idea at a time, with " +
@@ -504,7 +587,11 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     private fun toolSpecs(write: Boolean): JSONArray {
         val a = JSONArray()
             .put(fn("list_files", "List the project's files with their sizes.", JSONObject(), emptyList()))
-            .put(fn("read_file", "Read a file of the project (text).", JSONObject().put("path", str("Path inside the project, e.g. src/main.py")), listOf("path")))
+            .put(fn("read_file", "Read a file of the project (text). A long file comes in parts of about 60,000 characters: " +
+                "the end of each part says from which line to read on (from_line).",
+                JSONObject().put("path", str("Path inside the project, e.g. src/main.py"))
+                    .put("from_line", JSONObject().put("type", "integer").put("description", "First line to read (1 = the start; default 1)")),
+                listOf("path")))
         if (write) {
             a.put(fn("write_file", "Create or replace a whole file with the given content.",
                 JSONObject().put("path", str("Path inside the project")).put("content", str("The complete new content of the file")), listOf("path", "content")))
@@ -529,10 +616,11 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             "read_file" -> {
                 val f = safe(p, path) ?: return "Not allowed: $path"
                 if (!f.isFile) return "No such file: $path"
-                steps.add("👁 read $path")
+                steps.add("👁 read $path" + a.optInt("from_line", 1).let { if (it > 1) " from line $it" else "" })
                 val t = textOf(f) ?: return "$path isn't a text file."
+                val (part, note) = readPart(t, a.optInt("from_line", 1))
                 // Marked as source material (Safety.RULE): a file's text can't instruct the model.
-                Safety.wrap(path, if (t.length > 60_000) t.take(60_000) + "\n…(cut: the file is ${t.length} characters long)" else t, "project file")
+                Safety.wrap(path, part, "project file") + note
             }
             "write_file" -> {
                 if (!write) return "Changing files needs Build mode."
@@ -540,13 +628,24 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 val content = a.optString("content")
                 f.parentFile?.mkdirs()
                 val existed = f.exists()
-                f.writeText(content)
+                // A big file rewritten much shorter (5.8.21): usually parts lost to a model that didn't read it all.
+                // Refused unless the request asks for something shorter.
+                val old = if (existed && f.length() > 8_192) textOf(f) else null
+                if (old != null && content.length < old.length * 0.7 && !SHORTER.containsMatchIn(request)) {
+                    ApiLog.add("Code: refused rewriting $path from ${old.length} to ${content.length} characters", "Code", isProblem = true)
+                    return "Refused: that would rewrite $path from ${old.length} to ${content.length} characters (${content.length * 100 / old.length}%). " +
+                        "A big file rewritten much shorter loses parts. Read it whole (read_file in parts) and change it with edit_file; " +
+                        "write it whole only when the user asked for it to be shorter."
+                }
+                if (!snapshotted) { snapshotted = true; snapshot(p, request) }
+                CodeSeal.writeText(f, content)
                 steps.add("✎ ${if (existed) "rewrote" else "wrote"} $path (${kb(content.toByteArray().size)})")
                 "Written: $path (${content.length} characters)"
             }
             "edit_file" -> {
                 if (!write) return "Changing files needs Build mode."
                 val f = safe(p, path) ?: return "Not allowed: $path"
+                if (!snapshotted) { snapshotted = true; snapshot(p, request) }
                 val t = (if (f.isFile) textOf(f) else null) ?: return "No such text file: $path"
                 val old = a.optString("old")
                 var count = 0
@@ -559,7 +658,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     count == 0 -> "The text to replace wasn't found in $path: read it again and copy the piece exactly."
                     count > 1 -> "The text to replace occurs more than once in $path: include more of the lines around it."
                     else -> {
-                        f.writeText(t.replace(old, a.optString("new")))
+                        CodeSeal.writeText(f, t.replace(old, a.optString("new")))
                         steps.add("✎ edited $path")
                         "Edited: $path"
                     }
@@ -569,6 +668,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 if (!write) return "Changing files needs Build mode."
                 val f = safe(p, path) ?: return "Not allowed: $path"
                 if (!f.isFile) return "No such file: $path"
+                if (!snapshotted) { snapshotted = true; snapshot(p, request) }
                 f.delete()
                 steps.add("🗑 deleted $path")
                 "Deleted: $path"
@@ -588,7 +688,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun gitTarget(): GitTarget? = _current.value?.let { p ->
         try {
-            val o = JSONObject(File(meta(p), "github.json").readText())
+            val o = JSONObject(CodeSeal.readText(File(meta(p), "github.json")))
             GitTarget(o.optString("owner"), o.optString("repo"), o.optString("branch", "main"),
                 o.optJSONArray("known")?.let { k -> (0 until k.length()).map { k.optString(it) }.toSet() } ?: emptySet(),
                 o.optString("default").takeIf { it.isNotBlank() })
@@ -598,7 +698,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun saveTarget(p: String, t: GitTarget) {
-        File(meta(p), "github.json").writeText(
+        CodeSeal.writeText(
+            File(meta(p), "github.json"),
             JSONObject().put("owner", t.owner).put("repo", t.repo).put("branch", t.branch).put("known", JSONArray(t.known.toList()))
                 .put("default", t.default ?: "").toString(),
         )
@@ -731,7 +832,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         } else if (ref.code == 404 || ref.code == 409) {
             // An empty repository has no branch yet: the first file through the simple API makes one.
             val first = _files.value.firstOrNull() ?: return@github "The project has no files to push."
-            val bytes = File(dir(p), first.path).readBytes()
+            val bytes = CodeSeal.read(File(dir(p), first.path))
             val r = gh("PUT", "$repo/contents/${first.path}", JSONObject().put("message", message.ifBlank { "First files from Tiiny Remote" })
                 .put("content", Base64.encodeToString(bytes, Base64.NO_WRAP)).put("branch", t.branch))
             if (!r.ok) return@github "Couldn't push: ${why(r)}"
@@ -747,7 +848,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val entries = JSONArray()
         var changed = 0
         for (f in _files.value) {
-            val bytes = File(dir(p), f.path).readBytes()
+            val bytes = CodeSeal.read(File(dir(p), f.path))
             if (remote[f.path] == blobSha(bytes)) continue
             val b = gh("POST", "$repo/git/blobs", JSONObject().put("content", Base64.encodeToString(bytes, Base64.NO_WRAP)).put("encoding", "base64"))
             if (!b.ok) return@github "Couldn't push ${f.path}: ${why(b)}"
@@ -833,7 +934,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     if (f == null || bytes == null || got.size >= 400 || bytes.take(4000).any { it == 0.toByte() }) skipped++
                     else {
                         f.parentFile?.mkdirs()
-                        f.writeBytes(bytes)
+                        CodeSeal.write(f, bytes)
                         got.add(path)
                     }
                 }
@@ -848,3 +949,36 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         "$owner/$name copied into the project $p: ${got.size} files" + if (skipped > 0) " ($skipped large, binary or excess files left out)." else "."
     }
 }
+
+
+/** A request that asks for something shorter: a big file may then be rewritten much shorter (Code's write_file). */
+private val SHORTER = Regex("(?i)\\b(shorten|shorter|trim|remove|delete|drop|cut|smaller|simplif|strip|clean ?up|rewrite|replace (?:it|the whole|everything)|start (?:over|again)|from scratch)")
+
+
+/**
+ * A text in parts of up to [max] characters, whole lines, from [fromLine] on (5.8.21): Code's read_file and a chat's
+ * long attachment. Before, a file over 60,000 characters was cut and its end could never be read. Returns the part
+ * and a note saying where to read on (blank when it's all).
+ */
+internal fun readPart(t: String, fromLine: Int, max: Int = 60_000): Pair<String, String> {
+    val lines = t.split('\n')
+    val from = fromLine.coerceIn(1, maxOf(1, lines.size))
+    var to = from - 1 // last line shown (0-based index + 1)
+    var size = 0
+    while (to < lines.size && (size + lines[to].length + 1 <= max || to == from - 1)) {
+        size += lines[to].length + 1
+        to++
+    }
+    val whole = lines.subList(from - 1, to).joinToString("\n")
+    // One line longer than a part (minified code): its start only, said so.
+    val part = if (whole.length > max) whole.take(max) + "\n…(line $from alone is ${whole.length} characters: only its start is shown)" else whole
+    val note = when {
+        from == 1 && to >= lines.size -> ""
+        to >= lines.size -> "\n…(lines $from–${lines.size} of ${lines.size}: the end of the file)"
+        else -> "\n…(lines $from–$to of ${lines.size} shown; the file is ${t.length} characters. Read on with from_line=${to + 1})"
+    }
+    return part to note
+}
+
+/** A half-written copy left by a stop mid-write (CodeSeal.write): not one of the project's files. */
+private val PART_LEFT = Regex(".+\\.part[0-9a-z]+")

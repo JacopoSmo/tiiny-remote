@@ -119,6 +119,8 @@ internal fun ChatHistoryMenu(
     projects: List<Project> = emptyList(), onProject: (Project) -> Unit = {}, onNewProject: () -> Unit = {},
     /** 🔍 Search: the chats with every word in their title or messages, and how many encrypted ones weren't searched. */
     search: (suspend (String) -> Pair<Set<String>, Int>)? = null,
+    /** A chat opened from a search (5.8.21): opened with the same words searched in it, at the newest match. */
+    onOpenFound: ((ChatInfo, String) -> Unit)? = null,
 ) {
     if (!open) return
     var searching by remember { mutableStateOf(false) }
@@ -162,13 +164,13 @@ internal fun ChatHistoryMenu(
                 // Always with its word: a lone ＋ here could mean a new chat as well.
                 TextButton(onClick = onNewProject) { BtnLabel("New project", symbol = SIGN_ADD) }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                if (loose.isEmpty()) Text(if (q.isNotEmpty()) "No chat matches." else "No saved chats yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (loose.isEmpty()) Text(if (q.isNotEmpty()) "No chat matches." else "No saved chats yet: each chat you start is kept here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LazyColumn(Modifier.heightIn(max = 380.dp)) {
                     items(loose, key = { it.id }) { c ->
                         Row(
                             Modifier.fillMaxWidth()
                                 .background(if (c.id == current) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-                                .clickable { onOpen(c) }
+                                .clickable { if (q.isNotEmpty() && onOpenFound != null) onOpenFound(c, q) else onOpen(c) }
                                 .padding(vertical = 6.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -184,11 +186,11 @@ internal fun ChatHistoryMenu(
                                 )
                             }
                             if (c.id in busy) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                            IconButton(onClick = { onRename(c) }) {
+                            IconButton(onClick = { onRename(c) }, modifier = Modifier.hint("Rename")) {
                                 Icon(Icons.Filled.Edit, contentDescription = "Rename", modifier = Modifier.size(20.dp))
                             }
                             // Deleted at once; the Undo bar brings it back.
-                            IconButton(onClick = { onDelete(c) }) {
+                            IconButton(onClick = { onDelete(c) }, modifier = Modifier.hint("Delete")) {
                                 Icon(
                                     Icons.Filled.Delete, contentDescription = "Delete",
                                     tint = if (confirm == c.id) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

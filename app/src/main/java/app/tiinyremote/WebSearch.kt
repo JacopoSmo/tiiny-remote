@@ -19,11 +19,14 @@ object WebSearch {
     private fun get(
         url: String, timeoutSec: Int, max: Int, post: String? = null, postType: String = "application/x-www-form-urlencoded",
         headers: Map<String, String> = emptyMap(), connectSec: Int = 10, publicOnly: Boolean = false,
+        /** Redirects only within the first site (a site allowed once can't pass a read on to another, 5.8.21). */
+        sameHost: Boolean = false,
     ): Pair<Int, Pair<String, ByteArray>> {
         var u = URL(url)
         var body = post
         val firstHost = u.host
         repeat(5) {
+            if (sameHost && !u.host.equals(firstHost, true)) throw MediaException("$firstHost sends it on to ${u.host}, which wasn't allowed: not followed.")
             if (publicOnly) checkPublic(u)
             // Not a page read from the web (a search engine, a key's service): plain http only at home (Net).
             else Net.check(u, "This address")
@@ -454,6 +457,19 @@ object WebSearch {
         return literal && runCatching { isLocal(java.net.InetAddress.getByName(host)) }.getOrDefault(true)
     }
 
+    /** SearXNG's age in days and its version (it's a date, 2025.3.14+…), from its /config; null when it doesn't say. */
+    fun searxAgeDays(base: String): Pair<Long, String>? = runCatching {
+        val c = URL(base.trimEnd('/') + "/config").openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 8_000; c.readTimeout = 8_000
+        val v = try { org.json.JSONObject(c.inputStream.use { String(it.readBytes().take(500_000).toByteArray()) }).optString("version") } finally { c.disconnect() }
+        val m = Regex("""(\d{4})\.(\d{1,2})\.(\d{1,2})""").find(v) ?: return null
+        val built = java.time.LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
+        java.time.temporal.ChronoUnit.DAYS.between(built, java.time.LocalDate.now()) to v.take(40)
+    }.getOrNull()
+
+    /** A web address whose site is public (looked up): may be asked about (the chat's open_page, 5.8.21). */
+    fun isPublicUrl(url: String): Boolean = runCatching { checkPublic(URL(url)) }.isSuccess
+
     internal fun checkPublic(u: URL): java.net.InetAddress {
         if (u.protocol != "http" && u.protocol != "https") throw MediaException("Only web addresses (http/https) can be opened.")
         val host = u.host.trim('[', ']')
@@ -474,7 +490,7 @@ object WebSearch {
      * content type, body), so the preview can't be led into the home network by a second DNS answer either.
      */
     fun previewGet(url: String, max: Int = 15_000_000): Triple<Int, String, ByteArray> {
-        val (code, res) = get(url, 30, max, publicOnly = true)
+        val (code, res) = get(url, 30, max, publicOnly = true, sameHost = true)
         return Triple(code, res.first, res.second)
     }
 
@@ -513,9 +529,9 @@ object WebSearch {
     }
 
     /** A web page as plain text, cut to `max` characters. */
-    fun read(url: String, max: Int = 8000): String {
+    fun read(url: String, max: Int = 8000, sameHost: Boolean = false): String {
         if (!url.startsWith("http://") && !url.startsWith("https://")) throw MediaException("Only web addresses (http/https) can be opened.")
-        val (code, res) = get(url, 25, 3_000_000, publicOnly = true)
+        val (code, res) = get(url, 25, 3_000_000, publicOnly = true, sameHost = sameHost)
         if (code != 200) throw MediaException("The page answered HTTP $code.")
         val (type, bytes) = res
         val charset = Regex("charset=([\\w-]+)", RegexOption.IGNORE_CASE).find(type)?.groupValues?.get(1) ?: "UTF-8"

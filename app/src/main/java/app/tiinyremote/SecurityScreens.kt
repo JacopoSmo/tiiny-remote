@@ -43,14 +43,14 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     var lockWhy by remember { mutableStateOf<String?>(null) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Switch(checked = cur.appLock, onCheckedChange = { on ->
-            if (!on) vm.setDisplay(cur.copy(appLock = false))
+            if (!on) { vm.setDisplay(cur.copy(appLock = false)); CodeSeal.setOn(ctx, false) }
             else {
                 val why = AppLock.cannot(ctx)
-                if (why != null) lockWhy = why else vm.setDisplay(cur.copy(appLock = true))
+                if (why != null) lockWhy = why else { vm.setDisplay(cur.copy(appLock = true)); CodeSeal.setOn(ctx, true) }
             }
         })
         Spacer(Modifier.width(10.dp))
-        Text("App lock: fingerprint, face or the phone's screen lock to open Tiiny Remote")
+        Text("App lock: fingerprint, face or the phone's screen lock to open Tiiny Remote. Code projects and the projects' documents are then sealed on the phone too, like encrypted chats.")
     }
     lockWhy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
     if (cur.appLock) SettingDropdown("Lock", LOCK_AFTER, cur.lockAfter.toString()) { vm.setDisplay(cur.copy(lockAfter = it.toInt())) }
@@ -100,20 +100,16 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         // The app's context, not the screen's: the screen may be gone (turned, left) while this runs on.
         val app = ctx.applicationContext
         busy = "Packing"; progress = 0f; note = null
-        val file = java.io.File(app.cacheDir, "backup.trb")
         Background.set(app, "backup", "Backing up to the NAS")
         try {
-            withContext(Dispatchers.IO) { Backup.create(app, pw.toCharArray()) { what -> busy = "Packing: $what" } }
-            busy = "Sending to the NAS"
-            withContext(Dispatchers.IO) { NasAgent.uploadBackup(c, Backup.newName(), file) { progress = it } }
-            note = "Backed up (${Backup.mb(file.length())}, encrypted)."
+            val size = withContext(Dispatchers.IO) { AutoBackup.run(app, c, pw.toCharArray(), { busy = it }) { progress = it } }
+            note = "Backed up (${Backup.mb(size)}, encrypted)."
             ApiLog.add("Backup: $note", "Automate", isProblem = false)
             refresh()
         } catch (e: Exception) {
             note = e.message ?: e.javaClass.simpleName
             ApiLog.add("Backup failed: $note", "Automate", isProblem = true)
         } finally {
-            file.delete() // also when sending failed: no copy left lying in the cache
             busy = null
             Background.set(app, "backup", null)
         }
@@ -147,6 +143,26 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         OutlinedButton(onClick = { makeAsk = true }, enabled = busy == null && c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to "Needs the NAS agent: Automate → Connectors.", (busy != null) to WhyOff.WORKING))) { BtnLabel("Back up now", symbol = "📦") }
         OutlinedButton(onClick = { refresh() }, enabled = busy == null && c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to "Needs the NAS agent: Automate → Connectors.", (busy != null) to WhyOff.WORKING))) { BtnLabel("Reload", symbol = SIGN_REFRESH) }
     }
+    // 📅 The weekly backup by itself (5.8.21): needs the password remembered (sealed with this phone's key).
+    var autoOn by remember { mutableStateOf(AutoBackup.on(ctx)) }
+    var autoAsk by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(checked = autoOn, enabled = c.nasReady, onCheckedChange = { on ->
+            if (on && store.backupPassword() == null) autoAsk = true
+            else { autoOn = on; AutoBackup.set(ctx, on) }
+        })
+        Spacer(Modifier.width(10.dp))
+        Text("📅 Back up weekly by itself: at night, while charging, on the home Wi-Fi. Uses the backup password remembered on this phone.")
+    }
+    if (autoOn) {
+        val fmt = remember { java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault()) }
+        val last = AutoBackup.last(ctx)
+        Text(
+            (if (last > 0) "Last weekly backup: ${fmt.format(java.util.Date(last))}." else "No weekly backup yet.") +
+                (AutoBackup.lastError(ctx)?.let { " The last try failed: $it" } ?: ""),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     if (!c.nasReady) return
     busy?.let {
         Text(it, style = MaterialTheme.typography.bodySmall)
@@ -154,7 +170,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     }
     note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     list?.let { l ->
-        if (l.isEmpty()) Text("No backups on the NAS yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (l.isEmpty()) Text("No backups on the NAS yet: 📦 Back up now makes the first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val fmt = remember { java.text.SimpleDateFormat("EEE d MMM yyyy, HH:mm", java.util.Locale.getDefault()) }
         for (e in l) Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -175,7 +191,21 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     ) { pw, remember ->
         makeAsk = false
         store.setBackupPassword(if (remember) pw else null)
+        // Not remembered any more: the weekly backup has no password, so it stops (said, not silently).
+        if (!remember && autoOn) { autoOn = false; AutoBackup.set(ctx, false); note = "Weekly backup off: it needs the password remembered." }
         make(pw)
+    }
+    if (autoAsk) PasswordDialog(
+        title = "Weekly backup",
+        text = "The weekly backup needs the backup password remembered on this phone (sealed with its key). Keep it safe " +
+            "elsewhere too: without it, no backup can be opened, not even by you.",
+        twice = true, remembered = null, keepFixed = true,
+        onCancel = { autoAsk = false },
+    ) { pw, _ ->
+        autoAsk = false
+        store.setBackupPassword(pw)
+        autoOn = true
+        AutoBackup.set(ctx, true)
     }
     ask?.let { e ->
         PasswordDialog(
@@ -228,25 +258,30 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
 
 @Composable
 private fun PasswordDialog(
-    title: String, text: String, twice: Boolean, remembered: String?, onCancel: () -> Unit, onOk: (String, Boolean) -> Unit,
+    title: String, text: String, twice: Boolean, remembered: String?, keepFixed: Boolean = false, onCancel: () -> Unit, onOk: (String, Boolean) -> Unit,
 ) {
     var pw by remember { mutableStateOf(remembered ?: "") }
     var pw2 by remember { mutableStateOf("") }
-    var keep by remember { mutableStateOf(remembered != null) }
+    var keep by remember { mutableStateOf(remembered != null || keepFixed) }
     var visible by remember { mutableStateOf(false) } // Show / Hide while typing
+    SecureWhile(visible)
     val mask = if (visible) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation()
     val eye: @Composable () -> Unit = { TextButton(onClick = { visible = !visible }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁") } }
-    val okEnabled = pw.length >= 8 && (!twice || pw == pw2)
+    // A new password (typed twice): 12 characters or more (5.8.21), as it locks everything once backups run by
+    // themselves. One to open an older backup: 8, as it was then.
+    val okEnabled = pw.length >= (if (twice) 12 else 8) && (!twice || pw == pw2)
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text, style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(pw, { pw = it }, label = { Text("Backup password (8 or more characters)") }, singleLine = true, visualTransformation = mask, trailingIcon = eye)
+                OutlinedTextField(pw, { pw = it }, label = { Text(if (twice) "Backup password (12 or more characters)" else "Backup password") }, singleLine = true, visualTransformation = mask, trailingIcon = eye)
+                if (twice && pw.isNotEmpty()) Text(passwordStrength(pw), style = MaterialTheme.typography.bodySmall,
+                    color = if (pw.length < 12) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 if (twice) OutlinedTextField(pw2, { pw2 = it }, label = { Text("The same again") }, singleLine = true, visualTransformation = mask, trailingIcon = eye,
                     isError = pw2.isNotEmpty() && pw2 != pw)
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!keepFixed) Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(keep, { keep = it })
                     Text("Remember it on this phone (encrypted)", style = MaterialTheme.typography.bodySmall)
                 }
@@ -267,5 +302,18 @@ internal object BackupListCache {
     fun keep(l: List<Backup.Entry>) {
         list = l
         at = System.currentTimeMillis()
+    }
+}
+
+
+/** A plain-words strength hint for a new password: length matters most, then mixing kinds of characters. */
+internal fun passwordStrength(pw: String): String {
+    val kinds = listOf(pw.any { it.isLowerCase() }, pw.any { it.isUpperCase() }, pw.any { it.isDigit() }, pw.any { !it.isLetterOrDigit() }).count { it }
+    val words = pw.trim().split(Regex("\\s+")).size
+    return when {
+        pw.length < 12 -> "Too short: ${12 - pw.length} more character${if (12 - pw.length == 1) "" else "s"}"
+        pw.length >= 20 || (pw.length >= 16 && (kinds >= 3 || words >= 4)) -> "Strength: strong"
+        kinds >= 3 || words >= 3 -> "Strength: good (longer is stronger)"
+        else -> "Strength: fair: mix in capitals, digits or signs, or use a few words"
     }
 }

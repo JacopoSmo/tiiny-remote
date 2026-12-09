@@ -67,6 +67,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val helperRecs = if (s.settings.showRecs) Recs.forTasks(listOf("helper")) else emptyList()
     // And those the speed tests found about as quick at a helper's job.
     val speedRecords by st.tests.speedHistory.collectAsState()
+    if (speedRecords.isNotEmpty()) CopyAsText(s, "Speed tests (newest first)") { speedLines(speedRecords) }
     val measuredOk = remember(speedRecords, chatModels, helperRecs) {
         if (s.settings.showRecs) st.tests.measuredHelpers(chatModels, helperRecs.map { it.id }.toSet()) else emptySet()
     }
@@ -93,7 +94,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
           when {
               helperM.id in s.working || helperM.status == "loading" -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
               helperM.running -> IconButton(onClick = { vm.unload(helperM) }) { SignText("■", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-              else -> IconButton(onClick = { vm.load(helperM) }) {
+              else -> IconButton(onClick = { vm.load(helperM) }, modifier = Modifier.hint("Load ${helperM.name}")) {
                   Icon(Icons.Filled.PlayArrow, contentDescription = "Load ${helperM.name}", tint = MaterialTheme.colorScheme.primary)
               }
           }
@@ -250,7 +251,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         ) { Text("▶ Speed test: one at a time or both at once?") }
         // As in the quality test: start, 📊 Statistics, ⓘ.
         TextButton(onClick = { history = true }) { BtnLabel("Statistics", symbol = "📊") }
-        IconButton(onClick = { speedInfo = true }) {
+        IconButton(onClick = { speedInfo = true }, modifier = Modifier.hint("Which models to use, and why")) {
             Icon(Icons.Filled.Info, contentDescription = "Which models to use, and why", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -279,7 +280,11 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    speed?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "speed"); QueueLink() } }
+    speed?.let {
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "speed"); QueueLink() }
+        // A failed test: its likely fix as a button (5.8.21).
+        if (Regex("(?i)failed|couldn't|can't|error|stopped").containsMatchIn(it)) NextStepButtons(it, analyse = true)
+    }
     // The pairs that didn't finish: again on their own, now or tonight.
     val failedPairs by st.tests.speedFailed.collectAsState()
     val again = failedPairs.mapNotNull { f ->

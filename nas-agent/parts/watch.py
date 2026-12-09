@@ -1,0 +1,264 @@
+"""Tiiny Remote NAS agent, part: Watching (2.9.5): the night check, a push after an unclean restart of the agent, and
+a push when the Tiiny seems to have restarted by itself.
+
+Not a module of its own: agent.py runs it in its own namespace, after the parts before it, so the names
+are shared as when the agent was one file. Run agent.py, not this.
+"""
+# noqa: F821 (names come from agent.py and the parts before this one)
+
+import signal
+
+RUN_MARK = os.path.join(DATA, "running")  # there while the agent runs; gone after a clean stop
+CHECK_F = os.path.join(DATA, "check.json")  # each app's newest night check
+CHECK_TIME = "03:40"  # when the app doesn't say: after most night jobs, before the morning automations
+WATCH_EVERY_S = 60
+SEARX_OLD_DAYS = 120  # a SearXNG older than this is marked outdated (its engines change often)
+
+
+# ---------- unclean restart ----------
+
+def start_mark():
+    """True when the agent didn't stop cleanly last time (a NAS restart, a power cut, a crash): the mark from the last
+    start is still there. Then the mark is set for this run, and a stop by Docker (SIGTERM) removes it."""
+    unclean = os.path.exists(RUN_MARK)
+    try:
+        with open(RUN_MARK, "w", encoding="ascii") as f:
+            f.write(str(int(time.time())))
+    except OSError:
+        pass
+    try:
+        signal.signal(signal.SIGTERM, _on_term)
+    except ValueError:
+        pass  # not the main thread (the tests): nothing to catch
+    return unclean
+
+
+def stop_mark():
+    try:
+        os.remove(RUN_MARK)
+    except OSError:
+        pass
+
+
+def _on_term(signum, frame):
+    stop_mark()
+    log("Stopping (asked by Docker).")
+    raise SystemExit(0)
+
+
+def tell_all(title, text):
+    """One push per ntfy topic, for every app that set one (the same topic twice gets it once)."""
+    sent = set()
+    for app, cfg in configs().items():
+        url = (cfg.get("ntfy_url") or "").strip()
+        if not url or url in sent:
+            continue
+        sent.add(url)
+        CTX.app = app
+        notify(title, text)
+
+
+def tell_unclean():
+    time.sleep(60)  # the network and the Tiiny first, after a power cut
+    when = dt.datetime.now(zone()).strftime("%H:%M")
+    log("The agent didn't stop cleanly last time (NAS restart, power cut or a fault): told by push.")
+    tell_all("NAS agent restarted", f"The NAS agent stopped without shutting down properly (a NAS restart, a power cut or "
+             f"a fault) and is running again since {when}. Jobs that were running are queued again.")
+
+
+# ---------- the Tiiny restarting by itself ----------
+
+TIINY_SEEN = {}  # the Tiiny's address -> {"up": answered last time, "models": loaded then, "down": since when, "fault": npu fault at}
+
+
+def tiiny_watch_tick():
+    """Once a minute, for each Tiiny: does it answer, which models are loaded, a new NPU fault? A Tiiny that stopped
+    answering and came back with none of its models, or that reports a new NPU fault, restarted: one push."""
+    seen_urls = set()
+    for app, cfg in configs().items():
+        url = ((cfg.get("tiiny") or {}).get("url") or "").strip()
+        if not url or url in seen_urls:
+            continue
+        seen_urls.add(url)
+        CTX.app = app
+        prev = TIINY_SEEN.setdefault(url, {"up": None, "models": frozenset(), "misses": 0, "fault": None})
+        try:
+            st = tiiny("/api/v1/npu/status", timeout=10, retries=False)
+            r = tiiny("/api/v1/models/running", timeout=15, retries=False)
+            inst = r.get("instances") or {}
+            # Loading counts as loaded: a model the phone is swapping in isn't a restart.
+            ids = frozenset(m.get("model_id") if isinstance(m, dict) else m
+                            for m in (inst.get("running") or []) + (inst.get("pending") or []) + (r.get("pending") or [])
+                            if (m.get("model_id") if isinstance(m, dict) else m))
+        except RuntimeError as e:
+            # Only "can't be reached" counts as away; a busy answer (502/503/504, the phone loading a model) doesn't.
+            if "can't be reached" in str(e):
+                prev["misses"] += 1
+                if prev["misses"] >= 2:
+                    prev["up"] = False
+            continue
+        except Exception:
+            continue
+        n = st.get("npu") or {}
+        reason = n.get("reason") or n.get("failure")
+        try:
+            at = float(n.get("started_at") or 0)
+        except (TypeError, ValueError):
+            at = 0.0
+        why = ""
+        fault = at if isinstance(reason, dict) and at else 0.0
+        if prev["fault"] is not None and fault > prev["fault"]:
+            why = "its NPU reported a fault (" + " ".join(str(x) for x in (reason.get("code"), reason.get("message")) if x) + ")"
+        # Not reached twice in a row (a minute or more apart), then back with nothing loaded. A restart quicker than the
+        # watch's minute isn't seen this way.
+        elif prev["up"] is False and prev["models"] and not ids and not RUN_LOCK.locked() and CURRENT_JOB["id"] is None:
+            why = "it didn't answer for a while and came back with none of its models loaded"
+        # The first reading only sets where things stand: a fault from before the agent started isn't news.
+        prev["fault"] = max(prev["fault"] or 0.0, fault)
+        if why:
+            gone = ", ".join(sorted(m.split("/")[-1] for m in prev["models"])) or "none"
+            log(f"The Tiiny seems to have restarted: {why}. Loaded before: {gone}.")
+            tell_all("The Tiiny restarted", f"The Tiiny seems to have restarted by itself: {why}. Loaded before: {gone}. "
+                     "If it's locked now, Tiiny Remote unlocks it when it next connects at home.")
+        prev.update(up=True, models=ids, misses=0)
+
+
+# ---------- the night check ----------
+
+def searx_age_days(url):
+    """SearXNG's own version is its date (2025.3.14+…): how many days old, or None if it doesn't say."""
+    try:
+        o = json.loads(http(url.rstrip("/") + "/config", timeout=10, max_bytes=500_000)[2])
+        m = re.match(r"(\d{4})\.(\d{1,2})\.(\d{1,2})", str(o.get("version", "")))
+        if not m:
+            return None, ""
+        built = dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        return (dt.date.today() - built).days, str(o.get("version", ""))[:40]
+    except Exception:
+        return None, ""
+
+
+def night_check(app):
+    """What the agent can reach for this app, each with ✓ or ✗ and a short reason. Reads nothing private: email only
+    logs in, the calendar only has to answer."""
+    CTX.app = app
+    cfg = config()
+    items = []
+
+    def item(name, ok, detail=""):
+        items.append({"name": name, "ok": bool(ok), "detail": str(detail)[:200]})
+
+    try:
+        tiiny("/v1/models", timeout=15, retries=False)
+        item("Tiiny", True, "answers (unlocked)")
+    except Exception as e:
+        item("Tiiny", False, e)
+    try:
+        n = tiiny("/api/v1/npu/status", timeout=10, retries=False).get("npu") or {}
+        reason = n.get("reason") or n.get("failure")
+        item("NPU", not isinstance(reason, dict),
+             f"fault: {reason.get('code', '')} {reason.get('message', '')}".strip() if isinstance(reason, dict) else "no fault reported")
+    except Exception as e:
+        item("NPU", False, e)
+    if tiiny_host():
+        t = hottest()
+        if TEMPS["state"] == "needs-key":
+            item("Temperatures", False, "the Tiiny doesn't know the agent's key yet (📜 Set up temperatures)")
+        elif t is None:
+            item("Temperatures", False, TEMPS.get("why") or "no fresh reading")
+        else:
+            item("Temperatures", t < HOT_C, f"hottest {t:.0f} °C")
+    for i, c in enumerate(mailboxes(), 1):
+        name = "Email" if len(mailboxes()) == 1 else f"Email {i}"
+        try:
+            mail_check(c)
+            item(name, True, f"logs in ({c.get('host', '')})")
+        except Exception as e:
+            item(name, False, f"{c.get('host', '')}: {str(e) or e.__class__.__name__}")
+    if [u for u in (cfg.get("ics_urls") or [cfg.get("ics_url", "")]) if isinstance(u, str) and u.strip()]:
+        try:
+            r = read_calendar("today")
+            item("Calendar", "Couldn't read" not in r, "answers" if "Couldn't read" not in r else "a calendar didn't answer")
+        except Exception as e:
+            item("Calendar", False, e)
+    if cfg.get("searx_url"):
+        days, version = searx_age_days(cfg["searx_url"])
+        if days is None:
+            item("SearXNG", False, "doesn't answer, or doesn't say its version")
+        else:
+            item("SearXNG", days <= SEARX_OLD_DAYS, f"{version}, {days} days old" + ("" if days <= SEARX_OLD_DAYS else ": update it"))
+    try:
+        free = shutil.disk_usage(DATA).free
+        item("NAS disk", free > 1024 ** 3, f"{free / 1024 ** 3:.1f} GB free")
+    except OSError as e:
+        item("NAS disk", False, e)
+    return {"at": int(time.time() * 1000), "agent": VERSION, "items": items}
+
+
+CHECK_DONE = {}  # app -> the day its check last ran
+
+
+def check_tick():
+    for app, cfg in configs().items():
+        CTX.app = app
+        nc = cfg.get("night_check") if isinstance(cfg.get("night_check"), dict) else {}
+        t0 = cfg.get("tiiny") if isinstance(cfg.get("tiiny"), dict) else {}
+        if nc.get("on") is False or not t0.get("url"):
+            continue
+        t = nc.get("time") if re.fullmatch(r"\d{1,2}:\d{2}", str(nc.get("time") or "")) else CHECK_TIME
+        now = dt.datetime.now(zone())
+        h, m = map(int, t.split(":"))
+        due = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        day = f"{now:%Y-%m-%d}"
+        if not (due.timestamp() <= now.timestamp() < due.timestamp() + 3600) or CHECK_DONE.get(app) == day:
+            continue
+        if RUN_LOCK.locked() or CURRENT_JOB["id"] is not None:
+            continue  # a job or automation is working: the check comes when it's done, within the hour
+        CHECK_DONE[app] = day
+        run_check(app, push=True)
+
+
+CHECK_LOCK = threading.Lock()
+CHECK_LAST = {}  # app -> (when, result) of the last check asked by the app
+
+
+def check_now(app):
+    """/check?now=1: one at a time, and at most once a minute per app (each run logs into every mailbox)."""
+    with CHECK_LOCK:
+        last = CHECK_LAST.get(app)
+        if last and time.time() - last[0] < 60:
+            return last[1]
+        r = run_check(app)
+        CHECK_LAST[app] = (time.time(), r)
+        return r
+
+
+def run_check(app, push=False):
+    r = night_check(app)
+    with LOCK:
+        all_ = load(CHECK_F, {})
+        all_[app] = r
+        save(CHECK_F, all_)
+    bump("check", app)
+    bad = [i for i in r["items"] if not i["ok"]]
+    log(f"Night check ({app}): " + (f"{len(bad)} problem(s): " + ", ".join(i["name"] for i in bad) if bad else "all fine"))
+    if push and bad:
+        CTX.app = app
+        # Only the names go out: a server's error text can carry a login name, and a public ntfy topic can be read by
+        # anyone who guesses it. The details are in the app (Test → System test).
+        notify("Night check: " + ", ".join(i["name"] for i in bad),
+               "Not working: " + ", ".join(i["name"] for i in bad) + ". Tiiny Remote → Test shows why; 🔬 Analyse looks into it.")
+    return r
+
+
+def watch_loop():
+    while True:
+        try:
+            tiiny_watch_tick()
+        except Exception as e:  # noqa: BLE001 (logged; tried again next minute)
+            log(f"Watching the Tiiny: {e}")
+        try:
+            check_tick()
+        except Exception as e:  # noqa: BLE001
+            log(f"Night check: {e}")
+        time.sleep(WATCH_EVERY_S)

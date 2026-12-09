@@ -194,6 +194,13 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⚙" to "Keep it loaded (Test → Decision test); settings of a part",
         "🎨 🎯 🐙 📅 📍 📶 🖥 🗂 🙂 🪜 ✂ ✋ ❓ 📬 📲 ↔ ▤" to "The topics of the welcome tour and What's new (each named beside its sign)",
         "↑ ↓" to "Move up or down; sort direction; the previous or next search match",
+        "⏩" to "Answer now: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS)",
+        "↻" to "Again with more room: a cut-off answer once more, with twice the room (Chat, Code)",
+        "⤒" to "To the start of the newest answer (Chat)",
+        "↶" to "Undo: a Code Build round, a changed or deleted automation, a removed project file",
+        "📚" to "A big file (Code): the model reads it in parts",
+        "📅" to "Back up weekly by itself (Settings → Privacy and backup)",
+        "▸ (after a word)" to "A button in a line of text: \"helper off ▸\" loads the helper",
     )
     ScaledAlertDialog(
         onDismissRequest = onClose,
@@ -384,7 +391,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Box(Modifier.weight(1f)) {
                     SettingDropdown("Labels", LABEL_STYLES, cur.labels) { vm.setDisplay(cur.copy(labels = it)) }
                 }
-                IconButton(onClick = { legend = true }) {
+                IconButton(onClick = { legend = true }, modifier = Modifier.hint("What the pictograms mean")) {
                     Icon(Icons.Filled.Info, contentDescription = "What the pictograms mean", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -447,7 +454,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                             finding = null
                         }
                     }
-                }) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny on my Wi-Fi" }) }
+                }, modifier = Modifier.hint("Find the Tiiny on my Wi-Fi")) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny on my Wi-Fi" }) }
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
@@ -742,7 +749,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Column(Modifier.weight(1f)) {
                     Text("Stay connected in the background", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "A silent notification keeps the app checking the Tiiny every minute (every 5 minutes with the screen off or on battery saver; a locked Tiiny still every minute), so it unlocks it after a restart even when closed. A little battery.",
+                        "A silent notification keeps the app checking the Tiiny every minute (every 5 minutes with the screen off, 15 on battery saver; a locked Tiiny still every minute), so it unlocks it after a restart, also with the app closed or swiped away. A little battery.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -758,7 +765,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Column(Modifier.weight(1f)) {
                     Text("🩺 System test each night", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "Between 3 and 5, while the app runs in the background (Stay connected helps; swiped away from recent apps, it doesn't run). A notification only when something fails (a newer app version doesn't count); tapping it opens 🔬 Analyse for that night.",
+                        "From 3:00, once a day: in the background, or in the morning once the phone is online again (flight mode at night is fine). The NAS agent checks its side at 03:40 (agent 2.9.5). A notification only when something fails (a newer app version doesn't count); tapping it opens 🔬 Analyse.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -964,7 +971,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { Guides.request.value = -1 }) { BtnLabel("Welcome tour", symbol = "👋") }
-            IconButton(onClick = { about = true }) {
+            IconButton(onClick = { about = true }, modifier = Modifier.hint("About this app")) {
                 Icon(Icons.Filled.Info, contentDescription = "About this app", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

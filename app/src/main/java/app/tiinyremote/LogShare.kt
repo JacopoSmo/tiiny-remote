@@ -129,14 +129,43 @@ internal fun recentEntries(at: Long = 0L): List<LogEntry> {
 }
 
 /** Everything useful for debugging in one text: status, the API log and the unlock log. No keys or passwords. */
-internal fun buildReport(ctx: Context, s: UiState, types: Set<String>? = null, errorsOnly: Boolean = false, picked: List<LogEntry>? = null): String {
-    val version = try {
-        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
-    } catch (e: Exception) {
-        "?"
+/**
+ * How things stand, in two lines, at the top of everything the app hands on about itself (5.8.21): 🔬 Analyse, Share
+ * log, the 🐞 Bug reporter, a copied System test. Versions and states only: no addresses, names or keys. [public] (a
+ * GitHub issue): how many models are loaded, not which.
+ */
+object StateLine {
+    @Volatile var tiinyOs: String? = null
+    @Volatile var agent: String? = null
+
+    fun build(ctx: Context, s: UiState, public: Boolean = false): String {
+        val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
+        val running = s.models.filter { it.running }
+        val npu = running.sumOf { it.npuUsage ?: 0.0 }.let { Math.round(it) }
+        val first = listOfNotNull(
+            "Tiiny Remote $version",
+            "Android ${android.os.Build.VERSION.RELEASE}",
+            tiinyOs?.let { "TiinyOS $it" },
+            agent?.let { v -> "NAS agent $v" + if (NasAgent.older(v, NasAgent.NEWEST)) " (older than ${NasAgent.NEWEST})" else " (newest)" },
+        ).joinToString(" · ")
+        val where = when (s.vpn.onHome) { true -> "At home"; false -> "Away"; null -> "Network unknown" } +
+            if (s.vpn.active) ", WireGuard on" else if (s.vpn.onHome == false) ", WireGuard off" else ""
+        val tiiny = "Tiiny " + when (s.device) {
+            DeviceState.ONLINE -> "online, unlocked"
+            DeviceState.LOCKED -> "locked"
+            else -> "not reached"
+        }
+        val models = "${running.size} loaded" + (if (npu > 0) ", NPU $npu%" else "") +
+            if (!public && running.isNotEmpty()) " (" + running.take(3).joinToString(", ") { it.name } + (if (running.size > 3) " +${running.size - 3}" else "") + ")" else ""
+        val second = listOf(where, tiiny, models, "helper " + if (s.settings.helperOn) "on" else "off",
+            "Night shift " + if (s.settings.nightShift) "on" else "off").joinToString(" · ")
+        return ApiLog.redact("$first\n$second")
     }
+}
+
+internal fun buildReport(ctx: Context, s: UiState, types: Set<String>? = null, errorsOnly: Boolean = false, picked: List<LogEntry>? = null): String {
     return buildString {
-        append("Tiiny Remote ").append(version).append('\n')
+        append(StateLine.build(ctx, s)).append('\n')
         append("Status: ").append(s.device).append(ApiLog.redact(s.deviceMessage).takeIf { it.isNotBlank() }?.let { " $it" } ?: "").append("\n\n")
         // The same choice as the Activity screen, so Share sends exactly what's shown.
         val shown = picked ?: ApiLog.entries.value.filter { (types == null || it.type in types) && (!errorsOnly || it.error) }

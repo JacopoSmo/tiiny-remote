@@ -10,9 +10,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
@@ -47,6 +44,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -118,8 +117,10 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     // 🔍 Search this chat: the messages with every word, framed; ↑ ↓ steps through them.
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    // Opened from History's search: the same words searched here, at the newest match (5.8.21).
+    val searchAsked by Nav.chatSearch.collectAsState()
+    LaunchedEffect(searchAsked) { searchAsked?.let { q -> searching = true; query = q; Nav.chatSearch.value = null } }
     var hitAt by remember { mutableStateOf(0) }
-    val msgTop = remember { mutableStateMapOf<Int, Int>() } // where each message starts in the list
     // 🔁 Another model: the question it's for, then the model (loaded first if needed).
     var anotherFor by remember { mutableStateOf<ChatMsg?>(null) }
     var askPending by remember { mutableStateOf<Pair<ChatMsg, String>?>(null) }
@@ -151,17 +152,35 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             h.file?.let { files = if (h.shared) (files + it).takeLast(5) else listOf(it) }
             // A question to finish (from Models → Store): in the box, with "Can make things" on so it can look up models.
             h.draft?.let { if (h.shared) input = listOf(input, it).filter { s -> s.isNotBlank() }.joinToString("\n") else { input = it; canMake = true } }
+            h.source?.let { st.nameFromSource(it) }
             st.toChatTaken()
         }
     }
     var attachError by remember { mutableStateOf<String?>(null) }
-    val scroll = rememberScrollState()
+    // The messages as a list that draws only what's on screen (5.8.21): long chats open and stream quickly. Its
+    // items: a head (notes above the messages), one per message, and a foot (follow-ups, buttons).
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    suspend fun toEnd(animated: Boolean) {
+        val last = list.layoutInfo.totalItemsCount - 1
+        if (last < 0) return
+        if (animated) list.animateScrollToItem(last) else list.scrollToItem(last)
+        list.scrollBy(1_000_000f) // the end of a tall last item too
+    }
+    /** How far the newest content is below the screen's bottom (px); 0 at the end. */
+    fun belowEnd(): Int {
+        val info = list.layoutInfo
+        val lastSeen = info.visibleItemsInfo.lastOrNull() ?: return 0
+        // The foot (the last item) is often 0 px tall: the newest message counts as the end too.
+        if (lastSeen.index < info.totalItemsCount - 2) return Int.MAX_VALUE
+        return (lastSeen.offset + lastSeen.size - info.viewportEndOffset).coerceAtLeast(0)
+    }
     var lastCount by remember { mutableStateOf(0) }
     val ideasNow = suggestions[current]
     LaunchedEffect(msgs.size, msgs.lastOrNull()?.text?.length, ideasNow) {
         // A new message always shows; a streaming answer follows only while you're near the end, so reading higher up stays put.
-        val near = scroll.maxValue - scroll.value < scroll.viewportSize / 2 + 200
-        if (msgs.size != lastCount || near) scroll.animateScrollTo(scroll.maxValue)
+        val viewport = list.layoutInfo.viewportEndOffset - list.layoutInfo.viewportStartOffset
+        val near = belowEnd() < viewport / 2 + 200
+        if (msgs.size != lastCount || near) toEnd(animated = msgs.size != lastCount)
         lastCount = msgs.size
     }
     val ui = LocalUi.current
@@ -169,7 +188,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     // out (a long chat takes a moment), so it really lands on the newest message.
     LaunchedEffect(current) {
         repeat(8) {
-            scroll.scrollTo(scroll.maxValue)
+            // Opened from History's search: it goes to the match instead.
+            if (searching) return@LaunchedEffect
+            toEnd(animated = false)
             kotlinx.coroutines.delay(120)
         }
     }
@@ -330,6 +351,24 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         encryptWhy?.let { w -> ScaledAlertDialog(onDismissRequest = { encryptWhy = null }, title = { Text("🔒 Encrypt this chat") }, text = { Text(w) },
             confirmButton = { TextButton(onClick = { encryptWhy = null }) { Text("OK") } }) }
+        // An open encrypted chat: no screenshots meanwhile (5.8.21).
+        SecureWhile(st.isEncrypted(current) && current !in locked && current !in unreadable)
+        // The model wants to read a page outside its search results (5.8.21): asked once per site, the whole address shown.
+        val siteAsk by SiteConsent.ask.collectAsState()
+        val askCtx = LocalContext.current
+        siteAsk?.let { a ->
+            ScaledAlertDialog(
+                onDismissRequest = { SiteConsent.answer(askCtx, a, false) },
+                title = { Text("🌐 Read ${a.host}?") },
+                text = {
+                    Text("The model wants to read a page that isn't from this chat's search results:\n\n${a.url.take(300)}\n\n" +
+                        "Allow ${a.host} for chats? It's asked once per site. A page could have asked the model to open an " +
+                        "address carrying parts of this chat, so allow only what you expect.", style = MaterialTheme.typography.bodySmall)
+                },
+                confirmButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, true) }) { BtnLabel("Allow", symbol = "✓") } },
+                dismissButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, false) }) { BtnLabel("No", symbol = "✕") } },
+            )
+        }
         // 🔁 Another model: pick one; one that isn't loaded is loaded first, then asked.
         anotherFor?.let { q ->
             val others = s.models.filter { it.isChat && it.id != model?.id && (q.image == null || it.seesImages) }
@@ -427,20 +466,22 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         if (searching) {
             fun jump(to: Int) {
                 hitAt = to
-                hits.getOrNull(to)?.let { i -> msgTop[i]?.let { y -> scope.launch { scroll.animateScrollTo(y) } } }
+                // Message i is item i + 1 (the head comes first).
+                hits.getOrNull(to)?.let { i -> scope.launch { list.animateScrollToItem(i + 1) } }
             }
-            LaunchedEffect(query) { if (hits.isNotEmpty()) jump(hits.size - 1) } // the newest match first
+            // The newest match first; again once the chat's messages are read (opened from History's search).
+            LaunchedEffect(query, msgs.size) { if (hits.isNotEmpty()) jump(hits.size - 1) }
             SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Search this chat") {
                 if (query.isNotBlank()) MatchStepper(hits.size, hitAt.coerceAtMost((hits.size - 1).coerceAtLeast(0))) { jump(it) }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(scroll),
+        androidx.compose.foundation.lazy.LazyColumn(
+            Modifier.fillMaxSize().testTag("chat_messages"),
+            state = list,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+          item("head") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // An encrypted chat: opened after unlocking; one the phone's key can't open any more, only to delete.
             if (current in unreadable) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
@@ -489,12 +530,14 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     }
                 }
             }
-            for ((i, m) in msgs.withIndex()) {
+          } }
+            // Keyed by place: a message keeps its place, so what's open in it (its thinking) stays open off screen.
+            itemsIndexed(msgs, key = { i, _ -> "$current:$i" }) { i, m ->
                 val live = busy && i == msgs.lastIndex
                 // The question an answer belongs to, for "Share question and answer".
                 val asked = msgs.getOrNull(i - 1)?.takeIf { m.role == "assistant" && it.role == "user" }?.text
                 val shownHit = hits.getOrNull(hitAt)
-                Box(Modifier.onGloballyPositioned { msgTop[i] = it.positionInParent().y.toInt() }) {
+                Box {
                 ChatBubble(m, live = live, st = st, question = asked, found = i in hits, current = i == shownHit, newest = i == msgs.lastIndex,
                     onAnother = if (live || busy || m.role != "assistant" || m.text.isBlank() || m.by != null ||
                         msgs.getOrNull(i - 1)?.let { q -> q.role != "user" || (q.text.isBlank() && q.image == null) } != false) null else { { anotherFor = msgs[i - 1] } },
@@ -511,6 +554,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 })
                 }
             }
+          item("foot") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Opened from History: which model this chat last used, and a tap to use it again. At the bottom, by the
             // newest message, where a reopened chat is shown (nobody scrolls up a long chat to find it).
             val resumed by st.resumed.collectAsState()
@@ -536,6 +580,20 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     }
                 }
             }
+            // Cut off at the length limit: ↻ the same question once more, with twice the room (5.8.21).
+            val lastMsg = msgs.lastOrNull()
+            if (!busy && lastMsg != null && lastMsg.role == "assistant" && CUT_NOTE in lastMsg.text && model?.running == true) {
+                // The question again as it was: its images and its file too.
+                TextButton(onClick = {
+                    val m = model ?: return@TextButton
+                    st.againWithMoreRoom(current)?.let { (q, f) ->
+                        st.send(m.id, q.text, q.image, if (thinks) depth else "off", chatMode, canMake, web && hasSearx, suggest, s.models, f,
+                            moreImages = q.moreImages, fullImages = q.fullImages)
+                    }
+                }) {
+                    BtnLabel("Again with more room", symbol = "↻")
+                }
+            }
             val ideas = suggestions[current].orEmpty()
             if (suggest && !busy && ideas.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -548,16 +606,31 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     }
                 }
             }
+          } }
         }
             // Scrolled up by more than about a screen: a button back down to the newest message.
-            val farUp by remember { derivedStateOf { scroll.maxValue - scroll.value > scroll.viewportSize * 1.2f } }
+            val farUp by remember { derivedStateOf { val v = list.layoutInfo.viewportEndOffset - list.layoutInfo.viewportStartOffset; belowEnd() > v * 1.2f } }
             val jumpScope = rememberCoroutineScope()
             if (farUp) {
                 SmallFloatingActionButton(
-                    onClick = { jumpScope.launch { scroll.animateScrollTo(scroll.maxValue) } },
+                    onClick = { jumpScope.launch { toEnd(animated = true) } },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 ) { Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = "Jump to the newest message") }
+            }
+            // ⤒ In a long answer, below its start: back to where it begins (5.8.21).
+            // The newest message is item msgs.size (after the head): its top above the screen by half a screen or more.
+            val pastStart by remember(msgs.size) { derivedStateOf {
+                val info = list.layoutInfo
+                val v = info.viewportEndOffset - info.viewportStartOffset
+                info.visibleItemsInfo.firstOrNull { it.index == msgs.size }?.let { it.offset < -v / 2 } ?: false
+            } }
+            if (pastStart && (msgs.lastOrNull()?.text?.length ?: 0) > 1500) {
+                SmallFloatingActionButton(
+                    onClick = { jumpScope.launch { list.animateScrollToItem(msgs.size) } },
+                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                ) { Text("⤒", style = MaterialTheme.typography.titleMedium) }
             }
         }
         // In a project: its name and files, above the message; tap for the project, ✕ takes this chat out of it.
@@ -692,10 +765,16 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 }
             }
             when {
-                busy -> StopAsking(
-                    "this answer", "What's written so far stays in the chat. Say \"go on\" later to continue it.",
-                    onStop = { st.stopChat() },
-                )
+                busy -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    // ⏩ Answer now (5.8.21): while it's still thinking, the answer from what it has thought so far.
+                    val last = msgs.lastOrNull()
+                    if (last != null && last.role == "assistant" && last.text.isBlank() && last.reasoning.isNotBlank())
+                        TextButton(onClick = { st.answerNow() }) { BtnLabel("Answer now", symbol = "⏩") }
+                    StopAsking(
+                        "this answer", "What's written so far stays in the chat. Say \"go on\" later to continue it.",
+                        onStop = { st.stopChat() },
+                    )
+                }
                 // Nothing typed or attached yet: the microphone, to dictate the message instead.
                 input.isBlank() && image.isEmpty() && files.isEmpty() ->
                     DictateButton(enabled = helperBusy == null, models = s.models, st = st) { said -> input = (input + " " + said).trim() }

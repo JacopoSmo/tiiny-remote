@@ -228,7 +228,6 @@ fun TerminalGuide(
     title: String, steps: List<Pair<String, String>>, note: String,
     link: Pair<String, String>? = null, onClose: () -> Unit,
 ) {
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     ScaledAlertDialog(
         onDismissRequest = onClose,
@@ -249,6 +248,7 @@ fun TerminalGuide(
                     }
                     Text(what, style = MaterialTheme.typography.bodyMedium)
                     if (cmd.isBlank()) continue
+                    val clipCtx = androidx.compose.ui.platform.LocalContext.current
                     Column(
                         Modifier.fillMaxWidth()
                             .background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
@@ -261,7 +261,8 @@ fun TerminalGuide(
                             modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                         )
                         androidx.compose.material3.TextButton(
-                            onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(cmd)) },
+                            // A command with the token in it: marked sensitive and cleared after 60 s (5.8.21).
+                            onClick = { Clip.copy(clipCtx, cmd, "Command", secret = Clip.looksSecret(cmd)) },
                             modifier = Modifier.align(Alignment.End),
                         ) { BtnLabel("Copy", symbol = "⧉") }
                     }
@@ -359,4 +360,15 @@ fun ConfirmDelete(title: String, text: String, onDelete: () -> Unit, onCancel: (
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDelete) { Text(deleteText, color = MaterialTheme.colorScheme.error) } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onCancel) { Text(cancelText) } },
     )
+}
+
+/** "↶ Undo" after a change or deletion (5.8.21): what happened, the button, and ✕ to keep it. */
+@Composable
+internal fun UndoBar(what: String, onUndo: () -> Unit, onClose: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
+        .background(MaterialTheme.colorScheme.secondaryContainer, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(horizontal = 8.dp)) {
+        Text(what, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        androidx.compose.material3.TextButton(onClick = onUndo) { BtnLabel("Undo", symbol = "↶") }
+        androidx.compose.material3.TextButton(onClick = onClose) { Text("✕") }
+    }
 }

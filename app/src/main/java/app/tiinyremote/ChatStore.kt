@@ -98,6 +98,7 @@ internal fun StudioViewModel.loadMessages(id: String) {
                 by = o.optString("by").takeIf { it.isNotBlank() },
                 fileName = o.optString("file_name").takeIf { it.isNotBlank() },
                 fileText = o.optString("file_text").takeIf { it.isNotBlank() },
+                fileFull = o.optString("file_full").takeIf { it.isNotBlank() },
                 fileSummary = o.optString("file_summary").takeIf { it.isNotBlank() },
                 results = (0 until (res?.length() ?: 0)).mapNotNull { j -> byId[res!!.optString(j)] },
                 sources = (0 until (src?.length() ?: 0)).mapNotNull { j ->
@@ -140,6 +141,7 @@ internal fun StudioViewModel.writeChat(id: String, msgs: List<ChatMsg>) {
         m.by?.let { o.put("by", it) }
         m.fileName?.let { o.put("file_name", it) }
         m.fileText?.let { o.put("file_text", it) }
+        m.fileFull?.let { o.put("file_full", it) }
         m.fileSummary?.let { o.put("file_summary", it) }
         if (m.results.isNotEmpty()) o.put("results", JSONArray(m.results.map { it.id }))
         if (m.sources.isNotEmpty()) o.put("sources", JSONArray().apply { m.sources.forEach { put(JSONObject().put("title", it.title).put("url", it.url)) } })

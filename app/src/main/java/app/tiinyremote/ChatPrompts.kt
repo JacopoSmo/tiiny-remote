@@ -65,6 +65,8 @@ data class ChatMsg(
     /** A file sent with the message: its name, and the text read from it on the phone (what the model gets). */
     val fileName: String? = null,
     val fileText: String? = null,
+    /** A file longer than what went along: where its whole text is kept (sealed), for read_attachment (5.8.21). */
+    val fileFull: String? = null,
     /** A long file, condensed by the helper after the first answer: what later questions send instead of the whole text. */
     val fileSummary: String? = null,
 ) {
@@ -215,6 +217,15 @@ internal fun webSpecs(): JSONArray {
         .put(fn("open_page", "Read the text of a web page from the search or news results, or one the user gave. Other addresses are refused.",
             JSONObject().put("url", JSONObject().put("type", "string").put("description", "The page's full http(s) address, exactly as listed in the results.")), "url"))
 }
+
+/** Reading on in a long attachment (5.8.21): only the file's start went along; this gives the rest, in parts. */
+internal fun attachmentSpec(): JSONObject = JSONObject().put("type", "function").put("function", JSONObject()
+    .put("name", "read_attachment")
+    .put("description", "Read on in the long file the user attached: only its start came with the message. Returns the next part " +
+        "(whole lines, up to 60,000 characters) and where to read on.")
+    .put("parameters", JSONObject().put("type", "object").put("properties", JSONObject()
+        .put("from_line", JSONObject().put("type", "integer").put("description", "The line to start from, as the last part said (1: the beginning).")))
+        .put("required", JSONArray(listOf("from_line")))))
 
 /** The tools the chat model may call, as in Tiiny Studio's "Can make things". */
 internal fun toolSpecs(): JSONArray {

@@ -104,6 +104,9 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
     LaunchedEffect(nasNews) { if (nasNews > 0) av.refresh(force = true) }
 
     Column(Modifier.fillMaxSize().verticalScroll(av.scroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // ↶ Undo the last change or deletion (5.8.21).
+        val listUndo by av.listUndo.collectAsState()
+        listUndo?.let { (what, _) -> UndoBar(what, onUndo = { av.undoListChange() }, onClose = { av.listUndoSeen() }) }
         // Automate and Results on the left, Connectors (their set-up) at the right edge.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = section == "list", onClick = { section = "list" }, label = { SignText(sign("Automate") + " Automate") })
@@ -146,7 +149,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
                         TextButton(onClick = { editing = t }) { BtnLabel(t.name, symbol = SIGN_ADD, tag = t.name) }
                     }
                 }
-                if (list.isEmpty()) Text("No automations yet.", style = MaterialTheme.typography.bodyMedium)
+                if (list.isEmpty()) Text("No automations yet. ＋ New makes one: a morning summary of your email, today's news, a reminder.", style = MaterialTheme.typography.bodyMedium)
                 val lastAt = (runs + nasRuns).groupBy { it.automationId }.mapValues { (_, r) -> r.maxOf { it.at } }
                 if (list.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { SettingDropdown("Sort", AUTO_SORTS, autoSort) { autoSort = it; st.setSetting("auto.sort", it) } }

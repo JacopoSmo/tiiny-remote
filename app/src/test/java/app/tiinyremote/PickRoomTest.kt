@@ -19,4 +19,12 @@ class PickRoomTest {
         // Only with them does it fit: then they may go.
         assertEquals(listOf("bigger", "big", "helper"), Tools.pickRoom(loaded, 120.0, keep))
     }
+
+    @Test fun createTakesHelperAndD3First() {
+        val keep = setOf("helper", "d3")
+        assertEquals(listOf("helper"), Tools.pickRoom(loaded, 20.0, keep, keepFirst = true))   // the helper, not "big"
+        assertEquals(listOf("d3"), Tools.pickRoom(loaded, 5.0, keep, keepFirst = true))
+        // More than both free: both, then the fewest of the rest.
+        assertEquals(listOf("helper", "d3", "big"), Tools.pickRoom(loaded, 60.0, keep, keepFirst = true))
+    }
 }

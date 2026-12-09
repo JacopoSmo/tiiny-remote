@@ -80,8 +80,18 @@ object Tools {
      * model that frees enough, else the fewest together (largest first); empty when even all of them aren't enough.
      * The Tiiny's own suggestion is one model at a time, often too small: models were unloaded for nothing.
      */
-    fun pickRoom(loaded: Map<String, Double>, need: Double, keep: Set<String> = KeepLoaded.ids): List<String> {
+    fun pickRoom(loaded: Map<String, Double>, need: Double, keep: Set<String> = KeepLoaded.ids, keepFirst: Boolean = false): List<String> {
         if (need <= 0) return emptyList()
+        // Create first (5.8.21): for a Create model, the helper and d3 make room before the others (they come back
+        // by themselves afterwards: Always ready, and the helper's automatic loading).
+        if (keepFirst && keep.isNotEmpty()) {
+            val support = loaded.filterKeys { it in keep }
+            if (support.isNotEmpty()) {
+                pickRoom(support, need, emptySet()).takeIf { it.isNotEmpty() }?.let { return it }
+                val rest = pickRoom(loaded.filterKeys { it !in keep }, need - support.values.sum(), emptySet())
+                if (rest.isNotEmpty() || need - support.values.sum() <= 0) return support.keys.toList() + rest
+            }
+        }
         // The helper and the d3 decision model stay while Chat and Code use them: the others make room first, and
         // they go only when nothing else frees enough.
         if (keep.isNotEmpty() && loaded.keys.any { it in keep }) {
@@ -102,12 +112,13 @@ object Tools {
     fun launch(c: DeviceClient, id: String, p: Progress, wait: Boolean = true) {
         NpuGate.awaitQuiet(id)
         val r = c.request("POST", "/api/v1/models/${c.quote(id)}/launch", JSONObject().put("model_id", id), 120)
+        TiinyApi.invalidate()
         if (!r.ok) throw MediaException("${short(id)}: ${r.error()}")
         if (wait) waitLoaded(c, id, p)
     }
 
     /** Asks the Tiiny to unload [id]; returns whether it agreed. */
-    fun stop(c: DeviceClient, id: String): Boolean = c.request("POST", "/api/v1/models/${c.quote(id)}/stop", null, 120).ok
+    fun stop(c: DeviceClient, id: String): Boolean = c.request("POST", "/api/v1/models/${c.quote(id)}/stop", null, 120).ok.also { TiinyApi.invalidate() }
 
     /** Loads `target`, unloading what must go to make room (as little as possible). Returns what it unloaded. */
     fun makeRoom(c: DeviceClient, target: String, p: Progress): List<String> {

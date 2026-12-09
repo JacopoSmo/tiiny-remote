@@ -364,16 +364,17 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 Regex("^https?://[^/]+/?$").matches(nt) -> "Add the topic at the end, e.g. ${nt.trimEnd('/')}/tiiny"
                 else -> null
             }
+            // Unencrypted (http://) to a server outside the home network (5.8.21): its token and pushes travel in plain
+            // text over the internet. ntfy on the NAS (a home address) stays inside: no warning there.
+            val ntfyPlain = ntfyWhy == null && nt.startsWith("http://") && WebSearch.linkIntoHome(nt).not()
             OutlinedTextField(
                 ntfy, { ntfy = it }, label = { Text("Push via ntfy (optional), e.g. https://ntfy.sh/your-topic") }, singleLine = true,
                 isError = ntfyWhy != null, modifier = Modifier.fillMaxWidth(),
-                supportingText = ntfyWhy?.let { w -> { Text(w) } },
+                supportingText = (ntfyWhy ?: if (ntfyPlain) "⚠ Not encrypted, and outside your home network: the token and each push travel in plain text. Use https://." else null)
+                    ?.let { w -> { Text(w) } },
             )
             if (nt.isNotBlank()) {
-                OutlinedTextField(
-                    ntfyToken, { ntfyToken = it }, label = { Text("ntfy access token (only for a topic with a login)") }, singleLine = true,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
-                )
+                SecretField(ntfyToken, { ntfyToken = it }, "ntfy access token (only for a topic with a login)")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("The whole result in the push", style = MaterialTheme.typography.bodyMedium)
@@ -480,6 +481,8 @@ private fun TestAnswer(key: String, testing: Set<String>, tests: Map<String, Aut
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         Text((if (r.ok) "✓ " else "⚠ ") + r.text, style = MaterialTheme.typography.bodyMedium)
+        // ✗ opens its fix (5.8.21): the likely next step as a button, as beside other errors.
+        if (!r.ok) NextStepButtons(r.text, analyse = true)
         TextButton(onClick = openLogs, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { BtnLabel("Open the log (Automate)", symbol = SIGN_ACTIVITY) }
     }
 }

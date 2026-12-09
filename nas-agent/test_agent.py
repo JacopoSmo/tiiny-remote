@@ -1473,3 +1473,84 @@ class Hardening294(unittest.TestCase):
         found = set()
         out = agent.lookup("read_page", {"url": "https://evil.example/?d=secret"}, (), found)
         self.assertIn("Only addresses", out)
+
+
+class Watch295(unittest.TestCase):
+    """2.9.5: reading in parts, the token lockout, kept automations, old results, the Tiiny restarting."""
+
+    def test_part_of(self):
+        t = "x" * 20000
+        p = agent.part_of(t, 0, "page")
+        self.assertIn("start=8000", p)
+        self.assertTrue(agent.part_of(t, 16000, "page").startswith("x" * 4000))
+        self.assertNotIn("Read on", agent.part_of(t, 16000, "page"))
+        self.assertIn("nothing from", agent.part_of("abc", 10, "email"))
+        self.assertEqual(agent.part_of("abc", "bad", "email"), "abc")
+
+    def test_lockout(self):
+        h = mock.MagicMock()
+        h.client_address = ("203.0.113.9", 1)
+        h.headers = {"Authorization": "Bearer wrong"}
+        h.encrypted.return_value = False
+        with mock.patch.object(agent.time, "sleep"):
+            for _ in range(agent.FAIL_MAX):
+                self.assertFalse(agent.Handler.authorized(h))
+            h.reply.reset_mock()
+            self.assertFalse(agent.Handler.authorized(h))  # locked: a wrong token gets no answer at all
+            h.reply.assert_not_called()
+            h.headers = {"Authorization": "Bearer " + agent.TOKEN}
+            self.assertTrue(agent.Handler.authorized(h))   # the right token still gets in
+        agent.FAILS.clear()
+
+    def test_old_results_go(self):
+        with agent.LOCK:
+            agent.save(agent.RUNS_F, [{"id": "old", "at": (time.time() - 100 * 86400) * 1000}, {"id": "new", "at": time.time() * 1000}])
+        agent.add_run({"id": "now", "at": time.time() * 1000, "app": "normal"})
+        self.assertEqual([r["id"] for r in agent.load(agent.RUNS_F, [])], ["now", "new"])
+
+    def test_restart_seen(self):
+        agent.TIINY_SEEN.clear()
+        cfgs = {"normal": {"tiiny": {"url": "http://t"}, "ntfy_url": "https://n/x"}}
+        state = {"up": True, "ids": ["Q/Big"], "busy": False}
+
+        def tiiny(path, *a, **k):
+            if not state["up"]:
+                raise RuntimeError("The Tiiny can't be reached from the NAS (timed out).")
+            if state["busy"]:
+                raise RuntimeError("The Tiiny didn't answer (HTTP 503, also when tried again)")
+            if path.endswith("/running"):
+                return {"instances": {"running": [{"model_id": m} for m in state["ids"]], "pending": []}}
+            return {"npu": {}}
+        with mock.patch.object(agent, "configs", return_value=cfgs), mock.patch.object(agent, "tiiny", tiiny), \
+                mock.patch.object(agent, "notify") as told:
+            agent.tiiny_watch_tick()
+            # Busy (the phone loading a model) isn't away: no push.
+            state["busy"] = True
+            agent.tiiny_watch_tick(); agent.tiiny_watch_tick()
+            state.update(busy=False, ids=[])
+            agent.tiiny_watch_tick()
+            self.assertEqual(told.call_count, 0)
+            state["ids"] = ["Q/Big"]
+            agent.tiiny_watch_tick()
+            # Away twice, then back with nothing loaded: one push.
+            state["up"] = False
+            agent.tiiny_watch_tick(); agent.tiiny_watch_tick()
+            state.update(up=True, ids=[])
+            agent.tiiny_watch_tick()
+            self.assertEqual(told.call_count, 1)
+            agent.tiiny_watch_tick()
+            self.assertEqual(told.call_count, 1)
+
+    def test_empty_list_kept(self):
+        with agent.LOCK:
+            agent.save(agent.CONFIG_F, {"apps": {"normal": {"automations": [{"id": "a"}, {"id": "b"}]}}})
+        h = mock.MagicMock()
+        h.route.return_value = "/config"
+        h.authorized.return_value = True
+        h.body.return_value = {"automations": [], "allow_empty": False}
+        agent.CTX.app = "normal"
+        agent.Handler.do_PUT(h)
+        self.assertEqual(h.reply.call_args[0][0], 409)
+        h.body.return_value = {"automations": [], "allow_empty": True}
+        agent.Handler.do_PUT(h)
+        self.assertEqual(h.reply.call_args[0][0], 200)

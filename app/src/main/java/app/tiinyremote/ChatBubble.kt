@@ -99,7 +99,7 @@ internal fun ChatBubble(
     newest: Boolean = false,
 ) {
     val mine = m.role == "user"
-    var showThinking by remember { mutableStateOf(false) }
+    var showThinking by rememberSaveable { mutableStateOf(false) }
     var langs by remember { mutableStateOf(false) }
     var shareMenu by remember { mutableStateOf(false) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -117,8 +117,15 @@ internal fun ChatBubble(
                 if (m.image != null) ChatImagesRow(m, live, st, mine, onImage)
                 m.fileName?.let { Text("📄 $it", style = MaterialTheme.typography.bodySmall) }
                 if (m.reasoning.isNotBlank()) {
+                    // While thinking: how long and how much so far (5.8.21), so you can tell whether waiting is worth it.
+                    val thinkingNow = live && m.text.isEmpty()
+                    val started = remember(thinkingNow) { System.currentTimeMillis() }
+                    val secs by androidx.compose.runtime.produceState(0L, thinkingNow) {
+                        while (thinkingNow) { value = (System.currentTimeMillis() - started) / 1000; kotlinx.coroutines.delay(1000) }
+                    }
                     TextButton(onClick = { showThinking = !showThinking }) {
-                        SignText("💭 " + if (showThinking) "Hide thinking" else if (live && m.text.isEmpty()) "Thinking…" else "Show thinking")
+                        SignText("💭 " + if (showThinking) "Hide thinking" else if (thinkingNow)
+                            "Thinking… %d:%02d · %dk characters".format(secs / 60, secs % 60, m.reasoning.length / 1000) else "Show thinking")
                     }
                     if (showThinking) Text(m.reasoning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

@@ -226,8 +226,10 @@ fun StudioViewModel.sendToChat(e: ResultEntry, file: String? = null) {
     viewModelScope.launch {
         val out = withContext(Dispatchers.IO) {
             val name = file ?: e.mainFile
-            if (e.kind == "image" && name != null) Inputs.fromFile(store.file(name))?.let { ToChat(it, null) }
-            else if (e.text.isNotBlank()) ToChat(null, PickedFile(e.title.take(80), e.text.take(60_000), e.text.length > 60_000))
+            // Named by the result (5.8.21): the Gallery's or an automation's title.
+            val source = (if (e.kind == "image") "🖼 " else "") + e.title.take(60)
+            if (e.kind == "image" && name != null) Inputs.fromFile(store.file(name))?.let { ToChat(it, null, source = source) }
+            else if (e.text.isNotBlank()) ToChat(null, PickedFile(e.title.take(80), e.text.take(60_000), e.text.length > 60_000, e.text.takeIf { it.length > 60_000 }), source = source)
             else null
         }
         if (out == null) note("This result can't go to the chat.") else _toChat.value = out
@@ -262,22 +264,30 @@ internal const val ANALYSE_LOG_PROMPT =
 fun StudioViewModel.analyseLog(report: String) {
     val pid = logProject()
     newChatIn(pid)
-    val full = forAnalysis(report)
+    // The newest System test always goes along (5.8.21), above the log: what works and what doesn't, at a glance.
+    val sys = tests.system.value.takeIf { it.at > 0 && it.checks.isNotEmpty() && !it.running }?.text()
+    val full = forAnalysis(report).let { f -> if (sys == null) f else f.replaceFirst("== Log", "== Newest System test ==\n${ApiLog.redact(sys)}\n\n== Log") }
     // Newest first: what's cut is the oldest end, at the start of an entry (not mid-line), and the model is told.
-    val cut = full.length > 40_000
-    val report = if (!cut) full else full.take(40_000).let { t ->
+    // Up to 80,000 characters (about 22,000 tokens, leaving room to think at Very high; 40,000 before 5.8.21).
+    val cut = full.length > ANALYSE_MAX
+    val report = if (!cut) full else full.take(ANALYSE_MAX).let { t ->
         t.take(t.lastIndexOf("\n\n").takeIf { it > 0 } ?: t.length) + "\n\n(Older entries left out on purpose: only the newest part of the log is sent.)"
     }
     val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm"))
+    // Named by when, not by the helper (it sees only the prompt, not the log).
+    customTitles[_currentChat.value] = "Log $stamp" // kept with the chat when its first message is saved
     // As shared: joins what's typed, and "Can make things" stays as set (no tools needed here).
     _toChat.value = ToChat(null, PickedFile("Tiiny Remote log, $stamp", report, cut), ANALYSE_LOG_PROMPT, shared = true)
 }
 
 /**
  * The log for 🔬 Analyse, without the bulk that says nothing about problems: each Store listing becomes one line, and
- * of the model lists and WebSocket looks only the newest stays (the others repeat it). The 40,000 characters a model
+ * of the model lists and WebSocket looks only the newest stays (the others repeat it). The charactersters a model
  * reads then cover hours more of the log (on 9 Dec, two Store lists alone took about 20,000).
  */
+/** How much of the log 🔬 Analyse sends (characters, newest first). */
+internal const val ANALYSE_MAX = 80_000
+
 internal fun forAnalysis(report: String): String {
     val start = Regex("""\n\n(?=\d{2}:\d{2}:\d{2}  \[)""")
     val parts = report.split(start)
@@ -297,6 +307,9 @@ internal fun forAnalysis(report: String): String {
         }
     }.joinToString("\n\n")
 }
+
+/** The project 🔬 Analyse uses, if it's there (not made here). */
+internal fun StudioViewModel.logProjectId(): String? = projectList.value.firstOrNull { it.name == "Log analysis" }?.id
 
 /** The project 🔬 Analyse uses (made the first time). */
 private fun StudioViewModel.logProject(): String {
@@ -319,7 +332,8 @@ fun StudioViewModel.addLogNote(entries: List<LogEntry>, what: String) {
 
 /** Shared from another app: images, a document and text, attached in Chat (Shared). */
 fun StudioViewModel.handToChat(images: List<PickedImage>, file: PickedFile?, draft: String?) {
-    _toChat.value = ToChat(images.firstOrNull(), file, draft, images.drop(1), shared = true)
+    _toChat.value = ToChat(images.firstOrNull(), file, draft, images.drop(1), shared = true,
+        source = file?.let { "📄 ${it.name}" } ?: if (images.isNotEmpty()) "🖼 Shared image" else null)
 }
 
 fun StudioViewModel.toChatTaken() {

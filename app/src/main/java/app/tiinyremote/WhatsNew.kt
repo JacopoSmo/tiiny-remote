@@ -22,6 +22,16 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.21" to listOf(
+            Item("🩺", "Night check", "The NAS checks its side at 03:40; a phone offline at night runs its part in the morning. One notice when something fails.", "systemtest", "Test"),
+            Item("📅", "Weekly backup", "By itself to the NAS at night, while charging, at home; encrypted chats and Code files open on a new phone.", "settings", "Settings"),
+            Item("⏩", "Answer now, ↻ more room", "Stop the thinking and get the answer; a cut-off answer once more with twice the room. Chat and Code."),
+            Item("↶", "Undo", "Every Code Build round (the last 10), changed or deleted automations, removed project files."),
+            Item("🛡", "Safer", "Screenshots blocked only while a key shows, in encrypted chats and Code; copied keys cleared after 60 s; 👁 Show asks the lock."),
+            Item("🧭", "Asked once per site", "Code's preview and the chat's open_page load a new site only after you allow it."),
+            Item("⚡", "Faster", "Long chats draw only what's on screen, answers paragraph by paragraph, settings from memory."),
+            Item("✅", "Set-up checklist", "Start shows what's set up and a button for what isn't.", "start", "Start"),
+        ),
         "5.8.20" to listOf(
             Item("🛡", "Safer away from home", "The Tiiny is unlocked by itself only at home or through WireGuard; pages and emails count as data."),
             Item("💬", "Messages stay in their chat", "Switching chats while it thinks no longer moves your question; attachments stay too."),

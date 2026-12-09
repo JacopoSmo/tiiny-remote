@@ -108,8 +108,24 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeProjectFile(pid: String, did: String) {
-        viewModelScope.launch(Dispatchers.IO) { projects.removeDoc(pid, did); _projectTick.update { it + 1 } }
+        viewModelScope.launch(Dispatchers.IO) {
+            projects.docWithText(pid, did)?.let { (d, t) -> _projectUndo.value = Triple(pid, d, t) }
+            projects.removeDoc(pid, did)
+            _projectTick.update { it + 1 }
+        }
     }
+
+    /** ↶ Undo for the last removed project file (5.8.21): (project, its entry, its text). */
+    internal val _projectUndo = MutableStateFlow<Triple<String, ProjectDoc, String>?>(null)
+    val projectUndo: StateFlow<Triple<String, ProjectDoc, String>?> = _projectUndo.asStateFlow()
+
+    fun undoProjectFile() {
+        val (pid, d, t) = _projectUndo.value ?: return
+        _projectUndo.value = null
+        viewModelScope.launch(Dispatchers.IO) { projects.restoreDoc(pid, d, t); _projectTick.update { it + 1 } }
+    }
+
+    fun projectUndoSeen() { _projectUndo.value = null }
 
     /** Puts a chat into a project (or out of it, with null). */
     fun setChatProject(id: String, pid: String?) {
@@ -553,7 +569,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         condensed.remove(id)
         setDraft(id, "")
         lastModels.remove(id)
-        chatDisk.execute { chatFile(id).delete(); chatIndex.remove(id)?.let { saveIndex() } }
+        chatDisk.execute {
+            chatFile(id).delete(); chatIndex.remove(id)?.let { saveIndex() }
+            val prefix = id.filter { it.isLetterOrDigit() } + "_"
+            attachDir.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
+        }
         lastImages.remove(id)
         _suggestions.update { it - id }
         _chatList.update { l -> l.filter { it.id != id } }
@@ -569,6 +589,44 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopChat() {
         stops[_currentChat.value]?.set(true)
+    }
+
+    /** Where long attachments' whole texts are kept, sealed (5.8.21). */
+    internal val attachDir = java.io.File(app.filesDir, "attachments").apply { mkdirs() }
+
+    /** read_attachment: the next part of the chat's long file, marked as data. */
+    internal fun readAttachment(id: String, m: ChatMsg?, fromLine: Int): String {
+        val key = m?.fileFull ?: return "There's no long file in this chat."
+        // Only a name the app made, inside its folder: a changed chat file can't point it at another file.
+        if (!Regex("[A-Za-z0-9_]{1,120}\\.txt").matches(key)) return "The file's whole text isn't kept any more."
+        val text = runCatching { String(CodeSeal.read(java.io.File(attachDir, key)), Charsets.UTF_8) }.getOrNull()
+            ?: return "The file's whole text isn't kept any more."
+        setStatus(id, "Reading on in ${m.fileName ?: "the file"}" + if (fromLine > 1) " from line $fromLine" else "")
+        val (part, note) = readPart(text, fromLine)
+        return Safety.wrap(m.fileName ?: "document", part, "attached file") + note
+    }
+
+    /** ↻ Again with more room (5.8.21): the cut-off answer and its question go; the question comes back to be sent again with twice the room. */
+    internal val roomBoost = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    fun againWithMoreRoom(id: String): Pair<ChatMsg, PickedFile?>? {
+        val msgs = _all.value[id] ?: return null
+        val qi = msgs.indexOfLast { it.role == "user" }
+        if (qi < 0 || id in _busyChats.value) return null
+        val q = msgs[qi]
+        // Its file goes again too, with its whole text when that was kept.
+        val whole = q.fileFull?.takeIf { Regex("[A-Za-z0-9_]{1,120}\\.txt").matches(it) }
+            ?.let { k -> runCatching { String(CodeSeal.read(java.io.File(attachDir, k)), Charsets.UTF_8) }.getOrNull() }
+        val file = q.fileName?.let { PickedFile(it, q.fileText.orEmpty(), whole != null, whole) }
+        _all.update { it + (id to msgs.take(qi)) }
+        roomBoost[id] = 2
+        ApiLog.add("Chat: ↻ again with more room", "Chat")
+        return q to file
+    }
+
+    /** ⏩ Answer now (5.8.21): the thinking stops and the model answers from what it has thought so far. */
+    internal val answerNows = java.util.concurrent.ConcurrentHashMap<String, AtomicBoolean>()
+    fun answerNow() {
+        answerNows[_currentChat.value]?.set(true)
     }
 
     // ---------- saved voices (cloned from a clip, kept in the app) ----------
@@ -595,7 +653,16 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val image: PickedImage?, val file: PickedFile?, val draft: String? = null, val moreImages: List<PickedImage> = emptyList(),
         /** Shared from another app: its text joins what's typed, and "Can make things" stays as you set it. */
         val shared: Boolean = false,
+        /** Where it came from (a result's title, a shared file's name): names a new chat (5.8.21). */
+        val source: String? = null,
     )
+
+    /** A new, empty chat gets its name from where its first content came (5.8.21), not from the helper's guess. */
+    fun nameFromSource(source: String) {
+        val id = _currentChat.value
+        if (_all.value[id].orEmpty().isNotEmpty() || customTitles[id] != null || autoTitles[id] != null) return
+        customTitles[id] = source.trim().take(48)
+    }
 
     internal val _toChat = MutableStateFlow<ToChat?>(null)
     val toChat: StateFlow<ToChat?> = _toChat.asStateFlow()
@@ -840,7 +907,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             m.fileText == null -> m.text
             !latest && m.fileSummary != null ->
                 "${m.text}\n\n" + Safety.wrap("${m.fileName} (condensed; the whole file was read for the first answer)", m.fileSummary)
-            else -> "${m.text}\n\n" + Safety.wrap(m.fileName ?: "document", m.fileText)
+            else -> "${m.text}\n\n" + Safety.wrap(m.fileName ?: "document", m.fileText) +
+                if (m.fileFull != null) "\n\n(Only the start of this file is above: read_attachment reads on, from the line after the last one shown.)" else ""
         }.trim()
         return if (m.image != null) {
             val content = JSONArray()
@@ -914,6 +982,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         /** Images marked ◎ Full size (by place, 0 = the first). */
         fullImages: Set<Int> = emptySet(),
     ) {
+        // 🔬 Log analysis thinks at Very high (on Auto, d3 picked Medium for a log once: 8k of room, all of it thinking, no
+        // answer). Chosen by hand (another level, or off), it stays as chosen.
+        val depth = if (depth == "auto" && logProjectId()?.let { chatProject[_currentChat.value] == it } == true) "veryhigh" else depth
         // Easy questions to the helper (Test → Fast helper): with d3 and the helper loaded, Thinking on Auto, a short
         // chat with nothing attached and no web search, a question d3 rates easy is answered by the faster helper.
         val cfg = settingsStore.load()
@@ -993,7 +1064,15 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (image != null) lastImages[id] = image
         val more = if (image != null) moreImages.take(MultiImage.MAX - 1) else emptyList()
         val base = _all.value[id] ?: emptyList()
-        val askedMsg = ChatMsg("user", text.trim(), image = image, moreImages = more, fullImages = fullImages.filter { it <= more.size }.toSet(), fileName = file?.name, fileText = file?.text)
+        // A file longer than what goes along: its whole text kept, sealed, so the model can read on (5.8.21).
+        val fullKey = file?.full?.let { whole ->
+            runCatching {
+                val name = "${id.filter { it.isLetterOrDigit() }}_${System.currentTimeMillis()}.txt"
+                java.io.File(attachDir, name).writeBytes(CodeSeal.seal(whole.toByteArray(Charsets.UTF_8)))
+                name
+            }.getOrNull()
+        }
+        val askedMsg = ChatMsg("user", text.trim(), image = image, moreImages = more, fullImages = fullImages.filter { it <= more.size }.toSet(), fileName = file?.name, fileText = file?.text, fileFull = fullKey)
         // 🔁 Another model: the model sees the chat only up to that question (not the first answer, nor what came after);
         // the chat itself gets only the new answer, at its end, saying which question it answers.
         var history = if (contextUpTo != null) base.take(contextUpTo) + askedMsg else base + askedMsg
@@ -1003,13 +1082,17 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         _busyChats.update { it + id }
         val chatStop = AtomicBoolean(false)
         stops[id] = chatStop
+        val answerNowFlag = AtomicBoolean(false)
+        answerNows[id] = answerNowFlag
         val question = text.trim()
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     val c = client()
                     val cfg = settingsStore.load()
-                    val helper = fastHelper(cfg, models, model)
+                    // The helper due beside this model is loaded before the answer, not while it's written.
+                    val loadedFirst = if (contextUpTo == null) helperFirst(getApplication(), c, cfg, model) { setStatus(id, it) } else null
+                    val helper = fastHelper(cfg, models, model) ?: loadedFirst?.takeIf { it == cfg.activeHelper && it != model }
                     val pageHelper = helper?.takeIf { web && helperCondensesPages(it, model) }
                     if (web && helper != null && pageHelper == null) {
                         ApiLog.add("Pages go to the chat model directly: by the speed test, the helper isn't clearly faster than it", "Chat")
@@ -1031,7 +1114,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         depth == "auto" -> {
                             // A d3 decision model, when loaded, picks it (right 12 of 12 in the decision test, 0.1 s; the
                             // helper 4 of 12). Else the helper, if asked (Settings); else, or when it fails, the app's own rule.
+                            // Kept ready (Always ready) but unloaded meanwhile (Create needed the room): loaded first (5.8.21).
+                            val wantD3 = if (cfg.keepDecide && decided == null && question.isNotBlank()) models.firstOrNull {
+                                it.isDecider && (cfg.decisionModel.isBlank() || it.id == cfg.decisionModel)
+                            } else null
                             val decider = models.firstOrNull { it.isDecider && it.running }
+                                ?: wantD3?.takeIf { loadFirst(c, cfg, it, "picking the thinking depth") { m -> setStatus(id, m) } }
                             val byD3 = decided ?: if (decider != null && question.isNotBlank()) try {
                                 DecisionTest.d3(c, decider.id, question, timeoutSec = 5).first
                             } catch (e: Exception) {
@@ -1070,6 +1158,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     val (learntRoom, learntFrom) = if (level == "off") 4096 to 0 else ThinkRoom.room(getApplication(), "chat", model, level)
                     var maxTokens = learntRoom
                     var learntBy = learntFrom
+                    // ↻ Again with more room: twice the room this once (its use is still learnt from).
+                    roomBoost.remove(id)?.let { k -> maxTokens = (maxTokens * k).coerceAtMost(131_072) }
                     // 🔁 Another model: not condensed (the saved notes cover the whole chat, past the question).
                     val notes = if (contextUpTo != null) null else helper?.let { condenseIfLong(id, c, it, shown) }
                     if (notes != null) {
@@ -1115,6 +1205,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     val tools = JSONArray()
                     if (canMake) toolSpecs().let { a -> for (i in 0 until a.length()) tools.put(a.get(i)) }
                     if (web) webSpecs().let { a -> for (i in 0 until a.length()) tools.put(a.get(i)) }
+                    // A long attachment in this chat: the model can read on in it (5.8.21).
+                    val longFile = shown.lastOrNull { it.fileFull != null }
+                    if (longFile != null) tools.put(attachmentSpec())
                     val maxRounds = if (web) 8 else 4
                     val p = Progress({ m, _ -> setStatus(id, m) }, { chatStop.get() })
                     // Pages are read (and condensed) up to 3 at a time; the media tools one after the other.
@@ -1147,9 +1240,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     try {
                         for (round in 0..maxRounds) {
                             penalty = 0.0 // only the way out of a loop, never carried to the next step
+                            var thinkOff = false // ⏩ Answer now: the answer from the thinking so far, without more
                             fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", maxTokens).also { b ->
-                                Tools.thinking(b, mode, level != "off", effort)
-                                Tools.sampling(b, model, level != "off" && mode != "none", penalty)
+                                Tools.thinking(b, mode, level != "off" && !thinkOff, if (thinkOff) "low" else effort)
+                                Tools.sampling(b, model, level != "off" && mode != "none" && !thinkOff, penalty)
                                 val offered = if (webRead) webOnly else tools
                                 if (offered.length() > 0 && round < maxRounds) b.put("tools", offered)
                             }
@@ -1183,7 +1277,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 val t0 = System.currentTimeMillis()
                                 val d = try {
                                     try {
-                                        Work.labelled(chatLabel) { c.streamChat(sent, onText, { chatStop.get() || watch.looped }) }
+                                        Work.labelled(chatLabel) { c.streamChat(sent, onText, { chatStop.get() || watch.looped || answerNowFlag.get() }) }
                                     } finally {
                                         flushText()
                                     }
@@ -1199,7 +1293,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                         !Tools.samplingRefused(e, model, sent) -> throw e
                                     }
                                     try {
-                                        Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() || watch.looped }) }
+                                        Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() || watch.looped || answerNowFlag.get() }) }
                                     } finally {
                                         flushText()
                                     }
@@ -1230,6 +1324,22 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 fitting()
                             }
                             var done = fitting()
+                            // ⏩ Answer now: stopped while thinking; the model answers from the thinking so far, not thinking more.
+                            if (answerNowFlag.getAndSet(false) && !chatStop.get() && done.calls.isEmpty()) {
+                                val thought = _all.value[id]?.lastOrNull()?.reasoning.orEmpty()
+                                val wrote = _all.value[id]?.lastOrNull()?.text.orEmpty()
+                                if (wrote.isBlank()) {
+                                    setStatus(id, "Answering from the thinking so far…")
+                                    ApiLog.add("Chat: ⏩ Answer now after ${thought.length} characters of thinking", "Chat")
+                                    convo.put(JSONObject().put("role", "user").put("content",
+                                        "(The user asked for the answer now. Your thinking so far:\n\n" + thought.takeLast(24_000) +
+                                            "\n\nAnswer now from that, directly, without thinking further. Mention briefly anything you couldn't finish checking.)"))
+                                    thinkOff = true
+                                    spoiled = true // not a measurement of the room the question needs
+                                    done = stream()
+                                    convo.remove(convo.length() - 1)
+                                }
+                            }
                             // Going round in circles while thinking (nothing answered yet): its thinking is cleared and it
                             // starts once more with a penalty on repeating; a second loop is said, not hidden.
                             if (!chatStop.get() && watch.looped && done.calls.isEmpty() && done.content.isBlank()) {
@@ -1252,7 +1362,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 // Or the Tiiny stopped sending without saying it was done (another app's request, say).
                                 val cut = when {
                                     done.calls.isNotEmpty() || chatStop.get() -> null
-                                    done.finish == "length" -> "Cut off: the answer reached the length limit. Say \"go on\" for the rest" +
+                                    done.finish == "length" -> "$CUT_NOTE. Say \"go on\" for the rest, or ↻ Again with more room" +
                                         if (maxTokens < ThinkRoom.capFor(getApplication(), "chat", level) && level != "off") "; the next answers at this depth get more room." else ", or set Thinking higher for more room."
                                     !done.ended && done.content.isNotBlank() -> "The Tiiny stopped sending before the answer was done. Say \"go on\" for the rest."
                                     else -> null
@@ -1277,7 +1387,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                     JSONObject()
                                 }
                                 return try {
-                                    if (call.name in WEB_TOOLS) null to webTool(id, call.name, args, cfg, c, pageHelper, question)
+                                    if (call.name == "read_attachment") null to readAttachment(id, longFile, args.optInt("from_line", 1))
+                                    else if (call.name in WEB_TOOLS) null to webTool(id, call.name, args, cfg, c, pageHelper, question)
                                     else if (webRead) null to "Not in this answer: after reading the web, only searching and reading pages are possible. Ask the user to request it in their next message."
                                     else runTool(id, c, call.name, args, models, p)
                                 } catch (e: Exception) {
@@ -1317,7 +1428,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     if (suggest && !chatStop.get()) suggestNext(id, c, helper ?: model, question)
                     if (helper != null && firstQuestion && question.isNotBlank() && customTitles[id] == null && autoTitles[id] == null && !chatStop.get()) {
                         try {
-                            val t = Tools.chatOnce(c, helper, TITLE_SYSTEM, "User: ${question.take(1500)}", 30)
+                            // With the names of what's attached: the helper sees only the question, and a question about
+                            // "the attached log" was once named "No log file was attached".
+                            val attached = file?.name?.let { "\n(Attached: $it)" } ?: ""
+                            val t = Tools.chatOnce(c, helper, TITLE_SYSTEM, "User: ${question.take(1500)}$attached", 30)
                                 .lines().first().trim().trim('"', '“', '”', '*', '#', ' ').trimEnd('.').take(48)
                             if (t.isNotBlank() && _all.value.containsKey(id) && customTitles[id] == null) {
                                 autoTitles[id] = t
@@ -1352,7 +1466,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 setStatus(id, "")
                 _busyChats.update { it - id }
-                stops.remove(id)
+                stops.remove(id); answerNows.remove(id)
                 if (_all.value.containsKey(id)) saveChat(id)
                 // The app locked while this answer came: the encrypted chat closes now that it's done (saved first).
                 if (closeAfter.remove(id)) {
@@ -1388,3 +1502,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+
+
+/** The note a cut-off answer ends with (its ↻ Again with more room button looks for it). */
+internal const val CUT_NOTE = "Cut off: the answer reached the length limit"

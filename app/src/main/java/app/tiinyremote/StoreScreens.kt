@@ -251,7 +251,7 @@ internal fun StoreList(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { vm.loadStore() }) { Icon(Icons.Filled.Refresh, contentDescription = "Reload the Store") }
+            IconButton(onClick = { vm.loadStore() }, modifier = Modifier.hint("Reload the Store")) { Icon(Icons.Filled.Refresh, contentDescription = "Reload the Store") }
             // Shares the Store as shown: the types and search chosen, then each model.
             ShareListButton {
                 val how = listOfNotNull(

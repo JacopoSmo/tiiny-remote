@@ -57,8 +57,8 @@ class LiveFeed(
         if (!base.startsWith("http://")) return
         if (base != forBase) { stop(); forBase = base; offUntil = 0L; startedAt = 0L }
         val now = System.currentTimeMillis()
-        // Lost: opened again after 10 s at the soonest (asking as before covers the gap).
-        if (thread?.isAlive == true || now < offUntil || now - startedAt < 10_000) return
+        // Lost: opened again after 10 s at the soonest (asking as before covers the gap); on battery saver after a minute.
+        if (thread?.isAlive == true || now < offUntil || now - startedAt < (if (Pace.saverNow()) 60_000 else 10_000)) return
         startedAt = now
         // Set before it starts: the thread checks that it's still the feed's own.
         val t = Thread({ run(base, key.trim()) }, "live-feed").apply { isDaemon = true }

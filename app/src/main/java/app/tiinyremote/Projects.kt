@@ -46,7 +46,7 @@ class Projects(filesDir: File) {
 
     fun list(): List<Project> = synchronized(lock) {
         runCatching {
-            val a = JSONArray(listFile.readText())
+            val a = JSONArray(CodeSeal.readText(listFile))
             (0 until a.length()).map { a.getJSONObject(it) }.map { Project(it.getString("id"), it.getString("name"), it.optLong("created")) }
         }.getOrDefault(emptyList()).sortedBy { it.name.lowercase() }
     }
@@ -54,7 +54,7 @@ class Projects(filesDir: File) {
     private fun saveList(l: List<Project>) = synchronized(lock) {
         val a = JSONArray()
         l.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("created", it.created)) }
-        File(root, "projects.json.tmp").also { it.writeText(a.toString()) }.renameTo(listFile)
+        CodeSeal.writeText(listFile, a.toString())
     }
 
     fun create(name: String): Project {
@@ -79,7 +79,7 @@ class Projects(filesDir: File) {
 
     fun docs(pid: String): List<ProjectDoc> = synchronized(lock) {
         runCatching {
-            val a = JSONArray(docsFile(pid).readText())
+            val a = JSONArray(CodeSeal.readText(docsFile(pid)))
             (0 until a.length()).map { a.getJSONObject(it) }.map {
                 ProjectDoc(it.getString("id"), it.getString("name"), it.optInt("chars"), it.optBoolean("cut"), it.optLong("added"), it.optString("flag"))
             }
@@ -90,7 +90,7 @@ class Projects(filesDir: File) {
         dir(pid).mkdirs()
         val a = JSONArray()
         l.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("chars", it.chars).put("cut", it.cut).put("added", it.added).put("flag", it.flag)) }
-        File(dir(pid), "docs.json.tmp").also { it.writeText(a.toString()) }.renameTo(docsFile(pid))
+        CodeSeal.writeText(docsFile(pid), a.toString())
     }
 
     /** Adds a file (a file of the same name is replaced). Returns why it can't go in, or null. */
@@ -101,10 +101,22 @@ class Projects(filesDir: File) {
         if (others.sumOf { it.chars } + f.text.length > MAX_TOTAL) return "${f.name} doesn't fit: a project holds up to ${MAX_TOTAL / 1_000_000} million characters."
         now.find { it.name == f.name }?.let { removeDoc(pid, it.id) }
         val id = System.nanoTime().toString(36)
-        textFile(pid, id).writeText(f.text)
+        CodeSeal.writeText(textFile(pid, id), f.text)
         val flag = Safety.screen(f.name + "\n" + f.text).joinToString("; ")
         saveDocs(pid, others + ProjectDoc(id, f.name, f.text.length, f.cut, System.currentTimeMillis(), flag))
         return null
+    }
+
+    /** A removed file back as it was (↶ Undo, 5.8.21); its search vectors are made again when needed. */
+    fun restoreDoc(pid: String, doc: ProjectDoc, text: String) {
+        CodeSeal.writeText(textFile(pid, doc.id), text)
+        saveDocs(pid, docs(pid).filter { it.id != doc.id } + doc)
+    }
+
+    /** The file's entry and text, for ↶ Undo before it's removed. */
+    fun docWithText(pid: String, did: String): Pair<ProjectDoc, String>? {
+        val d = docs(pid).firstOrNull { it.id == did } ?: return null
+        return d to (runCatching { CodeSeal.readText(textFile(pid, did)) }.getOrNull() ?: return null)
     }
 
     fun removeDoc(pid: String, did: String) {
@@ -171,7 +183,7 @@ class Projects(filesDir: File) {
     private fun vectors(c: DeviceClient, pid: String, did: String, model: String, pieces: List<String>, p: Progress, name: String): List<FloatArray> {
         val f = vecFile(pid, did)
         runCatching {
-            val b = ByteBuffer.wrap(f.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
+            val b = ByteBuffer.wrap(CodeSeal.read(f)).order(ByteOrder.LITTLE_ENDIAN)
             val tag = ByteArray(b.int).also { b.get(it) }.toString(Charsets.UTF_8)
             val n = b.int
             val dim = b.int
@@ -184,7 +196,7 @@ class Projects(filesDir: File) {
         val b = ByteBuffer.allocate(12 + tag.size + v.size * dim * 4).order(ByteOrder.LITTLE_ENDIAN)
         b.putInt(tag.size).put(tag).putInt(v.size).putInt(dim)
         v.forEach { row -> row.forEach { b.putFloat(it) } }
-        File(dir(pid), "$did.vec.tmp").also { it.writeBytes(b.array()) }.renameTo(f)
+        CodeSeal.write(f, b.array())
         return v
     }
 
@@ -216,13 +228,27 @@ class Projects(filesDir: File) {
     }
 
     /** The pieces of [pid]'s files that best match [query]; null when the project has no files. */
+    /** Each file's pieces, kept while the file is unchanged (5.8.21): before, every question read and split every file again. */
+    private val pieceCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<String>>>()
+
+    private fun piecesOf(pid: String, did: String): List<String> {
+        val f = textFile(pid, did)
+        val key = f.path
+        val stamp = f.lastModified() xor f.length()
+        pieceCache[key]?.takeIf { it.first == stamp }?.let { return it.second }
+        val ps = pieces(runCatching { CodeSeal.readText(f) }.getOrDefault(""))
+        if (pieceCache.size > 200) pieceCache.clear()
+        pieceCache[key] = stamp to ps
+        return ps
+    }
+
     fun retrieve(c: DeviceClient, pid: String, query: String, models: List<ModelInfo>, p: Progress, picks: Map<String, String> = emptyMap()): Retrieval? {
         val docs = docs(pid)
         if (docs.isEmpty()) return null
         // (file name, piece, file index)
         val all = ArrayList<Triple<String, String, Int>>()
         val perDoc = docs.mapIndexed { di, d ->
-            val ps = pieces(runCatching { textFile(pid, d.id).readText() }.getOrDefault(""))
+            val ps = piecesOf(pid, d.id)
             ps.forEach { all.add(Triple(d.name, it, di)) }
             ps
         }

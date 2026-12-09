@@ -205,8 +205,19 @@ object Inputs {
         return PickedImage(clean, mime, preview)
     }
 
-    /** A small preview of a result picture, without loading the full size into memory. */
+    // Previews of results and the Gallery, decoded once at display size (5.8.21): scrolling back doesn't decode again.
+    private val previews = object : android.util.LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
+
+    /** A small preview of a result picture, without loading the full size into memory; kept while it's unchanged. */
     fun thumbnail(file: File, maxSide: Int = 1024): Bitmap? {
+        val key = "${file.path}|${file.lastModified()}|$maxSide"
+        previews.get(key)?.let { return it }
+        return decodeThumb(file, maxSide)?.also { previews.put(key, it) }
+    }
+
+    private fun decodeThumb(file: File, maxSide: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
         if (bounds.outWidth <= 0) return null

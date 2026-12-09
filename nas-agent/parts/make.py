@@ -225,6 +225,13 @@ def chat_streamed(jid, model, body, say, info=None):
             raise RuntimeError(f"{model.split('/')[-1]}: HTTP {code}: {r.read(500).decode('utf-8', 'replace')}")
         for raw in r:
             check_stop(jid, step_ok=False)
+            if JOB_STOP.get(jid) == "answer":
+                # ⏩ Answer now (2.9.5): what's written so far is the answer.
+                JOB_STOP.pop(jid, None)
+                if info is not None:
+                    info["finish"] = "answer-now"
+                say("ending with what's written (Answer now)")
+                break
             line = raw.decode("utf-8", "replace").strip()
             if not line.startswith("data:"):
                 continue
@@ -321,7 +328,10 @@ def run_chat(j, say):
     if s.get("thinking") == "off":
         thinking_off(body, s["model"])  # a long answer (a fresh set of tasks) that long thinking left no room for
     qwen_sampling(body, s["model"], s.get("thinking") != "off")
-    text, secs = chat_streamed_retry(jid, s["model"], body, say)
+    info = {}
+    text, secs = chat_streamed_retry(jid, s["model"], body, say, info)
+    if info.get("finish") == "answer-now":
+        text = (text + "\n\n" if text else "") + "(Ended with ⏩ Answer now" + ("." if text else " while it was still thinking: no answer written yet.") + ")"
     if not text:
         raise RuntimeError("The model sent an empty answer (its thinking may have used up all its room).")
     return {"text": text, "secs": secs}, "an answer"

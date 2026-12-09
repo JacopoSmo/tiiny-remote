@@ -26,8 +26,45 @@ fun MarkdownText(text: String) {
     val link = MaterialTheme.colorScheme.primary
     val code = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     val quote = MaterialTheme.colorScheme.onSurfaceVariant
-    val shown = remember(text, link, code, quote) { markdown(text, link, code, quote) }
+    // Paragraph by paragraph, each kept once made (5.8.21): while an answer streams in, only its last paragraph is
+    // made again, not the whole answer with every new piece (that got slower the longer it got).
+    val shown = remember(text, link, code, quote) {
+        val blocks = blocksOf(text)
+        if (blocks.size == 1) markdown(text, link, code, quote)
+        else buildAnnotatedString {
+            for ((i, b) in blocks.withIndex()) {
+                val key = "${link.value}|${code.value}|${quote.value}|$b"
+                // The last paragraph may still be growing: made fresh, not kept.
+                append(if (i == blocks.lastIndex) markdown(b, link, code, quote) else synchronized(madeBlocks) { madeBlocks[key] } ?: markdown(b, link, code, quote).also { synchronized(madeBlocks) { madeBlocks[key] = it } })
+                if (i < blocks.lastIndex) append("\n\n")
+            }
+        }
+    }
     Text(shown)
+}
+
+/** Paragraphs made into styled text, kept for the streaming answer (the newest few hundred). */
+private val madeBlocks = object : java.util.LinkedHashMap<String, AnnotatedString>(64, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, AnnotatedString>?) = size > 400
+}
+
+/** The text's paragraphs: split at a single empty line between two lines of text, never inside a code block, so
+ *  joined with an empty line between them they're the text again exactly. */
+internal fun blocksOf(text: String): List<String> {
+    val lines = text.split('\n')
+    val out = ArrayList<String>()
+    var start = 0
+    var inCode = false
+    for (i in lines.indices) {
+        val l = lines[i]
+        if (l.trimStart().startsWith("```")) inCode = !inCode
+        if (!inCode && l.isEmpty() && i > start && i + 1 < lines.size && lines[i - 1].isNotEmpty() && lines[i + 1].isNotEmpty()) {
+            out.add(lines.subList(start, i).joinToString("\n"))
+            start = i + 1
+        }
+    }
+    out.add(lines.subList(start, lines.size).joinToString("\n"))
+    return out
 }
 
 private val heading = Regex("^(#{1,6})\\s+(.*)$")
@@ -149,6 +186,11 @@ private fun AnnotatedString.Builder.linkOrText(label: String, url: String, color
         withLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = color, textDecoration = TextDecoration.Underline)))) {
             append(label)
         }
+        // A link whose words aren't its address (a model's [here](…)): where it really goes, beside it (5.8.21).
+        // The host as ASCII (lookalike letters show as xn--…), and shown unless the words name exactly that host.
+        val host = runCatching { java.net.IDN.toASCII(java.net.URL(url).host).lowercase().removePrefix("www.") }.getOrNull().orEmpty()
+        val named = runCatching { java.net.URL(if ("://" in label) label.trim() else "https://" + label.trim().substringBefore(' ')).host.lowercase().removePrefix("www.") }.getOrNull()
+        if (label.trim() != url.trim() && host.isNotBlank() && named != host) append(" ($host)")
     } else {
         append(label)
     }

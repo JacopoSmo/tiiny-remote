@@ -76,6 +76,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     var info by remember { mutableStateOf(false) }
     val testing = quality?.startsWith("Testing") == true
     val history0 by t.qualityHistory.collectAsState()
+    if (history0.isNotEmpty()) CopyAsText(s, "Quality tests (newest first)") { qualityLines(history0) }
     var graderTick by remember { mutableStateOf(0) }
     val ctx = LocalContext.current
     val nas = remember(s.settings) { NightShift.ready(ctx) }
@@ -201,7 +202,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).weight(1f),
         ) { Text("▶ Quality test: ${chosen.size} model${if (chosen.size != 1) "s" else ""}") }
         TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊") }
-        IconButton(onClick = { info = true }) {
+        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the quality test asks")) {
             Icon(Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -226,7 +227,11 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         },
         enabled = chosen.isNotEmpty(), modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.")),
     )
-    quality?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "quality"); QueueLink() } }
+    quality?.let {
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "quality"); QueueLink() }
+        // A failed test: its likely fix as a button (5.8.21).
+        if (Regex("(?i)failed|couldn't|can't|error|stopped").containsMatchIn(it)) NextStepButtons(it, analyse = true)
+    }
     // The recent tests' missing answers and grades: asked again on their own, for the models you mark; the rest kept.
     val incomplete by t.incomplete.collectAsState()
     val nasQueue by st.nasQueue.collectAsState()
@@ -424,7 +429,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
         title = { StatsTitle("Quality statistics", st, installedOnly, onClose) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (all.isEmpty()) Text("No quality test yet.", style = MaterialTheme.typography.bodyMedium)
+                if (all.isEmpty()) Text("No quality test yet: tick the models above and tap Test.", style = MaterialTheme.typography.bodyMedium)
                 // Per level (grades compare only within one set of tasks): each model's latest grade, a column per task.
                 for (set in st.tests.statSets()) {
                     val inSet = all.filter { it.set == set.id }

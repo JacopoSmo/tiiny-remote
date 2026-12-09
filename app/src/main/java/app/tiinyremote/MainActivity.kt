@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -27,7 +26,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 
 class MainActivity : androidx.fragment.app.FragmentActivity() {
-    private val vm: MainViewModel by viewModels()
+    // Kept by the app, not this screen (5.8.21): with "Stay connected" its checks and unlocking go on after the screen
+    // is closed or swiped away, as long as Android keeps the app running (its background notice sees to that).
+    private val vm: MainViewModel by lazy {
+        androidx.lifecycle.ViewModelProvider(
+            application as TiinyApp, androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.getInstance(application),
+        )[MainViewModel::class.java]
+    }
 
     companion object {
         /** Extra naming the screen to open (from a notification): "automations". */
@@ -75,6 +80,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         NasAgent.init(this) // which app this is for the NAS agent (normal or exp)
         // The daily update check (Settings) is kept scheduled, or cancelled, to match the setting.
         AppUpdate.schedule(this, Store(this).load().dailyUpdateCheck)
+        NightCheck.schedule(this)
+        AutoBackup.schedule(this)
         // Scheduled automations stay queued (after an update, say); what's already waiting is kept.
         AutoScheduler.scheduleAll(this)
         // Only on a fresh start: rebuilt after a rotation or a theme change, the launch request isn't run again.
@@ -95,9 +102,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val set = vm.state.collectAsState().value.settings
             // Settings → Privacy and backup → Hide in recent apps: no picture of the app there. Android 13+ hides only that;
             // older ones only offer the secure flag, which blocks screenshots too.
+            // Something secret on screen (a shown key, an open encrypted chat, Code, 5.8.21): no screenshots meanwhile.
+            val secretShown = SecureScreen.count.collectAsState().value > 0
             androidx.compose.runtime.SideEffect {
                 if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!set.hideRecents)
-                else if (set.hideRecents) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                if (secretShown || (Build.VERSION.SDK_INT < 33 && set.hideRecents)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
                 else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
             }
             AppTheme(set.theme, set.style, if (!set.designedFonts) "system" else if (set.oneFace) "one" else "pair", set.lineIcons, set.lineColour) {
@@ -169,6 +178,8 @@ object Nav {
     val translateText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     /** A part of a page to scroll to once it's open ("night": Settings → Night shift, with the queue). */
     val focus = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** Words to search in the chat that opens next (History's search, 5.8.21). */
+    val chatSearch = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }
 
 

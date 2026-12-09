@@ -51,6 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -118,7 +119,35 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var newProject by remember { mutableStateOf(false) }
     var github by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // Code: no screenshots while it's open (5.8.21).
+    SecureWhile(true)
     var confirmClear by remember { mutableStateOf(false) }
+    var undoOpen by remember { mutableStateOf(false) }
+    // ↶ Undo a Build round (5.8.21): the project as it was before that round; later rounds are undone with it.
+    if (undoOpen) {
+        val rounds by androidx.compose.runtime.produceState(emptyList<Triple<String, Long, String>>()) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.undoRounds() }
+        }
+        val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()) }
+        ScaledAlertDialog(
+            onDismissRequest = { undoOpen = false },
+            title = { ClosableTitle({ undoOpen = false }) { Text("↶ Undo a Build round") } },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Text("Puts the project's files back as they were before that round. Rounds after it are undone too. The last 10 rounds are kept." +
+                        if (rounds.isEmpty()) "\n\nNo Build round to undo yet." else "", style = MaterialTheme.typography.bodySmall)
+                    for ((name, at, req) in rounds) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(fmt.format(java.util.Date(at)), style = MaterialTheme.typography.bodyMedium)
+                            if (req.isNotBlank()) Text(req, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        TextButton(onClick = { undoOpen = false; cv.undo(name) }) { BtnLabel("Undo", symbol = "↶") }
+                    }
+                }
+            },
+            confirmButton = {},
+        )
+    }
     var editing by remember { mutableStateOf<String?>(null) } // a file's path ("" = a new file)
     var preview by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
@@ -216,6 +245,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 }
                             }
                             Act("🐙 GitHub…") { github = true }
+                            Act("↶ Undo a Build round", busy == null) { undoOpen = true }
                             Act("🧹 Clear this conversation", msgs.isNotEmpty() && busy == null) { confirmClear = true }
                             Act("$SIGN_DELETE Delete project", current != null && busy == null) { confirmDelete = true }
                         }
@@ -229,7 +259,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 if (files.isEmpty()) Text("No files yet. Build makes them, or ⋮ → New file.", style = MaterialTheme.typography.bodySmall)
                 for (f in files) Row(Modifier.fillMaxWidth().clickable { editing = f.path }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(f.path, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (f.size < 1024) "${f.size} B" else "${f.size / 1024} KB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // A big file (over 60k characters) is read by the model in parts: marked, so a cut-off read isn't a surprise.
+                    Text((if (f.size > 60_000) "📚 " else "") + if (f.size < 1024) "${f.size} B" else "${f.size / 1024} KB", style = MaterialTheme.typography.bodySmall,
+                        color = if (f.size > 60_000) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             HorizontalDivider()
@@ -271,6 +303,11 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
         }
         busy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+        // Cut off at the length limit: ↻ the same request once more, with twice the room (5.8.21).
+        val lastCode = msgs.lastOrNull()
+        if (busy == null && lastCode != null && lastCode.role == "assistant" && CUT_NOTE in lastCode.text && model?.running == true) {
+            TextButton(onClick = { cv.againWithMoreRoom()?.let { q -> input = q } }) { BtnLabel("Again with more room", symbol = "↻") }
+        }
         if (model != null && !model.makesThings && mode == "build") Text(
             "${model.name} isn't marked for tool use, so it can't change the files itself: it writes them out for you to copy (Files).",
             style = MaterialTheme.typography.bodySmall,
@@ -360,6 +397,10 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             )
             Spacer(Modifier.width(6.dp))
             if (busy != null) {
+                // ⏩ Answer now (5.8.21): while it's thinking, on from what it has thought so far.
+                val last = msgs.lastOrNull()
+                if (last != null && last.role == "assistant" && last.text.isBlank() && last.reasoning.isNotBlank())
+                    TextButton(onClick = { cv.answerNow() }) { BtnLabel("Answer now", symbol = "⏩") }
                 StopAsking(
                     "the coding work", "Files already changed stay as they are; the step under way is left unfinished.",
                     onStop = { cv.stopNow() },
@@ -535,9 +576,21 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                             ApiLog.add("Code: couldn't open the page in the browser: ${e.message}", "Code", isProblem = true)
                         }
                     }) { BtnLabel("Open in Chrome", symbol = "🌐", tag = "Chrome") }
-                    androidx.compose.material3.IconButton(onClick = onClose) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
+                    androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close")) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
                 }
-                AndroidView(
+                // Sites the page tried to load from, not allowed yet: allowed here once, then the page loads again.
+                val waiting by SiteConsent.waiting.collectAsState()
+                var reload by remember { mutableStateOf(0) }
+                DisposableEffect(Unit) { SiteConsent.clearWaiting(); onDispose { SiteConsent.clearWaiting() } }
+                if (waiting.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    Text("This page wants to load from: ${waiting.sorted().joinToString(", ")}. Nothing is loaded from a site until you allow it (once per site).",
+                        style = MaterialTheme.typography.bodySmall)
+                    Row {
+                        TextButton(onClick = { SiteConsent.allow(ctx, "preview", waiting); SiteConsent.clearWaiting(); reload++ }) { BtnLabel("Allow these", symbol = "✓") }
+                        TextButton(onClick = { SiteConsent.clearWaiting() }) { BtnLabel("Not now", symbol = "✕") }
+                    }
+                }
+                androidx.compose.runtime.key(reload) { AndroidView(
                     factory = { c ->
                         android.webkit.WebView(c).apply {
                             settings.javaScriptEnabled = true
@@ -577,6 +630,12 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                                         if (!request.method.equals("GET", true)) {
                                             return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Only GET in the preview", emptyMap(), "".byteInputStream())
                                         }
+                                        // Asked once per site (5.8.21): nothing loads from a site you haven't allowed.
+                                        val site = SiteConsent.host(u.toString())
+                                        if (!SiteConsent.allowed(c, "preview", site)) {
+                                            SiteConsent.asked(site)
+                                            return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not allowed yet", emptyMap(), "".byteInputStream())
+                                        }
                                         return try {
                                             val (code, type, bytes) = WebSearch.previewGet(u.toString())
                                             val mime = type.substringBefore(';').trim().ifBlank { "application/octet-stream" }
@@ -596,7 +655,15 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                                     // unencrypted, so it's out of reach now.
                                     val f = java.io.File(u.path ?: "")
                                     if (u.scheme.equals("file", true) && f.extension.lowercase() in setOf("html", "htm") && f.isFile) {
-                                        return android.webkit.WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Content-Security-Policy" to PREVIEW_CSP), f.inputStream())
+                                        return android.webkit.WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Content-Security-Policy" to PREVIEW_CSP),
+                                            runCatching { CodeSeal.read(f) }.getOrDefault(ByteArray(0)).inputStream())
+                                    }
+                                    // The project's other files (scripts, styles, images): opened here, as they may be
+                                    // sealed (app lock on, 5.8.21).
+                                    if (u.scheme.equals("file", true) && f.isFile) {
+                                        val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase())
+                                            ?: when (f.extension.lowercase()) { "js", "mjs" -> "text/javascript"; "css" -> "text/css"; "json" -> "application/json"; "svg" -> "image/svg+xml"; else -> "application/octet-stream" }
+                                        return runCatching { android.webkit.WebResourceResponse(mime, null, CodeSeal.read(f).inputStream()) }.getOrNull()
                                     }
                                     return null
                                 }
@@ -635,7 +702,7 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().weight(1f).navigationBarsPadding(),
                     // Closed: the page stops (its timers, sounds and fetches), and the view is let go.
                     onRelease = { it.stopLoading(); it.destroy() },
-                )
+                ) }
             }
     }
 }

@@ -43,6 +43,8 @@ data class ModelInfo(
     val needUpdate: Boolean = false,
     val versionLabel: String = "",
     val sizeBytes: Long = 0,
+    /** While loading: how far (%), when the Tiiny says (5.8.21); null otherwise. */
+    val loadProgress: Int? = null,
 ) {
     /** Can reason before answering ("Thinking"). */
     val thinks get() = isChat && (thinkingSupported || "Reasoning" in supported)
@@ -216,10 +218,12 @@ object ApiLog {
     /** The HTTP library quotes a bad header whole, line breaks included ("…in header value: Bearer …"): all of it goes. */
     private val headerValue = Regex("(in header value:\\s*)[\\s\\S]*")
     /** The same in plain text, as a command line prints it ("token: …", "password=…"), and any JWT-shaped token. */
-    private val plainSecret = Regex("(?i)\\b(auth[_ ]?key|token|password|passwd|api[_ ]?key|secret)(\\s*[:=]\\s*)(?:\"[^\"]*\"|[^\\s\",}]+)")
+    private val plainSecret = Regex("(?i)\\b([a-z_]*(?:auth[-_ ]?key|token|password|passwd|api[-_ ]?key|secret))(\\s*[:=]\\s*)(?:\"[^\"]*\"|[^\\s\",}]+)")
     private val jwt = Regex("eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]*")
-    /** GitHub tokens (Code → GitHub), by their own prefixes. */
-    private val githubToken = Regex("\\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{10,}")
+    /** GitHub tokens (Code → GitHub), by their own prefixes; and other services' keys by theirs (Tavily, sk-…, 5.8.21). */
+    private val githubToken = Regex("\\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{10,}|\\b(?:tvly|sk)-[A-Za-z0-9_-]{16,}")
+    /** A key in an address's query (?auth=…, &access_token=…; ntfy takes ?auth=). */
+    private val queryKey = Regex("(?i)([?&](?:auth|key|apikey|access_token|sig|signature)=)[^&\\s\"]+")
     /** A login written into an address (http://user:password@host). */
     private val urlLogin = Regex("(?i)(https?://)[^/\\s:@]+:[^/\\s@]+@")
     /** File paths from a computer (C:\\Users\\…, /C$/Users/…, /home/…, /Users/…): they name people and folders. */
@@ -241,6 +245,7 @@ object ApiLog {
         t = plainSecret.replace(t, "$1$2***")
         t = jwt.replace(t, "***")
         t = githubToken.replace(t, "***")
+        t = queryKey.replace(t, "$1***")
         t = urlLogin.replace(t, "$1***@")
         // "failed to connect to … from /<this phone's address> (port …)": on mobile data that can be a public address.
         t = phoneAddress.replace(t, "from this phone")
@@ -263,6 +268,19 @@ object ApiLog {
 
     /** Entries kept (in memory, newest first; the newest LogKeep.KEEP also across a restart, unless turned off). */
     const val MAX = 1200
+
+    /**
+     * One rule for everything that repeats (5.8.21): a line under [key] is written only when it differs from the last
+     * one written under that key (the same failure every few minutes is said once, and again when it changes).
+     */
+    private val lastSaid = java.util.concurrent.ConcurrentHashMap<String, String>()
+    fun once(key: String, line: String, type: String? = null, isProblem: Boolean? = null) {
+        if (lastSaid.put(key, line) == line) return
+        add(line, type, isProblem)
+    }
+
+    /** What [once] said under [key] is over (the problem cleared): the next time it's said again. */
+    fun cleared(key: String) { lastSaid.remove(key) }
 
     fun add(line: String, type: String? = null, isProblem: Boolean? = null) {
         val text = redact(line)
@@ -293,6 +311,12 @@ class TiinyApi(url: String, private val key: String) {
     private val base = normalize(url)
 
     companion object {
+        /** The model list as last read, per Tiiny (and key): its time and the answer (5.8.21). */
+        private val shared = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Catalog>>()
+
+        /** A model was loaded or unloaded: the next list is asked anew. */
+        fun invalidate() = shared.clear()
+
         /** The full model list is written to the log once per app start, to help debugging. */
         @Volatile
         private var catalogLogged = false
@@ -386,7 +410,7 @@ class TiinyApi(url: String, private val key: String) {
             if (!routine || (lastRoutineProblem != problem && now - (routineSaid[problem] ?: 0L) > 600_000L)) {
                 if (routine) { lastRoutineProblem = problem; routineSaid[problem] = now }
                 ApiLog.add("$method $base$path\n  -> ${e.javaClass.simpleName}: ${e.message}" +
-                    if (routine && e is java.net.SocketTimeoutException) "\n  (a routine check; the Tiiny was busy or slow to answer)" else "")
+                    if (routine && e is java.net.SocketTimeoutException) "\n  (a routine check: the Tiiny was busy, restarting or slow to answer, or the phone had just left the home network)" else "")
             }
             // Connected, but no answer in time: busy, not gone (a connection that fails says "failed to connect").
             val busy = e is java.net.SocketTimeoutException && e.message?.contains("connect", ignoreCase = true) != true
@@ -445,7 +469,17 @@ class TiinyApi(url: String, private val key: String) {
     }
 
     /** Installed models with live status: running, loading (pending) or stopped. */
+    /**
+     * One answer shared (5.8.21): asked twice within 2 seconds (the Models page, the chat, a helper check), the
+     * Tiiny is asked once. A load or unload is a few seconds at least, so nothing that waits for one misses it.
+     */
     fun catalog(): Catalog {
+        val k = base + "|" + key.hashCode()
+        shared[k]?.let { (at, c) -> if (System.currentTimeMillis() - at < 2_000) return c }
+        return catalogNow().also { shared[k] = System.currentTimeMillis() to it }
+    }
+
+    private fun catalogNow(): Catalog {
         val inst = json(call("GET", "/api/v1/models/?including_downloading=false", routine = true))
         val run = json(call("GET", "/api/v1/models/running", routine = true))
         if (!catalogLogged) {
@@ -484,9 +518,12 @@ class TiinyApi(url: String, private val key: String) {
             val id = m.optString("id")
             if (id.isEmpty()) continue
             val r = runningById[id]
+            // In the running list but not done yet (its instance still starting, progress under 100): loading (5.8.21).
+            val prog = r?.optDouble("progress")?.takeIf { !it.isNaN() }
+            val starting = r != null && (r.optString("status").let { it.isNotBlank() && it != "null" && !it.equals("running", true) } || (prog != null && prog < 100))
             val status = when {
-                r != null -> "running"
-                id in pending -> "loading"
+                r != null && !starting -> "running"
+                r != null || id in pending -> "loading"
                 else -> "stopped"
             }
             // Short, without the maker: since TiinyOS 1.1.0 some display names are the full id ("empero-ai/Qwythos-…").
@@ -499,6 +536,7 @@ class TiinyApi(url: String, private val key: String) {
                     npuUsage = m.optDouble("npu_usage").takeIf { !it.isNaN() },
                     loadTimeSec = m.optDouble("load_time").takeIf { !it.isNaN() }?.toInt(),
                     status = status,
+                    loadProgress = prog?.toInt()?.takeIf { status == "loading" },
                     busy = r != null && r.optInt("active_request_count", 0) > 0,
                     input = m.optString("input").takeIf { it != "null" } ?: "",
                     supported = m.optJSONArray("supported")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
@@ -713,10 +751,12 @@ class TiinyApi(url: String, private val key: String) {
     fun launch(id: String) {
         NpuGate.awaitQuiet(id) // not while a model is writing (see NpuGate)
         modelCall("POST", id, "/launch", JSONObject().put("model_id", id), timeoutSec = 120)
+        invalidate()
     }
 
     fun stop(id: String) {
         modelCall("POST", id, "/stop", timeoutSec = 120)
+        invalidate()
     }
 
     /** Unloads every model in one go (TiinyOS's "unload all"). */

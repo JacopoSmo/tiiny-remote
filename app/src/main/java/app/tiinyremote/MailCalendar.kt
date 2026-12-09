@@ -95,7 +95,7 @@ object Mail {
                 // One account that fails (password changed, server down) doesn't stop the others; why, in the log.
                 if (boxes.size == 1) throw e
                 failed += b.user
-                ApiLog.add("Email ${b.user}: couldn't read it (${e.message ?: e.javaClass.simpleName})", "Automate", isProblem = true)
+                ApiLog.once("mail:${b.user}", "Email ${b.user}: couldn't read it (${e.message ?: e.javaClass.simpleName})", "Automate", isProblem = true)
             }
         }
         if (failed.size == boxes.size) throw MediaException("None of the email accounts answered: ${failed.joinToString()}.")

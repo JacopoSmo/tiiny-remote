@@ -36,6 +36,8 @@ class StatusWidget : AppWidgetProvider() {
             val near = p.getString("quick", null) == quick && (before == line || (before != null && online && before.substringAfter("% · ") == line.substringAfter("% · ") &&
                 kotlin.math.abs((before.substringAfter("NPU ").substringBefore("%").toIntOrNull() ?: -99) - npu) <= 2))
             if (near && System.currentTimeMillis() - p.getLong("at", 0) < 15 * 60_000) return
+            // On battery saver a change waits too, up to 5 minutes, unless the Tiiny went on- or offline (5.8.21).
+            if (Pace.saver(ctx) && p.getBoolean("online", online) == online && System.currentTimeMillis() - p.getLong("at", 0) < 5 * 60_000) return
             p.edit().putString("line", line).putString("quick", quick).putBoolean("online", online).putLong("at", System.currentTimeMillis()).apply()
             runCatching {
                 val mgr = AppWidgetManager.getInstance(ctx)

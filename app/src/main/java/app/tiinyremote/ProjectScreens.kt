@@ -97,7 +97,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 Text("Chats", style = MaterialTheme.typography.titleMedium)
                 val mine = chats.filter { it.project == p.id }
-                if (mine.isEmpty()) Text("None yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (mine.isEmpty()) Text("None yet: ＋ New chat in this project starts one.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 for (c in mine) Text(
                     c.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().clickable { onOpenChat(c.id) }.padding(vertical = 6.dp),
@@ -110,6 +110,9 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                         "(the smallest installed, loaded if it fits), otherwise by words. The project keeps its own copy of each file's text, on this phone; ✕ removes that copy, never your original.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // ↶ Undo the last ✕ (5.8.21).
+                val undo by st.projectUndo.collectAsState()
+                undo?.takeIf { it.first == p.id }?.let { (_, d, _) -> UndoBar("Removed ${d.name}", onUndo = { st.undoProjectFile() }, onClose = { st.projectUndoSeen() }) }
                 for (d in docs) Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("📄 ${d.name}", maxLines = 1, overflow = TextOverflow.Ellipsis)
