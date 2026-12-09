@@ -262,7 +262,9 @@ internal const val ANALYSE_LOG_PROMPT =
 fun StudioViewModel.analyseLog(report: String) {
     val pid = logProject()
     newChatIn(pid)
-    val full = forAnalysis(report)
+    // The newest System test always goes along (5.8.21), above the log: what works and what doesn't, at a glance.
+    val sys = tests.system.value.takeIf { it.at > 0 && it.checks.isNotEmpty() && !it.running }?.text()
+    val full = forAnalysis(report).let { f -> if (sys == null) f else f.replaceFirst("== Log", "== Newest System test ==\n${ApiLog.redact(sys)}\n\n== Log") }
     // Newest first: what's cut is the oldest end, at the start of an entry (not mid-line), and the model is told.
     // Up to 80,000 characters (about 22,000 tokens, leaving room to think at Very high; 40,000 before 5.8.21).
     val cut = full.length > ANALYSE_MAX

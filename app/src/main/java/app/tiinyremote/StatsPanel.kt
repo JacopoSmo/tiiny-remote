@@ -183,7 +183,19 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     // With a helper chosen in Settings: whether it's at work beside a main model.
                     val helperState = if (s.settings.helperModel.isBlank()) "" else if (chatRoles(s, studio).second != null) " · helper on" else " · helper off"
                     if (fault != null) Text("⚠ NPU fault: tap", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error, maxLines = 1)
-                    else Text("$loaded loaded$helperState", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    else Row {
+                        Text("$loaded loaded" + if (helperState == " · helper on") helperState else "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        // "helper off" is a button (5.8.21): one tap turns the helper on and loads it.
+                        val helperModel = s.models.firstOrNull { it.id == s.settings.helperModel }
+                        if (helperState == " · helper off" && helperModel != null) Text(
+                            " · helper off ▸", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1,
+                            modifier = Modifier.clickable(onClickLabel = "Load the helper") {
+                                if (!s.settings.helperOn) vm.setDisplay(s.settings.copy(helperOn = true))
+                                HelperPause.pausedFor = null // a tap is a wish: not "unloaded by you" any more
+                                if (!helperModel.running && helperModel.status != "loading") vm.load(helperModel)
+                            },
+                        )
+                    }
                 }
             }
             if (!online) {

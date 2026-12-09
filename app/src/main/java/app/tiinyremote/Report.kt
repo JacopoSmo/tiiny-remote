@@ -33,7 +33,7 @@ object Report {
     /** GitHub's address can't be much longer: the issue text is kept under this. */
     private const val URL_ROOM = 6_000
 
-    fun body(ctx: Context, title: String, what: String, issues: List<LogEntry>): String {
+    fun body(ctx: Context, title: String, what: String, issues: List<LogEntry>, state: String? = null): String {
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
         // Four backticks around the log: a line with ``` in it can't end the block (and turn the rest into links or @mentions).
         fun clean(t: String) = t.replace("````", "` ` ` `")
@@ -46,6 +46,8 @@ object Report {
             append(w).append("\n\n")
             append("**App:** ").append(AppUpdate.appName(ctx)).append(' ').append(version)
             append(" · **Android:** ").append(android.os.Build.VERSION.RELEASE).append("\n\n")
+            // How things stand (5.8.21): the same line as Analyse and Share log, without the models' names (public).
+            state?.let { append("**State:** ").append(clean(it).replace("\n", " · ")).append("\n\n") }
             append("**Issues in the log** (newest first; keys, passwords, email addresses and the phone's address removed; the Tiiny's and NAS's home addresses stay):\n````\n")
         }
         room -= Uri.encode(head).length + Uri.encode(tail).length
@@ -76,7 +78,7 @@ fun ReportDialog(s: UiState, onClose: () -> Unit) {
     var title by remember { mutableStateOf("") }
     var what by remember { mutableStateOf("") }
     val issues = remember { ApiLog.entries.value.filter { it.error }.take(40) }
-    val body = remember(title, what) { Report.body(ctx, title, what, issues) }
+    val body = remember(title, what) { Report.body(ctx, title, what, issues, StateLine.build(ctx, s, public = true)) }
     ScaledAlertDialog(
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("🐞 Bug reporter") } },

@@ -182,7 +182,9 @@ object NasAgent {
     }
 
     /** The agent's /status, read only (the system test). */
-    fun status(c: Connectors): JSONObject = JSONObject(call(c, "GET", "/status", log = false).second)
+    fun status(c: Connectors): JSONObject = JSONObject(call(c, "GET", "/status", log = false).second).also { o ->
+        o.optString("version").takeIf { it.isNotBlank() }?.let { StateLine.agent = it }
+    }
 
     fun test(c: Connectors): String {
         val (_, t) = call(c, "GET", "/status")
@@ -514,7 +516,7 @@ object NasAgent {
     }
 
     /** The agent's version, from /status ("" when it doesn't say). */
-    fun version(c: Connectors): String = runCatching { JSONObject(call(c, "GET", "/status", log = false).second).optString("version") }.getOrDefault("")
+    fun version(c: Connectors): String = runCatching { status(c).optString("version") }.getOrDefault("")
 
     fun jobs(c: Connectors, log: Boolean = true): List<NasJob> {
         val a = JSONObject(call(c, "GET", "/jobs", log = log).second).optJSONArray("jobs") ?: JSONArray()

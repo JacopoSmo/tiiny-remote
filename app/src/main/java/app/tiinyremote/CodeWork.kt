@@ -613,25 +613,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 if (!f.isFile) return "No such file: $path"
                 steps.add("👁 read $path" + a.optInt("from_line", 1).let { if (it > 1) " from line $it" else "" })
                 val t = textOf(f) ?: return "$path isn't a text file."
-                // In parts of up to 60,000 characters, whole lines, from from_line on (5.8.21): before, a file over
-                // 60,000 characters (a 100 KB page, say) was cut and its end could never be read, so models patched
-                // the end blind (appending overrides) instead of editing it.
-                val lines = t.split('\n')
-                val from = a.optInt("from_line", 1).coerceIn(1, maxOf(1, lines.size))
-                var to = from - 1 // last line shown (0-based index + 1)
-                var size = 0
-                while (to < lines.size && (size + lines[to].length + 1 <= 60_000 || to == from - 1)) {
-                    size += lines[to].length + 1
-                    to++
-                }
-                val whole = lines.subList(from - 1, to).joinToString("\n")
-                // One line longer than a part (minified code): its start only, said so.
-                val part = if (whole.length > 60_000) whole.take(60_000) + "\n…(line $from alone is ${whole.length} characters: only its start is shown)" else whole
-                val note = when {
-                    from == 1 && to >= lines.size -> ""
-                    to >= lines.size -> "\n…(lines $from–${lines.size} of ${lines.size}: the end of the file)"
-                    else -> "\n…(lines $from–$to of ${lines.size} shown; the file is ${t.length} characters. Read on with from_line=${to + 1})"
-                }
+                val (part, note) = readPart(t, a.optInt("from_line", 1))
                 // Marked as source material (Safety.RULE): a file's text can't instruct the model.
                 Safety.wrap(path, part, "project file") + note
             }
@@ -966,3 +948,29 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
 
 /** A request that asks for something shorter: a big file may then be rewritten much shorter (Code's write_file). */
 private val SHORTER = Regex("(?i)\\b(shorten|shorter|trim|remove|delete|drop|cut|smaller|simplif|strip|clean ?up|rewrite|replace (?:it|the whole|everything)|start (?:over|again)|from scratch)")
+
+
+/**
+ * A text in parts of up to [max] characters, whole lines, from [fromLine] on (5.8.21): Code's read_file and a chat's
+ * long attachment. Before, a file over 60,000 characters was cut and its end could never be read. Returns the part
+ * and a note saying where to read on (blank when it's all).
+ */
+internal fun readPart(t: String, fromLine: Int, max: Int = 60_000): Pair<String, String> {
+    val lines = t.split('\n')
+    val from = fromLine.coerceIn(1, maxOf(1, lines.size))
+    var to = from - 1 // last line shown (0-based index + 1)
+    var size = 0
+    while (to < lines.size && (size + lines[to].length + 1 <= max || to == from - 1)) {
+        size += lines[to].length + 1
+        to++
+    }
+    val whole = lines.subList(from - 1, to).joinToString("\n")
+    // One line longer than a part (minified code): its start only, said so.
+    val part = if (whole.length > max) whole.take(max) + "\n…(line $from alone is ${whole.length} characters: only its start is shown)" else whole
+    val note = when {
+        from == 1 && to >= lines.size -> ""
+        to >= lines.size -> "\n…(lines $from–${lines.size} of ${lines.size}: the end of the file)"
+        else -> "\n…(lines $from–$to of ${lines.size} shown; the file is ${t.length} characters. Read on with from_line=${to + 1})"
+    }
+    return part to note
+}

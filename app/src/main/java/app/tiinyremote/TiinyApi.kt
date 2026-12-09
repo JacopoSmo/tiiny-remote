@@ -216,10 +216,12 @@ object ApiLog {
     /** The HTTP library quotes a bad header whole, line breaks included ("…in header value: Bearer …"): all of it goes. */
     private val headerValue = Regex("(in header value:\\s*)[\\s\\S]*")
     /** The same in plain text, as a command line prints it ("token: …", "password=…"), and any JWT-shaped token. */
-    private val plainSecret = Regex("(?i)\\b(auth[_ ]?key|token|password|passwd|api[_ ]?key|secret)(\\s*[:=]\\s*)(?:\"[^\"]*\"|[^\\s\",}]+)")
+    private val plainSecret = Regex("(?i)\\b([a-z_]*(?:auth[_ ]?key|token|password|passwd|api[_ ]?key|secret))(\\s*[:=]\\s*)(?:\"[^\"]*\"|[^\\s\",}]+)")
     private val jwt = Regex("eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]*")
-    /** GitHub tokens (Code → GitHub), by their own prefixes. */
-    private val githubToken = Regex("\\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{10,}")
+    /** GitHub tokens (Code → GitHub), by their own prefixes; and other services' keys by theirs (Tavily, sk-…, 5.8.21). */
+    private val githubToken = Regex("\\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{10,}|\\b(?:tvly|sk)-[A-Za-z0-9_-]{16,}")
+    /** A key in an address's query (?auth=…, &access_token=…; ntfy takes ?auth=). */
+    private val queryKey = Regex("(?i)([?&](?:auth|key|apikey|access_token|sig|signature)=)[^&\\s\"]+")
     /** A login written into an address (http://user:password@host). */
     private val urlLogin = Regex("(?i)(https?://)[^/\\s:@]+:[^/\\s@]+@")
     /** File paths from a computer (C:\\Users\\…, /C$/Users/…, /home/…, /Users/…): they name people and folders. */
@@ -241,6 +243,7 @@ object ApiLog {
         t = plainSecret.replace(t, "$1$2***")
         t = jwt.replace(t, "***")
         t = githubToken.replace(t, "***")
+        t = queryKey.replace(t, "$1***")
         t = urlLogin.replace(t, "$1***@")
         // "failed to connect to … from /<this phone's address> (port …)": on mobile data that can be a public address.
         t = phoneAddress.replace(t, "from this phone")

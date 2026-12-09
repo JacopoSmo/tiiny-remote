@@ -330,12 +330,36 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
             )
             Column {
                 Text(c.name + if (c.reason.isNotBlank()) ": ${c.reason}" else "", style = MaterialTheme.typography.bodySmall)
-                if (c.state == "fail" && c.hint.isNotBlank()) Text("→ ${c.hint}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // ✗ opens its fix (5.8.21): the hint is a button to the place it names, where there is one.
+                if (c.state == "fail" && c.hint.isNotBlank()) {
+                    val to = fixRoute(c.hint)
+                    if (to != null) TextButton(onClick = { Nav.request.value = to }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                        Text("→ ${c.hint}", style = MaterialTheme.typography.bodySmall)
+                    } else Text("→ ${c.hint}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
-        // Something failed: the test's lines and what led to them, explained by your Tiiny in a new chat.
-        if (!report.running && report.checks.any { it.state == "fail" }) TextButton(onClick = { Nav.request.value = "analyse@${report.at}" }) {
-            BtnLabel("Analyse", symbol = "🔬")
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        Row {
+            // ⧉ As text (5.8.21): with the state line on top, so pasted anywhere it explains itself.
+            if (!report.running) TextButton(onClick = { Clip.copy(ctx, StateLine.build(ctx, s) + "\n\n" + report.text(), "System test") }) {
+                BtnLabel("Copy as text", symbol = "⧉")
+            }
+            // Something failed: the test's lines and what led to them, explained by your Tiiny in a new chat.
+            if (!report.running && report.checks.any { it.state == "fail" }) TextButton(onClick = { Nav.request.value = "analyse@${report.at}" }) {
+                BtnLabel("Analyse", symbol = "🔬")
+            }
         }
     }
+}
+
+
+/** Where a test's hint leads, as a screen the app can open (✗ opens its fix); null when it names none. */
+internal fun fixRoute(hint: String): String? = when {
+    "WireGuard" in hint || "VPN" in hint -> "vpn"
+    "Connectors" in hint || "Automate" in hint || "NAS agent" in hint -> "automations"
+    "Activity" in hint -> "activity"
+    "Settings" in hint || "App updates" in hint -> "settings"
+    "System test" in hint -> "systemtest"
+    else -> null
 }
