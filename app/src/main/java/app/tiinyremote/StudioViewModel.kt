@@ -1141,20 +1141,38 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                             }
                             setStatus(id, "")
                             var watch = Tools.LoopWatch()
-                            val onText = { content: String, reasoning: String ->
-                                watch.feed(reasoning)
-                                watch.feedContent(content)
+                            // Shown at most every 50 ms (2.x: every piece copied the chat and redrew every message; a long
+                            // answer cost more the longer it got). What's left is shown when the stream ends.
+                            val pendC = StringBuilder()
+                            val pendR = StringBuilder()
+                            var lastShown = 0L
+                            fun flushText() {
+                                if (pendC.isEmpty() && pendR.isEmpty()) return
+                                val content = pendC.toString()
+                                val reasoning = pendR.toString()
+                                pendC.setLength(0); pendR.setLength(0)
+                                lastShown = System.currentTimeMillis()
                                 upd(id) { list ->
                                     val last = list.lastOrNull() ?: return@upd list
                                     list.dropLast(1) + last.copy(text = last.text + content, reasoning = last.reasoning + reasoning)
                                 }
+                            }
+                            val onText = { content: String, reasoning: String ->
+                                watch.feed(reasoning)
+                                watch.feedContent(content)
+                                pendC.append(content); pendR.append(reasoning)
+                                if (System.currentTimeMillis() - lastShown >= 50) flushText()
                             }
                             fun stream(): DeviceClient.Completion {
                                 watch = Tools.LoopWatch()
                                 val sent = body()
                                 val t0 = System.currentTimeMillis()
                                 val d = try {
-                                    Work.labelled(chatLabel) { c.streamChat(sent, onText, { chatStop.get() || watch.looped }) }
+                                    try {
+                                        Work.labelled(chatLabel) { c.streamChat(sent, onText, { chatStop.get() || watch.looped }) }
+                                    } finally {
+                                        flushText()
+                                    }
                                 } catch (e: MediaException) {
                                     when {
                                         // More images than this model takes: once more with one, and one from now on.
@@ -1166,7 +1184,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                         }
                                         !Tools.samplingRefused(e, model, sent) -> throw e
                                     }
-                                    Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() || watch.looped }) }
+                                    try {
+                                        Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() || watch.looped }) }
+                                    } finally {
+                                        flushText()
+                                    }
                                 }
                                 // How long models really think, to set the room from measurements (logged every time).
                                 if (d.reasoning.isNotEmpty()) ApiLog.add("Chat: ${model.substringAfterLast('/')} thought ${d.reasoning.length} characters" +

@@ -205,7 +205,8 @@ internal fun StoreList(
         "new" -> compareBy<StoreModel> { it.versionLabel.filter(Char::isDigit).padStart(14, '0') }.thenBy { it.name.lowercase() }
         else -> compareBy { it.name.lowercase() }
     }
-    val list = (s.store ?: emptyList()).filter { m ->
+    // Worked out again only when the Store, a filter, the search or the sort changes, not at every status update.
+    val list = remember(s.store, types, filters, recIds, query, sort, descending) { (s.store ?: emptyList()).filter { m ->
         (types.isEmpty() || m.type in types ||
             CODING in types && (m.type == "Text Generation" || m.type == "Image-Text-to-Text") && codesByName(m.id)) &&
             filters.all { f -> if (f == REC_FILTER) recIds.isEmpty() || m.id in recIds else STORE_FILTERS[f]?.invoke(m) ?: true }
@@ -216,7 +217,7 @@ internal fun StoreList(
         else if (sort == "new") l.sortedWith(compareBy<StoreModel> { it.versionLabel.filter(Char::isDigit).padStart(14, '0') }
             .let { if (descending) it.reversed() else it }.thenBy { it.name.lowercase() })
         else l.sortedWith(if (descending) byKey.reversed() else byKey)
-    }
+    } }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedTextField(
             value = query,
