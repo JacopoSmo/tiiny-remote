@@ -64,7 +64,8 @@ val LocalModelShop = staticCompositionLocalOf<ModelShop?> { null }
 @Composable
 internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
     val shop = LocalModelShop.current ?: return onClose()
-    LaunchedEffect(Unit) { if (shop.store == null) shop.loadStore() }
+    // A few seconds after the screen opens (5.8.21): the start needs the models first, the Store can follow.
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(4_000); if (shop.store == null) shop.loadStore() }
     val total = ids.sumOf { shop.storeModel(it)?.sizeBytes ?: 0L }
     val free = Stats.freeGb
     val tooBig = free != null && total / 1e9 > free - 2
@@ -109,7 +110,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
     val result by st.recResult.collectAsState()
     val ctx = LocalContext.current
     var ask by remember { mutableStateOf<List<String>?>(null) }
-    LaunchedEffect(Unit) { if (shop?.store == null) shop?.loadStore() }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(4_000); if (shop?.store == null) shop?.loadStore() }
     ask?.let { DownloadAsk(it, null) { ask = null } }
     var whyId by remember { mutableStateOf<String?>(null) }
     whyId?.let { RecWhyDialog(st, it, models, onClose = { whyId = null }) }

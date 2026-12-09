@@ -183,7 +183,11 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             "at the end. About a minute a model.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    decision?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "decision"); QueueLink() } }
+    decision?.let {
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "decision"); QueueLink() }
+        // A failed test: its likely fix as a button (5.8.21).
+        if (Regex("(?i)failed|couldn't|can't|error|stopped").containsMatchIn(it)) NextStepButtons(it, analyse = true)
+    }
     if (stats) DecisionStatsDialog(st) { stats = false }
 }
 

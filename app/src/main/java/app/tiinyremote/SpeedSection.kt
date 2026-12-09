@@ -280,7 +280,11 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    speed?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "speed"); QueueLink() } }
+    speed?.let {
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "speed"); QueueLink() }
+        // A failed test: its likely fix as a button (5.8.21).
+        if (Regex("(?i)failed|couldn't|can't|error|stopped").containsMatchIn(it)) NextStepButtons(it, analyse = true)
+    }
     // The pairs that didn't finish: again on their own, now or tonight.
     val failedPairs by st.tests.speedFailed.collectAsState()
     val again = failedPairs.mapNotNull { f ->

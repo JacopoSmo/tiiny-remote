@@ -227,7 +227,11 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         },
         enabled = chosen.isNotEmpty(), modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.")),
     )
-    quality?.let { SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "quality"); QueueLink() } }
+    quality?.let {
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "quality"); QueueLink() }
+        // A failed test: its likely fix as a button (5.8.21).
+        if (Regex("(?i)failed|couldn't|can't|error|stopped").containsMatchIn(it)) NextStepButtons(it, analyse = true)
+    }
     // The recent tests' missing answers and grades: asked again on their own, for the models you mark; the rest kept.
     val incomplete by t.incomplete.collectAsState()
     val nasQueue by st.nasQueue.collectAsState()

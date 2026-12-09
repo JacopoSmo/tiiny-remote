@@ -121,7 +121,26 @@ data class AppSettings(
 class Store(context: Context) {
     private val prefs = context.getSharedPreferences("tiiny_remote", Context.MODE_PRIVATE)
 
-    fun load(): AppSettings = loadAll().also { Decider.chosen = it.decisionModel }
+    /**
+     * Read from memory (5.8.21): the settings as last read, until any of them changes. Before, every load decrypted
+     * the keys again, some while drawing the screen.
+     */
+    fun load(): AppSettings {
+        cached?.let { return it }
+        watch(prefs)
+        return loadAll().also { Decider.chosen = it.decisionModel; cached = it }
+    }
+
+    companion object {
+        @Volatile private var cached: AppSettings? = null
+        @Volatile private var watching: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+
+        @Synchronized private fun watch(p: android.content.SharedPreferences) {
+            if (watching != null) return
+            // Kept here: the preferences hold their listeners weakly.
+            watching = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> cached = null }.also { p.registerOnSharedPreferenceChangeListener(it) }
+        }
+    }
 
     private fun loadAll(): AppSettings = AppSettings(
         tiinyUrl = prefs.getString("tiiny_url", "") ?: "",
@@ -186,6 +205,7 @@ class Store(context: Context) {
     )
 
     fun save(s: AppSettings) {
+        cached = null
         Decider.chosen = s.decisionModel
         prefs.edit()
             .putString("tiiny_url", s.tiinyUrl.trim())

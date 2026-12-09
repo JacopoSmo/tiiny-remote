@@ -111,6 +111,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Runs while the app is on screen, beside pollLoop. */
     suspend fun statsLoop() {
         var last = 0L
+        val loopStart = System.currentTimeMillis()
         // A change in the NPU's fault on the live feed is read at once, not at the next round.
         val kick = java.util.concurrent.atomic.AtomicBoolean(false)
         NpuFeed.onChange = { kick.set(true) }
@@ -125,7 +126,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (s.device == DeviceState.ONLINE && s.settings.tiinyConfigured) {
                     val base = TiinyApi.normalize(s.settings.tiinyUrl)
                     NpuFeed.keep(base, s.settings.apiKey)
-                    WsProbe.once(app, base, s.settings.apiKey)
+                    // The WebSocket look waits half a minute (5.8.21): the start needs only the models and the status.
+                    if (System.currentTimeMillis() - loopStart > 30_000) WsProbe.once(app, base, s.settings.apiKey)
                 }
                 if (modelsKick.get() && System.currentTimeMillis() - modelsCheckedAt >= 2_000) {
                     modelsKick.set(false)
@@ -160,7 +162,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val live = s.settings.tiinyConfigured && NpuFeed.models.live(TiinyApi.normalize(s.settings.tiinyUrl))
             // Not reached for 2 minutes: every 30 s (the VPN or the Tiiny may take a while); battery saver: 3 times slower.
             val away = s.device == DeviceState.UNREACHABLE && lastOnline > 0 && System.currentTimeMillis() - lastOnline > 120_000
-            val base = if (live) 60_000L else if (away) 30_000L else 15_000L
+            // Away longer (switched off, say): every 2 minutes after 10 minutes (5.8.21), no wasted battery or log lines.
+            val longAway = away && System.currentTimeMillis() - lastOnline > 10 * 60_000
+            val base = if (live) 60_000L else if (longAway) 120_000L else if (away) 30_000L else 15_000L
             delay(if (fast) 5_000L else if (Pace.saver(app)) base * 3 else base)
         }
     }
@@ -686,7 +690,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // With the screen off, every 5 minutes is enough; on battery saver every 15 (5.8.21). A locked Tiiny is
                 // still unlocked within a minute.
                 val locked = _state.value.device == DeviceState.LOCKED
-                val every = if (locked) 1 else if (Pace.saver(app)) 15 else if (!Pace.screenOn(app)) 5 else 1
+                // Not reached for 10 minutes or more (switched off, say): every 5 minutes at most (5.8.21).
+                val gone = _state.value.device == DeviceState.UNREACHABLE && lastOnline > 0 && System.currentTimeMillis() - lastOnline > 10 * 60_000
+                val every = if (locked) 1 else if (Pace.saver(app)) 15 else if (gone || !Pace.screenOn(app)) 5 else 1
                 if (!Background.visible && settings.stayConnected && tick % every == 0) refresh()
                 // 🌡 Heat alert while the app is away: the temperatures every 5 minutes.
                 if (!Background.visible && settings.stayConnected && tick % 5 == 0 && HeatAlert.on(app)) readStats()
