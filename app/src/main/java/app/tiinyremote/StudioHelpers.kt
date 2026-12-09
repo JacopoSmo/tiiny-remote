@@ -252,7 +252,7 @@ internal const val ANALYSE_LOG_PROMPT =
         "other side. \"Can't be reached\", \"timed out\" or \"no route\" is the network (at home, or the VPN on?). " +
         "\"Certificate differs\" means the NAS agent's certificate changed. NPU faults come from the Tiiny itself. " +
         "Keys, passwords and email addresses were removed before. Long listings (the Store, older model lists, " +
-        "WebSocket looks) were shortened for you on purpose: that's not a fault. If this project has notes of mine " +
+        "WebSocket looks) were shortened for you on purpose, and a long log is sent only from its newest end: neither is a fault. If this project has notes of mine " +
         "(\"Note …\" files), they say what I know already: take them into account; if there are none, don't mention it."
 
 /**
@@ -262,12 +262,15 @@ internal const val ANALYSE_LOG_PROMPT =
 fun StudioViewModel.analyseLog(report: String) {
     val pid = logProject()
     newChatIn(pid)
-    val report = forAnalysis(report)
-    // Newest first: what's cut is the oldest end.
-    val cut = report.length > 40_000
+    val full = forAnalysis(report)
+    // Newest first: what's cut is the oldest end, at the start of an entry (not mid-line), and the model is told.
+    val cut = full.length > 40_000
+    val report = if (!cut) full else full.take(40_000).let { t ->
+        t.take(t.lastIndexOf("\n\n").takeIf { it > 0 } ?: t.length) + "\n\n(Older entries left out on purpose: only the newest part of the log is sent.)"
+    }
     val stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm"))
     // As shared: joins what's typed, and "Can make things" stays as set (no tools needed here).
-    _toChat.value = ToChat(null, PickedFile("Tiiny Remote log, $stamp", report.take(40_000), cut), ANALYSE_LOG_PROMPT, shared = true)
+    _toChat.value = ToChat(null, PickedFile("Tiiny Remote log, $stamp", report, cut), ANALYSE_LOG_PROMPT, shared = true)
 }
 
 /**
