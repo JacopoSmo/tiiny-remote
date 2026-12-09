@@ -351,7 +351,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         followNas()
-        loadMessages(_currentChat.value)
+        // Read on the chats' own thread: a chat with images is several MB, too much for the screen's thread.
+        _currentChat.value.let { id -> chatDisk.execute { loadMessages(id) } }
         chatDisk.execute { _chatList.value = loadChatList() }
         // The app locked (App lock): encrypted chats close until it's unlocked and they're opened again.
         viewModelScope.launch { AppLock.locked.collect { if (it) closeChats() } }
@@ -461,7 +462,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectChat(id: String) {
-        loadMessages(id)
+        // Read on the chats' own thread (several MB with images): History opens a chat without a stall.
+        if (id !in _all.value) chatDisk.execute { loadMessages(id) }
         _currentChat.value = id
         prefs.edit().putString("chat_current", id).apply()
     }

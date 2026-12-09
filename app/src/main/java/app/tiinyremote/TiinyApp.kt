@@ -9,6 +9,9 @@ class TiinyApp : Application() {
         CrashNote.install(this) // first: a crash anywhere after this is written down for the next start
         // The NAS agent's pinned certificates and the app's name: also for work WorkManager starts with no screen open.
         NasAgent.init(this)
+        // Files shared last time (a chat as PDF or text, a project as .zip): the other app has them by now. An encrypted
+        // chat's export doesn't stay on the phone in plain text.
+        kotlin.concurrent.thread(name = "share-cleanup") { java.io.File(cacheDir, "share").listFiles()?.forEach { it.deleteRecursively() } }
         // The log from before this start (encrypted on the phone), unless turned off in Privacy and backup.
         LogKeep.start(this, runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?")
         // The quantum-safe TLS loads a native library. If the last start ended while loading it (a crash no note can

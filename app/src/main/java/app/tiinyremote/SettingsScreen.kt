@@ -272,22 +272,22 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
     val cur = s.settings
     // Display changes save at once; they shouldn't reset what is being typed in the other fields.
     val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, easyToHelper = false, helperOn = true, autoHelper = false, decisionModel = "", nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, showRecs = true, appLock = false, lockAfter = 0, hideRecents = false)
-    var url by remember(formKey) { mutableStateOf(cur.tiinyUrl) }
-    var key by remember(formKey) { mutableStateOf(cur.apiKey) }
-    var host by remember(formKey) { mutableStateOf(cur.nasHost) }
-    var port by remember(formKey) { mutableStateOf(cur.nasPort.toString()) }
-    var user by remember(formKey) { mutableStateOf(cur.nasUser) }
-    var pw by remember(formKey) { mutableStateOf(cur.nasPassword) }
-    var auto by remember(formKey) { mutableStateOf(cur.autoUnlock) }
-    var cmd by remember(formKey) { mutableStateOf(cur.unlockCommand) }
-    var tpw by remember(formKey) { mutableStateOf(cur.tiinyPassword) }
-    var tunnel by remember(formKey) { mutableStateOf(cur.wgTunnel) }
-    var autoVpn by remember(formKey) { mutableStateOf(cur.autoVpn) }
-    var offHome by remember(formKey) { mutableStateOf(cur.vpnOffAtHome) }
-    var searx by remember(formKey) { mutableStateOf(cur.searxUrl) }
+    var url by rememberDraft(formKey, "settings.url") { cur.tiinyUrl }
+    var key by rememberDraft(formKey, "settings.key") { cur.apiKey }
+    var host by rememberDraft(formKey, "settings.host") { cur.nasHost }
+    var port by rememberDraft(formKey, "settings.port") { cur.nasPort.toString() }
+    var user by rememberDraft(formKey, "settings.user") { cur.nasUser }
+    var pw by rememberDraft(formKey, "settings.pw") { cur.nasPassword }
+    var auto by rememberDraft(formKey, "settings.auto") { cur.autoUnlock }
+    var cmd by rememberDraft(formKey, "settings.cmd") { cur.unlockCommand }
+    var tpw by rememberDraft(formKey, "settings.tpw") { cur.tiinyPassword }
+    var tunnel by rememberDraft(formKey, "settings.tunnel") { cur.wgTunnel }
+    var autoVpn by rememberDraft(formKey, "settings.autoVpn") { cur.autoVpn }
+    var offHome by rememberDraft(formKey, "settings.offHome") { cur.vpnOffAtHome }
+    var searx by rememberDraft(formKey, "settings.searx") { cur.searxUrl }
     var searxTest by remember { mutableStateOf<String?>(null) }
-    var searchMode by remember(formKey) { mutableStateOf(cur.searchMode) }
-    var tavily by remember(formKey) { mutableStateOf(cur.tavilyKey) }
+    var searchMode by rememberDraft(formKey, "settings.searchMode") { cur.searchMode }
+    var tavily by rememberDraft(formKey, "settings.tavily") { cur.tavilyKey }
     val scope = rememberCoroutineScope()
 
     // From the saved settings: fields this form doesn't show (speed test runs, helper options…) are kept as they are.

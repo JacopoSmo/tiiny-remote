@@ -258,7 +258,7 @@ internal fun StoreList(
                     query.trim().takeIf { it.isNotEmpty() }?.let { "Search: \u201c$it\u201d" },
                     FILTERS.filter { it.first in filters }.map { it.second }.plus(if (REC_FILTER in filters) listOf("👍 recommended") else emptyList())
                         .takeIf { it.isNotEmpty() }?.joinToString(", ", "Only: "),
-                    "Sort: ${STORE_SORTS.first { it.first == sort }.second} ${if (descending) "↓" else "↑"}",
+                    "Sort: ${(STORE_SORTS.firstOrNull { it.first == sort } ?: STORE_SORTS[0]).second} ${if (descending) "↓" else "↑"}",
                 ).joinToString(" · ")
                 val rec = Recs.set.value.recs.map { it.id }.toSet()
                 "The Tiiny's Model Store (${list.size} of ${s.store.size} · ${s.store.count { it.id in installed }} on my Tiiny · " +
@@ -277,7 +277,7 @@ internal fun StoreList(
             }
             // Sorted as on Installed (and by Newest), remembered for the Store.
             Box {
-                TextButton(onClick = { sortOpen = true }) { Text("Sort: ${STORE_SORTS.first { it.first == sort }.second} ▾") }
+                TextButton(onClick = { sortOpen = true }) { Text("Sort: ${(STORE_SORTS.firstOrNull { it.first == sort } ?: STORE_SORTS[0]).second} ▾") }
                 ScaledDropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
                     for ((k, l) in STORE_SORTS) androidx.compose.material3.DropdownMenuItem(
                         text = { Text((if (k == sort) "● " else "○ ") + l) },

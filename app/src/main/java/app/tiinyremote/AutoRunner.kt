@@ -312,6 +312,25 @@ object AutoScheduler {
     }
 }
 
+/**
+ * The phone's time zone or clock changed (a flight, or the time set by hand): every automation is queued again for
+ * its time in the new zone (queued, it would wait the hours it was given before, and run at 01:00 instead of 07:00).
+ * Only Android sends these two (protected broadcasts); anything else is ignored.
+ */
+class ClockChanged : android.content.BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: android.content.Intent) {
+        if (intent.action != android.content.Intent.ACTION_TIMEZONE_CHANGED && intent.action != android.content.Intent.ACTION_TIME_CHANGED) return
+        val pending = goAsync()
+        kotlin.concurrent.thread(name = "reschedule") {
+            try {
+                for (a in AutoStore(ctx).automations()) AutoScheduler.schedule(ctx, a)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}
+
 class AutoWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext

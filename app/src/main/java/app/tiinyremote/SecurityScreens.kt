@@ -207,10 +207,17 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
             text = { Text("The backup is checked. Tiiny Remote puts it in place and closes; open it again: everything is as it was in the backup.") },
             confirmButton = {
                 TextButton(onClick = {
-                    Backup.swap(ctx, stage)
-                    (ctx as? Activity)?.finishAffinity()
-                    kotlin.system.exitProcess(0)
-                }) { Text("Restore and close") }
+                    note = "Restoring…"
+                    restored = null
+                    // Off the screen's thread: it deletes and moves the Gallery and the chats, which can take a while.
+                    kotlin.concurrent.thread(name = "restore") {
+                        Backup.swap(ctx, stage)
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            (ctx as? Activity)?.finishAffinity()
+                            kotlin.system.exitProcess(0)
+                        }
+                    }
+                }) { BtnLabel("Restore and close", symbol = "↺") }
             },
             dismissButton = {
                 TextButton(onClick = cancelRestore) { BtnLabel("Cancel", symbol = "✕") }

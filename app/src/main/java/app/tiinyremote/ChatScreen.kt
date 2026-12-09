@@ -133,6 +133,16 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         else AppLock.cannot(ctx)?.let { encryptWhy = it } ?: run { encryptAsk = true }
     }
     var files by remember { mutableStateOf<List<PickedFile>>(emptyList()) } // documents attached to the next message (up to 5)
+    // Another chat opened: what was attached (and a message waiting for the Tiiny) stays with the chat it was meant
+    // for, not the next one: a document attached in one chat never goes out in another. Before the effect below, so a
+    // result handed to a new chat (🔬 Analyse) is attached after the clearing, not cleared by it.
+    var attachedIn by remember { mutableStateOf(current) }
+    LaunchedEffect(current) {
+        if (current != attachedIn) {
+            image = emptyList(); fullSize = emptySet(); files = emptyList(); queued = false
+            attachedIn = current
+        }
+    }
     // A result sent here from Create or the Gallery: attached to the next message.
     val handed by st.toChat.collectAsState()
     LaunchedEffect(handed) {

@@ -426,9 +426,20 @@ internal fun RunPanel(
                 }
                 // Live preview: the picture as it forms.
                 val live by Tools.livePreview.collectAsState()
-                if ((tool == "image" || tool == "edit") && showPv) live?.let { (bytes, step) ->
-                    val bmp = remember(bytes) { android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
-                    bmp?.let { Image(it.asImageBitmap(), "Preview at step $step", Modifier.fillMaxWidth().heightIn(max = 320.dp), contentScale = ContentScale.Fit) }
+                // Decoded off the screen's thread, at most about 1024 pixels a side; the last one stays while the next decodes.
+                var pvBmp by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+                LaunchedEffect(live?.first) {
+                    val bytes = live?.first ?: return@LaunchedEffect
+                    pvBmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+                        var sample = 1
+                        while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= 1024) sample *= 2
+                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+                    }
+                }
+                if ((tool == "image" || tool == "edit") && showPv) live?.let { (_, step) ->
+                    pvBmp?.let { Image(it.asImageBitmap(), "Preview at step $step", Modifier.fillMaxWidth().heightIn(max = 320.dp), contentScale = ContentScale.Fit) }
                 }
                 val pct = mine.percent
                 if (pct != null && pct > 0) LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth())

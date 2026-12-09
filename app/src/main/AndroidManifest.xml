@@ -72,6 +72,13 @@
         </service>
 
         <!-- The home-screen widgets: quick ways in, and the Tiiny's status. -->
+        <!-- The time zone or clock changed: automations queued again for their times there (AutoRunner.kt). -->
+        <receiver android:name=".ClockChanged" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".QuickWidget" android:exported="true" android:label="@string/widget_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_info" />

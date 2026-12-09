@@ -447,7 +447,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                                 JSONObject()
                             }
                             val answer = tool(p, call.name, args, mode == "build", steps)
-                            withContext(Dispatchers.Main) { show(); refreshFiles() }
+                            refreshFiles() // the walk through the folder here, on this thread (the list is a StateFlow)
+                            withContext(Dispatchers.Main) { show() }
                             convo.put(JSONObject().put("role", "tool").put("tool_call_id", call.id).put("content", answer))
                         }
                         if (_msgs.value.last().text.isNotBlank()) withContext(Dispatchers.Main) { show(if (_msgs.value.last().text.endsWith("\n\n")) "" else "\n\n") }
@@ -680,6 +681,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 _note.value = withContext(Dispatchers.IO) { block() }
             } catch (e: Exception) {
                 _note.value = "GitHub: ${e.message}"
+            } catch (e: OutOfMemoryError) {
+                _note.value = "GitHub: that's too big for the phone's memory."
             } finally {
                 refreshFiles()
                 _busy.value = null
@@ -811,8 +814,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         if (!info.ok) return@github "Couldn't open $owner/$name: ${why(info)}"
         val br = branch.trim().ifBlank { info.json().optString("default_branch", "main") }
         // The whole repository in one download (a .zip), so even without a token GitHub's hourly limit isn't reached.
-        val zip = ghBytes("/repos/$owner/$name/zipball/${java.net.URLEncoder.encode(br, "UTF-8")}", 200L * 1024 * 1024)
-            ?: return@github "Couldn't download $owner/$name (too big, over 200 MB, or no access)."
+        val zip = ghBytes("/repos/$owner/$name/zipball/${java.net.URLEncoder.encode(br, "UTF-8")}", 60L * 1024 * 1024)
+            ?: return@github "Couldn't download $owner/$name (too big, over 60 MB, or no access)."
         var p = clean(name)
         var n = 2
         while (dir(p).exists()) p = clean(name) + "-" + n++
