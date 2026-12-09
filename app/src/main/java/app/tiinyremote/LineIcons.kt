@@ -332,14 +332,17 @@ fun Text(
     val icons = if (LocalLineIcons.current) iconized(text, lines = true) else null
     if (icons == null) {
         androidx.compose.material3.Text(
-            text, modifier, color, fontSize, fontStyle, fontWeight, fontFamily, letterSpacing, textDecoration, textAlign,
-            lineHeight, overflow, softWrap, maxLines, minLines, onTextLayout, style,
+            text = text, modifier = modifier, color = color, fontSize = fontSize, fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily,
+            letterSpacing = letterSpacing, textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight, overflow = overflow,
+            softWrap = softWrap, maxLines = maxLines, minLines = minLines, onTextLayout = onTextLayout, style = style,
         )
     } else {
         val tint = color.takeOrElse { style.color.takeOrElse { LocalContentColor.current } }
         androidx.compose.material3.Text(
-            icons, modifier, color, fontSize, fontStyle, fontWeight, fontFamily, letterSpacing, textDecoration, textAlign,
-            lineHeight, overflow, softWrap, maxLines, minLines, iconContentTinted(icons, emptyMap(), tint), onTextLayout ?: {}, style,
+            text = icons, modifier = modifier, color = color, fontSize = fontSize, fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily,
+            letterSpacing = letterSpacing, textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight, overflow = overflow,
+            softWrap = softWrap, maxLines = maxLines, minLines = minLines, inlineContent = iconContentTinted(icons, emptyMap(), tint),
+            onTextLayout = onTextLayout ?: {}, style = style,
         )
     }
 }
@@ -366,6 +369,7 @@ fun Text(
     onTextLayout: (TextLayoutResult) -> Unit = {},
     style: TextStyle = LocalTextStyle.current,
 ) = androidx.compose.material3.Text(
-    text, modifier, color, fontSize, fontStyle, fontWeight, fontFamily, letterSpacing, textDecoration, textAlign,
-    lineHeight, overflow, softWrap, maxLines, minLines, inlineContent, onTextLayout, style,
+    text = text, modifier = modifier, color = color, fontSize = fontSize, fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily,
+    letterSpacing = letterSpacing, textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight, overflow = overflow,
+    softWrap = softWrap, maxLines = maxLines, minLines = minLines, inlineContent = inlineContent, onTextLayout = onTextLayout, style = style,
 )
