@@ -571,6 +571,25 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         stops[_currentChat.value]?.set(true)
     }
 
+    /** ↻ Again with more room (5.8.21): the cut-off answer and its question go; the question comes back to be sent again with twice the room. */
+    internal val roomBoost = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    fun againWithMoreRoom(id: String): String? {
+        val msgs = _all.value[id] ?: return null
+        val qi = msgs.indexOfLast { it.role == "user" }
+        if (qi < 0 || id in _busyChats.value) return null
+        val q = msgs[qi].text
+        _all.update { it + (id to msgs.take(qi)) }
+        roomBoost[id] = 2
+        ApiLog.add("Chat: ↻ again with more room", "Chat")
+        return q
+    }
+
+    /** ⏩ Answer now (5.8.21): the thinking stops and the model answers from what it has thought so far. */
+    internal val answerNows = java.util.concurrent.ConcurrentHashMap<String, AtomicBoolean>()
+    fun answerNow() {
+        answerNows[_currentChat.value]?.set(true)
+    }
+
     // ---------- saved voices (cloned from a clip, kept in the app) ----------
 
     internal val voicesDir = java.io.File(app.filesDir, "voices").apply { mkdirs() }
@@ -1006,6 +1025,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         _busyChats.update { it + id }
         val chatStop = AtomicBoolean(false)
         stops[id] = chatStop
+        val answerNowFlag = AtomicBoolean(false)
+        answerNows[id] = answerNowFlag
         val question = text.trim()
         viewModelScope.launch {
             try {
@@ -1075,6 +1096,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     val (learntRoom, learntFrom) = if (level == "off") 4096 to 0 else ThinkRoom.room(getApplication(), "chat", model, level)
                     var maxTokens = learntRoom
                     var learntBy = learntFrom
+                    // ↻ Again with more room: twice the room this once (its use is still learnt from).
+                    roomBoost.remove(id)?.let { k -> maxTokens = (maxTokens * k).coerceAtMost(131_072) }
                     // 🔁 Another model: not condensed (the saved notes cover the whole chat, past the question).
                     val notes = if (contextUpTo != null) null else helper?.let { condenseIfLong(id, c, it, shown) }
                     if (notes != null) {
@@ -1152,9 +1175,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     try {
                         for (round in 0..maxRounds) {
                             penalty = 0.0 // only the way out of a loop, never carried to the next step
+                            var thinkOff = false // ⏩ Answer now: the answer from the thinking so far, without more
                             fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", maxTokens).also { b ->
-                                Tools.thinking(b, mode, level != "off", effort)
-                                Tools.sampling(b, model, level != "off" && mode != "none", penalty)
+                                Tools.thinking(b, mode, level != "off" && !thinkOff, if (thinkOff) "low" else effort)
+                                Tools.sampling(b, model, level != "off" && mode != "none" && !thinkOff, penalty)
                                 val offered = if (webRead) webOnly else tools
                                 if (offered.length() > 0 && round < maxRounds) b.put("tools", offered)
                             }
@@ -1188,7 +1212,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 val t0 = System.currentTimeMillis()
                                 val d = try {
                                     try {
-                                        Work.labelled(chatLabel) { c.streamChat(sent, onText, { chatStop.get() || watch.looped }) }
+                                        Work.labelled(chatLabel) { c.streamChat(sent, onText, { chatStop.get() || watch.looped || answerNowFlag.get() }) }
                                     } finally {
                                         flushText()
                                     }
@@ -1204,7 +1228,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                         !Tools.samplingRefused(e, model, sent) -> throw e
                                     }
                                     try {
-                                        Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() || watch.looped }) }
+                                        Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() || watch.looped || answerNowFlag.get() }) }
                                     } finally {
                                         flushText()
                                     }
@@ -1235,6 +1259,22 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 fitting()
                             }
                             var done = fitting()
+                            // ⏩ Answer now: stopped while thinking; the model answers from the thinking so far, not thinking more.
+                            if (answerNowFlag.getAndSet(false) && !chatStop.get() && done.calls.isEmpty()) {
+                                val thought = _all.value[id]?.lastOrNull()?.reasoning.orEmpty()
+                                val wrote = _all.value[id]?.lastOrNull()?.text.orEmpty()
+                                if (wrote.isBlank()) {
+                                    setStatus(id, "Answering from the thinking so far…")
+                                    ApiLog.add("Chat: ⏩ Answer now after ${thought.length} characters of thinking", "Chat")
+                                    convo.put(JSONObject().put("role", "user").put("content",
+                                        "(The user asked for the answer now. Your thinking so far:\n\n" + thought.takeLast(24_000) +
+                                            "\n\nAnswer now from that, directly, without thinking further. Mention briefly anything you couldn't finish checking.)"))
+                                    thinkOff = true
+                                    spoiled = true // not a measurement of the room the question needs
+                                    done = stream()
+                                    convo.remove(convo.length() - 1)
+                                }
+                            }
                             // Going round in circles while thinking (nothing answered yet): its thinking is cleared and it
                             // starts once more with a penalty on repeating; a second loop is said, not hidden.
                             if (!chatStop.get() && watch.looped && done.calls.isEmpty() && done.content.isBlank()) {
@@ -1257,7 +1297,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 // Or the Tiiny stopped sending without saying it was done (another app's request, say).
                                 val cut = when {
                                     done.calls.isNotEmpty() || chatStop.get() -> null
-                                    done.finish == "length" -> "Cut off: the answer reached the length limit. Say \"go on\" for the rest" +
+                                    done.finish == "length" -> "$CUT_NOTE. Say \"go on\" for the rest, or ↻ Again with more room" +
                                         if (maxTokens < ThinkRoom.capFor(getApplication(), "chat", level) && level != "off") "; the next answers at this depth get more room." else ", or set Thinking higher for more room."
                                     !done.ended && done.content.isNotBlank() -> "The Tiiny stopped sending before the answer was done. Say \"go on\" for the rest."
                                     else -> null
@@ -1360,7 +1400,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 setStatus(id, "")
                 _busyChats.update { it - id }
-                stops.remove(id)
+                stops.remove(id); answerNows.remove(id)
                 if (_all.value.containsKey(id)) saveChat(id)
                 // The app locked while this answer came: the encrypted chat closes now that it's done (saved first).
                 if (closeAfter.remove(id)) {
@@ -1396,3 +1436,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+
+
+/** The note a cut-off answer ends with (its ↻ Again with more room button looks for it). */
+internal const val CUT_NOTE = "Cut off: the answer reached the length limit"

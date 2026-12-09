@@ -370,10 +370,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 supportingText = ntfyWhy?.let { w -> { Text(w) } },
             )
             if (nt.isNotBlank()) {
-                OutlinedTextField(
-                    ntfyToken, { ntfyToken = it }, label = { Text("ntfy access token (only for a topic with a login)") }, singleLine = true,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
-                )
+                SecretField(ntfyToken, { ntfyToken = it }, "ntfy access token (only for a topic with a login)")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("The whole result in the push", style = MaterialTheme.typography.bodyMedium)

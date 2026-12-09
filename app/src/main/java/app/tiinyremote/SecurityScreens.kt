@@ -264,6 +264,7 @@ private fun PasswordDialog(
     var pw2 by remember { mutableStateOf("") }
     var keep by remember { mutableStateOf(remembered != null || keepFixed) }
     var visible by remember { mutableStateOf(false) } // Show / Hide while typing
+    SecureWhile(visible)
     val mask = if (visible) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation()
     val eye: @Composable () -> Unit = { TextButton(onClick = { visible = !visible }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁") } }
     // A new password (typed twice): 12 characters or more (5.8.21), as it locks everything once backups run by

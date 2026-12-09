@@ -238,6 +238,64 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         stop.set(true)
     }
 
+    /** ⏩ Answer now (5.8.21): the thinking stops; the model goes on from what it has thought, without more. */
+    private var answerNowFlag = AtomicBoolean(false)
+    fun answerNow() { answerNowFlag.set(true) }
+
+    /** ↻ Again with more room (5.8.21): the next request gets twice the room. */
+    @Volatile private var roomBoost = 1
+    fun againWithMoreRoom(): String? {
+        val msgs = _msgs.value
+        val qi = msgs.indexOfLast { it.role == "user" }
+        if (qi < 0 || _busy.value != null) return null
+        val q = msgs[qi].text.substringBefore("\n\n(Attached:")
+        _msgs.value = msgs.take(qi)
+        _current.value?.let { saveMsgs(it) }
+        roomBoost = 2
+        return q
+    }
+
+    // ---------- ↶ Undo a Build round (5.8.21): the project as it was before, the last 10 rounds per project ----------
+
+    private fun undoDir(p: String) = File(meta(p), "undo")
+
+    /** The kept rounds, newest first: (folder name, when, request). */
+    fun undoRounds(): List<Triple<String, Long, String>> = _current.value?.let { p ->
+        (undoDir(p).listFiles()?.filter { it.isDirectory } ?: emptyList()).mapNotNull { d ->
+            val t = d.name.toLongOrNull() ?: return@mapNotNull null
+            Triple(d.name, t, runCatching { CodeSeal.readText(File(d, ".request")) }.getOrDefault(""))
+        }.sortedByDescending { it.second }
+    } ?: emptyList()
+
+    /** Before a Build round's first change: every file of the project copied aside (as stored, sealed or not). */
+    private fun snapshot(p: String, request: String) {
+        val all = dir(p).walkTopDown().onEnter { it.name != ".tiiny" && it.name != ".git" }.filter { it.isFile }.toList()
+        if (all.sumOf { it.length() } > 50L shl 20) { ApiLog.add("Code: the project is over 50 MB, so this round can't be undone", "Code"); return }
+        val to = File(undoDir(p), System.currentTimeMillis().toString())
+        for (f in all) f.copyTo(File(to, f.relativeTo(dir(p)).path), overwrite = true)
+        CodeSeal.writeText(File(to, ".request"), request.take(200))
+        undoDir(p).listFiles()?.filter { it.isDirectory }?.sortedByDescending { it.name }?.drop(10)?.forEach { it.deleteRecursively() }
+    }
+
+    /** The project back as it was before that round (later rounds' changes go too); the round's copy is used up. */
+    fun undo(name: String): Boolean {
+        val p = _current.value ?: return false
+        if (_busy.value != null) { _note.value = "Wait until the answer is finished first."; return false }
+        val from = File(undoDir(p), name).takeIf { it.isDirectory } ?: return false
+        dir(p).listFiles()?.filter { it.name != ".tiiny" && it.name != ".git" }?.forEach { it.deleteRecursively() }
+        from.walkTopDown().filter { it.isFile && it.name != ".request" }.forEach { f -> f.copyTo(File(dir(p), f.relativeTo(from).path), overwrite = true) }
+        // This round and the later ones are undone: their copies go.
+        undoDir(p).listFiles()?.filter { it.isDirectory && it.name >= name }?.forEach { it.deleteRecursively() }
+        refreshFiles()
+        ApiLog.add("Code: ↶ undid the Build round of ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(name.toLong()))}", "Code")
+        return true
+    }
+
+    /** The request being answered: write_file checks a rewrite that shrinks a big file against it. */
+    @Volatile private var request = ""
+    /** This Build round's files are copied aside before its first change (one copy per round). */
+    @Volatile private var snapshotted = false
+
     /**
      * Sends a message in [mode]: "ask" (answers, may read the files), "learn" (teaches step by step, may read the
      * files) or "build" (changes the files itself). [depth]: how deeply to think first, as in Chat (off, auto, low,
@@ -262,6 +320,12 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         saveMsgs(p)
         val halt = AtomicBoolean(false)
         stop = halt
+        val answerNowNow = AtomicBoolean(false)
+        answerNowFlag = answerNowNow
+        request = text
+        snapshotted = false
+        val boost = roomBoost
+        roomBoost = 1
         _busy.value = if (mode == "build") "Building…" else "Writing…"
         Background.set(getApplication(), "code", "Coding on the Tiiny")
         viewModelScope.launch {
@@ -320,7 +384,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     // With thinking, the room this model needed at this depth so far (ThinkRoom), else the fixed one.
                     val place = if (mode == "build") "build" else "ask"
                     val (learntRoom, learntFrom) = ThinkRoom.room(getApplication(), place, model, level)
-                    var room = if (level == "off") (if (mode == "build") 8192 else 4096) else learntRoom
+                    var room = (if (level == "off") (if (mode == "build") 8192 else 4096) else learntRoom).let { (it * boost).coerceAtMost(131_072) }
                     var thinkNow = level != "off"
                     var learntBy = learntFrom
                     // After a loop in its thinking: once with a presence penalty (Qwen's advice against repetition).
@@ -354,7 +418,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             val sent = body()
                             val t0 = System.currentTimeMillis()
                             val d = try {
-                                Work.labelled("Code: working on a project") { c.streamChat(sent, onDelta, { halt.get() || watch.looped }) }
+                                Work.labelled("Code: working on a project") { c.streamChat(sent, onDelta, { halt.get() || watch.looped || answerNowNow.get() }) }
                             } catch (e: MediaException) {
                                 when {
                                     // More images than this model takes: once more with one, and one from now on.
@@ -366,7 +430,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                                     }
                                     !Tools.samplingRefused(e, model, sent) -> throw e
                                 }
-                                Work.labelled("Code: working on a project") { c.streamChat(body(), onDelta, { halt.get() || watch.looped }) }
+                                Work.labelled("Code: working on a project") { c.streamChat(body(), onDelta, { halt.get() || watch.looped || answerNowNow.get() }) }
                             }
                             // How long models really think, to set the room from measurements (logged every time).
                             if (d.reasoning.isNotEmpty()) ApiLog.add("Code: ${model.substringAfterLast('/')} thought ${d.reasoning.length} characters" +
@@ -396,6 +460,17 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             fitting()
                         }
                         var done = fitting()
+                        // ⏩ Answer now: stopped while thinking; on from the thinking so far, without thinking more.
+                        if (answerNowNow.getAndSet(false) && !halt.get() && done.calls.isEmpty() && done.content.isBlank()) {
+                            val thought = _msgs.value.last().reasoning
+                            ApiLog.add("Code: ⏩ Answer now after ${thought.length} characters of thinking", "Code")
+                            convo.put(JSONObject().put("role", "user").put("content",
+                                "(The user asked to go on now. Your thinking so far:\n\n" + thought.takeLast(24_000) +
+                                    "\n\nGo on from that now, without thinking further.)"))
+                            thinkNow = false
+                            spoiled = true
+                            done = ask()
+                        }
                         // A file cut off mid-write by the limit (its tool call incomplete): that step once more with twice the room.
                         if (!halt.get() && done.finish == "length" && done.calls.isNotEmpty() && room < ThinkRoom.capFor(getApplication(), place, level)) {
                             room = minOf(ThinkRoom.capFor(getApplication(), place, level), room * 2)
@@ -430,6 +505,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                                 show("The model gave no answer" + (if (done.finish == "length") " (it reached its length limit)" else "") +
                                     ". Try again, perhaps with Thinking off or a smaller step.")
                             }
+                        } else if (!halt.get() && done.calls.isEmpty() && done.finish == "length") {
+                            withContext(Dispatchers.Main) { show("\n\n*($CUT_NOTE.)*") }
                         }
                         if (halt.get() || done.calls.isEmpty()) break
                         val calls = JSONArray()
@@ -564,6 +641,16 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 val content = a.optString("content")
                 f.parentFile?.mkdirs()
                 val existed = f.exists()
+                // A big file rewritten much shorter (5.8.21): usually parts lost to a model that didn't read it all.
+                // Refused unless the request asks for something shorter.
+                val old = if (existed && f.length() > 8_192) textOf(f) else null
+                if (old != null && content.length < old.length * 0.7 && !SHORTER.containsMatchIn(request)) {
+                    ApiLog.add("Code: refused rewriting $path from ${old.length} to ${content.length} characters", "Code", isProblem = true)
+                    return "Refused: that would rewrite $path from ${old.length} to ${content.length} characters (${content.length * 100 / old.length}%). " +
+                        "A big file rewritten much shorter loses parts. Read it whole (read_file in parts) and change it with edit_file; " +
+                        "write it whole only when the user asked for it to be shorter."
+                }
+                if (!snapshotted) { snapshotted = true; snapshot(p, request) }
                 CodeSeal.writeText(f, content)
                 steps.add("✎ ${if (existed) "rewrote" else "wrote"} $path (${kb(content.toByteArray().size)})")
                 "Written: $path (${content.length} characters)"
@@ -571,6 +658,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             "edit_file" -> {
                 if (!write) return "Changing files needs Build mode."
                 val f = safe(p, path) ?: return "Not allowed: $path"
+                if (!snapshotted) { snapshotted = true; snapshot(p, request) }
                 val t = (if (f.isFile) textOf(f) else null) ?: return "No such text file: $path"
                 val old = a.optString("old")
                 var count = 0
@@ -593,6 +681,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 if (!write) return "Changing files needs Build mode."
                 val f = safe(p, path) ?: return "Not allowed: $path"
                 if (!f.isFile) return "No such file: $path"
+                if (!snapshotted) { snapshotted = true; snapshot(p, request) }
                 f.delete()
                 steps.add("🗑 deleted $path")
                 "Deleted: $path"
@@ -873,3 +962,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         "$owner/$name copied into the project $p: ${got.size} files" + if (skipped > 0) " ($skipped large, binary or excess files left out)." else "."
     }
 }
+
+
+/** A request that asks for something shorter: a big file may then be rewritten much shorter (Code's write_file). */
+private val SHORTER = Regex("(?i)\\b(shorten|shorter|trim|remove|delete|drop|cut|smaller|simplif|strip|clean ?up|rewrite|replace (?:it|the whole|everything)|start (?:over|again)|from scratch)")

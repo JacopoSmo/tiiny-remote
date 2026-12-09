@@ -330,6 +330,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         encryptWhy?.let { w -> ScaledAlertDialog(onDismissRequest = { encryptWhy = null }, title = { Text("🔒 Encrypt this chat") }, text = { Text(w) },
             confirmButton = { TextButton(onClick = { encryptWhy = null }) { Text("OK") } }) }
+        // An open encrypted chat: no screenshots meanwhile (5.8.21).
+        SecureWhile(st.isEncrypted(current) && current !in locked && current !in unreadable)
         // The model wants to read a page outside its search results (5.8.21): asked once per site, the whole address shown.
         val siteAsk by SiteConsent.ask.collectAsState()
         val askCtx = LocalContext.current
@@ -552,6 +554,13 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     }
                 }
             }
+            // Cut off at the length limit: ↻ the same question once more, with twice the room (5.8.21).
+            val lastMsg = msgs.lastOrNull()
+            if (!busy && lastMsg != null && lastMsg.role == "assistant" && CUT_NOTE in lastMsg.text && model?.running == true) {
+                TextButton(onClick = { st.againWithMoreRoom(current)?.let { q -> sendText(q, typed = false) } }) {
+                    BtnLabel("Again with more room", symbol = "↻")
+                }
+            }
             val ideas = suggestions[current].orEmpty()
             if (suggest && !busy && ideas.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -574,6 +583,16 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 ) { Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = "Jump to the newest message") }
+            }
+            // ⤒ In a long answer, below its start: back to where it begins (5.8.21).
+            val lastTop = msgTop[msgs.lastIndex]
+            val pastStart by remember(lastTop) { derivedStateOf { lastTop != null && scroll.value > lastTop + scroll.viewportSize / 2 } }
+            if (pastStart && (msgs.lastOrNull()?.text?.length ?: 0) > 1500) {
+                SmallFloatingActionButton(
+                    onClick = { lastTop?.let { y -> jumpScope.launch { scroll.animateScrollTo(y) } } },
+                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                ) { Text("⤒", style = MaterialTheme.typography.titleMedium) }
             }
         }
         // In a project: its name and files, above the message; tap for the project, ✕ takes this chat out of it.
@@ -708,10 +727,16 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 }
             }
             when {
-                busy -> StopAsking(
-                    "this answer", "What's written so far stays in the chat. Say \"go on\" later to continue it.",
-                    onStop = { st.stopChat() },
-                )
+                busy -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    // ⏩ Answer now (5.8.21): while it's still thinking, the answer from what it has thought so far.
+                    val last = msgs.lastOrNull()
+                    if (last != null && last.role == "assistant" && last.text.isBlank() && last.reasoning.isNotBlank())
+                        TextButton(onClick = { st.answerNow() }) { BtnLabel("Answer now", symbol = "⏩") }
+                    StopAsking(
+                        "this answer", "What's written so far stays in the chat. Say \"go on\" later to continue it.",
+                        onStop = { st.stopChat() },
+                    )
+                }
                 // Nothing typed or attached yet: the microphone, to dictate the message instead.
                 input.isBlank() && image.isEmpty() && files.isEmpty() ->
                     DictateButton(enabled = helperBusy == null, models = s.models, st = st) { said -> input = (input + " " + said).trim() }

@@ -660,6 +660,9 @@ internal fun searchHay(name: String, id: String, type: String, params: String, s
 @Composable
 internal fun SecretField(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier.fillMaxWidth()) {
     var visible by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // Shown: no screenshots meanwhile (5.8.21). With the app lock on, 👁 Show asks the phone's unlock first.
+    SecureWhile(visible)
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -669,7 +672,15 @@ internal fun SecretField(value: String, onChange: (String) -> Unit, label: Strin
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = {
-            TextButton(onClick = { visible = !visible }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // ⧉ Copy: marked sensitive, cleared from the clipboard after 60 s.
+                if (visible && value.isNotEmpty()) TextButton(onClick = { Clip.copy(ctx, value, label, secret = true) }) { Text("⧉") }
+                TextButton(onClick = {
+                    val act = ctx as? androidx.fragment.app.FragmentActivity
+                    if (!visible && Store(ctx).load().appLock && act != null) AppLock.confirm(act, "Show $label") { visible = true }
+                    else visible = !visible
+                }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁") }
+            }
         },
     )
 }

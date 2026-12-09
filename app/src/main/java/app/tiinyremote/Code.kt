@@ -119,7 +119,33 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var newProject by remember { mutableStateOf(false) }
     var github by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // Code: no screenshots while it's open (5.8.21).
+    SecureWhile(true)
     var confirmClear by remember { mutableStateOf(false) }
+    var undoOpen by remember { mutableStateOf(false) }
+    // ↶ Undo a Build round (5.8.21): the project as it was before that round; later rounds are undone with it.
+    if (undoOpen) {
+        val rounds = remember { cv.undoRounds() }
+        val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()) }
+        ScaledAlertDialog(
+            onDismissRequest = { undoOpen = false },
+            title = { ClosableTitle({ undoOpen = false }) { Text("↶ Undo a Build round") } },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Text("Puts the project's files back as they were before that round. Rounds after it are undone too. The last 10 rounds are kept.",
+                        style = MaterialTheme.typography.bodySmall)
+                    for ((name, at, req) in rounds) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(fmt.format(java.util.Date(at)), style = MaterialTheme.typography.bodyMedium)
+                            if (req.isNotBlank()) Text(req, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        TextButton(onClick = { undoOpen = false; cv.undo(name) }) { BtnLabel("Undo", symbol = "↶") }
+                    }
+                }
+            },
+            confirmButton = {},
+        )
+    }
     var editing by remember { mutableStateOf<String?>(null) } // a file's path ("" = a new file)
     var preview by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
@@ -217,6 +243,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 }
                             }
                             Act("🐙 GitHub…") { github = true }
+                            Act("↶ Undo a Build round", busy == null && cv.undoRounds().isNotEmpty()) { undoOpen = true }
                             Act("🧹 Clear this conversation", msgs.isNotEmpty() && busy == null) { confirmClear = true }
                             Act("$SIGN_DELETE Delete project", current != null && busy == null) { confirmDelete = true }
                         }
@@ -230,7 +257,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 if (files.isEmpty()) Text("No files yet. Build makes them, or ⋮ → New file.", style = MaterialTheme.typography.bodySmall)
                 for (f in files) Row(Modifier.fillMaxWidth().clickable { editing = f.path }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(f.path, style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (f.size < 1024) "${f.size} B" else "${f.size / 1024} KB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // A big file (over 60k characters) is read by the model in parts: marked, so a cut-off read isn't a surprise.
+                    Text((if (f.size > 60_000) "📚 " else "") + if (f.size < 1024) "${f.size} B" else "${f.size / 1024} KB", style = MaterialTheme.typography.bodySmall,
+                        color = if (f.size > 60_000) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             HorizontalDivider()
@@ -272,6 +301,11 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
         }
         busy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+        // Cut off at the length limit: ↻ the same request once more, with twice the room (5.8.21).
+        val lastCode = msgs.lastOrNull()
+        if (busy == null && lastCode != null && lastCode.role == "assistant" && CUT_NOTE in lastCode.text && model?.running == true) {
+            TextButton(onClick = { cv.againWithMoreRoom()?.let { q -> input = q } }) { BtnLabel("Again with more room", symbol = "↻") }
+        }
         if (model != null && !model.makesThings && mode == "build") Text(
             "${model.name} isn't marked for tool use, so it can't change the files itself: it writes them out for you to copy (Files).",
             style = MaterialTheme.typography.bodySmall,
@@ -361,6 +395,10 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             )
             Spacer(Modifier.width(6.dp))
             if (busy != null) {
+                // ⏩ Answer now (5.8.21): while it's thinking, on from what it has thought so far.
+                val last = msgs.lastOrNull()
+                if (last != null && last.role == "assistant" && last.text.isBlank() && last.reasoning.isNotBlank())
+                    TextButton(onClick = { cv.answerNow() }) { BtnLabel("Answer now", symbol = "⏩") }
                 StopAsking(
                     "the coding work", "Files already changed stay as they are; the step under way is left unfinished.",
                     onStop = { cv.stopNow() },

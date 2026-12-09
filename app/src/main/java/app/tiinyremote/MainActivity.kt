@@ -102,9 +102,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             val set = vm.state.collectAsState().value.settings
             // Settings → Privacy and backup → Hide in recent apps: no picture of the app there. Android 13+ hides only that;
             // older ones only offer the secure flag, which blocks screenshots too.
+            // Something secret on screen (a shown key, an open encrypted chat, Code, 5.8.21): no screenshots meanwhile.
+            val secretShown = SecureScreen.count.collectAsState().value > 0
             androidx.compose.runtime.SideEffect {
                 if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!set.hideRecents)
-                else if (set.hideRecents) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                if (secretShown || (Build.VERSION.SDK_INT < 33 && set.hideRecents)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
                 else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
             }
             AppTheme(set.theme, set.style, if (!set.designedFonts) "system" else if (set.oneFace) "one" else "pair", set.lineIcons, set.lineColour) {
