@@ -516,7 +516,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(checked = auto, onCheckedChange = { auto = it })
                 Spacer(Modifier.width(10.dp))
-                Text("Unlock automatically when the Tiiny is locked")
+                Text("Unlock automatically when the Tiiny is locked (at home or through WireGuard)")
             }
             DangerButton("Forget saved Tiiny login key", onClick = { vm.forgetTiinyLogin() }, twice = true)
             // The NAS fallback belongs to unlocking: right under it.

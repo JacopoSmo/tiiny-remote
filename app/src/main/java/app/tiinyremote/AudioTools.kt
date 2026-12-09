@@ -318,7 +318,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
                         clipName = ""
                         choose("saved:${v.id}")
                     },
-                ) { Text("Save voice") }
+                ) { BtnLabel("Save voice", symbol = "💾") }
                 if (clip != null && clipText.isBlank()) Hint("Type (or auto-transcribe) what's said, then save.")
             }
         }

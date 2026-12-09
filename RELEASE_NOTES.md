@@ -7,7 +7,7 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.3** (Automate → Connectors → Set up NAS, step 5).
+- Update the NAS agent to **2.9.4** (Automate → Connectors → Set up NAS, step 5).
 
 ## What's new in 5.8.20
 - **Android 16 as the target:** the app now targets Android 16 (SDK 36). Its changes were checked: the app already
@@ -15,6 +15,33 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Smaller and faster (R8):** unused code and resources are left out of the app and the rest is optimised. Class names
   stay as they are, so the log and bug reports read the same. All processor types (ABIs) are still in.
 - **Checked on Android 16:** CI installs the release build on an Android 16 emulator and opens every page.
+- **Safer on other networks:** the Tiiny is unlocked by itself only at home or through WireGuard. On another Wi-Fi a
+  device at the Tiiny's address could have asked for the login key and the password; every plain connection now
+  goes only to private addresses.
+- **Web pages, search results, emails and calendars are marked as data** for the model (as attached files were), and
+  once an answer has read the web, it can only search and read on: a page can't make it create, speak or load.
+- **Your message stays in its chat:** switching chats while Auto picks the thinking level sent it to the other chat;
+  attachments and a waiting message now stay with the chat they were meant for. An encrypted chat that was answering
+  when the app locked closes when the answer is done.
+- **Smoother:** opening a chat, sharing a project, restoring a backup, the live image preview and the 🌙 buttons no
+  longer work on the screen's thread; long answers are drawn at most every 50 ms; the Store list is worked out only
+  when something changes.
+- **Turning a tablet** keeps what you typed in Settings and Connectors, the full view and the 3D viewer, the search
+  and the tour's step.
+- **Sturdier:** an Office file that unpacks to gigabytes, or a huge GitHub repository (now up to 60 MB), no longer
+  stops the app; a damaged automations file is kept aside and said; automations follow a new time zone after a
+  flight; a page with thousands of open tags is read in a moment.
+- **Every button with its sign and word** (Create's start buttons, the tests, the tour, Forget, Download, Undo…); the
+  pictogram legend lists every sign; the Store's sorts are A to Z; a crash note is shared without keys.
+- **NAS agent 2.9.4:**
+  - a hostile web page or email can no longer keep the agent busy for hours, and emails are fetched up to 256 KB each;
+  - a full disk no longer locks every job out, a backup needs room plus 1 GB, and a damaged file is moved aside;
+  - at most 64 connections at once, so a device on the network can't use up the NAS;
+  - an automation at 02:30 runs on the night the clocks go forward;
+  - repeating calendar events: every second week, a set number of times, several weekdays, and cancelled dates;
+  - a review opens only pages its searches found; a calendar link can't redirect into your home network;
+  - an ntfy token stays out of the log; a night job no longer has the Tiiny asked all day before the night;
+  - docker-compose.yml: the agent runs with no special rights (cap_drop, no-new-privileges, a process limit).
 
 ## What's new in 5.8.19
 - **Widget (Chat, Dictate, Translate):** a line below the buttons: a green dot (the Tiiny answers) or a red one (it
