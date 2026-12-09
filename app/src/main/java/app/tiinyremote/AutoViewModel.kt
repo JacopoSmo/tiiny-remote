@@ -131,11 +131,11 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
     private var runsFailed = false
 
     /** ↶ Undo (5.8.21): the list as it was before the last change or deletion, and what that was. */
-    private val _undo = MutableStateFlow<Pair<String, List<Automation>>?>(null)
-    val undo: StateFlow<Pair<String, List<Automation>>?> = _undo.asStateFlow()
+    private val _listUndo = MutableStateFlow<Pair<String, List<Automation>>?>(null)
+    val listUndo: StateFlow<Pair<String, List<Automation>>?> = _listUndo.asStateFlow()
 
-    fun undoLast() {
-        val (_, before) = _undo.value ?: return
+    fun undoListChange() {
+        val (_, before) = _listUndo.value ?: return
         val now = _list.value
         store.saveAutomations(before)
         _list.value = before
@@ -143,16 +143,16 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
         for (a in before) AutoScheduler.schedule(getApplication(), a)
         for (a in now) if (before.none { it.id == a.id }) AutoScheduler.cancel(getApplication(), a.id)
         if ((before + now).any { it.where == "nas" }) pushNas()
-        _undo.value = null
+        _listUndo.value = null
         ApiLog.add("Automations: ↶ undone", "Automate")
     }
 
-    fun undoSeen() { _undo.value = null }
+    fun listUndoSeen() { _listUndo.value = null }
 
     fun save(a: Automation) {
         val item = if (a.id.isBlank()) a.copy(id = Automation.newId()) else a
         val old = _list.value.firstOrNull { it.id == item.id }
-        if (old != null && old != item && old.enabled == item.enabled) _undo.value = "Changed \"${item.name}\"" to _list.value
+        if (old != null && old != item && old.enabled == item.enabled) _listUndo.value = "Changed \"${item.name}\"" to _list.value
         val next = if (old == null) _list.value + item else _list.value.map { if (it.id == item.id) item else it }
         store.saveAutomations(next)
         _list.value = next
@@ -162,7 +162,7 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun delete(a: Automation) {
-        _undo.value = "Deleted \"${a.name}\"" to _list.value
+        _listUndo.value = "Deleted \"${a.name}\"" to _list.value
         val next = _list.value.filter { it.id != a.id }
         store.saveAutomations(next)
         _list.value = next
