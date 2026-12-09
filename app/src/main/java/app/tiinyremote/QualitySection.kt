@@ -76,6 +76,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     var info by remember { mutableStateOf(false) }
     val testing = quality?.startsWith("Testing") == true
     val history0 by t.qualityHistory.collectAsState()
+    if (history0.isNotEmpty()) CopyAsText(s, "Quality tests (newest first)") { qualityLines(history0) }
     var graderTick by remember { mutableStateOf(0) }
     val ctx = LocalContext.current
     val nas = remember(s.settings) { NightShift.ready(ctx) }

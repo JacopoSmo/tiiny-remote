@@ -266,3 +266,32 @@ internal fun FaultSection() {
         if (faults.isNotEmpty()) DangerButton("Forget the faults", onClick = { FaultLog.clear(ctx); tick++ }, twice = true)
     }
 }
+
+/**
+ * ⧉ Copy as text (5.8.21): a test's newest results as plain lines, with the state line on top, so pasted anywhere
+ * (a chat, an issue, a note) they explain themselves.
+ */
+@Composable
+internal fun CopyAsText(s: UiState, title: String, lines: () -> List<String>) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    TextButton(onClick = {
+        val body = lines().ifEmpty { listOf("(no results yet)") }
+        Clip.copy(ctx, StateLine.build(ctx, s) + "\n\n$title\n" + body.joinToString("\n"), title)
+    }) { BtnLabel("Copy as text", symbol = "⧉") }
+}
+
+private val COPY_DAY = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH)
+
+internal fun speedLines(l: List<SpeedRecord>) = l.take(20).map { r ->
+    "${COPY_DAY.format(java.util.Date(r.at))} · ${r.big.substringAfterLast('/')} %.1f t/s and ${r.small.substringAfterLast('/')} %.1f t/s alone · both at once saves %.0f%% · the helper's two jobs at once save %.0f%%"
+        .format(java.util.Locale.ROOT, r.bigRate, r.smallRate, r.bothGain, r.helperGain)
+}
+
+internal fun qualityLines(l: List<QualityRecord>) = l.take(20).map { r ->
+    "${COPY_DAY.format(java.util.Date(r.at))} · ${r.model.substringAfterLast('/')}: %.1f/10 (graded by ${r.judge.substringAfterLast('/')}, %.0f s)".format(java.util.Locale.ROOT, r.average, r.secs) +
+        if (r.note.isNotBlank()) " · ${r.note}" else ""
+}
+
+internal fun decisionLines(l: List<DecisionRecord>) = l.take(20).map { r ->
+    "${COPY_DAY.format(java.util.Date(r.at))} · ${r.name}: ${r.right} of ${r.asked} right, %.1f s each, %.0f%% of the NPU".format(java.util.Locale.ROOT, r.medianSec, r.npu)
+}

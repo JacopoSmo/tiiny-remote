@@ -149,6 +149,9 @@ private fun AnnotatedString.Builder.linkOrText(label: String, url: String, color
         withLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = color, textDecoration = TextDecoration.Underline)))) {
             append(label)
         }
+        // A link whose words aren't its address (a model's [here](…)): where it really goes, beside it (5.8.21).
+        val host = SiteConsent.host(url)
+        if (label.trim() != url.trim() && host.isNotBlank() && !label.contains(host, true)) append(" ($host)")
     } else {
         append(label)
     }

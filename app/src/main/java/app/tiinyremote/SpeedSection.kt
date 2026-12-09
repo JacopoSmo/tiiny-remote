@@ -67,6 +67,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val helperRecs = if (s.settings.showRecs) Recs.forTasks(listOf("helper")) else emptyList()
     // And those the speed tests found about as quick at a helper's job.
     val speedRecords by st.tests.speedHistory.collectAsState()
+    if (speedRecords.isNotEmpty()) CopyAsText(s, "Speed tests (newest first)") { speedLines(speedRecords) }
     val measuredOk = remember(speedRecords, chatModels, helperRecs) {
         if (s.settings.showRecs) st.tests.measuredHelpers(chatModels, helperRecs.map { it.id }.toSet()) else emptySet()
     }

@@ -43,6 +43,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     val ctx = LocalContext.current
     val nas = remember(cur) { NightShift.ready(ctx) }
     val history by t.decisionHistory.collectAsState()
+    if (history.isNotEmpty()) CopyAsText(s, "Decision tests (newest first)") { decisionLines(history) }
     val decision by t.decision.collectAsState()
     val testing = decision?.startsWith("Testing") == true
     val candidates = DecisionTest.candidates(s.models)

@@ -13,6 +13,7 @@ class TiinyApp : Application(), androidx.lifecycle.ViewModelStoreOwner {
         // The NAS agent's pinned certificates and the app's name: also for work WorkManager starts with no screen open.
         NasAgent.init(this)
         CodeSeal.init(this) // Code and project files sealed while the app lock is on (5.8.21)
+        Pace.init(this)
         // Files shared last time (a chat as PDF or text, a project as .zip): the other app has them by now. An encrypted
         // chat's export doesn't stay on the phone in plain text.
         // Only those older than an hour: a share the other app is still reading (Android restarted the app for it) stays.

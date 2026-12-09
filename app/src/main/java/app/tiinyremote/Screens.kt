@@ -238,7 +238,9 @@ fun AppRoot(vm: MainViewModel) {
     LaunchedEffect(Unit) {
         while (true) {
             kotlinx.coroutines.delay(60_000)
-            if (modelsNow.value.any { it.isChat }) st.tests.autoTests(modelsNow.value, NightShift.tonight(appCtx, settingsNow.value))
+            // On battery saver they wait until the phone charges (5.8.21): a test by itself can wait.
+            if (modelsNow.value.any { it.isChat } && (!Pace.saver(appCtx) || Pace.charging(appCtx)))
+                st.tests.autoTests(modelsNow.value, NightShift.tonight(appCtx, settingsNow.value))
             kotlinx.coroutines.delay(9 * 60_000)
         }
     }
