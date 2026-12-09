@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -161,9 +162,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // With the live models channel open, a change is checked the moment it happens (refreshNow): once a minute is enough.
             val live = s.settings.tiinyConfigured && NpuFeed.models.live(TiinyApi.normalize(s.settings.tiinyUrl))
             // Not reached for 2 minutes: every 30 s (the VPN or the Tiiny may take a while); battery saver: 3 times slower.
-            val away = s.device == DeviceState.UNREACHABLE && lastOnline > 0 && System.currentTimeMillis() - lastOnline > 120_000
+            val away = s.device == DeviceState.UNREACHABLE && System.currentTimeMillis() - lastSeen() > 120_000
             // Away longer (switched off, say): every 2 minutes after 10 minutes (5.8.21), no wasted battery or log lines.
-            val longAway = away && System.currentTimeMillis() - lastOnline > 10 * 60_000
+            val longAway = away && System.currentTimeMillis() - lastSeen() > 10 * 60_000
             val base = if (live) 60_000L else if (longAway) 120_000L else if (away) 30_000L else 15_000L
             delay(if (fast) 5_000L else if (Pace.saver(app)) base * 3 else base)
         }
@@ -175,8 +176,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** When the Tiiny last answered the routine check. */
     @Volatile private var lastOnline = 0L
+    /** Since when the Tiiny wasn't reached when it never was (polling slows down then too, 5.8.22). */
+    private val since = System.currentTimeMillis()
+    private fun lastSeen() = if (lastOnline > 0) lastOnline else since
 
-    internal suspend fun refresh() {
+    /** One check at a time (5.8.22): a slow one ending after a newer one can't turn ONLINE back to UNREACHABLE. */
+    private val refreshing = kotlinx.coroutines.sync.Mutex()
+
+    internal suspend fun refresh() = refreshing.withLock { refreshOnce() }
+
+    private suspend fun refreshOnce() {
         updateVpnStatus()
         val st = settings
         if (!st.tiinyConfigured) {
@@ -403,13 +412,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val gap = minOf(base shl minOf(autoUnlockFails, 5), 15 * 60_000L)
         if (s.settings.autoUnlock && canUnlock(s.settings) && !s.unlocking && now - lastAutoUnlock > gap) {
             lastAutoUnlock = now
-            // Only where the Tiiny can be trusted to be the Tiiny: on its home network, or through WireGuard. On
-            // another Wi-Fi (a hotel, say) a device at the same address could answer "locked" to get the login key
-            // and the password, which unlocking sends.
-            val home = runCatching { Vpn.onHomeNetwork(getApplication(), s.settings.tiinyUrl) }.getOrNull()
-            // A VPN that isn't another app's (WireGuard's address may not be learnt yet, e.g. right after a restart away).
-            val tunnel = s.vpn.active && !s.vpn.other
-            if (home != true && !tunnel) {
+            val (trusted, home) = unlockPlace()
+            if (!trusted) {
                 if (!autoUnlockHeld) ApiLog.add("Unlocking automatically: held, not on the home network and not through WireGuard" + (if (home == null) " (the home network is recognised by the Tiiny's address being an IP in the phone's Wi-Fi)" else "") + ". Unlock by hand if this is your Tiiny.", "Unlock")
                 autoUnlockHeld = true
                 return
@@ -419,6 +423,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     private var autoUnlockHeld = false
+
+    /**
+     * Where unlocking may send the login key (5.8.22: one rule for every unlock, the automatic one, the nightly test,
+     * Stay connected): on the home network, or through WireGuard once its address is known (another app's VPN, or one not
+     * yet told apart, doesn't count). On another Wi-Fi (a hotel, say) a device at the same address could answer "locked"
+     * to get the key and the password. Returns (trusted, on the home network: true, false or unknown).
+     */
+    internal fun unlockPlace(): Pair<Boolean, Boolean?> {
+        val s = _state.value
+        val home = runCatching { Vpn.onHomeNetwork(getApplication(), s.settings.tiinyUrl) }.getOrNull()
+        return (home == true || unlockTunnel()) to home
+    }
+
+    /** WireGuard itself is on: its address learnt, so no other VPN is mistaken for it. */
+    internal fun unlockTunnel(): Boolean = _state.value.vpn.let { it.known && it.active && !it.other }
 
     // ---------- models ----------
 
@@ -743,7 +762,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // still unlocked within a minute.
                 val locked = _state.value.device == DeviceState.LOCKED
                 // Not reached for 10 minutes or more (switched off, say): every 5 minutes at most (5.8.21).
-                val gone = _state.value.device == DeviceState.UNREACHABLE && lastOnline > 0 && System.currentTimeMillis() - lastOnline > 10 * 60_000
+                val gone = _state.value.device == DeviceState.UNREACHABLE && System.currentTimeMillis() - lastSeen() > 10 * 60_000
                 val every = if (locked) 1 else if (Pace.saver(app)) 15 else if (gone || !Pace.screenOn(app)) 5 else 1
                 if (!Background.visible && settings.stayConnected && tick % every == 0) refresh()
                 // 🌡 Heat alert while the app is away: the temperatures every 5 minutes.
@@ -842,6 +861,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             Background.stopAll(app)
+            // Closed on purpose: Stay connected doesn't start the app again by itself until it's next opened (5.8.22).
+            StayConnected.quit(app)
             done()
         }
     }
@@ -862,6 +883,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Logged only when the app had been ended by Android: every 15 minutes would fill the log otherwise.
         if (System.currentTimeMillis() - madeAt < 60_000) ApiLog.add("Stay connected: the app was started again by $by (Android had ended it)", "Device")
         refresh()
+        // An unlock it started: waited for (up to 3 minutes), so Android doesn't end the app in the middle of it.
+        var waited = 0
+        while (_state.value.unlocking && waited < 180) { delay(2_000); waited += 2 }
         connectedNote()
     }
 

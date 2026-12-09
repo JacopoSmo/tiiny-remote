@@ -136,7 +136,7 @@ class DirectUnlock(
                 out.write(head.toByteArray(Charsets.ISO_8859_1))
                 out.write(payload)
                 out.flush()
-                val (code, text) = readResponse(s.getInputStream().readBytes())
+                val (code, text) = readResponse(Docs.readAtMost(s.getInputStream(), 65_536L) ?: throw UnlockException("The Tiiny's answer was too long (over 64 KB)."))
                 ApiLog.add("$method $AUTH_HOST$path\n  -> HTTP $code: ${text.take(800)}")
                 return code to text
             }

@@ -42,6 +42,11 @@ fun MainViewModel.unlock(automatic: Boolean = false) {
 }
 
 internal suspend fun MainViewModel.unlockSteps(st: AppSettings, automatic: Boolean) {
+    // Not on the home network or through WireGuard: nothing goes out unattended (one rule for every caller, 5.8.22).
+    if (automatic && !unlockPlace().first) {
+        log("Unlocking automatically: held, not on the home network and not through WireGuard. Unlock by hand if this is your Tiiny.")
+        return
+    }
     _state.update { it.copy(unlocking = true) }
     if (automatic) log("Tiiny is locked: unlocking automatically…")
     var ok = false
@@ -50,8 +55,7 @@ internal suspend fun MainViewModel.unlockSteps(st: AppSettings, automatic: Boole
         log("Unlocking directly with the Tiiny's password…")
         val r = withContext(Dispatchers.IO) {
             // Unattended, the password itself goes only through WireGuard (5.8.22); the saved key goes as before.
-            val tunnel = _state.value.vpn.active && !_state.value.vpn.other
-            runCatching { DirectUnlock(st.tiinyUrl, store, st.tiinyPassword, passwordAllowed = !automatic || Background.visible || tunnel).unlock { line -> log("  $line") } }
+            runCatching { DirectUnlock(st.tiinyUrl, store, st.tiinyPassword, passwordAllowed = !automatic || Background.visible || unlockTunnel()).unlock { line -> log("  $line") } }
         }
         r.onSuccess { ok = true }
         r.onFailure { e ->

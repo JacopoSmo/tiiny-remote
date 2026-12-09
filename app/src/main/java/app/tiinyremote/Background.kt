@@ -136,7 +136,8 @@ class WorkService : Service() {
             }
         } catch (e: Exception) {
             // Android may refuse a restarted one from the background (Android 12 on): the 15-minute check goes on.
-            ApiLog.add("Stay connected: Android didn't let the background notice start again (${e.javaClass.simpleName}); the 15-minute check goes on", "Device")
+            ApiLog.add(if (restarted) "Stay connected: Android didn't let the background notice start again (${e.javaClass.simpleName}); the 15-minute check goes on"
+                else "The background notice couldn't start (${e.javaClass.simpleName}); the work goes on while Android lets it", "Device")
             stopSelf()
             return START_NOT_STICKY
         }
@@ -145,7 +146,7 @@ class WorkService : Service() {
             if (stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_REMOVE)
             return START_NOT_STICKY
         }
-        if (restarted && !Store(this).load().stayConnected) { stopSelf(); return START_NOT_STICKY }
+        if (restarted && (!Store(this).load().stayConnected || StayConnected.quitted(this))) { stopSelf(); return START_NOT_STICKY }
         if (restarted) runCatching { (application as TiinyApp).main() }
         // With Stay connected, Android is asked to start it again if it ends it to save memory (it ended the whole
         // app before: 9 Dec, the Tiiny was unlocked only once the app was opened again).

@@ -762,11 +762,13 @@ class TiinyApi(url: String, private val key: String) {
     /** Unloads every model in one go (TiinyOS's "unload all"). */
     fun unloadAll() {
         ok(call("POST", "/api/v1/models/unload_all", JSONObject(), 180))
+        invalidate()
     }
 
     /** Ends every task the Tiiny is working on, whoever asked; the models stay loaded (TiinyOS's "interrupt all"). */
     fun interruptAll() {
         ok(call("POST", "/api/v1/models/interrupt_all", JSONObject(), 30))
+        invalidate()
     }
 }
 

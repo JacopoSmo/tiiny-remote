@@ -128,9 +128,8 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                 !locked -> add(SysCheck("Unlock Tiiny", "ok", "unlocked; nothing to do"))
                 !vm.canUnlock(s) -> add(SysCheck("Unlock Tiiny", "fail", "locked, and no way to unlock is set up", "Settings → Unlocking after a restart: the Tiiny's password"))
                 else -> {
-                    vm.unlock()
+                    vm.unlock(automatic = true) // nobody may be watching (the nightly run): the unattended rules apply
                     var waited = 0
-                    // Until it's unlocked, or the unlock stopped (said in the log), at most 5 minutes.
                     // Until it answers unlocked (its services restart after the login), or the unlock stopped; 5 minutes at most.
                     while (waited < 300 && vm.state.value.device != DeviceState.ONLINE && (waited < 6 || vm.state.value.unlocking)) { kotlinx.coroutines.delay(2_000); waited += 2 }
                     add(

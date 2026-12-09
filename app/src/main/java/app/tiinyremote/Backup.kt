@@ -242,7 +242,7 @@ object Backup {
                     PhoneSealed.seal(rel, text)?.let { b ->
                         val to = File(root, rel)
                         to.parentFile?.mkdirs()
-                        File(to.parentFile, to.name + ".part").apply { writeBytes(b); if (!renameTo(to)) { copyTo(to, overwrite = true); delete() } }
+                        File(to.parentFile, to.name + CodeSeal.tempSuffix()).apply { writeBytes(b); if (!renameTo(to)) { copyTo(to, overwrite = true); delete() } }
                     }
                 }.onFailure { ApiLog.add("Restore: $rel couldn't be sealed again (${it.javaClass.simpleName})", "Automate", isProblem = true) }
             }

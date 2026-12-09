@@ -104,7 +104,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val suggestions by st.suggestions.collectAsState()
     val helperBusy by st.helper.collectAsState()
     var quick by remember { mutableStateOf<Pair<String, String>?>(null) } // a summary or translation: title to text
-    var undoDraft by remember { mutableStateOf<String?>(null) } // the message before the last ✎ rewrite
+    var undoDraft by remember(current) { mutableStateOf<String?>(null) } // the message before the last ✎ rewrite (per chat)
     var canMake by rememberSaveable { mutableStateOf(true) }
     var web by rememberSaveable { mutableStateOf(st.setting("chat.web", "0") == "1") }
     val hasSearx = s.settings.searchMode != "searx" || s.settings.searxUrl.isNotBlank() // web search is available
@@ -567,7 +567,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 ChatBubble(m, live = live, st = st, question = asked, found = i in hits, current = i == shownHit, newest = i == msgs.lastIndex,
                     startedAt = if (live) st.answerStarted[current] else null,
                     onAnswerNow = if (live && m.role == "assistant") { { st.answerNow() } } else null,
-                    onMoreRoom = if (!busy && i == msgs.lastIndex && (wantsMoreRoom(m) || LOST_NOTE in m.text) && model?.running == true) { { moreRoom(more = LOST_NOTE !in m.text) } } else null,
+                    onMoreRoom = if (!busy && i == msgs.lastIndex && m.by == null && (wantsMoreRoom(m) || LOST_NOTE in m.text) && model?.running == true) { { moreRoom(more = LOST_NOTE !in m.text) } } else null,
                     moreRoomLabel = if (LOST_NOTE in m.text) "Ask again" else "Again with more room",
                     onEdit = if (!busy && i == lastQ && current !in locked) { { editQuestion() } } else null,
                     onAnother = if (live || busy || m.role != "assistant" || m.text.isBlank() || m.by != null ||
@@ -675,7 +675,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         // ✎ Editing the newest question: ↶ Undo puts it and its answer back, until the next message goes.
         val editUndo by st.editUndo.collectAsState()
-        if (current in editUndo && !busy) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+        if (current in editUndo && !busy && current !in locked) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             Text("✎ Your question is back in the box to change and send again.", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             TextButton(onClick = { st.undoEdit(current); input = ""; image = emptyList(); files = emptyList(); fullSize = emptySet() }) { BtnLabel("Undo", symbol = "↶") }

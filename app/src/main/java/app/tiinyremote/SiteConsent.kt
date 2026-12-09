@@ -51,22 +51,40 @@ object SiteConsent {
     private var answer: java.util.concurrent.CompletableFuture<Boolean>? = null
 
     /** Blocks the tool (not the screen) until you answer, at most 2 minutes; true when you allowed the site. */
-    fun askChat(ctx: Context, chat: String, url: String): Boolean {
+    /** One question at a time (5.8.22): pages read side by side ask in turn, instead of one answering the other "no". */
+    private val asking = java.util.concurrent.Semaphore(1, true)
+
+    fun askChat(ctx: Context, chat: String, url: String, cancelled: () -> Boolean = { false }): Boolean {
         val h = host(url)
         if (h.isBlank()) return false
         if (allowed(ctx, "chat", h)) return true
-        val f = java.util.concurrent.CompletableFuture<Boolean>()
-        synchronized(this) {
-            answer?.complete(false)
-            answer = f
-            _ask.value = Ask(chat, h, url)
+        asking.acquire()
+        try {
+            if (allowed(ctx, "chat", h)) return true // allowed while this one waited its turn
+            if (cancelled()) return false
+            val f = java.util.concurrent.CompletableFuture<Boolean>()
+            synchronized(this) {
+                answer = f
+                _ask.value = Ask(chat, h, url)
+            }
+            ApiLog.add("🌐 Asked you whether the chat may read $h", "Search")
+            // In short steps: ■ Stop ends the wait at once (it held the chat for up to 2 minutes before).
+            var ok: Boolean? = null
+            var waited = 0
+            while (ok == null && waited < 120_000 && !cancelled()) {
+                ok = runCatching { f.get(500, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrNull()
+                waited += 500
+            }
+            synchronized(this) { if (answer === f) { answer = null; _ask.value = null } }
+            if (ok != true) ApiLog.add(when {
+                ok == false -> "🌐 Not allowed by you: $h"
+                cancelled() -> "🌐 Stopped before you answered: $h not read"
+                else -> "🌐 No answer in 2 minutes: $h not read"
+            }, "Search")
+            return ok == true
+        } finally {
+            asking.release()
         }
-        ApiLog.add("🌐 Asked you whether the chat may read $h", "Search")
-        val answered = runCatching { f.get(120, java.util.concurrent.TimeUnit.SECONDS) }
-        val ok = answered.getOrDefault(false)
-        if (!ok) ApiLog.add(if (answered.isSuccess) "🌐 Not allowed by you: $h" else "🌐 No answer in 2 minutes: $h not read", "Search")
-        synchronized(this) { if (answer === f) { answer = null; _ask.value = null } }
-        return ok
     }
 
     /** The answer to the request that was shown ([a]); a newer request meanwhile isn't answered by it. */

@@ -33,6 +33,7 @@ object StopCheck {
     fun after(ctx: Context, model: String, chat: String) {
         val app = ctx.applicationContext
         job?.cancel()
+        _still.value = null // an earlier stop's card goes with its watch
         job = scope.launch {
             val cfg = Store(app).load()
             val api = TiinyApi(cfg.tiinyUrl, cfg.apiKey)

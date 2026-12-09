@@ -188,7 +188,7 @@ internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject,
     val listed = pageAllowed(id, url)
     // Asked before the address is looked up (5.8.22): a name made of chat text would otherwise reach a DNS server even
     // when you say no.
-    if (!listed && !(SiteConsent.askChat(getApplication(), id, url) && WebSearch.isPublicUrl(url))) {
+    if (!listed && !(SiteConsent.askChat(getApplication(), id, url) { stopped(id) } && WebSearch.isPublicUrl(url))) {
         ApiLog.add("open_page refused ${SiteConsent.host(url).ifBlank { "an address" }}: not in the results or your messages, and its site wasn't allowed", "Search")
         return "That address can't be opened: only pages from this chat's search or news results, addresses " +
             "the user wrote, or sites the user allowed can be read. Search for it first if you need it."
@@ -206,7 +206,8 @@ internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject,
         // Pages are fetched at the same time, but condensed one after the other: the speed test showed the Tiiny
         // answers one model's requests in turn anyway, so queueing them here keeps the status honest.
         setStatus(id, "Waiting to condense $host")
-        helperTurn.acquire()
+        // Waiting in short steps: ■ Stop doesn't wait for the other pages first.
+        while (!helperTurn.tryAcquire(500, java.util.concurrent.TimeUnit.MILLISECONDS)) if (stopped(id)) throw MediaException("Stopped.")
         setStatus(id, "Condensing $host with ${helper.substringAfterLast('/')}")
         val started = System.currentTimeMillis()
         try {

@@ -24,7 +24,7 @@ class TiinyApp : Application(), androidx.lifecycle.ViewModelStoreOwner {
         Pace.init(this)
         // Stay connected (5.8.22): the checks start with the app, not with its screen, so they go on also when Android
         // started the app again by itself (it had ended it to save memory: 9 Dec, the Tiiny unlocked only once opened).
-        if (Store(this).load().stayConnected) {
+        if (Store(this).load().stayConnected && !StayConnected.quitted(this)) {
             android.os.Handler(mainLooper).post { runCatching { main() } }
         }
         StayConnected.schedule(this)

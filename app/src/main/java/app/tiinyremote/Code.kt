@@ -158,7 +158,6 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val msgTop = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
     var projQuery by remember { mutableStateOf("") }
     val searchScope = rememberCoroutineScope()
-    val zipScope = searchScope
     LaunchedEffect(query, files) {
         fileHits = emptyList()
         if (query.isBlank()) return@LaunchedEffect
@@ -233,7 +232,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                             Act("📄 New file", current != null) { editing = "" }
                             Act("$SIGN_SHARE Share as .zip", files.isNotEmpty()) {
                                 // Packed off the screen's thread (a big project takes a while), then shared.
-                                zipScope.launch {
+                                searchScope.launch {
                                     val z = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.zip() } ?: return@launch
                                     val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", z)
                                     ctx.startActivity(Intent.createChooser(
@@ -327,9 +326,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         var shiftEnter by remember { mutableStateOf(false) }
         // Attached to the next message, as in Chat: an image (for a model that sees images) and up to 5 files.
         var image by remember { mutableStateOf<List<PickedImage>>(emptyList()) }
-        var files by remember { mutableStateOf<List<PickedFile>>(emptyList()) }
+        var attached by remember { mutableStateOf<List<PickedFile>>(emptyList()) }
         var attachError by remember { mutableStateOf<String?>(null) }
-        val canSend = model != null && (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) && current != null && busy == null &&
+        val canSend = model != null && (input.isNotBlank() || image.isNotEmpty() || attached.isNotEmpty()) && current != null && busy == null &&
             !(image.isNotEmpty() && model.seesImages == false)
         // As in Chat: with the model not loaded yet, Send loads it first and sends once it is.
         var sendWhenLoaded by remember { mutableStateOf<String?>(null) }
@@ -340,9 +339,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 val decider = s.models.firstOrNull { it.isDecider && it.running }?.id
                 // The helper picks the depth on Auto when allowed (Speed test → Auto thinking asks the helper) and loaded.
                 val helperId = s.settings.activeHelper.takeIf { h -> s.settings.autoAsksHelper && h != m.id && s.models.any { it.id == h && it.running && it.isChat } }
-                cv.send(m.id, mode, if (m.thinks) depth else "off", input, m.makesThings, decider, image.firstOrNull()?.dataUri, files, helperId,
+                cv.send(m.id, mode, if (m.thinks) depth else "off", input, m.makesThings, decider, image.firstOrNull()?.dataUri, attached, helperId,
                     image.drop(1).take(MultiImage.max(ctx, m.id) - 1).map { it.dataUri })
-                input = ""; image = emptyList(); files = emptyList(); attachError = null
+                input = ""; image = emptyList(); attached = emptyList(); attachError = null
             }
             else { sendWhenLoaded = m.id; if (!loadingIt) vm.load(m) }
         }
@@ -354,8 +353,8 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 !loadingIt -> { kotlinx.coroutines.delay(3000); sendWhenLoaded = null }
             }
         }
-        AttachedLine(image, files, model?.seesImages == false,
-            attachError ?: if (image.size > MultiImage.max(ctx, model?.id)) "This model takes 1 image per message: only the first goes." else null, onDropImage = { p -> image = image - p }, onDropFile = { f -> files = files - f })
+        AttachedLine(image, attached, model?.seesImages == false,
+            attachError ?: if (image.size > MultiImage.max(ctx, model?.id)) "This model takes 1 image per message: only the first goes." else null, onDropImage = { p -> image = image - p }, onDropFile = { f -> attached = attached - f })
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = if (ui.compact) 4.dp else 8.dp)) {
             AttachButton(
                 st = st,
@@ -367,8 +366,8 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     else attachError = if (most == 1) "This model takes 1 image per message (learnt; Models → ⓘ → Allow 3 images again)." else "Up to $most images per message."
                 },
                 onFile = { f ->
-                    attachError = if (files.size >= Docs.MAX_FILES) "Up to ${Docs.MAX_FILES} files per message." else null
-                    if (files.size < Docs.MAX_FILES && files.none { it.name == f.name }) files = files + f
+                    attachError = if (attached.size >= Docs.MAX_FILES) "Up to ${Docs.MAX_FILES} files per message." else null
+                    if (attached.size < Docs.MAX_FILES && attached.none { it.name == f.name }) attached = attached + f
                 },
                 onError = { attachError = it },
             )
@@ -415,7 +414,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             } else {
                 Button(
                     onClick = { doSend() },
-                    enabled = canSend, modifier = Modifier.whyOff(off((model == null) to "Pick a model first.", (current == null) to "Pick or make a project first.", (busy != null) to WhyOff.WORKING, (image.isNotEmpty() && model?.seesImages == false) to "This model doesn't see images.", (input.isBlank() && image.isEmpty() && files.isEmpty()) to "Type something first.")),
+                    enabled = canSend, modifier = Modifier.whyOff(off((model == null) to "Pick a model first.", (current == null) to "Pick or make a project first.", (busy != null) to WhyOff.WORKING, (image.isNotEmpty() && model?.seesImages == false) to "This model doesn't see images.", (input.isBlank() && image.isEmpty() && attached.isEmpty()) to "Type something first.")),
                 ) { BtnLabel("Send", Icons.AutoMirrored.Filled.Send) }
             }
         }
@@ -656,7 +655,8 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                                             android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not from the web", emptyMap(), "".byteInputStream())
                                         }
                                     }
-                                    val outside = u.scheme.equals("file", true) && !inside(u.path) ||
+                                    // Not the app's own folders either (.tiiny: the chat, GitHub's record, undo copies), as PreviewServer.
+                                    val outside = u.scheme.equals("file", true) && (!inside(u.path) || (u.path ?: "").split('/').any { it.startsWith(".") }) ||
                                         u.scheme.equals("content", true)
                                     if (outside) return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not this project's", emptyMap(), "".byteInputStream())
                                     // The project's own pages carry a rule the page can't lift: live connections

@@ -76,8 +76,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (getSharedPreferences("crash", MODE_PRIVATE).getBoolean("tls_skipped", false))
             ApiLog.add("Encryption: the last start ended while loading the quantum-safe TLS, so Android's own TLS is used this time", "App", isProblem = true)
         Recs.load(this)
-        Backup.applySecrets(this) // after a restore: the backup's passwords, sealed again with this phone's key
-        NasAgent.init(this) // which app this is for the NAS agent (normal or exp)
+        // Opened by you: Stay connected runs again if it was closed with ⏻ (TiinyApp already did the start-up work).
+        StayConnected.opened(this)
         // The daily update check (Settings) is kept scheduled, or cancelled, to match the setting.
         AppUpdate.schedule(this, Store(this).load().dailyUpdateCheck)
         NightCheck.schedule(this)

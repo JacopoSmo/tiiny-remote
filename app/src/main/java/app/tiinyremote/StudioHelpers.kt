@@ -282,7 +282,7 @@ fun StudioViewModel.analyseLog(report: String) {
 
 /**
  * The log for 🔬 Analyse, without the bulk that says nothing about problems: each Store listing becomes one line, and
- * of the model lists and WebSocket looks only the newest stays (the others repeat it). The charactersters a model
+ * of the model lists and WebSocket looks only the newest stays (the others repeat it). The characters a model
  * reads then cover hours more of the log (on 9 Dec, two Store lists alone took about 20,000).
  */
 /** How much of the log 🔬 Analyse sends (characters, newest first). */
