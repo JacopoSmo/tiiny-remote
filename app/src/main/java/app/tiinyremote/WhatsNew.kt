@@ -22,6 +22,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.18" to listOf(
+            Item("🧰", "Under the hood", "Current Android libraries, the NAS agent in parts (2.9.3, optional), and screen tests that check menu orders."),
+        ),
         "5.8.17" to listOf(
             Item("↕", "Chat options in groups", "On/off switches first (A to Z), then Mode and Thinking, then the actions (A to Z)."),
             Item("＋", "Attach A to Z", "Chat and Code: File, Image from the Gallery, Image from the phone, Take a photo."),
