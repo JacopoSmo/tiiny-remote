@@ -271,7 +271,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
             Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("$n result${if (n != 1) "s" else ""} deleted", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { av.undoDelete() }) { BtnLabel("Undo", symbol = "↩") }
+                TextButton(onClick = { av.undoDelete() }) { BtnLabel("Undo", symbol = "↶") }
             }
         }
     }

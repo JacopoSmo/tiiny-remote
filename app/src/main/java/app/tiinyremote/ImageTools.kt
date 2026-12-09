@@ -428,9 +428,9 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(6.dp))
-                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { Text("🎲") }
+                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }, modifier = Modifier.hint("New seed")) { Text("🎲") }
                     Spacer(Modifier.width(6.dp))
-                    OutlinedButton(onClick = { seedLocked = !seedLocked }) { Text(if (seedLocked) "🔒" else "🔓") }
+                    OutlinedButton(onClick = { seedLocked = !seedLocked }, modifier = Modifier.hint(if (seedLocked) "Seed kept: tap to change it each time" else "Seed changes: tap to keep it")) { Text(if (seedLocked) "🔒" else "🔓") }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Steps" + if (stepsAuto) "" else "  ${steps.toInt()}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))

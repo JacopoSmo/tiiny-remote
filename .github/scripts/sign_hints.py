@@ -1,5 +1,5 @@
 """Every button that shows only a sign explains itself on a long press (5.8.22): an IconButton, or a TextButton whose
-content is a sign alone (Text("✕")), needs Modifier.hint("…") in its call. Buttons drawn with BtnLabel get it by
+a Button or an OutlinedButton whose content is a sign alone (Text("✕")), needs Modifier.hint("…") in its call. Buttons drawn with BtnLabel get it by
 themselves when the words are hidden. Fails the build for one without."""
 import pathlib
 import re
@@ -40,14 +40,20 @@ def call_span(src, start):
     return args, body
 
 
-SIGN_ONLY = re.compile(r'^\{\s*((Sign)?Text\(("[^"A-Za-z0-9]{1,4}"|SIGN_\w+|sign\("[^"]+"\))[^)]*\)|Icon\([^)]*\))\s*\}$', re.S)
+# The arguments may hold calls of their own (modifier = X(…)): one level of nested parentheses is matched.
+ARGS = r'(?:[^()]|\([^()]*\))*\)'
+SIGN = r'("[^"A-Za-z0-9]{1,4}"|SIGN_\w+|sign\("[^"]+"\))'
+# A sign alone, or one of two signs (if (…) "🔒" else "🔓"); a sign followed by "+ words" isn't sign-only.
+SIGN_ONLY = re.compile(r'^\{\s*((Sign)?Text\((' + SIGN + r'|if \([^()]*\) ' + SIGN + r' else ' + SIGN + r')\s*(,' + ARGS + r'|\))|Icon\(' + ARGS + r')\s*\}$', re.S)
+# Buttons whose content decides: sign alone needs a hint (5.8.22: Button and OutlinedButton weren't checked).
+CONTENT = {"TextButton", "Button", "OutlinedButton"}
 
 
 def main():
     bad = []
     for f in sorted(pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "app/src/main").rglob("*.kt")):
         src = f.read_text(encoding="utf-8")
-        for m in re.finditer(r"\b(IconButton|TextButton|FloatingActionButton|SmallFloatingActionButton|FilledIconButton|OutlinedIconButton)\(", src):
+        for m in re.finditer(r"\b(IconButton|TextButton|Button|OutlinedButton|FloatingActionButton|SmallFloatingActionButton|FilledIconButton|OutlinedIconButton)\(", src):
             # Not a definition or an import.
             before = src[max(0, m.start() - 12):m.start()]
             if "fun " in before or "import" in src[src.rfind("\n", 0, m.start()):m.start()]:
@@ -55,7 +61,7 @@ def main():
             args, body = call_span(src, m.start())
             if "hint(" in args:
                 continue
-            if m.group(1) != "TextButton" or SIGN_ONLY.match(body.strip()):
+            if m.group(1) not in CONTENT or SIGN_ONLY.match(body.strip()):
                 line = src.count("\n", 0, m.start()) + 1
                 bad.append(f"{f}:{line}: {m.group(1)} {body.strip()[:60]}")
     for b in bad:

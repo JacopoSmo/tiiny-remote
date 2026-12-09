@@ -83,14 +83,14 @@ private fun legendTopic(sign: Any): String = when (sign) {
     Icons.Filled.PlayArrow, "■", "⤓", "⟳", "⏸", "🧭", "👍", "●", "○", "★", "☆", "▫", "⇄", "🕘", "⚡" -> "Models"
     Icons.AutoMirrored.Filled.Send, MicIcon, SaveIcon, HistoryIcon, "🔒", "🔓", "🔍", "📝", "💭", "⏳", "🎚", "🔁", "◎", "🖼",
     "⏩", "↻", "⤒", "✎", "📄", "↓" -> "Chat"
-    "⤴", "🐙", "🧹", "📚", "📁", "🌐", "↶" -> "Code"
-    "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷", "↩" -> "Create and Gallery"
+    "⤴", "🐙", "🧹", "📚", "📁", "🌐" -> "Code"
+    "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷" -> "Create and Gallery"
     "🐞", "✍", "🔬", "⚠" -> "Activity and log"
     "▶", "🔌", "🪙", "💬", "📜", "🔑", "⊘", "🌙" -> "Automate"
     "📊", "🎓", "🔀", "🩺", "◆", "✱", "🏆", "⚙" -> "Tests"
-    "🙈", "📦", "📅", "🔎", "↺", "🧰", "🔋", "👋" -> "Settings and privacy"
+    "🙈", "📦", "📅", "🔐", "🔎", "↺", "🧰", "🔋", "👋" -> "Settings and privacy"
     PowerIcon, Icons.Filled.Lock, "🌡", "🛡" -> "Status bar and the Tiiny"
-    "✨", "🎨", "🎯", "📍", "📶", "🖥", "🗂", "🙂", "🪜", "✂", "✋", "❓", "📬", "📲", "↔", "▤" -> "Welcome tour and Start"
+    "✨", "🎨", "🎯", "📍", "📶", "🖥", "🗂", "🙂", "🪜", "✂", "✋", "❓", "📬", "📲", "↔", "▤", "↩" -> "Welcome tour and Start"
     else -> "Everyday buttons"
 }
 
@@ -107,7 +107,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "■" to "Unload a model; Stop (it asks first); Interrupt on the Tiiny (a stopped answer it still writes, tap twice)",
         "⤓" to "Download, save to the phone; Pull from GitHub (Code); copy a repository here",
         "⟳" to "Update a model; Reinstall (About this model)",
-        "⏸" to "Pause a download",
+        "⏸" to "Pause a download; a speed test stops after this step",
         Icons.Filled.Close to "Cancel, remove, close; in a prompt's corner clear the text, beside a kept test forget it (tap twice, red the first time); in the NAS queue it asks first",
         Icons.Filled.Edit to "Edit, rename; in the chat: improve your message",
         Icons.Filled.Check to "Save; green, before a model in Test's model lists: tested already",
@@ -118,7 +118,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         Icons.Filled.MoreVert to "More actions (Code: the project's)",
         Icons.Filled.Info to "About this, what it can do; a model learnt to take 1 image: 🖼 Allow 3 images again",
         PowerIcon to "Power off the Tiiny; in the sidebar: shut the app down; ⏻ Close in its dialog: unloading the models, or keeping them loaded",
-        Icons.Filled.Refresh to "Try again, check again, reload, reset to the original, restart the Tiiny",
+        Icons.Filled.Refresh to "Try again, check again, reload, reset to the original",
         Icons.Filled.Lock to "Unlock the Tiiny",
         Icons.Filled.Settings to "Open Settings; on Start: Start settings (order, learning from use, colours)",
         "▶" to "Run an automation now; play a sound; start: make it (Create), run a test (Test), Next (the tour); Load anyway (fault warning)",
@@ -134,7 +134,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🌙" to "Tonight: into the NAS's night queue (Settings → Night shift); greyed without the NAS agent or the night shift, a tap says which. With a number in the status bar: jobs on the NAS (tap for the queue, the agent and the night shift)",
         "🛡" to "The VPN: in the status bar it's on (tap to switch it off); set it up, allow it, turn it on or off",
         "🕘" to "Load ahead: the model you usually use around now",
-        "⚠" to "A problem, or an NPU fault (Activity → NPU faults); Test: warn again for every pair",
+        "⚠" to "A problem, or an NPU fault (Activity → NPU faults); Test: warn again for every pair; a red button's second tap (Really …?)",
         HistoryIcon to "History: earlier chats, past speed tests",
         Icons.Filled.Add to "New chat; Create a project, add an account; beside the message (Chat, Code): attach an image or a file",
         MicIcon to "Dictate a message (needs a speech-to-text model)",
@@ -187,12 +187,13 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "✦" to "The Tiiny's AI writes it anew: improve a prompt, review the recommendations, a new Quality set",
         "🔎" to "Find (Settings: the Tiiny on your Wi-Fi)",
         "📦" to "Back up now (Settings → Privacy and backup)",
+        "🔐" to "Settings → Privacy and backup: a new backup password, for the weekly backup",
         "📜" to "A set-up guide, with what it sets up beside it (Automate → Connectors: IMAP, Proton, iCal, NAS, ntfy, temperatures; Settings: SearXNG)",
-        "⊘" to "Revoke or forget: the calendar access, a pinned certificate (Automate → Connectors); a site allowed for chats or previews (Settings → Privacy); what Start learnt from use (Start settings); unload the other model first (fault warning)",
-        "🌐" to "Code → Preview: open the page in Chrome; a chat asks before reading a site outside its results (Settings → Privacy: the sites allowed)",
+        "⊘" to "Revoke or forget: the calendar access, a pinned certificate (Automate → Connectors); a site allowed for chats or previews (Settings → Privacy and backup); what Start learnt from use (Start settings); unload the other model first (fault warning)",
+        "🌐" to "Code → Preview: open the page in Chrome; a chat asks before reading a site outside its results (Settings → Privacy and backup: the sites allowed)",
         "🌡" to "The Tiiny's hottest sensor (status bar; read by the NAS agent, Connectors → Set up temperatures); heat alert above your limit (Settings → In the background)",
         "🗃" to "Copies the Tiiny keeps of texts and chats (Chat's history, Create, Gallery)",
-        "↩" to "Undo a delete (the bar at the bottom); Back (the tour)",
+        "↩" to "Back (the tour)",
         "✎" to "Change an image (Create, Start); Edit and ask again (the newest question, Chat and Code)",
         "💬" to "Continue in chat (Automate's results)",
         "🎲" to "Roll: a new random seed or example",
@@ -235,7 +236,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⏩" to "Answer now, beside the thinking: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS)",
         "↻" to "Again with more room: a cut-off or early answer once more, with twice the room (Chat, Code)",
         "⤒" to "Up: to the start of this message, then message by message to the top (Chat)",
-        "↶" to "Undo: a Code round (Build or ⤓ Pull), a changed or deleted automation, a removed project file, an edited question",
+        "↶" to "Undo: a delete (the bar at the bottom), a Code round (Build or ⤓ Pull), a changed or deleted automation, a removed project file, an edited question",
         "📚" to "A big file (Code): the model reads it in parts",
         "📁" to "Code's projects; a chat's project (its name above the message)",
         "📅" to "Back up weekly by itself (Settings → Privacy and backup); Order (Gallery)",
@@ -313,7 +314,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
 internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val cur = s.settings
     // Display changes save at once; they shouldn't reset what is being typed in the other fields.
-    val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, easyToHelper = false, helperOn = true, autoHelper = false, decisionModel = "", nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, showRecs = true, appLock = false, lockAfter = 0, hideRecents = false)
+    val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, easyToHelper = false, helperOn = true, autoHelper = false, decisionModel = "", keepPicks = emptyMap(), nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, showRecs = true, appLock = false, lockAfter = 0, hideRecents = false)
     var url by rememberDraft(formKey, "settings.url") { cur.tiinyUrl }
     var key by rememberDraft(formKey, "settings.key") { cur.apiKey }
     var host by rememberDraft(formKey, "settings.host") { cur.nasHost }
@@ -436,11 +437,11 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 listOf("emoji" to "Colourful (the phone's emoji)", "lines_colour" to "Line icons (colourful)", "lines_style" to "Line icons (the style's colour)"),
                 if (!cur.lineIcons) "emoji" else if (cur.lineColour) "lines_colour" else "lines_style",
             ) { vm.setDisplay(cur.copy(lineIcons = it != "emoji", lineColour = it == "lines_colour")) }
-            SettingDropdown("Recommended models", listOf("shown" to "Shown (👍 in the model menus)", "hidden" to "Hidden"), if (cur.showRecs) "shown" else "hidden") {
+            SettingDropdown("Recommended models", listOf("hidden" to "Hidden", "shown" to "Shown (👍 in the model menus)"), if (cur.showRecs) "shown" else "hidden") {
                 vm.setDisplay(cur.copy(showRecs = it == "shown"))
             }
             SettingDropdown("Size of everything", UI_SCALES, cur.uiScale) { vm.setDisplay(cur.copy(uiScale = it)) }
-            SettingDropdown("Status bar", listOf("standard" to "Standard (coloured)", "quiet" to "Quiet (one thin line)"), if (cur.quietStatus) "quiet" else "standard") {
+            SettingDropdown("Status bar", listOf("quiet" to "Quiet (one thin line)", "standard" to "Standard (coloured)"), if (cur.quietStatus) "quiet" else "standard") {
                 vm.setDisplay(cur.copy(quietStatus = it == "quiet"))
             }
             SettingDropdown("Style", Look.STYLES, cur.style) { vm.setDisplay(cur.copy(style = it)) }
@@ -501,13 +502,14 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             var powerAsk by remember { mutableStateOf<Boolean?>(null) } // true: restart, false: power off
             val tiinyOn = s.device == DeviceState.ONLINE
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", Icons.Filled.Refresh) }
-                Spacer(Modifier.width(8.dp))
+                // A–Z: Power off, Restart.
                 OutlinedButton(
                     onClick = { powerAsk = false },
                     enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { BtnLabel("Power off", PowerIcon) }
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", symbol = "↺") }
             }
             Text(
                 "Both unload the models and stop what's running. After a restart it's locked until unlocked (automatic with the saved password); after power off, its power button starts it again.",
@@ -529,8 +531,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                         )
                     },
                     confirmButton = {
-                        TextButton(onClick = { vm.power(restart); powerAsk = null }) {
-                            Text(if (restart) "↺ Restart" else "⏻ Power off", color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { vm.power(restart); powerAsk = null }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                            if (restart) BtnLabel("Restart", symbol = "↺") else BtnLabel("Power off", PowerIcon)
                         }
                     },
                     dismissButton = { TextButton(onClick = { powerAsk = null }) { BtnLabel("Keep it on", symbol = "✕") } },
@@ -538,6 +540,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
 
             // Everything about reaching the Tiiny together: its address and power, unlocking it, WireGuard from away.
+            // A Save in every section with fields (5.8.22: only "Unlocking after a restart" had one; edits elsewhere were lost).
+            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓") }
             }
         }
         val secUnlock: @Composable () -> Unit = {
@@ -648,6 +652,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            // A Save in every section with fields (5.8.22: only "Unlocking after a restart" had one; edits elsewhere were lost).
+            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓") }
             }
         }
         val secSearch: @Composable () -> Unit = {
@@ -656,7 +662,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 value = searx,
                 onValueChange = { searx = it; searxTest = null },
                 label = { Text("SearXNG address") },
-                placeholder = { Text("http://192.168.x.x:8080 (the one RikkaHub uses)") },
+                placeholder = { Text("http://192.168.x.x:8888 (the one RikkaHub uses)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -709,6 +715,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
             searxTest?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
+            // A Save in every section with fields (5.8.22: only "Unlocking after a restart" had one; edits elsewhere were lost).
+            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓") }
             }
         }
         val secBackground: @Composable () -> Unit = {

@@ -8,8 +8,10 @@ src = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "app/src/main/java/app/
 start = src.index("val signs = listOf")
 end = src.index("ScaledAlertDialog(", start)
 keys = re.findall(r'^\s*"([^"]+)" to "', src[start:end], re.M)
+# Material and own icons too (5.8.22): checked for twice only.
+icons = re.findall(r'^\s*((?:Icons\.[\w.]+)|\w+Icon) to "', src[start:end], re.M)
 bad = [k for k in keys if " " in k.strip() or re.search(r"[A-Za-z]", k)]
-dups = sorted({k for k in keys if keys.count(k) > 1})
+dups = sorted({k for k in keys if keys.count(k) > 1} | {k for k in icons if icons.count(k) > 1})
 for k in bad:
     print(f"more than one sign, or a word: {k!r}")
 for k in dups:

@@ -29,7 +29,7 @@ Download the .apk below on your phone and open it to install or update (or in th
   GitHub token field works like the API key in Settings.
 - **Long files and pages, faster:** reading on goes without thinking (the round after the end thinks as set),
   straight to the part asked about, with "📄 Reading part 4 of 12"; long web pages come in parts too.
-- **🌐 Sites allowed** in Settings → Privacy, each with ⊘ Revoke; each question and refusal is logged.
+- **🌐 Sites allowed** in Settings → Privacy and backup, each with ⊘ Revoke; each question and refusal is logged.
 - **Unlocking by itself proves it's home:** with the NAS agent set up, its pinned certificate must answer first (a
   hotel Wi-Fi with the same address range can't, nor another VPN), and the password goes only where home is proved or
   through WireGuard. One rule for the background unlock, the nightly test and Stay connected; unlocking by hand is
@@ -39,13 +39,26 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **The pictogram legend in topics, A to Z** (Activity and log, Automate, Chat, Code, Create and Gallery, Everyday
   buttons, Model types, Models, Pages, Settings and privacy, Status bar and the Tiiny, Tests, Welcome tour and Start).
 - **Several images at once:** up to 3 from the phone's picker, or long-press in the Gallery to choose several.
-- **Every sign-only button explains itself on a long press** (also with Labels on Signs only), and the long press
+- **Every sign-only button explains itself on a long press** (also with Labels on "Pictograms only"), and the long press
   doesn't trigger it; CI checks every button. The pictogram legend has one sign per row, with line pictograms for
   ↶ ⤒ ↻ ⏩.
 - **Narrow phones:** Activity's count gets its own line and its buttons wrap (A to Z); more button rows wrap instead
   of running off the screen, and a screen test checks a 320 dp phone with large text.
 - **Always ready stops retrying a load that never finishes:** after 2 in a row (a model shown loading, then gone)
   it says so and waits 30 minutes, or until a model is unloaded.
+- **Settings keep what you type:** every section with fields (Tiiny, WireGuard VPN, Web search) has its own ✓ Save
+  once something changed (only "Unlocking after a restart" had one), and choosing an Always ready model no longer
+  drops a password half typed.
+- **Backups, safer:** the backup's date and phone come from inside it (the NAS's list could be changed), restoring
+  carries on when you leave Settings, the remembered password is used without being shown (👁 Show asks the lock),
+  a new password other than the remembered one is typed twice (12 characters or more), and a weekly backup that
+  can't read its password on a new phone says so.
+- **Long files, whole:** the safety check reads a long attachment to its end, and a long PDF added to a project
+  keeps all its text. Reading on in your own file still works when the model may only search the web.
+- **Chats:** the wide layout has Share; 🌐 a page's question shows its whole address and which chat asks, and
+  "Waiting for your OK" shows meanwhile; ■ Stop is heard while d3 rates a question and while a site question waits.
+- **One sign per action:** ↶ Undo everywhere (↩ is Back), ↺ Restart and Restore; Delete and Cancel in confirmations
+  carry 🗑 and ✕; menus A to Z (Labels, Status bar, Recommended models, Typefaces).
 - **Smaller things:** Always ready loads back to back after an unlock and pauses after Unload all (until you load a
   model, or 10 minutes); web pages' encryption lines are tagged Search; GitHub's expected 404 for a new branch isn't
   a problem any more; Create asks a song model about itself only once it's loaded; the chat searches less often.

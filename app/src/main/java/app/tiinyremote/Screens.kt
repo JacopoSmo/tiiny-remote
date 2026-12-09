@@ -207,6 +207,8 @@ fun AppRoot(vm: MainViewModel) {
         when (navRequest) {
             "automations" -> goTab(5)
             "chat" -> goTab(2)
+            "code" -> goTab(8) // (5.8.22) also so the smoke test opens every page
+            "create" -> goTab(1)
             "dictate" -> { goTab(2); Nav.dictate.value = System.currentTimeMillis() }
             "gallery" -> goTab(6)
             "translate" -> goTab(7)

@@ -77,9 +77,10 @@ data class UiPrefs(val compact: Boolean = false, val enterSends: Boolean = true,
 
 /** Settings → Display → Labels. */
 val LABEL_STYLES = listOf(
+    // A–Z, as every menu.
     "both" to "Pictograms and words",
-    "words" to "Words only",
     "icons" to "Pictograms only (saves space)",
+    "words" to "Words only",
 )
 
 val LocalUi = compositionLocalOf { UiPrefs() }
@@ -165,7 +166,7 @@ private fun UndoInline() {
         androidx.compose.foundation.layout.Row(Modifier.padding(start = 14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(undo.msg, modifier = Modifier.weight(1f), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium)
             androidx.compose.material3.TextButton(onClick = { undo.undo(); UndoLayer.done(undo) }) {
-                Text("↩ Undo", color = androidx.compose.material3.MaterialTheme.colorScheme.inversePrimary)
+                Text("↶ Undo", color = androidx.compose.material3.MaterialTheme.colorScheme.inversePrimary)
             }
             androidx.compose.material3.IconButton(onClick = { UndoLayer.done(undo) }, modifier = Modifier.hint("Close")) {
                 Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close")

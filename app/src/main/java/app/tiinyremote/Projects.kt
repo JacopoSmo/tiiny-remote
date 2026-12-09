@@ -98,12 +98,14 @@ class Projects(filesDir: File) {
         val now = docs(pid)
         val others = now.filter { it.name != f.name }
         if (others.size >= MAX_DOCS) return "A project holds up to $MAX_DOCS files."
-        if (others.sumOf { it.chars } + f.text.length > MAX_TOTAL) return "${f.name} doesn't fit: a project holds up to ${MAX_TOTAL / 1_000_000} million characters."
+        // The whole text when it was kept (5.8.22: a long PDF was searchable only to its first 60,000 characters).
+        val body = f.full ?: f.text
+        if (others.sumOf { it.chars } + body.length > MAX_TOTAL) return "${f.name} doesn't fit: a project holds up to ${MAX_TOTAL / 1_000_000} million characters."
         now.find { it.name == f.name }?.let { removeDoc(pid, it.id) }
         val id = System.nanoTime().toString(36)
-        CodeSeal.writeText(textFile(pid, id), f.text)
-        val flag = Safety.screen(f.name + "\n" + f.text).joinToString("; ")
-        saveDocs(pid, others + ProjectDoc(id, f.name, f.text.length, f.cut, System.currentTimeMillis(), flag))
+        CodeSeal.writeText(textFile(pid, id), body)
+        val flag = Safety.screen(f.name + "\n" + body).joinToString("; ")
+        saveDocs(pid, others + ProjectDoc(id, f.name, body.length, f.cut && f.full == null, System.currentTimeMillis(), flag))
         return null
     }
 

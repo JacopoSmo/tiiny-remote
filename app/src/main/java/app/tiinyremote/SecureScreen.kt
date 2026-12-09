@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.update
 
 /**
  * Screenshots and screen recordings blocked only while something secret is on screen (5.8.21): a key or token you
- * tapped 👁 Show on, an open encrypted chat, Code. Everywhere else they work as usual.
+ * tapped 👁 Show on, an open encrypted chat, a Code file that looks secret (5.8.22). Everywhere else they work as usual.
  */
 object SecureScreen {
     private val _count = MutableStateFlow(0)
@@ -58,7 +58,8 @@ object Clip {
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 runCatching {
                     // In the background Android doesn't let the app read the clipboard (null): then it's cleared anyway,
-                    // unless the app copied something newer since. In the foreground, only if it still holds the secret.
+                    // unless the app copied something newer since. On purpose: a secret left behind weighs more than
+                    // something copied in another app meanwhile (which goes with it). In the foreground, only if it still holds the secret.
                     val now = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
                     if (mine == copies && (now == null || now == text)) {
                         if (Build.VERSION.SDK_INT >= 28) cm.clearPrimaryClip() else cm.setPrimaryClip(ClipData.newPlainText("", ""))

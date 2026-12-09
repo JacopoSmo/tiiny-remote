@@ -8,7 +8,8 @@ adb install -r "$APK" || exit 1
 adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity >/dev/null
 sleep 15
-for page in models chat activity automations gallery translate settings systemtest; do
+# Every page (5.8.22: Code, Create and Start were never opened).
+for page in models chat activity automations code create gallery start translate settings systemtest; do
   adb shell am start -W -n $PKG/.MainActivity -a android.intent.action.VIEW --es open $page >/dev/null
   sleep 6
   if ! adb shell pidof $PKG >/dev/null; then

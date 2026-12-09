@@ -27,7 +27,7 @@ object SiteConsent {
 
     fun all(ctx: Context, use: String): Set<String> = prefs(ctx).getStringSet(use, emptySet())!!.toSortedSet()
 
-    /** ⊘ Revoke (Settings → Privacy, 5.8.22): the site is asked about again next time. */
+    /** ⊘ Revoke (Settings → Privacy and backup, 5.8.22): the site is asked about again next time. */
     fun forget(ctx: Context, use: String, host: String) {
         val p = prefs(ctx)
         p.edit().putStringSet(use, p.getStringSet(use, emptySet())!! - host).apply()
@@ -58,7 +58,8 @@ object SiteConsent {
         val h = host(url)
         if (h.isBlank()) return false
         if (allowed(ctx, "chat", h)) return true
-        asking.acquire()
+        // Waiting for an earlier question in short steps: ■ Stop ends this wait too.
+        while (!asking.tryAcquire(500, java.util.concurrent.TimeUnit.MILLISECONDS)) if (cancelled()) return false
         try {
             if (allowed(ctx, "chat", h)) return true // allowed while this one waited its turn
             if (cancelled()) return false

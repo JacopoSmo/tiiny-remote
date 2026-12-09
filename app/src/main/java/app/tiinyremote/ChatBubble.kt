@@ -158,7 +158,7 @@ internal fun ChatBubble(
                 if (m.text.isNotEmpty()) SelectionContainer { if (mine) Text(m.text) else MarkdownText(m.text) }
                 else if (live && m.reasoning.isBlank() && m.status.isBlank()) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 // The app's own error (it starts the answer, or follows what came before it): the likely next step as a button.
-                if (!mine && !live && (m.text.startsWith("Error: ") || "\n\nError: " in m.text)) NextStepButtons(m.text.substringAfterLast("Error: "), analyse = newest)
+                if (!mine && !live) appErrorOf(m.text)?.let { NextStepButtons(it, analyse = newest) }
                 for (r in m.results) ResultCard(r, st, expanded = true)
                 if (m.sources.isNotEmpty()) {
                     val uri = androidx.compose.ui.platform.LocalUriHandler.current
@@ -207,7 +207,7 @@ internal fun ChatBubble(
                             DropdownMenuItem(text = { Text("Share the answer") }, onClick = { shareMenu = false; share(m.text.trim()) })
                         }
                     }
-                    if (onTranslate != null && !m.text.startsWith("Error:")) Box {
+                    if (onTranslate != null && appErrorOf(m.text) == null) Box {
                         TextButton(onClick = { langs = true }) { BtnLabel("Translate", TranslateIcon) }
                         ScaledDropdownMenu(expanded = langs, onDismissRequest = { langs = false }) {
                             for (lang in TRANSLATE_LANGUAGES) {

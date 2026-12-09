@@ -157,6 +157,17 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
     }
     var attachError by remember { mutableStateOf<String?>(null) }
+    // Share the chat as text or PDF: one way for the compact menu and the wide row's button (5.8.22).
+    fun shareChat(pdf: Boolean) {
+        val title = st.chatList.value.firstOrNull { it.id == current }?.title?.takeIf { it.isNotBlank() } ?: "Chat"
+        val shown = msgs
+        scope.launch {
+            // A long chat's PDF takes a moment: made off the main thread.
+            runCatching { withContext(kotlinx.coroutines.Dispatchers.IO) { ChatExport.prepare(ctx, title, shown, pdf) } }
+                .onSuccess { runCatching { ctx.startActivity(it) } }
+                .onFailure { attachError = "Couldn't share the chat: ${it.message}" }
+        }
+    }
     // ✎ Edit and ask again (5.8.22): the newest question back into the box with its images and file; ↶ Undo above the box.
     fun editQuestion() {
         // Something typed already: not overwritten.
@@ -255,19 +266,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                             }
                             "share" -> {
                                 DropdownMenuItem(text = { Text("◂ Back") }, onClick = { sub = null })
-                                val title = st.chatList.value.firstOrNull { it.id == current }?.title?.takeIf { it.isNotBlank() } ?: "Chat"
                                 for ((pdf, label) in listOf(false to "As text", true to "As PDF")) DropdownMenuItem(
                                     text = { Text(label) },
-                                    onClick = {
-                                        options = false; sub = null
-                                        val shown = msgs
-                                        scope.launch {
-                                            // A long chat's PDF takes a moment: made off the main thread.
-                                            runCatching { withContext(kotlinx.coroutines.Dispatchers.IO) { ChatExport.prepare(ctx, title, shown, pdf) } }
-                                                .onSuccess { runCatching { ctx.startActivity(it) } }
-                                                .onFailure { attachError = "Couldn't share the chat: ${it.message}" }
-                                        }
-                                    },
+                                    onClick = { options = false; sub = null; shareChat(pdf) },
                                 )
                             }
                             else -> {
@@ -334,7 +335,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             Spacer(Modifier.width(8.dp))
             FilterChip(
                 selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy && saving, modifier = Modifier.whyOff(off((current in locked) to "Open it first (🔓 Open).", (current in unreadable) to "This chat can't be read any more.", busy to "Wait for the answer first.", !saving to "Not while incognito.")),
-                onClick = { toggleEncrypt() }, label = { Text("🔒 Encrypted") },
+                onClick = { toggleEncrypt() }, label = { Text("🔒 Encrypt") },
             )
             Spacer(Modifier.width(8.dp))
             if (helperM != null) {
@@ -369,6 +370,17 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             Spacer(Modifier.width(8.dp))
             if (msgs.isNotEmpty()) SearchButton { searching = true }
             Spacer(Modifier.width(8.dp))
+            // Share (as text or PDF), as in the compact menu (5.8.22: the wide row had none).
+            var shareOpen by remember { mutableStateOf(false) }
+            Box {
+                TextButton(onClick = { shareOpen = true }, enabled = msgs.isNotEmpty() && current !in locked,
+                    modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet."))) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
+                ScaledDropdownMenu(expanded = shareOpen, onDismissRequest = { shareOpen = false }) {
+                    for ((pdf, label) in listOf(false to "As text", true to "As PDF"))
+                        DropdownMenuItem(text = { Text(label) }, onClick = { shareOpen = false; shareChat(pdf) })
+                }
+            }
+            Spacer(Modifier.width(8.dp))
             TextButton(
                 onClick = { st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
                 enabled = msgs.isNotEmpty() && !busy && helperBusy == null, modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first.", (helperBusy != null) to WhyOff.HELPER)),
@@ -386,9 +398,15 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 onDismissRequest = { SiteConsent.answer(askCtx, a, false) },
                 title = { Text("🌐 Read ${a.host}?") },
                 text = {
-                    Text("The model wants to read a page that isn't from this chat's search results:\n\n${a.url.take(300)}\n\n" +
-                        "Allow ${a.host} for chats? It's asked once per site. A page could have asked the model to open an " +
-                        "address carrying parts of this chat, so allow only what you expect.", style = MaterialTheme.typography.bodySmall)
+                    // The whole address, scrolling when long (5.8.22: cut at 300 characters, what followed was hidden),
+                    // and which chat asks (another chat's answer may be the one waiting).
+                    val chatName = st.chatList.value.firstOrNull { it.id == a.chat }?.title?.takeIf { it.isNotBlank() }
+                    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                        Text((if (a.chat != current && chatName != null) "In the chat \"$chatName\", the" else "The") +
+                            " model wants to read a page that isn't from this chat's search results:\n\n${a.url}\n\n" +
+                            "Allow ${a.host} for chats? It's asked once per site. A page could have asked the model to open an " +
+                            "address carrying parts of this chat, so allow only what you expect.", style = MaterialTheme.typography.bodySmall)
+                    }
                 },
                 confirmButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, true) }) { BtnLabel("Allow", symbol = "✓") } },
                 dismissButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, false) }) { BtnLabel("No", symbol = "✕") } },
@@ -444,7 +462,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         "What the Tiiny keeps of it (🗃) isn't encrypted: delete it there too if needed.",
                 )
             },
-            confirmButton = { TextButton(onClick = { encryptAsk = false; st.setEncrypted(current, true) }) { Text("🔒 Encrypt") } },
+            confirmButton = { TextButton(onClick = { encryptAsk = false; st.setEncrypted(current, true) }) { BtnLabel("Encrypt", symbol = "🔒") } },
             dismissButton = { TextButton(onClick = { encryptAsk = false }) { BtnLabel("Cancel", symbol = "✕") } },
         )
         val hint = when {
@@ -458,7 +476,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         // The fast helper (Settings) at work beside the chat model, when it's loaded.
         val helperName = s.models.firstOrNull { it.id == s.settings.activeHelper && it.running && it.id != model?.id }?.name
-        val helperNote = helperName?.let { "Helper $it names the chat, suggests follow-ups, condenses long chats, and condenses pages when it's clearly faster." }
+        val helperNote = helperName?.let { "Helper $it names the chat, suggests follow-ups, condenses long chats and pages when it's clearly faster, and answers easy questions when that's on (Test → Decision test)." }
         val modeNote = when (chatMode) {
             "socratic" -> "Socratic: the model guides you with questions instead of giving the answer."
             "student" -> "Student: the model teaches step by step and checks your understanding."
@@ -501,6 +519,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
+        // The newest question (✎ Edit shows under it): worked out once, not for every message.
+        val lastQ = remember(msgs) { msgs.indexOfLast { it.role == "user" } }
         androidx.compose.foundation.lazy.LazyColumn(
             Modifier.fillMaxSize().testTag("chat_messages"),
             state = list,
@@ -563,7 +583,6 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 val asked = msgs.getOrNull(i - 1)?.takeIf { m.role == "assistant" && it.role == "user" }?.text
                 val shownHit = hits.getOrNull(hitAt)
                 Box {
-                val lastQ = msgs.indexOfLast { it.role == "user" }
                 ChatBubble(m, live = live, st = st, question = asked, found = i in hits, current = i == shownHit, newest = i == msgs.lastIndex,
                     startedAt = if (live) st.answerStarted[current] else null,
                     onAnswerNow = if (live && m.role == "assistant") { { st.answerNow() } } else null,

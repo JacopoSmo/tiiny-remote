@@ -81,9 +81,10 @@ object Look {
     private val newsreader by lazy { family(R.font.newsreader) }
 
     val TYPEFACES = listOf(
-        "system" to "Phone's font",
+        // A–Z, as every menu.
         "pair" to "Designed pair",
         "one" to "Inter everywhere",
+        "system" to "Phone's font",
     )
 
     /**

@@ -127,11 +127,10 @@ and the NAS login for the SSH unlock fallback.
 
 ## Security notes
 
-- Keys and passwords are stored encrypted with a key in the Android Keystore; app backups are off.
+- Keys and passwords are stored encrypted with a key in the Android Keystore; Android's cloud backup is off.
 - Single chats can be kept encrypted on the phone (Chat options → 🔒 Encrypt, AES-256-GCM with a key in the Android
-  Keystore that never leaves the phone): their files can't be read from a backup or a copy elsewhere; in the app they
-  open after an unlock. If that key is lost (some resets, a backup restored on another phone) such a chat can't be
-  read any more. Older backups and what the Tiiny keeps of a chat aren't affected.
+  Keystore that never leaves the phone): their files can't be read from a copy elsewhere; in the app they open after
+  an unlock. If that key is lost (some resets) such a chat can't be read any more. Older backups and what the Tiiny keeps of a chat aren't affected.
 - Plain http (the Tiiny, SearXNG, ntfy, in the app and the NAS agent) only goes to private addresses: your home
   network, the VPN (or the network you're on); anything else needs https. Names are looked up (kept 30 s). Pages the
   chat reads from the web, and the System test's plain checks, send nothing of yours and are the exception.
@@ -140,7 +139,7 @@ and the NAS login for the SSH unlock fallback.
   opened, inside the backup's own encryption, and seal them again with the new phone's key, so they open there.
 - Screenshots and screen recordings are blocked only while a key or password shows, in an open encrypted chat and in
   Code while a file that looks secret is open (5.8.22). The sites you allowed for chats and Code previews are listed
-  in Settings → Privacy, each with ⊘ Revoke. A copied key or token is marked sensitive (the keyboard and Android's preview don't show it) and cleared from
+  in Settings → Privacy and backup, each with ⊘ Revoke. A copied key or token is marked sensitive (the keyboard and Android's preview don't show it) and cleared from
   the clipboard after 60 seconds.
 - A new backup password needs 12 characters or more; the weekly backup keeps it on the phone, sealed with its key.
 - The NAS agent's setup file names a fixed image version (2.9.5 on): an update is a choice, never whatever "latest"
