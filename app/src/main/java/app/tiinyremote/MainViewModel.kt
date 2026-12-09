@@ -191,7 +191,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             keepReady(cat.models)
             // The status widget and the VPN tile: what the app sees now.
             StatusWidget.push(app, true, cat.models.filter { it.running && it.isChat }.joinToString(", ") { it.name },
-                Math.round(cat.models.filter { it.onNpu }.sumOf { it.npuUsage ?: 0.0 }).toInt())
+                Math.round(cat.models.filter { it.onNpu }.sumOf { it.npuUsage ?: 0.0 }).toInt(), loaded = cat.models.count { it.running })
             lastOnline = System.currentTimeMillis()
             _state.update {
                 it.copy(

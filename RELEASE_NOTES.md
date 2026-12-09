@@ -10,6 +10,8 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.3** (Automate → Connectors → Set up NAS, step 5).
 
 ## What's new in 5.8.19
+- **Widget (Chat, Dictate, Translate):** a line below the buttons: a green dot (the Tiiny answers) or a red one (it
+  doesn't), how many models are loaded and how full the NPU is, with the time the app last saw it. A tap opens Models.
 - **Quieter log:** Create's question about a song model ("is it loaded, what can it do") is logged once per model when it
   fails, not each time you pick the model.
 
