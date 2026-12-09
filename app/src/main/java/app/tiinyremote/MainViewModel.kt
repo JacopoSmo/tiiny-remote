@@ -133,7 +133,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (modelsKick.get() && System.currentTimeMillis() - modelsCheckedAt >= 2_000) {
                     modelsKick.set(false)
                     modelsCheckedAt = System.currentTimeMillis()
-                    viewModelScope.launch { refresh() } // a slow Tiiny doesn't hold up the live channels
+                    // A slow Tiiny doesn't hold up the live channels; and kicks don't pile up behind a check under way.
+                    if (!refreshing.isLocked) viewModelScope.launch { refresh() }
                 }
                 // The live numbers: every 3 s with the details open, 5 s otherwise, 15 s on battery saver.
                 val every = if (statsOpen) 3_000L else if (Pace.saver(app)) 15_000L else 5_000L
@@ -171,7 +172,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshNow() {
-        viewModelScope.launch { refresh() }
+        if (!refreshing.isLocked) viewModelScope.launch { refresh() }
     }
 
     /** When the Tiiny last answered the routine check. */
@@ -217,13 +218,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             // Away from home, the VPN that reaches the Tiiny is WireGuard: learn its address if it isn't known yet.
-            _state.value.vpn.let { v -> if (wgAddrs.isEmpty() && v.onHome == false && v.active) learnWireGuard(Vpn.addresses(app), "as it reaches the Tiiny from away") }
+            // WireGuard's address is learnt only when the app switches it on or off itself (5.8.22): another VPN that
+            // happened to reach the Tiiny's address was taken for it before, and a tunnel counts for unlocking.
             if (Background.visible) autoVpn(reachable = true) // switching opens WireGuard: only with the app on screen
             connectedNote()
         } catch (e: TiinyException) {
             // Busy (connected, slow to answer, during a NAS test say): still online for up to 2 minutes, the models as
             // they were; not a reason to switch the VPN.
             if (e.busy && _state.value.device == DeviceState.ONLINE && System.currentTimeMillis() - lastOnline < 120_000) return
+            // Locked or refusing the key is still the Tiiny answering: counted as seen (polling stays brisk).
+            if (e.kind != TiinyException.Kind.UNREACHABLE) lastOnline = System.currentTimeMillis()
             val ds = when (e.kind) {
                 TiinyException.Kind.LOCKED -> DeviceState.LOCKED
                 TiinyException.Kind.UNAUTHORIZED -> DeviceState.UNAUTHORIZED
@@ -412,17 +416,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val gap = minOf(base shl minOf(autoUnlockFails, 5), 15 * 60_000L)
         if (s.settings.autoUnlock && canUnlock(s.settings) && !s.unlocking && now - lastAutoUnlock > gap) {
             lastAutoUnlock = now
-            val (trusted, home) = unlockPlace()
-            if (!trusted) {
-                if (!autoUnlockHeld) ApiLog.add("Unlocking automatically: held, not on the home network and not through WireGuard" + (if (home == null) " (the home network is recognised by the Tiiny's address being an IP in the phone's Wi-Fi)" else "") + ". Unlock by hand if this is your Tiiny.", "Unlock")
-                autoUnlockHeld = true
-                return
-            }
-            autoUnlockHeld = false
+            // Where it may go is decided in unlockSteps (one rule, said once while held).
             unlock(automatic = true)
         }
     }
-    private var autoUnlockHeld = false
+    /** The unlock under way: the 15-minute background check waits for it. */
+    internal var unlockJob: kotlinx.coroutines.Job? = null
 
     /**
      * Where unlocking may send the login key (5.8.22: one rule for every unlock, the automatic one, the nightly test,
@@ -874,18 +873,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         StayConnected.schedule(app)
     }
 
-    /** When this model of the connection began: right before a background check, Android had ended the app. */
-    private val madeAt = System.currentTimeMillis()
 
     /** Stay connected's fallback check (5.8.22): with no screen open, the status read now (and unlocked if locked). */
-    suspend fun backgroundCheck(by: String) {
+    suspend fun backgroundCheck() {
         if (Background.visible) return
-        // Logged only when the app had been ended by Android: every 15 minutes would fill the log otherwise.
-        if (System.currentTimeMillis() - madeAt < 60_000) ApiLog.add("Stay connected: the app was started again by $by (Android had ended it)", "Device")
+        // The start itself is logged once by the checks' own loop (init): not twice.
         refresh()
         // An unlock it started: waited for (up to 3 minutes), so Android doesn't end the app in the middle of it.
-        var waited = 0
-        while (_state.value.unlocking && waited < 180) { delay(2_000); waited += 2 }
+        kotlinx.coroutines.withTimeoutOrNull(180_000) { unlockJob?.join() }
         connectedNote()
     }
 
@@ -928,9 +923,4 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(toast = null) }
     }
 
-    override fun onCleared() {
-        // Kept by the app itself (5.8.21), so this runs only when the app's process ends: its notice goes too.
-        Background.set(getApplication(), Background.CONNECTED, null)
-        super.onCleared()
-    }
 }

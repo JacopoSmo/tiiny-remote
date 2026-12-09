@@ -27,8 +27,10 @@ class DirectUnlock(
 
     private companion object {
         const val AUTH_HOST = "auth.api.tiiny.local"
-        const val HELD = "the saved login key wasn't accepted, and with no screen open the password goes only through WireGuard " +
-            "(a device on another network at the same address could ask for it). Open the app to unlock."
+        const val NO_KEY = "there's no saved login key yet, and unlocking by itself sends the password only where home is proved " +
+            "or through WireGuard. Unlock by hand once."
+        const val HELD = "the saved login key wasn't accepted, and unlocking by itself sends the password only where home is " +
+            "proved or through WireGuard (a device on another network at the same address could ask for it). Unlock by hand."
     }
 
     /** Returns the data state the Tiiny reports afterwards ("unlocked", "locked", or "" if it didn't say). */
@@ -36,7 +38,7 @@ class DirectUnlock(
         var key = store.authKey()
         var fresh = false
         if (key == null) {
-            if (!passwordAllowed) throw UnlockException(HELD)
+            if (!passwordAllowed) throw UnlockException(NO_KEY)
             log("Logging in to the Tiiny with its password…")
             key = grantKey()
             fresh = true

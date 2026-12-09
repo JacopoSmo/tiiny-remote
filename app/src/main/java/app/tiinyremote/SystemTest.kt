@@ -127,6 +127,8 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                 device != DeviceState.ONLINE && !locked -> add(SysCheck("Unlock Tiiny", "skip", "the Tiiny doesn't answer now, so whether it's locked is unknown"))
                 !locked -> add(SysCheck("Unlock Tiiny", "ok", "unlocked; nothing to do"))
                 !vm.canUnlock(s) -> add(SysCheck("Unlock Tiiny", "fail", "locked, and no way to unlock is set up", "Settings → Unlocking after a restart: the Tiiny's password"))
+                // Unlocking by itself switched off: not done behind your back by a test either.
+                !s.autoUnlock -> add(SysCheck("Unlock Tiiny", "skip", "locked; unlocking by itself is off (Settings → Unlocking after a restart)"))
                 else -> {
                     vm.unlock(automatic = true) // nobody may be watching (the nightly run): the unattended rules apply
                     var waited = 0
@@ -136,7 +138,7 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                         when {
                             vm.state.value.device == DeviceState.ONLINE -> SysCheck("Unlock Tiiny", "ok", "was locked; unlocked now")
                             waited >= 300 -> SysCheck("Unlock Tiiny", "fail", "not unlocked after 5 minutes", "Activity → the Unlock lines say why; or open TiinyOS on a computer")
-                            else -> SysCheck("Unlock Tiiny", "fail", "the unlock stopped", "Activity → the Unlock lines say why; check the Tiiny's password in Settings")
+                            else -> SysCheck("Unlock Tiiny", "fail", "the unlock stopped or was held (not proved to be home)", "Activity → the Unlock lines say why")
                         },
                     )
                 }

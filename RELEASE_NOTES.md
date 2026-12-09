@@ -31,8 +31,9 @@ Download the .apk below on your phone and open it to install or update (or in th
   straight to the part asked about, with "📄 Reading part 4 of 12"; long web pages come in parts too.
 - **🌐 Sites allowed** in Settings → Privacy, each with ⊘ Revoke; each question and refusal is logged.
 - **Unlocking by itself proves it's home:** with the NAS agent set up, its pinned certificate must answer first (a
-  hotel Wi-Fi with the same address range can't), and with no screen open the password goes only through WireGuard.
-  The nightly test and Stay connected follow the same rule.
+  hotel Wi-Fi with the same address range can't, nor another VPN), and the password goes only where home is proved or
+  through WireGuard. One rule for the background unlock, the nightly test and Stay connected; unlocking by hand is
+  your call. The nightly test doesn't unlock when unlocking by itself is off.
 - **A broken connection mid-answer** says so, with ↻ Ask again under it, and the log notes whether the app was on
   screen and which network the phone was on.
 - **The pictogram legend in topics, A to Z** (Activity and log, Automate, Chat, Code, Create and Gallery, Everyday

@@ -49,7 +49,7 @@ class StayConnectedWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
     override suspend fun doWork(): Result {
         val app = applicationContext as? TiinyApp ?: return Result.success()
         if (!Store(app).load().stayConnected || StayConnected.quitted(app)) return Result.success()
-        withContext(Dispatchers.Main) { app.main().backgroundCheck("Android's 15-minute check") }
+        withContext(Dispatchers.Main) { app.main().backgroundCheck() }
         return Result.success()
     }
 }

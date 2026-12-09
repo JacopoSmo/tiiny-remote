@@ -124,7 +124,7 @@ class WorkService : Service() {
         // checks start with the app itself (TiinyApp), which sets the notice's text again.
         val restarted = intent == null
         if (restarted) ApiLog.add("Stay connected: Android started the background notice again after ending it", "Device")
-        val n = Notifier.work(this, intent?.getStringExtra("label") ?: "Connected to the Tiiny")
+        val n = Notifier.work(this, intent?.getStringExtra("label") ?: "Connected · checking the Tiiny…")
         // Android 14+: "special use" (staying connected to your own device) has no daily time limit; dataSync before.
         try {
             if (Build.VERSION.SDK_INT >= 34) {
