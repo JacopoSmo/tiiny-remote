@@ -41,11 +41,29 @@ fun MainViewModel.unlock(automatic: Boolean = false) {
     }
 }
 
+/** "Held: not proved to be home" said once, until it's proved again (the automatic unlock retries every 30 s). */
+@Volatile private var homeUnprovedSaid = false
+
 internal suspend fun MainViewModel.unlockSteps(st: AppSettings, automatic: Boolean) {
     // Not on the home network or through WireGuard: nothing goes out unattended (one rule for every caller, 5.8.22).
     if (automatic && !unlockPlace().first) {
         log("Unlocking automatically: held, not on the home network and not through WireGuard. Unlock by hand if this is your Tiiny.")
         return
+    }
+    // The home network proved (5.8.22): the same address range alone could be a hotel's Wi-Fi. With the NAS agent's
+    // certificate pinned, it must answer with exactly that certificate before the login key goes out (a stranger's
+    // device can't; the handshake fails before the agent's token is sent). Through WireGuard nothing more is needed.
+    if (automatic && !unlockTunnel()) {
+        val c = AutoStore(getApplication<Application>()).connectors()
+        if (c.nasReady && NasAgent.pinOf(c) != null) {
+            val proved = withContext(Dispatchers.IO) { runCatching { NasAgent.status(c) }.isSuccess }
+            if (!proved) {
+                if (!homeUnprovedSaid) log("Unlocking automatically: held: the NAS agent didn't answer with its certificate, so this may not be your home network. It tries again; or switch WireGuard on.")
+                homeUnprovedSaid = true
+                return
+            }
+            homeUnprovedSaid = false
+        }
     }
     _state.update { it.copy(unlocking = true) }
     if (automatic) log("Tiiny is locked: unlocking automatically…")
