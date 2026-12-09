@@ -14,6 +14,9 @@ Download the .apk below on your phone and open it to install or update (or in th
   and no answer came. Log analysis now thinks at High unless you choose another level yourself.
 - **Calmer log:** the encryption line of each server is written once (again only when it changes), not at every app
   start, and the NPU status's 502 while the Tiiny restarts is written once, not every 5 seconds.
+- **Code reads long files to the end:** read_file showed at most 60,000 characters, so the end of a bigger file (a
+  100 KB page, say) could never be read, and models patched it blind by adding overrides at the end. Long files now
+  come in parts of whole lines, each saying where to read on, and Build is told to change code where it is.
 - **NAS setup guide:** a new agent gets the tighter Docker settings from the start, and step 7 adds them to an agent
   set up earlier (one command, shown without the token).
 

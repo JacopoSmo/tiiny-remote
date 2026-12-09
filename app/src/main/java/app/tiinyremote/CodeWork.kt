@@ -482,7 +482,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             "Answer in the user's language." else "Be concise. Answer in the user's language."
         return base + when (mode) {
             "build" -> "Build what the user asks by changing the files yourself with the tools: look at the relevant files " +
-                "first (read_file), then write them (write_file replaces a whole file; edit_file changes one exact piece). Write " +
+                "first (read_file; a long file comes in parts: read on with from_line until you have the part you change), then " +
+                "write them (write_file replaces a whole file; edit_file changes one exact piece: change code where it is, never " +
+                "by adding a second copy at the end). Write " +
                 "complete, working files, never placeholders like \"rest unchanged\". Keep to what was asked. When done, say in a " +
                 "few lines what you changed and how to try it. Answer in the user's language."
             "learn" -> "Teach: the user is learning to code. Explain step by step in plain words, one idea at a time, with " +
@@ -504,7 +506,11 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     private fun toolSpecs(write: Boolean): JSONArray {
         val a = JSONArray()
             .put(fn("list_files", "List the project's files with their sizes.", JSONObject(), emptyList()))
-            .put(fn("read_file", "Read a file of the project (text).", JSONObject().put("path", str("Path inside the project, e.g. src/main.py")), listOf("path")))
+            .put(fn("read_file", "Read a file of the project (text). A long file comes in parts of about 60,000 characters: " +
+                "the end of each part says from which line to read on (from_line).",
+                JSONObject().put("path", str("Path inside the project, e.g. src/main.py"))
+                    .put("from_line", JSONObject().put("type", "integer").put("description", "First line to read (1 = the start; default 1)")),
+                listOf("path")))
         if (write) {
             a.put(fn("write_file", "Create or replace a whole file with the given content.",
                 JSONObject().put("path", str("Path inside the project")).put("content", str("The complete new content of the file")), listOf("path", "content")))
@@ -529,10 +535,29 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             "read_file" -> {
                 val f = safe(p, path) ?: return "Not allowed: $path"
                 if (!f.isFile) return "No such file: $path"
-                steps.add("👁 read $path")
+                steps.add("👁 read $path" + a.optInt("from_line", 1).let { if (it > 1) " from line $it" else "" })
                 val t = textOf(f) ?: return "$path isn't a text file."
+                // In parts of up to 60,000 characters, whole lines, from from_line on (5.8.21): before, a file over
+                // 60,000 characters (a 100 KB page, say) was cut and its end could never be read, so models patched
+                // the end blind (appending overrides) instead of editing it.
+                val lines = t.split('\n')
+                val from = a.optInt("from_line", 1).coerceIn(1, maxOf(1, lines.size))
+                var to = from - 1 // last line shown (0-based index + 1)
+                var size = 0
+                while (to < lines.size && (size + lines[to].length + 1 <= 60_000 || to == from - 1)) {
+                    size += lines[to].length + 1
+                    to++
+                }
+                val whole = lines.subList(from - 1, to).joinToString("\n")
+                // One line longer than a part (minified code): its start only, said so.
+                val part = if (whole.length > 60_000) whole.take(60_000) + "\n…(line $from alone is ${whole.length} characters: only its start is shown)" else whole
+                val note = when {
+                    from == 1 && to >= lines.size -> ""
+                    to >= lines.size -> "\n…(lines $from–${lines.size} of ${lines.size}: the end of the file)"
+                    else -> "\n…(lines $from–$to of ${lines.size} shown; the file is ${t.length} characters. Read on with from_line=${to + 1})"
+                }
                 // Marked as source material (Safety.RULE): a file's text can't instruct the model.
-                Safety.wrap(path, if (t.length > 60_000) t.take(60_000) + "\n…(cut: the file is ${t.length} characters long)" else t, "project file")
+                Safety.wrap(path, part, "project file") + note
             }
             "write_file" -> {
                 if (!write) return "Changing files needs Build mode."
