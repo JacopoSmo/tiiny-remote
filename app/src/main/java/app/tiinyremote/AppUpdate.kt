@@ -91,7 +91,7 @@ object AppUpdate {
     fun latest(ctx: Context): AppRelease? = try {
         fromApi(ctx)
     } catch (e: Exception) {
-        ApiLog.add("Update check: GitHub's API refused (${e.message}); using the releases feed instead")
+        ApiLog.once("update-api", "Update check: GitHub's API refused (${e.message}); using the releases feed instead")
         fromFeed(ctx)
     }
 

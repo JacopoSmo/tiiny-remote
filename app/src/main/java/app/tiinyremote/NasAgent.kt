@@ -153,7 +153,10 @@ object NasAgent {
             }
             val code = conn.responseCode
             val text = (if (code >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
-            if (log || (code >= 400 && code != 404 && code != 429)) ApiLog.add("NAS agent: $method $path -> HTTP $code", "Automate", isProblem = code >= 400)
+            // Quiet calls (the background ones) say a failure once, until it changes or clears (5.8.21).
+            if (log) ApiLog.add("NAS agent: $method $path -> HTTP $code", "Automate", isProblem = code >= 400)
+            else if (code >= 400 && code != 404 && code != 429) ApiLog.once("nas:$method ${path.substringBefore('?')}", "NAS agent: $method $path -> HTTP $code", "Automate", isProblem = true)
+            else ApiLog.cleared("nas:$method ${path.substringBefore('?')}")
             if (code == 401) throw MediaException(REFUSED)
             if (code == 404 && !log) throw MediaException("The NAS agent answered HTTP 404.")
             if (code == 426) throw MediaException("The NAS agent only takes the encrypted link, and this connection wasn't encrypted. Tap Test again; if it stays, tap \"Forget certificate\" in Connectors → NAS agent.")

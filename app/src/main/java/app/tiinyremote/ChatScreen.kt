@@ -151,6 +151,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             h.file?.let { files = if (h.shared) (files + it).takeLast(5) else listOf(it) }
             // A question to finish (from Models → Store): in the box, with "Can make things" on so it can look up models.
             h.draft?.let { if (h.shared) input = listOf(input, it).filter { s -> s.isNotBlank() }.joinToString("\n") else { input = it; canMake = true } }
+            h.source?.let { st.nameFromSource(it) }
             st.toChatTaken()
         }
     }

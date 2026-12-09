@@ -108,8 +108,24 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeProjectFile(pid: String, did: String) {
-        viewModelScope.launch(Dispatchers.IO) { projects.removeDoc(pid, did); _projectTick.update { it + 1 } }
+        viewModelScope.launch(Dispatchers.IO) {
+            projects.docWithText(pid, did)?.let { (d, t) -> _projectUndo.value = Triple(pid, d, t) }
+            projects.removeDoc(pid, did)
+            _projectTick.update { it + 1 }
+        }
     }
+
+    /** ↶ Undo for the last removed project file (5.8.21): (project, its entry, its text). */
+    internal val _projectUndo = MutableStateFlow<Triple<String, ProjectDoc, String>?>(null)
+    val projectUndo: StateFlow<Triple<String, ProjectDoc, String>?> = _projectUndo.asStateFlow()
+
+    fun undoProjectFile() {
+        val (pid, d, t) = _projectUndo.value ?: return
+        _projectUndo.value = null
+        viewModelScope.launch(Dispatchers.IO) { projects.restoreDoc(pid, d, t); _projectTick.update { it + 1 } }
+    }
+
+    fun projectUndoSeen() { _projectUndo.value = null }
 
     /** Puts a chat into a project (or out of it, with null). */
     fun setChatProject(id: String, pid: String?) {
@@ -631,7 +647,16 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val image: PickedImage?, val file: PickedFile?, val draft: String? = null, val moreImages: List<PickedImage> = emptyList(),
         /** Shared from another app: its text joins what's typed, and "Can make things" stays as you set it. */
         val shared: Boolean = false,
+        /** Where it came from (a result's title, a shared file's name): names a new chat (5.8.21). */
+        val source: String? = null,
     )
+
+    /** A new, empty chat gets its name from where its first content came (5.8.21), not from the helper's guess. */
+    fun nameFromSource(source: String) {
+        val id = _currentChat.value
+        if (_all.value[id].orEmpty().isNotEmpty() || customTitles[id] != null || autoTitles[id] != null) return
+        customTitles[id] = source.trim().take(48)
+    }
 
     internal val _toChat = MutableStateFlow<ToChat?>(null)
     val toChat: StateFlow<ToChat?> = _toChat.asStateFlow()

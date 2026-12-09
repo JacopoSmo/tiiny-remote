@@ -104,6 +104,9 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
     LaunchedEffect(nasNews) { if (nasNews > 0) av.refresh(force = true) }
 
     Column(Modifier.fillMaxSize().verticalScroll(av.scroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // ↶ Undo the last change or deletion (5.8.21).
+        val undo by av.undo.collectAsState()
+        undo?.let { (what, _) -> UndoBar(what, onUndo = { av.undoLast() }, onClose = { av.undoSeen() }) }
         // Automate and Results on the left, Connectors (their set-up) at the right edge.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = section == "list", onClick = { section = "list" }, label = { SignText(sign("Automate") + " Automate") })

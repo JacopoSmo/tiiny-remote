@@ -267,6 +267,19 @@ object ApiLog {
     /** Entries kept (in memory, newest first; the newest LogKeep.KEEP also across a restart, unless turned off). */
     const val MAX = 1200
 
+    /**
+     * One rule for everything that repeats (5.8.21): a line under [key] is written only when it differs from the last
+     * one written under that key (the same failure every few minutes is said once, and again when it changes).
+     */
+    private val lastSaid = java.util.concurrent.ConcurrentHashMap<String, String>()
+    fun once(key: String, line: String, type: String? = null, isProblem: Boolean? = null) {
+        if (lastSaid.put(key, line) == line) return
+        add(line, type, isProblem)
+    }
+
+    /** What [once] said under [key] is over (the problem cleared): the next time it's said again. */
+    fun cleared(key: String) { lastSaid.remove(key) }
+
     fun add(line: String, type: String? = null, isProblem: Boolean? = null) {
         val text = redact(line)
         val e = LogEntry(System.currentTimeMillis(), type ?: classify(text), text, isProblem ?: problem.containsMatchIn(text), clock.format(java.time.LocalTime.now()), nextId.incrementAndGet())

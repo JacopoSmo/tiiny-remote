@@ -226,8 +226,10 @@ fun StudioViewModel.sendToChat(e: ResultEntry, file: String? = null) {
     viewModelScope.launch {
         val out = withContext(Dispatchers.IO) {
             val name = file ?: e.mainFile
-            if (e.kind == "image" && name != null) Inputs.fromFile(store.file(name))?.let { ToChat(it, null) }
-            else if (e.text.isNotBlank()) ToChat(null, PickedFile(e.title.take(80), e.text.take(60_000), e.text.length > 60_000))
+            // Named by the result (5.8.21): the Gallery's or an automation's title.
+            val source = (if (e.kind == "image") "🖼 " else "") + e.title.take(60)
+            if (e.kind == "image" && name != null) Inputs.fromFile(store.file(name))?.let { ToChat(it, null, source = source) }
+            else if (e.text.isNotBlank()) ToChat(null, PickedFile(e.title.take(80), e.text.take(60_000), e.text.length > 60_000, e.text.takeIf { it.length > 60_000 }), source = source)
             else null
         }
         if (out == null) note("This result can't go to the chat.") else _toChat.value = out
@@ -330,7 +332,8 @@ fun StudioViewModel.addLogNote(entries: List<LogEntry>, what: String) {
 
 /** Shared from another app: images, a document and text, attached in Chat (Shared). */
 fun StudioViewModel.handToChat(images: List<PickedImage>, file: PickedFile?, draft: String?) {
-    _toChat.value = ToChat(images.firstOrNull(), file, draft, images.drop(1), shared = true)
+    _toChat.value = ToChat(images.firstOrNull(), file, draft, images.drop(1), shared = true,
+        source = file?.let { "📄 ${it.name}" } ?: if (images.isNotEmpty()) "🖼 Shared image" else null)
 }
 
 fun StudioViewModel.toChatTaken() {

@@ -107,6 +107,18 @@ class Projects(filesDir: File) {
         return null
     }
 
+    /** A removed file back as it was (↶ Undo, 5.8.21); its search vectors are made again when needed. */
+    fun restoreDoc(pid: String, doc: ProjectDoc, text: String) {
+        CodeSeal.writeText(textFile(pid, doc.id), text)
+        saveDocs(pid, docs(pid).filter { it.id != doc.id } + doc)
+    }
+
+    /** The file's entry and text, for ↶ Undo before it's removed. */
+    fun docWithText(pid: String, did: String): Pair<ProjectDoc, String>? {
+        val d = docs(pid).firstOrNull { it.id == did } ?: return null
+        return d to (runCatching { CodeSeal.readText(textFile(pid, did)) }.getOrNull() ?: return null)
+    }
+
     fun removeDoc(pid: String, did: String) {
         saveDocs(pid, docs(pid).filter { it.id != did })
         textFile(pid, did).delete()

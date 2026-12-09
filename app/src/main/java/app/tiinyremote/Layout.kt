@@ -361,3 +361,14 @@ fun ConfirmDelete(title: String, text: String, onDelete: () -> Unit, onCancel: (
         dismissButton = { androidx.compose.material3.TextButton(onClick = onCancel) { Text(cancelText) } },
     )
 }
+
+/** "↶ Undo" after a change or deletion (5.8.21): what happened, the button, and ✕ to keep it. */
+@Composable
+internal fun UndoBar(what: String, onUndo: () -> Unit, onClose: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
+        .background(MaterialTheme.colorScheme.secondaryContainer, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(horizontal = 8.dp)) {
+        Text(what, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        androidx.compose.material3.TextButton(onClick = onUndo) { BtnLabel("Undo", symbol = "↶") }
+        androidx.compose.material3.TextButton(onClick = onClose) { Text("✕") }
+    }
+}
