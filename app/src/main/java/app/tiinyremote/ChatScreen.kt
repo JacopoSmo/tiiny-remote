@@ -233,7 +233,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 val thinksNow = model?.thinks == true
                 val shownDepth = if (model?.alwaysThinks == true && depth == "off") "low" else depth
                 Box {
-                    TextButton(onClick = { options = true }, modifier = Modifier.testTag("chat_options")) {
+                    TextButton(onClick = { options = true }, modifier = Modifier.testTag("chat_options").hint("Chat options (the signs: what's on)")) {
                         SignText(listOfNotNull(
                             if (thinksNow && shownDepth != "off") sign("Thinking") else null,
                             if (canMake) sign("Can make things") else null,
@@ -330,7 +330,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         if (!ui.compact) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("chat_options_row").horizontalScroll(rememberScrollState())) {
             // As in the options menu: switches A–Z, then Mode and Thinking, then the actions A–Z.
-            FilterChip(selected = canMake, onClick = { canMake = !canMake }, label = { SignText(tag("Can make things")) })
+            FilterChip(selected = canMake, onClick = { canMake = !canMake }, label = { TagText("Can make things") })
             Spacer(Modifier.width(8.dp))
             FilterChip(
                 selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy && saving, modifier = Modifier.whyOff(off((current in locked) to "Open it first (🔓 Open).", (current in unreadable) to "This chat can't be read any more.", busy to "Wait for the answer first.", !saving to "Not while incognito.")),
@@ -338,12 +338,12 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             )
             Spacer(Modifier.width(8.dp))
             if (helperM != null) {
-                FilterChip(selected = s.settings.helperOn, onClick = { toggleHelper() }, label = { SignText(tag("Helper")) })
+                FilterChip(selected = s.settings.helperOn, onClick = { toggleHelper() }, label = { TagText("Helper") })
             }
             Spacer(Modifier.width(8.dp))
-            FilterChip(selected = suggest, onClick = { toggleSuggest() }, label = { SignText(tag("Suggestions")) })
+            FilterChip(selected = suggest, onClick = { toggleSuggest() }, label = { TagText("Suggestions") })
             Spacer(Modifier.width(8.dp))
-            FilterChip(selected = web && hasSearx, onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") }, enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")), label = { SignText(tag("Web search")) })
+            FilterChip(selected = web && hasSearx, onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") }, enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")), label = { TagText("Web search") })
             Spacer(Modifier.width(8.dp))
             Box {
                 FilterChip(selected = chatMode != "normal", onClick = { sub = "mode" }, label = { SignText("🎚 Mode: $modeLabel ▾") })
@@ -633,7 +633,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             if (farUp) {
                 SmallFloatingActionButton(
                     onClick = { jumpScope.launch { toEnd(animated = true) } },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).hint("Down to the newest message"),
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 ) { Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = "Jump to the newest message") }
             }

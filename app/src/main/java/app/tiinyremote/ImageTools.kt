@@ -343,7 +343,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
             selected = ch.name in chosen,
             onClick = { chosen = if (ch.name in chosen) chosen - ch.name else chosen + ch.name },
             label = { Text(ch.name) },
-            trailingIcon = { Text("✎", modifier = Modifier.clickable { editingChar = ch }) },
+            trailingIcon = { Text("✎", modifier = Modifier.hint("Edit this character").clickable { editingChar = ch }) },
         )
         AssistChip(onClick = { editingChar = PicCharacter("", "", Random.nextLong(0, 1L shl 31)) }, label = { Text("+ Character") })
     }

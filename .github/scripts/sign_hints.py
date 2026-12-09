@@ -40,14 +40,14 @@ def call_span(src, start):
     return args, body
 
 
-SIGN_ONLY = re.compile(r'^\{\s*Text\("([^"A-Za-z0-9]{1,4})"[^)]*\)\s*\}$')
+SIGN_ONLY = re.compile(r'^\{\s*((Sign)?Text\(("[^"A-Za-z0-9]{1,4}"|SIGN_\w+|sign\("[^"]+"\))[^)]*\)|Icon\([^)]*\))\s*\}$', re.S)
 
 
 def main():
     bad = []
     for f in sorted(pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "app/src/main").rglob("*.kt")):
         src = f.read_text(encoding="utf-8")
-        for m in re.finditer(r"\b(IconButton|TextButton)\(", src):
+        for m in re.finditer(r"\b(IconButton|TextButton|FloatingActionButton|SmallFloatingActionButton|FilledIconButton|OutlinedIconButton)\(", src):
             # Not a definition or an import.
             before = src[max(0, m.start() - 12):m.start()]
             if "fun " in before or "import" in src[src.rfind("\n", 0, m.start()):m.start()]:
@@ -55,7 +55,7 @@ def main():
             args, body = call_span(src, m.start())
             if "hint(" in args:
                 continue
-            if m.group(1) == "IconButton" or SIGN_ONLY.match(body.strip()):
+            if m.group(1) != "TextButton" or SIGN_ONLY.match(body.strip()):
                 line = src.count("\n", 0, m.start()) + 1
                 bad.append(f"{f}:{line}: {m.group(1)} {body.strip()[:60]}")
     for b in bad:

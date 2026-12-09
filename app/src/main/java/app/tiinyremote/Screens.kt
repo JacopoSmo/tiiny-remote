@@ -642,14 +642,14 @@ internal fun FilterChipsRow(filters: Set<String>, showRecs: Boolean, modifier: a
         for ((key, label, _) in FILTERS) androidx.compose.material3.FilterChip(
             selected = key in filters,
             onClick = { onChange(if (key in filters) filters - key else filters + key) },
-            label = { SignText(tag(label)) },
+            label = { TagText(label) },
         )
         if (showRecs) androidx.compose.material3.FilterChip(
             selected = REC_FILTER in filters,
             onClick = { onChange(if (REC_FILTER in filters) filters - REC_FILTER else filters + REC_FILTER) },
             label = {
                 // As the other filters: sign and word (or as Labels in Settings says).
-                SignText(tag("Recommended"), modifier = androidx.compose.ui.Modifier.semantics { contentDescription = "Only recommended models" })
+                TagText("Recommended", modifier = androidx.compose.ui.Modifier.semantics { contentDescription = "Only recommended models" })
             },
         )
     }
