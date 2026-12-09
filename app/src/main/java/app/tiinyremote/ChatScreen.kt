@@ -586,7 +586,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             current !in locked && current !in unreadable &&
             (image.isEmpty() || model?.seesImages == true)
         // Send with the model not loaded yet: it's loaded first, and the message goes once it is (as typed then).
-        var sendWhenLoaded by remember { mutableStateOf<String?>(null) }
+        // Per chat: switching chats while a model loads doesn't send the other chat's draft once it's loaded.
+        var sendWhenLoaded by remember(current) { mutableStateOf<String?>(null) }
         val chosen = model
         val loadingIt = chosen != null && (chosen.id in s.working || chosen.status == "loading")
         fun doSend() {

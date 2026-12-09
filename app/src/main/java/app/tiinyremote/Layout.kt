@@ -299,8 +299,12 @@ private object TonightCheck {
 @Composable
 fun TonightButton(onClick: () -> Unit, enabled: Boolean = true, outlined: Boolean = false, modifier: Modifier = Modifier) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    // Checked again every 10 s while shown: setting up the NAS agent or the night shift shows here without leaving.
     val why by androidx.compose.runtime.produceState(TonightCheck.last?.first, Unit) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { TonightCheck.cached(ctx) }
+        while (true) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { TonightCheck.cached(ctx) }
+            kotlinx.coroutines.delay(10_000)
+        }
     }
     val grey = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     val act = { if (why != null) android.widget.Toast.makeText(ctx, why, android.widget.Toast.LENGTH_LONG).show() else onClick() }

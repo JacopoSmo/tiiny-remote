@@ -369,10 +369,12 @@ def repeats(b, dur, rule, exdates, start, end, ZONE):
         k = max(0, int((start - b - dur) / period) - 1)
     while k < 5000:
         base = b + k * period
-        if base >= end or (until is not None and base >= until):
+        # With weekdays, a period starts on its Monday: a Monday before the start's own weekday still counts.
+        first = base - dt.timedelta(days=base.weekday()) if freq == "WEEKLY" and days else base
+        if first >= end or (until is not None and first >= until):
             break
         if freq == "WEEKLY" and days:
-            monday = base - dt.timedelta(days=base.weekday())
+            monday = first
             times = sorted(monday + dt.timedelta(days=d) for d in days)
             times = [t for t in times if t >= b]
         else:

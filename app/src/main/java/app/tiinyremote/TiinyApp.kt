@@ -11,7 +11,11 @@ class TiinyApp : Application() {
         NasAgent.init(this)
         // Files shared last time (a chat as PDF or text, a project as .zip): the other app has them by now. An encrypted
         // chat's export doesn't stay on the phone in plain text.
-        kotlin.concurrent.thread(name = "share-cleanup") { java.io.File(cacheDir, "share").listFiles()?.forEach { it.deleteRecursively() } }
+        // Only those older than an hour: a share the other app is still reading (Android restarted the app for it) stays.
+        kotlin.concurrent.thread(name = "share-cleanup") {
+            val old = System.currentTimeMillis() - 3_600_000
+            java.io.File(cacheDir, "share").listFiles()?.filter { it.lastModified() < old }?.forEach { it.deleteRecursively() }
+        }
         // The log from before this start (encrypted on the phone), unless turned off in Privacy and backup.
         LogKeep.start(this, runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?")
         // The quantum-safe TLS loads a native library. If the last start ended while loading it (a crash no note can

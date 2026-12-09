@@ -306,6 +306,13 @@ object AutoScheduler {
 
     fun cancel(ctx: Context, id: String) = WorkManager.getInstance(ctx.applicationContext).cancelUniqueWork(name(id))
 
+    /** Queued again for its time in the phone's zone now, unless it's running (then it queues the next one itself). */
+    fun reschedule(ctx: Context, a: Automation) {
+        val infos = runCatching { WorkManager.getInstance(ctx.applicationContext).getWorkInfosForUniqueWork(name(a.id)).get() }.getOrNull().orEmpty()
+        if (infos.any { it.state == androidx.work.WorkInfo.State.RUNNING }) return
+        schedule(ctx, a)
+    }
+
     /** At app start: everything queued as it should be (KEEP: what's already waiting stays). */
     fun scheduleAll(ctx: Context) {
         for (a in AutoStore(ctx).automations()) schedule(ctx, a, keepExisting = true)
@@ -323,7 +330,7 @@ class ClockChanged : android.content.BroadcastReceiver() {
         val pending = goAsync()
         kotlin.concurrent.thread(name = "reschedule") {
             try {
-                for (a in AutoStore(ctx).automations()) AutoScheduler.schedule(ctx, a)
+                for (a in AutoStore(ctx).automations()) AutoScheduler.reschedule(ctx, a)
             } finally {
                 pending.finish()
             }

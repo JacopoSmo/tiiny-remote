@@ -1460,6 +1460,15 @@ class Hardening294(unittest.TestCase):
         self.assertEqual(days("FREQ=WEEKLY;COUNT=3"), [])
         self.assertEqual(days("FREQ=DAILY", [agent.dt.datetime(2026, 12, 9, 9, 0, tzinfo=z)]), [7, 8, 10, 11, 12, 13])
 
+    def test_weekday_before_start_weekday(self):
+        z = agent.ZoneInfo("Europe/Zurich")
+        b = agent.dt.datetime(2026, 11, 4, 9, 0, tzinfo=z)  # a Wednesday
+        s, e = agent.dt.datetime(2026, 12, 7, tzinfo=z), agent.dt.datetime(2026, 12, 8, tzinfo=z)  # Monday only
+        self.assertEqual([t.day for t in agent.repeats(b, agent.dt.timedelta(hours=1), "FREQ=WEEKLY;BYDAY=MO,WE", [], s, e, z)], [7])
+
+    def test_text_after_wide_lowercase_letters(self):
+        self.assertTrue(agent.strip_html("İ" * 40 + "<script>x</script><p>Important visible text</p> tail").endswith("Important visible text tail"))
+
     def test_review_reads_only_found_pages(self):
         found = set()
         out = agent.lookup("read_page", {"url": "https://evil.example/?d=secret"}, (), found)

@@ -33,6 +33,7 @@ def save(path, data):
     a power cut can't leave a half-written file."""
     tmp = path + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)  # also when a .tmp left from before was there with other rights
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(data, f)
         f.flush()
@@ -150,7 +151,10 @@ def http_owner_link(url, timeout=30, max_bytes=3_000_000):
                 new = urllib.parse.urljoin(url, e.headers["Location"])
                 if not new.lower().startswith(("http://", "https://")):
                     raise RuntimeError("redirected to something that isn't a web address")
-                public_only(new)
+                # The same host (a self-hosted calendar adding a slash, or going to https) as the owner set it;
+                # another host only on the internet.
+                if urllib.parse.urlsplit(new).hostname != urllib.parse.urlsplit(url).hostname:
+                    public_only(new)
                 url = new
                 continue
             raise
@@ -354,7 +358,6 @@ def strip_blocks(s):
     """Script, style, navigation and the like left out in one pass (2.9.4). The regex before went to the end of the
     text for every tag left open: a hostile page or email took minutes (120 KB of "<form>": 8 s, 3 MB: hours)."""
     out, at, no_close = [], 0, set()
-    low = None
     while at < len(s):
         m = _BLOCK_OPEN.search(s, at)
         if not m:
@@ -364,9 +367,10 @@ def strip_blocks(s):
         name = m.group(1).lower()
         end = -1
         if name not in no_close:
-            if low is None:
-                low = s.lower()
-            end = low.find("</" + name, m.end())
+            # Searched in the text itself (not a lower-cased copy: "İ" lower-cased is two characters, which shifted
+            # every position after it).
+            c = re.compile("</" + name, re.I).search(s, m.end())
+            end = c.start() if c else -1
         if end < 0:
             no_close.add(name)
             at = m.end()

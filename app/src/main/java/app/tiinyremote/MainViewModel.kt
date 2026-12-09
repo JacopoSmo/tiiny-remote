@@ -363,9 +363,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // another Wi-Fi (a hotel, say) a device at the same address could answer "locked" to get the login key
             // and the password, which unlocking sends.
             val home = runCatching { Vpn.onHomeNetwork(getApplication(), s.settings.tiinyUrl) }.getOrNull()
-            val tunnel = s.vpn.active && s.vpn.known
+            // A VPN that isn't another app's (WireGuard's address may not be learnt yet, e.g. right after a restart away).
+            val tunnel = s.vpn.active && !s.vpn.other
             if (home != true && !tunnel) {
-                if (!autoUnlockHeld) ApiLog.add("Unlocking automatically: held, not on the home network and not through WireGuard. Unlock by hand if this is your Tiiny.", "Unlock")
+                if (!autoUnlockHeld) ApiLog.add("Unlocking automatically: held, not on the home network and not through WireGuard" + (if (home == null) " (the home network is recognised by the Tiiny's address being an IP in the phone's Wi-Fi)" else "") + ". Unlock by hand if this is your Tiiny.", "Unlock")
                 autoUnlockHeld = true
                 return
             }

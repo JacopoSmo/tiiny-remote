@@ -285,7 +285,7 @@ def notify(title, text, strict=False, private=False):
     try:
         if not urllib.parse.urlsplit(url).path.strip("/"):
             # Only the host in what's said or logged: an ntfy address can carry a token (?auth=…).
-            host = urllib.parse.urlsplit(url).netloc
+            host = urllib.parse.urlsplit(url).hostname or "?"
             raise RuntimeError(f"the ntfy address ({host}) has no topic: add it at the end, e.g. https://{host}/tiiny")
         need_plain_ok(url, "ntfy")
         sep = "&" if "?" in url else "?"
@@ -294,7 +294,7 @@ def notify(title, text, strict=False, private=False):
              headers={"Authorization": f"Bearer {token}"} if token else None)
         log(f"ntfy: sent \"{title[:60]}\"")
     except Exception as e:
-        log(f"ntfy failed: {str(e).replace(url, urllib.parse.urlsplit(url).netloc)}")
+        log(f"ntfy failed: {str(e).replace(url, urllib.parse.urlsplit(url).hostname or '?')}")
         if strict:
             raise RuntimeError(f"ntfy didn't take it: {e}")
 

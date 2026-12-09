@@ -447,30 +447,51 @@ class Server(ThreadingHTTPServer):
     tls = None
     # At most 64 connections at once (2.9.4): a device on the network opening thousands couldn't use up the NAS's
     # threads and memory any more; beyond that, a new one is closed at once.
+    # And at most 16 from one address, so one device can't take all 64 (the app and the health check keep theirs).
     slots = threading.BoundedSemaphore(64)
+    per_ip, per_ip_lock, PER_IP = {}, threading.Lock(), 16
+
+    def _take(self, ip):
+        with self.per_ip_lock:
+            if self.per_ip.get(ip, 0) >= self.PER_IP:
+                return False
+            if not self.slots.acquire(blocking=False):
+                return False
+            self.per_ip[ip] = self.per_ip.get(ip, 0) + 1
+            return True
+
+    def _give(self, ip):
+        with self.per_ip_lock:
+            n = self.per_ip.get(ip, 1) - 1
+            if n <= 0:
+                self.per_ip.pop(ip, None)
+            else:
+                self.per_ip[ip] = n
+        self.slots.release()
 
     def process_request(self, request, client_address):
-        if not self.slots.acquire(blocking=False):
+        if not self._take(client_address[0]):
             self.shutdown_request(request)
             return
         try:
             super().process_request(request, client_address)
         except Exception:
-            self.slots.release()
+            self._give(client_address[0])
             raise
 
     def process_request_thread(self, request, client_address):
         try:
             super().process_request_thread(request, client_address)
         finally:
-            self.slots.release()
+            self._give(client_address[0])
 
     def finish_request(self, request, client_address):
-        request.settimeout(30)
+        request.settimeout(10)  # the first byte within 10 s: a silent connection holds a slot only briefly
         try:
             first = request.recv(1, socket.MSG_PEEK)
         except OSError:
             return
+        request.settimeout(30)
         if first == b"\x16" and self.tls is not None:
             try:
                 request = self.tls.wrap_socket(request, server_side=True)

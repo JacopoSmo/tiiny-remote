@@ -41,6 +41,7 @@ Download the .apk below on your phone and open it to install or update (or in th
   - repeating calendar events: every second week, a set number of times, several weekdays, and cancelled dates;
   - a review opens only pages its searches found; a calendar link can't redirect into your home network;
   - an ntfy token stays out of the log; a night job no longer has the Tiiny asked all day before the night;
+  - at most 16 connections from one device, and a connection must speak within 10 s;
   - docker-compose.yml: the agent runs with no special rights (cap_drop, no-new-privileges, a process limit).
 
 ## What's new in 5.8.19

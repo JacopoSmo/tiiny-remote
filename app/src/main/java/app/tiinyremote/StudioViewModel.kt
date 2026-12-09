@@ -950,10 +950,24 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         contextUpTo: Int? = null,
         /** The chat it was sent in, fixed when Send was tapped (switching chats meanwhile doesn't move it). */
         chatId: String = _currentChat.value,
+        /** Sent again after the chat was read: not waited for a second time. */
+        retry: Boolean = false,
     ) {
         val id = chatId
         if (id in _busyChats.value || (text.isBlank() && image == null && file == null)) return
-        if (id !in _all.value) return // a closed encrypted chat: nothing goes out
+        if (id !in _all.value) {
+            // A closed encrypted chat: nothing goes out. One still being read (opened a moment ago): sent once it's
+            // read (the reading is queued on the same thread, so it's done by then).
+            if (id in _lockedChats.value || id in _unreadable.value || (id in encrypted && !chatsOpen) || retry) return
+            chatDisk.execute {
+                viewModelScope.launch {
+                    if (id in _all.value) sendNow(model, text, image, depth, chatMode, wantsTools, wantsWeb, suggest, models, file, keepModel,
+                        decided, moreImages, fullImages, answerBy, contextUpTo, chatId = id, retry = true)
+                    else note("That chat couldn't be opened, so the message wasn't sent.")
+                }
+            }
+            return
+        }
         // Once per app start: a TiinyOS update clears the one-image marks (MultiImage.checkOs).
         if (osChecked.compareAndSet(false, true)) viewModelScope.launch(Dispatchers.IO) { runCatching { MultiImage.checkOs(getApplication(), client()) } }
         // A file in this chat that looks like it gives the model instructions: it still goes along (as data), but this
@@ -1341,10 +1355,17 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 stops.remove(id)
                 if (_all.value.containsKey(id)) saveChat(id)
                 // The app locked while this answer came: the encrypted chat closes now that it's done (saved first).
-                if (closeAfter.remove(id) && id in encrypted && !chatsOpen && id in _all.value) {
-                    _all.update { it - id }
-                    _suggestions.update { it - id }
-                    _lockedChats.update { it + id }
+                if (closeAfter.remove(id)) {
+                    // After the save queued above has written it (same thread, in order), then closed on this one.
+                    chatDisk.execute {
+                        viewModelScope.launch {
+                            if (id in encrypted && !chatsOpen && id in _all.value && id !in _busyChats.value) {
+                                _all.update { it - id }
+                                _suggestions.update { it - id }
+                                _lockedChats.update { it + id }
+                            }
+                        }
+                    }
                 }
             }
         }
