@@ -118,7 +118,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                 Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(n, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { av.noteShown() }) { Text("OK") }
+                    TextButton(onClick = { av.noteShown() }) { BtnLabel("OK", symbol = "✓") }
                 }
             }
         }

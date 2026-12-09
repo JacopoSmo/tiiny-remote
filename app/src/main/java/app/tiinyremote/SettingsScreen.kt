@@ -235,7 +235,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⏩" to "Answer now, beside the thinking: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS)",
         "↻" to "Again with more room: a cut-off or early answer once more, with twice the room (Chat, Code)",
         "⤒" to "Up: to the start of this message, then message by message to the top (Chat)",
-        "↶" to "Undo: a Code Build round, a changed or deleted automation, a removed project file, an edited question",
+        "↶" to "Undo: a Code round (Build or ⤓ Pull), a changed or deleted automation, a removed project file, an edited question",
         "📚" to "A big file (Code): the model reads it in parts",
         "📁" to "Code's projects; a chat's project (its name above the message)",
         "📅" to "Back up weekly by itself (Settings → Privacy and backup); Order (Gallery)",

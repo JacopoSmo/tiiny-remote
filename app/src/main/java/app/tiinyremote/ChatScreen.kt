@@ -375,7 +375,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             ) { BtnLabel("Summarise", symbol = "📝") }
         }
         encryptWhy?.let { w -> ScaledAlertDialog(onDismissRequest = { encryptWhy = null }, title = { Text("🔒 Encrypt this chat") }, text = { Text(w) },
-            confirmButton = { TextButton(onClick = { encryptWhy = null }) { Text("OK") } }) }
+            confirmButton = { TextButton(onClick = { encryptWhy = null }) { BtnLabel("OK", symbol = "✓") } }) }
         // An open encrypted chat: no screenshots meanwhile (5.8.21).
         SecureWhile(st.isEncrypted(current) && current !in locked && current !in unreadable)
         // The model wants to read a page outside its search results (5.8.21): asked once per site, the whole address shown.

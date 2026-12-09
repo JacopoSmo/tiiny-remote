@@ -319,7 +319,7 @@ private fun PasswordDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onOk(pw, keep) }, enabled = okEnabled) { Text("OK") } },
+        confirmButton = { TextButton(onClick = { onOk(pw, keep) }, enabled = okEnabled) { BtnLabel("OK", symbol = "✓") } },
         dismissButton = { TextButton(onClick = onCancel) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }

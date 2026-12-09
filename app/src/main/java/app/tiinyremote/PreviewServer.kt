@@ -143,6 +143,8 @@ object PreviewServer {
         var f = File(dir, rel).canonicalFile
         if (f != dir && !f.path.startsWith(dir.path + File.separator)) return reply(out, 403, "Not this project's")
         if (f.relativeTo(dir).invariantSeparatorsPath.split('/').any { it.startsWith(".") }) return reply(out, 403, "Hidden file")
+        // A file named for secrets (.env, a key, credentials.json) isn't for a web page to read (5.8.22).
+        if (SecretFiles.secretName(f.relativeTo(dir).invariantSeparatorsPath)) return reply(out, 403, "Not for the page")
         // A folder: its index.html, at an address ending in / (so the page's own relative links work).
         if (f.isDirectory && !rawPath.endsWith("/")) {
             out.write("HTTP/1.1 301 Moved\r\nLocation: $rawPath/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())

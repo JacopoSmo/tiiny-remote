@@ -30,10 +30,13 @@ object CodeSeal {
     fun init(ctx: Context) {
         val lock = Store(ctx).load().appLock
         // Turned on by an older version (before 5.8.21), or a conversion cut short: finished now.
-        if (lock && !ctx.getSharedPreferences("code_seal", Context.MODE_PRIVATE).getBoolean("sealed", false)) {
-            on = false
-            setOn(ctx, true)
-        } else on = lock
+        val sealed = ctx.getSharedPreferences("code_seal", Context.MODE_PRIVATE).getBoolean("sealed", false)
+        when {
+            lock && !sealed -> { on = false; setOn(ctx, true) }
+            // Turning the lock off was cut short (or a file couldn't be opened): tried again.
+            !lock && sealed -> { on = true; setOn(ctx, false) }
+            else -> on = lock
+        }
     }
 
     @Synchronized
@@ -71,7 +74,8 @@ object CodeSeal {
     fun readText(f: File): String = String(read(f), Charsets.UTF_8)
 
     /** Written whole (a copy, then moved into place), sealed while [on]. */
-    fun write(f: File, bytes: ByteArray) = writeAs(f, bytes, on)
+    // Sealed or not decided under the lock (5.8.22): a write can't slip in plain after the conversion passed its file.
+    fun write(f: File, bytes: ByteArray) = synchronized(LOCK) { writeAs(f, bytes, on) }
 
     /** Written whole, sealed or not as [sealed] says (the lock's conversion uses this, not the switch's state now). */
     private fun writeAs(f: File, bytes: ByteArray, sealed: Boolean) = synchronized(LOCK) {

@@ -33,6 +33,9 @@ val ModelInfo.codes get() = isChat && codesByName(id)
 /** The Models → Types entry for coding models (not a type the Tiiny has). */
 internal const val CODING = "Coding"
 
+/** A round's own notes, kept apart from the project's files in its copy (5.8.22). */
+internal const val ROUND_META = ".tiiny-round"
+
 /** The request a ⤓ Pull's copy is kept under (↶ Undo puts GitHub's record back only for these). */
 internal const val PULL_ROUND = "⤓ Pull from GitHub"
 
@@ -221,9 +224,10 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         return if (b.take(4000).any { it == 0.toByte() }) null else String(b, Charsets.UTF_8)
     }
 
-    fun write(path: String, text: String): Boolean {
+    fun write(path: String, text: String, isNew: Boolean = false): Boolean {
         val p = _current.value ?: return false
         val f = safe(p, path) ?: run { _note.value = "That path isn't allowed."; return false }
+        if (isNew && f.exists()) { _note.value = "There's already a file called ${path.trim()}: open it from Files instead."; return false }
         CodeSeal.writeText(f, text)
         refreshFiles()
         return true
@@ -238,15 +242,22 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     /** The project packed as a .zip in the cache (for Share), without the app's .tiiny folder. */
     fun zip(): File? {
         val p = _current.value ?: return null
+        if (_busy.value != null) { _note.value = "Wait until the answer is finished first."; return null }
         val out = File(getApplication<Application>().cacheDir, "share").apply { mkdirs() }.let { File(it, "$p.zip") }
-        ZipOutputStream(out.outputStream()).use { z ->
-            for (f in _files.value) {
-                z.putNextEntry(ZipEntry("$p/${f.path}"))
-                z.write(CodeSeal.read(File(dir(p), f.path)))
-                z.closeEntry()
+        // A file that can't be read (deleted meanwhile, or sealed with another phone's key) is left out, not a crash.
+        var left = 0
+        return runCatching {
+            ZipOutputStream(out.outputStream()).use { z ->
+                for (f in _files.value) {
+                    val b = runCatching { CodeSeal.read(File(dir(p), f.path)) }.getOrNull() ?: run { left++; null } ?: continue
+                    z.putNextEntry(ZipEntry("$p/${f.path}"))
+                    z.write(b)
+                    z.closeEntry()
+                }
             }
-        }
-        return out
+            if (left > 0) _note.value = "$left file${if (left == 1) "" else "s"} couldn't be read and ${if (left == 1) "was" else "were"} left out of the .zip."
+            out
+        }.getOrElse { e -> out.delete(); _note.value = "Couldn't pack the project: ${e.message}"; null }
     }
 
     /** The project's index.html (or the first .html file), for the preview. */
@@ -306,15 +317,22 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         return q
     }
 
-    // ---------- ↶ Undo a Build round (5.8.21): the project as it was before, the last 10 rounds per project ----------
+    // ---------- ↶ Undo a round (5.8.21; Pull rounds 5.8.22): the project as it was before, the last 10 per project ----------
 
     private fun undoDir(p: String) = File(meta(p), "undo")
 
-    /** The kept rounds, newest first: (folder name, when, request). */
+    /** A round's own notes (what was asked, GitHub's record then), apart from the project's files (5.8.22). */
+    private fun roundMeta(d: File) = File(d, ROUND_META)
+
+    /** What a round was for: its request (5.8.21 kept it as ".request" beside the files). */
+    private fun roundRequest(d: File): String? =
+        listOf(File(roundMeta(d), "request"), File(d, ".request")).firstOrNull { it.isFile }?.let { runCatching { CodeSeal.readText(it) }.getOrNull() }
+
+    /** The kept rounds, newest first: (folder name, when, request). Only complete ones (a copy cut short isn't listed). */
     fun undoRounds(): List<Triple<String, Long, String>> = _current.value?.let { p ->
         (undoDir(p).listFiles()?.filter { it.isDirectory } ?: emptyList()).mapNotNull { d ->
             val t = d.name.toLongOrNull() ?: return@mapNotNull null
-            Triple(d.name, t, runCatching { CodeSeal.readText(File(d, ".request")) }.getOrDefault(""))
+            Triple(d.name, t, roundRequest(d) ?: return@mapNotNull null)
         }.sortedByDescending { it.second }
     } ?: emptyList()
 
@@ -322,13 +340,25 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     private fun snapshot(p: String, request: String) {
         val all = dir(p).walkTopDown().onEnter { it.name != ".tiiny" && it.name != ".git" }.filter { it.isFile }.toList()
         if (all.sumOf { it.length() } > 50L shl 20) { ApiLog.add("Code: the project is over 50 MB, so this round can't be undone", "Code"); return }
-        val to = File(undoDir(p), System.currentTimeMillis().toString())
-        roundDir = to
-        for (f in all) f.copyTo(File(to, f.relativeTo(dir(p)).path), overwrite = true)
-        CodeSeal.writeText(File(to, ".request"), request.take(200))
-        // Where the project stood with GitHub (5.8.22): undone with the files, so a Push after Undo is checked anew.
-        File(meta(p), "github.json").takeIf { it.isFile }?.copyTo(File(to, ".github.json"), overwrite = true)
-        undoDir(p).listFiles()?.filter { it.isDirectory }?.sortedByDescending { it.name }?.drop(10)?.forEach { it.deleteRecursively() }
+        val name = System.currentTimeMillis().toString()
+        // Copied into a half-written folder first, renamed when complete (5.8.22): a full phone or an app ended midway
+        // leaves no round that would put back only part of the project.
+        val tmp = File(undoDir(p), name + CodeSeal.tempSuffix())
+        try {
+            for (f in all) f.copyTo(File(tmp, f.relativeTo(dir(p)).path), overwrite = true)
+            CodeSeal.writeText(File(roundMeta(tmp), "request"), request.take(200))
+            // Where the project stood with GitHub: back with the files when a Pull is undone.
+            File(meta(p), "github.json").takeIf { it.isFile }?.copyTo(File(roundMeta(tmp), "github.json"), overwrite = true)
+            val to = File(undoDir(p), name)
+            if (!tmp.renameTo(to)) throw java.io.IOException("couldn't finish the copy")
+            roundDir = to
+        } catch (e: Exception) {
+            tmp.deleteRecursively()
+            ApiLog.add("Code: couldn't keep a copy of the project for Undo (${e.message})", "Code", isProblem = true)
+            return
+        }
+        undoDir(p).listFiles()?.filter { it.isDirectory }?.forEach { d -> if (CodeSeal.TEMP.matches(d.name)) d.deleteRecursively() }
+        undoDir(p).listFiles()?.filter { it.isDirectory && it.name.toLongOrNull() != null }?.sortedByDescending { it.name }?.drop(10)?.forEach { it.deleteRecursively() }
     }
 
     /** The project back as it was before that round (later rounds' changes go too); the round's copy is used up. */
@@ -343,18 +373,24 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun undoNow(p: String, name: String): Boolean {
-        val from = File(undoDir(p), name).takeIf { it.isDirectory } ?: return false
+        val from = File(undoDir(p), name).takeIf { it.isDirectory && roundRequest(it) != null } ?: return false
         dir(p).listFiles()?.filter { it.name != ".tiiny" && it.name != ".git" }?.forEach { it.deleteRecursively() }
-        from.walkTopDown().filter { it.isFile && it.name != ".request" && it.name != ".github.json" }.forEach { f -> f.copyTo(File(dir(p), f.relativeTo(from).path), overwrite = true) }
-        // Where the project stood with GitHub comes back only when the round undone was a Pull: a pushed Build round
-        // undone must still be pushable (its old record would ask to pull the undone changes back).
-        val wasPull = runCatching { CodeSeal.readText(File(from, ".request")) }.getOrDefault("") == PULL_ROUND
-        if (wasPull) File(from, ".github.json").takeIf { it.isFile }?.copyTo(File(meta(p), "github.json"), overwrite = true)
+        // The project's files only: not the round's own notes (5.8.21 kept them as .request/.github.json at the top).
+        from.walkTopDown().onEnter { it == from || it.name != ROUND_META || it.parentFile != from }
+            .filter { it.isFile && !(it.parentFile == from && (it.name == ".request" || it.name == ".github.json")) }
+            .forEach { f -> f.copyTo(File(dir(p), f.relativeTo(from).path), overwrite = true) }
+        // Where the project stood with GitHub comes back when a Pull is among the rounds undone (they all go, from
+        // this one on): as it was at this round. Undoing only Build rounds keeps it, so they can still be pushed.
+        val undone = undoDir(p).listFiles()?.filter { it.isDirectory && (it.name.toLongOrNull() ?: 0) >= name.toLong() }.orEmpty()
+        if (undone.any { roundRequest(it) == PULL_ROUND }) {
+            listOf(File(roundMeta(from), "github.json"), File(from, ".github.json")).firstOrNull { it.isFile }
+                ?.copyTo(File(meta(p), "github.json"), overwrite = true)
+        }
         _conflicts.value = emptyList(); pullHead = null
         // This round and the later ones are undone: their copies go.
         undoDir(p).listFiles()?.filter { it.isDirectory && it.name >= name }?.forEach { it.deleteRecursively() }
         refreshFiles()
-        ApiLog.add("Code: ↶ undid the Build round of ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(name.toLong()))}", "Code")
+        ApiLog.add("Code: ↶ undid the round of ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(name.toLong()))}", "Code")
         return true
     }
 
@@ -761,7 +797,6 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             "edit_file" -> {
                 if (!write) return "Changing files needs Build mode."
                 val f = safe(p, path) ?: return "Not allowed: $path"
-                if (!snapshotted) { snapshotted = true; snapshot(p, request) }
                 val t = (if (f.isFile) textOf(f) else null) ?: return "No such text file: $path"
                 val old = a.optString("old")
                 var count = 0
@@ -774,6 +809,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     count == 0 -> "The text to replace wasn't found in $path: read it again and copy the piece exactly."
                     count > 1 -> "The text to replace occurs more than once in $path: include more of the lines around it."
                     else -> {
+                        if (!snapshotted) { snapshotted = true; snapshot(p, request) } // only for a change that happens
                         CodeSeal.writeText(f, t.replace(old, a.optString("new")))
                         steps.add("✎ edited $path")
                         "Edited: $path"
@@ -851,13 +887,20 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    fun setGitTarget(owner: String, repo: String, branch: String) {
-        val p = _current.value ?: return
+    fun setGitTarget(owner: String, repo: String, branch: String): Boolean {
+        val p = _current.value ?: return false
+        // Only names GitHub allows: nothing that would lead the token to another of GitHub's addresses.
+        val name = Regex("[A-Za-z0-9_.-]+")
+        if (!name.matches(owner.trim()) || !name.matches(repo.trim()) || owner.trim().startsWith(".") || repo.trim().startsWith(".")) {
+            _note.value = "Owner and repository: letters, digits, - _ and . only."
+            return false
+        }
         val old = gitTarget()
         val same = old != null && old.owner == owner.trim() && old.repo == repo.trim()
         val sameBranch = same && old!!.branch == branch.trim().ifBlank { "main" }
         saveTarget(p, GitTarget(owner.trim(), repo.trim(), branch.trim().ifBlank { "main" }, if (same) old!!.known else emptySet(), if (same) old!!.default else null,
             if (sameBranch) old!!.base else emptyMap(), if (sameBranch) old!!.head else null, if (sameBranch) old!!.skip else emptySet()))
+        return true
     }
 
     /** A branch (or a file path) in a GitHub API path: each part encoded, the slashes kept ("feature/x", "my file.js"). */
@@ -1007,10 +1050,13 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 "⤓ Pull them first (🐙 GitHub → Pull), then push."
         }
         val entries = JSONArray()
+        val held = ArrayList<String>()
         var changed = 0
         for (f in _files.value) {
             // A file GitHub has in a form the app can't take: never overwritten from here (5.8.22).
             if (f.path in t.skip && f.path in remote) continue
+            // A file named for secrets (.env, a key) isn't pushed: said below, so it can be added on github.com on purpose.
+            if (SecretFiles.secretName(f.path)) { held.add(f.path); continue }
             val bytes = CodeSeal.read(File(dir(p), f.path))
             if (remote[f.path] == blobSha(bytes)) continue
             val b = gh("POST", "$repo/git/blobs", JSONObject().put("content", Base64.encodeToString(bytes, Base64.NO_WRAP)).put("encoding", "base64"))
@@ -1023,7 +1069,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         for (g in gone) entries.put(JSONObject().put("path", g).put("mode", "100644").put("type", "blob").put("sha", JSONObject.NULL))
         if (entries.length() == 0) {
             saveTarget(p, t.copy(known = here, default = def ?: t.default, base = localShas(p) + t.skip.mapNotNull { k -> remote[k]?.let { k to it } }, head = head))
-            return@github "Nothing to push: GitHub already has these files."
+            return@github "Nothing to push: GitHub already has these files." + if (held.isNotEmpty()) " Not pushed, as they look secret: ${held.joinToString(", ").take(200)}." else ""
         }
         val tree = gh("POST", "$repo/git/trees", JSONObject().put("base_tree", baseTree).put("tree", entries))
         if (!tree.ok) return@github "Couldn't push: ${why(tree)}"
@@ -1034,7 +1080,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         if (!moved.ok) return@github "Couldn't push: ${why(moved)}"
         saveTarget(p, t.copy(known = here, default = def ?: t.default, base = localShas(p) + t.skip.mapNotNull { k -> remote[k]?.let { k to it } }, head = commit.json().optString("sha")))
         ApiLog.add("Pushed $p to ${t.owner}/${t.repo} (${t.branch}): $changed changed, ${gone.size} deleted", "Code")
-        "Pushed to ${t.owner}/${t.repo}: $changed file${if (changed == 1) "" else "s"} changed" + if (gone.isNotEmpty()) ", ${gone.size} deleted." else "."
+        "Pushed to ${t.owner}/${t.repo}: $changed file${if (changed == 1) "" else "s"} changed" + (if (gone.isNotEmpty()) ", ${gone.size} deleted." else ".") +
+            if (held.isNotEmpty()) " Not pushed, as they look secret: ${held.joinToString(", ").take(200)}." else ""
     }
 
     /** The project's files as git names their content (path → id), to compare with GitHub. */
@@ -1050,7 +1097,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * ⤓ Pull from GitHub (5.8.22): what changed on GitHub since the last import, push or pull comes into the project.
-     * The project is copied aside first (↶ Undo a Build round brings it back). A file changed here too isn't
+     * The project is copied aside first (↶ Undo a round brings it back). A file changed here too isn't
      * overwritten: it's listed, and you choose.
      */
     fun pull() = github("Pulling from GitHub…") {
@@ -1128,7 +1175,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         "Pulled from ${t.owner}/${t.repo}: $got file${if (got == 1) "" else "s"} changed" + (if (gone > 0) ", $gone deleted" else "") +
             (if (skipped > 0) ", $skipped left out (large or binary)" else "") +
             (if (clash.isNotEmpty()) ". ${clash.size} changed both here and on GitHub: choose for each." else ".") +
-            if (roundDir != null) " ↶ Undo a Build round brings back the project as it was." else " (Over 50 MB: no copy was kept to undo it.)"
+            if (roundDir != null) " ↶ Undo a round brings back the project as it was." else " (Over 50 MB: no copy was kept to undo it.)"
     }
 
     /** One file of a ⤓ Pull conflict decided: [theirs] takes GitHub's, else this project's stays (and goes with the next push). */

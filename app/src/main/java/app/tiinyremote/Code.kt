@@ -122,7 +122,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     // Screenshots are blocked only while a file that looks secret is open (5.8.22; in 5.8.21 always in Code): FileEditor.
     var confirmClear by remember { mutableStateOf(false) }
     var undoOpen by remember { mutableStateOf(false) }
-    // ↶ Undo a Build round (5.8.21): the project as it was before that round; later rounds are undone with it.
+    // ↶ Undo a round (5.8.21; ⤓ Pull rounds too, 5.8.22): the project as it was before it; later rounds are undone with it.
     if (undoOpen) {
         val rounds by androidx.compose.runtime.produceState(emptyList<Triple<String, Long, String>>()) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.undoRounds() }
@@ -130,11 +130,11 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()) }
         ScaledAlertDialog(
             onDismissRequest = { undoOpen = false },
-            title = { ClosableTitle({ undoOpen = false }) { Text("↶ Undo a Build round") } },
+            title = { ClosableTitle({ undoOpen = false }) { Text("↶ Undo a round") } },
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    Text("Puts the project's files back as they were before that round. Rounds after it are undone too. The last 10 rounds are kept." +
-                        if (rounds.isEmpty()) "\n\nNo Build round to undo yet." else "", style = MaterialTheme.typography.bodySmall)
+                    Text("Puts the project's files back as they were before that round (a Build or a ⤓ Pull). Rounds after it are undone too. The last 10 rounds are kept." +
+                        if (rounds.isEmpty()) "\n\nNo round to undo yet." else "", style = MaterialTheme.typography.bodySmall)
                     for ((name, at, req) in rounds) Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(fmt.format(java.util.Date(at)), style = MaterialTheme.typography.bodyMedium)
@@ -227,10 +227,12 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 TextButton(onClick = { menu = false; onClick() }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                                     SignText(label, modifier = Modifier.fillMaxWidth())
                                 }
+                            // A to Z (5.8.22), Delete last: GitHub, New file, New project, Preview, Share, Undo, Clear.
+                            Act("🐙 GitHub…") { github = true }
+                            Act("📄 New file", current != null) { editing = "" }
                             Act("$SIGN_ADD New project") { newProject = true }
                             Act("$SIGN_PLAY Preview (web page)", cv.previewFile() != null) { preview = true }
-                            Act("📄 New file", current != null) { editing = "" }
-                            Act("$SIGN_SHARE Share as .zip", files.isNotEmpty()) {
+                            Act("$SIGN_SHARE Share as .zip", files.isNotEmpty() && busy == null) {
                                 // Packed off the screen's thread (a big project takes a while), then shared.
                                 searchScope.launch {
                                     val z = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.zip() } ?: return@launch
@@ -242,8 +244,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                     ))
                                 }
                             }
-                            Act("🐙 GitHub…") { github = true }
-                            Act("↶ Undo a Build round", busy == null) { undoOpen = true }
+                            Act("↶ Undo a round", busy == null) { undoOpen = true }
                             Act("🧹 Clear this conversation", msgs.isNotEmpty() && busy == null) { confirmClear = true }
                             Act("$SIGN_DELETE Delete project", current != null && busy == null) { confirmDelete = true }
                         }
@@ -421,7 +422,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     }
 
     note?.let { n ->
-        ScaledAlertDialog(onDismissRequest = { cv.noteShown() }, text = { Text(n) }, confirmButton = { TextButton(onClick = { cv.noteShown() }) { Text("OK") } })
+        ScaledAlertDialog(onDismissRequest = { cv.noteShown() }, text = { Text(n) }, confirmButton = { TextButton(onClick = { cv.noteShown() }) { BtnLabel("OK", symbol = "✓") } })
     }
     if (newProject) {
         var name by remember { mutableStateOf("") }
@@ -537,7 +538,7 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
         },
         confirmButton = {
             if (original != null || path.isEmpty()) TextButton(
-                onClick = { if (cv.write(name, text)) onClose() },
+                onClick = { if (cv.write(name, text, isNew = path.isEmpty())) onClose() },
                 enabled = name.isNotBlank() && (path.isEmpty() || text != original), modifier = Modifier.whyOff(off(name.isBlank() to "Give the file a name.", (path.isNotEmpty() && text == original) to "Nothing changed yet.")),
             ) { BtnLabel("Save", symbol = "✓") }
         },
@@ -656,7 +657,7 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                                         }
                                     }
                                     // Not the app's own folders either (.tiiny: the chat, GitHub's record, undo copies), as PreviewServer.
-                                    val outside = u.scheme.equals("file", true) && (!inside(u.path) || (u.path ?: "").split('/').any { it.startsWith(".") }) ||
+                                    val outside = u.scheme.equals("file", true) && (!inside(u.path) || (u.path ?: "").split('/').any { it.startsWith(".") } || SecretFiles.secretName(u.path ?: "")) ||
                                         u.scheme.equals("content", true)
                                     if (outside) return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not this project's", emptyMap(), "".byteInputStream())
                                     // The project's own pages carry a rule the page can't lift: live connections
@@ -783,12 +784,12 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                         OutlinedButton(onClick = { cv.setGithubToken(token); cv.createRepo() }, enabled = busy == null && token.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, token.isBlank() to "Needs the GitHub token (the field at the top)."))) { BtnLabel("New private repository", symbol = SIGN_ADD) }
                         // ⤓ Pull (5.8.22): what changed on GitHub since the last import, push or pull.
                         OutlinedButton(
-                            onClick = { if (token.isNotBlank()) cv.setGithubToken(token); cv.setGitTarget(owner, repo, branch); cv.pull() },
+                            onClick = { if (token.isNotBlank()) cv.setGithubToken(token); if (cv.setGitTarget(owner, repo, branch)) cv.pull() },
                             enabled = busy == null && owner.isNotBlank() && repo.isNotBlank(),
                             modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, (owner.isBlank() || repo.isBlank()) to "Needs the owner and the repository.")),
                         ) { BtnLabel("Pull", symbol = "⤓") }
                         Button(
-                            onClick = { cv.setGithubToken(token); cv.setGitTarget(owner, repo, branch); cv.push(message) },
+                            onClick = { cv.setGithubToken(token); if (cv.setGitTarget(owner, repo, branch)) cv.push(message) },
                             enabled = busy == null && owner.isNotBlank() && repo.isNotBlank() && token.isNotBlank(), modifier = Modifier.whyOff(pushOff),
                         ) { BtnLabel("Push", symbol = "⤴") }
                     }
@@ -813,7 +814,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                         }
                     Text(
                         "Pull brings what changed on GitHub since the last copy, push or pull (a copy of the project is kept first: " +
-                            "↶ Undo a Build round); a file changed on both sides is listed for you to choose. Push sends the project's " +
+                            "↶ Undo a round); a file changed on both sides is listed for you to choose. Push sends the project's " +
                             "files in one commit, and asks you to pull first when GitHub has newer changes; files only on GitHub stay, unless they came from here and " +
                             "were deleted here. A branch that isn't there yet is made from the main branch. After a push to it, " +
                             "Pull request opens on github.com, to see the changes and merge them (the token needs Pull requests: read and write).",

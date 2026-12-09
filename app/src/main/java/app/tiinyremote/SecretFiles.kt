@@ -16,5 +16,8 @@ object SecretFiles {
             "(?m)^\\s*(export\\s+)?[\\w.-]*(key|token|secret|passw(or)?d)\\s*[:=]\\s*[^\\s\"'#()\\[\\]{}]{8,}\\s*$",
     )
 
+    /** A name that's for secrets (.env, keys, credentials): not served to a previewed page, not pushed (5.8.22). */
+    fun secretName(path: String): Boolean = NAMES.containsMatchIn(path.trim())
+
     fun looksSecret(path: String, text: String): Boolean = NAMES.containsMatchIn(path.trim()) || CONTENT.containsMatchIn(text.take(200_000))
 }
