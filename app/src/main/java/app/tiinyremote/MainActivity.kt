@@ -77,7 +77,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             ApiLog.add("Encryption: the last start ended while loading the quantum-safe TLS, so Android's own TLS is used this time", "App", isProblem = true)
         Recs.load(this)
         // Opened by you: Stay connected runs again if it was closed with ⏻ (TiinyApp already did the start-up work).
-        StayConnected.opened(this)
+        runCatching { StayConnected.opened(this) }
         // The daily update check (Settings) is kept scheduled, or cancelled, to match the setting.
         AppUpdate.schedule(this, Store(this).load().dailyUpdateCheck)
         NightCheck.schedule(this)

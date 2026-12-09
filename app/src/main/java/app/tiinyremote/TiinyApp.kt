@@ -27,7 +27,8 @@ class TiinyApp : Application(), androidx.lifecycle.ViewModelStoreOwner {
         if (Store(this).load().stayConnected && !StayConnected.quitted(this)) {
             android.os.Handler(mainLooper).post { runCatching { main() } }
         }
-        StayConnected.schedule(this)
+        // After start-up, and never fatal: WorkManager may not be ready this early (tests set it up later).
+        android.os.Handler(mainLooper).post { runCatching { StayConnected.schedule(this) } }
         // Files shared last time (a chat as PDF or text, a project as .zip): the other app has them by now. An encrypted
         // chat's export doesn't stay on the phone in plain text.
         // Only those older than an hour: a share the other app is still reading (Android restarted the app for it) stays.
