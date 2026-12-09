@@ -264,7 +264,7 @@ fun StudioViewModel.analyseLog(report: String) {
     newChatIn(pid)
     val full = forAnalysis(report)
     // Newest first: what's cut is the oldest end, at the start of an entry (not mid-line), and the model is told.
-    // Up to 90,000 characters (about 25,000 tokens; 40,000 before 5.8.21).
+    // Up to 80,000 characters (about 22,000 tokens, leaving room to think at Very high; 40,000 before 5.8.21).
     val cut = full.length > ANALYSE_MAX
     val report = if (!cut) full else full.take(ANALYSE_MAX).let { t ->
         t.take(t.lastIndexOf("\n\n").takeIf { it > 0 } ?: t.length) + "\n\n(Older entries left out on purpose: only the newest part of the log is sent.)"
@@ -282,7 +282,7 @@ fun StudioViewModel.analyseLog(report: String) {
  * reads then cover hours more of the log (on 9 Dec, two Store lists alone took about 20,000).
  */
 /** How much of the log 🔬 Analyse sends (characters, newest first). */
-internal const val ANALYSE_MAX = 90_000
+internal const val ANALYSE_MAX = 80_000
 
 internal fun forAnalysis(report: String): String {
     val start = Regex("""\n\n(?=\d{2}:\d{2}:\d{2}  \[)""")

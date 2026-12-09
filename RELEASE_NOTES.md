@@ -12,7 +12,7 @@ Download the .apk below on your phone and open it to install or update (or in th
 ## What's new in 5.8.21
 - **🔬 Analyse thinks at Very high:** on Auto, d3 once picked Medium for a log: 8k of room, all of it used for
   thinking, and no answer came. Log analysis now thinks at Very high unless you choose another level yourself.
-- **🔬 Analyse reads up to 90,000 characters** of the log (40,000 before), and its chat is named "Log 9 Dec 15:30"
+- **🔬 Analyse reads up to 80,000 characters** of the log (40,000 before), and its chat is named "Log 9 Dec 15:30"
   instead of by the helper, which sees only the prompt and once named one "No log file was attached". Other chats'
   names now know what's attached too.
 - **Helper first, then the answer:** when the helper would load by itself beside your chat model (Load automatically
