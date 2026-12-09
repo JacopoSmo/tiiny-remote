@@ -22,6 +22,17 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.22" to listOf(
+            Item("↻", "The answer's row", "A to Z under the newest answer: ↻ Again with more room, 🔁 Another model, ⧉ Copy, Share, Translate. ✎ Edit your newest question and ask again."),
+            Item("⤒", "Step up", "⤒ goes to the start of the message you're in, then message by message to the top, also in a long thinking."),
+            Item("⏩", "Answer now in the 💭 line", "Beside the thinking it cuts short, with its word; the timer keeps counting when you scroll away."),
+            Item("📶", "Stay connected", "Starts again when Android ends the app; a check every 15 minutes at least.", "settings", "Settings"),
+            Item("🐙", "⤓ Pull from GitHub", "What changed on GitHub comes into the project; a file changed on both sides is yours to choose. Big files are written in parts."),
+            Item("📄", "Long files, faster", "Reading on without thinking, straight to the part asked about, with \"part 4 of 12\"."),
+            Item("🌐", "Sites allowed", "Settings → Privacy lists them, each with ⊘ Revoke.", "settings", "Settings"),
+            Item("🖼", "Several images at once", "From the phone, or long-press in the Gallery: up to 3."),
+            Item("👆", "Long press explains", "Every button showing only its sign says what it does on a long press."),
+        ),
         "5.8.21" to listOf(
             Item("🩺", "Night check", "The NAS checks its side at 03:40; a phone offline at night runs its part in the morning. One notice when something fails.", "systemtest", "Test"),
             Item("📅", "Weekly backup", "By itself to the NAS at night, while charging, at home; encrypted chats and Code files open on a new phone.", "settings", "Settings"),

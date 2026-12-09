@@ -157,14 +157,6 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
     }
     var attachError by remember { mutableStateOf<String?>(null) }
-    // ↻ Again with more room (in the newest answer's row since 5.8.22): the question again as it was, its images and file too.
-    fun moreRoom() {
-        val m = model ?: return
-        st.againWithMoreRoom(current)?.let { (q, f) ->
-            st.send(m.id, q.text, q.image, if (thinks) depth else "off", chatMode, canMake, web && hasSearx, suggest, s.models, f,
-                moreImages = q.moreImages, fullImages = q.fullImages)
-        }
-    }
     // ✎ Edit and ask again (5.8.22): the newest question back into the box with its images and file; ↶ Undo above the box.
     fun editQuestion() {
         val (q, f) = st.editLast(current) ?: return
@@ -326,6 +318,14 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         val thinks = model?.thinks == true
         val makes = model?.makesThings == true
+        // ↻ Again with more room (in the newest answer's row since 5.8.22): the question again as it was, its images and file too.
+        fun moreRoom() {
+            val m = model ?: return
+            st.againWithMoreRoom(current)?.let { (q, f) ->
+                st.send(m.id, q.text, q.image, if (thinks) depth else "off", chatMode, canMake, web && hasSearx, suggest, s.models, f,
+                    moreImages = q.moreImages, fullImages = q.fullImages)
+            }
+        }
         if (!ui.compact) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("chat_options_row").horizontalScroll(rememberScrollState())) {
             // As in the options menu: switches A–Z, then Mode and Thinking, then the actions A–Z.
             FilterChip(selected = canMake, onClick = { canMake = !canMake }, label = { SignText(tag("Can make things")) })

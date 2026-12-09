@@ -89,9 +89,10 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the log.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
 - **Undo and second chances:** ↶ Undo for every Code Build round, automations and project files; ⏩ Answer now while
-  a model thinks; ↻ Again with more room after a cut-off answer; a set-up checklist on Start.
+  a model thinks; ↻ Again with more room after a cut-off or early answer; ✎ Edit the newest question and ask again;
+  ⤓ Pull from GitHub with a copy kept first; a set-up checklist on Start.
 - **Help:** a welcome tour at the first start and a ? beside every page's title. A greyed-out control says why when
-  tapped.
+  tapped; a long press on a sign-only button says what it does.
 - **Updates:** Settings → App updates; with Beta on, each version a day before everyone (same app). Problems go to
   the developer as a GitHub issue (Activity → 🐞 Bug reporter).
 - **From outside the app:** the icon's long-press menu, two widgets (quick ways in, with a
@@ -138,7 +139,8 @@ and the NAS login for the SSH unlock fallback.
   (5.8.21), and 👁 Show on a key or password asks for the lock first. Backups carry encrypted chats and sealed files
   opened, inside the backup's own encryption, and seal them again with the new phone's key, so they open there.
 - Screenshots and screen recordings are blocked only while a key or password shows, in an open encrypted chat and in
-  Code. A copied key or token is marked sensitive (the keyboard and Android's preview don't show it) and cleared from
+  Code while a file that looks secret is open (5.8.22). The sites you allowed for chats and Code previews are listed
+  in Settings → Privacy, each with ⊘ Revoke. A copied key or token is marked sensitive (the keyboard and Android's preview don't show it) and cleared from
   the clipboard after 60 seconds.
 - A new backup password needs 12 characters or more; the weekly backup keeps it on the phone, sealed with its key.
 - The NAS agent's setup file names a fixed image version (2.9.5 on): an update is a choice, never whatever "latest"

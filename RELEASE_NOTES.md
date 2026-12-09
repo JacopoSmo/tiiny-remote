@@ -10,6 +10,36 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.5** (Automate → Connectors → Set up NAS, step 5: it now sets the fixed version in
   the setup file).
 
+## What's new in 5.8.22
+- **The answer's row, A to Z:** ↻ Again with more room (after a cut-off, an answer with no room left, one the Tiiny
+  stopped sending, or ⏩ Answer now), 🔁 Another model, ⧉ Copy, Share, Translate. **✎ Edit** your newest question
+  and ask again (↶ Undo puts it back). In Code too.
+- **⤒ steps up:** to the start of the message you're in (a long thinking, a long answer), then message by message to
+  the top; a streaming answer no longer pulls you down meanwhile.
+- **⏩ Answer now** sits in the 💭 line, with its word; the thinking timer keeps counting when you scroll away, and
+  🌡 shows when the Tiiny is above your heat limit.
+- **■ Stop:** nothing written says so in the bubble (no empty grey one); if the Tiiny goes on writing the stopped
+  answer, a note says so, and after a minute ■ Interrupt on the Tiiny ends it there. The log notes each stop.
+- **Stay connected, also when Android ends the app:** the checks start with the app (not its screen), Android is
+  asked to start the notice again, and its own scheduler wakes the app every 15 minutes for a check and the widgets.
+- **Code:** ⤓ Pull from GitHub (changes since the last copy, push or pull; a copy kept first; files changed on both
+  sides are yours to choose), and Push asks you to pull first when GitHub is newer. Big files are written in parts
+  (append_file), no backup copies, and a broken tool call from the Tiiny ("Failed to parse tool call arguments") is
+  answered instead of ending the work. Screenshots are blocked only while a file that looks secret is open; the
+  GitHub token field works like the API key in Settings.
+- **Long files and pages, faster:** reading on goes without thinking (the round after the end thinks as set),
+  straight to the part asked about, with "📄 Reading part 4 of 12"; long web pages come in parts too.
+- **🌐 Sites allowed** in Settings → Privacy, each with ⊘ Revoke; each question and refusal is logged.
+- **Several images at once:** up to 3 from the phone's picker, or long-press in the Gallery to choose several.
+- **Every sign-only button explains itself on a long press** (also with Labels on Signs only), and the long press
+  doesn't trigger it; CI checks every button. The pictogram legend has one sign per row, with line pictograms for
+  ↶ ⤒ ↻ ⏩.
+- **Narrow phones:** Activity's count gets its own line and its buttons wrap (A to Z); more button rows wrap instead
+  of running off the screen, and a screen test checks a 320 dp phone with large text.
+- **Smaller things:** Always ready loads back to back after an unlock and pauses after Unload all (until you load a
+  model, or 10 minutes); web pages' encryption lines are tagged Search; GitHub's expected 404 for a new branch isn't
+  a problem any more; Create asks a song model about itself only once it's loaded; the chat searches less often.
+
 ## What's new in 5.8.21
 - **Night check, also with the phone in flight mode:** the NAS agent (2.9.5) checks its side at 03:40 (the Tiiny,
   the NPU, temperatures, email logins, calendars, SearXNG's age, its disk) and pushes via ntfy when something fails.
