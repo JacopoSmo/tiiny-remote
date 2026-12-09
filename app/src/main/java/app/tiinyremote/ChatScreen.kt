@@ -159,6 +159,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var attachError by remember { mutableStateOf<String?>(null) }
     // ✎ Edit and ask again (5.8.22): the newest question back into the box with its images and file; ↶ Undo above the box.
     fun editQuestion() {
+        // Something typed already: not overwritten.
+        if (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) { attachError = "Send or clear what's in the box first, then ✎ Edit."; return }
         val (q, f) = st.editLast(current) ?: return
         input = q.text
         files = listOfNotNull(f)
@@ -610,7 +612,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 }
             }
             // ■ Stopped, but the Tiiny is still writing the answer (5.8.22): said, and after a minute it can be ended there.
-            StoppedButStill()
+            StoppedButStill(current)
             val ideas = suggestions[current].orEmpty()
             if (suggest && !busy && ideas.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {

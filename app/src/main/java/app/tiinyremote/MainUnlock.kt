@@ -49,7 +49,9 @@ internal suspend fun MainViewModel.unlockSteps(st: AppSettings, automatic: Boole
     if (st.directConfigured) {
         log("Unlocking directly with the Tiiny's password…")
         val r = withContext(Dispatchers.IO) {
-            runCatching { DirectUnlock(st.tiinyUrl, store, st.tiinyPassword).unlock { line -> log("  $line") } }
+            // Unattended, the password itself goes only through WireGuard (5.8.22); the saved key goes as before.
+            val tunnel = _state.value.vpn.active && !_state.value.vpn.other
+            runCatching { DirectUnlock(st.tiinyUrl, store, st.tiinyPassword, passwordAllowed = !automatic || Background.visible || tunnel).unlock { line -> log("  $line") } }
         }
         r.onSuccess { ok = true }
         r.onFailure { e ->

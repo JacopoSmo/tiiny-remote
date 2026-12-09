@@ -49,6 +49,8 @@ data class GitTarget(
     val base: Map<String, String> = emptyMap(),
     /** The branch's commit at that moment: Push checks GitHub hasn't moved on since. */
     val head: String? = null,
+    /** Files on GitHub the app can't take (over 300 KB, binary): Push never sends or deletes them (5.8.22). */
+    val skip: Set<String> = emptySet(),
 )
 
 /** ⤓ Pull: a file changed both here and on GitHub since the last sync; you choose which stays. */
@@ -269,9 +271,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val qi = msgs.indexOfLast { it.role == "user" }
         if (qi < 0 || _busy.value != null) return null
         _editUndo.value = msgs.drop(qi)
-        _msgs.value = msgs.take(qi)
-        _current.value?.let { saveMsgs(it) }
+        _msgs.value = msgs.take(qi) // saved with the next request, so nothing is lost if the app is ended meanwhile
         ApiLog.add("Code: ✎ the newest request taken back to edit", "Code")
+        if ("\n\n(Attached:" in msgs[qi].text) _note.value = "Its attachments aren't kept: attach them again if they're needed."
         return msgs[qi].text.substringBefore("\n\n(Attached:")
     }
 
@@ -280,7 +282,6 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         if (_busy.value != null) return
         _editUndo.value = null
         _msgs.value = _msgs.value + back
-        _current.value?.let { saveMsgs(it) }
     }
 
     /** ↻ Again with more room (5.8.21): the next request gets twice the room. */
@@ -313,8 +314,11 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val all = dir(p).walkTopDown().onEnter { it.name != ".tiiny" && it.name != ".git" }.filter { it.isFile }.toList()
         if (all.sumOf { it.length() } > 50L shl 20) { ApiLog.add("Code: the project is over 50 MB, so this round can't be undone", "Code"); return }
         val to = File(undoDir(p), System.currentTimeMillis().toString())
+        roundDir = to
         for (f in all) f.copyTo(File(to, f.relativeTo(dir(p)).path), overwrite = true)
         CodeSeal.writeText(File(to, ".request"), request.take(200))
+        // Where the project stood with GitHub (5.8.22): undone with the files, so a Push after Undo is checked anew.
+        File(meta(p), "github.json").takeIf { it.isFile }?.copyTo(File(to, ".github.json"), overwrite = true)
         undoDir(p).listFiles()?.filter { it.isDirectory }?.sortedByDescending { it.name }?.drop(10)?.forEach { it.deleteRecursively() }
     }
 
@@ -329,7 +333,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     private fun undoNow(p: String, name: String): Boolean {
         val from = File(undoDir(p), name).takeIf { it.isDirectory } ?: return false
         dir(p).listFiles()?.filter { it.name != ".tiiny" && it.name != ".git" }?.forEach { it.deleteRecursively() }
-        from.walkTopDown().filter { it.isFile && it.name != ".request" }.forEach { f -> f.copyTo(File(dir(p), f.relativeTo(from).path), overwrite = true) }
+        from.walkTopDown().filter { it.isFile && it.name != ".request" && it.name != ".github.json" }.forEach { f -> f.copyTo(File(dir(p), f.relativeTo(from).path), overwrite = true) }
+        File(from, ".github.json").takeIf { it.isFile }?.copyTo(File(meta(p), "github.json"), overwrite = true)
         // This round and the later ones are undone: their copies go.
         undoDir(p).listFiles()?.filter { it.isDirectory && it.name >= name }?.forEach { it.deleteRecursively() }
         refreshFiles()
@@ -339,6 +344,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The request being answered: write_file checks a rewrite that shrinks a big file against it. */
     @Volatile private var request = ""
+    /** This round's copy of the files (set by snapshot): a file written in parts that ended much shorter comes back from it. */
+    @Volatile private var roundDir: File? = null
     /** Files written in parts in this request, with their length before (checked at its end: much shorter is said). */
     private val partsFrom = java.util.concurrent.ConcurrentHashMap<String, Int>()
     /** This Build round's files are copied aside before its first change (one copy per round). */
@@ -368,12 +375,15 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         saveMsgs(p)
         _editUndo.value = null
         _answeredEarly.value = false
+        StopCheck.lastAsked = System.currentTimeMillis()
+        StopCheck.dismiss()
         val halt = AtomicBoolean(false)
         stop = halt
         val answerNowNow = AtomicBoolean(false)
         answerNowFlag = answerNowNow
         request = text
         snapshotted = false
+        roundDir = null
         partsFrom.clear()
         val boost = roomBoost
         roomBoost = 1
@@ -595,11 +605,16 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 // Written in parts: much shorter than before at the end is said (↶ Undo brings it back).
+                // Written in parts but much shorter at the end than before (unless asked): put back as it was, as the
+                // shrink check does for a whole write (5.8.22).
                 for ((path, was) in partsFrom) {
-                    val now = safe(p, path)?.takeIf { it.isFile }?.let { textOf(it) }?.length ?: continue
+                    val f = safe(p, path)?.takeIf { it.isFile } ?: continue
+                    val now = textOf(f)?.length ?: continue
                     if (now < was * 0.7 && !SHORTER.containsMatchIn(request)) {
-                        steps.add("⚠ $path is now $now characters, was $was: ↶ Undo a Build round brings it back")
-                        ApiLog.add("Code: $path written in parts ended much shorter ($was → $now characters)", "Code", isProblem = true)
+                        val kept = roundDir?.let { File(it, path) }?.takeIf { it.isFile }
+                        if (kept != null) kept.copyTo(f, overwrite = true)
+                        steps.add(if (kept != null) "⚠ $path ended at $now characters, was $was: put back as it was" else "⚠ $path is now $now characters, was $was: ↶ Undo a Build round brings it back")
+                        ApiLog.add("Code: $path written in parts ended much shorter ($was → $now characters)" + if (kept != null) "; put back" else "", "Code", isProblem = true)
                     }
                 }
                 if (_msgs.value.last().text.isBlank() && steps.isNotEmpty()) show("Done.")
@@ -759,6 +774,10 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 val from = safe(p, a.optString("from")) ?: return "Not allowed: ${a.optString("from")}"
                 val to = safe(p, a.optString("to")) ?: return "Not allowed: ${a.optString("to")}"
                 if (!from.isFile) return "No such file: ${a.optString("from")}"
+                if (from.length() > 5L shl 20) return "Too big to copy here (over 5 MB)."
+                // Copying a small file over a big one is a rewrite: the same check as write_file.
+                if (to.isFile && to.length() > 8_192 && from.length() < to.length() * 0.7 && !SHORTER.containsMatchIn(request))
+                    return "Refused: that would replace ${a.optString("to")} with a much shorter file. Only when the user asked for it."
                 if (!snapshotted) { snapshotted = true; snapshot(p, request) }
                 to.parentFile?.mkdirs()
                 from.copyTo(to, overwrite = true) // as stored (sealed or not)
@@ -794,7 +813,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 o.optJSONArray("known")?.let { k -> (0 until k.length()).map { k.optString(it) }.toSet() } ?: emptySet(),
                 o.optString("default").takeIf { it.isNotBlank() },
                 o.optJSONObject("base")?.let { b -> b.keys().asSequence().associateWith { b.optString(it) } } ?: emptyMap(),
-                o.optString("head").takeIf { it.isNotBlank() })
+                o.optString("head").takeIf { it.isNotBlank() },
+                o.optJSONArray("skip")?.let { k -> (0 until k.length()).map { k.optString(it) }.toSet() } ?: emptySet())
         } catch (e: Exception) {
             null
         }
@@ -804,7 +824,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         CodeSeal.writeText(
             File(meta(p), "github.json"),
             JSONObject().put("owner", t.owner).put("repo", t.repo).put("branch", t.branch).put("known", JSONArray(t.known.toList()))
-                .put("default", t.default ?: "").put("base", JSONObject(t.base as Map<*, *>)).put("head", t.head ?: "").toString(),
+                .put("default", t.default ?: "").put("base", JSONObject(t.base as Map<*, *>)).put("head", t.head ?: "").put("skip", JSONArray(t.skip.toList())).toString(),
         )
     }
 
@@ -814,7 +834,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val same = old != null && old.owner == owner.trim() && old.repo == repo.trim()
         val sameBranch = same && old!!.branch == branch.trim().ifBlank { "main" }
         saveTarget(p, GitTarget(owner.trim(), repo.trim(), branch.trim().ifBlank { "main" }, if (same) old!!.known else emptySet(), if (same) old!!.default else null,
-            if (sameBranch) old!!.base else emptyMap(), if (sameBranch) old!!.head else null))
+            if (sameBranch) old!!.base else emptyMap(), if (sameBranch) old!!.head else null, if (sameBranch) old!!.skip else emptySet()))
     }
 
     private class Gh(val code: Int, val text: String) {
@@ -960,6 +980,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val entries = JSONArray()
         var changed = 0
         for (f in _files.value) {
+            // A file GitHub has in a form the app can't take: never overwritten from here (5.8.22).
+            if (f.path in t.skip && f.path in remote) continue
             val bytes = CodeSeal.read(File(dir(p), f.path))
             if (remote[f.path] == blobSha(bytes)) continue
             val b = gh("POST", "$repo/git/blobs", JSONObject().put("content", Base64.encodeToString(bytes, Base64.NO_WRAP)).put("encoding", "base64"))
@@ -968,7 +990,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             changed++
         }
         val here = _files.value.map { it.path }.toSet()
-        val gone = t.known.filter { it !in here && it in remote }
+        val gone = t.known.filter { it !in here && it in remote && it !in t.skip }
         for (g in gone) entries.put(JSONObject().put("path", g).put("mode", "100644").put("type", "blob").put("sha", JSONObject.NULL))
         if (entries.length() == 0) {
             saveTarget(p, t.copy(known = here, default = def ?: t.default, base = localShas(p), head = head))
@@ -1013,7 +1035,11 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         if (head == t.head) return@github "Nothing to pull: GitHub has nothing new on ${t.branch} since the last sync."
         val treeSha = gh("GET", "$repo/git/commits/$head").takeIf { it.ok }?.json()?.optJSONObject("tree")?.optString("sha")
             ?: return@github "Couldn't pull: couldn't read the branch."
-        val remote = gh("GET", "$repo/git/trees/$treeSha?recursive=1").takeIf { it.ok }?.json()?.optJSONArray("tree")?.let { a ->
+        val treeJson = gh("GET", "$repo/git/trees/$treeSha?recursive=1").takeIf { it.ok }?.json()
+            ?: return@github "Couldn't pull: couldn't read the files there."
+        // A listing GitHub cut short would make the missing files look deleted there: not pulled then.
+        if (treeJson.optBoolean("truncated", false)) return@github "Couldn't pull: the repository is too big for GitHub to list in one go."
+        val remote = treeJson.optJSONArray("tree")?.let { a ->
             (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("type") == "blob" }.associate { it.optString("path") to it.optString("sha") }
         } ?: return@github "Couldn't pull: couldn't read the files there."
         val mine = localShas(p)
@@ -1027,27 +1053,37 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             val mineChanged = if (t.base.isEmpty()) m != null else m != b
             if (!mineChanged) take.add(path to r) else clash.add(PullConflict(path, r, m == null, r == null))
         }
+        if (take.size + clash.size > 400) return@github "Couldn't pull: ${take.size + clash.size} files changed, more than the 400 the app takes at once."
         if (take.isEmpty() && clash.isEmpty()) {
             saveTarget(p, t.copy(head = head, base = mine))
             return@github "Nothing to pull: the files are the same as on GitHub."
         }
         snapshot(p, "⤓ Pull from GitHub")
-        var got = 0; var gone = 0; var skipped = 0
+        var got = 0; var gone = 0
+        val written = HashSet<String>(); val deleted = HashSet<String>(); val skippedNow = HashSet<String>()
         for ((path, sha) in take) {
             val f = safe(p, path)
-            if (f == null) { skipped++; continue }
-            if (sha == null) { if (f.delete()) gone++; continue }
+            if (f == null) { skippedNow.add(path); continue }
+            if (sha == null) { if (!f.exists() || f.delete()) { gone++; deleted.add(path) }; continue }
             val bytes = blob(repo, sha)
-            if (bytes == null) { skipped++; continue }
+            if (bytes == null) { skippedNow.add(path); continue }
             f.parentFile?.mkdirs()
             CodeSeal.write(f, bytes)
+            written.add(path)
             got++
         }
-        // The new base: what came in now counts as synced; files in conflict keep their old base until chosen.
+        // The new base: what came in now counts as synced; files in conflict keep their old base until chosen. A file the
+        // app couldn't take (large, binary) is marked: Push never sends an older copy of it over GitHub's newer one.
         val newBase = t.base.toMutableMap()
-        for ((path, sha) in take) if (sha == null) newBase.remove(path) else newBase[path] = sha
-        if (t.base.isEmpty()) for ((path, sha) in remote) if (clash.none { it.path == path }) newBase[path] = sha
-        saveTarget(p, t.copy(head = if (clash.isEmpty()) head else t.head, base = newBase, known = t.known + remote.keys))
+        for ((path, sha) in take) when {
+            path in written -> newBase[path] = sha!!
+            path in deleted -> newBase.remove(path)
+            path in skippedNow && sha != null -> newBase[path] = sha
+        }
+        if (t.base.isEmpty()) for ((path, sha) in remote) if (clash.none { it.path == path } && path !in newBase && mine[path] == sha) newBase[path] = sha
+        val skipped = skippedNow.size
+        saveTarget(p, t.copy(head = if (clash.isEmpty()) head else t.head, base = newBase,
+            known = t.known - deleted + written, skip = t.skip - written - deleted + skippedNow))
         pullHead = head
         _conflicts.value = clash
         ApiLog.add("Code: ⤓ pulled ${t.owner}/${t.repo} (${t.branch}): $got changed, $gone deleted, ${clash.size} in conflict" +

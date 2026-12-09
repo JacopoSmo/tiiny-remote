@@ -126,12 +126,19 @@ class WorkService : Service() {
         if (restarted) ApiLog.add("Stay connected: Android started the background notice again after ending it", "Device")
         val n = Notifier.work(this, intent?.getStringExtra("label") ?: "Connected to the Tiiny")
         // Android 14+: "special use" (staying connected to your own device) has no daily time limit; dataSync before.
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(Notifier.WORK_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(Notifier.WORK_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(Notifier.WORK_ID, n)
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(Notifier.WORK_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(Notifier.WORK_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(Notifier.WORK_ID, n)
+            }
+        } catch (e: Exception) {
+            // Android may refuse a restarted one from the background (Android 12 on): the 15-minute check goes on.
+            ApiLog.add("Stay connected: Android didn't let the background notice start again (${e.javaClass.simpleName}); the 15-minute check goes on", "Device")
+            stopSelf()
+            return START_NOT_STICKY
         }
         if (intent?.action == STOP) {
             // Only if no start came after this stop (work that began right after other work ended keeps the service).

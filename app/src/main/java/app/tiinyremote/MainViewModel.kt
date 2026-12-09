@@ -245,7 +245,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * or until something is unloaded.
      */
     private val readyFails = HashMap<String, Int>()
-    private var readyFailedBeside = ""
+    private val readyFailAt = HashMap<String, Long>()
+    private var readyFailedBeside = emptySet<String>()
     /** The models "no room" was said for: once each, until there's room for it again (not every minute). */
     private val readyNoRoom = HashSet<String>()
     @Volatile private var readyNasWait = ""
@@ -267,12 +268,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Still loading or failed: a minute between tries, as before.
         val lastDone = readyLastId?.let { id -> models.any { it.id == id && it.running } } == true
         // The last load didn't finish: counted; after 2 in a row that model waits (5.8.22).
-        val loadedNow = models.filter { it.running }.map { it.id }.sorted().joinToString()
+        val loadedNow = models.filter { it.running }.map { it.id }.toSet()
         readyLastId?.let { id ->
             val m = models.firstOrNull { it.id == id }
             if (m != null && !m.running && m.status != "loading" && now - readyTried > 30_000) {
                 val n = (readyFails[id] ?: 0) + 1
                 readyFails[id] = n
+                readyFailAt[id] = now
                 readyFailedBeside = loadedNow
                 readyLastId = null
                 if (n == 2) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (the Tiiny's NPU memory may be too full beside the loaded models); " +
@@ -280,7 +282,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } else if (m?.running == true) readyFails.remove(id)
         }
         // Something was unloaded since: worth trying again.
-        if (readyFails.isNotEmpty() && loadedNow != readyFailedBeside && loadedNow.length < readyFailedBeside.length) readyFails.clear()
+        if (readyFails.isNotEmpty() && readyFailedBeside.any { it !in loadedNow }) readyFails.clear()
         if (now - readyTried < (if (lastDone) 3_000 else 60_000) || NpuGate.busy || NpuGate.testing || models.any { it.status == "loading" }) return
         // Not to the last percent: filled to exactly 100%, a load hangs (MOSS was tried every minute beside Arete).
         val free = 100 - NPU_MARGIN - models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
@@ -300,7 +302,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val mine = models.filter { kind(it) && it.id !in _state.value.unavailable }
             val m = keptModel(task, mine, st.keepPicks) ?: continue
             if ((readyFails[m.id] ?: 0) >= 2) {
-                if (now - readyTried < 30 * 60_000L) continue
+                if (now - (readyFailAt[m.id] ?: 0L) < 30 * 60_000L) continue
                 readyFails[m.id] = 1 // one more try after 30 minutes
             }
             if ((m.npuUsage ?: 100.0) > free) {
@@ -600,6 +602,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ApiLog.add("Always ready: paused because you unloaded, until you load a model or for 10 minutes", "Models")
                 toast("All models unloaded")
             } catch (e: TiinyException) {
+                readyPausedUntil = 0L // nothing was unloaded: no reason to hold Always ready back
                 ApiLog.add("Unloading all failed: ${e.message}", "Models", isProblem = true)
                 toast(e.message ?: "Unloading all failed")
             } finally {

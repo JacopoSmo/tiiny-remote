@@ -130,7 +130,8 @@ internal fun ChatBubble(
                     // While thinking: how long and how much so far (5.8.21), so you can tell whether waiting is worth it.
                     // The start comes from the chat (5.8.22): kept here, it began at 0:00 again after scrolling away and back.
                     val thinkingNow = live && m.text.isEmpty()
-                    val started = startedAt ?: remember(thinkingNow) { System.currentTimeMillis() }
+                    val fallbackStart = remember(thinkingNow) { System.currentTimeMillis() }
+                    val started = startedAt ?: fallbackStart
                     val heatCtx = androidx.compose.ui.platform.LocalContext.current
                     val tick by androidx.compose.runtime.produceState(0L to Double.NaN, thinkingNow, started) {
                         while (thinkingNow) {
@@ -298,9 +299,9 @@ private fun ChatImagesRow(m: ChatMsg, live: Boolean, st: StudioViewModel, mine: 
  * on the Tiiny (tap twice) ends every task there. The models stay loaded.
  */
 @Composable
-internal fun StoppedButStill() {
+internal fun StoppedButStill(chat: String) {
     val still by StopCheck.still.collectAsState()
-    val s = still ?: return
+    val s = still?.takeIf { it.chat == chat } ?: return
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val secs by androidx.compose.runtime.produceState(0L, s) {
         while (true) { value = (System.currentTimeMillis() - s.since) / 1000; kotlinx.coroutines.delay(1000) }

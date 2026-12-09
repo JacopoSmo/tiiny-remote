@@ -23,5 +23,9 @@ class SecretFilesTest {
         assertTrue(SecretFiles.looksSecret("a.txt", "ghp_" + "a".repeat(36)))
         assertFalse(SecretFiles.looksSecret("a.js", "const password = input.value;"))
         assertFalse(SecretFiles.looksSecret("README.md", "Set your token in Settings."))
+        assertTrue(SecretFiles.looksSecret("wg0.conf", ""))
+        assertTrue(SecretFiles.looksSecret("server.cfg", "[Interface]\nPrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=\n"))
+        assertTrue(SecretFiles.looksSecret("config.yml", "db:\n  password: hunter2xyz\n"))
+        assertFalse(SecretFiles.looksSecret("app.py", "password = request.form[\"pw\"]\n"))
     }
 }

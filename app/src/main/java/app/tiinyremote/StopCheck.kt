@@ -18,15 +18,19 @@ import kotlinx.coroutines.launch
  */
 object StopCheck {
     /** The model still finishing a stopped answer, and since when (null: nothing to say). */
-    data class Still(val model: String, val name: String, val since: Long)
+    data class Still(val model: String, val name: String, val since: Long, val chat: String)
 
     private val _still = MutableStateFlow<Still?>(null)
     val still: StateFlow<Still?> = _still.asStateFlow()
 
+    /** When the app last sent a request to a chat model (set by the chat): a stop's watch ends with it. */
+    @Volatile var lastAsked = 0L
+    private fun newerSince(t: Long) = lastAsked > t
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var job: Job? = null
 
-    fun after(ctx: Context, model: String) {
+    fun after(ctx: Context, model: String, chat: String) {
         val app = ctx.applicationContext
         job?.cancel()
         job = scope.launch {
@@ -41,10 +45,13 @@ object StopCheck {
             if (busy() != true) return@launch
             val name = model.substringAfterLast('/')
             ApiLog.add("Chat: ⏳ the Tiiny is still finishing the stopped answer ($name)", "Chat")
-            _still.value = Still(model, name, stoppedAt)
+            // A new question went meanwhile: its answer makes the model busy, not the stopped one.
+            if (newerSince(stoppedAt)) return@launch
+            _still.value = Still(model, name, stoppedAt, chat)
             // Up to 30 minutes, every 10 s: when it's done, said and the note goes.
             while (System.currentTimeMillis() - stoppedAt < 30 * 60_000L) {
                 delay(10_000)
+                if (newerSince(stoppedAt)) break
                 val b = busy() ?: continue
                 if (!b) {
                     ApiLog.add("Chat: the Tiiny finished the stopped answer ${(System.currentTimeMillis() - stoppedAt) / 1000} s after ■ Stop ($name)", "Chat")
@@ -70,6 +77,7 @@ object StopCheck {
                 .onFailure { ApiLog.add("Chat: interrupting on the Tiiny failed: ${it.message}", "Chat", isProblem = true) }
         }
     }
+
 
     fun dismiss() {
         job?.cancel()

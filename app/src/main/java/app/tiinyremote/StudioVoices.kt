@@ -186,7 +186,9 @@ internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject,
     // addresses that came from this chat's search or news results, or that you wrote yourself, can be opened.
     // Any other address only with your OK for its site (asked once per site, 5.8.21): you see the whole address.
     val listed = pageAllowed(id, url)
-    if (!listed && !(WebSearch.isPublicUrl(url) && SiteConsent.askChat(getApplication(), id, url))) {
+    // Asked before the address is looked up (5.8.22): a name made of chat text would otherwise reach a DNS server even
+    // when you say no.
+    if (!listed && !(SiteConsent.askChat(getApplication(), id, url) && WebSearch.isPublicUrl(url))) {
         ApiLog.add("open_page refused ${SiteConsent.host(url).ifBlank { "an address" }}: not in the results or your messages, and its site wasn't allowed", "Search")
         return "That address can't be opened: only pages from this chat's search or news results, addresses " +
             "the user wrote, or sites the user allowed can be read. Search for it first if you need it."

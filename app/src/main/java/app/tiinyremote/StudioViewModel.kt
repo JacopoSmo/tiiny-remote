@@ -659,8 +659,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val qi = msgs.indexOfLast { it.role == "user" }
         if (qi < 0 || id in _busyChats.value) return null
         _editUndo.update { it + (id to msgs.drop(qi)) }
+        // Not saved yet: until the next message goes, the chat on the phone keeps the question and its answer, so an app
+        // ended by Android meanwhile loses nothing.
         _all.update { it + (id to msgs.take(qi)) }
-        saveChat(id)
         ApiLog.add("Chat: ✎ the newest question taken back to edit", "Chat")
         return msgs[qi] to fileOf(msgs[qi])
     }
@@ -671,7 +672,6 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (id in _busyChats.value) return
         _editUndo.update { it - id }
         _all.update { it + (id to (it[id].orEmpty() + back)) }
-        saveChat(id)
     }
 
     /** ⏩ Answer now (5.8.21): the thinking stops and the model answers from what it has thought so far. */
@@ -963,6 +963,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         // answer, a long file goes as its summary (the whole text again with every question would slow each answer).
         // Between <untrusted> delimiters the model is told never to obey (Safety.RULE in the system prompt).
         val text = when {
+            // The app's own note on an early answer isn't sent back to the model (it would copy it).
+            m.role == "assistant" -> m.text.replace("\n\n*($ANSWERED_NOW_NOTE.)*", "")
             m.fileText == null -> m.text
             !latest && m.fileSummary != null ->
                 "${m.text}\n\n" + Safety.wrap("${m.fileName} (condensed; the whole file was read for the first answer)", m.fileSummary)
@@ -1141,6 +1143,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         saveChat(id)
         _editUndo.update { it - id } // a message went: the edit's Undo is over
         answerStarted[id] = System.currentTimeMillis()
+        StopCheck.lastAsked = System.currentTimeMillis()
+        StopCheck.dismiss() // a new answer: whatever the Tiiny does now is for it
         _busyChats.update { it + id }
         val chatStop = AtomicBoolean(false)
         stops[id] = chatStop
@@ -1553,7 +1557,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                         val last = list.lastOrNull() ?: return@upd list
                         if (last.role == "assistant" && last.text.isBlank() && last.results.isEmpty()) list.dropLast(1) + last.copy(text = "*($STOPPED_NOTE.)*") else list
                     }
-                    StopCheck.after(getApplication(), model)
+                    StopCheck.after(getApplication(), model, id)
                 }
                 answerStarted.remove(id)
                 _busyChats.update { it - id }

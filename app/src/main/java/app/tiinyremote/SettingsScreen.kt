@@ -83,7 +83,7 @@ private fun legendTopic(sign: Any): String = when (sign) {
     Icons.Filled.PlayArrow, "■", "⤓", "⟳", "⏸", "🧭", "👍", "●", "○", "★", "☆", "▫", "⇄", "🕘", "⚡" -> "Models"
     Icons.AutoMirrored.Filled.Send, MicIcon, SaveIcon, HistoryIcon, "🔒", "🔓", "🔍", "📝", "💭", "⏳", "🎚", "🔁", "◎", "🖼",
     "⏩", "↻", "⤒", "✎", "📄", "↓" -> "Chat"
-    "⤴", "🐙", "🧹", "📚", "🌐", "↶" -> "Code"
+    "⤴", "🐙", "🧹", "📚", "📁", "🌐", "↶" -> "Code"
     "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷", "↩" -> "Create and Gallery"
     "🐞", "✍", "🔬", "⚠" -> "Activity and log"
     "▶", "🔌", "🪙", "💬", "📜", "🔑", "⊘", "🌙" -> "Automate"
@@ -104,7 +104,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         Icons.AutoMirrored.Filled.ArrowForward to "Next: forward again, after going back",
         "?" to "Help for this page; amber, before a model in Test's model lists: not tested yet",
         Icons.Filled.PlayArrow to "Load a model, resume or try a download again, use a model, run a night job now, preview a web page (Code)",
-        "■" to "Unload a model; Stop (it asks first)",
+        "■" to "Unload a model; Stop (it asks first); Interrupt on the Tiiny (a stopped answer it still writes, tap twice)",
         "⤓" to "Download, save to the phone; Pull from GitHub (Code); copy a repository here",
         "⟳" to "Update a model; Reinstall (About this model)",
         "⏸" to "Pause a download",
@@ -237,6 +237,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⤒" to "Up: to the start of this message, then message by message to the top (Chat)",
         "↶" to "Undo: a Code Build round, a changed or deleted automation, a removed project file, an edited question",
         "📚" to "A big file (Code): the model reads it in parts",
+        "📁" to "Code's projects; a chat's project (its name above the message)",
         "📅" to "Back up weekly by itself (Settings → Privacy and backup); Order (Gallery)",
     )
     ScaledAlertDialog(

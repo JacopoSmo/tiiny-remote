@@ -514,7 +514,7 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
     var text by remember(path) { mutableStateOf(original ?: "") }
     val clipboard = LocalClipboardManager.current
     // A file that looks secret (.env, a key, a token or password in it): no screenshots while it's open (5.8.22).
-    val secret = remember(name, text.length) { SecretFiles.looksSecret(name, text) }
+    val secret = remember(name, text) { SecretFiles.looksSecret(name, text) }
     SecureWhile(secret)
     ScaledAlertDialog(
         onDismissRequest = onClose,

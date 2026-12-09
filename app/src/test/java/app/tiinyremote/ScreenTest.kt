@@ -116,10 +116,11 @@ class ScreenTest {
         for (tab in listOf(0, 2)) {
             open(tab)
             val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes()
-            val width = roots.maxOf { it.boundsInRoot.right }
+            val width = roots.maxOf { it.size.width }.toFloat()
+            // Unclipped: where the button really ends (boundsInRoot is cut at the screen's edge).
             val off = rule.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
-                .filter { it.boundsInRoot.width > 0 && it.boundsInRoot.right > width + 1 && it.boundsInRoot.left < width && !inSideScroll(it) }
-                .map { textOf(it).trim() + " ends at ${it.boundsInRoot.right} of $width" }
+                .filter { n -> n.size.width > 0 && n.positionInRoot.x + n.size.width > width + 1 && !inSideScroll(n) }
+                .map { n -> textOf(n).trim() + " ends at ${n.positionInRoot.x + n.size.width} of $width" }
             assertEquals("Tab $tab: buttons past the screen's edge: $off", emptyList<String>(), off)
             scenario?.close()
         }
