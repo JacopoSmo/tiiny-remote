@@ -9,6 +9,13 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.9.3** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.20
+- **Android 16 as the target:** the app now targets Android 16 (SDK 36). Its changes were checked: the app already
+  draws edge to edge, goes back with the system's back gesture (with the preview animation), and fixes no orientation.
+- **Smaller and faster (R8):** unused code and resources are left out of the app and the rest is optimised. Class names
+  stay as they are, so the log and bug reports read the same. All processor types (ABIs) are still in.
+- **Checked on Android 16:** CI installs the release build on an Android 16 emulator and opens every page.
+
 ## What's new in 5.8.19
 - **Widget (Chat, Dictate, Translate):** a line below the buttons: a green dot (the Tiiny answers) or a red one (it
   doesn't), how many models are loaded and how full the NPU is, with the time the app last saw it. A tap opens Models.
