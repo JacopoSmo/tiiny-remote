@@ -103,6 +103,8 @@ internal fun ChatBubble(
     onAnswerNow: (() -> Unit)? = null,
     /** ↻ Again with more room: the newest answer, cut off or answered early (5.8.22: in the answer's row). */
     onMoreRoom: (() -> Unit)? = null,
+    /** Its word: "Again with more room", or "Ask again" after a broken connection. */
+    moreRoomLabel: String = "Again with more room",
     /** ✎ Edit and ask again: the newest question (5.8.22). */
     onEdit: (() -> Unit)? = null,
 ) {
@@ -191,7 +193,7 @@ internal fun ChatBubble(
                         ctx.startActivity(android.content.Intent.createChooser(send, "Share"))
                     }
                     // A to Z (5.8.22): ↻ Again with more room, 🔁 Another model, ⧉ Copy, Share, Translate.
-                    if (onMoreRoom != null) TextButton(onClick = onMoreRoom) { BtnLabel("Again with more room", symbol = "↻") }
+                    if (onMoreRoom != null) TextButton(onClick = onMoreRoom) { BtnLabel(moreRoomLabel, symbol = "↻") }
                     if (onAnother != null) TextButton(onClick = onAnother) { BtnLabel("Another model", symbol = "🔁") }
                     TextButton(onClick = { clipboard.setText(AnnotatedString(m.text.trim())) }) { BtnLabel("Copy", symbol = "⧉") }
                     Box {

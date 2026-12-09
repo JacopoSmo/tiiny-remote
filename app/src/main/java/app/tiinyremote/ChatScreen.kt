@@ -319,9 +319,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val thinks = model?.thinks == true
         val makes = model?.makesThings == true
         // ↻ Again with more room (in the newest answer's row since 5.8.22): the question again as it was, its images and file too.
-        fun moreRoom() {
+        fun moreRoom(more: Boolean = true) {
             val m = model ?: return
-            st.againWithMoreRoom(current)?.let { (q, f) ->
+            st.againWithMoreRoom(current, more)?.let { (q, f) ->
                 st.send(m.id, q.text, q.image, if (thinks) depth else "off", chatMode, canMake, web && hasSearx, suggest, s.models, f,
                     moreImages = q.moreImages, fullImages = q.fullImages)
             }
@@ -565,7 +565,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 ChatBubble(m, live = live, st = st, question = asked, found = i in hits, current = i == shownHit, newest = i == msgs.lastIndex,
                     startedAt = if (live) st.answerStarted[current] else null,
                     onAnswerNow = if (live && m.role == "assistant") { { st.answerNow() } } else null,
-                    onMoreRoom = if (!busy && i == msgs.lastIndex && wantsMoreRoom(m) && model?.running == true) { { moreRoom() } } else null,
+                    onMoreRoom = if (!busy && i == msgs.lastIndex && (wantsMoreRoom(m) || LOST_NOTE in m.text) && model?.running == true) { { moreRoom(more = LOST_NOTE !in m.text) } } else null,
+                    moreRoomLabel = if (LOST_NOTE in m.text) "Ask again" else "Again with more room",
                     onEdit = if (!busy && i == lastQ && current !in locked) { { editQuestion() } } else null,
                     onAnother = if (live || busy || m.role != "assistant" || m.text.isBlank() || m.by != null ||
                         msgs.getOrNull(i - 1)?.let { q -> q.role != "user" || (q.text.isBlank() && q.image == null) } != false) null else { { anotherFor = msgs[i - 1] } },

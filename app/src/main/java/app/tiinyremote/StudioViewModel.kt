@@ -623,17 +623,28 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     /** ↻ Again with more room (5.8.21): the cut-off answer and its question go; the question comes back to be sent again with twice the room. */
     internal val roomBoost = java.util.concurrent.ConcurrentHashMap<String, Int>()
-    fun againWithMoreRoom(id: String): Pair<ChatMsg, PickedFile?>? {
+    fun againWithMoreRoom(id: String, more: Boolean = true): Pair<ChatMsg, PickedFile?>? {
         val msgs = _all.value[id] ?: return null
         val qi = msgs.indexOfLast { it.role == "user" }
         if (qi < 0 || id in _busyChats.value) return null
         val q = msgs[qi]
         val file = fileOf(q)
         _all.update { it + (id to msgs.take(qi)) }
-        roomBoost[id] = 2
-        ApiLog.add("Chat: ↻ again with more room", "Chat")
+        if (more) roomBoost[id] = 2
+        ApiLog.add(if (more) "Chat: ↻ again with more room" else "Chat: ↻ asked again after the connection broke off", "Chat")
         return q to file
     }
+
+    /** The phone's network right now, in a few words (for the log). */
+    private fun netNow(): String = runCatching {
+        val cm = getApplication<Application>().getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return "none"
+        listOfNotNull(
+            "Wi-Fi".takeIf { caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) },
+            "mobile".takeIf { caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) },
+            "VPN".takeIf { caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) },
+        ).joinToString(" + ").ifBlank { "other" }
+    }.getOrDefault("unknown")
 
     /** When each chat's answer under way started: the thinking timer counts from it (5.8.22). */
     internal val answerStarted = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -1519,9 +1530,14 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 // so. Only for a lost connection or a server error: "context too long" has nothing to do with the NPU.
                 val lost = Regex("(?i)connection|abort|reset|timed? ?out|HTTP 5\\d\\d|upstream").containsMatchIn(e.message ?: "")
                 val fault = if (chatStop.get() || !lost) null else withContext(Dispatchers.IO) { Stats.recentFault(client()) }
+                // The phone's side of a broken connection (5.8.22: "Software caused connection abort" mid-answer): what
+                // the app and the network were doing, so the log can tell a Wi-Fi drop from Android cutting the app off.
+                val netLost = fault == null && !chatStop.get() && Regex("(?i)abort|reset|closed|timed? ?out|unexpected end").containsMatchIn(e.message ?: "")
+                if (netLost) ApiLog.add("Chat: the connection broke off during the answer (${e.message?.take(80)}); the app was " +
+                    (if (Background.visible) "on screen" else "in the background") + ", network: " + netNow(), "Chat", isProblem = true)
                 val why = "Error: ${e.message}" + (fault?.let {
                     "\n\nThe Tiiny reported an NPU fault at $it and restarted its NPU. Send your question again."
-                } ?: "")
+                } ?: if (netLost) "\n\n$LOST_NOTE: ↻ Ask again sends the question once more." else "")
                 upd(id) { list ->
                     val last = list.lastOrNull() ?: return@upd list
                     list.dropLast(1) + last.copy(text = last.text + (if (last.text.isEmpty()) "" else "\n\n") + why)
@@ -1587,6 +1603,8 @@ internal const val ANSWERED_NOW_NOTE = "⏩ Answered early, from the thinking so
 internal const val STOPPED_NOTE = "■ Stopped before it answered"
 internal const val NO_ROOM_NOTE = "reasoned until it ran out of room and gave no answer"
 internal const val STOPPED_SENDING_NOTE = "The Tiiny stopped sending before the answer was done"
+/** The connection broke off mid-answer (5.8.22): ↻ Ask again under it. */
+internal const val LOST_NOTE = "The connection to the Tiiny broke off"
 
 /** The newest answer is one ↻ Again with more room fits: cut off, out of room, cut short by the Tiiny, or answered early. */
 internal fun wantsMoreRoom(m: ChatMsg): Boolean = m.role == "assistant" &&

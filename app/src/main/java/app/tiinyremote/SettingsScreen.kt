@@ -78,6 +78,22 @@ import java.util.Locale
 
 // The Settings page, its pictogram legend and the About dialog.
 
+/** The legend's topic for a sign (5.8.22): the topics show A to Z. */
+private fun legendTopic(sign: Any): String = when (sign) {
+    Icons.Filled.PlayArrow, "■", "⤓", "⟳", "⏸", "🧭", "👍", "●", "○", "★", "☆", "▫", "⇄", "🕘", "⚡" -> "Models"
+    Icons.AutoMirrored.Filled.Send, MicIcon, SaveIcon, HistoryIcon, "🔒", "🔓", "🔍", "📝", "💭", "⏳", "🎚", "🔁", "◎", "🖼",
+    "⏩", "↻", "⤒", "✎", "📄", "↓" -> "Chat"
+    "⤴", "🐙", "🧹", "📚", "🌐", "↶" -> "Code"
+    "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷", "↩" -> "Create and Gallery"
+    "🐞", "✍", "🔬", "⚠" -> "Activity and log"
+    "▶", "🔌", "🪙", "💬", "📜", "🔑", "⊘", "🌙" -> "Automate"
+    "📊", "🎓", "🔀", "🩺", "◆", "✱", "🏆", "⚙" -> "Tests"
+    "🙈", "📦", "📅", "🔎", "↺", "🧰", "🔋", "👋" -> "Settings and privacy"
+    PowerIcon, Icons.Filled.Lock, "🌡", "🛡" -> "Status bar and the Tiiny"
+    "✨", "🎨", "🎯", "📍", "📶", "🖥", "🗂", "🙂", "🪜", "✂", "✋", "❓", "📬", "📲", "↔", "▤" -> "Welcome tour and Start"
+    else -> "Everyday buttons"
+}
+
 /** The ⓘ beside Labels: what each pictogram means. */
 @Composable
 internal fun PictogramLegend(onClose: () -> Unit) {
@@ -230,7 +246,6 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         title = { ClosableTitle(onClose) { Text("What the pictograms mean") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Models", style = MaterialTheme.typography.titleMedium)
                 val meaning = mapOf(
                     "Chat" to "Chat model",
                     "Thinks" to "Can think before answering (can be switched off); in the chat: thinking on (how deep: the Thinking slider)",
@@ -250,51 +265,42 @@ internal fun PictogramLegend(onClose: () -> Unit) {
                     "Coding" to "Good at code (made for it, or 20B parameters or more); also Models → Types → Coding",
                     "Automate" to "Automate: agents and processes",
                 )
-                for ((word, what) in meaning) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SignText(TAG_ICONS[word] ?: "", modifier = Modifier.width(36.dp))
-                        Text(what, style = MaterialTheme.typography.bodyMedium)
+                // Grouped by topic, the topics A to Z (5.8.22: one long list of every sign was hard to find anything in).
+                @Composable fun Heading(t: String) = Text(t, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
+                @Composable fun SignRow(sign: Any, what: String) = Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(36.dp)) {
+                        if (sign is androidx.compose.ui.graphics.vector.ImageVector) Icon(sign, null, Modifier.size(18.dp)) else Text(sign.toString(), maxLines = 1, softWrap = false)
                     }
+                    Text(what, style = MaterialTheme.typography.bodyMedium)
                 }
-                Text("Buttons", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-                for ((sign, what) in signs) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(36.dp)) {
-                            if (sign is androidx.compose.ui.graphics.vector.ImageVector) Icon(sign, null, Modifier.size(18.dp)) else Text(sign.toString())
+                val byTopic = signs.groupBy { (sign, _) -> legendTopic(sign) }
+                val topics = (byTopic.keys + listOf("Create and Gallery", "Model types", "Models", "Pages")).distinct().sorted()
+                for (t in topics) {
+                    Heading(t)
+                    when (t) {
+                        "Models" -> for ((word, what) in meaning) Row(verticalAlignment = Alignment.CenterVertically) {
+                            SignText(TAG_ICONS[word] ?: "", modifier = Modifier.width(36.dp))
+                            Text(what, style = MaterialTheme.typography.bodyMedium)
                         }
-                        Text(what, style = MaterialTheme.typography.bodyMedium)
+                        "Create and Gallery" -> for (c in CATEGORIES) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(c.icon, modifier = Modifier.width(36.dp))
+                            SignText(c.label + ": " + c.tools.joinToString(", ") { tt -> CHOICES[tt]?.let { (i, w) -> if (i.isEmpty()) w else "$i $w" } ?: tt },
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                        "Model types" -> for (ty in listOf("ASR", "Image-Text-to-Text", "Image-to-3D", "Image-to-Image", "Image-to-Text", "Image-to-Video", "Music Generation",
+                            "Text Classification", "Text Embedding", "Text Generation", "Text Reranking", "Text-to-3D", "Text-to-Image", "Text-to-Speech",
+                            "Text-to-Video", "Translation")) Row(verticalAlignment = Alignment.CenterVertically) {
+                            SignText(typeIcon(ty), modifier = Modifier.width(36.dp))
+                            Text(ty, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        "Pages" -> for ((icon, what) in listOf(GalleryIcon to "Gallery: everything made", TranslateIcon to "Translate: text, photos, speech",
+                            AutomationIcon to "Automate: $SIGN_AGENT agents, $SIGN_PROCESS processes", CodeIcon to "Code: 💬 ask, 🛠 build, 🎓 learn")) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.width(36.dp)) { Icon(icon, null, Modifier.size(18.dp)) }
+                            SignText(what, style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
+                    for ((sign, what) in byTopic[t].orEmpty()) SignRow(sign, what)
                 }
-                Text("Create and Gallery", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-                for (c in CATEGORIES) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(c.icon, modifier = Modifier.width(36.dp))
-                        SignText(c.label + ": " + c.tools.joinToString(", ") { t -> CHOICES[t]?.let { (i, w) -> if (i.isEmpty()) w else "$i $w" } ?: t },
-                            style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Text("Model types (Models → Types)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-                for (t in listOf("ASR", "Image-Text-to-Text", "Image-to-3D", "Image-to-Image", "Image-to-Text", "Image-to-Video", "Music Generation",
-                    "Text Classification", "Text Embedding", "Text Generation", "Text Reranking", "Text-to-3D", "Text-to-Image", "Text-to-Speech",
-                    "Text-to-Video", "Translation")) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SignText(typeIcon(t), modifier = Modifier.width(36.dp))
-                        Text(t, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Text("Pages", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-                for ((icon, what) in listOf(GalleryIcon to "Gallery: everything made", TranslateIcon to "Translate: text, photos, speech",
-                    AutomationIcon to "Automate: $SIGN_AGENT agents, $SIGN_PROCESS processes", CodeIcon to "Code: 💬 ask, 🛠 build, 🎓 learn")) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(36.dp)) { Icon(icon, null, Modifier.size(18.dp)) }
-                        SignText(what, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Text(
-                    "Others: ● loaded, ▾ opens a menu, ★ favourite, 📁 Code's projects.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         },
         confirmButton = {},

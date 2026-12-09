@@ -31,6 +31,7 @@ object WhatsNew {
             Item("📄", "Long files, faster", "Reading on without thinking, straight to the part asked about, with \"part 4 of 12\"."),
             Item("🌐", "Sites allowed", "Settings → Privacy lists them, each with ⊘ Revoke.", "settings", "Settings"),
             Item("🖼", "Several images at once", "From the phone, or long-press in the Gallery: up to 3."),
+            Item("↕", "The legend in topics", "Settings → Display → Labels → ⓘ: the pictograms grouped by topic, A to Z.", "settings", "Settings"),
             Item("👆", "Long press explains", "Every button showing only its sign says what it does on a long press."),
         ),
         "5.8.21" to listOf(

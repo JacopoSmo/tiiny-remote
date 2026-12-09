@@ -30,6 +30,10 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Long files and pages, faster:** reading on goes without thinking (the round after the end thinks as set),
   straight to the part asked about, with "📄 Reading part 4 of 12"; long web pages come in parts too.
 - **🌐 Sites allowed** in Settings → Privacy, each with ⊘ Revoke; each question and refusal is logged.
+- **A broken connection mid-answer** says so, with ↻ Ask again under it, and the log notes whether the app was on
+  screen and which network the phone was on.
+- **The pictogram legend in topics, A to Z** (Activity and log, Automate, Chat, Code, Create and Gallery, Everyday
+  buttons, Model types, Models, Pages, Settings and privacy, Status bar and the Tiiny, Tests, Welcome tour and Start).
 - **Several images at once:** up to 3 from the phone's picker, or long-press in the Gallery to choose several.
 - **Every sign-only button explains itself on a long press** (also with Labels on Signs only), and the long press
   doesn't trigger it; CI checks every button. The pictogram legend has one sign per row, with line pictograms for
