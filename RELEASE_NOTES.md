@@ -9,6 +9,10 @@ Download the .apk below on your phone and open it to install or update (or in th
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
 - Update the NAS agent to **2.9.4** (Automate → Connectors → Set up NAS, step 5).
 
+## What's new in 5.8.21
+- **NAS setup guide:** a new agent gets the tighter Docker settings from the start, and step 7 adds them to an agent
+  set up earlier (one command, shown without the token).
+
 ## What's new in 5.8.20
 - **Android 16 as the target:** the app now targets Android 16 (SDK 36). Its changes were checked: the app already
   draws edge to edge, goes back with the system's back gesture (with the preview animation), and fixes no orientation.

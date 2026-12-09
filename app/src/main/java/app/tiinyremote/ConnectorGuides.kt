@@ -241,7 +241,7 @@ internal val NAS_STEPS = listOf(
         "mkdir -p ~/tiiny-agent && cd ~/tiiny-agent\nTOKEN=$(openssl rand -hex 24); echo \$TOKEN",
     "2. Write the setup file (paste the whole block; it puts the token in). The last line shows it: AGENT_TOKEN must not be empty." to
         "cat > docker-compose.yml <<EOF\nservices:\n  tiiny-agent:\n    image: ghcr.io/jacoposmo/tiiny-remote-agent:latest\n" +
-        "    container_name: tiiny-agent\n    restart: unless-stopped\n    init: true\n    ports:\n      - \"8765:8765\"\n    environment:\n" +
+        "    container_name: tiiny-agent\n    restart: unless-stopped\n    init: true\n    cap_drop: [ALL]\n    security_opt: [\"no-new-privileges:true\"]\n    pids_limit: 256\n    ports:\n      - \"8765:8765\"\n    environment:\n" +
         "      AGENT_TOKEN: \"\$TOKEN\"\n    volumes:\n      - tiiny-agent-data:/data\nvolumes:\n" +
         "  tiiny-agent-data:\nEOF\ncat docker-compose.yml",
     "3. Start it (if \"compose\" isn't known: sudo docker-compose up -d):" to "sudo docker compose up -d",
@@ -253,6 +253,11 @@ internal val NAS_STEPS = listOf(
         "cd ~/tiiny-agent && sudo docker compose pull && sudo docker compose up -d",
     "6. Optional, after an update: delete the old images nothing uses any more, to free space on the NAS (images of " +
         "running containers stay):" to "sudo docker image prune -f",
+    "7. Optional, for an agent set up before 5.8.21: tighter Docker settings (no special rights, a process limit). It adds " +
+        "them once, shows the file without the token and starts the agent again:" to
+        "cd ~/tiiny-agent && (grep -q cap_drop docker-compose.yml || sed -i 's/^    restart: unless-stopped$/    restart: unless-stopped\\n" +
+        "    init: true\\n    cap_drop: [ALL]\\n    security_opt: [\"no-new-privileges:true\"]\\n    pids_limit: 256/' docker-compose.yml) && " +
+        "grep -v AGENT_TOKEN docker-compose.yml && sudo docker compose up -d",
     "Lost the token? The NAS still has it: the first line shows it from the setup file, the second from the running agent " +
         "(they should be the same). After 🔑 New key the agent uses its own, shown by the third line:" to
         "grep AGENT_TOKEN ~/tiiny-agent/docker-compose.yml\nsudo docker exec tiiny-agent printenv AGENT_TOKEN\nsudo docker exec tiiny-agent cat /data/token",
