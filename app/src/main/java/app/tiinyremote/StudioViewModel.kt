@@ -553,7 +553,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         condensed.remove(id)
         setDraft(id, "")
         lastModels.remove(id)
-        chatDisk.execute { chatFile(id).delete(); chatIndex.remove(id)?.let { saveIndex() } }
+        chatDisk.execute {
+            chatFile(id).delete(); chatIndex.remove(id)?.let { saveIndex() }
+            val prefix = id.filter { it.isLetterOrDigit() } + "_"
+            attachDir.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
+        }
         lastImages.remove(id)
         _suggestions.update { it - id }
         _chatList.update { l -> l.filter { it.id != id } }
@@ -569,6 +573,19 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopChat() {
         stops[_currentChat.value]?.set(true)
+    }
+
+    /** Where long attachments' whole texts are kept, sealed (5.8.21). */
+    internal val attachDir = java.io.File(app.filesDir, "attachments").apply { mkdirs() }
+
+    /** read_attachment: the next part of the chat's long file, marked as data. */
+    internal fun readAttachment(id: String, m: ChatMsg?, fromLine: Int): String {
+        val key = m?.fileFull ?: return "There's no long file in this chat."
+        val text = runCatching { String(CodeSeal.read(java.io.File(attachDir, key)), Charsets.UTF_8) }.getOrNull()
+            ?: return "The file's whole text isn't kept any more."
+        setStatus(id, "Reading on in ${m.fileName ?: "the file"}" + if (fromLine > 1) " from line $fromLine" else "")
+        val (part, note) = readPart(text, fromLine)
+        return Safety.wrap(m.fileName ?: "document", part, "attached file") + note
     }
 
     /** ↻ Again with more room (5.8.21): the cut-off answer and its question go; the question comes back to be sent again with twice the room. */
@@ -859,7 +876,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             m.fileText == null -> m.text
             !latest && m.fileSummary != null ->
                 "${m.text}\n\n" + Safety.wrap("${m.fileName} (condensed; the whole file was read for the first answer)", m.fileSummary)
-            else -> "${m.text}\n\n" + Safety.wrap(m.fileName ?: "document", m.fileText)
+            else -> "${m.text}\n\n" + Safety.wrap(m.fileName ?: "document", m.fileText) +
+                if (m.fileFull != null) "\n\n(Only the start of this file is above: read_attachment reads on, from the line after the last one shown.)" else ""
         }.trim()
         return if (m.image != null) {
             val content = JSONArray()
@@ -1015,7 +1033,15 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (image != null) lastImages[id] = image
         val more = if (image != null) moreImages.take(MultiImage.MAX - 1) else emptyList()
         val base = _all.value[id] ?: emptyList()
-        val askedMsg = ChatMsg("user", text.trim(), image = image, moreImages = more, fullImages = fullImages.filter { it <= more.size }.toSet(), fileName = file?.name, fileText = file?.text)
+        // A file longer than what goes along: its whole text kept, sealed, so the model can read on (5.8.21).
+        val fullKey = file?.full?.let { whole ->
+            runCatching {
+                val name = "${id.filter { it.isLetterOrDigit() }}_${System.currentTimeMillis()}.txt"
+                java.io.File(attachDir, name).writeBytes(CodeSeal.seal(whole.toByteArray(Charsets.UTF_8)))
+                name
+            }.getOrNull()
+        }
+        val askedMsg = ChatMsg("user", text.trim(), image = image, moreImages = more, fullImages = fullImages.filter { it <= more.size }.toSet(), fileName = file?.name, fileText = file?.text, fileFull = fullKey)
         // 🔁 Another model: the model sees the chat only up to that question (not the first answer, nor what came after);
         // the chat itself gets only the new answer, at its end, saying which question it answers.
         var history = if (contextUpTo != null) base.take(contextUpTo) + askedMsg else base + askedMsg
@@ -1148,6 +1174,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     val tools = JSONArray()
                     if (canMake) toolSpecs().let { a -> for (i in 0 until a.length()) tools.put(a.get(i)) }
                     if (web) webSpecs().let { a -> for (i in 0 until a.length()) tools.put(a.get(i)) }
+                    // A long attachment in this chat: the model can read on in it (5.8.21).
+                    val longFile = shown.lastOrNull { it.fileFull != null }
+                    if (longFile != null) tools.put(attachmentSpec())
                     val maxRounds = if (web) 8 else 4
                     val p = Progress({ m, _ -> setStatus(id, m) }, { chatStop.get() })
                     // Pages are read (and condensed) up to 3 at a time; the media tools one after the other.
@@ -1327,7 +1356,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                     JSONObject()
                                 }
                                 return try {
-                                    if (call.name in WEB_TOOLS) null to webTool(id, call.name, args, cfg, c, pageHelper, question)
+                                    if (call.name == "read_attachment") null to readAttachment(id, longFile, args.optInt("from_line", 1))
+                                    else if (call.name in WEB_TOOLS) null to webTool(id, call.name, args, cfg, c, pageHelper, question)
                                     else if (webRead) null to "Not in this answer: after reading the web, only searching and reading pages are possible. Ask the user to request it in their next message."
                                     else runTool(id, c, call.name, args, models, p)
                                 } catch (e: Exception) {

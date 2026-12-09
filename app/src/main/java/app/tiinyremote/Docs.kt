@@ -6,7 +6,11 @@ import android.provider.OpenableColumns
 import java.util.zip.ZipInputStream
 
 /** A file attached to a chat message: its name and the text read from it on the phone. */
-data class PickedFile(val name: String, val text: String, val cut: Boolean)
+data class PickedFile(
+    val name: String, val text: String, val cut: Boolean,
+    /** The whole text when [text] is only its start (5.8.21): kept with the chat, so the model can read on. */
+    val full: String? = null,
+)
 
 /**
  * Reads the text of a file for the chat, on the phone, so any chat model can work with it: PDF, Word (.docx), Excel
@@ -27,7 +31,9 @@ object Docs {
         else -> {
             val all = files.joinToString("\n\n") { "=== ${it.name} ===\n${it.text}" }
             val names = files.joinToString(", ") { it.name }
-            PickedFile("${files.size} files: " + names.take(160) + if (names.length > 160) "…" else "", all.take(2 * MAX_CHARS), files.any { it.cut } || all.length > 2 * MAX_CHARS)
+            val whole = files.joinToString("\n\n") { "=== ${it.name} ===\n${it.full ?: it.text}" }
+            PickedFile("${files.size} files: " + names.take(160) + if (names.length > 160) "…" else "", all.take(2 * MAX_CHARS),
+                files.any { it.cut } || all.length > 2 * MAX_CHARS, whole.takeIf { it.length > 2 * MAX_CHARS })
         }
     }
     val MIMES = arrayOf(
@@ -87,7 +93,7 @@ object Docs {
         } ?: throw MediaException("Couldn't open $name.")
         val clean = text.replace(Regex("[ \\t]+\\n"), "\n").replace(Regex("\\n{3,}"), "\n\n").trim()
         if (clean.isBlank()) throw MediaException("No text found in $name (a scanned PDF? Then attach it as an image, or use OCR).")
-        return PickedFile(name, clean.take(MAX_CHARS), clean.length > MAX_CHARS)
+        return PickedFile(name, clean.take(MAX_CHARS), clean.length > MAX_CHARS, clean.takeIf { it.length > MAX_CHARS })
     }
 
     private fun pdf(ctx: Context, input: java.io.InputStream, name: String): String {

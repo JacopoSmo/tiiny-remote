@@ -454,6 +454,16 @@ object WebSearch {
         return literal && runCatching { isLocal(java.net.InetAddress.getByName(host)) }.getOrDefault(true)
     }
 
+    /** SearXNG's age in days and its version (it's a date, 2025.3.14+…), from its /config; null when it doesn't say. */
+    fun searxAgeDays(base: String): Pair<Long, String>? = runCatching {
+        val c = URL(base.trimEnd('/') + "/config").openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 8_000; c.readTimeout = 8_000
+        val v = try { org.json.JSONObject(c.inputStream.use { String(it.readBytes().take(500_000).toByteArray()) }).optString("version") } finally { c.disconnect() }
+        val m = Regex("""(\d{4})\.(\d{1,2})\.(\d{1,2})""").find(v) ?: return null
+        val built = java.time.LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
+        java.time.temporal.ChronoUnit.DAYS.between(built, java.time.LocalDate.now()) to v.take(40)
+    }.getOrNull()
+
     /** A web address whose site is public (looked up): may be asked about (the chat's open_page, 5.8.21). */
     fun isPublicUrl(url: String): Boolean = runCatching { checkPublic(URL(url)) }.isSuccess
 

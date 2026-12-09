@@ -105,7 +105,13 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                     // "…version" values there belong to single packages, so only named when that one is missing.
                     val os = if (r.ok) runCatching { r.json().optJSONObject("data")?.optJSONObject("versions")?.optString("current") }.getOrNull()?.takeIf { it.isNotBlank() && it != "null" } else null
                     val v = if (r.ok && os == null) runCatching { versionIn(r.json()) }.getOrNull() else null
+                    // A newer TiinyOS ready to install (5.8.21): marked, as an older NAS agent is.
+                    val newer = runCatching {
+                        DeviceClient(s.tiinyUrl, s.apiKey).request("GET", "/services/hardware-upgrade/status", null, 8, log = false).takeIf { it.ok }
+                            ?.json()?.optJSONObject("data")?.takeIf { it.optBoolean("update_available") }?.optString("available_version")
+                    }.getOrNull()?.takeIf { it.isNotBlank() && it != "null" }
                     when {
+                        r.ok && os != null && newer != null -> SysCheck("TiinyOS", "fail", "$os; $newer is available", "Install it from the TiinyOS app on your computer")
                         r.ok && os != null -> SysCheck("TiinyOS", "ok", os)
                         r.ok -> SysCheck("TiinyOS", "ok", "0.1.60 or newer" + (v?.let { (k, x) -> " (its $k: $x)" } ?: ""))
                         r.code == 404 -> SysCheck("TiinyOS", "ok", "older than 0.1.60 (some live features need an update)")
@@ -224,8 +230,13 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
             if (s.searxUrl.isBlank()) add(SysCheck("SearXNG", "skip", "not set up (the phone searches)"))
             else check("SearXNG") {
                 val hits = WebSearch.searx(s.searxUrl, "Tiiny AI", 3)
-                if (hits.isEmpty()) SysCheck("SearXNG", "fail", "answers, but found nothing", "Its engines may be blocked for a while: try later")
-                else SysCheck("SearXNG", "ok", "answers")
+                // Its version is its date (2025.3.14+…): over 120 days old, marked (its engines change often, 5.8.21).
+                val age = WebSearch.searxAgeDays(s.searxUrl)
+                when {
+                    hits.isEmpty() -> SysCheck("SearXNG", "fail", "answers, but found nothing", "Its engines may be blocked for a while: try later")
+                    age != null && age.first > 120 -> SysCheck("SearXNG", "fail", "answers; version ${age.second} is ${age.first} days old", "Update it: Settings → Web search → Set up SearXNG, the update step")
+                    else -> SysCheck("SearXNG", "ok", "answers" + (age?.let { " (version ${it.second})" } ?: ""))
+                }
             }
             check("App updates") {
                 val now = AppUpdate.installed(app)
