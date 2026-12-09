@@ -148,11 +148,18 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     var autoAsk by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Switch(checked = autoOn, enabled = c.nasReady, onCheckedChange = { on ->
-            if (on && store.backupPassword() == null) autoAsk = true
+            // No password remembered, or one from before 5.8.21 shorter than 12: a new one first.
+            if (on && (store.backupPassword()?.length ?: 0) < 12) autoAsk = true
             else { autoOn = on; AutoBackup.set(ctx, on) }
         })
         Spacer(Modifier.width(10.dp))
         Text("📅 Back up weekly by itself: at night, while charging, on the home Wi-Fi. Uses the backup password remembered on this phone.")
+    }
+    // Turned on with an older, shorter password (before this check): it doesn't run until there's a new one.
+    if (autoOn && (store.backupPassword()?.length ?: 0) < 12) Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("The remembered backup password is shorter than 12 characters, so the weekly backup waits for a new one.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+        TextButton(onClick = { autoAsk = true }) { BtnLabel("New password", symbol = "🔑") }
     }
     if (autoOn) {
         val fmt = remember { java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault()) }
@@ -197,7 +204,9 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     }
     if (autoAsk) PasswordDialog(
         title = "Weekly backup",
-        text = "The weekly backup needs the backup password remembered on this phone (sealed with its key). Keep it safe " +
+        text = (if (store.backupPassword() != null) "The remembered backup password is shorter than 12 characters: as backups now run by " +
+            "themselves, they need a stronger one. Backups made with the old one still open with it (keep it too).\n\n" else "") +
+            "The weekly backup needs the backup password remembered on this phone (sealed with its key). Keep it safe " +
             "elsewhere too: without it, no backup can be opened, not even by you.",
         twice = true, remembered = null, keepFixed = true,
         onCancel = { autoAsk = false },

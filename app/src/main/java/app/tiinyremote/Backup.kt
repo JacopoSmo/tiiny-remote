@@ -367,6 +367,11 @@ class AutoBackupWorker(ctx: Context, params: androidx.work.WorkerParameters) : a
         // While the phone is idle and charging (Android's night, in practice), at home (the Tiiny's network), with the
         // NAS agent and a remembered password; else the next day.
         if (!c.nasReady || pw == null || Vpn.onHomeNetwork(app, s.tiinyUrl) != true) return Result.success()
+        // A password from before 5.8.21 shorter than 12: not used for backups that run by themselves (Settings asks for a new one).
+        if (pw.length < 12) {
+            AutoBackup.done(app, "the remembered backup password is shorter than 12 characters: set a new one in Settings → Privacy and backup")
+            return Result.success()
+        }
         return try {
             Background.set(app, "backup", "Backing up to the NAS")
             val size = AutoBackup.run(app, c, pw.toCharArray())
