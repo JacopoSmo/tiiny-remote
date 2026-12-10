@@ -22,6 +22,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.24" to listOf(
+            Item("👆", "Long press explains sooner", "A sign-only button's note comes while you still hold it, after about half a second."),
+        ),
         "5.8.23" to listOf(
             Item("🔒", "Locked, said once", "After a restart the System test and the night checks say \"locked after a restart\" once, not a ✗ for everything it stops.", "systemtest", "Test"),
         ),

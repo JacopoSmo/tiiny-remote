@@ -10,6 +10,10 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.24
+- **Long press explains while you hold:** a sign-only button's note comes once it's been held about half a second,
+  as Android's own tooltips do (it came only when the finger was lifted). Lifting it afterwards still doesn't tap.
+
 ## What's new in 5.8.23 (NAS agent 2.9.7)
 - **A locked Tiiny is said as one thing:** after a restart the Tiiny answers 502 until it's unlocked. The System test
   and the night checks now say "locked after a restart" once, instead of 7 ✗ for TiinyOS, Token count, Model Store, the
