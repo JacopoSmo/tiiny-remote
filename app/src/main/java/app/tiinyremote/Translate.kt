@@ -1,8 +1,6 @@
 package app.tiinyremote
 
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -20,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
@@ -34,17 +32,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.Locale
 
 /** Languages for Translate (named in English for the model), the chat's list and a few more. */
@@ -56,6 +50,9 @@ private val LANGUAGES = (TRANSLATE_LANGUAGES + listOf("Arabic", "Greek", "Hindi"
  * read by a chat model that sees images, or an OCR model; speech by the ASR model. Models that must load for it are
  * loaded and your models put back afterwards.
  */
+/** A document up to this long goes into the box to check or shorten; a longer one is kept whole beside it. */
+private const val DOC_IN_BOX = 20_000
+
 @Composable
 fun TranslateScreen(s: UiState, st: StudioViewModel) {
     val ctx = LocalContext.current
@@ -69,6 +66,9 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
     var input by rememberSaveable { mutableStateOf("") }
     var photo by remember { mutableStateOf<PickedImage?>(null) }
     var audio by remember { mutableStateOf<PickedAudio?>(null) }
+    // A document for Text (5.8.24): a short one goes into the box; a long one is kept here whole and translated in parts.
+    var doc by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var reading by remember { mutableStateOf(false) }
     var result by rememberSaveable { mutableStateOf<String?>(null) }
     var detected by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -87,19 +87,25 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         }
     }
 
-    // The camera app saves a full-size photo here; it's read, then deleted.
-    val shot = remember { File(ctx.cacheDir, "camera").apply { mkdirs() }.let { File(it, "photo.jpg") } }
-    // Made only when a photo is taken: nothing to look up while the screen is drawn.
-    fun shotUri() = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", shot)
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (ok) scope.launch {
+    val chooser = remember { OpenDocumentAt() }
+    val pickDoc = rememberLauncherForActivityResult(chooser) { uri ->
+        if (uri != null) scope.launch {
+            FileStart.picked(ctx, FileStart.tool("translate"), uri)
+            reading = true
+            error = null
             try {
-                photo = withContext(Dispatchers.IO) { Inputs.image(ctx, shotUri(), 2048) }
-                error = null
+                val f = withContext(Dispatchers.IO) { Docs.read(ctx, uri) }
+                val whole = (f.full ?: f.text).trim()
+                when {
+                    whole.isBlank() -> error = "No text in ${f.name}: a scanned page is an image, so use 📷 Photo (or Create → Read text) for it."
+                    whole.length <= DOC_IN_BOX -> { input = whole; doc = null }
+                    else -> { doc = f.name to whole; input = "" }
+                }
+                result = null
             } catch (e: Exception) {
-                error = e.message ?: "Couldn't read the photo."
+                error = e.message ?: "Couldn't read that file."
             } finally {
-                shot.delete()
+                reading = false
             }
         }
     }
@@ -110,8 +116,8 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
     val hasAsr = s.models.any { it.isAsr }
     val needs = when {
         !chatReady -> "Load a chat model first (Models): it does the translating."
-        mode == "photo" && !visionReady && !hasOcr -> "For photos, load a chat model that sees images, or install an OCR model."
-        mode == "voice" && !hasAsr -> "For speech, install a speech-to-text (ASR) model, e.g. Qwen3-ASR."
+        mode == "photo" && !visionReady && !hasOcr -> "For photos, load a chat model that sees images, or install a Read text (OCR) model."
+        mode == "voice" && !hasAsr -> "For speech, install a Transcribe (ASR) model, e.g. Qwen3-ASR."
         else -> null
     }
 
@@ -141,35 +147,38 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         when (mode) {
             "photo" -> {
                 Text("A menu, a sign, a letter: take a photo or choose one.", style = MaterialTheme.typography.bodySmall)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { runCatching { camera.launch(shotUri()) }.onFailure { ApiLog.add("Opening another app failed: ${it.javaClass.name}: ${it.message}\n" + it.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "App"); error = "No camera app found." } }) {
-                        Text(choiceLabel("📷", "Take a photo"))
-                    }
-                    Box(Modifier.padding(start = 8.dp)) {
-                        ImagePickerRow(emptyList(), 1, "Choose photo", st) { photo = it.firstOrNull() }
-                    }
-                }
-                photo?.let { p ->
-                    Image(p.preview.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 260.dp), contentScale = ContentScale.Fit)
-                }
+                // Camera, Gallery, Photos as on every image screen (5.8.24); no strip of recent images here.
+                ImagePickerRow(listOfNotNull(photo), 1, st, recent = false) { photo = it.firstOrNull() }
             }
             "voice" -> {
                 Text("Record someone speaking, or pick an audio file.", style = MaterialTheme.typography.bodySmall)
-                AudioInput(audio) { audio = it }
+                AudioInput(audio, fileKey = FileStart.tool("translate")) { audio = it }
             }
-            else -> Box {
-                OutlinedTextField(
-                    input, { input = it }, minLines = 4, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Text to translate") },
-                )
-                ClearX(input.isNotEmpty(), { input = "" }, Modifier.align(Alignment.BottomEnd))
+            else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // 📄 File (5.8.24): PDF (its text), Word, Excel, PowerPoint, text.
+                OutlinedButton(onClick = {
+                    chooser.start = FileStart.at(ctx, FileStart.tool("translate"))
+                    runCatching { pickDoc.launch(Docs.MIMES) }.onFailure { error = "No file picker found." }
+                }, enabled = !reading) { BtnLabel(if (reading) "Reading…" else "File", symbol = "📄") }
+                val d = doc
+                if (d != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("📄 ${d.first} · ${"%,d".format(d.second.length)} characters, translated in parts of about 6,000",
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { doc = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close) }
+                } else Box {
+                    OutlinedTextField(
+                        input, { input = it }, minLines = 4, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Text to translate") },
+                    )
+                    ClearX(input.isNotEmpty(), { input = "" }, Modifier.align(Alignment.BottomEnd))
+                }
             }
         }
         needs?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         val ready = needs == null && busy == null && when (mode) {
             "photo" -> photo != null
             "voice" -> audio != null
-            else -> input.isNotBlank()
+            else -> doc != null || input.isNotBlank()
         }
         Button(
             onClick = {
@@ -178,7 +187,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 when (mode) {
                     "photo" -> photo?.let { st.translatePhoto(it.dataUri, to, s.models, done) }
                     "voice" -> audio?.let { st.translateSpeech(it, to, s.models, done) }
-                    else -> st.translateFull(input, from, to, s.models, done)
+                    else -> st.translateFull(doc?.second ?: input, from, to, s.models, done)
                 }
             },
             enabled = ready,

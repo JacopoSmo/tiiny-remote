@@ -589,6 +589,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             kotlinx.coroutines.delay(15_000)
             chatDisk.execute {
                 if (chatFile(id).exists()) return@execute
+                FileStart.chat(id)?.let { FileStart.forget(getApplication(), it) } // where its file chooser opened
                 val prefix = id.filter { it.isLetterOrDigit() } + "_"
                 attachDir.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { it.delete() }
             }

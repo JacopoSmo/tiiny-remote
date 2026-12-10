@@ -23,7 +23,6 @@ import androidx.compose.ui.input.key.Key
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -474,10 +473,15 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             confirmButton = { TextButton(onClick = { encryptAsk = false; st.setEncrypted(current, true) }) { BtnLabel("Encrypt", symbol = "🔒") } },
             dismissButton = { TextButton(onClick = { encryptAsk = false }) { BtnLabel("Cancel", symbol = "✕") } },
         )
-        val hint = when {
+        // A problem shows always; what the model may do is an explanation (Settings → Display → Explanations).
+        val problem = when {
             model == null -> null
             !hasSearx && web -> "Web search is set to SearXNG only, but no address is set: Settings → Web search."
             (canMake || (web && hasSearx)) && !makes -> "This model isn't marked for tool use: it may not make things or search, or not reliably. Pick one marked \"Makes things\"."
+            else -> null
+        }
+        val hint = when {
+            model == null || problem != null -> null
             web && hasSearx && !canMake -> "The model may search the web and read pages."
             canMake -> (if (web && hasSearx) "The model may search the web, " else "The model may ") + "make and edit images, speak and make music, swapping models when needed (can take minutes)."
             !thinks -> "This model doesn't think before answering."
@@ -492,9 +496,11 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             else -> null
         }
         val shownHint = listOfNotNull(hint, modeNote, helperNote).joinToString(" ").ifBlank { null }
-        // On compact screens the hint shows only before the chat starts, to leave room for the conversation.
-        if (shownHint != null && (!ui.compact || msgs.isEmpty())) {
-            Text(shownHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // On compact screens these show only before the chat starts, to leave room for the conversation.
+        if (!ui.compact || msgs.isEmpty()) {
+            problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            // Before the first message always (it goes once the chat starts); later only with Explanations on.
+            shownHint?.let { if (msgs.isEmpty()) Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) else Explain(it) }
         }
         // A tapped suggestion goes alone: what's being typed and a picked picture stay for the next message.
         fun sendText(text: String, typed: Boolean) {
@@ -563,6 +569,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     }
                 }
             } else if (msgs.isEmpty()) {
+                // Always, also with Explanations off: it goes with the first message anyway.
                 SignText(
                     "Earlier chats: $SIGN_HISTORY top right. \"A3B\" models answer fast; 27B ones are slower but more careful.",
                     style = MaterialTheme.typography.bodySmall,
@@ -588,7 +595,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             // Keyed by place: a message keeps its place, so what's open in it (its thinking) stays open off screen.
             itemsIndexed(msgs, key = { i, _ -> "$current:$i" }) { i, m ->
                 val live = busy && i == msgs.lastIndex
-                // The question an answer belongs to, for "Share question and answer".
+                // The question an answer belongs to, for Share → "Question and answer".
                 val asked = msgs.getOrNull(i - 1)?.takeIf { m.role == "assistant" && it.role == "user" }?.text
                 val shownHit = hits.getOrNull(hitAt)
                 Box {
@@ -763,6 +770,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             AttachButton(
                 st = st,
                 seesImages = model?.seesImages == true,
+                fileKey = FileStart.chat(current),
                 // Up to 3 images a message (1 for a model that refused more before).
                 onImage = { p ->
                     val most = MultiImage.max(ctx, model?.id)

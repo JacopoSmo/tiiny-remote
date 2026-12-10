@@ -10,6 +10,36 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.24
+- **Choosing a source, the same everywhere:** 📷 Camera, Gallery (what you made) and 🖼 Photos (the phone's), A to Z,
+  on Describe, Edit, Read text, 3D, Video's first frame and Translate; Describe and Edit had no Gallery, and Create's
+  tools had no camera. "From your images" (your newest images) is on every image screen but Translate. Read text has
+  📄 File too, instead of one "Choose an image or document".
+- **Short names in ＋:** Camera, Files, Gallery, Photos in Chat and Code; Gallery has its own sign.
+- **Audio:** 📄 File, Gallery, 🎙 Record (they were "Pick a file" or "Upload…", "From your audio" and Record).
+- **The file chooser opens where you were:** each chat, Code project and Create tool keeps the folder of its last
+  file; anything new starts on the phone's main storage (it opened in the last folder used anywhere). A phone's
+  chooser may ignore the suggestion.
+- **Translate a document:** Text has 📄 File (PDF with a text layer, Word, Excel, PowerPoint, text). A long text is
+  translated in parts of about 6,000 characters until it's all done; before, everything after the first 16,000
+  characters was left out without a word.
+- **Settings → Display → Explanations:** on to start with; off hides the grey lines that explain a screen, for
+  when you know the app. "?" still explains everything; warnings, states, counts and long-press notes stay. A chat's
+  warnings (no SearXNG address, a model not made for tools) now show in red.
+- **Transcribe (ASR) and Read text (OCR):** the names everywhere (Models' types and lines, Always ready, messages,
+  Start); in Create the task buttons are just ASR and OCR, to save room.
+- **Shorter names:** menus and buttons say just what they are (Settings: Pictograms only, Quiet / Standard, Shown 👍,
+  Mode Auto (Phone), Auto / Square / Tall, Emoji / Lines, Wallpaper after the designed styles, SearXNG, else phone;
+  Save and test, Add Proton, Make a token, Download missing, Built-in set, Edit, New chat, Don't warn again…); what
+  they leave out is in "?". An answer's Share menu: Answer, Copy both, Question and answer. Code → GitHub's long
+  paragraph moved into "?".
+- **Settings' "?" in the order of Settings:** a step per section, A to Z, each saying where it is; Web search has
+  its own step now.
+- **Create stays at the top:** opening a tool with an earlier result no longer scrolls down to it; a result that
+  finishes while you watch still does.
+- **Long press explains while you hold:** a sign-only button's note comes once it's been held about half a second,
+  as Android's own tooltips do (it came only when the finger was lifted). Lifting it afterwards still doesn't tap.
+
 ## What's new in 5.8.23 (NAS agent 2.9.7)
 - **A locked Tiiny is said as one thing:** after a restart the Tiiny answers 502 until it's unlocked. The System test
   and the night checks now say "locked after a restart" once, instead of 7 ✗ for TiinyOS, Token count, Model Store, the

@@ -337,7 +337,7 @@ fun AppRoot(vm: MainViewModel) {
     CompositionLocalProvider(
         LocalDensity provides appDensity,
         LocalAppDensity provides appDensity,
-        LocalUi provides UiPrefs(compact = compact, enterSends = s.settings.enterSends, labels = s.settings.labels),
+        LocalUi provides UiPrefs(compact = compact, enterSends = s.settings.enterSends, labels = s.settings.labels, explain = s.settings.explanations),
         LocalModelShop provides ModelShop(
             store = s.store, installed = s.models.map { it.id }.toSet(), downloading = s.downloads.map { it.id }.toSet(),
             showRecs = s.settings.showRecs, download = { id, name -> vm.download(id, name) }, loadStore = { vm.loadStore() },
@@ -579,7 +579,7 @@ fun AppRoot(vm: MainViewModel) {
                 Column(horizontalAlignment = Alignment.End) {
                     TextButton(onClick = { vm.answerFaultWarn("first") }) { BtnLabel("Unload ${w.other.name} first", symbol = "⊘") }
                     TextButton(onClick = { vm.answerFaultWarn("anyway") }) { BtnLabel("Load anyway", symbol = "▶") }
-                    TextButton(onClick = { vm.answerFaultWarn("silence") }) { BtnLabel("Don't warn again for this pair", symbol = "✓") }
+                    TextButton(onClick = { vm.answerFaultWarn("silence") }) { BtnLabel("Don't warn again", symbol = "✓") }
                 }
             },
             dismissButton = { TextButton(onClick = { vm.answerFaultWarn("cancel") }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },

@@ -137,7 +137,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⚠" to "A problem, or an NPU fault (Activity → NPU faults); Test: warn again for every pair; a red button's second tap (Really …?)",
         HistoryIcon to "History: earlier chats, past speed tests",
         Icons.Filled.Add to "New chat; Create a project, add an account; beside the message (Chat, Code): attach an image or a file",
-        MicIcon to "Dictate a message (needs a speech-to-text model)",
+        MicIcon to "Dictate a message (needs a Transcribe (ASR) model)",
         SaveIcon to "Chat: green, chats are saved; red, incognito",
         "🧭" to "Models: help me choose a model (asks the chat)",
         "👍" to "Recommended model (Models → 👍 at the top: the whole set, and why; beside a model: for what it's recommended; the 👍 chip: only the recommended)",
@@ -181,7 +181,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔁" to "Another model: an answer's question asked of a model you pick (its answer comes at the end, named)",
         "↺" to "Settings: A–Z order again (after you dragged sections; long-press a title to drag it); Restart the Tiiny; Restore a backup",
         "◎" to "Full size: a chat image kept as it is (the others shrink to ${ChatImages.SMALL} px once you send the next message)",
-        "🖼" to "A message's images: tap one to attach it again",
+        "🖼" to "Photos: images from the phone; a message's images (tap one to attach it again)",
         "✨" to "Start: what you can do, as tasks",
         "🏆" to "Statistics: the best of a column (fastest, quickest, best grade)",
         "✦" to "The Tiiny's AI writes it anew: improve a prompt, review the recommendations, a new Quality set",
@@ -198,12 +198,12 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "💬" to "Continue in chat (Automate's results)",
         "🎲" to "Roll: a new random seed or example",
         "💡" to "An example to start from",
-        "🎧" to "Audio you made before (Create)",
+        "🎧" to "Audio (Create)",
         "🎵" to "Continue a song to its full length",
         "⛶" to "Full view of a result",
         "⤴" to "Push to GitHub (Code)",
         "🧹" to "Clear this conversation (Code; asks first), or what you drew (Edit a part of an image)",
-        "📷" to "Take a photo (Translate)",
+        "📷" to "Camera: take a photo (Chat, Code, Create, Translate)",
         "👁" to "Show or hide (a password, a token)",
         "👋" to "The welcome tour again (Settings, at the bottom)",
         "‹" to "Previous (in the full view)",
@@ -212,7 +212,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🏷" to "Suggest tags (Create → Song); Classification",
         "👂" to "Auto-transcribe a voice recording (Create → Voice); Transcribe",
         "🎙" to "A voice you saved (Create → Voice)",
-        "📄" to "A file: attach one (Chat, Code), a new file (Code), a document on Start",
+        "📄" to "File(s): attach (Chat, Code), read or translate (Create, Translate), a new file (Code), a document on Start",
         "⚙" to "Keep it loaded (Test → Decision test); settings of a part",
         // The welcome tour's and What's new's topics, one sign each (5.8.22: all in one row stacked into a tall column).
         "🎨" to "Tour: your look (Settings → Display)",
@@ -291,11 +291,11 @@ internal fun PictogramLegend(onClose: () -> Unit) {
                         }
                         "Model types" -> for (ty in listOf("ASR", "Image-Text-to-Text", "Image-to-3D", "Image-to-Image", "Image-to-Text", "Image-to-Video", "Music Generation",
                             "Text Classification", "Text Embedding", "Text Generation", "Text Reranking", "Text-to-3D", "Text-to-Image", "Text-to-Speech",
-                            "Text-to-Video", "Translation")) Row(verticalAlignment = Alignment.CenterVertically) {
+                            "Text-to-Video", "Translation").sortedBy { modelType(it).lowercase() }) Row(verticalAlignment = Alignment.CenterVertically) {
                             SignText(typeIcon(ty), modifier = Modifier.width(36.dp))
-                            Text(ty, style = MaterialTheme.typography.bodyMedium)
+                            Text(modelType(ty), style = MaterialTheme.typography.bodyMedium)
                         }
-                        "Pages" -> for ((icon, what) in listOf(GalleryIcon to "Gallery: everything made", TranslateIcon to "Translate: text, photos, speech",
+                        "Pages" -> for ((icon, what) in listOf(GalleryIcon to "Gallery: everything made; pick from it (Chat, Code, Create, Translate)", TranslateIcon to "Translate: text, photos, speech",
                             AutomationIcon to "Automate: $SIGN_AGENT agents, $SIGN_PROCESS processes", CodeIcon to "Code: 💬 ask, 🛠 build, 🎓 learn")) Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.width(36.dp)) { Icon(icon, null, Modifier.size(18.dp)) }
                             SignText(what, style = MaterialTheme.typography.bodyMedium)
@@ -314,7 +314,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
 internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val cur = s.settings
     // Display changes save at once; they shouldn't reset what is being typed in the other fields.
-    val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, easyToHelper = false, helperOn = true, autoHelper = false, decisionModel = "", keepPicks = emptyMap(), nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, showRecs = true, appLock = false, lockAfter = 0, hideRecents = false)
+    val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, easyToHelper = false, helperOn = true, autoHelper = false, decisionModel = "", keepPicks = emptyMap(), nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, explanations = true, showRecs = true, appLock = false, lockAfter = 0, hideRecents = false)
     var url by rememberDraft(formKey, "settings.url") { cur.tiinyUrl }
     var key by rememberDraft(formKey, "settings.key") { cur.apiKey }
     var host by rememberDraft(formKey, "settings.host") { cur.nasHost }
@@ -408,12 +408,17 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         val version = remember { AppUpdate.installed(ctx) }
         val secDisplay: @Composable () -> Unit = {
             Fold("set_display", "Display", listOf(LAYOUTS.firstOrNull { it.first == cur.layout }?.second, Look.STYLES.firstOrNull { it.first == cur.style }?.second, "text " + (TEXT_SCALES.firstOrNull { it.first == cur.textScale }?.second ?: "normal")).filterNotNull().joinToString(" · "), open = false) {
-            Text("Changes apply right away.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Explain("Changes apply right away.")
             // A–Z by name (a hint stays under its setting).
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(checked = cur.enterSends, onCheckedChange = { vm.setDisplay(cur.copy(enterSends = it)) })
                 Spacer(Modifier.width(10.dp))
                 Text("Enter key sends messages in Chat and Code (Shift+Enter for a new line), for the hardware keyboard")
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(checked = cur.explanations, onCheckedChange = { vm.setDisplay(cur.copy(explanations = it)) })
+                Spacer(Modifier.width(10.dp))
+                Text("Explanations: the grey lines that explain a screen (off: only \"?\" explains; warnings stay)")
             }
             var legend by remember { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -426,22 +431,18 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
             if (legend) PictogramLegend { legend = false }
             SettingDropdown("Layout", LAYOUTS, cur.layout) { vm.setDisplay(cur.copy(layout = it)) }
-            Text(
-                "Square · compact: sections in the ☰ sidebar, a slim top bar and the chat options on one line: more room for content.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Explain("Square: sections in the ☰ sidebar, a slim top bar and the chat options on one line: more room for content.")
             SettingDropdown("Mode", THEMES, cur.theme) { vm.setDisplay(cur.copy(theme = it)) }
             SettingDropdown(
                 "Pictograms",
-                listOf("emoji" to "Colourful (the phone's emoji)", "lines_colour" to "Line icons (colourful)", "lines_style" to "Line icons (the style's colour)"),
+                listOf("emoji" to "Emoji", "lines_colour" to "Lines, coloured", "lines_style" to "Lines, plain"),
                 if (!cur.lineIcons) "emoji" else if (cur.lineColour) "lines_colour" else "lines_style",
             ) { vm.setDisplay(cur.copy(lineIcons = it != "emoji", lineColour = it == "lines_colour")) }
-            SettingDropdown("Recommended models", listOf("hidden" to "Hidden", "shown" to "Shown (👍 in the model menus)"), if (cur.showRecs) "shown" else "hidden") {
+            SettingDropdown("Recommended models", listOf("hidden" to "Hidden", "shown" to "Shown 👍"), if (cur.showRecs) "shown" else "hidden") {
                 vm.setDisplay(cur.copy(showRecs = it == "shown"))
             }
             SettingDropdown("Size of everything", UI_SCALES, cur.uiScale) { vm.setDisplay(cur.copy(uiScale = it)) }
-            SettingDropdown("Status bar", listOf("quiet" to "Quiet (one thin line)", "standard" to "Standard (coloured)"), if (cur.quietStatus) "quiet" else "standard") {
+            SettingDropdown("Status bar", listOf("quiet" to "Quiet", "standard" to "Standard"), if (cur.quietStatus) "quiet" else "standard") {
                 vm.setDisplay(cur.copy(quietStatus = it == "quiet"))
             }
             SettingDropdown("Style", Look.STYLES, cur.style) { vm.setDisplay(cur.copy(style = it)) }
@@ -511,11 +512,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", symbol = "↺") }
             }
-            Text(
-                "Both unload the models and stop what's running. After a restart it's locked until unlocked (automatic with the saved password); after power off, its power button starts it again.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Explain("Both unload the models and stop what's running. After a restart it's locked until unlocked (automatic with the saved password); after power off, its power button starts it again.")
             powerAsk?.let { restart ->
                 val running = s.models.any { it.busy } || s.downloads.isNotEmpty()
                 ScaledAlertDialog(
@@ -547,11 +544,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         val secUnlock: @Composable () -> Unit = {
             Fold("set_unlock", "Unlocking after a restart", (if (cur.tiinyPassword.isNotBlank()) "Tiiny password saved" else "No Tiiny password") + (if (cur.nasHost.isNotBlank()) " · NAS fallback ${cur.nasHost}" else ""), open = false) {
             SecretField(tpw, { tpw = it }, "Tiiny password (the one tiiny login asks for)")
-            Text(
-                "Used to unlock the Tiiny directly. It goes only to the Tiiny and is stored encrypted on this phone.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Explain("Used to unlock the Tiiny directly. It goes only to the Tiiny and is stored encrypted on this phone.")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(checked = auto, onCheckedChange = { auto = it })
                 Spacer(Modifier.width(10.dp))
@@ -588,7 +581,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             OutlinedTextField(
                 value = cmd,
                 onValueChange = { cmd = it },
-                label = { Text("Unlock command (advanced)") },
+                label = { Text("Unlock command") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2,
             )
@@ -601,7 +594,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     vm.testNas()
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { BtnLabel("Save and test NAS login", symbol = "🔌") }
+            ) { BtnLabel("Save and test", symbol = "🔌") }
             DangerButton("Forget saved NAS key", onClick = { vm.forgetHostKey() }, twice = true)
 
             }
@@ -615,16 +608,12 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             OutlinedTextField(
                 value = tunnel,
                 onValueChange = { tunnel = it },
-                label = { Text("Tunnel name, exactly as in the WireGuard app") },
+                label = { Text("Tunnel name") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Text(
-                "In the WireGuard app, turn on Settings → \"Allow remote control apps\" so this app can switch the " +
-                    "tunnel. Then allow it here once.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Explain("In the WireGuard app, turn on Settings → \"Allow remote control apps\" so this app can switch the " +
+                    "tunnel. Then allow it here once.")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 when {
                     !s.vpn.wireguardInstalled -> Text("WireGuard app not found on this phone.", style = MaterialTheme.typography.bodyMedium)
@@ -644,13 +633,9 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Spacer(Modifier.width(10.dp))
                 Text("…and off again when I'm back on my home network")
             }
-            Text(
-                "Home is recognised by your Wi-Fi having the Tiiny's address range (e.g. 192.168.3.x); no location " +
+            Explain("Home is recognised by your Wi-Fi having the Tiiny's address range (e.g. 192.168.3.x); no location " +
                     "access is needed. Automatic switching runs while this app is open and pauses for 10 minutes after " +
-                    "you switch the VPN yourself.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+                    "you switch the VPN yourself.")
 
             // A Save in every section with fields (5.8.22: only "Unlocking after a restart" had one; edits elsewhere were lost).
             if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓") }
@@ -667,11 +652,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
-            Text(
-                "Lets chat models search the web and read pages (\"Web search\" in the Chat tab). Pages are always opened by this phone.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Explain("Lets chat models search the web and read pages (\"Web search\" in the Chat tab). Pages are always opened by this phone.")
             var searxGuide by remember { mutableStateOf(false) }
             TextButton(onClick = { searxGuide = true }) { BtnLabel("Set up SearXNG", symbol = "📜", tag = "SearXNG") }
             if (searxGuide) TerminalGuide(
@@ -680,9 +661,9 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             ) { searxGuide = false }
             Text("Search with", style = MaterialTheme.typography.labelLarge)
             for ((v, label) in listOf(
-                "auto" to "Your SearXNG when reachable, else the phone (works anywhere)",
-                "searx" to "Only your SearXNG (at home or on the VPN)",
-                "phone" to "Only the phone (never the NAS)",
+                "auto" to "SearXNG, else phone",
+                "searx" to "Only SearXNG",
+                "phone" to "Only the phone",
             )) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     RadioButton(selected = searchMode == v, onClick = { searchMode = v; searxTest = null })
@@ -691,11 +672,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
             if (searchMode != "searx") {
                 SecretField(tavily, { tavily = it; searxTest = null }, "Tavily API key (optional)")
-                Text(
-                    "With a Tavily key (free: 1,000 searches a month at tavily.com) the phone searches there; without, Bing, DuckDuckGo, then Wikipedia. News: Google News and Bing News. The log shows which one answered.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Explain("With a Tavily key (free: 1,000 searches a month at tavily.com) the phone searches there; without, Bing, DuckDuckGo, then Wikipedia. News: Google News and Bing News. The log shows which one answered.")
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = {
@@ -731,12 +708,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("🌡 Heat alert above ${heatLimit.toInt()} °C", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "A notification when the Tiiny's hottest sensor goes above it (needs its temperatures: the NAS agent reads them). " +
-                            "While the app is away, with Stay connected on, checked every 5 minutes. Create warns before a long job too.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Explain("A notification when the Tiiny's hottest sensor goes above it (needs its temperatures: the NAS agent reads them). " +
+                            "While the app is away, with Stay connected on, checked every 5 minutes. Create warns before a long job too.")
                 }
                 Switch(checked = heatOn, onCheckedChange = { heatOn = it; HeatAlert.set(ctx, it, heatLimit.toInt()); if (it) askIfNeeded() })
             }
@@ -753,11 +726,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Keep working in the background", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Jobs, answers, tests and downloads go on when you switch away or lock the phone (quiet notification until done).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Explain("Jobs, answers, tests and downloads go on when you switch away or lock the phone (quiet notification until done).")
                 }
                 Switch(checked = cur.keepRunning, onCheckedChange = {
                     vm.setDisplay(cur.copy(keepRunning = it))
@@ -769,12 +738,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Notify when a job is done", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "A notification when a creation, chat answer, speed test or model download finishes while the app " +
-                            "isn't on screen.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Explain("A notification when a creation, chat answer, speed test or model download finishes while the app " +
+                            "isn't on screen.")
                 }
                 Switch(checked = cur.notifyDone, onCheckedChange = {
                     vm.setDisplay(cur.copy(notifyDone = it))
@@ -784,11 +749,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Stay connected in the background", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "A silent notification keeps the app checking the Tiiny every minute (every 5 minutes with the screen off, 15 on battery saver; a locked Tiiny still every minute), so it unlocks it after a restart, also with the app closed or swiped away. A little battery.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Explain("A silent notification keeps the app checking the Tiiny every minute (every 5 minutes with the screen off, 15 on battery saver; a locked Tiiny still every minute), so it unlocks it after a restart, also with the app closed or swiped away. A little battery.")
                 }
                 Switch(checked = cur.stayConnected, onCheckedChange = {
                     vm.setStayConnected(it)
@@ -800,47 +761,31 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("🩺 System test each night", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "From 3:00, once a day: in the background, or in the morning once the phone is online again (flight mode at night is fine). The NAS agent checks its side at 03:40 (agent 2.9.5). A notification only when something fails (a newer app version doesn't count); tapping it opens 🔬 Analyse.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Explain("From 3:00, once a day: in the background, or in the morning once the phone is online again (flight mode at night is fine). The NAS agent checks its side at 03:40 (agent 2.9.5). A notification only when something fails (a newer app version doesn't count); tapping it opens 🔬 Analyse.")
                 }
                 Switch(checked = nightOn, onCheckedChange = { nightOn = it; NightCheck.set(ctx, it); if (it) askIfNeeded() })
             }
-            Text(
-                "The log (with Share) is on the Activity page.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Explain("The log (with Share) is on the Activity page.")
 
             }
         }
         val secReady: @Composable () -> Unit = {
             Fold("set_ready", "Always ready", if (keptN == 0) "None kept loaded" else "$keptN small model${if (keptN != 1) "s" else ""} kept loaded", open = false,
                 modifier = Modifier.bringIntoViewRequester(readyAt), openNow = readyFocus == "ready") {
-            Text(
-                "Small models kept loaded whenever there's room on the NPU, so they start at once instead of loading first. " +
+            Explain("Small models kept loaded whenever there's room on the NPU, so they start at once instead of loading first. " +
                     "Nothing is unloaded for them; they come back by themselves once there's room again. Unloading a kept one yourself " +
-                    "switches it off here; another of the same kind (loaded for one job) doesn't.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                "Tap a model's name to choose another: the 👍 ones are recommended (the first for the smallest NPU share, the " +
-                    "second often better). The careful chat models need room beside all of them.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+                    "switches it off here; another of the same kind (loaded for one job) doesn't.")
+            Explain("Tap a model's name to choose another: the 👍 ones are recommended (the first for the smallest NPU share, the " +
+                    "second often better). The careful chat models need room beside all of them.")
             // In the alphabetical order of their names; the slot's recommendation task picks its 👍 models.
             data class Slot(val label: String, val on: Boolean, val task: String, val kind: (ModelInfo) -> Boolean)
             for (slot in listOf(
                 Slot("🔀 Decision model (chosen in Test → Decision test; with Thinking on Auto: how deeply to think, easy questions to the helper)", cur.keepDecide, "decide") { it.isDecider },
                 Slot("🔗 Embedding (searches projects' files by meaning)", cur.keepEmbed, "embed") { it.isEmbedder },
-                Slot("$SIGN_OCR OCR (text from photos)", cur.keepOcr, "ocr") { it.isOcr },
+                Slot("$SIGN_OCR Read text (OCR): text from photos", cur.keepOcr, "ocr") { it.isOcr },
                 Slot("🗣 Read aloud (Read a text, the chat's speak)", cur.keepTts, "speechfast") { it.isSpeech },
                 Slot("🥇 Reranker (sorts what projects' search found)", cur.keepRerank, "rerank") { it.isReranker },
-                Slot("👂 Speech-to-text (dictation, Translate speech, ASR)", cur.keepAsr, "transcribe") { it.isAsr },
+                Slot("👂 Transcribe (ASR): dictation, Translate speech", cur.keepAsr, "transcribe") { it.isAsr },
             )) {
                 // As Always ready sees them: a model that keeps failing to load isn't offered.
                 val mine = s.models.filter { slot.kind(it) && it.id !in s.unavailable }
@@ -942,12 +887,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Beta: new versions a day early", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "Each new version as soon as it's built; everyone else gets it a day later. The same app, updated as now. " +
-                                "Switched off, you keep your version until the normal one catches up (Android can't go back to an older one).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Explain("Each new version as soon as it's built; everyone else gets it a day later. The same app, updated as now. " +
+                                "Switched off, you keep your version until the normal one catches up (Android can't go back to an older one).")
                     }
                     Switch(checked = beta, onCheckedChange = { beta = it; AppUpdate.setBeta(ctx, it); release = null; updNote = null })
                 }
@@ -955,12 +896,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Check for updates once a day", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Looks for a newer ${if (AppUpdate.experimental(ctx)) "experimental version" else "version"} on GitHub " +
-                            "and sends a notification when there is one. Updating is always your tap.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Explain("Looks for a newer ${if (AppUpdate.experimental(ctx)) "experimental version" else "version"} on GitHub " +
+                            "and sends a notification when there is one. Updating is always your tap.")
                 }
                 Switch(checked = cur.dailyUpdateCheck, onCheckedChange = {
                     vm.setDisplay(cur.copy(dailyUpdateCheck = it))

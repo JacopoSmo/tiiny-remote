@@ -235,7 +235,7 @@ internal fun TiinyCopiesDialog(st: StudioViewModel, onClose: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "The Tiiny keeps a copy of every text it answers, by day: chats from every app (incognito ones too), and what Create, " +
-                        "the Gallery and Translate send as text (Describe, OCR, Improve prompt, lyrics, translations). " +
+                        "the Gallery and Translate send as text (Describe, Read text, Improve prompt, lyrics, translations). " +
                         "Images, sound and videos it doesn't keep. Only whole days can be deleted.",
                     style = MaterialTheme.typography.bodySmall,
                 )

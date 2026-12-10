@@ -22,6 +22,14 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.24" to listOf(
+            Item("📷", "Camera, Gallery, Photos", "The same three, A to Z, wherever an image is the source; Read text adds File.", "create", "Create"),
+            Item("📄", "Translate a document", "Translate → Text → File; a long one is translated in parts until it's all done.", "translate", "Translate"),
+            Item("📂", "Files open where you were", "Each chat, project and Create tool remembers its last folder; new ones start on the main storage."),
+            Item("💬", "Explanations on or off", "Settings → Display → Explanations: off hides the grey lines that explain a screen; \"?\" still explains.", "settings", "Settings"),
+            Item("👂", "Transcribe (ASR), Read text (OCR)", "Named by what they do, everywhere; in Create the buttons are just ASR and OCR."),
+            Item("👆", "Long press explains sooner", "A sign-only button's note comes while you still hold it, after about half a second."),
+        ),
         "5.8.23" to listOf(
             Item("🔒", "Locked, said once", "After a restart the System test and the night checks say \"locked after a restart\" once, not a ✗ for everything it stops.", "systemtest", "Test"),
         ),

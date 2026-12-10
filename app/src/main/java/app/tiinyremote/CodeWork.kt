@@ -155,6 +155,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteProject(p: String) {
         if (_busy.value != null) { _note.value = "Wait until the answer is finished first."; return }
         dir(p).deleteRecursively()
+        FileStart.code(p)?.let { FileStart.forget(getApplication(), it) } // where its file chooser opened
         _projects.value = listProjects()
         switchTo(_projects.value.firstOrNull())
     }

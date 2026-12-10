@@ -311,7 +311,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             (early || listOf(CUT_NOTE, NO_ROOM_NOTE, STOPPED_SENDING_NOTE).any { it in lastCode.text })
         if (busy == null && (moreRoomFits || msgs.any { it.role == "user" } || codeEditUndo != null)) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             if (moreRoomFits) TextButton(onClick = { cv.againWithMoreRoom()?.let { q -> input = q } }) { BtnLabel("Again with more room", symbol = "↻") }
-            if (msgs.any { it.role == "user" }) TextButton(onClick = { cv.editLast()?.let { q -> input = q } }) { BtnLabel("Edit my last request", symbol = "✎") }
+            if (msgs.any { it.role == "user" }) TextButton(onClick = { cv.editLast()?.let { q -> input = q } }) { BtnLabel("Edit", symbol = "✎") }
             if (codeEditUndo != null) TextButton(onClick = { cv.undoEdit(); input = "" }) { BtnLabel("Undo the edit", symbol = "↶") }
         }
         if (model != null && !model.makesThings && mode == "build") Text(
@@ -360,6 +360,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             AttachButton(
                 st = st,
                 seesImages = model?.seesImages == true,
+                fileKey = FileStart.code(current),
                 // Up to 3 images a message (1 for a model that refused more before), as in Chat.
                 onImage = { p ->
                     val most = MultiImage.max(ctx, model?.id)
@@ -754,13 +755,9 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                 // As the API key in Settings (5.8.22): 👁 Show (the phone's unlock first with the app lock on), and no
                 // screenshots while it's shown.
                 SecretField(token, { token = it }, "Token")
-                Text(
-                    "A fine-grained token with \"Contents: read and write\" (and \"Administration: write\" to make new repositories), " +
-                        "only for the repositories you choose. Kept encrypted on this phone. Public repositories can be copied without one.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(onClick = { uri.openUri("https://github.com/settings/personal-access-tokens/new") }) { BtnLabel("Make a token on github.com", symbol = SIGN_WEB) }
+                Explain("A fine-grained token with \"Contents: read and write\" (and \"Administration: write\" to make new repositories), " +
+                        "only for the repositories you choose. Kept encrypted on this phone. Public repositories can be copied without one.")
+                TextButton(onClick = { uri.openUri("https://github.com/settings/personal-access-tokens/new") }) { BtnLabel("Make a token", symbol = SIGN_WEB) }
                 if (token != cv.githubToken()) TextButton(onClick = { cv.setGithubToken(token) }) { BtnLabel("Save the token", symbol = SIGN_SAVE) }
                 HorizontalDivider()
                 if (project != null) {
@@ -812,21 +809,13 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                         OutlinedButton(onClick = { cv.setGithubToken(token); cv.pullRequest(message) }, enabled = busy == null && token.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, token.isBlank() to "Needs the GitHub token (the field at the top)."))) {
                             BtnLabel("Pull request into ${target.default}", symbol = "⇄")
                         }
-                    Text(
-                        "Pull brings what changed on GitHub since the last copy, push or pull (a copy of the project is kept first: " +
-                            "↶ Undo a round); a file changed on both sides is listed for you to choose. Push sends the project's " +
-                            "files in one commit, and asks you to pull first when GitHub has newer changes; files only on GitHub stay, unless they came from here and " +
-                            "were deleted here. A branch that isn't there yet is made from the main branch. After a push to it, " +
-                            "Pull request opens on github.com, to see the changes and merge them (the token needs Pull requests: read and write).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    // How Pull and Push work: in "?" (5.8.24: a long paragraph here).
                     HorizontalDivider()
                 }
                 Text("Copy a repository into a new project", style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(value = from, onValueChange = { from = it }, singleLine = true, label = { Text("owner/repository or its link") }, modifier = Modifier.fillMaxWidth())
                 OutlinedButton(onClick = { if (token.isNotBlank()) cv.setGithubToken(token); cv.importRepo(from, "") }, enabled = busy == null && from.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, from.isBlank() to "Enter owner/repository or its link first."))) { BtnLabel("Copy it here", symbol = "⤓") }
-                Text("Text files up to 300 KB (at most 400); images and other binary files are left out.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Explain("Text files up to 300 KB (at most 400); images and other binary files are left out.")
                 busy?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             }
         },

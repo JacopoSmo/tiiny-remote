@@ -25,7 +25,6 @@ import android.content.pm.PackageManager
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -112,9 +111,12 @@ internal fun ToolScreen(tool: Tool, s: UiState, vm: MainViewModel, st: StudioVie
     val scroll = rememberScrollState()
     val job by st.job.collectAsState()
     val mine = job?.takeIf { it.tool == tool.id }
-    // When this tool's job finishes, scroll down to the result.
+    // When this tool's job finishes while you watch, scroll down to the result (5.8.24: opening the tool later, with an
+    // earlier result there, scrolled down too; now it stays at the top).
+    var sawRunning by remember { mutableStateOf(false) }
     LaunchedEffect(mine?.running, mine?.result?.id, mine?.error) {
-        if (mine != null && mine.running != true) scroll.animateScrollTo(scroll.maxValue)
+        if (mine?.running == true) sawRunning = true
+        else if (mine != null && sawRunning) { sawRunning = false; scroll.animateScrollTo(scroll.maxValue) }
     }
     Column(
         Modifier

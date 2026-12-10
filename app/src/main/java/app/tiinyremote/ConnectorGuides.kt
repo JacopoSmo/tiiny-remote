@@ -182,7 +182,7 @@ internal val PROTON_STEPS = listOf(
     "8. After about 30 seconds: it should say Up, and its log shouldn't show FATA or \"Failed to launch\"." to
         "sudo docker ps --filter name=protonmail-bridge; sudo docker logs --tail 15 protonmail-bridge",
     "## Here" to "",
-    "9. Tap ＋ Add Proton (Bridge on the NAS) (or edit your Proton account): server = your NAS's address, port 1143, SSL/TLS off, " +
+    "9. Tap ＋ Add Proton (or edit your Proton account): server = your NAS's address, port 1143, SSL/TLS off, " +
         "\"Own certificate\" on; user and Bridge password from info." to "",
     "10. Save, then Test: the first test pins the Bridge's certificate. Tested before with another Bridge? Tap Forget certificate first." to "",
     "## If Test fails" to "",

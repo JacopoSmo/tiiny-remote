@@ -63,16 +63,12 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatSort("Shortest wait", compareBy<ChatStats> { it.firstWord.real() ?: Double.MAX_VALUE }),
                         ), centre = true
                     )
-                    Text(
-                        "Every chat answer of 50 tokens or more is measured; the middle value is shown, so one odd answer doesn't count much. " +
+                    Explain("Every chat answer of 50 tokens or more is measured; the middle value is shown, so one odd answer doesn't count much. " +
                             "Alone / Beside: tokens per second with no other model writing, and beside another. First word: seconds until anything " +
                             "appears, thinking included; Answer starts: until the answer itself. Reused: how much of the chat the Tiiny kept from " +
                             "the answer before (its own count, chats of ${ChatWaits.REUSE_FROM}+ tokens); high is good. Qwen3.5, 3.6 and 3.8 keep a chat " +
                             "only from about 4,000 tokens on. By chat length: the first word's wait in short, medium and long chats; when long is " +
-                            "much higher, a fresh chat is quicker.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                            "much higher, a fresh chat is quicker.")
                     HorizontalDivider()
                 }
                 if (all.isEmpty()) {
@@ -105,8 +101,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                         StatSort("Quickest helper", compareBy<PairStats> { it.smallJob.real() ?: Double.MAX_VALUE }.thenByDescending { it.smallRate.real() ?: -1.0 }),
                     ), centre = true
                 )
-                Text(
-                    "Each pair over all its tests (averages). Main t/s / Helper t/s: tokens per second, each alone, writing a story. " +
+                Explain("Each pair over all its tests (averages). Main t/s / Helper t/s: tokens per second, each alone, writing a story. " +
                         "Main code t/s: the main model writing code; with the Tiiny's speculative decoding it can be much faster than prose " +
                         "(the draft's guesses are accepted far more often), so it's the speed for Code. Main writes: the main model's own figure " +
                         "for writing alone (prose / code), without the wait for the first word, where the Tiiny reports it. " +
@@ -118,10 +113,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                         "thinking): the real wait for a side job. Condenses pages: yes when the helper writes at least 25% faster than the main " +
                         "model, so it also condenses web pages for the chat. 🏆 the best of a column. * outliers were left out. ⚠ an NPU fault or " +
                         "a hot Tiiny (80 °C or more) during a test: its numbers may be low." +
-                        pairs.firstOrNull { it.note.isNotBlank() }?.let { " Latest: ${it.note}." }.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                        pairs.firstOrNull { it.note.isNotBlank() }?.let { " Latest: ${it.note}." }.orEmpty())
             }
         },
         confirmButton = {

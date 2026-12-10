@@ -22,10 +22,10 @@ import androidx.compose.ui.unit.sp
  */
 object Look {
     val STYLES = listOf(
-        "wallpaper" to "Colours from your wallpaper (standard)",
         "a" to "A · Ink & Paper",
         "b" to "B · Graphite & Brass",
         "c" to "C · Alpine Slate",
+        "wallpaper" to "Wallpaper", // the standard: listed after the designed ones (5.8.24)
     )
 
     private class Tones(

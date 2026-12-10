@@ -301,8 +301,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val free = 100 - NPU_MARGIN - models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
         // What, its recommendation task (kept loaded: picked for a small NPU share), and which models are of its kind.
         val wanted = listOfNotNull(
-            if (st.keepAsr) Triple("speech-to-text", "transcribe") { m: ModelInfo -> m.isAsr } else null,
-            if (st.keepOcr) Triple("OCR", "ocr") { m: ModelInfo -> m.isOcr } else null,
+            if (st.keepAsr) Triple("Transcribe (ASR)", "transcribe") { m: ModelInfo -> m.isAsr } else null,
+            if (st.keepOcr) Triple("Read text (OCR)", "ocr") { m: ModelInfo -> m.isOcr } else null,
             if (st.keepEmbed) Triple("projects' search", "embed") { m: ModelInfo -> m.isEmbedder } else null,
             if (st.keepRerank) Triple("projects' search order", "rerank") { m: ModelInfo -> m.isReranker } else null,
             if (st.keepTts) Triple("reading aloud", "speechfast") { m: ModelInfo -> m.isSpeech } else null,
@@ -584,8 +584,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 keepTts = s0.keepTts && !model.isSpeech, keepDecide = s0.keepDecide && !model.isDecider,
             ))
             val what = when {
-                model.isAsr -> "speech-to-text"
-                model.isOcr -> "OCR"
+                model.isAsr -> "Transcribe (ASR)"
+                model.isOcr -> "Read text (OCR)"
                 model.isEmbedder -> "the embedding model"
                 model.isSpeech -> "reading aloud"
                 model.isDecider -> "the decision model"

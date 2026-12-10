@@ -56,7 +56,7 @@ object WhyOff {
 
 /**
  * A long press on a sign-only control says what it is and does (5.8.21), as a short note: the word that isn't
- * written beside it. The control's own tap is untouched.
+ * written beside it. It comes while the finger is still down (5.8.24). The control's own tap is untouched.
  */
 fun Modifier.hint(text: String): Modifier = composed {
     val ctx = LocalContext.current
@@ -64,18 +64,23 @@ fun Modifier.hint(text: String): Modifier = composed {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             var moved = false
+            var said = false
             while (true) {
-                val e = awaitPointerEvent(PointerEventPass.Initial)
-                val c = e.changes.firstOrNull { it.id == down.id } ?: break
-                if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
-                if (!c.pressed) {
-                    if (!moved && c.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) {
-                        WhyOff.say(ctx, text)
-                        // Asking what it does mustn't do it: the release is taken, so the button's tap doesn't follow.
-                        c.consume()
-                    }
-                    break
+                // Said while the finger is still down, once it's been held the long-press time (5.8.24: it came only
+                // when the finger was lifted), as Android's own tooltips do.
+                val wait = down.uptimeMillis + viewConfiguration.longPressTimeoutMillis - (currentEvent.changes.firstOrNull()?.uptimeMillis ?: down.uptimeMillis)
+                val e = if (said || moved) awaitPointerEvent(PointerEventPass.Initial)
+                    else withTimeoutOrNull(wait.coerceAtLeast(1)) { awaitPointerEvent(PointerEventPass.Initial) }
+                if (e == null) {
+                    WhyOff.say(ctx, text)
+                    said = true
+                    continue
                 }
+                val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                if (!said && (c.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                // Asking what it does mustn't do it: after the note, the release is taken, so the button's tap doesn't follow.
+                if (said) c.consume()
+                if (!c.pressed) break
             }
         }
     }

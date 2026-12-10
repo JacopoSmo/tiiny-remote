@@ -168,7 +168,7 @@ internal val TYPE_WORDS = mapOf(
 private fun storeSearch(query: String, all: List<StoreModel>): List<StoreModel> {
     val words = searchWords(query)
     if (words.isEmpty()) return all
-    fun hay(m: StoreModel) = searchHay(m.name, m.id, m.type, m.params, m.supported)
+    fun hay(m: StoreModel) = searchHay(m.name, m.id, m.type + " " + modelType(m.type, m.id), m.params, m.supported)
     return all.filter { m -> hay(m).let { h -> words.all { it in h } } }
         .sortedBy { m -> if (words.all { it in (m.name + " " + m.id).lowercase() }) 0 else 1 }
 }
@@ -266,7 +266,7 @@ internal fun StoreList(
                     "👍 recommended)\n" + (if (how.isNotEmpty()) "$how\n" else "") + "\n" + list.joinToString("\n") { m ->
                     listOfNotNull(
                         m.id + (if (m.id in rec) " 👍" else "") + (if (m.id in installed) " (on my Tiiny)" else ""),
-                        m.type.takeIf { it.isNotBlank() },
+                        modelType(m.type, m.id).takeIf { it.isNotBlank() },
                         m.params.takeIf { it.isNotBlank() },
                         gbSize(m.sizeBytes),
                         m.npuUsage?.let { "${Math.round(it)}% NPU" },
@@ -311,7 +311,7 @@ internal fun StoreList(
                         }
                         Text(
                             listOfNotNull(
-                                m.type.takeIf { it.isNotBlank() },
+                                modelType(m.type, m.id).takeIf { it.isNotBlank() },
                                 m.params.takeIf { it.isNotBlank() },
                                 m.npuUsage?.let { "${Math.round(it)}% NPU" },
                                 gbSize(m.sizeBytes),
@@ -386,7 +386,7 @@ private fun StoreInfoDialog(m: StoreModel, onClose: () -> Unit) {
                 HorizontalDivider()
                 val rows = listOfNotNull(
                     "ID" to m.id,
-                    m.type.takeIf { it.isNotBlank() }?.let { "Type" to it },
+                    modelType(m.type, m.id).takeIf { it.isNotBlank() }?.let { "Type" to it },
                     m.params.takeIf { it.isNotBlank() }?.let { "Parameters" to it },
                     "Download size" to gbSize(m.sizeBytes),
                     m.npuUsage?.let { "NPU" to "${Math.round(it)}% of the NPU when loaded" },

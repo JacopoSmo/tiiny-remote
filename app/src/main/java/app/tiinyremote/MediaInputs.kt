@@ -87,28 +87,33 @@ import java.util.Locale
 import kotlin.random.Random
 
 // Picking images and audio for Create's tools.
+
+/**
+ * Choosing images, the same everywhere (5.8.24), A–Z: 📷 Camera, [file] (Read text's 📄 File), Gallery (the app's own
+ * images), 🖼 Photos (the phone's); then, with [recent], the newest images from the Gallery to tap. The heading above
+ * says what the image is for.
+ */
 @Composable
-internal fun ImagePickerRow(images: List<PickedImage>, max: Int, label: String, st: StudioViewModel? = null, onPicked: (List<PickedImage>) -> Unit) {
+internal fun ImagePickerRow(
+    images: List<PickedImage>, max: Int, st: StudioViewModel, recent: Boolean = true,
+    file: (@Composable () -> Unit)? = null, onPicked: (List<PickedImage>) -> Unit,
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
-    // The app's own images (the Gallery) too, not only the phone's photos.
+    val add: (List<PickedImage>) -> Unit = { got -> onPicked(if (max > 1) (images + got).take(max) else got.take(1)) }
     var fromGallery by remember { mutableStateOf(false) }
-    if (fromGallery && st != null) GalleryImagePicker(st, onClose = { fromGallery = false }) { name ->
+    if (fromGallery) GalleryImagePicker(st, onClose = { fromGallery = false }) { name ->
         fromGallery = false
         scope.launch {
             val img = withContext(Dispatchers.IO) { Inputs.fromFile(st.store.file(name)) }
-            if (img == null) error = "Couldn't read that image."
-            else {
-                error = null
-                onPicked(if (max > 1 && images.size < max) images + img else listOf(img))
-            }
+            if (img == null) error = "Couldn't read that image." else { error = null; add(listOf(img)) }
         }
     }
     val single = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             try {
-                onPicked(listOf(withContext(Dispatchers.IO) { Inputs.image(ctx, uri) }))
+                add(listOf(withContext(Dispatchers.IO) { Inputs.image(ctx, uri) }))
                 error = null
             } catch (e: Exception) {
                 error = e.message ?: "Couldn't read that image."
@@ -118,15 +123,19 @@ internal fun ImagePickerRow(images: List<PickedImage>, max: Int, label: String, 
     val multi = if (max > 1) rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(max)) { uris ->
         if (uris.isNotEmpty()) scope.launch {
             try {
-                onPicked(withContext(Dispatchers.IO) { uris.map { Inputs.image(ctx, it) } })
+                add(withContext(Dispatchers.IO) { uris.map { Inputs.image(ctx, it) } })
                 error = null
             } catch (e: Exception) {
                 error = e.message ?: "Couldn't read that image."
             }
         }
     } else null
+    val camera = rememberCamera({ error = it }) { add(listOf(it)) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        androidx.compose.foundation.layout.FlowRow() {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = camera) { BtnLabel("Camera", symbol = "📷") }
+            file?.invoke()
+            OutlinedButton(onClick = { fromGallery = true }) { BtnLabel("Gallery", symbol = SIGN_GALLERY) }
             OutlinedButton(onClick = {
                 val req = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 // A picker that refuses (too many images asked for, none on the phone) is logged and falls back to
@@ -137,15 +146,8 @@ internal fun ImagePickerRow(images: List<PickedImage>, max: Int, label: String, 
                     ApiLog.add("Choose image: the phone's picker refused (${e.javaClass.name}: ${e.message})\n" + e.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "Create")
                     runCatching { single.launch(req) }.onFailure { error = "The phone's image picker didn't open: ${it.message ?: it.javaClass.simpleName}" }
                 }
-            }) { BtnLabel(if (images.isEmpty()) label else "Choose again", symbol = "🖼") }
-            if (st != null) {
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { fromGallery = true }) { BtnLabel("From the Gallery", symbol = SIGN_GALLERY) }
-            }
-            if (images.isNotEmpty()) {
-                Spacer(Modifier.width(8.dp))
-                TextButton(onClick = { onPicked(emptyList()) }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close) }
-            }
+            }) { BtnLabel("Photos", symbol = "🖼") }
+            if (images.isNotEmpty()) TextButton(onClick = { onPicked(emptyList()) }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close) }
         }
         if (images.isNotEmpty()) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -155,13 +157,47 @@ internal fun ImagePickerRow(images: List<PickedImage>, max: Int, label: String, 
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (recent) RecentImages(st) { add(listOf(it)) }
     }
 }
 
-/** Record from the microphone (16 kHz WAV) or pick an audio file. */
+/**
+ * The phone's camera app, for one photo (one way for Chat, Code, Create and Translate, 5.8.24): returns what starts it.
+ * The full-size photo is written to the app's cache, read, then deleted.
+ */
+@Composable
+internal fun rememberCamera(onError: (String) -> Unit, onPhoto: (PickedImage) -> Unit): () -> Unit {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val shot = remember { java.io.File(ctx.cacheDir, "camera").apply { mkdirs() }.let { java.io.File(it, "photo-" + System.nanoTime() + ".jpg") } }
+    // Made only when a photo is taken: nothing to look up while the screen is drawn.
+    fun shotUri() = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", shot)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) scope.launch {
+            try {
+                onPhoto(withContext(Dispatchers.IO) { Inputs.image(ctx, shotUri(), 2048) })
+            } catch (e: Exception) {
+                onError(e.message ?: "Couldn't read the photo.")
+            } finally {
+                shot.delete()
+            }
+        } else shot.delete()
+    }
+    return {
+        runCatching { launcher.launch(shotUri()) }.onFailure {
+            ApiLog.add("Opening another app failed: ${it.javaClass.name}: ${it.message}", "App")
+            onError("No camera app found.")
+        }
+    }
+}
+
+/**
+ * An audio file, the app's own audio, or a recording: A–Z 📄 File, Gallery, 🎙 Record (5.8.24: "Pick a file" or
+ * "Upload…", and "From your audio"). [fileKey]: where the file chooser opens (see [FileStart]).
+ */
 @Composable
 internal fun AudioInput(
-    audio: PickedAudio?, mimes: Array<String> = arrayOf("audio/*"), pickLabel: String = "Pick a file",
+    audio: PickedAudio?, mimes: Array<String> = arrayOf("audio/*"), fileKey: String,
     st: StudioViewModel? = null, wavOnly: Boolean = false, onAudio: (PickedAudio?) -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -204,8 +240,10 @@ internal fun AudioInput(
         if (ok) startRecording()
         if (!ok) error = "Recording needs microphone access."
     }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val chooser = remember { OpenDocumentAt() }
+    val pick = rememberLauncherForActivityResult(chooser) { uri ->
         if (uri != null) scope.launch {
+            FileStart.picked(ctx, fileKey, uri)
             try {
                 onAudio(withContext(Dispatchers.IO) { Inputs.audio(ctx, uri) })
                 error = null
@@ -224,16 +262,20 @@ internal fun AudioInput(
                     onAudio(PickedAudio(wav, "audio/wav", "recording.wav", wav.size / 32000.0))
                 }, text = "Stop (%.0f s)".format(seconds))
             } else {
+                // A–Z: File, Gallery, Record.
+                OutlinedButton(onClick = {
+                    chooser.start = FileStart.at(ctx, fileKey)
+                    runCatching { pick.launch(mimes) }.onFailure { error = "No file picker found." }
+                }) { BtnLabel("File", symbol = "📄") }
+                if (st != null) {
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(onClick = { fromResults = true }) { BtnLabel("Gallery", symbol = SIGN_GALLERY) }
+                }
+                Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = {
                     if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
                     else perm.launch(Manifest.permission.RECORD_AUDIO)
                 }) { BtnLabel("Record", symbol = SIGN_MIC) }
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { pick.launch(mimes) }) { BtnLabel(pickLabel, symbol = "📄") }
-                if (st != null) {
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = { fromResults = true }) { BtnLabel("From your audio", symbol = "🎧") }
-                }
             }
         }
         audio?.let { a ->

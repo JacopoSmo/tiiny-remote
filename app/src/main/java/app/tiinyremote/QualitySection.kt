@@ -126,10 +126,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         SettingDropdown("Reference graded by", graders.map { it.id to it.name }, judge.id) { id ->
             graders.firstOrNull { it.id == id }?.let { t.setReferenceGrader(it); graderTick++ }
         }
-        Text(
-            "Kept, so Reference results compare over months. Another grader: Gaps (if on) grades the Reference results again by it.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Explain("Kept, so Reference results compare over months. Another grader: Gaps (if on) grades the Reference results again by it.")
     }
     val latestInSet = remember(history, setId) {
         history.filter { it.set == setId }.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.toList()
@@ -477,16 +474,12 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         ),
                     )
                 }
-                Text(
-                    "Grade: 1–10, the average of the tasks; 🏆 the best of a column. ◆ answered only with twice the room to think; ✱ answered without thinking: the model's " +
+                Explain("Grade: 1–10, the average of the tasks; 🏆 the best of a column. ◆ answered only with twice the room to think; ✱ answered without thinking: the model's " +
                         "thinking ran out of room twice, so it was asked once more with thinking off. Grades compare only within one set of tasks and " +
                         "with the same grader. The grader sees each task's answers side by side as A, B, C… in a shuffled order, not who " +
                         "wrote them; tasks with one right answer are checked by the app's code instead. One test is a small sample: " +
                         "differences under about one point are within chance. A grader that is also among the tested models may favour " +
-                        "its own style. ⚠ an NPU fault or a hot Tiiny during the test.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                        "its own style. ⚠ an NPU fault or a hot Tiiny during the test.")
             }
         },
         confirmButton = {
@@ -550,17 +543,13 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                 PromptBox(QualityMath.GRADE_INTRO.trim() + "\n\n[the task, what a good answer does, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
                 Text("For a new Quality set, the best model by quality is asked", style = MaterialTheme.typography.titleSmall)
                 PromptBox(QualityMath.freshPrompt(set.tasks))
-                Text(
-                    "Three levels. Quick check, the floor: the 3 tasks with one right answer (Arithmetic, Data extraction, Following " +
+                Explain("Three levels. Quick check, the floor: the 3 tasks with one right answer (Arithmetic, Data extraction, Following " +
                         "instructions), checked by the app's code, so no grader is loaded. Reference: those 3 and 5 graded tasks; it " +
                         "never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
                         "writes 5 harder graded tasks, and the app adds 3 harder ones with one right answer it makes itself, so their " +
                         "answers are right by construction (the best among the strong). A new Quality set replaces the one before: when " +
                         "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. Each model answers " +
-                        "as in a chat, with its own thinking; no answer (an error) counts as 1.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                        "as in a chat, with its own thinking; no answer (an error) counts as 1.")
             }
         },
         confirmButton = {},

@@ -91,6 +91,8 @@ data class ModelInfo(
     val isOcr get() = type == "Image-to-Text" && !id.contains("DocLayout", true)
     val isSpeech get() = type == "Text-to-Speech"
     val isAsr get() = type == "ASR"
+    /** The type as shown (5.8.24): what it does, with the Tiiny's own term in brackets. */
+    val typeShown get() = modelType(type, id)
     /** Projects' search: finds the pieces of files by meaning (embedding) and sorts them (reranking). */
     val isEmbedder get() = type.equals("Text Embedding", true)
     val isMusic get() = type == "Music Generation"
@@ -786,3 +788,14 @@ internal fun String.withoutThinking(): String =
     replace(THINK_BLOCK, "")
         .let { t -> if ("</think>" in t) t.substringAfterLast("</think>") else t }
         .let { t -> t.indexOf("<think>").let { if (it >= 0) t.substring(0, it) else t } }
+
+/**
+ * A model type as shown (5.8.24): "ASR" is "Transcribe (ASR)", an OCR model's "Image-to-Text" is "Read text (OCR)"
+ * (PP-DocLayoutV3 is "Image-to-Text" too but reads no text: it keeps that name). Other types as the Tiiny names them.
+ * Without an [id], a whole type (the Types filter).
+ */
+fun modelType(type: String, id: String = ""): String = when {
+    type == "ASR" -> "Transcribe (ASR)"
+    type == "Image-to-Text" && !id.contains("DocLayout", true) -> "Read text (OCR)"
+    else -> type
+}

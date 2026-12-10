@@ -339,13 +339,9 @@ private fun hintFor(name: String, why: String): String = when {
 @Composable
 internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val report by st.tests.system.collectAsState()
-    Text(
-        "One tap runs every Test button of the app: the Tiiny, unlocking, token count, Store, live channels, email, " +
+    Explain("One tap runs every Test button of the app: the Tiiny, unlocking, token count, Store, live channels, email, " +
             "calendars, NAS agent, web search, SearXNG, app updates and VPN. It only reads (it unlocks only a locked " +
-            "Tiiny). ✗ says why and what to do; the list also goes to the log, and the last check is kept here.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+            "Tiiny). ✗ says why and what to do; the list also goes to the log, and the last check is kept here.")
     OutlinedButton(onClick = { st.tests.systemTest(vm) }, enabled = !report.running, modifier = Modifier.whyOff(off(report.running to "Checking already…")).fillMaxWidth()) {
         BtnLabel(if (report.running) "Checking…" else "Run the system test", symbol = "🩺")
     }

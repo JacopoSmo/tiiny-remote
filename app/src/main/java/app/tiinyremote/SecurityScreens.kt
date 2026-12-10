@@ -92,10 +92,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
             TextButton(onClick = { SiteConsent.forget(ctx, use, h); siteTick++ }) { BtnLabel("Revoke", symbol = "⊘") }
         }
     }
-    if (chatSites.isNotEmpty() || previewSites.isNotEmpty()) Text(
-        "A revoked site is asked about again the next time.",
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    if (chatSites.isNotEmpty() || previewSites.isNotEmpty()) Explain("A revoked site is asked about again the next time.")
 
     // ---- Backup
     val c = remember { AutoStore(ctx).connectors() }
@@ -160,11 +157,8 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         }
     }
 
-    Text(
-        "Backup: settings, chats, the Gallery, voices, Code projects and automations, encrypted on this phone with a " +
-            "backup password and kept by the NAS agent (the newest five). The NAS can't read it; without the password nobody can.",
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Explain("Backup: settings, chats, the Gallery, voices, Code projects and automations, encrypted on this phone with a " +
+            "backup password and kept by the NAS agent (the newest five). The NAS can't read it; without the password nobody can.")
     // Without the NAS agent the buttons stay, greyed, with where to set it up.
     if (!c.nasReady) Text("Needs the NAS agent: Automate → Connectors → NAS agent.", style = MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

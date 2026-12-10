@@ -73,13 +73,23 @@ import androidx.compose.ui.window.DialogProperties
  * How the screen is laid out: compact (square screens like the Titan 2) or roomy (tall phones), and whether labels
  * are words, pictograms or both ("words", "icons", "both").
  */
-data class UiPrefs(val compact: Boolean = false, val enterSends: Boolean = true, val labels: String = "both")
+data class UiPrefs(val compact: Boolean = false, val enterSends: Boolean = true, val labels: String = "both", val explain: Boolean = true)
+
+/**
+ * A grey line that explains a screen or a control (5.8.24): shown only with Settings → Display → Explanations on. Not
+ * for warnings, errors, states or counts: those always show.
+ */
+@Composable
+fun Explain(text: String, modifier: Modifier = Modifier) {
+    if (!LocalUi.current.explain) return
+    SignText(text, modifier = modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
 
 /** Settings → Display → Labels. */
 val LABEL_STYLES = listOf(
     // A–Z, as every menu.
     "both" to "Pictograms and words",
-    "icons" to "Pictograms only (saves space)",
+    "icons" to "Pictograms only",
     "words" to "Words only",
 )
 
@@ -196,12 +206,12 @@ fun ScaledDropdownMenu(
 
 /** Screen layouts the user can pick in Settings → Display. */
 val LAYOUTS = listOf(
-    "auto" to "Auto (from the screen's shape)",
-    "square" to "Square · compact (Unihertz Titan 2, 1:1)",
-    "tall" to "Tall phone (19.5:9 and similar)",
+    "auto" to "Auto",
+    "square" to "Square",
+    "tall" to "Tall",
 )
 val THEMES = listOf(
-    "auto" to "Auto (as the phone is set)",
+    "auto" to "Auto (Phone)",
     "dark" to "Dark",
     "light" to "Light",
 )

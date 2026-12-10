@@ -25,7 +25,6 @@ import android.content.pm.PackageManager
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -94,7 +93,7 @@ internal val TOOLS = listOf(
     Tool("describe", "Image-Text-to-Text", "Describe image", "Have an image described, or ask a question about it", { it.seesImages }),
     Tool("image", "Text-to-Image", "Create image", "An image from a description", { it.isImageGen }),
     Tool("edit", "Text-to-Image", "Edit image", "Change an image with words", { it.canEditImages }),
-    Tool("transcribe", "ASR", "Transcribe", "Speech to text from a recording or file", { it.isAsr }),
+    Tool("transcribe", "ASR", "Transcribe (ASR)", "Speech to text from a recording or file", { it.isAsr }),
     Tool("speech", "Text-to-Speech", "Voice", "Text to speech, built-in, described or cloned voices", { it.isSpeech }),
     Tool("ocr", "Image-to-Text", "Read text (OCR)", "Copy the text out of a photo or screenshot", { it.isOcr }),
     Tool("loop", "Music Generation", "Loop", "Short music loops at a set tempo and key", { it.isLoopModel }),
@@ -444,12 +443,8 @@ internal fun RunPanel(
                 val pct = mine.percent
                 if (pct != null && pct > 0) LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth())
                 else LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(
-                    "Keep the app open until it's done; the screen stays on meanwhile." +
-                        if (tool == "video") " A video still rendering is picked up again if the app closes." else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Explain("Keep the app open until it's done; the screen stays on meanwhile." +
+                        if (tool == "video") " A video still rendering is picked up again if the app closes." else "")
             }
         }
     } else {
@@ -469,11 +464,7 @@ internal fun RunPanel(
             var sent by remember { mutableStateOf<String?>(null) }
             var sentId by remember { mutableStateOf<String?>(null) }
             var seenQueued by remember { mutableStateOf(false) }
-            if (night && tonightReady && !ready && mine?.running != true) Text(
-                "Or plan it for tonight: the NAS loads the model then.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (night && tonightReady && !ready && mine?.running != true) Explain("Or plan it for tonight: the NAS loads the model then.")
             TonightButton(
                 outlined = true,
                 onClick = {

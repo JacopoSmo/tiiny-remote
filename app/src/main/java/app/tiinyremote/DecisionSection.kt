@@ -49,14 +49,10 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     val candidates = DecisionTest.candidates(s.models)
     val latest = remember(history) { history.groupBy { it.id }.mapValues { (_, l) -> l.maxBy { it.at } } }
 
-    Text(
-        "With Thinking on Auto, the decision model picks how deeply to think (Low, Medium, High) and which easy " +
+    Explain("With Thinking on Auto, the decision model picks how deeply to think (Low, Medium, High) and which easy " +
             "questions the helper answers. The test asks each model 12 questions with known answers. Classification " +
             "models (like d3) only pick an option, so they're quick. Ranked first: those at most " +
-            "${DecisionTest.NPU_LIMIT.toInt()}% of the NPU, as the decision model stays loaded.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+            "${DecisionTest.NPU_LIMIT.toInt()}% of the NPU, as the decision model stays loaded.")
 
     // The decision model: chosen here (a classification model), kept ready in Settings → Always ready.
     val deciders = s.models.filter { it.isClassifier }.sortedBy { it.name.lowercase() }
@@ -67,7 +63,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         Box(Modifier.weight(1f)) {
             SettingDropdown(
                 "Decision model",
-                listOf("" to "Automatic (a d3 model, by its name)") + deciders.map { m ->
+                listOf("" to "Automatic") + deciders.map { m ->
                     m.id to (if (m.running) "● " else "") + m.name + " · ${Math.round(m.npuUsage ?: 0.0)}%" +
                         (if (DecisionTest.fits(m.npuUsage)) "" else " · too big") +
                         (latest[m.id]?.let { " · ${it.right}/${it.asked}" } ?: "")
@@ -121,14 +117,10 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("🔀 Easy questions to the helper", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "With Thinking on Auto and the decision model and the helper (${helperModel?.name ?: "none chosen: Test → Speed test"}) " +
+            Explain("With Thinking on Auto and the decision model and the helper (${helperModel?.name ?: "none chosen: Test → Speed test"}) " +
                     "loaded, a question it rates easy (a greeting, a quick fact) is answered by the helper, which writes faster. Only in " +
                     "Chat, in chats up to about two pages, with nothing attached and no web search; the chat keeps its model. The test " +
-                    "shows which questions would go there.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+                    "shows which questions would go there.")
         }
         Switch(checked = cur.easyToHelper, onCheckedChange = { vm.setDisplay(cur.copy(easyToHelper = it)) })
     }
@@ -146,7 +138,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
-                text = { Text("Only those that fit (at most ${DecisionTest.NPU_LIMIT.toInt()}% of the NPU)") },
+                text = { Text("Only those that fit") },
                 onClick = { picked = candidates.filter { DecisionTest.fits(it.npuUsage) }.map { it.id }; t.setDecisionSet(picked); open = false },
             )
             for (m in candidates) {
@@ -178,11 +170,8 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊") }
     }
     TonightButton(onClick = { t.decisionOnNas(chosenList, night = true) }, enabled = chosenList.isNotEmpty())
-    Text(
-        (if (nas) "On the NAS: " else "") + "each model loads in turn and answers 12 questions; your models come back " +
-            "at the end. About a minute a model.",
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Explain((if (nas) "On the NAS: " else "") + "each model loads in turn and answers 12 questions; your models come back " +
+            "at the end. About a minute a model.")
     decision?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "decision"); QueueLink() }
         // A failed test: its likely fix as a button (5.8.21).
@@ -239,14 +228,11 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         listOf(StatSort("Newest", compareByDescending<DecisionRecord> { it.at })),
                     )
                 }
-                Text(
-                    "Right: of 12 questions with a known depth (4 Low, 4 Medium, 4 High). s per question: the median. NPU: its " +
+                Explain("Right: of 12 questions with a known depth (4 Low, 4 Medium, 4 High). s per question: the median. NPU: its " +
                         "share when loaded; fits = at most ${DecisionTest.NPU_LIMIT.toInt()}%, as a decision model stays loaded beside " +
                         "the chat model. Easy to helper (classification models): how many of the 4 easy questions it would send to " +
                         "the helper; (+n) harder ones it would send too, the mistake that counts. Ranked: fitting first, then right " +
-                        "answers, time and size.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                        "answers, time and size.")
             }
         },
         confirmButton = {

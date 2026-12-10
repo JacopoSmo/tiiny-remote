@@ -129,12 +129,8 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
             }
             "connectors" -> ConnectorsCard(conn, av, openLogs)
             else -> {
-                Text(
-                    "A process fetches something (news, your calendar, email), a model works on it, and you get the result. " +
-                        "An agent gets a goal and tools and decides its own steps.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Explain("A process fetches something (news, your calendar, email), a model works on it, and you get the result. " +
+                        "An agent gets a goal and tools and decides its own steps.")
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Alphabetical: Agent, then Process.
                     OutlinedButton(onClick = { editing = Automation("", "New agent", kind = "agent", time = "", tools = setOf("web", "pages")) }) {
@@ -172,12 +168,8 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
                     AutomationCard(a, running[a.id], last, onEdit = { editing = a }, onRun = { av.runNow(a) }, onEnable = { av.setEnabled(a, it) })
                 }
                 if (list.any { it.where == "phone" && it.scheduled }) {
-                    Text(
-                        "Phone automations run about at their time, even with the app closed, when the phone can reach the Tiiny " +
-                            "(home Wi-Fi, or the VPN already on). Android may delay them by some minutes while the phone sleeps.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Explain("Phone automations run about at their time, even with the app closed, when the phone can reach the Tiiny " +
+                            "(home Wi-Fi, or the VPN already on). Android may delay them by some minutes while the phone sleeps.")
                 }
             }
         }
@@ -223,12 +215,12 @@ private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, onEdit
 
 /** How Automate's results can be ordered. */
 private val RESULT_SORTS = listOf(
-    "new" to "Newest first", "name" to "By automation", "kind" to "By type (agent, process)", "old" to "Oldest first", "problems" to "Problems first",
+    "new" to "Newest first", "name" to "By automation", "kind" to "By type", "old" to "Oldest first", "problems" to "Problems first",
 )
 
 /** The automations' order (newest first is the standard). */
 private val AUTO_SORTS = listOf(
-    "new" to "Newest first", "name" to "A–Z", "kind" to "By type (agent, process)", "last" to "Last run", "next" to "Next run",
+    "new" to "Newest first", "name" to "A–Z", "kind" to "By type", "last" to "Last run", "next" to "Next run",
 )
 
 /**
@@ -308,19 +300,12 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
                 "$name: ${fmtTokens(v.first)} in ${v.second} run${if (v.second == 1) "" else "s"}",
                 style = MaterialTheme.typography.bodySmall,
             )
-            Text(
-                "Prompts and answers, as the Tiiny counted them; runs before 5.8.14 (NAS: agent 2.9.2) weren't counted.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Explain("Prompts and answers, as the Tiiny counted them; runs before 5.8.14 (NAS: agent 2.9.2) weren't counted.")
         }
     }
     if (all0.isEmpty()) Text("No results yet. Run an automation, or wait for its time.", style = MaterialTheme.typography.bodyMedium)
     else if (all.isEmpty()) Text("No result matches.", style = MaterialTheme.typography.bodyMedium)
-    else if (marked.isEmpty()) Text(
-        "Long-press a result to mark it (then tap others): share or delete several at once.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    else if (marked.isEmpty()) Explain("Long-press a result to mark it (then tap others): share or delete several at once.")
     var lastGroup: String? = null
     for (r in runs) androidx.compose.runtime.key(r.id) {
         if (sort == "name" && r.name != lastGroup) {
@@ -422,7 +407,7 @@ private fun AutomationEditor(
                         )
                     }
                 }
-                SettingDropdown("Runs on", listOf("phone" to "This phone", "nas" to "The NAS agent (24/7)" + if (conn.nasReady) "" else ": not set up"), a.where) {
+                SettingDropdown("Runs on", listOf("phone" to "This phone", "nas" to "NAS agent" + if (conn.nasReady) "" else ": not set up"), a.where) {
                     // Not set up: it can't be chosen (the line says so and where to set it up).
                     if (it != "nas" || conn.nasReady) a = a.copy(where = it)
                 }
@@ -461,12 +446,8 @@ private fun AutomationEditor(
                     }
                     if (!conn.emailReady) Text("✉️ Email needs email set up under Connectors.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (a.tools.any { it in setOf("calendar", "email") } && a.tools.any { it in setOf("web", "news", "pages") }) {
-                        Text(
-                            "Safety: once the agent has read your calendar or email in a run, it can't search or open pages for the " +
-                                "rest of that run, so nothing private can leak out in a search.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Explain("Safety: once the agent has read your calendar or email in a run, it can't search or open pages for the " +
+                                "rest of that run, so nothing private can leak out in a search.")
                     }
                     SettingDropdown("Most steps", listOf("3", "6", "9", "12").map { it to it }, a.maxSteps.toString()) { a = a.copy(maxSteps = it.toInt()) }
                 }

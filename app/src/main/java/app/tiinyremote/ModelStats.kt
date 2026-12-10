@@ -94,10 +94,7 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, installedModels: List<Mo
                     Text(k, style = MaterialTheme.typography.labelLarge)
                     Text(v, style = MaterialTheme.typography.bodySmall)
                 }
-                Text(
-                    "From what this app kept: the tests (Test), your chats, NPU faults and Load ahead's record of use. Tokens per model: 📊 Tiiny stats in Activity.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Explain("From what this app kept: the tests (Test), your chats, NPU faults and Load ahead's record of use. Tokens per model: 📊 Tiiny stats in Activity.")
             }
         },
         confirmButton = {},
