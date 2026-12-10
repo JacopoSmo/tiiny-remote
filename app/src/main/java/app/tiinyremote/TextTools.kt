@@ -162,7 +162,7 @@ internal fun ClassifyTool(model: ModelInfo?, notReady: String?, st: StudioViewMo
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Question ${i + 1}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    if (questions.size > 1) TextButton(onClick = { questions.removeAt(i) }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close) }
+                    if (questions.size > 1) TextButton(onClick = { questions.removeAt(i) }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take this question out") }
                 }
                 Chips(listOf("choice" to "Pick one", "score" to "Score", "noul" to "Yes / no"), q.type) { q.type = it }
                 Field(q.instructions, { q.instructions = it }, "The question", lines = 2,
@@ -180,7 +180,7 @@ internal fun ClassifyTool(model: ModelInfo?, notReady: String?, st: StudioViewMo
             }
         }
     }
-    if (questions.size < 16) OutlinedButton(onClick = { questions.add(QuestionDraft()) }) { BtnLabel("Add a question", symbol = SIGN_ADD) }
+    if (questions.size < 16) OutlinedButton(onClick = { questions.add(QuestionDraft()) }) { BtnLabel("Add a question", symbol = SIGN_ADD, note = "One more question about the text") }
     val qs = questions.map { Tools.Question(it.type, it.instructions.trim(), it.options.lines().map { l -> l.trim() }.filter { l -> l.isNotEmpty() }) }
     val why = notReady ?: when {
         text.isBlank() -> "Enter the text to classify."

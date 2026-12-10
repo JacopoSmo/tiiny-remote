@@ -91,7 +91,7 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
             TextButton(enabled = !tooBig, modifier = Modifier.whyOff(off(tooBig to "Too big for the room left on the Tiiny.")), onClick = {
                 ids.forEach { shop.download(it, shop.nameOf(it)) }
                 onClose()
-            }) { BtnLabel("Download", symbol = "⤓") }
+            }) { BtnLabel("Download", symbol = "⤓", note = "Start: the Tiiny downloads it over its own Wi-Fi") }
         },
         dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") } },
     )
@@ -162,14 +162,14 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                if (missing.isNotEmpty()) OutlinedButton(onClick = { ask = missing }) { BtnLabel("Download missing (${missing.size})", symbol = "⤓") }
+                if (missing.isNotEmpty()) OutlinedButton(onClick = { ask = missing }) { BtnLabel("Download missing (${missing.size})", symbol = "⤓", note = "Download the recommended models you don't have yet; asks first") }
                 Explain("Update with the Tiiny's AI: " + (reviewer?.let { "${it.name} reads the Store's list and decides anew, in the background (several minutes; other models are put back afterwards), or 🌙 tonight on the NAS (the phone needn't stay on)." }
                         ?: "needs a chat model on the Tiiny."), modifier = Modifier.padding(top = 6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(
                         enabled = busy == null && reviewer != null && shop?.store != null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, (reviewer == null) to "No chat model to review with.", (shop?.store == null) to "The Store isn't loaded yet.")),
                         onClick = { st.reviewRecommendations(shop?.store.orEmpty(), models) },
-                    ) { BtnLabel("Update with the Tiiny's AI", symbol = "✦") }
+                    ) { BtnLabel("Update with the Tiiny's AI", symbol = "✦", note = "A chat model reads the Store's list and picks the recommendations anew; several minutes") }
                     var prompt by remember { mutableStateOf(false) }
                     IconButton(onClick = { prompt = true }, modifier = Modifier.hint("What the Tiiny's AI is asked")) {
                         Icon(Icons.Filled.Info, contentDescription = "What the Tiiny's AI is asked", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -204,7 +204,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                         onClick = { st.reviewRecommendationsTonight(shop?.store.orEmpty(), models) },
                     )
                     var resetAsk by remember { mutableStateOf(false) }
-                    if (!Recs.isBuiltIn(set)) TextButton(onClick = { resetAsk = true }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Built-in set", symbol = SIGN_REFRESH) }
+                    if (!Recs.isBuiltIn(set)) TextButton(onClick = { resetAsk = true }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Built-in set", symbol = SIGN_REFRESH, note = "Back to the recommendations the app came with; asks first") }
                     if (resetAsk) ConfirmDelete(
                         "Back to the built-in recommendations?", "The reviewed set (and why each model was picked) goes for good; the built-in one comes back.",
                         onDelete = { resetAsk = false; Recs.reset(ctx) }, onCancel = { resetAsk = false }, deleteText = "Back to built-in",
@@ -334,7 +334,7 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                     ).joinToString(" · ") + "." + if (m == null) " Not on your Tiiny yet (⤓ in the list downloads it)." else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                onAll?.let { TextButton(onClick = it) { BtnLabel("All recommended models", symbol = "👍") } }
+                onAll?.let { TextButton(onClick = it) { BtnLabel("All recommended models", symbol = "👍", note = "The whole list of recommendations, and why each was picked") } }
             }
         },
         confirmButton = {},

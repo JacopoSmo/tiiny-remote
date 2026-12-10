@@ -156,7 +156,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { advanced = !advanced }) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") }
+                TextButton(onClick = { advanced = !advanced }, modifier = Modifier.hint("More settings, for fine control")) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") }
                 Spacer(Modifier.weight(1f))
                 Text(
                     "$usedSteps steps" + (if (seed.isNotBlank()) " · seed $seed" else ""),
@@ -183,7 +183,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { BtnLabel("Roll", symbol = "🎲") }
+                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { BtnLabel("Roll", symbol = "🎲", note = "A new random seed: the same settings give a different result") }
                 }
             }
         }
@@ -326,7 +326,7 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { advanced = !advanced }) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") }
+                TextButton(onClick = { advanced = !advanced }, modifier = Modifier.hint("More settings, for fine control")) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") }
                 Spacer(Modifier.weight(1f))
                 Text(if (seed.isNotBlank()) "seed $seed" else "auto", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -341,7 +341,7 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { BtnLabel("Roll", symbol = "🎲") }
+                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { BtnLabel("Roll", symbol = "🎲", note = "A new random seed: the same settings give a different result") }
                 }
             }
         }

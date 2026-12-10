@@ -244,7 +244,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
         if (rec0 != null && shop0 != null && s.device == DeviceState.ONLINE) {
             LaunchedEffect(Unit) { if (shop0.store == null) shop0.loadStore() }
             val loading = rec0.id in shop0.downloading
-            OutlinedButton(enabled = !loading, modifier = Modifier.whyOff(off(loading to "Downloading already…")), onClick = { ask0 = true }) {
+            OutlinedButton(enabled = !loading, modifier = Modifier.whyOff(off(loading to "Downloading already…")).hint("Download the recommended model for this tool; asks first"), onClick = { ask0 = true }) {
                 Text("👍 " + shop0.nameOf(rec0.id) + (if (loading) " · downloading…" else "  ⤓"), maxLines = 1)
             }
             Hint(rec0.why + (shop0.sizeOf(rec0.id)?.let { " · $it" } ?: ""))
@@ -273,7 +273,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
             Box(Modifier.weight(1f)) {
                 OutlinedButton(
                     onClick = { open = true },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().hint("Pick the model for this tool (● = loaded)"),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp),
                 ) {
                     Text(
@@ -296,7 +296,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
                 else -> Button(
                     onClick = { vm.load(model) },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                ) { BtnLabel("Load", symbol = SIGN_PLAY) }
+                ) { BtnLabel("Load", symbol = SIGN_PLAY, note = "Load this model onto the Tiiny now") }
             }
         }
         return model
@@ -304,7 +304,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box {
-                OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().hint("Pick the model for this tool")) {
                     Text(model.name, maxLines = 1)
                 }
                 ModelMenu(open, choices, model.id, { open = false }, recs, { open = false; why = true }, { open = false; ask = it }) { m ->
@@ -331,7 +331,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
                 when {
                     model.running -> {}
                     working -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else -> Button(onClick = { vm.load(model) }) { BtnLabel("Load", symbol = SIGN_PLAY) }
+                    else -> Button(onClick = { vm.load(model) }) { BtnLabel("Load", symbol = SIGN_PLAY, note = "Load this model onto the Tiiny now") }
                 }
             }
         }
@@ -343,7 +343,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
 internal fun Chips(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for ((value, label) in options) {
-            FilterChip(selected = value == selected, onClick = { onSelect(value) }, label = { Text(label) })
+            FilterChip( /* value chip */ selected = value == selected, onClick = { onSelect(value) }, label = { Text(label) })
         }
     }
 }
@@ -451,7 +451,7 @@ internal fun RunPanel(
         Button(
             onClick = onRun,
             enabled = ready && !busyElsewhere,
-            modifier = Modifier.whyOff(off(busyElsewhere to "Something else is being made: wait until it's done.", !ready to "Fill in what's needed above first.")).fillMaxWidth(),
+            modifier = Modifier.whyOff(off(busyElsewhere to "Something else is being made: wait until it's done.", !ready to "Fill in what's needed above first.")).fillMaxWidth().hint("Make it now; the model is loaded first if needed"),
         ) {
             // The tool's own sign before its word (picto and word, as every button).
             if (busyElsewhere) Text("Busy with another tool…") else BtnLabel(label, symbol = CHOICES[tool]?.first ?: "▶")
@@ -511,7 +511,7 @@ internal fun RunPanel(
             Column(Modifier.padding(14.dp)) {
                 Text(it)
                 // The same again, with what's still filled in above.
-                if (mine.running != true && ready && !busyElsewhere && it != "Stopped") TextButton(onClick = onRun) { BtnLabel("Try again", symbol = SIGN_REFRESH) }
+                if (mine.running != true && ready && !busyElsewhere && it != "Stopped") TextButton(onClick = onRun) { BtnLabel("Try again", symbol = SIGN_REFRESH, note = "The same again, with what's still filled in above") }
             }
         }
     }

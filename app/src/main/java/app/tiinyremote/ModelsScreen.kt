@@ -145,19 +145,19 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                 val updates = s.models.count { it.needUpdate }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
-                        selected = !storeView,
+                        selected = !storeView, modifier = Modifier.hint("The models on your Tiiny (⟳: with an update)"),
                         onClick = { storeView = false },
                         label = { Text("Installed ${s.models.size}" + if (updates > 0) " · ⟳ $updates" else "") },
                     )
                     FilterChip(
-                        selected = storeView,
+                        selected = storeView, modifier = Modifier.hint("The models the Tiiny offers to download"),
                         onClick = { storeView = true; if (s.store == null) vm.loadStore() },
                         label = { Text("Store" + (s.store?.let { " ${it.size}" } ?: "")) },
                     )
                     // Types: every kind of model the Tiiny has, for both lists.
                     Box {
                         FilterChip(
-                            selected = typeSel.isNotEmpty(),
+                            selected = typeSel.isNotEmpty(), modifier = Modifier.hint("Show only some kinds of model (chat, image, voice…)"),
                             onClick = { typesOpen = true },
                             label = { Text(if (typeSel.isEmpty()) "Types ▾" else "Types ${typeSel.size} ▾") },
                         )
@@ -304,7 +304,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             }
                         }
                         Box {
-                            TextButton(onClick = { sortOpen = true }) { Text("Sort: ${(SORTS.firstOrNull { it.first == sort } ?: SORTS[0]).second} ▾") }
+                            TextButton(onClick = { sortOpen = true }, modifier = Modifier.hint("Choose what the list is ordered by")) { Text("Sort: ${(SORTS.firstOrNull { it.first == sort } ?: SORTS[0]).second} ▾") }
                             ScaledDropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
                                 for ((k, l) in SORTS) DropdownMenuItem(
                                     text = { Text((if (k == sort) "● " else "○ ") + l) },
@@ -317,7 +317,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             }
                         }
                         TextButton(onClick = { descending = !descending; prefs.edit().putBoolean("desc", descending).apply() }) {
-                            BtnLabel(if (descending) "Falling" else "Rising", symbol = if (descending) "↓" else "↑")
+                            BtnLabel(if (descending) "Falling" else "Rising", symbol = if (descending) "↓" else "↑", note = "Turn the order round")
                         }
                     }
                 }
@@ -363,7 +363,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                         ". You can download it again from the Store.",
                 )
             },
-            confirmButton = { DangerButton("Delete", onClick = { vm.deleteModel(m); deleteM = null }) },
+            confirmButton = { DangerButton("Delete", onClick = { vm.deleteModel(m); deleteM = null }, note = "Delete the model from the Tiiny; it can be downloaded again") },
             dismissButton = { TextButton(onClick = { deleteM = null }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
@@ -385,10 +385,10 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                     OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name in this app") })
                 }
             },
-            confirmButton = { TextButton(onClick = { vm.renameModel(m.id, name); renameM = null }) { BtnLabel("Save", symbol = "✓") } },
+            confirmButton = { TextButton(onClick = { vm.renameModel(m.id, name); renameM = null }) { BtnLabel("Save", symbol = "✓", note = "Show the model under this name in the app") } },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { vm.renameModel(m.id, ""); renameM = null }) { BtnLabel("Use original", symbol = SIGN_REFRESH) }
+                    TextButton(onClick = { vm.renameModel(m.id, ""); renameM = null }) { BtnLabel("Use original", symbol = SIGN_REFRESH, note = "Back to the model's own name") }
                     TextButton(onClick = { renameM = null }) { BtnLabel("Cancel", symbol = "✕") }
                 }
             },
@@ -474,12 +474,12 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
                         "Takes 1 image per message (learnt: it refused more). A TiinyOS update allows 3 again by itself.",
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    TextButton(onClick = { MultiImage.forget(ctx, m.id); oneImage = false }) { Text("🖼 Allow 3 images again") }
+                    TextButton(onClick = { MultiImage.forget(ctx, m.id); oneImage = false }, modifier = Modifier.hint("Forget that this model refused several images: up to 3 per message again")) { Text("🖼 Allow 3 images again") }
                 }
                 if (m.protected) Explain("Can't be deleted: TiinyOS needs it for its own file and chat search.") else if (onReinstall != null && m.status == "stopped") {
                     // For a model that keeps failing to load: deleted and downloaded again. Asks with a second tap.
                     HorizontalDivider()
-                    DangerButton("Reinstall", onClick = { onReinstall(); onClose() }, symbol = "⟳", twice = true,
+                    DangerButton("Reinstall", onClick = { onReinstall(); onClose() }, symbol = "⟳", twice = true, note = "Deleted and downloaded again; tap twice",
                         asks = "Tap again: delete ${m.name} and download it again (${m.sizeBytes.takeIf { it > 0 }?.let { gbSize(it) } ?: "its full size"})")
                     Explain("For a model that keeps failing to load: deleted and downloaded again. Not while it's loaded.")
                 }
@@ -552,7 +552,7 @@ internal fun ModelCard(
                     TextButton(
                         onClick = onUpdate,
                         colors = ButtonDefaults.textButtonColors(containerColor = Color(0xFFE65100).copy(alpha = 0.15f), contentColor = Color(0xFFE65100)),
-                    ) { BtnLabel("Update available", symbol = "⟳") }
+                    ) { BtnLabel("Update available", symbol = "⟳", note = "Download the newer version of this model") }
                 }
                 val meta = listOfNotNull(
                     m.typeShown.takeIf { it.isNotBlank() },
@@ -604,9 +604,9 @@ internal fun ModelCard(
                 Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
                     when {
                         working || m.status == "loading" -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                        m.running -> OutlinedButton(onClick = onUnload, modifier = Modifier.fillMaxWidth()) { BtnLabel("Unload", symbol = "■") }
-                        unavailable -> TextButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { BtnLabel("Try again", symbol = SIGN_REFRESH) }
-                        else -> Button(onClick = onLoad, modifier = Modifier.fillMaxWidth()) { BtnLabel("Load", symbol = SIGN_PLAY) }
+                        m.running -> OutlinedButton(onClick = onUnload, modifier = Modifier.fillMaxWidth()) { BtnLabel("Unload", symbol = "■", note = "Take the model off the NPU; it stays installed") }
+                        unavailable -> TextButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { BtnLabel("Try again", symbol = SIGN_REFRESH, note = "Ask the Tiiny for this model again") }
+                        else -> Button(onClick = onLoad, modifier = Modifier.fillMaxWidth()) { BtnLabel("Load", symbol = SIGN_PLAY, note = "Load the model onto the NPU; roughly 30 to 60 seconds") }
                     }
                 }
             }

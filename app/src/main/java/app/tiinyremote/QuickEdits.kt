@@ -102,7 +102,7 @@ internal fun QuickEdits(st: StudioViewModel, models: List<ModelInfo>, source: Pi
     LabelRow("Quick edits", "one tap, a model made for each")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (q in QUICK_EDITS) AssistChip(
-            enabled = source != null || modelFor(q) == null, modifier = Modifier.whyOff(off((source == null && modelFor(q) != null) to "Pick an image first.")),
+            enabled = source != null || modelFor(q) == null, modifier = Modifier.whyOff(off((source == null && modelFor(q) != null) to "Pick an image first.")).hint("One tap, with a model made for it (⤓: offers to download that model first)"),
             onClick = {
                 when {
                     modelFor(q) == null -> missing = q
@@ -167,9 +167,9 @@ private fun MarkDialog(src: Bitmap, title: String, onClose: () -> Unit, onDone: 
             }
             androidx.compose.foundation.layout.FlowRow() {
                 TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") }
-                TextButton(onClick = { strokes.clear() }, enabled = strokes.isNotEmpty(), modifier = Modifier.whyOff(off(strokes.isEmpty() to "Nothing drawn yet."))) { BtnLabel("Clear", symbol = "🧹") }
+                TextButton(onClick = { strokes.clear() }, enabled = strokes.isNotEmpty(), modifier = Modifier.whyOff(off(strokes.isEmpty() to "Nothing drawn yet."))) { BtnLabel("Clear", symbol = "🧹", note = "Wipe what you drew and start again") }
                 Spacer(Modifier.weight(1f))
-                Button(enabled = strokes.isNotEmpty(), modifier = Modifier.whyOff(off(strokes.isEmpty() to "Draw over the part to change first.")), onClick = {
+                Button(enabled = strokes.isNotEmpty(), modifier = Modifier.whyOff(off(strokes.isEmpty() to "Draw over the part to change first.")).hint("Send the image with the marked part to the model"), onClick = {
                     val out = src.copy(Bitmap.Config.ARGB_8888, true)
                     val c = Canvas(out)
                     val paint = Paint().apply {
@@ -200,16 +200,16 @@ private fun ExtendDialog(onClose: () -> Unit, onDone: (String, Float) -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for ((k, l) in listOf("all" to "All around", "tall" to "Taller", "wide" to "Wider")) {
-                        FilterChip(selected = sides == k, onClick = { sides = k }, label = { Text(l) })
+                        FilterChip( /* value chip */ selected = sides == k, onClick = { sides = k }, label = { Text(l) })
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (e in listOf(0.25f, 0.5f, 1f)) FilterChip(selected = extra == e, onClick = { extra = e }, label = { Text("+${(e * 100).toInt()}%") })
+                    for (e in listOf(0.25f, 0.5f, 1f)) FilterChip( /* value chip */ selected = extra == e, onClick = { extra = e }, label = { Text("+${(e * 100).toInt()}%") })
                 }
                 Explain("The new parts are painted to match the image.")
             }
         },
-        confirmButton = { TextButton(onClick = { onDone(sides, extra) }) { Text("Extend") } },
+        confirmButton = { TextButton(onClick = { onDone(sides, extra) }, modifier = Modifier.hint("Make the image bigger; the new parts are painted to match")) { Text("Extend") } },
         dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }

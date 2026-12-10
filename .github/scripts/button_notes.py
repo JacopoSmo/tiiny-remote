@@ -11,9 +11,12 @@ from sign_hints import call_span  # noqa: E402
 # Page by page: Automate (with Connectors) and Activity first, then Chat (with its bubbles, input, projects, thinking), then Code.
 DONE = ["AutomationsScreen.kt", "ConnectorsCard.kt", "ActivityScreen.kt",
         "ChatScreen.kt", "ChatBubble.kt", "ChatInput.kt", "ProjectScreens.kt", "ThinkingControls.kt", "Code.kt",
-        "Layout.kt", "MediaInputs.kt", "NextStep.kt", "Scaling.kt"]
+        "Layout.kt", "MediaInputs.kt", "NextStep.kt", "Scaling.kt",
+        "ImageTools.kt", "QuickEdits.kt", "ResultCard.kt", "ResultViewer.kt", "CreateNav.kt", "CreateCommon.kt",
+        "AudioTools.kt", "TextTools.kt", "VideoMeshTools.kt",
+        "ModelsScreen.kt", "StoreScreens.kt", "RecsUi.kt"]
 PLAIN = {"Cancel", "Close", "OK"}
-BUTTONS = r"\b(TextButton|Button|OutlinedButton|FilterChip)\("
+BUTTONS = r"\b(TextButton|Button|OutlinedButton|FilterChip|AssistChip)\("
 
 
 def main():
@@ -28,8 +31,8 @@ def main():
                 continue
             args, body = call_span(src, m.start())
             whole = args + body
-            if "hint(" in args or "note =" in whole:
-                continue
+            if "hint(" in args or "note =" in whole or "/* value chip */" in args:
+                continue  # a value chip only picks one value of its labelled row (a size, a tag): the row says what it is
             word = re.search(r'BtnLabel\(\s*"([^"]*)"', whole)
             if word and word.group(1) in PLAIN:
                 continue
