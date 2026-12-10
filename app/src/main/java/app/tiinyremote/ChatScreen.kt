@@ -499,7 +499,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         // On compact screens these show only before the chat starts, to leave room for the conversation.
         if (!ui.compact || msgs.isEmpty()) {
             problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            shownHint?.let { Explain(it) }
+            // Before the first message always (it goes once the chat starts); later only with Explanations on.
+            shownHint?.let { if (msgs.isEmpty()) Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) else Explain(it) }
         }
         // A tapped suggestion goes alone: what's being typed and a picked picture stay for the next message.
         fun sendText(text: String, typed: Boolean) {
@@ -568,8 +569,11 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     }
                 }
             } else if (msgs.isEmpty()) {
-                Explain(
+                // Always, also with Explanations off: it goes with the first message anyway.
+                SignText(
                     "Earlier chats: $SIGN_HISTORY top right. \"A3B\" models answer fast; 27B ones are slower but more careful.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 12.dp),
                 )
             }

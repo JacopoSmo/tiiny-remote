@@ -251,7 +251,7 @@ internal fun GalleryImagePicker(
                     if (chosen.isNotEmpty() && onPickMany != null) TextButton(onClick = { onPickMany(chosen) }) { BtnLabel("Add", symbol = "✓") }
                     TextButton(onClick = onClose, modifier = Modifier.hint("Close")) { Text("✕") }
                 }
-                if (onPickMany != null && most > 1 && pics.size > 1 && chosen.isEmpty()) Explain("Tap one to add it; long-press to choose up to $most.")
+                if (onPickMany != null && most > 1 && pics.size > 1 && chosen.isEmpty()) Text("Tap one to add it; long-press to choose up to $most.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (pics.isEmpty()) Text("No images made yet: Create → Make an image, or ask in Chat with Can make things on.", style = MaterialTheme.typography.bodyMedium)
                 // Only the rows on screen are drawn (and their images read): hundreds of images no longer fill the memory.
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
