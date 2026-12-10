@@ -56,13 +56,14 @@ data class SystemReport(val checks: List<SysCheck> = emptyList(), val at: Long =
  * downloads, installs, deletes or loads models; Unlock runs only if the Tiiny is actually locked. What isn't set up
  * shows "— not set up", not ✗. The whole report also goes to the log, as one entry.
  */
-fun Tests.systemTest(vm: MainViewModel) {
+/** [nightly]: the nightly run (5.8.22): the NAS skips its own night check after it, so there's one notice, not two. */
+fun Tests.systemTest(vm: MainViewModel, nightly: Boolean = false) {
     if (_system.value.running) return
     _system.value = SystemReport(running = true, at = System.currentTimeMillis())
     scope.launch {
         val out = ArrayList<SysCheck>()
         try {
-            systemChecks(app, vm.settings, vm) { c -> out += c; _system.value = _system.value.copy(checks = out.toList()) }
+            systemChecks(app, vm.settings, vm, nightly) { c -> out += c; _system.value = _system.value.copy(checks = out.toList()) }
         } finally {
             val done = SystemReport(out.toList(), _system.value.at, running = false)
             _system.value = done
@@ -76,7 +77,7 @@ fun Tests.systemTest(vm: MainViewModel) {
  * Every check of the System test, each handed to [add] as it's done. Without [vm] (the morning check in the
  * background, 5.8.21) nothing is unlocked and the VPN is read directly.
  */
-internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, vm: MainViewModel?, add: (SysCheck) -> Unit) {
+internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, vm: MainViewModel?, nightly: Boolean = false, add: (SysCheck) -> Unit) {
         suspend fun check(name: String, block: () -> SysCheck) = add(
             try {
                 withContext(Dispatchers.IO) { block() }
@@ -205,7 +206,7 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                 )
                 // The agent's own night check (agent 2.9.5), run now: what the NAS reaches.
                 if (NasAgent.features(conn)?.contains("check") == true) check("NAS: night check") {
-                    val r = NasAgent.check(conn, now = true)
+                    val r = NasAgent.check(conn, now = true, nightly = nightly)
                     val items = r.optJSONArray("items")
                     val bad = (0 until (items?.length() ?: 0)).mapNotNull { items!!.optJSONObject(it) }.filter { !it.optBoolean("ok") }
                     if (items == null) SysCheck("NAS: night check", "skip", "no answer")

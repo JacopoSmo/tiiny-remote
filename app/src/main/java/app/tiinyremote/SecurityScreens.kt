@@ -101,8 +101,10 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     val c = remember { AutoStore(ctx).connectors() }
     val scope = rememberCoroutineScope()
     var list by remember { mutableStateOf(BackupListCache.fresh()) }
-    var busy by remember { mutableStateOf<String?>(null) }
-    var progress by remember { mutableStateOf(0f) }
+    // What the backup or restore is doing, and how far: process-wide (5.8.22), as both run on in the app's scope;
+    // back in Settings the buttons stay off meanwhile, so a second one can't start beside it.
+    var busy by RestoreHold.busy
+    var progress by RestoreHold.progress
     var note by remember { mutableStateOf<String?>(null) }
     var ask by remember { mutableStateOf<Backup.Entry?>(null) } // restore: password for this one
     var makeAsk by remember { mutableStateOf(false) }
@@ -361,9 +363,11 @@ private fun PasswordDialog(
     )
 }
 
-/** A checked, unpacked backup waiting for "Restore and close": outlives the Settings screen (5.8.22). */
+/** A backup or restore under way, and a checked, unpacked backup waiting for "Restore and close": outlive the Settings screen (5.8.22). */
 internal object RestoreHold {
     val stage = androidx.compose.runtime.mutableStateOf<java.io.File?>(null)
+    val busy = androidx.compose.runtime.mutableStateOf<String?>(null)
+    val progress = androidx.compose.runtime.mutableStateOf(0f)
 }
 
 /** The NAS's list of backups as last fetched: Settings asks the NAS again only when it's older than 5 minutes. */

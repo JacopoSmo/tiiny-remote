@@ -22,7 +22,11 @@ internal fun MainViewModel.canUnlock(st: AppSettings) = st.directConfigured || s
  * otherwise, or if that fails, through the NAS over SSH. Then waits until the Tiiny answers again.
  */
 fun MainViewModel.unlock(automatic: Boolean = false) {
-    if (_state.value.unlocking) return
+    if (_state.value.unlocking) {
+        // A tap by hand while the automatic one is still proving home: the tap wins (5.8.22: it was dropped silently).
+        if (automatic || !unlockAuto) return
+        unlockJob?.cancel()
+    }
     val st = settings
     if (!canUnlock(st)) {
         toast("Enter the Tiiny's password (or the NAS login) in Settings first.")
@@ -30,7 +34,11 @@ fun MainViewModel.unlock(automatic: Boolean = false) {
     }
     // Marked at once (5.8.22): a tap while the automatic one proves home can't start a second unlock beside it.
     _state.update { it.copy(unlocking = true) }
+    unlockAuto = automatic
+    val previous = unlockJob
     unlockJob = viewModelScope.launch {
+        // A cancelled automatic one ends first; its finally cleared "Unlocking…", so it's set again.
+        if (previous?.isActive == true) { previous.join(); _state.update { it.copy(unlocking = true) } }
         try {
             unlockSteps(st, automatic)
         } catch (e: Exception) {
@@ -55,8 +63,11 @@ internal suspend fun MainViewModel.homeProved(): Boolean? {
     return withContext(Dispatchers.IO) {
         runCatching { NasAgent.status(c); true }.getOrElse { e ->
             val m = e.message.orEmpty()
-            // Answered over the pinned link (a refused token, an HTTP error): the right NAS. Not reached, or another certificate: not proved.
-            !(m.startsWith("The NAS agent can't be reached") || m.startsWith("The NAS agent's certificate has changed"))
+            // Only an answer over the pinned link proves it (a refused token, the agent's own error answer). Anything
+            // else (not reached, another certificate, no token set, a bad address) doesn't (5.8.22: only two cases
+            // were ruled out, so other failures counted as proof).
+            m.startsWith("The NAS agent refused the token") || m.startsWith("The NAS agent: ") ||
+                (m.startsWith("The NAS agent answered HTTP ") && "426" !in m)
         }
     }
 }

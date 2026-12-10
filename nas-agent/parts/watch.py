@@ -12,8 +12,10 @@ RUN_MARK = os.path.join(DATA, "running")  # there while the agent runs; gone aft
 CHECK_F = os.path.join(DATA, "check.json")  # each app's newest night check
 CHECK_TIME = "03:40"  # when the app doesn't say: after most night jobs, before the morning automations
 WATCH_EVERY_S = 60
-SEARX_OLD_DAYS = 120
-CHECK_DEADLINE_S = 90  # the whole night check (2.9.6); the app waits up to 120 s for /check?now=1  # a SearXNG older than this is marked outdated (its engines change often)
+SEARX_OLD_DAYS = 120  # a SearXNG older than this is marked outdated (its engines change often)
+# Nothing new starts after this (2.9.6): what runs then may take its own 30 s, so the app's 120 s wait for
+# /check?now=1 is kept.
+CHECK_DEADLINE_S = 75
 
 
 # ---------- unclean restart ----------
@@ -145,8 +147,8 @@ def night_check(app):
     CTX.app = app
     cfg = config()
     items = []
-    # One overall limit (2.9.6): slow mailboxes or calendars can't keep the app's System test waiting for minutes;
-    # what's left is marked as not tested in time.
+    # One overall limit (2.9.6): nothing new starts after CHECK_DEADLINE_S, so slow mailboxes or calendars can't keep
+    # the app's System test waiting for minutes; what's left is marked as not tested in time.
     deadline = time.monotonic() + CHECK_DEADLINE_S
 
     def item(name, ok, detail=""):
@@ -155,7 +157,7 @@ def night_check(app):
     def late(name):
         if time.monotonic() < deadline:
             return False
-        item(name, False, f"not tested in time (the check stops after {CHECK_DEADLINE_S} s)")
+        item(name, False, f"not tested in time (nothing new starts after {CHECK_DEADLINE_S} s)")
         return True
 
     try:
@@ -230,18 +232,19 @@ def check_tick():
         CHECK_DONE[app] = day
         # The app's nightly System test asked for one within the last 2 hours (2.9.6): it has the result and says what
         # failed itself, so no second check and no second notice.
-        last = CHECK_LAST.get(app)
-        if last and time.time() - last[0] < 2 * 3600:
-            log(f"Night check ({app}): the app ran one at {dt.datetime.fromtimestamp(last[0], zone()):%H:%M}, not again")
+        last = NIGHTLY_ASKED.get(app)
+        if last and time.time() - last < 2 * 3600:
+            log(f"Night check ({app}): the app's nightly test ran one at {dt.datetime.fromtimestamp(last, zone()):%H:%M}, not again")
             continue
         run_check(app, push=True)
 
 
 CHECK_LOCK = threading.Lock()
 CHECK_LAST = {}  # app -> (when, result) of the last check asked by the app
+NIGHTLY_ASKED = {}  # app -> when the app's nightly System test last asked for one (2.9.6)
 
 
-def check_now(app):
+def check_now(app, nightly=False):
     """/check?now=1: one at a time, and at most once a minute per app (each run logs into every mailbox)."""
     with CHECK_LOCK:
         last = CHECK_LAST.get(app)
@@ -249,6 +252,8 @@ def check_now(app):
             return last[1]
         r = run_check(app)
         CHECK_LAST[app] = (time.time(), r)
+        if nightly:
+            NIGHTLY_ASKED[app] = time.time()
         return r
 
 

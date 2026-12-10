@@ -73,8 +73,8 @@ The setup file names a fixed version of the image (since 2.9.5), so an update is
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.6 adds: the night check stops after 90 seconds (what's left is marked as not tested in time) and skips its
-own run when the app's nightly test asked within 2 hours; the night shift's push says only how many jobs were done; a
+What 2.9.6 adds: the night check starts nothing new after 75 seconds (what's left is marked as not tested in time) and
+skips its own run when the app's nightly test asked within 2 hours; the night shift's push says only how many jobs were done; a
 busy minute no longer costs load ahead its hour; wrong tokens from many addresses (200 in 15 minutes) get no answer;
 an empty automation list doesn't wipe a single one either; the Tiiny's API key goes over plain http only to private
 addresses in jobs too; `/health` says `tls` only when the agent speaks it.

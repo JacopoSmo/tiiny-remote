@@ -61,7 +61,7 @@ class NightCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         val at = System.currentTimeMillis()
         val out = ArrayList<SysCheck>()
         try {
-            systemChecks(app, Store(app).load(), null) { out += it }
+            systemChecks(app, Store(app).load(), null, nightly = true) { out += it }
         } catch (e: Exception) {
             out += SysCheck("Morning check", "fail", (e.message ?: e.javaClass.simpleName).take(160))
         }

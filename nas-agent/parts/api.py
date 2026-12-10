@@ -177,8 +177,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, public_temps())
         if path == "/check":
             # The newest night check (2.9.5); ?now=1 runs one now (the app's Test page).
-            if (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("now") or [""])[0] == "1":
-                return self.reply(200, check_now(CTX.app))
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            if (q.get("now") or [""])[0] == "1":
+                # &nightly=1 (2.9.6): the app's nightly System test; its own night check after it is skipped.
+                return self.reply(200, check_now(CTX.app, nightly=(q.get("nightly") or [""])[0] == "1"))
             with LOCK:
                 return self.reply(200, load(CHECK_F, {}).get(CTX.app) or {})
         if path == "/log":

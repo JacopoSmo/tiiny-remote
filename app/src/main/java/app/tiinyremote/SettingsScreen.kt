@@ -103,7 +103,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         Icons.AutoMirrored.Filled.ArrowBack to "Back to where you were",
         Icons.AutoMirrored.Filled.ArrowForward to "Next: forward again, after going back",
         "?" to "Help for this page; amber, before a model in Test's model lists: not tested yet",
-        Icons.Filled.PlayArrow to "Load a model, resume or try a download again, use a model, run a night job now, preview a web page (Code)",
+        Icons.Filled.PlayArrow to "Load a model, resume or try a download again, use a model, run a night job now, preview a web page (Code), keep going (a download, a test)",
         "■" to "Unload a model; Stop (it asks first); Interrupt on the Tiiny (a stopped answer it still writes, tap twice)",
         "⤓" to "Download, save to the phone; Pull from GitHub (Code); copy a repository here",
         "⟳" to "Update a model; Reinstall (About this model)",

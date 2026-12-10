@@ -395,9 +395,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun draftOf(chat: String): String = drafts[chat].orEmpty()
 
-    /** A question given back unsent (■ Stop while d3 rated it): chat and text, for the box. */
-    private val _returned = MutableStateFlow<Pair<String, String>?>(null)
-    val returned: StateFlow<Pair<String, String>?> = _returned.asStateFlow()
+    /** A question given back unsent (■ Stop while d3 rated it): chat, text for the box, and what to attach again. */
+    private val _returned = MutableStateFlow<Triple<String, String, String?>?>(null)
+    val returned: StateFlow<Triple<String, String, String?>?> = _returned.asStateFlow()
     fun returnedTaken() { _returned.value = null }
 
     fun setDraft(chat: String, text: String) {
@@ -625,6 +625,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val (body, note) = readPart(text, from)
         return Safety.wrap(m.fileName ?: "document", body, "attached file") + "\n(Part $k of ${starts.size}.)" + note
     }
+
+    /** A long file's safety flags, per kept text: screened once (megabytes take a moment). */
+    private val screened = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
 
     /** Where each part of a long file starts (its first line), as readPart cuts it; per file, once. */
     private val partCache = java.util.concurrent.ConcurrentHashMap<String, List<Int>>()
@@ -1102,9 +1105,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             if (early.get()) {
                 // Nothing was sent: the question goes back into the box (the chat's draft, when it's on screen later).
                 stops.remove(id)
-                ApiLog.add("Chat: ■ stopped by you before the answer started; the question is back in the box", "Chat")
+                val left = listOfNotNull("the image".takeIf { image != null }, "the file".takeIf { file != null })
+                ApiLog.add("Chat: ■ stopped by you before the answer started; the question is back in the box" +
+                    (if (left.isNotEmpty()) " (attach ${left.joinToString(" and ")} again)" else ""), "Chat")
                 if (draftOf(id).isBlank()) setDraft(id, text)
-                _returned.value = id to text
+                _returned.value = Triple(id, text, if (left.isNotEmpty()) "Stopped before it was sent: attach ${left.joinToString(" and ")} again." else null)
                 return@launch
             }
             val easy = d != null && d.easy >= DecisionTest.EASY
@@ -1150,9 +1155,16 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         // A file in this chat that looks like it gives the model instructions: it still goes along (as data), but this
         // answer runs without tools and web search, so a manipulated file can't make anything or send anything out.
         // The whole of a long file too (5.8.22: only its first 60,000 characters were screened before).
-        val files = (_all.value[id].orEmpty().mapNotNull { m -> m.fileName?.let { it to (m.fileText ?: "") } }) +
-            listOfNotNull(file?.let { it.name to (it.full ?: it.text) })
-        val suspicious = files.mapNotNull { (name, body) -> Safety.screen(name + "\n" + body).takeIf { it.isNotEmpty() }?.let { name to it } } +
+        // Earlier long files to their end too, on every turn (their kept text; each screened once, then remembered).
+        val earlier = _all.value[id].orEmpty().mapNotNull { m ->
+            m.fileName?.let { name ->
+                val key = m.fileFull
+                val flags = if (key != null) screened.getOrPut(key) { attachmentText(key)?.let { Safety.screen(name + "\n" + it) } ?: Safety.screen(name + "\n" + (m.fileText ?: "")) }
+                else Safety.screen(name + "\n" + (m.fileText ?: ""))
+                flags.takeIf { it.isNotEmpty() }?.let { name to it }
+            }
+        }
+        val suspicious = earlier + listOfNotNull(file?.let { f -> Safety.screen(f.name + "\n" + (f.full ?: f.text)).takeIf { it.isNotEmpty() }?.let { f.name to it } }) +
             (chatProject[id]?.let { pid -> projects.flagged(pid).map { (n, why) -> n to why.split("; ") } } ?: emptyList())
         val canMake = wantsTools && suspicious.isEmpty()
         val web = wantsWeb && suspicious.isEmpty()
@@ -1677,6 +1689,7 @@ internal fun appNotesOut(text: String): String {
     return when {
         t.startsWith(ERROR_MARK) || t.startsWith("Error: ") -> ""
         "\n\n$ERROR_MARK" in t -> t.substringBefore("\n\n$ERROR_MARK")
+        "\n\nError: " in t -> t.substringBefore("\n\nError: ") // saved before 5.8.22
         else -> t
     }.trimEnd()
 }
@@ -1689,6 +1702,7 @@ internal fun appErrorOf(text: String): String? = when {
     text.startsWith(ERROR_MARK) -> text.removePrefix(ERROR_MARK)
     "\n\n$ERROR_MARK" in text -> text.substringAfterLast("\n\n$ERROR_MARK")
     text.startsWith("Error: ") -> text.removePrefix("Error: ")
+    "\n\nError: " in text -> text.substringAfterLast("\n\nError: ") // saved before 5.8.22
     else -> null
 }
 

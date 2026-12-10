@@ -422,6 +422,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     /** The unlock under way: the 15-minute background check waits for it. */
     internal var unlockJob: kotlinx.coroutines.Job? = null
+    /** The running unlock is the automatic one (a tap by hand takes its place, 5.8.22). */
+    @Volatile internal var unlockAuto = false
 
     /**
      * Where unlocking may send the login key (5.8.22: one rule for every unlock, the automatic one, the nightly test,

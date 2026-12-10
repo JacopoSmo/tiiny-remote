@@ -554,8 +554,8 @@ object NasAgent {
     }
 
     /** The agent's night check (agent 2.9.5): the newest, or one run now (up to 2 minutes: email logins, the Tiiny). */
-    fun check(c: Connectors, now: Boolean = false): JSONObject =
-        JSONObject(call(c, "GET", if (now) "/check?now=1" else "/check", timeoutSec = if (now) 120 else 15, log = false).second)
+    fun check(c: Connectors, now: Boolean = false, nightly: Boolean = false): JSONObject =
+        JSONObject(call(c, "GET", if (now) "/check?now=1" + (if (nightly) "&nightly=1" else "") else "/check", timeoutSec = if (now) 120 else 15, log = false).second)
 
     fun deleteJob(c: Connectors, id: String) {
         call(c, "DELETE", "/jobs/$id")

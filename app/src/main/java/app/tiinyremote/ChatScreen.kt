@@ -175,6 +175,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val r = returned ?: return@LaunchedEffect
         if (r.first != current) return@LaunchedEffect
         if (input.isBlank()) input = r.second
+        r.third?.let { attachError = it }
         st.returnedTaken()
     }
     fun editQuestion() {

@@ -59,8 +59,8 @@ Download the .apk below on your phone and open it to install or update (or in th
   "Waiting for your OK" shows meanwhile; ■ Stop is heard while d3 rates a question and while a site question waits.
 - **One sign per action:** ↶ Undo everywhere (↩ is Back), ↺ Restart and Restore; Delete and Cancel in confirmations
   carry 🗑 and ✕; menus A to Z (Labels, Status bar, Recommended models, Typefaces).
-- **NAS agent 2.9.6:** its night check stops after 90 seconds and isn't run twice when the phone's nightly test
-  asked; the night shift's push says how many jobs were done, not what they were; load ahead tries again after a busy
+- **NAS agent 2.9.6:** its night check starts nothing new after 75 seconds and isn't run twice when the phone's
+  nightly test asked; the night shift's push says how many jobs were done, not what they were; load ahead tries again after a busy
   minute; wrong tokens from many addresses at once get no answer. The System test shows a temperature reading that
   stopped (a missing key) as a problem; Test sends the settings first; a backup the NAS refused says why.
 - **Smaller things:** Always ready loads back to back after an unlock and pauses after Unload all (until you load a

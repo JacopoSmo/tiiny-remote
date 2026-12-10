@@ -84,7 +84,7 @@ class ScreenTest {
         val row = rule.onNodeWithTag("chat_options_row").fetchSemanticsNode()
         val lines = row.children.flatMap { texts(it) }
         // Helper and Search show only with a helper model and a chat that has messages: not on a fresh app.
-        val want = listOf("Can make things", "Encrypted", "Suggestions", "Web search", "Mode", "Thinking", "New chat", "Summarise")
+        val want = listOf("Can make things", "Encrypt", "Suggestions", "Web search", "Mode", "Thinking", "New chat", "Share", "Summarise")
         assertEquals("Chat chips as shown: $lines", want, orderOf(lines, want))
     }
 

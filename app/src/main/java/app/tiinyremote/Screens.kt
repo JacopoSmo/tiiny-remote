@@ -193,7 +193,7 @@ fun AppRoot(vm: MainViewModel) {
             kotlinx.coroutines.delay(10 * 60_000L)
             if (NightCheck.due(nightCtx) && !st.tests.system.value.running) {
                 NightCheck.ran(nightCtx)
-                st.tests.systemTest(vm)
+                st.tests.systemTest(vm, nightly = true)
                 kotlinx.coroutines.delay(2_000)
                 while (st.tests.system.value.running) kotlinx.coroutines.delay(5_000)
                 NightCheck.report(nightCtx, st.tests.system.value)
