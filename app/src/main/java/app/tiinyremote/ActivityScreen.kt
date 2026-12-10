@@ -208,9 +208,10 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 TextButton(onClick = { vm.logTiinyStats() }, enabled = s.device == DeviceState.ONLINE, modifier = Modifier.whyOff(off((s.device != DeviceState.ONLINE) to WhyOff.TIINY))) { BtnLabel("Tiiny stats", symbol = "📊") }
             }
         }
-        // Only while choosing entries (5.8.24: the standing explanation went; "?" has it).
-        if (pickedEntries.isNotEmpty()) Text(
-            "Tap entries to add or remove them. Analyse, Share and Copy use only the chosen ones.",
+        Text(
+            if (pickedEntries.isNotEmpty()) "Tap entries to add or remove them. Analyse, Share and Copy use only the chosen ones."
+            else "Share sends what's shown, without keys, passwords or email addresses; 🔬 Analyse has your Tiiny explain it in a new chat. " +
+                "Long-press an entry to choose just some. Tiiny stats adds what the Tiiny itself counted.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
