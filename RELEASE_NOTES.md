@@ -29,6 +29,10 @@ From a Slytherin run over the app's text, buttons and code:
 - **Copy and Share under an answer** offer the same two: Answer, Question and answer ("Copy both" is gone from Share).
 - **Beta releases:** if GitHub drops the APK while publishing (5.8.25 came without one for some hours), the build now
   notices and uploads it again.
+- **Late Sunset and Pine Forest have their own title faces** (with Typefaces on "Designed pair"): Fraunces, soft and
+  warm, for Late Sunset; Lora, with brush-like curves, for Pine Forest. They shared Ink & Paper's and Alpine Slate's.
+- **Greyed controls all say why:** some twenty buttons and switches that were greyed without a reason now give it
+  on a tap.
 - **Under the bonnet:** Chat and Code share the one-image retry, the "no room" check and the thinking line; the gap
   jobs are built in one place for "All gaps" and the nightly pick; a lost connection is reported in one place.
 

@@ -27,6 +27,7 @@ object WhatsNew {
             Item("👆", "Hold any button", "Every button in the app says what it does while you hold it, without doing it."),
             Item("⧉", "Copy and Share alike", "Under an answer both offer: Answer, Question and answer.", "chat", "Chat"),
             Item("📰", "Headlines with Only SearXNG", "Today's news without a topic works with Web search on Only SearXNG."),
+            Item("🎨", "Own title faces", "Late Sunset has a soft, warm one, Pine Forest a brush-like one (Typefaces: Designed pair).", "settings", "Settings"),
             Item("🧹", "Fewer grey lines", "Lines that only repeated \"?\" or the long-press notes are gone."),
         ),
         "5.8.25" to listOf(
