@@ -138,8 +138,8 @@ internal fun StatsActions(title: String, text: () -> String, canClear: Boolean, 
                 .putExtra(android.content.Intent.EXTRA_SUBJECT, "Tiiny Remote: $title")
                 .putExtra(android.content.Intent.EXTRA_TEXT, "Tiiny Remote: $title\n\n" + text())
             ctx.startActivity(android.content.Intent.createChooser(send, title).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-        }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
-        if (canClear) DangerButton("Clear history", onClick = onClear, twice = true)
+        }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send this table as text to another app") }
+        if (canClear) DangerButton("Clear history", onClick = onClear, twice = true, note = "Delete these kept results; tap twice")
     }
 }
 
@@ -206,7 +206,7 @@ internal fun StatsTitle(title: String, st: StudioViewModel, installedOnly: andro
             androidx.compose.material3.FilterChip(
                 selected = installedOnly.value,
                 onClick = { installedOnly.value = !installedOnly.value; st.tests.setStatsInstalledOnly(installedOnly.value) },
-                label = { Text("Installed on Tiiny") },
+                label = { Text("Installed on Tiiny") }, modifier = Modifier.hint("Only models installed on your Tiiny now")
             )
         }
     }

@@ -22,6 +22,14 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.26" to listOf(
+            Item("✕", "One sign per word", "Cancel, Undo, Save, Edit, Load and others show the same sign on every page."),
+            Item("👆", "Hold any button", "Every button in the app says what it does while you hold it, without doing it."),
+            Item("⧉", "Copy and Share alike", "Under an answer both offer: Answer, Question and answer.", "chat", "Chat"),
+            Item("📰", "Headlines with Only SearXNG", "Today's news without a topic works with Web search on Only SearXNG."),
+            Item("🎨", "Own title faces", "Late Sunset has a soft, warm one, Pine Forest a brush-like one (Typefaces: Designed pair).", "settings", "Settings"),
+            Item("🧹", "Fewer grey lines", "Lines that only repeated \"?\" or the long-press notes are gone."),
+        ),
         "5.8.25" to listOf(
             Item("🎨", "Two new styles", "Late Sunset and Pine Forest; the styles are A to Z now, without letters.", "settings", "Settings"),
             Item("🔘", "Switches on the right", "Every switch stands after its text, as on most phones."),
@@ -194,7 +202,7 @@ fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -
                     for (i in list) {
                         SignText("${i.sign} ${i.title}", style = MaterialTheme.typography.titleSmall)
                         SignText(i.text, style = MaterialTheme.typography.bodySmall)
-                        i.go?.let { g -> TextButton(onClick = { Nav.request.value = g; onClose() }) { BtnLabel("Open ${i.label}", symbol = "→") } }
+                        i.go?.let { g -> TextButton(onClick = { Nav.request.value = g; onClose() }) { BtnLabel("Open ${i.label}", symbol = "→", note = "Go to the page where this is") } }
                     }
                     HorizontalDivider()
                 }

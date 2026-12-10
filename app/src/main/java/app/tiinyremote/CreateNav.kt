@@ -105,7 +105,7 @@ internal fun CreateHeader(current: String, setTool: (String) -> Unit, openGaller
             FilterChip(
                 selected = c.id == cat.id,
                 // A kind opens on its first choice (Image → Create); Back returns to where you were.
-                onClick = { if (c.id != cat.id) setTool(c.tools.first()) },
+                onClick = { if (c.id != cat.id) setTool(c.tools.first()) }, modifier = Modifier.hint("${c.label}: its tools show in the row below"),
                 label = { SignText(choiceLabel(c.icon, c.label), color = shade ?: androidx.compose.ui.graphics.Color.Unspecified) },
                 colors = if (shade != null) androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = shade.copy(alpha = 0.22f))
                 else androidx.compose.material3.FilterChipDefaults.filterChipColors(),
@@ -116,10 +116,10 @@ internal fun CreateHeader(current: String, setTool: (String) -> Unit, openGaller
         if (cat.tools.size > 1) Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (t in cat.tools) {
                 val (icon, word) = CHOICES[t] ?: ("" to t)
-                FilterChip(selected = t == current, onClick = { if (t != current) setTool(t) }, label = { SignText(choiceLabel(icon, word)) })
+                FilterChip(selected = t == current, onClick = { if (t != current) setTool(t) }, label = { SignText(choiceLabel(icon, word)) }, modifier = Modifier.hint(TOOLS.firstOrNull { it.id == t }?.what ?: word))
             }
         } else Spacer(Modifier.weight(1f))
-        TextButton(onClick = { openGallery(current) }) { BtnLabel("Gallery", GalleryIcon) }
+        TextButton(onClick = { openGallery(current) }) { BtnLabel("Gallery", symbol = SIGN_GALLERY, note = "Everything made with this tool") }
     }
 }
 
@@ -175,29 +175,29 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 10.dp),
         ) {
         Text("${marked.size} marked", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        TextButton(onClick = { selected = shown.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑") }
-        TextButton(onClick = { st.shareMany(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
+        TextButton(onClick = { selected = shown.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑", note = "Mark everything shown") }
+        TextButton(onClick = { st.shareMany(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the marked ones to another app") }
         // Deleted at once; the Undo bar brings them back.
-        TextButton(onClick = { st.deleteMany(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
+        TextButton(onClick = { st.deleteMany(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete the marked ones (Undo brings them back)") }
         TextButton(onClick = { selected = emptySet() }, modifier = Modifier.hint("Done choosing")) { Text("✕") }
     }
     LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = cat == null, onClick = { cat = null; sub = null }, label = { Text("All ${results.size}") })
+                    FilterChip(selected = cat == null, onClick = { cat = null; sub = null }, label = { Text("All ${results.size}") }, modifier = Modifier.hint("Everything made, of every kind"))
                     for (c in CATEGORIES) {
                         val n = results.count { categoryOf(toolOf(it)).id == c.id }
-                        FilterChip(selected = cat == c.id, onClick = { cat = c.id; sub = null }, label = { SignText(choiceLabel(c.icon, c.label) + " $n") })
+                        FilterChip(selected = cat == c.id, onClick = { cat = c.id; sub = null }, label = { SignText(choiceLabel(c.icon, c.label) + " $n") }, modifier = Modifier.hint("Only ${c.label}"))
                     }
                 }
                 val c = CATEGORIES.firstOrNull { it.id == cat }
                 if (c != null && c.tools.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = sub == null, onClick = { sub = null }, label = { Text("All") })
+                    FilterChip(selected = sub == null, onClick = { sub = null }, label = { Text("All") }, modifier = Modifier.hint("Every tool of this kind"))
                     for (t in c.tools) {
                         val (icon, word) = CHOICES[t] ?: ("" to t)
                         val n = results.count { toolOf(it) == t }
-                        FilterChip(selected = sub == t, onClick = { sub = t }, label = { SignText(choiceLabel(icon, word) + " $n") })
+                        FilterChip(selected = sub == t, onClick = { sub = t }, label = { SignText(choiceLabel(icon, word) + " $n") }, modifier = Modifier.hint("Only what this tool made"))
                     }
                 }
                 OutlinedTextField(
@@ -206,9 +206,9 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                     trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }, modifier = Modifier.hint("Clear the search")) { Text("✕") } },
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(selected = newest, onClick = { newest = !newest }, label = { Text(if (newest) "Newest first ↓" else "Oldest first ↑") })
+                    FilterChip(selected = newest, onClick = { newest = !newest }, label = { Text(if (newest) "Newest first ↓" else "Oldest first ↑") }, modifier = Modifier.hint("Turn the order round"))
                     for ((k, l) in listOf("day" to "By day", "month" to "By month", "year" to "By year", "none" to "No groups")) {
-                        FilterChip(selected = group == k, onClick = { group = k }, label = { Text(l) })
+                        FilterChip( /* value chip */ selected = group == k, onClick = { group = k }, label = { Text(l) })
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -220,7 +220,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                     )
                     // Back to Create, at the place that makes this kind of thing.
                     val target = sub ?: c?.tools?.first()
-                    if (target != null) TextButton(onClick = { openTool(target) }) { SignText(choiceLabel("✦", "Create more")) }
+                    if (target != null) TextButton(onClick = { openTool(target) }, modifier = Modifier.hint("Back to Create, at the tool that makes this kind")) { SignText(choiceLabel("✦", "Create more")) }
                 }
                 if (results.isEmpty()) Text("Nothing made yet: what you create appears here.", style = MaterialTheme.typography.bodyMedium)
                 else if (shown.isEmpty()) Text("Nothing matches.", style = MaterialTheme.typography.bodyMedium)
@@ -247,7 +247,6 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
             }
         }
         item {
-            if (results.isNotEmpty() && marked.isEmpty()) Explain("Long-press to mark several, then share or delete them.")
             Spacer(Modifier.padding(8.dp))
         }
     }

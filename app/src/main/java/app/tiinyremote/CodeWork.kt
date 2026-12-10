@@ -546,23 +546,13 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                                             "write_file with the first ~20,000 characters and more_follows=true, then append_file for each next part.)"))
                                     return ask()
                                 }
-                                when {
-                                    // More images than this model takes: once more with one, and one from now on.
-                                    MultiImage.refused(e) && MultiImage.count(convo) > 1 -> {
-                                        MultiImage.learnOne(getApplication<Application>(), model)
-                                        MultiImage.keepOne(convo)
-                                        ApiLog.add("${model.substringAfterLast('/')} takes one image per message (${e.message?.take(120)}): sent again with the first, and one from now on", "Code", isProblem = true)
-                                        _note.value = "${model.substringAfterLast('/')} takes one image per message: sent again with the first image only."
-                                    }
-                                    !Tools.samplingRefused(e, model, sent) -> throw e
-                                }
+                                // More images than this model takes: once more with one, and one from now on.
+                                val one = ChatTurn.oneImage(getApplication<Application>(), model, convo, e, "Code")
+                                if (one != null) _note.value = one else if (!Tools.samplingRefused(e, model, sent)) throw e
                                 Work.labelled("Code: working on a project") { c.streamChat(body(), onDelta, { halt.get() || watch.looped || answerNowNow.get() }) }
                             }
                             // How long models really think, to set the room from measurements (logged every time).
-                            if (d.reasoning.isNotEmpty()) ApiLog.add("Code: ${model.substringAfterLast('/')} thought ${d.reasoning.length} characters" +
-                                (if (d.tokens > 0) " (${d.tokens} tokens with the answer)" else "") + " in ${(System.currentTimeMillis() - t0) / 1000} s at ${DEPTH_LABELS[level]}" +
-                                (if (watch.looped) ", going round in circles: stopped" else if (d.finish == "length") ", until its limit" else "") +
-                                "; room ${room / 1024}k" + (if (learntBy > 0) " (learnt from $learntBy answers)" else ""), "Code", isProblem = watch.looped)
+                            ChatTurn.logThought("Code", model, d, t0, level, watch.looped, room, learntBy)
                             if (thinkNow) {
                                 if (watch.looped || !d.ended) spoiled = true
                                 most = maxOf(most, d.tokens)
@@ -577,7 +567,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             ask()
                         } catch (e: MediaException) {
                             if (_msgs.value.last().text.length != before || room <= 8192 ||
-                                !Regex("(?i)context|max_tokens|maximum|too long|too large").containsMatchIn(e.message ?: "")) throw e
+                                !ChatTurn.noRoom(e)) throw e
                             val was = room
                             room = (room / 2).coerceAtLeast(8192)
                             ApiLog.add("Code: no room for ${was / 1024}k tokens with this model; going on with ${room / 1024}k", "Code")

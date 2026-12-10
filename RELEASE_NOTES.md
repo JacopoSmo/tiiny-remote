@@ -10,6 +10,34 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.26
+From a Slytherin run over the app's text, buttons and code:
+- **One sign per word:** Cancel is ✕ everywhere, Undo ↶, Save ✓, Edit ✎; Load, Try again, Gallery and Translate each
+  show one sign (some pages had another).
+- **Fewer grey lines:** those that only repeated "?" or the long-press notes are gone (Activity, Automate and Create
+  results, Start, Settings).
+- **Fixes:** a refusal by the Tiiny while uploading (speech, a document) is shown with its reason, no longer as "lost
+  the connection"; a camera photo left behind when Android ended the app is deleted at the next start; a damaged saved
+  image size no longer stops Create → Image from opening; the nightly Gaps marks a gap as tried only once the NAS has
+  taken the job (a refusal leaves it open), and one whose grader is gone no longer holds up the other kinds.
+- **Hold any button:** every button and chip in the app now says what it does while you hold it, without doing it
+  (5.8.25 began with Automate and Activity). Chips that only pick a value of their row (a size, a tag) need none.
+- **Headlines with "Only SearXNG":** asking for today's news without a topic failed with no reason (the model then
+  fell back to an ordinary search). SearXNG is now asked for the top news.
+- **A failed chat tool is in the log:** when news, a search or another tool of the chat fails, Activity says so (only
+  the model heard of it before).
+- **Copy and Share under an answer** offer the same two: Answer, Question and answer ("Copy both" is gone from Share).
+- **Beta releases:** if GitHub drops the APK while publishing (5.8.25 came without one for some hours), the build now
+  notices and uploads it again.
+- **Late Sunset and Pine Forest have their own title faces** (with Typefaces on "Designed pair"): Fraunces, soft and
+  warm, for Late Sunset; Lora, with brush-like curves, for Pine Forest. They shared Ink & Paper's and Alpine Slate's.
+- **Greyed controls all say why:** some twenty buttons and switches that were greyed without a reason now give it
+  on a tap.
+- **⚠ Issues, without false alarms:** the "WebSocket look" (a description the system test writes) no longer counts
+  as an issue; a routine check that couldn't connect says, as a timed-out one does, that it's routine.
+- **Under the bonnet:** Chat and Code share the one-image retry, the "no room" check and the thinking line; the gap
+  jobs are built in one place for "All gaps" and the nightly pick; a lost connection is reported in one place.
+
 ## What's new in 5.8.25
 - **Switches on the right:** every switch now stands after its text, on the right, across the app (some were on the
   left: Privacy and backup, Unlocking, WireGuard VPN, Display, Automate's editor, Create's options).

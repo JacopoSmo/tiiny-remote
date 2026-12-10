@@ -107,7 +107,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     enabled = note.isNotBlank(), modifier = Modifier.whyOff(off(note.isBlank() to "Write the note first.")),
                 ) { BtnLabel("Save", symbol = "✓", note = "Keep the note; Analyse takes it into account") }
             },
-            dismissButton = { TextButton(onClick = { noteAsk = false }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },
+            dismissButton = { TextButton(onClick = { noteAsk = false }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -185,7 +185,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             Text("${pickedEntries.size} chosen", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.Center) {
                 TextButton(onClick = { st.analyseLog(buildReport(ctx, s, picked = pickedEntries)); picked = emptySet() }) { BtnLabel("Analyse", symbol = "🔬", note = "A model looks into the chosen entries (project Log analysis)") }
-                TextButton(onClick = { picked = emptySet() }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close, note = "Unchoose the entries") }
+                TextButton(onClick = { picked = emptySet() }) { BtnLabel("Cancel", symbol = "✕", note = "Unchoose the entries") }
                 TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(buildReport(ctx, s, picked = pickedEntries))); picked = emptySet() }) {
                     BtnLabel("Copy", symbol = "⧉", note = "Copy the chosen entries as a report")
                 }
@@ -214,8 +214,6 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         // While choosing: what to do now (always). Otherwise an explanation (Settings → Display → Explanations).
         if (pickedEntries.isNotEmpty()) Text("Tap entries to add or remove them. Analyse, Share and Copy use only the chosen ones.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        else Explain("Share sends what's shown, without keys, passwords or email addresses; 🔬 Analyse has your Tiiny explain it in a new chat. " +
-            "Long-press an entry to choose just some. Tiiny stats adds what the Tiiny itself counted.")
         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (list.isEmpty()) item { Text("Nothing here yet.", style = MaterialTheme.typography.bodyMedium) }
             items(list, key = { it.id }) { e ->

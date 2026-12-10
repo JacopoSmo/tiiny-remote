@@ -19,8 +19,8 @@ import androidx.compose.ui.unit.sp
  *  Alpine Slate ("c"): mist and slate with glacier blue; rounded titles.
  *  Graphite & Brass ("b"): graphite with brass; a clean sans-serif throughout.
  *  Ink & Paper ("a"): paper white and ink, a deep teal; serif titles.
- *  Late Sunset ("sunset", 5.8.25): warm dusk greys with terracotta and rose; serif titles.
- *  Pine Forest ("pine", 5.8.25): forest greens with moss and needle green; rounded titles.
+ *  Late Sunset ("sunset", 5.8.25): warm dusk greys with terracotta and rose; soft, warm serif titles (Fraunces).
+ *  Pine Forest ("pine", 5.8.25): forest greens with moss and needle green; brush-like serif titles (Lora).
  */
 object Look {
     val STYLES = listOf(
@@ -82,9 +82,9 @@ object Look {
     }
 
     @OptIn(ExperimentalTextApi::class)
-    private fun family(res: Int) = FontFamily(
+    private fun family(res: Int, vararg more: FontVariation.Setting) = FontFamily(
         listOf(400, 500, 600, 700).map { w ->
-            Font(res, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+            Font(res, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w), *more))
         },
     )
 
@@ -92,6 +92,10 @@ object Look {
     private val interTight by lazy { family(R.font.inter_tight) }
     private val manrope by lazy { family(R.font.manrope) }
     private val newsreader by lazy { family(R.font.newsreader) }
+    // 5.8.26: each style has its own title face. Fraunces at its softest (rounded, warm; no "wonky" letter forms) for
+    // Late Sunset; Lora (brush-like curves) for Pine Forest. Both under the Open Font License (assets/licenses).
+    private val fraunces by lazy { family(R.font.fraunces, FontVariation.Setting("SOFT", 100f), FontVariation.Setting("WONK", 0f)) }
+    private val lora by lazy { family(R.font.lora) }
 
     val TYPEFACES = listOf(
         // A–Z, as every menu.
@@ -105,14 +109,14 @@ object Look {
      *  1 page titles 22 · 2 section headings 18 semibold · 3 card titles 16 semibold · 4 body (and buttons) 15 ·
      *  5 notes, captions and small labels 12.
      * Typefaces: the phone's font; the designed pair (Inter for text, titles and section headings in the style's own
-     * face: Newsreader for Ink & Paper and Late Sunset, Inter Tight for Graphite & Brass and the wallpaper colours, Manrope
-     * for Alpine Slate and Pine Forest); or Inter everywhere.
+     * face: Newsreader for Ink & Paper, Fraunces (soft) for Late Sunset, Lora for Pine Forest, Manrope for Alpine Slate,
+     * Inter Tight for Graphite & Brass and the wallpaper colours); or Inter everywhere.
      */
     fun typography(style: String, faces: String): Typography {
         val base = Typography()
         val text: FontFamily? = if (faces == "system") null else inter
         val head: FontFamily? = when (faces) {
-            "pair" -> when (style) { "a", "sunset" -> newsreader; "c", "pine" -> manrope; else -> interTight }
+            "pair" -> when (style) { "a" -> newsreader; "c" -> manrope; "sunset" -> fraunces; "pine" -> lora; else -> interTight }
             "one" -> inter
             else -> null
         }

@@ -59,7 +59,7 @@ val WELCOME_TOUR = listOf(
     GuideStep(SIGN_LOCK, "Private and safe", "Settings → Privacy and backup: an app lock (fingerprint, face or screen lock), no preview in recent apps, and encrypted backups to your NAS. Single chats can be encrypted on the phone (Chat options: 🔒).", "Settings"),
     GuideStep("📲", "Quick ways in", "Long-press the app's icon, add a widget (quick ways in, or the Tiiny's status), the Quick Settings tiles \"Ask Tiiny\" and \"Translate copied\", or share something to Tiiny Remote from another app.", "Home screen"),
     GuideStep("🔍", "Find things", "🔍 Search where lists get long: this chat and History, Code (conversation, files, projects), Automate and the log. After an update, What's new shows only what changed.", "Chat · Code · Automate · Activity"),
-    GuideStep("❓", "Help on every page", "The ? next to each page's title walks you through that page. Settings → Display → Labels → $SIGN_INFO explains every pictogram. A greyed-out button, chip or switch says why when you tap it; a long press on a button says what it does, without doing it (every button on Automate and Activity; elsewhere, those showing only their sign).", "Next to the title"),
+    GuideStep("❓", "Help on every page", "The ? next to each page's title walks you through that page. Settings → Display → Labels → $SIGN_INFO explains every pictogram. A greyed-out button, chip or switch says why when you tap it; a long press on any button says what it does, without doing it.", "Next to the title"),
 )
 
 /** The page guide behind each title's ?. */
@@ -110,7 +110,7 @@ fun pageGuide(tab: Int): Pair<String, List<GuideStep>> = when (tab) {
         GuideStep(SIGN_MIC, "Dictate", "With the message box empty, $SIGN_MIC records you; the Tiiny's Transcribe (ASR) model (👂) writes it out into the box. $SIGN_EDIT improves your message before sending.", "Right of the message"),
         GuideStep(SIGN_HISTORY, "Chats", "$SIGN_HISTORY earlier chats: tap one to open it, $SIGN_EDIT renames, $SIGN_DELETE deletes (Undo brings it back: at the bottom, or in the list itself while it's open). $SIGN_SAVE green = saved / red = incognito, $SIGN_ADD new chat, 🗃 the copies the Tiiny keeps of every chat, by day (delete whole days there), $SIGN_REFRESH try the last answer again.", "Top right"),
         GuideStep("📁", "Projects", "In $SIGN_HISTORY: ＋ New project, then add its files (up to 50). Every question in a project's chats gets the pieces of its files that match it: by meaning with an embedding model on the Tiiny (the one Always ready keeps: your choice in Settings, else the 👍 one, else the smallest; loaded if it fits; a reranker chosen the same way sorts them if it fits too), otherwise by words. The files stay on the phone (and in the backup). The 📁 line above the message opens the project; ✕ takes the chat out of it.", "$SIGN_HISTORY top right"),
-        GuideStep("⧉", "Answers", "Copy (⧉) or $SIGN_SHARE share an answer, or $SIGN_TRANSLATE translate it; when you've scrolled up, ↓ jumps back to the newest message.", "Under each answer"),
+        GuideStep("⧉", "Answers", "Copy (⧉) or $SIGN_SHARE share an answer, alone or with its question (both offer: Answer, Question and answer), or $SIGN_TRANSLATE translate it; when you've scrolled up, ↓ jumps back to the newest message.", "Under each answer"),
         GuideStep("🔁", "Another model", "Under an answer, 🔁 Another model asks a model you pick the same question, with the chat up to it (loaded first if needed); its answer comes at the end, named \"🔁 Answer by …, to: …\". The chat keeps its own model.", "Under each answer"),
         GuideStep(SIGN_SHARE, "Share this chat", "Chat options → $SIGN_SHARE Share: the whole chat, questions and answers in order, as text or as a PDF (A4); thinking and images are left out ([image] marks where one was).", "Chat options"),
         GuideStep("🔍", "Search", "Chat options → 🔍 Search (🔍 Search on wide screens) frames every message with all your words; ↑ ↓ steps through them (newest first). In $SIGN_HISTORY, 🔍 Search finds chats by title and messages (encrypted ones only while open).", "Chat options · History"),
@@ -260,7 +260,7 @@ fun GuideOverlay(title: String, steps: List<GuideStep>, onClose: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = onClose) { BtnLabel(if (i == steps.lastIndex) "Close" else "Skip", symbol = "✕") }
+                    TextButton(onClick = onClose) { BtnLabel(if (i == steps.lastIndex) "Close" else "Skip", symbol = "✕", note = "Leave the tour; ? beside a page's title opens it again") }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SignText(step.icon, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 30.sp), modifier = Modifier.padding(end = 12.dp))
@@ -284,9 +284,9 @@ fun GuideOverlay(title: String, steps: List<GuideStep>, onClose: () -> Unit) {
                                 .clickable { i = n },
                         )
                     }
-                    if (i > 0) TextButton(onClick = { i-- }) { BtnLabel("Back", symbol = "↩") }
+                    if (i > 0) TextButton(onClick = { i-- }) { BtnLabel("Back", symbol = "↩", note = "The step before") }
                     Spacer(Modifier.size(4.dp))
-                    Button(onClick = { if (i < steps.lastIndex) i++ else onClose() }) { BtnLabel(if (i < steps.lastIndex) "Next" else "Done", symbol = if (i < steps.lastIndex) "▶" else "✓") }
+                    Button(onClick = { if (i < steps.lastIndex) i++ else onClose() }) { BtnLabel(if (i < steps.lastIndex) "Next" else "Done", symbol = if (i < steps.lastIndex) "▶" else "✓", note = "The next step") }
                 }
             }
         }

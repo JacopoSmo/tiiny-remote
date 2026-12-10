@@ -161,7 +161,7 @@ fun LockScreen(ask: () -> Unit) {
         ) {
             Icon(androidx.compose.material.icons.Icons.Filled.Lock, contentDescription = null, modifier = androidx.compose.ui.Modifier.size(48.dp))
             Text("Tiiny Remote is locked", style = MaterialTheme.typography.titleLarge)
-            androidx.compose.material3.Button(onClick = ask) { Text("Unlock") }
+            androidx.compose.material3.Button(onClick = ask, modifier = androidx.compose.ui.Modifier.hint("Unlock with your fingerprint or the phone's screen lock")) { Text("Unlock") }
         }
     }
 }
@@ -195,8 +195,8 @@ private fun CrashScreen(why: String, onShare: () -> Unit, onStart: () -> Unit) {
                 androidx.compose.material3.Text("Tiiny Remote stopped as it started", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
                 androidx.compose.material3.Text("Please share this with the developer (GitHub issue or the chat you use): it says where it stopped. Keys and passwords are removed.")
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.Button(onClick = onShare) { androidx.compose.material3.Text("Share") }
-                    androidx.compose.material3.OutlinedButton(onClick = onStart) { androidx.compose.material3.Text("Try to start again") }
+                    androidx.compose.material3.Button(onClick = onShare, modifier = androidx.compose.ui.Modifier.hint("Send what stopped the start to another app; keys and passwords are removed")) { androidx.compose.material3.Text("Share") }
+                    androidx.compose.material3.OutlinedButton(onClick = onStart, modifier = androidx.compose.ui.Modifier.hint("Start the app once more")) { androidx.compose.material3.Text("Try to start again") }
                 }
                 androidx.compose.material3.Text(safeRedact(why), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             }

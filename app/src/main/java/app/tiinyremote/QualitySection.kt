@@ -93,7 +93,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     Box {
         var pick by remember { mutableStateOf(false) }
         // A test on the NAS leaves the phone free: the next one can be chosen meanwhile (for 🌙 Tonight).
-        OutlinedButton(onClick = { pick = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth(), enabled = !testing || nas) {
+        OutlinedButton(onClick = { pick = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the test, up to 9"), enabled = !testing || nas) {
             Text(
                 "Models: " + (if (chosen.isEmpty()) "choose up to 9" else "${chosen.size} chosen") + "  ▾",
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -141,7 +141,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     // The Quality set is written by the best model by quality (not the fastest).
     val writer = remember(history, s.models) { t.bestModel(s.models) }
     if (writer != null) Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { t.makeFreshSet(writer, night = false) }, enabled = !writing && !testing, modifier = Modifier.whyOff(off(writing to "Writing a set already…", testing to WhyOff.TESTING))) { BtnLabel("New Quality set", symbol = "✦") }
+        TextButton(onClick = { t.makeFreshSet(writer, night = false) }, enabled = !writing && !testing, modifier = Modifier.whyOff(off(writing to "Writing a set already…", testing to WhyOff.TESTING))) { BtnLabel("New Quality set", symbol = "✦", note = "A model writes fresh tasks, so the test doesn't wear out") }
         TonightButton(onClick = { t.makeFreshSet(writer, night = true) }, enabled = !writing)
     }
     // Who writes the next set: automatic (task by task), or a model at 1st or 2nd place (3rd when close), for the whole set or only for ties.
@@ -153,7 +153,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 var open by remember { mutableStateOf(false) }
-                OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().hint("Choose which model writes new tasks")) {
                     Text("Writer: " + (chosen?.name ?: "Automatic (task by task)") + "  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -196,9 +196,9 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                 }
             },
             enabled = chosen.isNotEmpty() && judge != null,
-            modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).weight(1f),
+            modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).weight(1f).hint("Each chosen model answers the tasks in turn; a grader marks them"),
         ) { Text("▶ Quality test: ${chosen.size} model${if (chosen.size != 1) "s" else ""}") }
-        TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊") }
+        TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊", note = "All quality results so far, model by model") }
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the quality test asks")) {
             Icon(Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -294,7 +294,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
                 selected = name in marked,
                 onClick = { marked = if (name in marked) marked - name else marked + name },
                 label = { Text("$name ($n)") },
-                enabled = models.any { it.testKey == name }, modifier = Modifier.whyOff(off(models.none { it.testKey == name } to "Not on your Tiiny any more.")),
+                enabled = models.any { it.testKey == name }, modifier = Modifier.whyOff(off(models.none { it.testKey == name } to "Not on your Tiiny any more.")).hint("Mark this model, to ask it again for what it missed"),
             )
         }
     }
@@ -302,7 +302,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
     if (missing.isEmpty() && selfGraded) {
         if (second != null && grader != null) Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { if (nas) t.qualityOnNas(emptyList(), grader, night = false, again = lq, judge2 = second) else t.qualityTest(emptyList(), grader, lq, second) }) {
-                BtnLabel("Grade them by ${second.name}", symbol = SIGN_REFRESH)
+                BtnLabel("Grade them by ${second.name}", symbol = SIGN_REFRESH, note = "The grader's own answers, graded by a second model")
             }
             TonightButton(onClick = { t.qualityOnNas(emptyList(), grader, night = true, again = lq, judge2 = second) })
         }
@@ -314,7 +314,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
                 val judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)
                 if (nas) t.qualityOnNas(ask, grader, night = false, again = lq, judge2 = judge2) else t.qualityTest(ask, grader, lq, judge2)
             }
-        }, enabled = grader != null && ask.isNotEmpty(), modifier = Modifier.whyOff(off((grader == null) to "No grader: pick one first.", ask.isEmpty() to "Mark answers to ask again first."))) { BtnLabel("Ask only these again", symbol = SIGN_REFRESH) }
+        }, enabled = grader != null && ask.isNotEmpty(), modifier = Modifier.whyOff(off((grader == null) to "No grader: pick one first.", ask.isEmpty() to "Mark answers to ask again first."))) { BtnLabel("Ask only these again", symbol = SIGN_REFRESH, note = "Only the marked models answer what they missed") }
         if (grader != null) TonightButton(onClick = { t.qualityOnNas(ask, grader, night = true, again = lq, judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)) }, enabled = ask.isNotEmpty())
     }
 }
@@ -349,7 +349,7 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = on.getValue(level), enabled = can || on.getValue(level), onCheckedChange = {
+            Switch(checked = on.getValue(level), enabled = can || on.getValue(level), modifier = Modifier.whyOff(off((!can && !on.getValue(level)) to if (needsNight) "Needs the NAS agent and the night shift (Settings)." else WhyOff.NAS)), onCheckedChange = {
                 t.setAuto(level, it)
                 on = on + (level to it)
                 // Switched on: asked at once, not at the next round (every 10 minutes).
@@ -377,9 +377,9 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
         }
     }
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        TextButton(onClick = { check() }, enabled = !checking, modifier = Modifier.whyOff(off(checking to "Checking already…"))) { BtnLabel("Check for gaps", symbol = "⟳") }
-        TextButton(onClick = { check { if (it.open > 0) confirm = "now" } }, enabled = nas && !checking, modifier = Modifier.whyOff(off(!nas to "Needs the NAS agent: Automate → Connectors.", checking to "Checking already…"))) { BtnLabel("All gaps now", Icons.Filled.PlayArrow) }
-        TextButton(onClick = { check { if (it.open > 0) confirm = "night" } }, enabled = tonight && !checking) { BtnLabel("All gaps tonight", symbol = "🌙") }
+        TextButton(onClick = { check() }, enabled = !checking, modifier = Modifier.whyOff(off(checking to "Checking already…"))) { BtnLabel("Check for gaps", symbol = "⟳", note = "Count what's missing or out of date in the results") }
+        TextButton(onClick = { check { if (it.open > 0) confirm = "now" } }, enabled = nas && !checking, modifier = Modifier.whyOff(off(!nas to WhyOff.NAS, checking to "Checking already…"))) { BtnLabel("All gaps now", Icons.Filled.PlayArrow, note = "The NAS fills every gap, starting now; asks first") }
+        TextButton(onClick = { check { if (it.open > 0) confirm = "night" } }, enabled = tonight && !checking, modifier = Modifier.whyOff(off(!tonight to "Needs the NAS agent and the night shift (Settings).", checking to "Checking already…"))) { BtnLabel("All gaps tonight", symbol = "🌙", note = "The NAS fills every gap in tonight's night shift; asks first") }
     }
     if (checking) Text("Checking for gaps…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     else plan?.let { Text(it.summary(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -402,9 +402,9 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
                             .onFailure { ApiLog.add("Gaps: couldn't send them all (${it.message})", "Test", isProblem = true) }
                         check()
                     }
-                }) { BtnLabel(if (whenToRun == "night") "Tonight" else "Run now", symbol = if (whenToRun == "night") "🌙" else null, icon = if (whenToRun == "night") null else Icons.Filled.PlayArrow) }
+                }, modifier = Modifier.hint("Send these jobs to the NAS")) { BtnLabel(if (whenToRun == "night") "Tonight" else "Run now", symbol = if (whenToRun == "night") "🌙" else null, icon = if (whenToRun == "night") null else Icons.Filled.PlayArrow) }
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { BtnLabel("Cancel", Icons.Filled.Close) } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
 }

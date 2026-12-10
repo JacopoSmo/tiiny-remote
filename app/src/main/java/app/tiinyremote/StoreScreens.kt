@@ -96,11 +96,11 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
                     )
                     Row {
                         if (waits) {}
-                        else if (d.failed) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Try again", Icons.Filled.Refresh) }
-                        else if (d.paused) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Resume", Icons.Filled.PlayArrow) }
-                        else TextButton(onClick = { vm.pauseDownload(d) }) { BtnLabel("Pause", symbol = "⏸") }
+                        else if (d.failed) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Try again", symbol = SIGN_REFRESH, note = "Go on with this download where it stopped") }
+                        else if (d.paused) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Resume", Icons.Filled.PlayArrow, note = "Go on with this download") }
+                        else TextButton(onClick = { vm.pauseDownload(d) }) { BtnLabel("Pause", symbol = "⏸", note = "Hold this download; Resume goes on from here") }
                         Spacer(Modifier.weight(1f))
-                        StopButton(onClick = { cancel = d })
+                        StopButton(onClick = { cancel = d }, note = "Cancel this download; asks first")
                     }
                 }
             }
@@ -109,7 +109,7 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
                 s.queued.forEachIndexed { i, q ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${i + 1}. ${q.name}" + if (q.update) " (update)" else "", style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.weight(1f))
-                        StopButton(onClick = { unqueue = q })
+                        StopButton(onClick = { unqueue = q }, note = "Take it out of the waiting list; asks first")
                     }
                 }
             }
@@ -278,7 +278,7 @@ internal fun StoreList(
             }
             // Sorted as on Installed (and by Newest), remembered for the Store.
             Box {
-                TextButton(onClick = { sortOpen = true }) { Text("Sort: ${(STORE_SORTS.firstOrNull { it.first == sort } ?: STORE_SORTS[0]).second} ▾") }
+                TextButton(onClick = { sortOpen = true }, modifier = Modifier.hint("Choose what the list is ordered by")) { Text("Sort: ${(STORE_SORTS.firstOrNull { it.first == sort } ?: STORE_SORTS[0]).second} ▾") }
                 ScaledDropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
                     for ((k, l) in STORE_SORTS) androidx.compose.material3.DropdownMenuItem(
                         text = { Text((if (k == sort) "● " else "○ ") + l) },
@@ -292,7 +292,7 @@ internal fun StoreList(
                 }
             }
             TextButton(onClick = { descending = !descending; prefs.edit().putBoolean("store_desc", descending).apply() }) {
-                BtnLabel(if (descending) "Falling" else "Rising", symbol = if (descending) "↓" else "↑")
+                BtnLabel(if (descending) "Falling" else "Rising", symbol = if (descending) "↓" else "↑", note = "Turn the order round")
             }
         }
     }
@@ -344,8 +344,8 @@ internal fun StoreList(
                         Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
                             when {
                                 m.id in downloading || m.id in waiting -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                                have?.needUpdate == true -> Button(onClick = { vm.updateModel(have) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Update", symbol = "⟳") }
-                                have == null -> Button(onClick = { confirm = m }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Download", symbol = "⤓") }
+                                have?.needUpdate == true -> Button(onClick = { vm.updateModel(have) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Update", symbol = "⟳", note = "Download the newer version of this model") }
+                                have == null -> Button(onClick = { confirm = m }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Download", symbol = "⤓", note = "Download it to the Tiiny; asks first, with its size") }
                             }
                         }
                     }
@@ -367,8 +367,8 @@ internal fun StoreList(
                     if (tight) Text("That's about all the free space: delete a model first.", color = MaterialTheme.colorScheme.error)
                 }
             },
-            confirmButton = { Button(onClick = { vm.download(m.id, m.name); confirm = null }) { BtnLabel("Download", symbol = "⤓") } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { BtnLabel("Cancel", Icons.Filled.Close) } },
+            confirmButton = { Button(onClick = { vm.download(m.id, m.name); confirm = null }) { BtnLabel("Download", symbol = "⤓", note = "Start: the Tiiny downloads it over its own Wi-Fi") } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
 }

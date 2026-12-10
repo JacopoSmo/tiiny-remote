@@ -80,7 +80,7 @@ internal fun NasJobState(st: StudioViewModel, line: String) {
 /** "Open the queue →": to Settings → Night shift, where the queue is listed. */
 @Composable
 internal fun QueueLink() {
-    TextButton(onClick = { Nav.request.value = "nightqueue" }) { BtnLabel("Open the queue", symbol = "🌙") }
+    TextButton(onClick = { Nav.request.value = "nightqueue" }) { BtnLabel("Open the queue", symbol = "🌙", note = "Settings → Night shift: what waits for tonight") }
 }
 
 /** Settings → Night shift: the NAS agent works the night queue in the hours set here; the queue itself. */
@@ -96,10 +96,10 @@ internal fun NightShiftSettings(s: UiState, vm: MainViewModel, st: StudioViewMod
                     "It loads the models each job needs and puts yours back after. In the morning the results are in the app and a report comes as a notice.")
         }
         // Without the NAS agent there's no one to work at night: greyed (on still turns off).
-        Switch(checked = cur.nightShift, enabled = nas || cur.nightShift, onCheckedChange = { vm.setDisplay(cur.copy(nightShift = it)) })
+        Switch(checked = cur.nightShift, enabled = nas || cur.nightShift, modifier = Modifier.whyOff(off((!nas && !cur.nightShift) to WhyOff.NAS)), onCheckedChange = { vm.setDisplay(cur.copy(nightShift = it)) })
     }
     if (!cur.nightShift && !nas) Text(
-        "Needs the NAS agent: Automate → Connectors → NAS agent.",
+        WhyOff.NAS,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -133,7 +133,7 @@ internal fun LoadAheadSettings(s: UiState, vm: MainViewModel) {
                 vm.setDisplay(cur.copy(loadAhead = it))
             }
         }
-        TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊") }
+        TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "What Load ahead has learnt about when you use which model") }
     }
     if (stats) LoadAheadDialog { stats = false }
 }
@@ -162,7 +162,7 @@ internal fun LoadAheadLine(s: UiState, vm: MainViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = { vm.load(m) }) { BtnLabel("Load", symbol = SIGN_PLAY) }
+        TextButton(onClick = { vm.load(m) }) { BtnLabel("Load", symbol = SIGN_PLAY, note = "Load this model onto the Tiiny now") }
         IconButton(onClick = { LoadAhead.dismiss(ctx, m.id); tick++ }, modifier = Modifier.hint("Not now")) {
             Icon(Icons.Filled.Close, contentDescription = "Not now", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -269,7 +269,7 @@ internal fun NightQueue(st: StudioViewModel) {
                 }
                 st.syncNas()
             }
-        }) { BtnLabel("Answer now", symbol = "⏩") }
+        }) { BtnLabel("Answer now", symbol = "⏩", note = "End this job's writing: it finishes with what it has") }
         IconButton(onClick = { out = j }, modifier = Modifier.hint("Take it out")) { Icon(Icons.Filled.Close, contentDescription = "Take it out", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     // ✕ asks first: a job taken out by mistake (a night's quality test) can't be put back.

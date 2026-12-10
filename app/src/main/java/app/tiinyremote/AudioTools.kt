@@ -97,7 +97,7 @@ private val TIME_SIGS = listOf("" to "Auto", "2" to "2/4", "3" to "3/4", "4" to 
 @Composable
 private fun TagChips(options: List<String>, isOn: (String) -> Boolean, label: (String) -> String = { it }, onClick: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (o in options) FilterChip(selected = isOn(o), onClick = { onClick(o) }, label = { Text(label(o)) })
+        for (o in options) FilterChip( /* value chip */ selected = isOn(o), onClick = { onClick(o) }, label = { Text(label(o)) })
     }
 }
 
@@ -105,7 +105,7 @@ private fun TagChips(options: List<String>, isOn: (String) -> Boolean, label: (S
 private fun Dropdown(label: String, options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { open = true }) {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.hint("Choose the $label")) {
             Text("$label: ${options.firstOrNull { it.first == selected }?.second ?: selected.ifBlank { "Auto" }}  ▾")
         }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -146,7 +146,7 @@ private fun SeedRow(seed: String, onSeed: (String) -> Unit) {
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(8.dp))
-        OutlinedButton(onClick = { onSeed(Random.nextLong(0, 1L shl 31).toString()) }) { BtnLabel("Roll", symbol = "🎲") }
+        OutlinedButton(onClick = { onSeed(Random.nextLong(0, 1L shl 31).toString()) }) { BtnLabel("Roll", symbol = "🎲", note = "A new random seed: the same settings give a different result") }
     }
 }
 
@@ -155,7 +155,7 @@ private fun Advanced(summary: String, open: Boolean, onToggle: () -> Unit, conte
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onToggle) { Text((if (open) "▾ " else "▸ ") + "Advanced") }
+                TextButton(onClick = onToggle, modifier = Modifier.hint("More settings, for fine control")) { Text((if (open) "▾ " else "▸ ") + "Advanced") }
                 Spacer(Modifier.weight(1f))
                 Text(summary, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -221,9 +221,9 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
     val converts = model?.supported?.any { it.contains("Voice Conversion", true) } == true
     var mode by rememberSaveable(model?.id) { mutableStateOf("say") }
     if (multi || converts) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (converts) FilterChip(selected = mode == "convert", onClick = { mode = "convert" }, label = { Text("Change a voice") })
-        if (multi) FilterChip(selected = mode == "dialogue", onClick = { mode = "dialogue" }, label = { Text("Dialogue") })
-        FilterChip(selected = mode == "say", onClick = { mode = "say" }, label = { Text("Read a text") })
+        if (converts) FilterChip(selected = mode == "convert", onClick = { mode = "convert" }, label = { Text("Change a voice") }, modifier = Modifier.hint("A recording spoken again in another voice"))
+        if (multi) FilterChip(selected = mode == "dialogue", onClick = { mode = "dialogue" }, label = { Text("Dialogue") }, modifier = Modifier.hint("A text with several speakers, each in a voice"))
+        FilterChip(selected = mode == "say", onClick = { mode = "say" }, label = { Text("Read a text") }, modifier = Modifier.hint("A text read aloud in one voice"))
     }
     if (mode == "dialogue" && multi) {
         var script by rememberSaveable { mutableStateOf("") }
@@ -249,7 +249,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
         LabelRow("New voice", "one of your saved voices")
         if (voices.isEmpty()) Hint("Save a voice first (Read a text → + New voice).", warn = true)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (v in voices) FilterChip(selected = target == v.id, onClick = { target = v.id }, label = { Text("🎙 ${v.name}") })
+            for (v in voices) FilterChip( /* value chip */ selected = target == v.id, onClick = { target = v.id }, label = { Text("🎙 ${v.name}") })
         }
         val why = notReady ?: when {
             source == null -> "Add the recording."
@@ -274,11 +274,11 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
         },
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (s in speakers) FilterChip(selected = cur == "spk:$s", onClick = { choose("spk:$s") }, label = { Text(speakerName(s)) })
-        if (canClone) for (v in voices) FilterChip(selected = cur == "saved:${v.id}", onClick = { choose("saved:${v.id}") }, label = { Text("🎙 ${v.name}") })
-        if ("own" in choices) FilterChip(selected = cur == "own", onClick = { choose("own") }, label = { Text("The model's own voice") })
-        if (canDesign) FilterChip(selected = cur == "design", onClick = { choose("design") }, label = { Text("Describe a voice") })
-        if (canClone) FilterChip(selected = cur == "new", onClick = { choose("new") }, label = { Text("+ New voice") })
+        for (s in speakers) FilterChip( /* value chip */ selected = cur == "spk:$s", onClick = { choose("spk:$s") }, label = { Text(speakerName(s)) })
+        if (canClone) for (v in voices) FilterChip( /* value chip */ selected = cur == "saved:${v.id}", onClick = { choose("saved:${v.id}") }, label = { Text("🎙 ${v.name}") })
+        if ("own" in choices) FilterChip(selected = cur == "own", onClick = { choose("own") }, label = { Text("The model's own voice") }, modifier = Modifier.hint("No voice chosen: the model speaks as it does by itself"))
+        if (canDesign) FilterChip(selected = cur == "design", onClick = { choose("design") }, label = { Text("Describe a voice") }, modifier = Modifier.hint("Say in words how the voice should sound"))
+        if (canClone) FilterChip(selected = cur == "new", onClick = { choose("new") }, label = { Text("+ New voice") }, modifier = Modifier.hint("Clone a voice from a short clip, and keep it"))
     }
 
     when {
@@ -289,9 +289,9 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val f = st.voiceFile(saved.id)
                     val playing = Player.playing == f.name
-                    OutlinedButton(onClick = { Player.toggle(f) }) { BtnLabel(if (playing) "Stop" else "Play clip", symbol = if (playing) "■" else "▶") }
+                    OutlinedButton(onClick = { Player.toggle(f) }) { BtnLabel(if (playing) "Stop" else "Play clip", symbol = if (playing) "■" else "▶", note = "Hear the clip this voice was made from") }
                     Spacer(Modifier.width(8.dp))
-                    DangerButton("Delete", onClick = { st.deleteVoice(saved.id); choose("") }, twice = true)
+                    DangerButton("Delete", onClick = { st.deleteVoice(saved.id); choose("") }, twice = true, note = "Delete this saved voice; tap twice")
                 }
             }
         }
@@ -306,7 +306,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
                 Field(clipText, { clipText = it }, "Transcript", lines = 3, placeholder = "Word for word what the clip says (the clone gets much better)")
                 if (models.any { it.isAsr }) {
                     OutlinedButton(
-                        enabled = clip != null && helper == null, modifier = Modifier.whyOff(off((clip == null) to "Record or pick a voice first.", (helper != null) to WhyOff.HELPER)),
+                        enabled = clip != null && helper == null, modifier = Modifier.whyOff(off((clip == null) to "Record or pick a voice first.", (helper != null) to WhyOff.HELPER)).hint("The Transcribe (ASR) model writes out what the clip says"),
                         onClick = { clip?.let { a -> st.autoTranscribe(a, models) { clipText = it } } },
                     ) { if (helper?.startsWith("Transcrib") == true) Text(helper!!) else BtnLabel("Auto-transcribe", symbol = "👂") }
                 }
@@ -320,7 +320,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
                         clipName = ""
                         choose("saved:${v.id}")
                     },
-                ) { BtnLabel("Save voice", symbol = "💾") }
+                ) { BtnLabel("Save voice", symbol = "💾", note = "Keep this voice, to pick it again later") }
                 if (clip != null && clipText.isBlank()) Hint("Type (or auto-transcribe) what's said, then save.")
             }
         }
@@ -433,7 +433,7 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     Field(desc, { desc = it }, "In your own words", lines = 2, placeholder = "e.g. warm lo-fi piano with soft vinyl crackle, for studying")
     if (models.any { it.isChat }) {
         OutlinedButton(
-            enabled = desc.isNotBlank() && helper == null, modifier = Modifier.whyOff(off(desc.isBlank() to "Describe the voice first.", (helper != null) to WhyOff.HELPER)),
+            enabled = desc.isNotBlank() && helper == null, modifier = Modifier.whyOff(off(desc.isBlank() to "Describe the loop first.", (helper != null) to WhyOff.HELPER)).hint("A chat model turns your words into the tags below"),
             onClick = {
                 val vocab = "Vocabulary\nInstruments: ${FAMILIES.values.flatten().joinToString(", ")}\nCharacter: ${CHARACTER.joinToString(", ")}\n" +
                     "Phrase: ${PHRASE.joinToString(", ")}\nEffects: ${FX.joinToString(", ")}"
@@ -494,7 +494,7 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
             // broken letter by letter, invisible) and stretched the row into a big empty gap.
             Text("Bars", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (b in listOf(4, 8)) FilterChip(selected = bars == b, onClick = { bars = b; custom = null }, label = { Text("$b") })
+                for (b in listOf(4, 8)) FilterChip( /* value chip */ selected = bars == b, onClick = { bars = b; custom = null }, label = { Text("$b") })
             }
         }
         Spacer(Modifier.width(16.dp))
@@ -508,7 +508,7 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Prompt", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
         Text("%.1f s loop".format(secs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (custom != null) TextButton(onClick = { custom = null }) { BtnLabel("Reset", symbol = SIGN_REFRESH) }
+        if (custom != null) TextButton(onClick = { custom = null }) { BtnLabel("Reset", symbol = SIGN_REFRESH, note = "Back to the prompt built from the tags") }
     }
     Box {
         OutlinedTextField(value = prompt, onValueChange = { custom = it }, minLines = 3, modifier = Modifier.fillMaxWidth())
@@ -592,7 +592,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         Triple("separate", "Separate tracks", "The song, plus vocals and backing as their own files"),
     ))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for ((v, l, _) in modes) FilterChip(selected = t == v, onClick = { type = v }, label = { Text(l) })
+        for ((v, l, _) in modes) FilterChip( /* value chip */ selected = t == v, onClick = { type = v }, label = { Text(l) })
     }
     Hint(modes.firstOrNull { it.first == t }?.third ?: "")
 
@@ -609,7 +609,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         LabelRow("Lyrics", "use section tags")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (tag in listOf("intro", "verse", "chorus", "bridge", "outro")) {
-                TextButton(onClick = {
+                TextButton(modifier = Modifier.hint("Put this section tag into the lyrics, where the cursor is"), onClick = {
                     val tx = lyrics.text
                     val at = lyrics.selection.start.coerceIn(0, tx.length)
                     val before = tx.substring(0, at)
@@ -617,7 +617,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
                     lyrics = TextFieldValue(before + ins + tx.substring(at), TextRange(at + ins.length))
                 }) { Text("[$tag]") }
             }
-            TextButton(onClick = { lyrics = TextFieldValue(LYRICS_TEMPLATE) }) { BtnLabel("Example", symbol = "💡") }
+            TextButton(onClick = { lyrics = TextFieldValue(LYRICS_TEMPLATE) }) { BtnLabel("Example", symbol = "💡", note = "Fill in example lyrics, to see the form") }
         }
         Box {
             OutlinedTextField(
@@ -631,7 +631,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         }
         if (models.any { it.isChat }) {
             OutlinedButton(
-                enabled = caption.isNotBlank() && helper == null, modifier = Modifier.whyOff(off(caption.isBlank() to "Write a caption first.", (helper != null) to WhyOff.HELPER)),
+                enabled = caption.isNotBlank() && helper == null, modifier = Modifier.whyOff(off(caption.isBlank() to "Write a caption first.", (helper != null) to WhyOff.HELPER)).hint("A chat model writes lyrics for the caption, fitting the song's length"),
                 onClick = {
                     val shape = when {
                         secs <= 45 -> "one verse and one chorus"
@@ -661,7 +661,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { aceOpen = !aceOpen }) { Text((if (aceOpen) "▾ " else "▸ ") + "Song settings") }
+                    TextButton(onClick = { aceOpen = !aceOpen }, modifier = Modifier.hint("Steps, guidance and seed for the song model")) { Text((if (aceOpen) "▾ " else "▸ ") + "Song settings") }
                     Spacer(Modifier.weight(1f))
                     Text("optional · AceStep", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

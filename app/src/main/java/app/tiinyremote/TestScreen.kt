@@ -222,7 +222,7 @@ internal fun PromptBox(text: String) {
     ) {
         Text(text, style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)) }, modifier = Modifier.align(Alignment.End)) {
-            BtnLabel("Copy", symbol = "⧉")
+            BtnLabel("Copy", symbol = "⧉", note = "Copy this text")
         }
     }
 }
@@ -254,8 +254,8 @@ internal fun FaultSection() {
     if (alone > 0) Text("$alone fault${if (alone != 1) "s" else ""} with one or no big model on the NPU.", style = MaterialTheme.typography.bodySmall)
     if (faults.isNotEmpty()) Explain("From two faults on, loading such a pair asks first: unload one first (they then work one after the other), load anyway, or don't warn again.")
     if (silenced.isNotEmpty() || faults.isNotEmpty()) Row {
-        if (silenced.isNotEmpty()) TextButton(onClick = { FaultLog.unsilenceAll(ctx); tick++ }) { BtnLabel("Warn again", symbol = "⚠") }
-        if (faults.isNotEmpty()) DangerButton("Forget the faults", onClick = { FaultLog.clear(ctx); tick++ }, twice = true)
+        if (silenced.isNotEmpty()) TextButton(onClick = { FaultLog.unsilenceAll(ctx); tick++ }) { BtnLabel("Warn again", symbol = "⚠", note = "Ask again before loading a pair that faulted together") }
+        if (faults.isNotEmpty()) DangerButton("Forget the faults", onClick = { FaultLog.clear(ctx); tick++ }, twice = true, note = "Delete the record of NPU faults; tap twice")
     }
 }
 
@@ -269,7 +269,7 @@ internal fun CopyAsText(s: UiState, title: String, lines: () -> List<String>) {
     TextButton(onClick = {
         val body = lines().ifEmpty { listOf("(no results yet)") }
         Clip.copy(ctx, StateLine.build(ctx, s) + "\n\n$title\n" + body.joinToString("\n"), title)
-    }) { BtnLabel("Copy as text", symbol = "⧉") }
+    }) { BtnLabel("Copy as text", symbol = "⧉", note = "Copy all test results, with the app's state on top") }
 }
 
 private val COPY_DAY = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH)

@@ -222,7 +222,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     var before by remember(edit) { mutableStateOf<String?>(null) } // the prompt before "Improve", for Undo
     var images by remember { mutableStateOf<List<PickedImage>>(emptyList()) }
     var aspect by rememberSaveable(edit) { mutableStateOf(st.setting(if (edit) "img.aspect.edit" else "img.aspect", if (edit) "src" else "1:1")) }
-    var res by rememberSaveable { mutableStateOf(st.setting("img.res", "768").toInt()) }
+    var res by rememberSaveable { mutableStateOf(st.setting("img.res", "768").toIntOrNull() ?: 768) }
     var n by rememberSaveable { mutableStateOf(1) }
     var transparent by rememberSaveable { mutableStateOf(false) }
     var advanced by remember { mutableStateOf(false) }
@@ -297,32 +297,32 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                         ": it writes ${if (edit) "edit instructions" else "prompts"} the way Qwen-Image understands them best.",
                 )
             },
-            confirmButton = { TextButton(enabled = rec != null, modifier = Modifier.whyOff(off((rec == null) to "Not offered in the Store right now.")), onClick = { peOffer = false; peAsk = true }) { BtnLabel("Download it", symbol = "⤓") } },
-            dismissButton = { TextButton(onClick = { peOffer = false; improve() }) { BtnLabel("Use chat model", symbol = SIGN_CHAT) } },
+            confirmButton = { TextButton(enabled = rec != null, modifier = Modifier.whyOff(off((rec == null) to "Not offered in the Store right now.")), onClick = { peOffer = false; peAsk = true }) { BtnLabel("Download it", symbol = "⤓", note = "Download the model made for writing Qwen-Image prompts") } },
+            dismissButton = { TextButton(onClick = { peOffer = false; improve() }) { BtnLabel("Use chat model", symbol = SIGN_CHAT, note = "Improve the prompt with a chat model that's already there") } },
         )
     }
     if (peAsk) Recs.first(peTask)?.let { r -> DownloadAsk(listOf(r.id), "👍 " + r.why) { peAsk = false } }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (models.any { it.isChat }) {
             OutlinedButton(
-                enabled = prompt.text.isNotBlank() && helper == null, modifier = Modifier.whyOff(off(prompt.text.isBlank() to "Describe the image first.", (helper != null) to WhyOff.HELPER)),
+                enabled = prompt.text.isNotBlank() && helper == null, modifier = Modifier.whyOff(off(prompt.text.isBlank() to "Describe the image first.", (helper != null) to WhyOff.HELPER)).hint("A model rewrites your description into a fuller prompt; Undo brings yours back"),
                 onClick = { if (qwenImage && pe == null && showRecs) peOffer = true else improve() },
             ) { Text(if (helper?.startsWith("Improving") == true) helper!! else "✦ Improve prompt") }
         }
         before?.let { old ->
             Spacer(Modifier.width(8.dp))
-            TextButton(onClick = { prompt = TextFieldValue(old, TextRange(old.length)); before = null }) { BtnLabel("Undo", symbol = "↩") }
+            TextButton(onClick = { prompt = TextFieldValue(old, TextRange(old.length)); before = null }) { BtnLabel("Undo", symbol = "↶", note = "Your own words back, as before Improve prompt") }
         }
     }
     if (qwenImage && pe != null) Hint("✦ uses ${pe.name}, made for Qwen-Image's ${if (edit) "edits" else "prompts"}.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (edit) {
             for (c in EDIT_CHIPS) AssistChip(
-                onClick = { prompt = TextFieldValue(c, TextRange(c.length)) },
+                onClick = { prompt = TextFieldValue(c, TextRange(c.length)) }, modifier = Modifier.hint("Starts the instruction with these words; finish it yourself"),
                 label = { Text(c.trim().replace(Regex(" (the|to)$"), " …").let { if (c.endsWith(" ") && !it.endsWith("…")) "$it …" else it }) },
             )
         } else {
-            for (c in CREATE_CHIPS) FilterChip(
+            for (c in CREATE_CHIPS) FilterChip( /* value chip */
                 selected = hasTag(prompt.text, c),
                 onClick = {
                     val nt = toggleTag(prompt.text, c)
@@ -330,7 +330,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                 },
                 label = { Text((if (hasTag(prompt.text, c)) "✓ " else "+ ") + c) },
             )
-            if (transparentOk) FilterChip(selected = transparent, onClick = { transparent = !transparent }, label = { Text("◩ Transparent background") })
+            if (transparentOk) FilterChip(selected = transparent, onClick = { transparent = !transparent }, label = { Text("◩ Transparent background") }, modifier = Modifier.hint("The image comes without a background (PNG), to place on anything"))
         }
     }
 
@@ -338,12 +338,13 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     LabelRow("Characters", "look the same in every image")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (ch in characters) FilterChip(
+            modifier = Modifier.hint("In this image: tick to put this character in, described word for word"),
             selected = ch.name in chosen,
             onClick = { chosen = if (ch.name in chosen) chosen - ch.name else chosen + ch.name },
             label = { Text(ch.name) },
             trailingIcon = { Text("✎", modifier = Modifier.hint("Edit this character").clickable { editingChar = ch }) },
         )
-        AssistChip(onClick = { editingChar = PicCharacter("", "", Random.nextLong(0, 1L shl 31)) }, label = { Text("+ Character") })
+        AssistChip(onClick = { editingChar = PicCharacter("", "", Random.nextLong(0, 1L shl 31)) }, label = { Text("+ Character") }, modifier = Modifier.hint("Describe someone once; ticked, they look the same in every image"))
     }
     if (characters.isEmpty()) Hint("Describe someone once; tick them and they look the same in every image.")
     editingChar?.let { ch ->
@@ -378,15 +379,15 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
             LabelRow("Resolution")
             val shown = resList.minByOrNull { Math.abs(it - res) } ?: res
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (r in resList) FilterChip(selected = r == shown, onClick = { res = r; st.setSetting("img.res", "$r") }, label = { Text("$r") })
+                for (r in resList) FilterChip( /* value chip */ selected = r == shown, onClick = { res = r; st.setSetting("img.res", "$r") }, label = { Text("$r") })
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Images", style = MaterialTheme.typography.labelLarge)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { n = maxOf(1, n - 1) }, enabled = n > 1, modifier = Modifier.hint("One image fewer")) { Text("−") }
+                TextButton(onClick = { n = maxOf(1, n - 1) }, enabled = n > 1, modifier = Modifier.whyOff(off((n <= 1) to "One image is the least.")).hint("One image fewer")) { Text("−") }
                 Text("$n", style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = { n = minOf(4, n + 1) }, enabled = n < 4, modifier = Modifier.hint("One image more")) { Text("+") }
+                TextButton(onClick = { n = minOf(4, n + 1) }, enabled = n < 4, modifier = Modifier.whyOff(off((n >= 4) to "Four images at most.")).hint("One image more")) { Text("+") }
             }
         }
     }
@@ -400,7 +401,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { advanced = !advanced }) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") }
+                TextButton(onClick = { advanced = !advanced }, modifier = Modifier.hint("Steps, guidance, seed, live preview and more")) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") }
                 Spacer(Modifier.weight(1f))
                 Text(summary, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -545,21 +546,21 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
         OutlinedButton(onClick = {
             chooser.start = FileStart.at(ctx, FileStart.tool("ocr"))
             runCatching { pick.launch(DocText.MIMES) }.onFailure { error = "No file picker found." }
-        }, enabled = !opening) { BtnLabel(if (opening) "Opening…" else "File", symbol = "📄") }
+        }, enabled = !opening) { BtnLabel(if (opening) "Opening…" else "File", symbol = "📄", note = "Pick an image or a document (PDF, Word and the like) from the phone") }
     }) { imgs -> source = imgs.firstOrNull()?.let { TextSource.Picture("your image", it) } }
     error?.let { Hint(it, warn = true) }
     when (val s = source) {
         is TextSource.Picture -> {
             Image(s.image.preview.asImageBitmap(), s.name, Modifier.fillMaxWidth().heightIn(max = 260.dp), contentScale = ContentScale.Fit)
-            TextButton(onClick = { source = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close) }
+            TextButton(onClick = { source = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take it off again") }
         }
         is TextSource.Pages -> {
             Text("${s.name} · ${s.pages.size} page${if (s.pages.size == 1) "" else "s"}" + (if (s.total > s.pages.size) " of ${s.total} (the first ${DocText.MAX_PAGES} are read)" else ""))
-            TextButton(onClick = { source = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close) }
+            TextButton(onClick = { source = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take it off again") }
         }
         is TextSource.Document -> {
             Text("${s.name} · ${s.text.length} characters, read without the model")
-            TextButton(onClick = { source = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close) }
+            TextButton(onClick = { source = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take it off again") }
         }
         null -> {}
     }
@@ -622,14 +623,14 @@ private fun CharacterDialog(ch: PicCharacter, onClose: () -> Unit, onDelete: () 
                 }
                 Explain("Colours, clothes, hair and marks work best. Used word for word, with the seed, in every image.")
                 OutlinedTextField(seed, { v -> seed = v.filter { it.isDigit() }.take(10) }, label = { Text("Seed") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (ch.name.isNotBlank()) DangerButton("Delete", onClick = onDelete, twice = true)
+                if (ch.name.isNotBlank()) DangerButton("Delete", onClick = onDelete, twice = true, note = "Delete this character; tap twice")
             }
         },
         confirmButton = {
             TextButton(
                 onClick = { onSave(PicCharacter(name.trim(), desc.trim(), (seed.toLongOrNull() ?: ch.seed).coerceIn(0, Int.MAX_VALUE.toLong()))) },
                 enabled = name.isNotBlank() && desc.isNotBlank(), modifier = Modifier.whyOff(off(name.isBlank() to "Give the character a name.", desc.isBlank() to "Describe the character.")),
-            ) { BtnLabel("Save", symbol = "✓") }
+            ) { BtnLabel("Save", symbol = "✓", note = "Keep this character for later images") }
         },
         dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") } },
     )

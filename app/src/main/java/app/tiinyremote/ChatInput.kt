@@ -118,7 +118,7 @@ internal fun AttachedLine(
                 androidx.compose.material3.FilterChip(
                     selected = p in full, onClick = { f(p) },
                     label = { Text("◎ Full size", style = MaterialTheme.typography.labelSmall) },
-                    modifier = Modifier.padding(start = 4.dp),
+                    modifier = Modifier.padding(start = 4.dp).hint("Keep this image at full size when older images shrink"),
                 )
             }
             TextButton(onClick = { onDropImage(p) }, modifier = Modifier.hint("Remove this image")) { Text("✕") }
@@ -248,7 +248,7 @@ internal fun GalleryImagePicker(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (chosen.isEmpty()) "Pick an image from the Gallery" else "${chosen.size} of up to $most chosen",
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    if (chosen.isNotEmpty() && onPickMany != null) TextButton(onClick = { onPickMany(chosen) }) { BtnLabel("Add", symbol = "✓") }
+                    if (chosen.isNotEmpty() && onPickMany != null) TextButton(onClick = { onPickMany(chosen) }) { BtnLabel("Add", symbol = "✓", note = "Attach the chosen images") }
                     TextButton(onClick = onClose, modifier = Modifier.hint("Close")) { Text("✕") }
                 }
                 if (onPickMany != null && most > 1 && pics.size > 1 && chosen.isEmpty()) Text("Tap one to add it; long-press to choose up to $most.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -329,6 +329,7 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
                 if (wav.size > 16_000) st.dictate(wav, models, onText) // under half a second: nothing said
             },
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.hint("Stop recording; what you said is written into the box"),
         ) { Text("■ ${seconds}s") }
     } else {
         IconButton(

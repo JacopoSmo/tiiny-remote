@@ -110,7 +110,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     // A link that always says where it goes (whatever the button style), the picto in front.
-    TextButton(onClick = { Nav.request.value = "alwaysready" }) { SignText("⚙ Keep it loaded: Settings → Always ready", color = MaterialTheme.colorScheme.primary) }
+    TextButton(onClick = { Nav.request.value = "alwaysready" }, modifier = Modifier.hint("Opens Settings → Always ready")) { SignText("⚙ Keep it loaded: Settings → Always ready", color = MaterialTheme.colorScheme.primary) }
 
     // Easy questions to the helper: the decision model rates the question; an easy one gets the faster helper's answer.
     val helperModel = s.models.firstOrNull { it.id == cur.helperModel && it.isChat }
@@ -133,7 +133,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     val chosenList = candidates.filter { it.id in picked }
     Box {
         var open by remember { mutableStateOf(false) }
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth(), enabled = !testing || nas) {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the test"), enabled = !testing || nas) {
             Text("Models: ${chosenList.size} of ${candidates.size}  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -163,11 +163,11 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         OutlinedButton(
             onClick = { if (nas) t.decisionOnNas(chosenList, night = false) else t.decisionBatch(chosenList) },
             enabled = chosenList.isNotEmpty() && !testing,
-            modifier = Modifier.whyOff(off(chosenList.isEmpty() to "Pick models first.", testing to WhyOff.TESTING)).weight(1f),
+            modifier = Modifier.whyOff(off(chosenList.isEmpty() to "Pick models first.", testing to WhyOff.TESTING)).weight(1f).hint("Each model says, for 12 questions, how deeply to think about them"),
         ) {
             Text("▶ Decision test: ${chosenList.size} model${if (chosenList.size != 1) "s" else ""}", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊") }
+        TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All decision results so far, model by model") }
     }
     TonightButton(onClick = { t.decisionOnNas(chosenList, night = true) }, enabled = chosenList.isNotEmpty())
     Explain((if (nas) "On the NAS: " else "") + "each model loads in turn and answers 12 questions; your models come back " +

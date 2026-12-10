@@ -231,7 +231,7 @@ object ApiLog {
     /** File paths from a computer (C:\\Users\\…, /C$/Users/…, /home/…, /Users/…): they name people and folders. */
     private val localPath = Regex("(?i)(?:[A-Z]:|/[A-Z]\\$)?[\\\\/](?:Users|home)[\\\\/][^\"\\s,}]*")
     private val clock = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT)
-    private val problem = Regex("-> HTTP [45]\\d\\d|Exception|failed|didn't|refused|not reachable|not reached|can't be reached|error|fault", RegexOption.IGNORE_CASE)
+    private val problem = Regex("-> HTTP [45]\\d\\d|Exception|failed|didn't|refused|not reachable|not reached|can't be reached|error|\\bfault", RegexOption.IGNORE_CASE) // \\b: "default" isn't a fault (5.8.26)
 
     /** Email addresses, login keys and device attestations never reach the log, so a shared log stays private. */
     private val phoneAddress = Regex("from /[0-9A-Fa-f.:%a-z]+ \\(port \\d+\\)")
@@ -412,7 +412,7 @@ class TiinyApi(url: String, private val key: String) {
             if (!routine || (lastRoutineProblem != problem && now - (routineSaid[problem] ?: 0L) > 600_000L)) {
                 if (routine) { lastRoutineProblem = problem; routineSaid[problem] = now }
                 ApiLog.add("$method $base$path\n  -> ${e.javaClass.simpleName}: ${e.message}" +
-                    if (routine && e is java.net.SocketTimeoutException) "\n  (a routine check: the Tiiny was busy, restarting or slow to answer, or the phone had just left the home network)" else "")
+                    if (routine && (e is java.net.SocketTimeoutException || e is java.net.ConnectException)) "\n  (a routine check: the Tiiny was busy, restarting or slow to answer, or the phone had just left the home network)" else "")
             }
             // Connected, but no answer in time: busy, not gone (a connection that fails says "failed to connect").
             val busy = e is java.net.SocketTimeoutException && e.message?.contains("connect", ignoreCase = true) != true

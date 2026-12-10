@@ -139,45 +139,26 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     // Up to 4 a night, as for Quality; the others the nights after (each leaves the list once graded,
                     // or once sent: All gaps may have queued it already).
                     val ask = owing.take(4)
-                    val grader = graderFor(part.id, models) ?: judge
                     if (ask.isEmpty()) return@let
                     prefs.edit().putString("auto_night_day", today).apply()
-                    val job = NightShift.submit(app, "quality", "night", "Gaps · renewed: ${part.tasks.joinToString(", ") { it.title }} · " + count(ask.size, "model"),
-                        qSpec(ask, grader, part, judge2 = secondGrader(models, grader, ask)))
-                    val keys = ask.map { renewKey(part.id, it) }
-                    prefs.edit().putString("gaps_tried", json("gaps_tried").apply { keys.forEach { put(it, now) } }.toString()).apply()
-                    gapsSent(job.id, keys)
+                    sendRenewed(part, ask, models, judge, "night", now)
                     ApiLog.add("Quality set: the renewed task(s) ${part.tasks.joinToString(", ") { it.title }} queued for tonight for ${ask.size} models", "Test")
                     return@launch
                 }
-                // Then what a kept test is missing (answers, or grades by a second grader).
+                // Then what a kept test is missing (answers, or grades by a second grader). One whose grader is gone
+                // is set aside, and the night goes on to the next kind.
                 incompleteGap(models)?.let { (lq, ask, judge2) ->
-                    val (_, grader) = modelsOf(lq, models.filter { it.isChat })
-                    grader ?: return@let
-                    val title = "Gaps · " + if (ask.isEmpty()) "${grader.name}'s own answers graded by ${judge2!!.name}"
-                    else count(ask.size, "model") + " asked again (test of ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(lq.at))})"
-                    rememberIds(ask + grader + listOfNotNull(judge2))
+                    // Tonight counts as used before the job is sent (as for the other kinds): a refusal by the NAS isn't
+                    // tried again every round of the night.
                     prefs.edit().putString("auto_night_day", today).apply()
-                    val key = "inc:${lq.at}"
-                    prefs.edit().putString("gaps_tried", json("gaps_tried").put(key, now).toString()).apply()
-                    val job = NightShift.submit(app, "quality", "night", title,
-                        qSpec(ask, grader, taskSet(lq.raw.set), lq.raw, judge2))
-                    prefs.edit().putLong("quality_again_${job.id}", lq.at).apply()
-                    gapsSent(job.id, listOf(key))
+                    val title = sendIncomplete(lq, ask, judge2, models, "night", now) ?: run { prefs.edit().remove("auto_night_day").apply(); return@let }
                     ApiLog.add("$title: queued for tonight", "Test")
                     return@launch
                 }
                 // Then tasks answered without thinking: asked again with twice the room to think from the start.
                 roomGap(models)?.let { (part, ask, keys) ->
-                    val grader = graderFor(part.id, models) ?: judge
-                    val task = part.tasks.first()
-                    prefs.edit().putString("auto_night_day", today)
-                        .putString("gaps_tried", json("gaps_tried").apply { keys.forEach { put(it, now) } }.toString()).apply()
-                    val title = "Gaps · more room: ${task.title} · " + count(ask.size, "model")
-                    val job = NightShift.submit(app, "quality", "night", title,
-                        qSpec(ask, grader, part, judge2 = secondGrader(models, grader, ask)).put("think_room", 2 * THINK_ROOM))
-                    prefs.edit().putString("quality_redo_${job.id}", task.id).apply()
-                    gapsSent(job.id, keys)
+                    prefs.edit().putString("auto_night_day", today).apply()
+                    val title = sendRoom(part, ask, keys, models, judge, "night", now)
                     ApiLog.add("$title: queued for tonight (${ask.joinToString(", ") { it.name }}: answered without thinking before)", "Test")
                     return@launch
                 }

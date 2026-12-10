@@ -555,8 +555,8 @@ fun AppRoot(vm: MainViewModel) {
             onDismissRequest = { renaming = null },
             title = { Text("Rename chat") },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { st.renameChat(c.id, name); renaming = null }) { BtnLabel("Save", symbol = "✓") } },
-            dismissButton = { TextButton(onClick = { renaming = null }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },
+            confirmButton = { TextButton(onClick = { st.renameChat(c.id, name); renaming = null }) { BtnLabel("Save", symbol = "✓", note = "Keep the chat's new name") } },
+            dismissButton = { TextButton(onClick = { renaming = null }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
 
@@ -577,12 +577,12 @@ fun AppRoot(vm: MainViewModel) {
             },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = { vm.answerFaultWarn("first") }) { BtnLabel("Unload ${w.other.name} first", symbol = "⊘") }
-                    TextButton(onClick = { vm.answerFaultWarn("anyway") }) { BtnLabel("Load anyway", symbol = "▶") }
-                    TextButton(onClick = { vm.answerFaultWarn("silence") }) { BtnLabel("Don't warn again", symbol = "✓") }
+                    TextButton(onClick = { vm.answerFaultWarn("first") }) { BtnLabel("Unload ${w.other.name} first", symbol = "⊘", note = "The safe way: they then work one after the other") }
+                    TextButton(onClick = { vm.answerFaultWarn("anyway") }) { BtnLabel("Load anyway", symbol = "▶", note = "Load both, though this pair faulted together before") }
+                    TextButton(onClick = { vm.answerFaultWarn("silence") }) { BtnLabel("Don't warn again", symbol = "✓", note = "Load both, and stop asking about this pair") }
                 }
             },
-            dismissButton = { TextButton(onClick = { vm.answerFaultWarn("cancel") }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },
+            dismissButton = { TextButton(onClick = { vm.answerFaultWarn("cancel") }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
 
@@ -598,8 +598,8 @@ fun AppRoot(vm: MainViewModel) {
                         "${pct(sw.plan.npuAvailable)} is free. Unload $victimText to make room?"
                 )
             },
-            confirmButton = { TextButton(onClick = { vm.confirmSwap() }) { BtnLabel("Unload & load", symbol = "⇄") } },
-            dismissButton = { TextButton(onClick = { vm.cancelSwap() }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },
+            confirmButton = { TextButton(onClick = { vm.confirmSwap() }) { BtnLabel("Unload & load", symbol = "⇄", note = "Unload what the Tiiny named, then load the new model") } },
+            dismissButton = { TextButton(onClick = { vm.cancelSwap() }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
 }
@@ -642,12 +642,12 @@ internal fun FilterChipsRow(filters: Set<String>, showRecs: Boolean, modifier: a
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
     ) {
         for ((key, label, _) in FILTERS) androidx.compose.material3.FilterChip(
-            selected = key in filters,
+            selected = key in filters, modifier = Modifier.hint("Only models of this kind; tap more to add them"),
             onClick = { onChange(if (key in filters) filters - key else filters + key) },
             label = { TagText(label) },
         )
         if (showRecs) androidx.compose.material3.FilterChip(
-            selected = REC_FILTER in filters,
+            selected = REC_FILTER in filters, modifier = Modifier.hint("Only the recommended models (👍)"),
             onClick = { onChange(if (REC_FILTER in filters) filters - REC_FILTER else filters + REC_FILTER) },
             label = {
                 // As the other filters: sign and word (or as Labels in Settings says).
@@ -692,7 +692,7 @@ internal fun SecretField(value: String, onChange: (String) -> Unit, label: Strin
                         // The lock is on but can't be asked here: not shown (never shown without it).
                         else -> WhyOff.say(ctx, "Open it where the app lock can be asked")
                     }
-                }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁") }
+                }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁", note = "Show or hide what's typed here") }
             }
         },
     )
@@ -707,7 +707,7 @@ internal fun SettingDropdown(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton( /* value chip */ onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
             val text = shown?.invoke(selected) ?: options.firstOrNull { it.first == selected }?.second ?: selected
             Text((if (label.isBlank()) "" else "$label: ") + "$text  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

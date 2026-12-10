@@ -89,7 +89,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         for (h in sites) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(h, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            TextButton(onClick = { SiteConsent.forget(ctx, use, h); siteTick++ }) { BtnLabel("Revoke", symbol = "⊘") }
+            TextButton(onClick = { SiteConsent.forget(ctx, use, h); siteTick++ }) { BtnLabel("Revoke", symbol = "⊘", note = "Take the permission back; the site is asked about again next time") }
         }
     }
     if (chatSites.isNotEmpty() || previewSites.isNotEmpty()) Explain("A revoked site is asked about again the next time.")
@@ -160,10 +160,10 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     Explain("Backup: settings, chats, the Gallery, voices, Code projects and automations, encrypted on this phone with a " +
             "backup password and kept by the NAS agent (the newest five). The NAS can't read it; without the password nobody can.")
     // Without the NAS agent the buttons stay, greyed, with where to set it up.
-    if (!c.nasReady) Text("Needs the NAS agent: Automate → Connectors → NAS agent.", style = MaterialTheme.typography.bodySmall)
+    if (!c.nasReady) Text(WhyOff.NAS, style = MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { makeAsk = true }, enabled = busy == null && c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to "Needs the NAS agent: Automate → Connectors.", (busy != null) to WhyOff.WORKING))) { BtnLabel("Back up now", symbol = "📦") }
-        OutlinedButton(onClick = { refresh() }, enabled = busy == null && c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to "Needs the NAS agent: Automate → Connectors.", (busy != null) to WhyOff.WORKING))) { BtnLabel("Reload", symbol = SIGN_REFRESH) }
+        OutlinedButton(onClick = { makeAsk = true }, enabled = busy == null && c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to WhyOff.NAS, (busy != null) to WhyOff.WORKING))) { BtnLabel("Back up now", symbol = "📦", note = "Encrypt a backup on this phone and store it on the NAS") }
+        OutlinedButton(onClick = { refresh() }, enabled = busy == null && c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to WhyOff.NAS, (busy != null) to WhyOff.WORKING))) { BtnLabel("Reload", symbol = SIGN_REFRESH, note = "Ask the NAS for its list of backups again") }
     }
     // 📅 The weekly backup by itself (5.8.21): needs the password remembered (sealed with this phone's key).
     var autoOn by remember { mutableStateOf(AutoBackup.on(ctx)) }
@@ -171,7 +171,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("📅 Back up weekly by itself: at night, while charging, on the home Wi-Fi. Uses the backup password remembered on this phone.", modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
-        Switch(checked = autoOn, enabled = c.nasReady, onCheckedChange = { on ->
+        Switch(checked = autoOn, enabled = c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to WhyOff.NAS)), onCheckedChange = { on ->
             // No password remembered, or one from before 5.8.21 shorter than 12: a new one first.
             if (on && (store.backupPassword()?.length ?: 0) < 12) autoAsk = true
             else { autoOn = on; AutoBackup.set(ctx, on) }
@@ -182,7 +182,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         Text(if (store.backupPassword() == null) "No backup password is remembered on this phone (one remembered on another phone can't be read here), so the weekly backup waits for one."
             else "The remembered backup password is shorter than 12 characters, so the weekly backup waits for a new one.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
-        TextButton(onClick = { autoAsk = true }) { BtnLabel("New password", symbol = "🔐") }
+        TextButton(onClick = { autoAsk = true }) { BtnLabel("New password", symbol = "🔐", note = "Set a new backup password, for the weekly backup") }
     }
     if (autoOn) {
         val fmt = remember { java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault()) }
@@ -208,8 +208,8 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
                 Text("${e.name.substringAfter('_').substringAfter('_')} · ${Backup.mb(e.size)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // A–Z: Delete, Restore.
-            TextButton(onClick = { delAsk = e }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
-            TextButton(onClick = { ask = e }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Restore", symbol = "↺") }
+            TextButton(onClick = { delAsk = e }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete this backup from the NAS; asks first") }
+            TextButton(onClick = { ask = e }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Restore", symbol = "↺", note = "Put this backup onto the phone; asks first") }
         }
     }
 
@@ -321,7 +321,7 @@ private fun PasswordDialog(
             act != null -> AppLock.confirm(act, "Show the backup password") { visible = true }
             else -> WhyOff.say(ctx, "Open it where the app lock can be asked")
         }
-    }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁") } }
+    }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁", note = "Show or hide what's typed here") } }
     // A new password (typed twice): 12 characters or more (5.8.21), as it locks everything once backups run by
     // themselves. One to open an older backup: 8, as it was then.
     val typed = !useRemembered
@@ -352,7 +352,7 @@ private fun PasswordDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onOk(if (typed) pw else remembered.orEmpty(), keep) }, enabled = okEnabled) { BtnLabel("OK", symbol = "✓") } },
+        confirmButton = { TextButton(onClick = { onOk(if (typed) pw else remembered.orEmpty(), keep) }, enabled = okEnabled, modifier = Modifier.whyOff(off(!okEnabled to if (two && pw.length >= 12) "The two passwords differ." else "The password needs at least ${if (two) 12 else 8} characters."))) { BtnLabel("OK", symbol = "✓") } },
         dismissButton = { TextButton(onClick = onCancel) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }

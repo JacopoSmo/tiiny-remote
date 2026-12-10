@@ -72,6 +72,12 @@ class DeviceClient(url: String, private val key: String) {
         return conn
     }
 
+    /** A request that broke off on the way: logged, and said one way everywhere (5.8.26: written out in four places). */
+    private fun lost(method: String, path: String, e: Exception, log: Boolean = true): MediaException {
+        if (log) ApiLog.add("$method $path -> ${e.javaClass.simpleName}: ${e.message}")
+        return MediaException("Lost the connection to the Tiiny (${e.message ?: e.javaClass.simpleName}).")
+    }
+
     private fun finish(conn: HttpURLConnection, method: String, path: String, log: Boolean = true, quiet: Boolean = false): Reply {
         val code = conn.responseCode
         val stream = if (code >= 400) conn.errorStream else conn.inputStream
@@ -165,8 +171,7 @@ class DeviceClient(url: String, private val key: String) {
         } catch (e: MediaException) {
             throw e
         } catch (e: Exception) {
-            if (log && !quiet) ApiLog.add("$method $path -> ${e.javaClass.simpleName}: ${e.message}")
-            throw MediaException("Lost the connection to the Tiiny (${e.message ?: e.javaClass.simpleName}).")
+            throw lost(method, path, e, log && !quiet)
         } finally {
             conn.disconnect()
         }
@@ -205,9 +210,10 @@ class DeviceClient(url: String, private val key: String) {
             conn.setFixedLengthStreamingMode(payload.size)
             conn.outputStream.use { it.write(payload) }
             return finish(conn, "POST", path)
+        } catch (e: MediaException) {
+            throw e // the Tiiny's own reason stays (5.8.26: an upload's refusal read as a lost connection)
         } catch (e: Exception) {
-            ApiLog.add("POST $path -> ${e.javaClass.simpleName}: ${e.message}")
-            throw MediaException("Lost the connection to the Tiiny (${e.message ?: e.javaClass.simpleName}).")
+            throw lost("POST", path, e)
         } finally {
             conn.disconnect()
         }
@@ -303,8 +309,7 @@ class DeviceClient(url: String, private val key: String) {
         } catch (e: MediaException) {
             throw e
         } catch (e: Exception) {
-            ApiLog.add("POST $path -> ${e.javaClass.simpleName}: ${e.message}")
-            throw MediaException("Lost the connection to the Tiiny (${e.message ?: e.javaClass.simpleName}).")
+            throw lost("POST", path, e)
         } finally {
             conn.disconnect()
         }
@@ -450,8 +455,7 @@ class DeviceClient(url: String, private val key: String) {
             throw e
         } catch (e: Exception) {
             if (!stop()) {
-                ApiLog.add("POST /v1/chat/completions -> ${e.javaClass.simpleName}: ${e.message}")
-                throw MediaException("Lost the connection to the Tiiny (${e.message ?: e.javaClass.simpleName}).")
+                throw lost("POST", "/v1/chat/completions", e)
             }
         } finally {
             conn.disconnect()

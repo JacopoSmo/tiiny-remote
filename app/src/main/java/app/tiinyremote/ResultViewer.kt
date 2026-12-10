@@ -187,17 +187,17 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                     androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close")) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
                 }
                 androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onClose(); st.delete(e) }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
+                    TextButton(onClick = { onClose(); st.delete(e) }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete it; Undo at the bottom brings it back") }
                     if (name != null) TextButton(onClick = { onClose(); st.editThis(name) }) {
-                        BtnLabel("Edit", androidx.compose.material.icons.Icons.Filled.Edit)
+                        BtnLabel("Edit", symbol = "✎", note = "Open this image in Edit image")
                     }
                     if (name != null) TextButton(onClick = { onClose(); st.sendToChat(e, name) }) {
-                        BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send)
+                        BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send, note = "Attach it in Chat, ready to ask about")
                     } else if (e.kind != "image" && st.canSendToChat(e)) TextButton(onClick = { onClose(); st.sendToChat(e) }) {
-                        BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send)
+                        BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send, note = "Attach it in Chat, ready to ask about")
                     }
-                    TextButton(onClick = { st.share(e) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
-                    if (e.kind == "mesh") TextButton(onClick = { view3d = true }) { BtnLabel("View in 3D", symbol = "🧊") }
+                    TextButton(onClick = { st.share(e) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send it to another app") }
+                    if (e.kind == "mesh") TextButton(onClick = { view3d = true }) { BtnLabel("View in 3D", symbol = "🧊", note = "Turn it with a finger, pinch to zoom") }
                 }
                 when (e.kind) {
                     "image" -> {
@@ -209,9 +209,9 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            TextButton(onClick = { page = (page - 1 + e.files.size) % e.files.size }) { BtnLabel("Previous", symbol = "‹") }
+                            TextButton(onClick = { page = (page - 1 + e.files.size) % e.files.size }) { BtnLabel("Previous", symbol = "‹", note = "The image before this one") }
                             Text("${page + 1} / ${e.files.size}")
-                            TextButton(onClick = { page = (page + 1) % e.files.size }) { BtnLabel("Next", symbol = "›") }
+                            TextButton(onClick = { page = (page + 1) % e.files.size }) { BtnLabel("Next", symbol = "›", note = "The image after this one") }
                         }
                     }
                     "video" -> e.mainFile?.let { n ->

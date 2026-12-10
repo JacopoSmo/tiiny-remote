@@ -234,8 +234,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
             if (look.order == "own" && !look.learn && order != original) TextButton(
                 onClick = { order = original; StartOrder.save(ctx, null) },
                 modifier = Modifier.padding(top = 6.dp),
-            ) { BtnLabel("Original order", symbol = SIGN_REFRESH) }
-            Explain("Long-press a card to move it.", modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+            ) { BtnLabel("Original order", symbol = SIGN_REFRESH, note = "Put the cards back as the app came") }
         }
     }
 }
@@ -310,12 +309,12 @@ private fun StartSettingsDialog(onForget: () -> Unit, onClose: () -> Unit) {
                 // Forgets what was learnt; asks first (it can't be undone).
                 var learnt by remember { mutableStateOf(StartLook.learnt(ctx)) }
                 var askForget by remember { mutableStateOf(false) }
-                TextButton(onClick = { askForget = true }, enabled = learnt, modifier = Modifier.whyOff(off(!learnt to "Nothing learnt yet."))) { BtnLabel("Forget learning", symbol = "⊘") }
+                TextButton(onClick = { askForget = true }, enabled = learnt, modifier = Modifier.whyOff(off(!learnt to "Nothing learnt yet."))) { BtnLabel("Forget learning", symbol = "⊘", note = "Forget which tasks you use most; asks first") }
                 if (askForget) ScaledAlertDialog(
                     onDismissRequest = { askForget = false },
                     title = { Text("⊘ Forget learning?") },
                     text = { Text("Every counted use is forgotten; the tiles go back to the order chosen above. This can't be undone.") },
-                    confirmButton = { TextButton(onClick = { StartLook.forget(ctx); learnt = false; askForget = false; onForget() }) { BtnLabel("Forget", symbol = "⊘") } },
+                    confirmButton = { TextButton(onClick = { StartLook.forget(ctx); learnt = false; askForget = false; onForget() }) { BtnLabel("Forget", symbol = "⊘", note = "Forget it now") } },
                     dismissButton = { TextButton(onClick = { askForget = false }) { BtnLabel("Cancel", symbol = "✕") } },
                 )
                 Text("Colours by type", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))
@@ -362,12 +361,12 @@ private fun SetupChecklist() {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Set up · ${items.count { it.second }} of ${items.size} done", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                androidx.compose.material3.TextButton(onClick = { hidden = true; prefs.edit().putBoolean("setup_hidden", true).apply() }) { BtnLabel("Hide", symbol = "✕") }
+                androidx.compose.material3.TextButton(onClick = { hidden = true; prefs.edit().putBoolean("setup_hidden", true).apply() }) { BtnLabel("Hide", symbol = "✕", note = "Hide this checklist") }
             }
             for ((what, done, go) in items) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (done) "✓" else "○", color = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
                 Text(what, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                if (!done) androidx.compose.material3.TextButton(onClick = { Nav.request.value = go }) { BtnLabel("Set up", symbol = "→") }
+                if (!done) androidx.compose.material3.TextButton(onClick = { Nav.request.value = go }) { BtnLabel("Set up", symbol = "→", note = "Opens where this is set up") }
             }
         }
     }

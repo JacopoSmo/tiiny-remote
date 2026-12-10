@@ -147,7 +147,7 @@ internal fun ChatHistoryMenu(
                 // Projects first: a name, files and chats; each question in them gets the matching pieces of the files.
                 if (search != null) {
                     if (searching) SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Titles and messages")
-                    else SearchButton { searching = true }
+                    else SearchButton("Find chats by title and messages") { searching = true }
                     if (q.isNotEmpty()) Text(
                         if (found == null) "Searching…" else "${loose.size} chat${if (loose.size != 1) "s" else ""}" +
                             (found?.second?.takeIf { it > 0 }?.let { " · 🔒 $it encrypted not searched (open one to search it)" } ?: ""),
@@ -162,7 +162,7 @@ internal fun ChatHistoryMenu(
                     Text(chats.count { it.project == p.id }.let { n -> if (n == 1) "1 chat" else "$n chats" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // Always with its word: a lone ＋ here could mean a new chat as well.
-                TextButton(onClick = onNewProject) { BtnLabel("New project", symbol = SIGN_ADD) }
+                TextButton(onClick = onNewProject) { BtnLabel("New project", symbol = SIGN_ADD, note = "A project: chats that share a set of files") }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
                 if (loose.isEmpty()) Text(if (q.isNotEmpty()) "No chat matches." else "No saved chats yet: each chat you start is kept here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LazyColumn(Modifier.heightIn(max = 380.dp)) {
@@ -254,8 +254,8 @@ internal fun TiinyCopiesDialog(st: StudioViewModel, onClose: () -> Unit) {
         confirmButton = {
             val d = days.orEmpty()
             Row {
-                if (today in d) TextButton(onClick = { ask = listOf(today) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { BtnLabel("Delete today", Icons.Filled.Delete) }
-                if (d.isNotEmpty()) TextButton(onClick = { ask = d }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { BtnLabel("Delete all", Icons.Filled.Delete) }
+                if (today in d) TextButton(onClick = { ask = listOf(today) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { BtnLabel("Delete today", Icons.Filled.Delete, note = "Delete what the Tiiny kept today; asks first") }
+                if (d.isNotEmpty()) TextButton(onClick = { ask = d }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { BtnLabel("Delete all", Icons.Filled.Delete, note = "Delete everything the Tiiny kept, all days; asks first") }
             }
         },
     )
@@ -301,9 +301,9 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
                             }
                             when {
                                 d == null && m.id in inLine -> {}
-                                d == null && m.needUpdate -> TextButton(onClick = { vm.updateModel(m) }) { BtnLabel("Update", symbol = "⟳") }
-                                d != null && (d.paused || d.failed) -> TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel(if (d.failed) "Try again" else "Resume", symbol = SIGN_PLAY) }
-                                d != null -> TextButton(onClick = { vm.pauseDownload(d) }) { BtnLabel("Pause", symbol = "⏸") }
+                                d == null && m.needUpdate -> TextButton(onClick = { vm.updateModel(m) }) { BtnLabel("Update", symbol = "⟳", note = "Download the newer version of this model") }
+                                d != null && (d.paused || d.failed) -> TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel(if (d.failed) "Try again" else "Resume", symbol = SIGN_PLAY, note = "Go on with this download") }
+                                d != null -> TextButton(onClick = { vm.pauseDownload(d) }) { BtnLabel("Pause", symbol = "⏸", note = "Hold this download; Resume goes on from here") }
                             }
                         }
                         if (d != null && !d.paused && !d.failed) {
@@ -317,7 +317,7 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
         },
         confirmButton = {
             val waiting = rows.filter { it.needUpdate && it.id !in downloads && it.id !in inLine }
-            if (waiting.size > 1) TextButton(onClick = { waiting.forEach { vm.updateModel(it) } }) { BtnLabel("Update all (${waiting.size})", symbol = "⟳") }
+            if (waiting.size > 1) TextButton(onClick = { waiting.forEach { vm.updateModel(it) } }) { BtnLabel("Update all (${waiting.size})", symbol = "⟳", note = "Download every waiting update, one after the other") }
         },
     )
 }
@@ -350,8 +350,8 @@ internal fun NavSettingsDialog(s: UiState, vm: MainViewModel, onClose: () -> Uni
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(icon, null, Modifier.size(20.dp))
                         Text(label, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                        TextButton(onClick = { move(i, -1) }, enabled = i > 0, modifier = Modifier.hint("Move up")) { Text("↑") }
-                        TextButton(onClick = { move(i, 1) }, enabled = i < order.lastIndex, modifier = Modifier.hint("Move down")) { Text("↓") }
+                        TextButton(onClick = { move(i, -1) }, enabled = i > 0, modifier = Modifier.whyOff(off((i <= 0) to "It's the first already.")).hint("Move up")) { Text("↑") }
+                        TextButton(onClick = { move(i, 1) }, enabled = i < order.lastIndex, modifier = Modifier.whyOff(off((i >= order.lastIndex) to "It's the last already.")).hint("Move down")) { Text("↓") }
                     }
                 }
             }
@@ -394,14 +394,14 @@ internal fun QuitDialog(s: UiState, vm: MainViewModel, working: Boolean, onClose
         },
         confirmButton = {
             if (loaded.isNotEmpty()) {
-                Button(onClick = { quit(true) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Unload and close", symbol = "■") }
+                Button(onClick = { quit(true) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Unload and close", symbol = "■", note = "Take the models off the NPU, then close the app") }
             } else {
-                Button(onClick = { quit(false) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Close", symbol = "⏻") }
+                Button(onClick = { quit(false) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Close", symbol = "⏻", note = "Close the app") }
             }
         },
         dismissButton = {
             Row {
-                if (loaded.isNotEmpty()) TextButton(onClick = { quit(false) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Keep loaded, close", symbol = "⏻") }
+                if (loaded.isNotEmpty()) TextButton(onClick = { quit(false) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Keep loaded, close", symbol = "⏻", note = "Close the app; the models stay on the NPU") }
                 TextButton(onClick = onClose, enabled = !closing) { BtnLabel("Cancel", symbol = "✕") }
             }
         },

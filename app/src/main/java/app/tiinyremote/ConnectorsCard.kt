@@ -243,6 +243,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                     if (boxes.size < Mailbox.MAX) TextButton(
                         onClick = { boxes = boxes + Mailbox() },
                         enabled = boxes.last().let { it.host.isNotBlank() || it.user.isNotBlank() },
+                        modifier = Modifier.whyOff(off(boxes.last().let { it.host.isBlank() && it.user.isBlank() } to "Fill in the empty account first.")),
                     ) { BtnLabel("New", symbol = "＋", note = "Another email account") }
                 }
             }

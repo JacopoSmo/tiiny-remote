@@ -113,7 +113,7 @@ fun ResultCard(
         Column(Modifier.padding(if (LocalUi.current.compact) 10.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = if (open) 4 else 1, modifier = Modifier.weight(1f))
-                if (canFull && open) TextButton(onClick = { if (onFull != null) onFull() else full = true }) { BtnLabel("Full", symbol = "⛶") }
+                if (canFull && open) TextButton(onClick = { if (onFull != null) onFull() else full = true }) { BtnLabel("Full", symbol = "⛶", note = "Show it on the whole screen") }
             }
             Text(
                 "${dateFmt.format(Date(e.created))} · ${e.model.substringAfterLast('/')}",
@@ -128,20 +128,20 @@ fun ResultCard(
                         val f = st.store.file(name)
                         val bmp = rememberThumbnail(f)
                         bmp?.let { Image(it.asImageBitmap(), e.title, Modifier.fillMaxWidth().heightIn(max = 420.dp), contentScale = ContentScale.Fit) }
-                        if (e.files.size > 1) TextButton(onClick = { st.editThis(name) }) { BtnLabel("Edit this one", androidx.compose.material.icons.Icons.Filled.Edit) }
+                        if (e.files.size > 1) TextButton(onClick = { st.editThis(name) }) { BtnLabel("Edit this one", androidx.compose.material.icons.Icons.Filled.Edit, note = "Open this image in Edit image") }
                     }
                     // The settings line (size · steps · seed), the last one: a prompt with characters runs over several.
                     e.text.lines().drop(1).lastOrNull { it.isNotBlank() }?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (e.files.size == 1) OutlinedButton(onClick = { st.editThis(e.files[0]) }) { BtnLabel("Edit this", androidx.compose.material.icons.Icons.Filled.Edit) }
+                    if (e.files.size == 1) OutlinedButton(onClick = { st.editThis(e.files[0]) }) { BtnLabel("Edit this", androidx.compose.material.icons.Icons.Filled.Edit, note = "Open this image in Edit image") }
                 }
                 "speech", "loop", "song" -> file?.let { f ->
                     if (e.kind != "speech" && e.text.isNotBlank()) {
                         Text(e.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 12)
                     }
                     val playing = Player.playing == f.name
-                    Button(onClick = { Player.toggle(f) }) { BtnLabel(if (playing) "Stop" else "Play", symbol = if (playing) "■" else "▶") }
+                    Button(onClick = { Player.toggle(f) }) { BtnLabel(if (playing) "Stop" else "Play", symbol = if (playing) "■" else "▶", note = "Play it here, or stop it") }
                     // A song's separate tracks (SongGeneration: vocals, backing), each to play on its own.
                     val tracks = e.files.drop(1)
                     if (e.kind == "song" && tracks.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -151,11 +151,11 @@ fun ResultCard(
                             val part = t.substringBeforeLast('.').substringAfterLast("song-")
                             val label = mapOf("bgm" to "Backing", "vocal" to "Vocals", "vocals" to "Vocals", "drums" to "Drums", "bass" to "Bass")[part.lowercase()]
                                 ?: part.replace('_', ' ').replaceFirstChar { it.uppercase() }
-                            OutlinedButton(onClick = { Player.toggle(tf) }) { Text((if (on) "■ " else "▶ ") + label) }
+                            OutlinedButton(onClick = { Player.toggle(tf) }, modifier = Modifier.hint("Play this track alone, or stop it")) { Text((if (on) "■ " else "▶ ") + label) }
                         }
                     }
                     if (e.kind == "song" && st.canContinue(e)) {
-                        OutlinedButton(onClick = { st.continueSong(e) }) { BtnLabel("Continue to full song", symbol = "🎵") }
+                        OutlinedButton(onClick = { st.continueSong(e) }) { BtnLabel("Continue to full song", symbol = "🎵", note = "Make the whole song from this preview; about 15 minutes") }
                         Explain("Takes about 15 minutes; the Tiiny keeps the preview's session only for a while.")
                     }
                 }
@@ -186,8 +186,8 @@ fun ResultCard(
                     }
                     if (e.text.isNotBlank()) Text(e.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = { view3d = true }) { BtnLabel("View in 3D", symbol = "🧊") }
-                        TextButton(onClick = { st.open(f.name) }) { BtnLabel("Other app", androidx.compose.material.icons.Icons.AutoMirrored.Filled.ExitToApp) }
+                        Button(onClick = { view3d = true }) { BtnLabel("View in 3D", symbol = "🧊", note = "Turn it with a finger, pinch to zoom") }
+                        TextButton(onClick = { st.open(f.name) }) { BtnLabel("Other app", androidx.compose.material.icons.Icons.AutoMirrored.Filled.ExitToApp, note = "Open the file in another app on the phone") }
                     }
                     if (view3d) MeshViewer(e.title, f, st.store.renderOf(e)) { view3d = false; viewed++ }
                 }
@@ -199,13 +199,13 @@ fun ResultCard(
                 }
             }
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (e.files.isNotEmpty()) TextButton(onClick = { st.saveToPhone(e) }) { BtnLabel("Save to phone", symbol = "⤓") }
+                if (e.files.isNotEmpty()) TextButton(onClick = { st.saveToPhone(e) }) { BtnLabel("Save to phone", symbol = "⤓", note = "Save a copy where the phone's own apps find it") }
                 if (e.text.isNotBlank() && e.kind in TEXT_KINDS) {
-                    TextButton(onClick = { clipboard.setText(AnnotatedString(e.text)) }) { BtnLabel("Copy", symbol = "⧉") }
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(e.text)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this text") }
                 }
-                if (st.canSendToChat(e)) TextButton(onClick = { st.sendToChat(e) }) { BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send) }
-                TextButton(onClick = { st.share(e) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
-                DangerButton("Delete", onClick = { st.delete(e) }) // the Undo bar brings it back
+                if (st.canSendToChat(e)) TextButton(onClick = { st.sendToChat(e) }) { BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send, note = "Attach it in Chat, ready to ask about") }
+                TextButton(onClick = { st.share(e) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send it to another app") }
+                DangerButton("Delete", onClick = { st.delete(e) }, note = "Delete it; Undo at the bottom brings it back") // the Undo bar brings it back
             }
         }
     }

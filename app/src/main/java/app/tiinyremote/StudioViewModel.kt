@@ -1421,16 +1421,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                         flushText()
                                     }
                                 } catch (e: MediaException) {
-                                    when {
-                                        // More images than this model takes: once more with one, and one from now on.
-                                        MultiImage.refused(e) && MultiImage.count(convo) > 1 -> {
-                                            MultiImage.learnOne(getApplication(), model)
-                                            MultiImage.keepOne(convo)
-                                            ApiLog.add("${model.substringAfterLast('/')} takes one image per message (${e.message?.take(120)}): sent again with the first, and one from now on", "Chat", isProblem = true)
-                                            note("${model.substringAfterLast('/')} takes one image per message: sent again with the first image only.")
-                                        }
-                                        !Tools.samplingRefused(e, model, sent) -> throw e
-                                    }
+                                    // More images than this model takes: once more with one, and one from now on.
+                                    val one = ChatTurn.oneImage(getApplication(), model, convo, e, "Chat")
+                                    if (one != null) note(one) else if (!Tools.samplingRefused(e, model, sent)) throw e
                                     try {
                                         Work.labelled(chatLabel) { c.streamChat(body(), onText, { chatStop.get() || watch.looped || answerNowFlag.get() }) }
                                     } finally {
@@ -1438,10 +1431,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                     }
                                 }
                                 // How long models really think, to set the room from measurements (logged every time).
-                                if (d.reasoning.isNotEmpty()) ApiLog.add("Chat: ${model.substringAfterLast('/')} thought ${d.reasoning.length} characters" +
-                                    (if (d.tokens > 0) " (${d.tokens} tokens with the answer)" else "") + " in ${(System.currentTimeMillis() - t0) / 1000} s at ${DEPTH_LABELS[level]}" +
-                                    (if (watch.looped) ", going round in circles: stopped" else if (d.finish == "length") ", until its limit" else "") +
-                                    "; room ${maxTokens / 1024}k" + (if (learntBy > 0) " (learnt from $learntBy answers)" else ""), "Chat", isProblem = watch.looped)
+                                ChatTurn.logThought("Chat", model, d, t0, level, watch.looped, maxTokens, learntBy)
                                 if (watch.looped || !d.ended) spoiled = true
                                 most = maxOf(most, d.tokens)
                                 if (d.finish == "length") cutOff = true
@@ -1454,7 +1444,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 stream()
                             } catch (e: MediaException) {
                                 val wrote = _all.value[id]?.lastOrNull()?.let { it.text.length + it.reasoning.length } != before
-                                if (wrote || maxTokens <= 4096 || !Regex("(?i)context|max_tokens|maximum|too long|too large").containsMatchIn(e.message ?: "")) throw e
+                                if (wrote || maxTokens <= 4096 || !ChatTurn.noRoom(e)) throw e
                                 val was = maxTokens
                                 maxTokens = (maxTokens / 2).coerceAtLeast(4096)
                                 ApiLog.add("No room for ${was / 1024}k tokens with this model; answering with ${maxTokens / 1024}k", "Chat")
@@ -1536,6 +1526,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                     else runTool(id, c, call.name, args, models, p)
                                 } catch (e: Exception) {
                                     if (chatStop.get()) throw e
+                                    // Said in the log too (5.8.26): only the model heard of a failed tool, so a news
+                                    // or search failure couldn't be seen in Activity, nor by Analyse.
+                                    ApiLog.add("${call.name.replace('_', ' ')} failed: ${e.message}", if (call.name in WEB_TOOLS) "Search" else "Chat", isProblem = true)
                                     null to "That didn't work: ${e.message}"
                                 }
                             }

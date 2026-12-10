@@ -67,7 +67,10 @@ object WsProbe {
                 "$name: " + (found ?: ("refused every way: " + fails.entries.joinToString("; ") { (what, where) -> "$what ← ${where.size} tries" })) +
                     if (found != null && fails.isNotEmpty()) " (before it: ${fails.keys.joinToString("; ")})" else ""
             }
-            ApiLog.add("WebSocket look (the form of messages; the speech and model-check greetings with their values, ids left out):\n" + lines.joinToString("\n"), "Device")
+            ApiLog.add("WebSocket look (the form of messages; the speech and model-check greetings with their values, ids left out):\n" + lines.joinToString("\n"), "Device",
+                // A description, not a fault (5.8.26: its words "failure", "model_unavailable" put it under ⚠ Issues),
+                // unless a channel refused every way.
+                isProblem = lines.any { "refused every way" in it })
             if (lines.any { it.startsWith("speech:") && "connected" in it && "\"type\":\"error\"" !in it }) prefs.edit().putString("speech_seen", mark).apply()
         }
     }
@@ -88,7 +91,7 @@ object WsProbe {
                 val (ok, what) = probe(base, key, "/services/tts/v1/synthesize/ws", NpuFeed.auth, withValues = true)
                 if (ok && "\"type\":\"error\"" !in what) {
                     prefs.edit().putString("speech_seen", mark).apply()
-                    ApiLog.add("WebSocket look, speech (with a voice model running): $what", "Device")
+                    ApiLog.add("WebSocket look, speech (with a voice model running): $what", "Device", isProblem = false)
                 }
             }
         }, "ws-probe-speech").apply { isDaemon = true; start() }

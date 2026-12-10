@@ -312,7 +312,6 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
     }
     if (all0.isEmpty()) Text("No results yet. Run an automation, or wait for its time.", style = MaterialTheme.typography.bodyMedium)
     else if (all.isEmpty()) Text("No result matches.", style = MaterialTheme.typography.bodyMedium)
-    else if (marked.isEmpty()) Explain("Long-press a result to mark it (then tap others): share or delete several at once.")
     var lastGroup: String? = null
     for (r in runs) androidx.compose.runtime.key(r.id) {
         if (sort == "name" && r.name != lastGroup) {
@@ -448,7 +447,7 @@ private fun AutomationEditor(
                         for ((k, label) in AGENT_TOOLS.map { (k, sign, name) -> k to "$sign $name" }) {
                             // Email needs its connector: greyed until it's set up (one chosen before can still be taken off).
                             val can = k != "email" || conn.emailReady || k in a.tools
-                            FilterChip(selected = k in a.tools, enabled = can, onClick = { a = a.copy(tools = if (k in a.tools) a.tools - k else a.tools + k) }, label = { SignText(label) }, modifier = Modifier.hint(TOOL_NOTES[k] ?: label))
+                            FilterChip(selected = k in a.tools, enabled = can, onClick = { a = a.copy(tools = if (k in a.tools) a.tools - k else a.tools + k) }, label = { SignText(label) }, modifier = Modifier.whyOff(off(!can to "Email needs email set up under Connectors.")).hint(TOOL_NOTES[k] ?: label))
                         }
                     }
                     if (!conn.emailReady) Text("✉️ Email needs email set up under Connectors.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -504,7 +503,7 @@ private fun AutomationEditor(
                         (timed && normTime(a.time) == null) to "Enter a time, e.g. 07:00.",
                         (timed && a.days.isEmpty()) to "Pick at least one day.",
                         (a.kind == "agent" && a.tools.isEmpty()) to "Pick at least one tool.",
-                        (a.where == "nas" && !conn.nasReady) to "Needs the NAS agent: Automate → Connectors.",
+                        (a.where == "nas" && !conn.nasReady) to WhyOff.NAS,
                     ),
                 )) { BtnLabel("Save", symbol = "✓", note = "Keep the changes") }
         },

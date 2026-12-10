@@ -43,7 +43,7 @@ fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit,
                 for (l in lines) Text(l, style = MaterialTheme.typography.bodyMedium)
                 // Stuck? Ends every task on the Tiiny (whoever asked); the models stay loaded. Asks with a second tap.
                 DangerButton("Interrupt", onClick = { onInterrupt(); onClose() }, symbol = "■", twice = true,
-                    asks = "Tap again: end every task on the Tiiny (chats, tests, NAS jobs)")
+                    asks = "Tap again: end every task on the Tiiny (chats, tests, NAS jobs)", note = "Stuck? Ends every task on the Tiiny; the models stay loaded. Tap twice")
             }
         },
         confirmButton = {},

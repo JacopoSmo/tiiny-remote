@@ -49,6 +49,7 @@ object WhyOff {
 
     // Reasons that come up in many places, worded once.
     const val TIINY = "The Tiiny can't be reached right now."
+    const val NAS = "Needs the NAS agent: Automate → Connectors → NAS agent."
     const val TESTING = "A test is running: wait until it's done."
     const val HELPER = "The helper model is still at work."
     const val WORKING = "Still at work: wait until it's done."

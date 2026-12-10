@@ -343,7 +343,7 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
             "calendars, NAS agent, web search, SearXNG, app updates and VPN. It only reads (it unlocks only a locked " +
             "Tiiny). ✗ says why and what to do; the list also goes to the log, and the last check is kept here.")
     OutlinedButton(onClick = { st.tests.systemTest(vm) }, enabled = !report.running, modifier = Modifier.whyOff(off(report.running to "Checking already…")).fillMaxWidth()) {
-        BtnLabel(if (report.running) "Checking…" else "Run the system test", symbol = "🩺")
+        BtnLabel(if (report.running) "Checking…" else "Run the system test", symbol = "🩺", note = "Checks every connection the app uses, one after the other")
     }
     if (report.checks.isNotEmpty()) Column(Modifier.padding(top = 4.dp)) {
         // The last check stays (also after a restart) until the next one replaces it.
@@ -365,7 +365,7 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
                 // ✗ opens its fix (5.8.21): the hint is a button to the place it names, where there is one.
                 if (c.state == "fail" && c.hint.isNotBlank()) {
                     val to = fixRoute(c.hint)
-                    if (to != null) TextButton(onClick = { Nav.request.value = to }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                    if (to != null) TextButton(onClick = { Nav.request.value = to }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.hint("Opens the page where this is set right")) {
                         Text("→ ${c.hint}", style = MaterialTheme.typography.bodySmall)
                     } else Text("→ ${c.hint}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -375,11 +375,11 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
         Row {
             // ⧉ As text (5.8.21): with the state line on top, so pasted anywhere it explains itself.
             if (!report.running) TextButton(onClick = { Clip.copy(ctx, StateLine.build(ctx, s) + "\n\n" + report.text(), "System test") }) {
-                BtnLabel("Copy as text", symbol = "⧉")
+                BtnLabel("Copy as text", symbol = "⧉", note = "Copy the report, with the app's state on top")
             }
             // Something failed: the test's lines and what led to them, explained by your Tiiny in a new chat.
             if (!report.running && report.checks.any { it.state == "fail" }) TextButton(onClick = { Nav.request.value = "analyse@${report.at}" }) {
-                BtnLabel("Analyse", symbol = "🔬")
+                BtnLabel("Analyse", symbol = "🔬", note = "A model looks into this report and the log around it, in a new chat")
             }
         }
     }
