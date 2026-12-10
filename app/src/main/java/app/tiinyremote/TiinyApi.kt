@@ -231,7 +231,7 @@ object ApiLog {
     /** File paths from a computer (C:\\Users\\…, /C$/Users/…, /home/…, /Users/…): they name people and folders. */
     private val localPath = Regex("(?i)(?:[A-Z]:|/[A-Z]\\$)?[\\\\/](?:Users|home)[\\\\/][^\"\\s,}]*")
     private val clock = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT)
-    private val problem = Regex("-> HTTP [45]\\d\\d|Exception|failed|didn't|refused|not reachable|not reached|can't be reached|error|fault", RegexOption.IGNORE_CASE)
+    private val problem = Regex("-> HTTP [45]\\d\\d|Exception|failed|didn't|refused|not reachable|not reached|can't be reached|error|\\bfault", RegexOption.IGNORE_CASE) // \\b: "default" isn't a fault (5.8.26)
 
     /** Email addresses, login keys and device attestations never reach the log, so a shared log stays private. */
     private val phoneAddress = Regex("from /[0-9A-Fa-f.:%a-z]+ \\(port \\d+\\)")
