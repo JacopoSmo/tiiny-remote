@@ -149,7 +149,7 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
             Explain("* learnt from its own answers (after ${ThinkRoom.MIN_ANSWERS} at a depth: what 9 of 10 needed, plus half; " +
                     "never below half the fixed room; an answer cut off asks for twice its room, up to Max); the others are the fixed room. " +
                     "Room is time: at about 15 tokens a second (Qwen3.8-27B thinking), 16k take some 18 minutes, 128k over 2 hours.")
-            if (recorded) DangerButton("Reset what it learnt", onClick = { ThinkRoom.reset(ctx, model); tick++ }, twice = true)
+            if (recorded) DangerButton("Reset what it learnt", onClick = { ThinkRoom.reset(ctx, model); tick++ }, twice = true, note = "Back to the fixed room per depth for this model")
         }
     }
 }

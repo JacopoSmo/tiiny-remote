@@ -339,23 +339,23 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         if (!ui.compact) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("chat_options_row").horizontalScroll(rememberScrollState())) {
             // As in the options menu: switches A–Z, then Mode and Thinking, then the actions A–Z.
-            FilterChip(selected = canMake, onClick = { canMake = !canMake }, label = { TagText("Can make things") })
+            FilterChip(selected = canMake, onClick = { canMake = !canMake }, label = { TagText("Can make things") }, modifier = Modifier.hint("The model may make and edit images, speak, make music and find models for you"))
             Spacer(Modifier.width(8.dp))
             FilterChip(
-                selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy && saving, modifier = Modifier.whyOff(off((current in locked) to "Open it first (🔓 Open).", (current in unreadable) to "This chat can't be read any more.", busy to "Wait for the answer first.", !saving to "Not while incognito.")),
+                selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy && saving, modifier = Modifier.whyOff(off((current in locked) to "Open it first (🔓 Open).", (current in unreadable) to "This chat can't be read any more.", busy to "Wait for the answer first.", !saving to "Not while incognito.")).hint("Keep this chat's file encrypted with a key that stays on this phone"),
                 onClick = { toggleEncrypt() }, label = { Text("🔒 Encrypt") },
             )
             Spacer(Modifier.width(8.dp))
             if (helperM != null) {
-                FilterChip(selected = s.settings.helperOn, onClick = { toggleHelper() }, label = { TagText("Helper") })
+                FilterChip(selected = s.settings.helperOn, onClick = { toggleHelper() }, label = { TagText("Helper") }, modifier = Modifier.hint("The fast helper model: on, it's used and loaded if needed; off, it isn't used"))
             }
             Spacer(Modifier.width(8.dp))
-            FilterChip(selected = suggest, onClick = { toggleSuggest() }, label = { TagText("Suggestions") })
+            FilterChip(selected = suggest, onClick = { toggleSuggest() }, label = { TagText("Suggestions") }, modifier = Modifier.hint("Follow-up ideas under each answer"))
             Spacer(Modifier.width(8.dp))
-            FilterChip(selected = web && hasSearx, onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") }, enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")), label = { TagText("Web search") })
+            FilterChip(selected = web && hasSearx, onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") }, enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")).hint("The model may search the web and read pages"), label = { TagText("Web search") })
             Spacer(Modifier.width(8.dp))
             Box {
-                FilterChip(selected = chatMode != "normal", onClick = { sub = "mode" }, label = { SignText("🎚 Mode: $modeLabel ▾") })
+                FilterChip(selected = chatMode != "normal", onClick = { sub = "mode" }, label = { SignText("🎚 Mode: $modeLabel ▾") }, modifier = Modifier.hint("How it answers: Normal, Socratic (guides you with questions) or Student (teaches)"))
                 ScaledDropdownMenu(expanded = sub == "mode", onDismissRequest = { sub = null }) {
                     ModeChoices(chatMode) { setMode(it); sub = null }
                 }
@@ -366,7 +366,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 FilterChip(
                     selected = thinks && shownDepth != "off",
                     onClick = { sub = "depth" },
-                    enabled = thinks, modifier = Modifier.whyOff(off(!thinks to "This model doesn't think: nothing to set.")),
+                    enabled = thinks, modifier = Modifier.whyOff(off(!thinks to "This model doesn't think: nothing to set.")).hint("How deeply the model thinks before answering, and its room per depth"),
                     label = { SignText("💭 Thinking: ${if (thinks) DEPTH_LABELS[shownDepth] else "—"} ▾") },
                 )
                 ScaledDropdownMenu(expanded = sub == "depth", onDismissRequest = { sub = null }) {
@@ -374,15 +374,15 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 }
             }
             Spacer(Modifier.width(8.dp))
-            TextButton(onClick = { st.newChat() }, enabled = msgs.isNotEmpty() || current in locked || current in unreadable, modifier = Modifier.whyOff(off((msgs.isEmpty() && current !in locked && current !in unreadable) to "This chat is new already."))) { BtnLabel("New chat", symbol = SIGN_ADD) }
+            TextButton(onClick = { st.newChat() }, enabled = msgs.isNotEmpty() || current in locked || current in unreadable, modifier = Modifier.whyOff(off((msgs.isEmpty() && current !in locked && current !in unreadable) to "This chat is new already."))) { BtnLabel("New chat", symbol = SIGN_ADD, note = "Start an empty chat; this one stays in History") }
             Spacer(Modifier.width(8.dp))
-            if (msgs.isNotEmpty()) SearchButton { searching = true }
+            if (msgs.isNotEmpty()) SearchButton("Find words in this chat") { searching = true }
             Spacer(Modifier.width(8.dp))
             // Share (as text or PDF), as in the compact menu (5.8.22: the wide row had none).
             var shareOpen by remember { mutableStateOf(false) }
             Box {
                 TextButton(onClick = { shareOpen = true }, enabled = msgs.isNotEmpty() && current !in locked,
-                    modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet."))) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
+                    modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet."))) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "The whole chat as text or PDF, to another app") }
                 ScaledDropdownMenu(expanded = shareOpen, onDismissRequest = { shareOpen = false }) {
                     for ((pdf, label) in listOf(false to "As text", true to "As PDF"))
                         DropdownMenuItem(text = { Text(label) }, onClick = { shareOpen = false; shareChat(pdf) })
@@ -392,7 +392,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             TextButton(
                 onClick = { st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
                 enabled = msgs.isNotEmpty() && !busy && helperBusy == null, modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first.", (helperBusy != null) to WhyOff.HELPER)),
-            ) { BtnLabel("Summarise", symbol = "📝") }
+            ) { BtnLabel("Summarise", symbol = "📝", note = "A short summary of this chat, by the helper or the chat model") }
         }
         encryptWhy?.let { w -> ScaledAlertDialog(onDismissRequest = { encryptWhy = null }, title = { Text("🔒 Encrypt this chat") }, text = { Text(w) },
             confirmButton = { TextButton(onClick = { encryptWhy = null }) { BtnLabel("OK", symbol = "✓") } }) }
@@ -416,8 +416,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                             "address carrying parts of this chat, so allow only what you expect.", style = MaterialTheme.typography.bodySmall)
                     }
                 },
-                confirmButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, true) }) { BtnLabel("Allow", symbol = "✓") } },
-                dismissButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, false) }) { BtnLabel("No", symbol = "✕") } },
+                confirmButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, true) }) { BtnLabel("Allow", symbol = "✓", note = "Allow this site for chats; it isn't asked again") } },
+                dismissButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, false) }) { BtnLabel("No", symbol = "✕", note = "The page isn't read") } },
             )
         }
         // 🔁 Another model: pick one; one that isn't loaded is loaded first, then asked.
@@ -470,7 +470,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         "What the Tiiny keeps of it (🗃) isn't encrypted: delete it there too if needed.",
                 )
             },
-            confirmButton = { TextButton(onClick = { encryptAsk = false; st.setEncrypted(current, true) }) { BtnLabel("Encrypt", symbol = "🔒") } },
+            confirmButton = { TextButton(onClick = { encryptAsk = false; st.setEncrypted(current, true) }) { BtnLabel("Encrypt", symbol = "🔒", note = "Keep this chat's file encrypted with a key that stays on this phone") } },
             dismissButton = { TextButton(onClick = { encryptAsk = false }) { BtnLabel("Cancel", symbol = "✕") } },
         )
         // A problem shows always; what the model may do is an explanation (Settings → Display → Explanations).
@@ -551,7 +551,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 "security, or a backup put onto another phone). Its messages can't be read any more.",
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        TextButton(onClick = { st.deleteChat(current) }) { BtnLabel("Delete it", androidx.compose.material.icons.Icons.Filled.Delete) }
+                        TextButton(onClick = { st.deleteChat(current) }) { BtnLabel("Delete it", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete this unreadable chat") }
                     }
                 }
             } else if (current in locked) {
@@ -565,7 +565,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 act == null || AppLock.cannot(ctx) != null -> st.openChats()
                                 else -> AppLock.confirm(act, "Open encrypted chats") { st.openChats() }
                             }
-                        }) { Text("🔓 Open") }
+                        }, modifier = Modifier.hint("Unlock (App lock or the screen lock) to read encrypted chats")) { Text("🔓 Open") }
                     }
                 }
             } else if (msgs.isEmpty()) {
@@ -641,7 +641,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         if (last != null && model?.id != last.id) TextButton(onClick = {
                             st.setPick("chat", last.id)
                             if (!last.running) vm.load(last)
-                        }) { BtnLabel(if (last.running) "Use it" else "Load it", symbol = SIGN_PLAY) }
+                        }) { BtnLabel(if (last.running) "Use it" else "Load it", symbol = SIGN_PLAY, note = "Go on with the model this chat used last") }
                         TextButton(onClick = { st.resumedSeen() }, modifier = Modifier.hint("Hide")) { Text("✕") }
                     }
                 }
@@ -713,7 +713,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         if (current in editUndo && !busy && current !in locked) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             Text("✎ Your question is back in the box to change and send again.", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            TextButton(onClick = { st.undoEdit(current); input = ""; image = emptyList(); files = emptyList(); fullSize = emptySet() }) { BtnLabel("Undo", symbol = "↶") }
+            TextButton(onClick = { st.undoEdit(current); input = ""; image = emptyList(); files = emptyList(); fullSize = emptySet() }) { BtnLabel("Undo", symbol = "↶", note = "Put the question and its answer back as they were") }
         }
         // What's attached to the next message, only when something is: a small line, not a permanent row.
         val mostImages = MultiImage.max(ctx, model?.id)
@@ -846,7 +846,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     Spacer(Modifier.width(6.dp))
                     Text("Loading, then sending", style = MaterialTheme.typography.bodySmall)
                 }
-                else -> Button(onClick = { doSend() }, enabled = hasMessage && chosen != null, modifier = Modifier.whyOff(off((chosen == null) to "Pick a model first.", busy to "Wait for the answer first.", (current in locked) to "Open this chat first (🔓 Open).", (current in unreadable) to "This chat can't be read any more.", (image.isNotEmpty() && chosen?.seesImages == false) to "This model doesn't see images.", (input.isBlank() && image.isEmpty() && files.isEmpty()) to "Type something first."))) { BtnLabel("Send", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send) }
+                else -> Button(onClick = { doSend() }, enabled = hasMessage && chosen != null, modifier = Modifier.whyOff(off((chosen == null) to "Pick a model first.", busy to "Wait for the answer first.", (current in locked) to "Open this chat first (🔓 Open).", (current in unreadable) to "This chat can't be read any more.", (image.isNotEmpty() && chosen?.seesImages == false) to "This model doesn't see images.", (input.isBlank() && image.isEmpty() && files.isEmpty()) to "Type something first."))) { BtnLabel("Send", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send, note = "Send the message; the model is loaded first if needed") }
             }
         }
     }

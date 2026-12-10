@@ -142,14 +142,14 @@ internal fun ChatBubble(
                     // 🌡 Over your heat limit while it thinks (5.8.22): a long think on a hot Tiiny is worth knowing about.
                     val hot = tick.second.takeIf { !it.isNaN() && HeatAlert.on(heatCtx) && it > HeatAlert.limit(heatCtx) }
                     androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) {
-                        TextButton(onClick = { showThinking = !showThinking }) {
+                        TextButton(onClick = { showThinking = !showThinking }, modifier = Modifier.hint("Show or hide what the model thought before answering")) {
                             SignText("💭 " + if (showThinking) "Hide thinking" else if (thinkingNow)
                                 "Thinking… %d:%02d · %dk characters".format(secs / 60, secs % 60, m.reasoning.length / 1000) +
                                     (hot?.let { " · 🌡 ${Math.round(it)} °C" } ?: "")
                             else "Show thinking")
                         }
                         // ⏩ Answer now: beside the thinking it would cut short, with its word (5.8.22; it was by Stop).
-                        if (thinkingNow && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩") }
+                        if (thinkingNow && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩", note = "End the thinking: the model answers from what it has") }
                     }
                     if (showThinking) Text(m.reasoning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -178,11 +178,11 @@ internal fun ChatBubble(
                 // Bottom right: copy a question; share (or copy) and translate an answer. Words, signs or both, as set in Settings.
                 // A to Z: ⧉ Copy, ✎ Edit (the newest question: back into the box, to change and send again).
                 if (mine && m.text.isNotBlank()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { clipboard.setText(AnnotatedString(m.text.trim())) }) { BtnLabel("Copy", symbol = "⧉") }
-                    if (onEdit != null) TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎") }
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(m.text.trim())) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy your message") }
+                    if (onEdit != null) TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎", note = "Back into the box, to change and send again") }
                 }
                 if (mine && m.text.isBlank() && onEdit != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎") }
+                    TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎", note = "Back into the box, to change and send again") }
                 }
                 if (!mine && !live && m.text.isNotBlank()) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     // Copy or share this answer, alone or with the question it answers.
@@ -193,11 +193,11 @@ internal fun ChatBubble(
                         ctx.startActivity(android.content.Intent.createChooser(send, "Share"))
                     }
                     // A to Z (5.8.22): ↻ Again with more room, 🔁 Another model, ⧉ Copy, Share, Translate.
-                    if (onMoreRoom != null) TextButton(onClick = onMoreRoom) { BtnLabel(moreRoomLabel, symbol = "↻") }
-                    if (onAnother != null) TextButton(onClick = onAnother) { BtnLabel("Another model", symbol = "🔁") }
-                    TextButton(onClick = { clipboard.setText(AnnotatedString(m.text.trim())) }) { BtnLabel("Copy", symbol = "⧉") }
+                    if (onMoreRoom != null) TextButton(onClick = onMoreRoom) { BtnLabel(moreRoomLabel, symbol = "↻", note = "The same question once more, with twice the room to think") }
+                    if (onAnother != null) TextButton(onClick = onAnother) { BtnLabel("Another model", symbol = "🔁", note = "Ask a model you pick the same question; its answer comes at the end") }
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(m.text.trim())) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this answer") }
                     Box {
-                        TextButton(onClick = { shareMenu = true }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
+                        TextButton(onClick = { shareMenu = true }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "This answer, alone or with its question, to another app") }
                         ScaledDropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
                             // A–Z, short (5.8.24): what's shared; "Copy both" copies question and answer.
                             DropdownMenuItem(text = { Text("Answer") }, onClick = { shareMenu = false; share(m.text.trim()) })
@@ -208,7 +208,7 @@ internal fun ChatBubble(
                         }
                     }
                     if (onTranslate != null && appErrorOf(m.text) == null) Box {
-                        TextButton(onClick = { langs = true }) { BtnLabel("Translate", symbol = SIGN_TRANSLATE) }
+                        TextButton(onClick = { langs = true }) { BtnLabel("Translate", symbol = SIGN_TRANSLATE, note = "This answer in another language") }
                         ScaledDropdownMenu(expanded = langs, onDismissRequest = { langs = false }) {
                             for (lang in TRANSLATE_LANGUAGES) {
                                 DropdownMenuItem(text = { Text(lang) }, onClick = { langs = false; onTranslate(lang) })
@@ -245,14 +245,14 @@ internal fun QuickResult(title: String, text: String, onClose: () -> Unit) {
         },
         confirmButton = {
             Row {
-                TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { BtnLabel("Copy", symbol = "⧉") }
+                TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this text") }
                 TextButton(onClick = {
                     runCatching {
                         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(android.content.Intent.EXTRA_TEXT, text)
                         ctx.startActivity(android.content.Intent.createChooser(send, title))
                     }
-                }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
+                }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send this text to another app") }
             }
         },
     )
@@ -279,7 +279,7 @@ private fun ChatImagesRow(m: ChatMsg, live: Boolean, st: StudioViewModel, mine: 
                     )
                 } ?: Box(Modifier.size(64.dp))
                 if (mine && (!m.imagesSmall || i in m.fullImages)) FilterChip(
-                    selected = i in m.fullImages, enabled = !live,
+                    selected = i in m.fullImages, enabled = !live, modifier = Modifier.hint("Keep this image at full size when older images shrink"),
                     onClick = { st.markFull(m, i, i !in m.fullImages) },
                     label = { Text("◎ Full size", style = MaterialTheme.typography.labelSmall) },
                 )
@@ -313,9 +313,9 @@ internal fun StoppedButStill(chat: String) {
                 style = MaterialTheme.typography.bodySmall,
             )
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = { StopCheck.dismiss() }) { BtnLabel("Hide", symbol = "✕") }
+                TextButton(onClick = { StopCheck.dismiss() }) { BtnLabel("Hide", symbol = "✕", note = "Hide this line; the Tiiny finishes by itself") }
                 if (secs >= 60) DangerButton("Interrupt on the Tiiny", onClick = { StopCheck.interrupt(ctx) }, symbol = "■", twice = true,
-                    asks = "Tap again: ends every task on the Tiiny")
+                    asks = "Tap again: ends every task on the Tiiny", note = "Stop it on the Tiiny now; ends everything running there")
             }
         }
     }

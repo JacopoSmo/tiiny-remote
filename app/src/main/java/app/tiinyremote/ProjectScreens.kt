@@ -44,7 +44,7 @@ internal fun ProjectNameDialog(current: String?, onDone: (String?) -> Unit) {
         onDismissRequest = { onDone(null) },
         title = { Text(if (current == null) "New project" else "Rename project") },
         text = { OutlinedTextField(name, { name = it.take(60) }, singleLine = true, label = { Text("Name") }) },
-        confirmButton = { TextButton(onClick = { onDone(name.trim()) }, enabled = name.isNotBlank(), modifier = Modifier.whyOff(off(name.isBlank() to "Give it a name."))) { if (current == null) BtnLabel("Create", symbol = "＋") else BtnLabel("Save", symbol = "✓") } },
+        confirmButton = { TextButton(onClick = { onDone(name.trim()) }, enabled = name.isNotBlank(), modifier = Modifier.whyOff(off(name.isBlank() to "Give it a name."))) { if (current == null) BtnLabel("Create", symbol = "＋", note = "Make the project") else BtnLabel("Save", symbol = "✓", note = "Keep the new name") } },
         dismissButton = { TextButton(onClick = { onDone(null) }) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }
@@ -102,7 +102,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                     c.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().clickable { onOpenChat(c.id) }.padding(vertical = 6.dp),
                 )
-                OutlinedButton(onClick = { st.newChatIn(p.id); onClose() }, modifier = Modifier.padding(top = 4.dp)) { BtnLabel("New chat", symbol = SIGN_ADD) } // with words always: two ＋ here
+                OutlinedButton(onClick = { st.newChatIn(p.id); onClose() }, modifier = Modifier.padding(top = 4.dp)) { BtnLabel("New chat", symbol = SIGN_ADD, note = "A new chat in this project: it gets the project's files") } // with words always: two ＋ here
                 HorizontalDivider(Modifier.padding(vertical = 10.dp))
                 Text("Files", style = MaterialTheme.typography.titleMedium)
                 Explain("Each question gets the pieces of these files that match it: by meaning with an embedding model on the Tiiny " +
@@ -139,8 +139,8 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
         },
         confirmButton = {
             Row {
-                TextButton(onClick = { deleting = true }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = { renaming = true }) { BtnLabel("Rename", symbol = SIGN_EDIT) }
+                TextButton(onClick = { deleting = true }, modifier = Modifier.hint("Delete this project; asks first")) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { renaming = true }) { BtnLabel("Rename", symbol = SIGN_EDIT, note = "Give the project another name") }
             }
         },
     )

@@ -8,8 +8,9 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from sign_hints import call_span  # noqa: E402
 
-# Page by page: Automate (with Connectors) and Activity first, plus the shared pieces they use.
-DONE = ["AutomationsScreen.kt", "ConnectorsCard.kt", "ActivityScreen.kt"]
+# Page by page: Automate (with Connectors) and Activity first, then Chat (with its bubbles, input, projects, thinking).
+DONE = ["AutomationsScreen.kt", "ConnectorsCard.kt", "ActivityScreen.kt",
+        "ChatScreen.kt", "ChatBubble.kt", "ChatInput.kt", "ProjectScreens.kt", "ThinkingControls.kt"]
 PLAIN = {"Cancel", "Close", "OK"}
 BUTTONS = r"\b(TextButton|Button|OutlinedButton|FilterChip)\("
 
