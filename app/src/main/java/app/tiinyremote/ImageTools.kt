@@ -343,7 +343,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
             selected = ch.name in chosen,
             onClick = { chosen = if (ch.name in chosen) chosen - ch.name else chosen + ch.name },
             label = { Text(ch.name) },
-            trailingIcon = { Text("✎", modifier = Modifier.clickable { editingChar = ch }) },
+            trailingIcon = { Text("✎", modifier = Modifier.hint("Edit this character").clickable { editingChar = ch }) },
         )
         AssistChip(onClick = { editingChar = PicCharacter("", "", Random.nextLong(0, 1L shl 31)) }, label = { Text("+ Character") })
     }
@@ -386,9 +386,9 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Images", style = MaterialTheme.typography.labelLarge)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { n = maxOf(1, n - 1) }, enabled = n > 1) { Text("−") }
+                TextButton(onClick = { n = maxOf(1, n - 1) }, enabled = n > 1, modifier = Modifier.hint("One image fewer")) { Text("−") }
                 Text("$n", style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = { n = minOf(4, n + 1) }, enabled = n < 4) { Text("+") }
+                TextButton(onClick = { n = minOf(4, n + 1) }, enabled = n < 4, modifier = Modifier.hint("One image more")) { Text("+") }
             }
         }
     }
@@ -428,9 +428,9 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(6.dp))
-                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { Text("🎲") }
+                    OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }, modifier = Modifier.hint("New seed")) { Text("🎲") }
                     Spacer(Modifier.width(6.dp))
-                    OutlinedButton(onClick = { seedLocked = !seedLocked }) { Text(if (seedLocked) "🔒" else "🔓") }
+                    OutlinedButton(onClick = { seedLocked = !seedLocked }, modifier = Modifier.hint(if (seedLocked) "Seed kept: tap to change it each time" else "Seed changes: tap to keep it")) { Text(if (seedLocked) "🔒" else "🔓") }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Steps" + if (stepsAuto) "" else "  ${steps.toInt()}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))

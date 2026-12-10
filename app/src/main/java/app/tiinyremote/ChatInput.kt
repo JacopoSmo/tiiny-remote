@@ -22,6 +22,9 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -97,11 +100,15 @@ internal fun AttachedLine(
     if (images.isEmpty() && files.isEmpty() && error == null) return
     for (f in files) Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "📄 ${f.name}" + if (f.cut) " (first ${f.text.length / 1000}k characters go along; the model reads on when it needs more)" else "",
+            "📄 ${f.name}" + when {
+                !f.cut -> ""
+                f.full != null -> " (first ${f.text.length / 1000}k characters go along; the model reads on when it needs more)"
+                else -> " (the newest ${f.text.length / 1000}k characters go along; the rest is left out)"
+            },
             style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = { onDropFile(f) }) { Text("✕") }
+        TextButton(onClick = { onDropFile(f) }, modifier = Modifier.hint("Remove this file")) { Text("✕") }
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.horizontalScroll(rememberScrollState())) {
         // Up to 3 images, each with its ✕.
@@ -114,7 +121,7 @@ internal fun AttachedLine(
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
-            TextButton(onClick = { onDropImage(p) }) { Text("✕") }
+            TextButton(onClick = { onDropImage(p) }, modifier = Modifier.hint("Remove this image")) { Text("✕") }
         }
         if (images.isNotEmpty()) {
             if (blindModel) Text(
@@ -142,15 +149,26 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (Pi
             onError(e.message ?: "Couldn't read it.")
         }
     }
-    if (fromGallery) GalleryImagePicker(st, onClose = { fromGallery = false }) { name ->
+    // Up to 3 at once (5.8.22): a long press in the Gallery starts choosing several; the phone's picker takes several too.
+    if (fromGallery) GalleryImagePicker(st, onClose = { fromGallery = false }, most = MultiImage.MAX, onPickMany = { names ->
+        fromGallery = false
+        load {
+            for (name in names) {
+                val img = withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.fromFile(st.store.file(name)) }
+                if (img != null) onImage(img) else onError("Couldn't read that image.")
+            }
+        }
+    }) { name ->
         fromGallery = false
         load {
             val img = withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.fromFile(st.store.file(name)) }
             if (img != null) onImage(img) else onError("Couldn't read that image.")
         }
     }
-    val pickImage = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) load { onImage(withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.image(ctx, uri, 2048) }) }
+    val pickImage = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(MultiImage.MAX)) { uris ->
+        if (uris.isNotEmpty()) load {
+            for (u in uris.take(MultiImage.MAX)) onImage(withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.image(ctx, u, 2048) })
+        }
     }
     val shot = remember { java.io.File(ctx.cacheDir, "camera").apply { mkdirs() }.let { java.io.File(it, "chat.jpg") } }
     // Made only when a photo is taken: nothing to look up while the screen is drawn.
@@ -190,13 +208,13 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (Pi
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             )
             DropdownMenuItem(
-                text = { Text("🖼 Image from the Gallery") },
+                text = { Text("🖼 Images from the Gallery (long-press: several)") },
                 enabled = seesImages, modifier = Modifier.whyOff(off(!seesImages to "This model doesn't see images: pick one with 👁.")),
                 contentPadding = pad,
                 onClick = { open = false; fromGallery = true },
             )
             DropdownMenuItem(
-                text = { Text("🖼 Image from the phone") },
+                text = { Text("🖼 Images from the phone (up to ${MultiImage.MAX})") },
                 enabled = seesImages, modifier = Modifier.whyOff(off(!seesImages to "This model doesn't see images: pick one with 👁.")),
                 contentPadding = pad,
                 onClick = {
@@ -215,18 +233,31 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (Pi
     }
 }
 
-/** The app's own pictures (Create's results), newest first, to pick one. */
+/**
+ * The app's own pictures (Create's results), newest first: a tap picks one; with [onPickMany], a long press starts
+ * choosing up to [most] (5.8.22), and ✓ Add takes them.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun GalleryImagePicker(st: StudioViewModel, onClose: () -> Unit, onPick: (String) -> Unit) {
+internal fun GalleryImagePicker(
+    st: StudioViewModel, onClose: () -> Unit, most: Int = 1, onPickMany: ((List<String>) -> Unit)? = null, onPick: (String) -> Unit,
+) {
     val results by st.results.collectAsState()
     val pics = results.filter { it.kind == "image" }.sortedByDescending { it.created }.flatMap { e -> e.files.map { e to it } }
+    var chosen by remember { mutableStateOf<List<String>>(emptyList()) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Card {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Pick an image from the Gallery", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onClose) { Text("✕") }
+                    Text(if (chosen.isEmpty()) "Pick an image from the Gallery" else "${chosen.size} of up to $most chosen",
+                        style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    if (chosen.isNotEmpty() && onPickMany != null) TextButton(onClick = { onPickMany(chosen) }) { BtnLabel("Add", symbol = "✓") }
+                    TextButton(onClick = onClose, modifier = Modifier.hint("Close")) { Text("✕") }
                 }
+                if (onPickMany != null && most > 1 && pics.size > 1 && chosen.isEmpty()) Text(
+                    "Tap one to add it; long-press to choose up to $most.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (pics.isEmpty()) Text("No images made yet: Create → Make an image, or ask in Chat with Can make things on.", style = MaterialTheme.typography.bodyMedium)
                 // Only the rows on screen are drawn (and their images read): hundreds of images no longer fill the memory.
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
@@ -238,8 +269,21 @@ internal fun GalleryImagePicker(st: StudioViewModel, onClose: () -> Unit, onPick
                     items(pics.size, key = { "$it:" + pics[it].second }) { i ->
                         val (e, name) = pics[i]
                         val bmp = rememberThumbnail(st.store.file(name), 256)
-                        Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp)).clickable { onPick(name) }) {
+                        val on = name in chosen
+                        fun toggle() { chosen = if (on) chosen - name else if (chosen.size < most) chosen + name else chosen }
+                        Box(
+                            Modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp))
+                                .then(if (on) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier)
+                                .combinedClickable(
+                                    onClick = { if (chosen.isEmpty()) onPick(name) else toggle() },
+                                    onLongClick = if (onPickMany != null && most > 1) { { toggle() } } else null,
+                                ),
+                        ) {
                             if (bmp != null) Image(bmp.asImageBitmap(), e.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            if (on) Text("✓ ${chosen.indexOf(name) + 1}", style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
+                                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp))
                         }
                     }
                 }
@@ -299,7 +343,7 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
                     android.content.pm.PackageManager.PERMISSION_GRANTED
                 ) start() else ask.launch(android.Manifest.permission.RECORD_AUDIO)
             },
-            enabled = enabled && hasAsr, modifier = Modifier.whyOff(off(!hasAsr to "Dictating needs a speech-to-text (ASR) model on the Tiiny.", !enabled to WhyOff.HELPER)),
+            enabled = enabled && hasAsr, modifier = Modifier.hint("Dictate").whyOff(off(!hasAsr to "Dictating needs a speech-to-text (ASR) model on the Tiiny.", !enabled to WhyOff.HELPER)),
         ) { Icon(MicIcon, contentDescription = if (hasAsr) "Dictate" else "Dictating needs a speech-to-text (ASR) model on the Tiiny") }
     }
 }

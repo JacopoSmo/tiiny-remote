@@ -176,37 +176,37 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.errorContainer),
             )
         }
-        if (pickedEntries.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "${pickedEntries.size} chosen",
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = { noteAsk = true }) { BtnLabel("Note", symbol = "✍") }
-            TextButton(onClick = { st.analyseLog(buildReport(ctx, s, picked = pickedEntries)); picked = emptySet() }) { BtnLabel("Analyse", symbol = "🔬") }
-            TextButton(onClick = { shareLog(ctx, s, picked = pickedEntries) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
-            TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(buildReport(ctx, s, picked = pickedEntries))); picked = emptySet() }) {
-                BtnLabel("Copy", symbol = "⧉")
+        // The count on its own line and the buttons wrapping, A to Z (5.8.22): on a narrow phone the row squeezed the
+        // count into a tall column and pushed Share and Clear off the screen.
+        if (pickedEntries.isNotEmpty()) {
+            Text("${pickedEntries.size} chosen", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.Center) {
+                TextButton(onClick = { st.analyseLog(buildReport(ctx, s, picked = pickedEntries)); picked = emptySet() }) { BtnLabel("Analyse", symbol = "🔬") }
+                TextButton(onClick = { picked = emptySet() }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) }
+                TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(buildReport(ctx, s, picked = pickedEntries))); picked = emptySet() }) {
+                    BtnLabel("Copy", symbol = "⧉")
+                }
+                TextButton(onClick = { noteAsk = true }) { BtnLabel("Note", symbol = "✍") }
+                TextButton(onClick = { shareLog(ctx, s, picked = pickedEntries) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
             }
-            TextButton(onClick = { picked = emptySet() }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) }
-        } else Row(verticalAlignment = Alignment.CenterVertically) {
+        } else {
             Text(
                 "${list.size} entr${if (list.size == 1) "y" else "ies"}" + if (shown.isNotEmpty() || problems || query.isNotBlank()) " shown" else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
             )
-            // The Tiiny's own request statistics, added to the log as one entry.
-            if (!searching) SearchButton { searching = true }
-            TextButton(onClick = { vm.logTiinyStats() }, enabled = s.device == DeviceState.ONLINE, modifier = Modifier.whyOff(off((s.device != DeviceState.ONLINE) to WhyOff.TIINY))) { BtnLabel("Tiiny stats", symbol = "📊") }
-            TextButton(
-                onClick = { st.analyseLog(buildReport(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() })) },
-                enabled = list.isNotEmpty(),
-                modifier = Modifier.whyOff(off(list.isEmpty() to "Nothing shown to analyse.")),
-            ) { BtnLabel("Analyse", symbol = "🔬") }
-            TextButton(onClick = { shareLog(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() }) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
-            DangerButton("Clear", onClick = { vm.clearLog() }, icon = androidx.compose.material.icons.Icons.Filled.Clear, twice = true)
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.Center) {
+                TextButton(
+                    onClick = { st.analyseLog(buildReport(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() })) },
+                    enabled = list.isNotEmpty(),
+                    modifier = Modifier.whyOff(off(list.isEmpty() to "Nothing shown to analyse.")),
+                ) { BtnLabel("Analyse", symbol = "🔬") }
+                DangerButton("Clear", onClick = { vm.clearLog() }, icon = androidx.compose.material.icons.Icons.Filled.Clear, twice = true)
+                if (!searching) SearchButton { searching = true }
+                TextButton(onClick = { shareLog(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() }) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
+                // The Tiiny's own request statistics, added to the log as one entry.
+                TextButton(onClick = { vm.logTiinyStats() }, enabled = s.device == DeviceState.ONLINE, modifier = Modifier.whyOff(off((s.device != DeviceState.ONLINE) to WhyOff.TIINY))) { BtnLabel("Tiiny stats", symbol = "📊") }
+            }
         }
         Text(
             if (pickedEntries.isNotEmpty()) "Tap entries to add or remove them. Analyse, Share and Copy use only the chosen ones."

@@ -123,7 +123,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                             color = if (d.flag.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    TextButton(onClick = { st.removeProjectFile(p.id, d.id) }) { Text("✕") }
+                    TextButton(onClick = { st.removeProjectFile(p.id, d.id) }, modifier = Modifier.hint("Take this file out of the project")) { Text("✕") }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     OutlinedButton(onClick = {

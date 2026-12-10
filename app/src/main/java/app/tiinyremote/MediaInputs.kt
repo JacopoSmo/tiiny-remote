@@ -126,7 +126,7 @@ internal fun ImagePickerRow(images: List<PickedImage>, max: Int, label: String, 
         }
     } else null
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.FlowRow() {
             OutlinedButton(onClick = {
                 val req = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 // A picker that refuses (too many images asked for, none on the phone) is logged and falls back to
@@ -215,7 +215,7 @@ internal fun AudioInput(
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.FlowRow() {
             if (recording) {
                 // The same red ■ Stop as everything else that runs.
                 StopButton(onClick = {

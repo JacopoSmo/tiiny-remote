@@ -78,6 +78,22 @@ import java.util.Locale
 
 // The Settings page, its pictogram legend and the About dialog.
 
+/** The legend's topic for a sign (5.8.22): the topics show A to Z. */
+private fun legendTopic(sign: Any): String = when (sign) {
+    Icons.Filled.PlayArrow, "■", "⤓", "⟳", "⏸", "🧭", "👍", "●", "○", "★", "☆", "▫", "⇄", "🕘", "⚡" -> "Models"
+    Icons.AutoMirrored.Filled.Send, MicIcon, SaveIcon, HistoryIcon, "🔒", "🔓", "🔍", "📝", "💭", "⏳", "🎚", "🔁", "◎", "🖼",
+    "⏩", "↻", "⤒", "✎", "📄", "↓" -> "Chat"
+    "⤴", "🐙", "🧹", "📚", "📁", "🌐" -> "Code"
+    "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷" -> "Create and Gallery"
+    "🐞", "✍", "🔬", "⚠" -> "Activity and log"
+    "▶", "🔌", "🪙", "💬", "📜", "🔑", "⊘", "🌙" -> "Automate"
+    "📊", "🎓", "🔀", "🩺", "◆", "✱", "🏆", "⚙" -> "Tests"
+    "🙈", "📦", "📅", "🔐", "🔎", "↺", "🧰", "🔋", "👋" -> "Settings and privacy"
+    PowerIcon, Icons.Filled.Lock, "🌡", "🛡" -> "Status bar and the Tiiny"
+    "✨", "🎨", "🎯", "📍", "📶", "🖥", "🗂", "🙂", "🪜", "✂", "✋", "❓", "📬", "📲", "↔", "▤", "↩" -> "Welcome tour and Start"
+    else -> "Everyday buttons"
+}
+
 /** The ⓘ beside Labels: what each pictogram means. */
 @Composable
 internal fun PictogramLegend(onClose: () -> Unit) {
@@ -87,11 +103,11 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         Icons.AutoMirrored.Filled.ArrowBack to "Back to where you were",
         Icons.AutoMirrored.Filled.ArrowForward to "Next: forward again, after going back",
         "?" to "Help for this page; amber, before a model in Test's model lists: not tested yet",
-        Icons.Filled.PlayArrow to "Load a model, resume or try a download again, use a model, run a night job now, preview a web page (Code)",
-        "■" to "Unload a model; Stop (it asks first)",
-        "⤓" to "Download, save to the phone",
+        Icons.Filled.PlayArrow to "Load a model, resume or try a download again, use a model, run a night job now, preview a web page (Code), keep going (a download, a test)",
+        "■" to "Unload a model; Stop (it asks first); Interrupt on the Tiiny (a stopped answer it still writes, tap twice)",
+        "⤓" to "Download, save to the phone; Pull from GitHub (Code); copy a repository here",
         "⟳" to "Update a model; Reinstall (About this model)",
-        "⏸" to "Pause a download",
+        "⏸" to "Pause a download; a speed test stops after this step",
         Icons.Filled.Close to "Cancel, remove, close; in a prompt's corner clear the text, beside a kept test forget it (tap twice, red the first time); in the NAS queue it asks first",
         Icons.Filled.Edit to "Edit, rename; in the chat: improve your message",
         Icons.Filled.Check to "Save; green, before a model in Test's model lists: tested already",
@@ -102,7 +118,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         Icons.Filled.MoreVert to "More actions (Code: the project's)",
         Icons.Filled.Info to "About this, what it can do; a model learnt to take 1 image: 🖼 Allow 3 images again",
         PowerIcon to "Power off the Tiiny; in the sidebar: shut the app down; ⏻ Close in its dialog: unloading the models, or keeping them loaded",
-        Icons.Filled.Refresh to "Try again, check again, reload, reset to the original, restart the Tiiny",
+        Icons.Filled.Refresh to "Try again, check again, reload, reset to the original",
         Icons.Filled.Lock to "Unlock the Tiiny",
         Icons.Filled.Settings to "Open Settings; on Start: Start settings (order, learning from use, colours)",
         "▶" to "Run an automation now; play a sound; start: make it (Create), run a test (Test), Next (the tour); Load anyway (fault warning)",
@@ -115,11 +131,10 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🩺" to "The system test: every connection and setting checked at once (Test → System test; also offered after an error)",
         "◆" to "A quality grade answered only with twice the room to think",
         "✱" to "A quality grade answered without thinking (its thinking ran out of room twice)",
-        "🌙" to "Tonight: into the NAS's night queue (Settings → Night shift); greyed without the NAS agent or the night shift, a tap says which",
-        "🌙 2" to "In the status bar: jobs on the NAS; tap for the queue, the agent and the night shift",
+        "🌙" to "Tonight: into the NAS's night queue (Settings → Night shift); greyed without the NAS agent or the night shift, a tap says which. With a number in the status bar: jobs on the NAS (tap for the queue, the agent and the night shift)",
         "🛡" to "The VPN: in the status bar it's on (tap to switch it off); set it up, allow it, turn it on or off",
         "🕘" to "Load ahead: the model you usually use around now",
-        "⚠" to "A problem, or an NPU fault (Activity → NPU faults); Test: warn again for every pair",
+        "⚠" to "A problem, or an NPU fault (Activity → NPU faults); Test: warn again for every pair; a red button's second tap (Really …?)",
         HistoryIcon to "History: earlier chats, past speed tests",
         Icons.Filled.Add to "New chat; Create a project, add an account; beside the message (Chat, Code): attach an image or a file",
         MicIcon to "Dictate a message (needs a speech-to-text model)",
@@ -128,7 +143,6 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "👍" to "Recommended model (Models → 👍 at the top: the whole set, and why; beside a model: for what it's recommended; the 👍 chip: only the recommended)",
         "🧊" to "A 3D model: opens in the app's 3D viewer",
         "🎬" to "A video",
-        "↓" to "Jump to the newest message",
         "🔒" to "An encrypted chat (Chat options → Encrypt); in Create: the seed kept",
         "🔓" to "Open an encrypted chat (after unlocking); in Create: a new seed each time",
         "🔍" to "Search (Chat options), Find a project (Code)",
@@ -147,13 +161,19 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🪙" to "Tokens the automations used, today and in 7 days (Automate → Results)",
         "✍" to "Note (Activity, entries chosen): what you know about them, taken into account by Analyse; Write lyrics (Create → Song)",
         "🔬" to "Analyse (Activity): your Tiiny explains the log shown, in a new chat of the project Log analysis",
-        "✓ ✗ —" to "Works, fails, skipped (System test and other checks)",
-        "● ○" to "Loaded, not loaded (models)",
-        "★ ☆" to "A favourite model, not one (tap to switch); ★ first sorts them first",
-        "☑ ☐" to "On, off (in menus); ☑ All marks every one",
-        "▸ ▾" to "Folded, unfolded (tap the title); ▸ in a menu: more inside",
-        "▴ ▾" to "A panel open, closed (tap to switch), e.g. the statistics",
-        "▼ ▲" to "A table sorted by this column, falling or rising (tap the column title to switch)",
+        "✗" to "Fails (System test and other checks)",
+        "—" to "Skipped (System test and other checks)",
+        "●" to "Loaded (models)",
+        "○" to "Not loaded (models)",
+        "★" to "A favourite model (tap to switch); ★ first sorts them first",
+        "☆" to "Not a favourite (tap to make it one)",
+        "☑" to "On (in menus); ☑ All marks every one",
+        "☐" to "Off (in menus)",
+        "▸" to "Folded (tap the title); in a menu: more inside; after a word in a line of text, a button (\"helper off ▸\" loads the helper)",
+        "▾" to "Unfolded (tap the title); a panel closed (tap to open it)",
+        "▴" to "A panel open (tap to close it), e.g. the statistics",
+        "▼" to "A table sorted by this column, falling (tap the column title to switch)",
+        "▲" to "A table sorted by this column, rising",
         "◂" to "Back (in a menu: to the menu before)",
         "◩" to "Transparent background (Create: an image without one)",
         "▫" to "A model of a kind without its own sign",
@@ -167,13 +187,14 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "✦" to "The Tiiny's AI writes it anew: improve a prompt, review the recommendations, a new Quality set",
         "🔎" to "Find (Settings: the Tiiny on your Wi-Fi)",
         "📦" to "Back up now (Settings → Privacy and backup)",
+        "🔐" to "Settings → Privacy and backup: a new backup password, for the weekly backup",
         "📜" to "A set-up guide, with what it sets up beside it (Automate → Connectors: IMAP, Proton, iCal, NAS, ntfy, temperatures; Settings: SearXNG)",
-        "⊘" to "Revoke or forget: the calendar access, a pinned certificate (Automate → Connectors); what Start learnt from use (Start settings); unload the other model first (fault warning)",
-        "🌐" to "Code → Preview: open the page in Chrome (the camera, the microphone and everything else a browser offers)",
+        "⊘" to "Revoke or forget: the calendar access, a pinned certificate (Automate → Connectors); a site allowed for chats or previews (Settings → Privacy and backup); what Start learnt from use (Start settings); unload the other model first (fault warning)",
+        "🌐" to "Code → Preview: open the page in Chrome; a chat asks before reading a site outside its results (Settings → Privacy and backup: the sites allowed)",
         "🌡" to "The Tiiny's hottest sensor (status bar; read by the NAS agent, Connectors → Set up temperatures); heat alert above your limit (Settings → In the background)",
         "🗃" to "Copies the Tiiny keeps of texts and chats (Chat's history, Create, Gallery)",
-        "↩" to "Undo a delete (the bar at the bottom); Back (the tour)",
-        "✎" to "Change an image (Create, Start)",
+        "↩" to "Back (the tour)",
+        "✎" to "Change an image (Create, Start); Edit and ask again (the newest question, Chat and Code)",
         "💬" to "Continue in chat (Automate's results)",
         "🎲" to "Roll: a new random seed or example",
         "💡" to "An example to start from",
@@ -185,22 +206,40 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "📷" to "Take a photo (Translate)",
         "👁" to "Show or hide (a password, a token)",
         "👋" to "The welcome tour again (Settings, at the bottom)",
-        "‹ ›" to "Previous, next (in the full view)",
-        "✓" to "OK, Done; Don't warn again for this pair (fault warning)",
+        "‹" to "Previous (in the full view)",
+        "›" to "Next (in the full view)",
+        "✓" to "OK, Done, Works (checks); Don't warn again for this pair (fault warning)",
         "🏷" to "Suggest tags (Create → Song); Classification",
         "👂" to "Auto-transcribe a voice recording (Create → Voice); Transcribe",
         "🎙" to "A voice you saved (Create → Voice)",
         "📄" to "A file: attach one (Chat, Code), a new file (Code), a document on Start",
         "⚙" to "Keep it loaded (Test → Decision test); settings of a part",
-        "🎨 🎯 🐙 📅 📍 📶 🖥 🗂 🙂 🪜 ✂ ✋ ❓ 📬 📲 ↔ ▤" to "The topics of the welcome tour and What's new (each named beside its sign)",
-        "↑ ↓" to "Move up or down; sort direction; the previous or next search match",
-        "⏩" to "Answer now: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS)",
-        "↻" to "Again with more room: a cut-off answer once more, with twice the room (Chat, Code)",
-        "⤒" to "To the start of the newest answer (Chat)",
-        "↶" to "Undo: a Code Build round, a changed or deleted automation, a removed project file",
+        // The welcome tour's and What's new's topics, one sign each (5.8.22: all in one row stacked into a tall column).
+        "🎨" to "Tour: your look (Settings → Display)",
+        "🎯" to "Tour: Always ready (Settings → In the background)",
+        "🐙" to "GitHub (Code): copy a repository, ⤓ Pull, ⤴ Push",
+        "📍" to "Tour: where to find it",
+        "📶" to "Tour: Stay connected and In the background (Settings)",
+        "🖥" to "Tour: Display (Settings)",
+        "🗂" to "Tour: choose what (Create), filter and search (Gallery), what to translate",
+        "🙂" to "Tour: characters (Create → Image)",
+        "🪜" to "Tour: the quality test's three levels",
+        "✂" to "Tour: quick edits (Create → Image → Edit)",
+        "✋" to "Tour: your order (Start: long-press and drag)",
+        "❓" to "Help on every page (the ? beside the title)",
+        "📬" to "Tour: results (Automate)",
+        "📲" to "Tour: quick ways in (app icon, widgets, sharing)",
+        "↔" to "Tour: open and browse (Gallery)",
+        "▤" to "Tour: the status bar",
+        "↑" to "Move up; sort direction; the previous search match",
+        "↓" to "Move down; the next search match; jump to the newest message",
+        "⏩" to "Answer now, beside the thinking: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS)",
+        "↻" to "Again with more room: a cut-off or early answer once more, with twice the room (Chat, Code)",
+        "⤒" to "Up: to the start of this message, then message by message to the top (Chat)",
+        "↶" to "Undo: a delete (the bar at the bottom), a Code round (Build or ⤓ Pull), a changed or deleted automation, a removed project file, an edited question",
         "📚" to "A big file (Code): the model reads it in parts",
-        "📅" to "Back up weekly by itself (Settings → Privacy and backup)",
-        "▸ (after a word)" to "A button in a line of text: \"helper off ▸\" loads the helper",
+        "📁" to "Code's projects; a chat's project (its name above the message)",
+        "📅" to "Back up weekly by itself (Settings → Privacy and backup); Order (Gallery)",
     )
     ScaledAlertDialog(
         onDismissRequest = onClose,
@@ -209,7 +248,6 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         title = { ClosableTitle(onClose) { Text("What the pictograms mean") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Models", style = MaterialTheme.typography.titleMedium)
                 val meaning = mapOf(
                     "Chat" to "Chat model",
                     "Thinks" to "Can think before answering (can be switched off); in the chat: thinking on (how deep: the Thinking slider)",
@@ -229,51 +267,42 @@ internal fun PictogramLegend(onClose: () -> Unit) {
                     "Coding" to "Good at code (made for it, or 20B parameters or more); also Models → Types → Coding",
                     "Automate" to "Automate: agents and processes",
                 )
-                for ((word, what) in meaning) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SignText(TAG_ICONS[word] ?: "", modifier = Modifier.width(36.dp))
-                        Text(what, style = MaterialTheme.typography.bodyMedium)
+                // Grouped by topic, the topics A to Z (5.8.22: one long list of every sign was hard to find anything in).
+                @Composable fun Heading(t: String) = Text(t, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
+                @Composable fun SignRow(sign: Any, what: String) = Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(36.dp)) {
+                        if (sign is androidx.compose.ui.graphics.vector.ImageVector) Icon(sign, null, Modifier.size(18.dp)) else Text(sign.toString(), maxLines = 1, softWrap = false)
                     }
+                    Text(what, style = MaterialTheme.typography.bodyMedium)
                 }
-                Text("Buttons", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-                for ((sign, what) in signs) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(36.dp)) {
-                            if (sign is androidx.compose.ui.graphics.vector.ImageVector) Icon(sign, null, Modifier.size(18.dp)) else Text(sign.toString())
+                val byTopic = signs.groupBy { (sign, _) -> legendTopic(sign) }
+                val topics = (byTopic.keys + listOf("Create and Gallery", "Model types", "Models", "Pages")).distinct().sorted()
+                for (t in topics) {
+                    Heading(t)
+                    when (t) {
+                        "Models" -> for ((word, what) in meaning) Row(verticalAlignment = Alignment.CenterVertically) {
+                            SignText(TAG_ICONS[word] ?: "", modifier = Modifier.width(36.dp))
+                            Text(what, style = MaterialTheme.typography.bodyMedium)
                         }
-                        Text(what, style = MaterialTheme.typography.bodyMedium)
+                        "Create and Gallery" -> for (c in CATEGORIES) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(c.icon, modifier = Modifier.width(36.dp))
+                            SignText(c.label + ": " + c.tools.joinToString(", ") { tt -> CHOICES[tt]?.let { (i, w) -> if (i.isEmpty()) w else "$i $w" } ?: tt },
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                        "Model types" -> for (ty in listOf("ASR", "Image-Text-to-Text", "Image-to-3D", "Image-to-Image", "Image-to-Text", "Image-to-Video", "Music Generation",
+                            "Text Classification", "Text Embedding", "Text Generation", "Text Reranking", "Text-to-3D", "Text-to-Image", "Text-to-Speech",
+                            "Text-to-Video", "Translation")) Row(verticalAlignment = Alignment.CenterVertically) {
+                            SignText(typeIcon(ty), modifier = Modifier.width(36.dp))
+                            Text(ty, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        "Pages" -> for ((icon, what) in listOf(GalleryIcon to "Gallery: everything made", TranslateIcon to "Translate: text, photos, speech",
+                            AutomationIcon to "Automate: $SIGN_AGENT agents, $SIGN_PROCESS processes", CodeIcon to "Code: 💬 ask, 🛠 build, 🎓 learn")) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.width(36.dp)) { Icon(icon, null, Modifier.size(18.dp)) }
+                            SignText(what, style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
+                    for ((sign, what) in byTopic[t].orEmpty()) SignRow(sign, what)
                 }
-                Text("Create and Gallery", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-                for (c in CATEGORIES) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(c.icon, modifier = Modifier.width(36.dp))
-                        SignText(c.label + ": " + c.tools.joinToString(", ") { t -> CHOICES[t]?.let { (i, w) -> if (i.isEmpty()) w else "$i $w" } ?: t },
-                            style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Text("Model types (Models → Types)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-                for (t in listOf("ASR", "Image-Text-to-Text", "Image-to-3D", "Image-to-Image", "Image-to-Text", "Image-to-Video", "Music Generation",
-                    "Text Classification", "Text Embedding", "Text Generation", "Text Reranking", "Text-to-3D", "Text-to-Image", "Text-to-Speech",
-                    "Text-to-Video", "Translation")) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SignText(typeIcon(t), modifier = Modifier.width(36.dp))
-                        Text(t, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Text("Pages", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-                for ((icon, what) in listOf(GalleryIcon to "Gallery: everything made", TranslateIcon to "Translate: text, photos, speech",
-                    AutomationIcon to "Automate: $SIGN_AGENT agents, $SIGN_PROCESS processes", CodeIcon to "Code: 💬 ask, 🛠 build, 🎓 learn")) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(36.dp)) { Icon(icon, null, Modifier.size(18.dp)) }
-                        SignText(what, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Text(
-                    "Others: ● loaded, ▾ opens a menu, ★ favourite, 📁 Code's projects.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         },
         confirmButton = {},
@@ -285,7 +314,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
 internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val cur = s.settings
     // Display changes save at once; they shouldn't reset what is being typed in the other fields.
-    val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, easyToHelper = false, helperOn = true, autoHelper = false, decisionModel = "", nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, showRecs = true, appLock = false, lockAfter = 0, hideRecents = false)
+    val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, easyToHelper = false, helperOn = true, autoHelper = false, decisionModel = "", keepPicks = emptyMap(), nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, showRecs = true, appLock = false, lockAfter = 0, hideRecents = false)
     var url by rememberDraft(formKey, "settings.url") { cur.tiinyUrl }
     var key by rememberDraft(formKey, "settings.key") { cur.apiKey }
     var host by rememberDraft(formKey, "settings.host") { cur.nasHost }
@@ -408,11 +437,11 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 listOf("emoji" to "Colourful (the phone's emoji)", "lines_colour" to "Line icons (colourful)", "lines_style" to "Line icons (the style's colour)"),
                 if (!cur.lineIcons) "emoji" else if (cur.lineColour) "lines_colour" else "lines_style",
             ) { vm.setDisplay(cur.copy(lineIcons = it != "emoji", lineColour = it == "lines_colour")) }
-            SettingDropdown("Recommended models", listOf("shown" to "Shown (👍 in the model menus)", "hidden" to "Hidden"), if (cur.showRecs) "shown" else "hidden") {
+            SettingDropdown("Recommended models", listOf("hidden" to "Hidden", "shown" to "Shown (👍 in the model menus)"), if (cur.showRecs) "shown" else "hidden") {
                 vm.setDisplay(cur.copy(showRecs = it == "shown"))
             }
             SettingDropdown("Size of everything", UI_SCALES, cur.uiScale) { vm.setDisplay(cur.copy(uiScale = it)) }
-            SettingDropdown("Status bar", listOf("standard" to "Standard (coloured)", "quiet" to "Quiet (one thin line)"), if (cur.quietStatus) "quiet" else "standard") {
+            SettingDropdown("Status bar", listOf("quiet" to "Quiet (one thin line)", "standard" to "Standard (coloured)"), if (cur.quietStatus) "quiet" else "standard") {
                 vm.setDisplay(cur.copy(quietStatus = it == "quiet"))
             }
             SettingDropdown("Style", Look.STYLES, cur.style) { vm.setDisplay(cur.copy(style = it)) }
@@ -473,13 +502,14 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             var powerAsk by remember { mutableStateOf<Boolean?>(null) } // true: restart, false: power off
             val tiinyOn = s.device == DeviceState.ONLINE
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", Icons.Filled.Refresh) }
-                Spacer(Modifier.width(8.dp))
+                // A–Z: Power off, Restart.
                 OutlinedButton(
                     onClick = { powerAsk = false },
                     enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { BtnLabel("Power off", PowerIcon) }
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", symbol = "↺") }
             }
             Text(
                 "Both unload the models and stop what's running. After a restart it's locked until unlocked (automatic with the saved password); after power off, its power button starts it again.",
@@ -501,8 +531,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                         )
                     },
                     confirmButton = {
-                        TextButton(onClick = { vm.power(restart); powerAsk = null }) {
-                            Text(if (restart) "↺ Restart" else "⏻ Power off", color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { vm.power(restart); powerAsk = null }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                            if (restart) BtnLabel("Restart", symbol = "↺") else BtnLabel("Power off", PowerIcon)
                         }
                     },
                     dismissButton = { TextButton(onClick = { powerAsk = null }) { BtnLabel("Keep it on", symbol = "✕") } },
@@ -510,6 +540,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
 
             // Everything about reaching the Tiiny together: its address and power, unlocking it, WireGuard from away.
+            // A Save in every section with fields (5.8.22: only "Unlocking after a restart" had one; edits elsewhere were lost).
+            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓") }
             }
         }
         val secUnlock: @Composable () -> Unit = {
@@ -620,6 +652,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            // A Save in every section with fields (5.8.22: only "Unlocking after a restart" had one; edits elsewhere were lost).
+            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓") }
             }
         }
         val secSearch: @Composable () -> Unit = {
@@ -628,7 +662,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 value = searx,
                 onValueChange = { searx = it; searxTest = null },
                 label = { Text("SearXNG address") },
-                placeholder = { Text("http://192.168.x.x:8080 (the one RikkaHub uses)") },
+                placeholder = { Text("http://192.168.x.x:8888 (the one RikkaHub uses)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -681,6 +715,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
             searxTest?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
+            // A Save in every section with fields (5.8.22: only "Unlocking after a restart" had one; edits elsewhere were lost).
+            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓") }
             }
         }
         val secBackground: @Composable () -> Unit = {

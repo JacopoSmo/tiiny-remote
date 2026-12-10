@@ -273,7 +273,8 @@ object NasAgent {
             val code = conn.responseCode
             ApiLog.add("NAS agent: backup $name (${Backup.mb(file.length())}) -> HTTP $code", "Automate", isProblem = code >= 400)
             if (code == 404) throw MediaException(OLD_AGENT)
-            if (code >= 400) throw MediaException("The NAS didn't take the backup (HTTP $code).")
+            // The agent's own reason (5.8.22: its "disk full" or "too big" wasn't shown).
+            if (code >= 400) throw MediaException("The NAS didn't take the backup (HTTP $code)" + (errorOf(conn)?.let { ": $it" } ?: "."))
         } catch (e: java.io.IOException) {
             throw MediaException("The backup didn't reach the NAS: ${e.message ?: e.javaClass.simpleName}")
         } finally {
@@ -281,13 +282,18 @@ object NasAgent {
         }
     }
 
+    /** The "error" an agent's refusal carries, short; null when there's none. */
+    private fun errorOf(conn: java.net.HttpURLConnection): String? = runCatching {
+        conn.errorStream?.use { val b = ByteArray(4096); val n = it.read(b).coerceAtLeast(0); JSONObject(String(b, 0, n, Charsets.UTF_8)).optString("error") }
+    }.getOrNull()?.takeIf { it.isNotBlank() }?.take(200)
+
     /** Fetches backup [name] into [to]; [step] gets the share received (0–1). */
     fun downloadBackup(c: Connectors, name: String, to: java.io.File, step: (Float) -> Unit) {
         call(c, "GET", "/status")
         val conn = open(c, "GET", "/backup?name=" + java.net.URLEncoder.encode(name, "UTF-8"), 120)
         try {
             val code = conn.responseCode
-            if (code >= 400) throw MediaException("The NAS didn't hand out the backup (HTTP $code).")
+            if (code >= 400) throw MediaException("The NAS didn't hand out the backup (HTTP $code)" + (errorOf(conn)?.let { ": $it" } ?: "."))
             val total = conn.contentLengthLong.coerceAtLeast(1)
             var got = 0L
             conn.inputStream.use { inp ->
@@ -434,7 +440,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.5"
+    const val NEWEST = "2.9.6"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)
@@ -548,8 +554,8 @@ object NasAgent {
     }
 
     /** The agent's night check (agent 2.9.5): the newest, or one run now (up to 2 minutes: email logins, the Tiiny). */
-    fun check(c: Connectors, now: Boolean = false): JSONObject =
-        JSONObject(call(c, "GET", if (now) "/check?now=1" else "/check", timeoutSec = if (now) 120 else 15, log = false).second)
+    fun check(c: Connectors, now: Boolean = false, nightly: Boolean = false): JSONObject =
+        JSONObject(call(c, "GET", if (now) "/check?now=1" + (if (nightly) "&nightly=1" else "") else "/check", timeoutSec = if (now) 120 else 15, log = false).second)
 
     fun deleteJob(c: Connectors, id: String) {
         call(c, "DELETE", "/jobs/$id")

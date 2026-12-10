@@ -165,7 +165,7 @@ private fun MarkDialog(src: Bitmap, title: String, onClose: () -> Unit, onDone: 
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.FlowRow() {
                 TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") }
                 TextButton(onClick = { strokes.clear() }, enabled = strokes.isNotEmpty(), modifier = Modifier.whyOff(off(strokes.isEmpty() to "Nothing drawn yet."))) { BtnLabel("Clear", symbol = "🧹") }
                 Spacer(Modifier.weight(1f))

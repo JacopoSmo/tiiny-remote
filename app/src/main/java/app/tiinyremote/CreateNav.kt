@@ -171,16 +171,15 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
     // Back leaves marking first.
     androidx.activity.compose.BackHandler(enabled = marked.isNotEmpty()) { selected = emptySet() }
     Column(Modifier.fillMaxSize()) {
-    if (marked.isNotEmpty()) Row(
+    if (marked.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+        ) {
         Text("${marked.size} marked", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         TextButton(onClick = { selected = shown.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑") }
         TextButton(onClick = { st.shareMany(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
         // Deleted at once; the Undo bar brings them back.
         TextButton(onClick = { st.deleteMany(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
-        TextButton(onClick = { selected = emptySet() }) { Text("✕") }
+        TextButton(onClick = { selected = emptySet() }, modifier = Modifier.hint("Done choosing")) { Text("✕") }
     }
     LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -204,7 +203,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                 OutlinedTextField(
                     query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("Search titles, texts and models") },
-                    trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("✕") } },
+                    trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }, modifier = Modifier.hint("Clear the search")) { Text("✕") } },
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = newest, onClick = { newest = !newest }, label = { Text(if (newest) "Newest first ↓" else "Oldest first ↑") })

@@ -199,7 +199,7 @@ fun ResultCard(
                     if (e.kind == "description" || e.kind == "ocr") MarkdownText(e.text) else Text(e.text)
                 }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (e.files.isNotEmpty()) TextButton(onClick = { st.saveToPhone(e) }) { BtnLabel("Save to phone", symbol = "⤓") }
                 if (e.text.isNotBlank() && e.kind in TEXT_KINDS) {
                     TextButton(onClick = { clipboard.setText(AnnotatedString(e.text)) }) { BtnLabel("Copy", symbol = "⧉") }

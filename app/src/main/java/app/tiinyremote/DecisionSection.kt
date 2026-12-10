@@ -83,7 +83,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         if (m != null) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             when {
                 m.id in s.working || m.status == "loading" -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                m.running -> IconButton(onClick = { vm.unload(m) }) { SignText("■", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                m.running -> IconButton(onClick = { vm.unload(m) }, modifier = Modifier.hint("Unload")) { SignText("■", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 else -> IconButton(onClick = { vm.load(m) }, modifier = Modifier.hint("Load ${m.name}")) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = "Load ${m.name}", tint = MaterialTheme.colorScheme.primary)
                 }

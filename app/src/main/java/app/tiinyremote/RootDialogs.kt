@@ -350,8 +350,8 @@ internal fun NavSettingsDialog(s: UiState, vm: MainViewModel, onClose: () -> Uni
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(icon, null, Modifier.size(20.dp))
                         Text(label, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                        TextButton(onClick = { move(i, -1) }, enabled = i > 0) { Text("↑") }
-                        TextButton(onClick = { move(i, 1) }, enabled = i < order.lastIndex) { Text("↓") }
+                        TextButton(onClick = { move(i, -1) }, enabled = i > 0, modifier = Modifier.hint("Move up")) { Text("↑") }
+                        TextButton(onClick = { move(i, 1) }, enabled = i < order.lastIndex, modifier = Modifier.hint("Move down")) { Text("↓") }
                     }
                 }
             }

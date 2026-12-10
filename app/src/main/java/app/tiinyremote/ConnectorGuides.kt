@@ -248,11 +248,13 @@ internal val NAS_STEPS = listOf(
     "If it says denied or unauthorized while pulling the image, let the NAS build it itself instead:" to
         "sed -i 's#image: ghcr.io/jacoposmo/tiiny-remote-agent:.*#build: https://github.com/JacopoSmo/tiiny-remote.git\\#main:nas-agent#' docker-compose.yml\nsudo docker compose up -d --build",
     "4. Check it: the log says \"Tiiny Remote NAS agent … on port 8765\", the status comes back in {…}. The last line shows the NAS's address (192.168.…):" to
-        "sudo docker logs tiiny-agent\ncurl -s -H \"Authorization: Bearer \$TOKEN\" http://localhost:8765/status\nhostname -I",
+        "sudo docker logs tiiny-agent\ncurl -sk -H \"Authorization: Bearer \$TOKEN\" https://localhost:8765/status\nhostname -I",
     "5. Here in the app: address http://<NAS address>:8765 and the token, Save, Test. Later, to update the agent: the " +
         "setup file names a fixed version (since 2.9.5), so this sets it to ${NasAgent.NEWEST}, the one this app expects, and starts it:" to
         "cd ~/tiiny-agent && sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*\$#tiiny-remote-agent:${NasAgent.NEWEST}#' docker-compose.yml && " +
         "sudo docker compose pull && sudo docker compose up -d",
+    "Built it on the NAS (the \"build:\" line above instead of the image)? Then update it by building it again:" to
+        "cd ~/tiiny-agent && sudo docker compose up -d --build",
     "6. Optional, after an update: delete the old images nothing uses any more, to free space on the NAS (images of " +
         "running containers stay):" to "sudo docker image prune -f",
     "7. Optional, for an agent set up before 5.8.21: tighter Docker settings (no special rights, a process limit). It adds " +

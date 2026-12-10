@@ -13,13 +13,24 @@ class UnlockException(message: String) : Exception(message)
  * its password goes to the Tiiny's account service (Host: auth.api.tiiny.local on port 80), which answers with a
  * login key; the key then unlocks the device's data after a restart. The password goes only to the Tiiny.
  */
-class DirectUnlock(tiinyUrl: String, private val store: Store, private val password: String) {
+class DirectUnlock(
+    tiinyUrl: String, private val store: Store, private val password: String,
+    /**
+     * Whether the password may go now (5.8.22). Unattended (no screen, not through WireGuard) only the saved login key
+     * goes: a device on another network at the same address could refuse the key to get the password.
+     */
+    private val passwordAllowed: Boolean = true,
+) {
     private val url = URL(TiinyApi.normalize(tiinyUrl))
     private val host = url.host
     private val port = if (url.port > 0) url.port else 80
 
     private companion object {
         const val AUTH_HOST = "auth.api.tiiny.local"
+        const val NO_KEY = "there's no saved login key yet, and unlocking by itself sends the password only where home is proved " +
+            "or through WireGuard. Unlock by hand once."
+        const val HELD = "the saved login key wasn't accepted, and unlocking by itself sends the password only where home is " +
+            "proved or through WireGuard (a device on another network at the same address could ask for it). Unlock by hand."
     }
 
     /** Returns the data state the Tiiny reports afterwards ("unlocked", "locked", or "" if it didn't say). */
@@ -27,12 +38,14 @@ class DirectUnlock(tiinyUrl: String, private val store: Store, private val passw
         var key = store.authKey()
         var fresh = false
         if (key == null) {
+            if (!passwordAllowed) throw UnlockException(NO_KEY)
             log("Logging in to the Tiiny with its password…")
             key = grantKey()
             fresh = true
         }
         var (code, state) = connect(key)
         if (code !in 200..299 && !fresh && password.isNotEmpty()) {
+            if (!passwordAllowed) throw UnlockException(HELD)
             log("The saved login key wasn't accepted (HTTP $code). Logging in again with the password…")
             key = grantKey()
             fresh = true
@@ -125,7 +138,7 @@ class DirectUnlock(tiinyUrl: String, private val store: Store, private val passw
                 out.write(head.toByteArray(Charsets.ISO_8859_1))
                 out.write(payload)
                 out.flush()
-                val (code, text) = readResponse(s.getInputStream().readBytes())
+                val (code, text) = readResponse(Docs.readAtMost(s.getInputStream(), 65_536L) ?: throw UnlockException("The Tiiny's answer was too long (over 64 KB)."))
                 ApiLog.add("$method $AUTH_HOST$path\n  -> HTTP $code: ${text.take(800)}")
                 return code to text
             }

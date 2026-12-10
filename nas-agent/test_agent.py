@@ -1554,3 +1554,49 @@ class Watch295(unittest.TestCase):
         h.body.return_value = {"automations": [], "allow_empty": True}
         agent.Handler.do_PUT(h)
         self.assertEqual(h.reply.call_args[0][0], 200)
+
+
+class Agent296(unittest.TestCase):
+    """2.9.6: a lockout from many addresses, the night check's limit, load ahead after a busy minute."""
+
+    def tearDown(self):
+        agent.FAILS.clear()
+        agent.FAILS_ALL.clear()
+
+    def test_lockout_many_addresses(self):
+        h = mock.MagicMock()
+        h.headers = {"Authorization": "Bearer wrong"}
+        h.encrypted.return_value = False
+        with mock.patch.object(agent.time, "sleep"):
+            for i in range(agent.FAIL_ALL):
+                h.client_address = (f"203.0.{i // 250}.{i % 250}", 1)
+                agent.Handler.authorized(h)
+            h.client_address = ("198.51.100.7", 1)  # a new address: already no answer to a wrong token
+            h.reply.reset_mock()
+            self.assertFalse(agent.Handler.authorized(h))
+            h.reply.assert_not_called()
+            h.headers = {"Authorization": "Bearer " + agent.TOKEN}
+            self.assertTrue(agent.Handler.authorized(h))
+
+    def test_night_check_limit(self):
+        clock = [0.0]
+
+        def slow(c):
+            clock[0] += 60  # each mailbox takes a minute
+        cfg = {"imaps": [{"host": f"m{i}"} for i in range(4)]}
+        with mock.patch.object(agent, "config", return_value=cfg), mock.patch.object(agent, "tiiny", return_value={}), \
+                mock.patch.object(agent, "tiiny_host", return_value=""), mock.patch.object(agent, "mailboxes", return_value=cfg["imaps"]), \
+                mock.patch.object(agent, "mail_check", slow), mock.patch.object(agent.time, "monotonic", lambda: clock[0]):
+            r = agent.night_check("normal")
+        late = [i for i in r["items"] if "not tested in time" in i["detail"]]
+        self.assertEqual(len(late), 2)
+
+    def test_load_ahead_busy_not_marked(self):
+        agent.PRELOADED.clear()
+        soon = agent.dt.datetime.now(agent.zone()) + agent.dt.timedelta(minutes=10)
+        cfgs = {"normal": {"preload": {"on": True, "plan": [{"model": "Q/M", "dow": soon.isoweekday(), "hour": soon.hour}]}}}
+        with mock.patch.object(agent, "configs", return_value=cfgs), mock.patch.object(agent, "jobs_all", return_value=[{"status": "running"}]), \
+                mock.patch.object(agent, "held", return_value=False), mock.patch.object(agent, "call") as called:
+            agent.preload_tick()
+        self.assertEqual(agent.PRELOADED, set())  # tried again at the next tick
+        called.assert_not_called()

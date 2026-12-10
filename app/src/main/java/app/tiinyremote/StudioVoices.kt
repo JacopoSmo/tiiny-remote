@@ -186,15 +186,20 @@ internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject,
     // addresses that came from this chat's search or news results, or that you wrote yourself, can be opened.
     // Any other address only with your OK for its site (asked once per site, 5.8.21): you see the whole address.
     val listed = pageAllowed(id, url)
-    if (!listed && !(WebSearch.isPublicUrl(url) && SiteConsent.askChat(getApplication(), id, url))) {
-        ApiLog.add("open_page refused an address that wasn't in the results or your messages, and its site wasn't allowed", "Search")
+    // Asked before the address is looked up (5.8.22): a name made of chat text would otherwise reach a DNS server even
+    // when you say no.
+    if (!listed) setStatus(id, "🌐 Waiting for your OK to read ${SiteConsent.host(url)}")
+    if (!listed && !(SiteConsent.askChat(getApplication(), id, url) { stopped(id) } && WebSearch.isPublicUrl(url))) {
+        ApiLog.add("open_page refused ${SiteConsent.host(url).ifBlank { "an address" }}: not in the results or your messages, and its site wasn't allowed", "Search")
         return "That address can't be opened: only pages from this chat's search or news results, addresses " +
             "the user wrote, or sites the user allowed can be read. Search for it first if you need it."
     }
     val host = url.substringAfter("://").substringBefore('/')
     setStatus(id, "Reading $host")
     // Allowed by its site only (not from the results): it may not lead on to another site.
-    val text = WebSearch.read(url, sameHost = !listed)
+    val part = args.optInt("part", 1).coerceAtLeast(1)
+    if (part > 1) setStatus(id, "Reading $host, part $part")
+    val text = WebSearch.read(url, sameHost = !listed, part = part)
     upd(id) { list ->
         if (list.isEmpty()) list else list.dropLast(1) + list.last().let { m -> if (m.sources.any { it.url == url }) m else m.copy(sources = m.sources + Source(host, url)) }
     }
@@ -202,13 +207,16 @@ internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject,
         // Pages are fetched at the same time, but condensed one after the other: the speed test showed the Tiiny
         // answers one model's requests in turn anyway, so queueing them here keeps the status honest.
         setStatus(id, "Waiting to condense $host")
-        helperTurn.acquire()
+        // Waiting in short steps: ■ Stop doesn't wait for the other pages first.
+        while (!helperTurn.tryAcquire(500, java.util.concurrent.TimeUnit.MILLISECONDS)) if (stopped(id)) throw MediaException("Stopped.")
         setStatus(id, "Condensing $host with ${helper.substringAfterLast('/')}")
         val started = System.currentTimeMillis()
         try {
             val summary = Tools.chatOnce(c, helper, PAGE_SYSTEM, "Question: ${question.take(1000)}\n\nPage ($url):\n$text", 450)
             ApiLog.add("Page summarised by the helper: ${text.length} → ${summary.length} characters in ${(System.currentTimeMillis() - started) / 1000} s", "Chat")
-            return "Page $url (condensed by a helper model to what answers the question):\n\n" + Safety.wrap(url, summary, "web page")
+            // Which part of a long page this was stays with the condensed text, so the model can read on.
+            val partNote = text.lines().lastOrNull()?.takeIf { it.startsWith("[… part") || it.startsWith("[part") }?.let { "\n$it" } ?: ""
+            return "Page $url (condensed by a helper model to what answers the question):\n\n" + Safety.wrap(url, summary, "web page") + partNote
         } catch (e: Exception) {
             ApiLog.add("The helper couldn't summarise $host (${e.message}); the chat model gets the page itself", "Chat")
         } finally {

@@ -187,6 +187,9 @@ def tiiny_target():
         url = url[:-3].rstrip("/")
     if not url.startswith(("http://", "https://")):
         url = "http://" + url
+    # The API key goes with every call: over plain http only to a private address (2.9.6), as tiiny() does.
+    if url.startswith("http://"):
+        need_plain_ok(url, "The Tiiny's address")
     u = urllib.parse.urlsplit(url)
     return u, {"Authorization": "Bearer " + t.get("api_key", ""), "Content-Type": "application/json"}
 

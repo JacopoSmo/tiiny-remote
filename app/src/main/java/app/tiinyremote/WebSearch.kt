@@ -529,7 +529,8 @@ object WebSearch {
     }
 
     /** A web page as plain text, cut to `max` characters. */
-    fun read(url: String, max: Int = 8000, sameHost: Boolean = false): String {
+    /** A page's text, part [part] of parts of [max] characters (5.8.22: a long page could be read only to its first 8,000). */
+    fun read(url: String, max: Int = 8000, sameHost: Boolean = false, part: Int = 1): String {
         if (!url.startsWith("http://") && !url.startsWith("https://")) throw MediaException("Only web addresses (http/https) can be opened.")
         val (code, res) = get(url, 25, 3_000_000, publicOnly = true, sameHost = sameHost)
         if (code != 200) throw MediaException("The page answered HTTP $code.")
@@ -549,6 +550,10 @@ object WebSearch {
             else -> throw MediaException("That isn't a web page (${type.substringBefore(';')}).")
         }
         val clean = text.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
-        return if (clean.length > max) clean.take(max) + "\n[… cut, the page goes on]" else clean
+        if (clean.length <= max) return clean
+        val parts = (clean.length + max - 1) / max
+        val k = part.coerceIn(1, parts)
+        val piece = clean.substring((k - 1) * max, minOf(clean.length, k * max))
+        return piece + if (k < parts) "\n[… part $k of $parts of the page: read on with part=${k + 1}, or the part you need]" else "\n[part $k of $parts: the end of the page]"
     }
 }

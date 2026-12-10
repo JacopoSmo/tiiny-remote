@@ -97,6 +97,16 @@ internal fun ChatBubble(
     current: Boolean = false,
     /** The chat's newest message: its error gets 🔬 Analyse (the log's last minutes fit it). */
     newest: Boolean = false,
+    /** When this answer started (kept in the chat's model, so scrolling it off screen doesn't reset the timer). */
+    startedAt: Long? = null,
+    /** ⏩ Answer now, in the thinking line while it thinks (5.8.22). */
+    onAnswerNow: (() -> Unit)? = null,
+    /** ↻ Again with more room: the newest answer, cut off or answered early (5.8.22: in the answer's row). */
+    onMoreRoom: (() -> Unit)? = null,
+    /** Its word: "Again with more room", or "Ask again" after a broken connection. */
+    moreRoomLabel: String = "Again with more room",
+    /** ✎ Edit and ask again: the newest question (5.8.22). */
+    onEdit: (() -> Unit)? = null,
 ) {
     val mine = m.role == "user"
     var showThinking by rememberSaveable { mutableStateOf(false) }
@@ -118,14 +128,29 @@ internal fun ChatBubble(
                 m.fileName?.let { Text("📄 $it", style = MaterialTheme.typography.bodySmall) }
                 if (m.reasoning.isNotBlank()) {
                     // While thinking: how long and how much so far (5.8.21), so you can tell whether waiting is worth it.
+                    // The start comes from the chat (5.8.22): kept here, it began at 0:00 again after scrolling away and back.
                     val thinkingNow = live && m.text.isEmpty()
-                    val started = remember(thinkingNow) { System.currentTimeMillis() }
-                    val secs by androidx.compose.runtime.produceState(0L, thinkingNow) {
-                        while (thinkingNow) { value = (System.currentTimeMillis() - started) / 1000; kotlinx.coroutines.delay(1000) }
+                    val fallbackStart = remember(thinkingNow) { System.currentTimeMillis() }
+                    val started = startedAt ?: fallbackStart
+                    val heatCtx = androidx.compose.ui.platform.LocalContext.current
+                    val tick by androidx.compose.runtime.produceState(0L to Double.NaN, thinkingNow, started) {
+                        while (thinkingNow) {
+                            value = (System.currentTimeMillis() - started) / 1000 to NasTempsCache.hottest()
+                            kotlinx.coroutines.delay(1000)
+                        }
                     }
-                    TextButton(onClick = { showThinking = !showThinking }) {
-                        SignText("💭 " + if (showThinking) "Hide thinking" else if (thinkingNow)
-                            "Thinking… %d:%02d · %dk characters".format(secs / 60, secs % 60, m.reasoning.length / 1000) else "Show thinking")
+                    val secs = tick.first
+                    // 🌡 Over your heat limit while it thinks (5.8.22): a long think on a hot Tiiny is worth knowing about.
+                    val hot = tick.second.takeIf { !it.isNaN() && HeatAlert.on(heatCtx) && it > HeatAlert.limit(heatCtx) }
+                    androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) {
+                        TextButton(onClick = { showThinking = !showThinking }) {
+                            SignText("💭 " + if (showThinking) "Hide thinking" else if (thinkingNow)
+                                "Thinking… %d:%02d · %dk characters".format(secs / 60, secs % 60, m.reasoning.length / 1000) +
+                                    (hot?.let { " · 🌡 ${Math.round(it)} °C" } ?: "")
+                            else "Show thinking")
+                        }
+                        // ⏩ Answer now: beside the thinking it would cut short, with its word (5.8.22; it was by Stop).
+                        if (thinkingNow && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩") }
                     }
                     if (showThinking) Text(m.reasoning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -133,7 +158,7 @@ internal fun ChatBubble(
                 if (m.text.isNotEmpty()) SelectionContainer { if (mine) Text(m.text) else MarkdownText(m.text) }
                 else if (live && m.reasoning.isBlank() && m.status.isBlank()) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 // The app's own error (it starts the answer, or follows what came before it): the likely next step as a button.
-                if (!mine && !live && (m.text.startsWith("Error: ") || "\n\nError: " in m.text)) NextStepButtons(m.text.substringAfterLast("Error: "), analyse = newest)
+                if (!mine && !live) appErrorOf(m.text)?.let { NextStepButtons(it, analyse = newest) }
                 for (r in m.results) ResultCard(r, st, expanded = true)
                 if (m.sources.isNotEmpty()) {
                     val uri = androidx.compose.ui.platform.LocalUriHandler.current
@@ -152,8 +177,13 @@ internal fun ChatBubble(
                     }
                 }
                 // Bottom right: copy a question; share (or copy) and translate an answer. Words, signs or both, as set in Settings.
+                // A to Z: ⧉ Copy, ✎ Edit (the newest question: back into the box, to change and send again).
                 if (mine && m.text.isNotBlank()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = { clipboard.setText(AnnotatedString(m.text.trim())) }) { BtnLabel("Copy", symbol = "⧉") }
+                    if (onEdit != null) TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎") }
+                }
+                if (mine && m.text.isBlank() && onEdit != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎") }
                 }
                 if (!mine && !live && m.text.isNotBlank()) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     // Copy or share this answer, alone or with the question it answers.
@@ -163,15 +193,10 @@ internal fun ChatBubble(
                             .putExtra(android.content.Intent.EXTRA_TEXT, text)
                         ctx.startActivity(android.content.Intent.createChooser(send, "Share"))
                     }
+                    // A to Z (5.8.22): ↻ Again with more room, 🔁 Another model, ⧉ Copy, Share, Translate.
+                    if (onMoreRoom != null) TextButton(onClick = onMoreRoom) { BtnLabel(moreRoomLabel, symbol = "↻") }
                     if (onAnother != null) TextButton(onClick = onAnother) { BtnLabel("Another model", symbol = "🔁") }
-                    if (onTranslate != null && !m.text.startsWith("Error:")) Box {
-                        TextButton(onClick = { langs = true }) { BtnLabel("Translate", TranslateIcon) }
-                        ScaledDropdownMenu(expanded = langs, onDismissRequest = { langs = false }) {
-                            for (lang in TRANSLATE_LANGUAGES) {
-                                DropdownMenuItem(text = { Text(lang) }, onClick = { langs = false; onTranslate(lang) })
-                            }
-                        }
-                    }
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(m.text.trim())) }) { BtnLabel("Copy", symbol = "⧉") }
                     Box {
                         TextButton(onClick = { shareMenu = true }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
                         ScaledDropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
@@ -180,7 +205,14 @@ internal fun ChatBubble(
                                 DropdownMenuItem(text = { Text("Copy question and answer") }, onClick = { shareMenu = false; clipboard.setText(AnnotatedString(pair)) })
                             }
                             DropdownMenuItem(text = { Text("Share the answer") }, onClick = { shareMenu = false; share(m.text.trim()) })
-                            DropdownMenuItem(text = { Text("Copy the answer") }, onClick = { shareMenu = false; clipboard.setText(AnnotatedString(m.text.trim())) })
+                        }
+                    }
+                    if (onTranslate != null && appErrorOf(m.text) == null) Box {
+                        TextButton(onClick = { langs = true }) { BtnLabel("Translate", TranslateIcon) }
+                        ScaledDropdownMenu(expanded = langs, onDismissRequest = { langs = false }) {
+                            for (lang in TRANSLATE_LANGUAGES) {
+                                DropdownMenuItem(text = { Text(lang) }, onClick = { langs = false; onTranslate(lang) })
+                            }
                         }
                     }
                 }
@@ -260,4 +292,31 @@ private fun ChatImagesRow(m: ChatMsg, live: Boolean, st: StudioViewModel, mine: 
             (if (onImage != null) " · tap one to attach it again" else ""),
         style = MaterialTheme.typography.bodySmall,
     )
+}
+
+/**
+ * ■ Stopped, but the Tiiny still writes the stopped answer (5.8.22): said under the chat; after a minute, ■ Interrupt
+ * on the Tiiny (tap twice) ends every task there. The models stay loaded.
+ */
+@Composable
+internal fun StoppedButStill(chat: String) {
+    val still by StopCheck.still.collectAsState()
+    val s = still?.takeIf { it.chat == chat } ?: return
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val secs by androidx.compose.runtime.produceState(0L, s) {
+        while (true) { value = (System.currentTimeMillis() - s.since) / 1000; kotlinx.coroutines.delay(1000) }
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                "⏳ The Tiiny is still finishing the stopped answer (${s.name}, %d:%02d). It stops by itself at the answer's length limit.".format(secs / 60, secs % 60),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { StopCheck.dismiss() }) { BtnLabel("Hide", symbol = "✕") }
+                if (secs >= 60) DangerButton("Interrupt on the Tiiny", onClick = { StopCheck.interrupt(ctx) }, symbol = "■", twice = true,
+                    asks = "Tap again: ends every task on the Tiiny")
+            }
+        }
+    }
 }

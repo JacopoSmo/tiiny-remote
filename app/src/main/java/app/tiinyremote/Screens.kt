@@ -193,7 +193,7 @@ fun AppRoot(vm: MainViewModel) {
             kotlinx.coroutines.delay(10 * 60_000L)
             if (NightCheck.due(nightCtx) && !st.tests.system.value.running) {
                 NightCheck.ran(nightCtx)
-                st.tests.systemTest(vm)
+                st.tests.systemTest(vm, nightly = true)
                 kotlinx.coroutines.delay(2_000)
                 while (st.tests.system.value.running) kotlinx.coroutines.delay(5_000)
                 NightCheck.report(nightCtx, st.tests.system.value)
@@ -207,6 +207,8 @@ fun AppRoot(vm: MainViewModel) {
         when (navRequest) {
             "automations" -> goTab(5)
             "chat" -> goTab(2)
+            "code" -> goTab(8) // (5.8.22) also so the smoke test opens every page
+            "create" -> goTab(1)
             "dictate" -> { goTab(2); Nav.dictate.value = System.currentTimeMillis() }
             "gallery" -> goTab(6)
             "translate" -> goTab(7)
@@ -428,7 +430,7 @@ fun AppRoot(vm: MainViewModel) {
                                     if (newProject) ProjectNameDialog(null) { n -> newProject = false; if (n != null) openProject = st.createProject(n) }
                                 }
                                 // Save: green, chats are kept in History; red, incognito (nothing is kept from now on).
-                                IconButton(onClick = { st.setSaving(!saving) }) {
+                                IconButton(onClick = { st.setSaving(!saving) }, modifier = Modifier.hint("Keep chats (green) or incognito (red)")) {
                                     Icon(
                                         SaveIcon, tint = if (saving) Color(0xFF43A047) else MaterialTheme.colorScheme.error,
                                         contentDescription = if (saving) "Chats are saved (tap for incognito)" else "Incognito: chats aren't saved (tap to save them)",
@@ -642,14 +644,14 @@ internal fun FilterChipsRow(filters: Set<String>, showRecs: Boolean, modifier: a
         for ((key, label, _) in FILTERS) androidx.compose.material3.FilterChip(
             selected = key in filters,
             onClick = { onChange(if (key in filters) filters - key else filters + key) },
-            label = { SignText(tag(label)) },
+            label = { TagText(label) },
         )
         if (showRecs) androidx.compose.material3.FilterChip(
             selected = REC_FILTER in filters,
             onClick = { onChange(if (REC_FILTER in filters) filters - REC_FILTER else filters + REC_FILTER) },
             label = {
                 // As the other filters: sign and word (or as Labels in Settings says).
-                SignText(tag("Recommended"), modifier = androidx.compose.ui.Modifier.semantics { contentDescription = "Only recommended models" })
+                TagText("Recommended", modifier = androidx.compose.ui.Modifier.semantics { contentDescription = "Only recommended models" })
             },
         )
     }
@@ -678,7 +680,7 @@ internal fun SecretField(value: String, onChange: (String) -> Unit, label: Strin
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // ⧉ Copy: marked sensitive, cleared from the clipboard after 60 s.
-                if (visible && value.isNotEmpty()) TextButton(onClick = { Clip.copy(ctx, value, label, secret = true) }) { Text("⧉") }
+                if (visible && value.isNotEmpty()) TextButton(onClick = { Clip.copy(ctx, value, label, secret = true) }, modifier = Modifier.hint("Copy")) { Text("⧉") }
                 TextButton(onClick = {
                     var c: android.content.Context? = ctx
                     while (c is android.content.ContextWrapper && c !is androidx.fragment.app.FragmentActivity) c = c.baseContext

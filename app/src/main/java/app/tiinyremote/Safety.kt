@@ -33,7 +33,7 @@ object Safety {
             RegexOption.IGNORE_CASE,
         ),
         "it asks for the chat's tools" to Regex(
-            "\\b(?:call|use|invoke|run) the (?:create_image|edit_image|speak|make_loop|make_song|web_search|open_page)\\b|<tool_call>|\"tool_calls\"|\\bfunction_call\\b",
+            "\\b(?:call|use|invoke|run) the (?:create_image|edit_image|speak|make_loop|make_song|web_search|open_page|news|find_models|read_attachment)\\b|<tool_call>|\"tool_calls\"|\\bfunction_call\\b",
             RegexOption.IGNORE_CASE,
         ),
         "it tries to send secrets somewhere" to Regex("\\b(?:curl|wget)\\b[^\\n]*(?:key|token|secret|password|credential)", RegexOption.IGNORE_CASE),

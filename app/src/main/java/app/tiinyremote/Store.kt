@@ -275,7 +275,6 @@ class Store(context: Context) {
         changed() // a read between the first changed() and the write isn't kept either
     }
 
-    /** The login key the Tiiny gave in exchange for its password (what "tiiny login" keeps), encrypted. */
     /** The backup password, when "Remember it on this phone" was ticked (encrypted; never part of a backup). */
     fun backupPassword(): String? = Crypto.decrypt(prefs.getString("backup_password", null))?.takeIf { it.isNotEmpty() }
 
@@ -283,6 +282,7 @@ class Store(context: Context) {
         prefs.edit().putString("backup_password", pw?.let { Crypto.encrypt(it) }).apply()
     }
 
+    /** The login key the Tiiny gave in exchange for its password (what "tiiny login" keeps), encrypted. */
     fun authKey(): String? = Crypto.decrypt(prefs.getString("auth_key", null))?.takeIf { it.isNotEmpty() }
 
     fun setAuthKey(key: String?) {

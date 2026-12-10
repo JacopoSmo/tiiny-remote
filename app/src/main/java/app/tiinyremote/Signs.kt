@@ -346,3 +346,10 @@ val CodeIcon by lazy {
         "M9.4,16.6L4.8,12l4.6,-4.6L8,6l-6,6 6,6 1.4,-1.4zM14.6,16.6l4.6,-4.6 -4.6,-4.6L16,6l6,6 -6,6 -1.4,-1.4z",
     )
 }
+
+/** A chip's label from [tag] (5.8.22): with pictograms only, a long press on it says the word. */
+@Composable
+fun TagText(word: String, modifier: Modifier = Modifier) {
+    val signOnly = LocalUi.current.labels == "icons" && TAG_ICONS[word] != null
+    SignText(tag(word), modifier = if (signOnly) modifier.hint(word) else modifier)
+}

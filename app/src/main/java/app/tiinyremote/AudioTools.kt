@@ -536,12 +536,19 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
 
 // ---------------- Song ----------------
 
+/** What each song model said about itself, once it was loaded (asked once per app start). */
+private val songInfoKnown = java.util.concurrent.ConcurrentHashMap<String, Tools.SongInfo>()
+
 @Composable
 internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel, models: List<ModelInfo>) {
     val helper by st.helper.collectAsState()
     var info by remember { mutableStateOf<Tools.SongInfo?>(null) }
+    // Asked only of a loaded model, and once per model (5.8.22: before, each pick asked a model that wasn't loaded,
+    // and the Tiiny answered 404 "not loaded" each time). Until then, the guess from its name below.
     LaunchedEffect(model?.id, model?.running) {
-        info = if (model != null) withContext(Dispatchers.IO) { runCatching { Tools.songInfo(st.client(), model.id) }.getOrNull() } else null
+        info = if (model != null && model.running) songInfoKnown[model.id] ?: withContext(Dispatchers.IO) {
+            runCatching { Tools.songInfo(st.client(), model.id) }.getOrNull()?.also { if (it.known) songInfoKnown[model.id] = it }
+        } else null
     }
     val sm = info ?: Tools.SongInfo(false, model?.id?.startsWith("ACE-Step/") == true, model?.id?.startsWith("ACE-Step/") == true,
         model?.id?.contains("YuE", true) == true, null, null, null, null, null, 270, null)

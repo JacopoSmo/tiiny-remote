@@ -40,4 +40,17 @@ class ReadPartTest {
         assertTrue(part.contains("only its start is shown"))
         assertEquals("", note)
     }
+
+    @Test
+    fun partsStartWhereReadingOnWould() {
+        val starts = partLines(text)
+        assertTrue(starts.size >= 2)
+        assertEquals(1, starts.first())
+        // Reading part N from its first line gives what reading on gave.
+        for (k in 1 until starts.size) {
+            val prev = readPart(text, starts[k - 1]).second
+            assertEquals(starts[k], Regex("from_line=(\\d+)").find(prev)!!.groupValues[1].toInt())
+        }
+        assertEquals(listOf(1), partLines("short"))
+    }
 }

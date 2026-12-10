@@ -80,7 +80,18 @@ object Tls {
         val before = seen.put(host.lowercase(), g)
         // Once, and again only when it changes or has left the log (not at every app start).
         val line = "Encryption: ${label ?: host}: key exchange "
-        if (before != g && LogKeep.changed("tls:${host.lowercase()}", g.hashCode(), line)) ApiLog.add(line + describe(g), "Automate", isProblem = false)
+        if (before != g && LogKeep.changed("tls:${host.lowercase()}", g.hashCode(), line)) ApiLog.add(line + describe(g), tagFor(host, label), isProblem = false)
+    }
+
+    /** The log's tag (5.8.22): web pages under Search, GitHub under Code, the NAS, email and calendars under Automate. */
+    private fun tagFor(host: String, label: String?): String {
+        val h = host.lowercase().substringBefore(':')
+        return when {
+            label != null -> "Automate"
+            h.endsWith("github.com") || h.endsWith("githubusercontent.com") -> "Code"
+            h.startsWith("calendar.") || h.contains("imap") || h.contains("smtp") -> "Automate"
+            else -> "Search"
+        }
     }
 
     private class Recording(val base: SSLSocketFactory, val conscrypt: Boolean, val label: String?) : SSLSocketFactory() {
