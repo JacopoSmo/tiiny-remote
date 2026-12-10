@@ -8,9 +8,9 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from sign_hints import call_span  # noqa: E402
 
-# Page by page: Automate (with Connectors) and Activity first, then Chat (with its bubbles, input, projects, thinking).
+# Page by page: Automate (with Connectors) and Activity first, then Chat (with its bubbles, input, projects, thinking), then Code.
 DONE = ["AutomationsScreen.kt", "ConnectorsCard.kt", "ActivityScreen.kt",
-        "ChatScreen.kt", "ChatBubble.kt", "ChatInput.kt", "ProjectScreens.kt", "ThinkingControls.kt"]
+        "ChatScreen.kt", "ChatBubble.kt", "ChatInput.kt", "ProjectScreens.kt", "ThinkingControls.kt", "Code.kt"]
 PLAIN = {"Cancel", "Close", "OK"}
 BUTTONS = r"\b(TextButton|Button|OutlinedButton|FilterChip)\("
 
@@ -43,6 +43,21 @@ def main():
                 bad.append(f"{f}:{src.count(chr(10), 0, m.start()) + 1}: {m.group(1)} without a note")
         for m in re.finditer(r"\bSearchButton \{", src):
             bad.append(f"{f}:{src.count(chr(10), 0, m.start()) + 1}: SearchButton without its own note")
+    # A note added to a button that already had a modifier must be chained onto it: two "modifier =" don't compile
+    # (5.8.26: found by CI only after the push). Checked in every file.
+    for f in sorted(root.rglob("*.kt")):
+        src = f.read_text(encoding="utf-8")
+        for m in re.finditer(r"\b(TextButton|Button|OutlinedButton|FilterChip|AssistChip|IconButton|DangerButton|StopButton)\(", src):
+            args, _ = call_span(src, m.start())
+            depth, top = 0, []
+            for ch in args[1:-1]:
+                if ch in "({[":
+                    depth += 1
+                elif ch in ")}]":
+                    depth -= 1
+                top.append(ch if depth == 0 else " ")
+            if len(re.findall(r"\bmodifier\s*=", "".join(top))) > 1:
+                bad.append(f"{f}:{src.count(chr(10), 0, m.start()) + 1}: {m.group(1)} with two modifiers")
     for b in bad:
         print(b)
     print(f"{len(bad)} button(s) without a long-press note in {len(DONE)} checked file(s)")

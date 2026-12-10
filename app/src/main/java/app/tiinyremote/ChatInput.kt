@@ -116,9 +116,9 @@ internal fun AttachedLine(
             Image(p.preview.asImageBitmap(), "Attached image ${i + 1}", Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
             onFull?.let { f ->
                 androidx.compose.material3.FilterChip(
-                    selected = p in full, onClick = { f(p) }, modifier = Modifier.hint("Keep this image at full size when older images shrink"),
+                    selected = p in full, onClick = { f(p) },
                     label = { Text("◎ Full size", style = MaterialTheme.typography.labelSmall) },
-                    modifier = Modifier.padding(start = 4.dp),
+                    modifier = Modifier.padding(start = 4.dp).hint("Keep this image at full size when older images shrink"),
                 )
             }
             TextButton(onClick = { onDropImage(p) }, modifier = Modifier.hint("Remove this image")) { Text("✕") }

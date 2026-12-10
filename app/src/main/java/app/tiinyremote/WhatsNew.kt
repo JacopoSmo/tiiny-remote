@@ -24,7 +24,7 @@ object WhatsNew {
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.26" to listOf(
             Item("✕", "One sign per word", "Cancel, Undo, Save, Edit, Load and others show the same sign on every page."),
-            Item("👆", "Hold a button, on Chat too", "Every button and chip of Chat says what it does while you hold it.", "chat", "Chat"),
+            Item("👆", "Hold a button, on Chat and Code too", "Every button and chip of Chat and Code says what it does while you hold it.", "chat", "Chat"),
             Item("🧹", "Fewer grey lines", "Lines that only repeated \"?\" or the long-press notes are gone."),
         ),
         "5.8.25" to listOf(

@@ -20,8 +20,8 @@ From a Slytherin run over the app's text, buttons and code:
   the connection"; a camera photo left behind when Android ended the app is deleted at the next start; a damaged saved
   image size no longer stops Create → Image from opening; the nightly Gaps marks a gap as tried only once the NAS has
   taken the job (a refusal leaves it open), and one whose grader is gone no longer holds up the other kinds.
-- **Hold a button, now on Chat too:** every button and chip of Chat (options, answers, projects, thinking) says what
-  it does while you hold it.
+- **Hold a button, now on Chat and Code too:** every button and chip of Chat (options, answers, projects, thinking)
+  and Code (modes, the project's actions, files, preview, GitHub) says what it does while you hold it.
 - **Under the bonnet:** Chat and Code share the one-image retry, the "no room" check and the thinking line; the gap
   jobs are built in one place for "All gaps" and the nightly pick; a lost connection is reported in one place.
 

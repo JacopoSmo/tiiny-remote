@@ -140,7 +140,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                             Text(fmt.format(java.util.Date(at)), style = MaterialTheme.typography.bodyMedium)
                             if (req.isNotBlank()) Text(req, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
-                        TextButton(onClick = { undoOpen = false; cv.undo(name) }) { BtnLabel("Undo", symbol = "↶") }
+                        TextButton(onClick = { undoOpen = false; cv.undo(name) }) { BtnLabel("Undo", symbol = "↶", note = "Put the files back as they were before this round; later rounds go too") }
                     }
                 }
             },
@@ -174,7 +174,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box {
-                    OutlinedButton(onClick = { projMenu = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) {
+                    OutlinedButton(onClick = { projMenu = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp), modifier = Modifier.hint("Pick another project, or make a new one")) {
                         Text("📁 " + (current ?: "No project") + " ▾", maxLines = 1)
                     }
                     ScaledDropdownMenu(expanded = projMenu, onDismissRequest = { projMenu = false; projQuery = "" }) {
@@ -193,12 +193,13 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     }
                 }
                 // The project's actions: in the row (at its right edge, taps on the ⋮ button got lost).
-                AssistChip(onClick = { menu = true }, label = { Icon(Icons.Filled.MoreVert, contentDescription = "Project actions", modifier = Modifier.size(18.dp)) })
-                if (cv.previewFile() != null) AssistChip(onClick = { preview = true }, label = { SignText("$SIGN_PLAY Preview") })
+                AssistChip(onClick = { menu = true }, label = { Icon(Icons.Filled.MoreVert, contentDescription = "Project actions", modifier = Modifier.size(18.dp)) }, modifier = Modifier.hint("Project actions: GitHub, new file, preview, share, undo"))
+                if (cv.previewFile() != null) AssistChip(onClick = { preview = true }, label = { SignText("$SIGN_PLAY Preview") }, modifier = Modifier.hint("Show the project's web page (index.html) here"))
                 for ((key, icon, word) in CODE_MODES) FilterChip(
                     selected = mode == key,
                     onClick = { mode = key; st.setSetting("code.mode", key) },
                     label = { Text(choiceLabel(icon, word)) },
+                    modifier = Modifier.hint(if (key == "build") "Build: the model writes and changes the project's files itself" else "Ask: questions and snippets; the model changes no file"),
                 )
                 if (model?.thinks == true) Box {
                     val always = model?.alwaysThinks == true
@@ -207,13 +208,14 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         selected = shown != "off",
                         onClick = { depthOpen = true },
                         label = { Text(sign("Thinking") + " " + DEPTH_LABELS[shown] + " ▾") },
+                        modifier = Modifier.hint("How deeply the model thinks before answering, and its room per depth"),
                     )
                     ScaledDropdownMenu(expanded = depthOpen, onDismissRequest = { depthOpen = false }) {
                         DepthSlider(depth, always, model?.id, listOf("ask", "build")) { depth = it; st.setSetting("code.depth", it) }
                     }
                 }
-                FilterChip(selected = showFiles, onClick = { showFiles = !showFiles }, label = { Text("Files ${files.size}") })
-                if (current != null) SearchButton { searching = true }
+                FilterChip(selected = showFiles, onClick = { showFiles = !showFiles }, label = { Text("Files ${files.size}") }, modifier = Modifier.hint("Show the project's files; tap one to read or edit it"))
+                if (current != null) SearchButton("Find words in this project's chat") { searching = true }
             }
             Box {
                 // The project's actions in a small window: in a drop-down menu here, taps on its items got lost.
@@ -223,16 +225,16 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     text = {
                         Column {
                             @Composable
-                            fun Act(label: String, enabled: Boolean = true, onClick: () -> Unit) =
-                                TextButton(onClick = { menu = false; onClick() }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                            fun Act(label: String, enabled: Boolean = true, note: String, onClick: () -> Unit) =
+                                TextButton(onClick = { menu = false; onClick() }, enabled = enabled, modifier = Modifier.fillMaxWidth().hint(note)) {
                                     SignText(label, modifier = Modifier.fillMaxWidth())
                                 }
                             // A to Z (5.8.22), Delete last: GitHub, New file, New project, Preview, Share, Undo, Clear.
-                            Act("🐙 GitHub…") { github = true }
-                            Act("📄 New file", current != null) { editing = "" }
-                            Act("$SIGN_ADD New project") { newProject = true }
-                            Act("$SIGN_PLAY Preview (web page)", cv.previewFile() != null) { preview = true }
-                            Act("$SIGN_SHARE Share as .zip", files.isNotEmpty() && busy == null) {
+                            Act("🐙 GitHub…", note = "Copy a repository, pull, push, or make a pull request") { github = true }
+                            Act("📄 New file", current != null, note = "Write a file into this project yourself") { editing = "" }
+                            Act("$SIGN_ADD New project", note = "An empty project with its own files and chat") { newProject = true }
+                            Act("$SIGN_PLAY Preview (web page)", cv.previewFile() != null, note = "Show the project's web page (index.html) here") { preview = true }
+                            Act("$SIGN_SHARE Share as .zip", files.isNotEmpty() && busy == null, note = "Pack the project's files and send them to another app") {
                                 // Packed off the screen's thread (a big project takes a while), then shared.
                                 searchScope.launch {
                                     val z = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.zip() } ?: return@launch
@@ -244,9 +246,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                     ))
                                 }
                             }
-                            Act("↶ Undo a round", busy == null) { undoOpen = true }
-                            Act("🧹 Clear this conversation", msgs.isNotEmpty() && busy == null) { confirmClear = true }
-                            Act("$SIGN_DELETE Delete project", current != null && busy == null) { confirmDelete = true }
+                            Act("↶ Undo a round", busy == null, note = "Put the files back as they were before a Build round or a Pull") { undoOpen = true }
+                            Act("🧹 Clear this conversation", msgs.isNotEmpty() && busy == null, note = "Empty the project's chat; its files stay") { confirmClear = true }
+                            Act("$SIGN_DELETE Delete project", current != null && busy == null, note = "Delete the project with its files and chat; asks first") { confirmDelete = true }
                         }
                     },
                     confirmButton = {},
@@ -291,7 +293,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
-                if (current == null) Button(onClick = { newProject = true }) { BtnLabel("New project", symbol = SIGN_ADD) }
+                if (current == null) Button(onClick = { newProject = true }) { BtnLabel("New project", symbol = SIGN_ADD, note = "An empty project with its own files and chat") }
             }
             for ((i, m) in msgs.withIndex()) Box(
                 Modifier.onGloballyPositioned { msgTop[i] = it.positionInParent().y.toInt() }.then(
@@ -310,9 +312,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val moreRoomFits = lastCode != null && lastCode.role == "assistant" && model?.running == true &&
             (early || listOf(CUT_NOTE, NO_ROOM_NOTE, STOPPED_SENDING_NOTE).any { it in lastCode.text })
         if (busy == null && (moreRoomFits || msgs.any { it.role == "user" } || codeEditUndo != null)) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            if (moreRoomFits) TextButton(onClick = { cv.againWithMoreRoom()?.let { q -> input = q } }) { BtnLabel("Again with more room", symbol = "↻") }
-            if (msgs.any { it.role == "user" }) TextButton(onClick = { cv.editLast()?.let { q -> input = q } }) { BtnLabel("Edit", symbol = "✎") }
-            if (codeEditUndo != null) TextButton(onClick = { cv.undoEdit(); input = "" }) { BtnLabel("Undo the edit", symbol = "↶") }
+            if (moreRoomFits) TextButton(onClick = { cv.againWithMoreRoom()?.let { q -> input = q } }) { BtnLabel("Again with more room", symbol = "↻", note = "The same request once more, with twice the room to think") }
+            if (msgs.any { it.role == "user" }) TextButton(onClick = { cv.editLast()?.let { q -> input = q } }) { BtnLabel("Edit", symbol = "✎", note = "Your newest request back into the box, to change and send again") }
+            if (codeEditUndo != null) TextButton(onClick = { cv.undoEdit(); input = "" }) { BtnLabel("Undo the edit", symbol = "↶", note = "Put the request and its answer back as they were") }
         }
         if (model != null && !model.makesThings && mode == "build") Text(
             "${model.name} isn't marked for tool use, so it can't change the files itself: it writes them out for you to copy (Files).",
@@ -417,7 +419,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 Button(
                     onClick = { doSend() },
                     enabled = canSend, modifier = Modifier.whyOff(off((model == null) to "Pick a model first.", (current == null) to "Pick or make a project first.", (busy != null) to WhyOff.WORKING, (image.isNotEmpty() && model?.seesImages == false) to "This model doesn't see images.", (input.isBlank() && image.isEmpty() && attached.isEmpty()) to "Type something first.")),
-                ) { BtnLabel("Send", Icons.AutoMirrored.Filled.Send) }
+                ) { BtnLabel("Send", Icons.AutoMirrored.Filled.Send, note = "Send the request; the model is loaded first if needed") }
             }
         }
     }
@@ -436,7 +438,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     Text("Letters, digits, - and _ (the same name works for a GitHub repository).", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { if (cv.newProject(name)) newProject = false }) { BtnLabel("Make it", symbol = SIGN_ADD) } },
+            confirmButton = { TextButton(onClick = { if (cv.newProject(name)) newProject = false }) { BtnLabel("Make it", symbol = SIGN_ADD, note = "Make the project with this name") } },
             dismissButton = { TextButton(onClick = { newProject = false }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
@@ -473,11 +475,11 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, onAnswerNow: (() -> Unit)? = n
         if (m.reasoning.isNotBlank()) {
             var open by remember { mutableStateOf(false) }
             androidx.compose.foundation.layout.FlowRow {
-                TextButton(onClick = { open = !open }) {
+                TextButton(onClick = { open = !open }, modifier = Modifier.hint("Show or hide what the model thought before answering")) {
                     SignText("💭 " + if (open) "Hide thinking" else if (live && m.text.isEmpty()) "Thinking… (show)" else "Show thinking")
                 }
                 // ⏩ Answer now beside the thinking it cuts short, with its word (5.8.22; it was by Stop).
-                if (live && m.text.isEmpty() && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩") }
+                if (live && m.text.isEmpty() && onAnswerNow != null) TextButton(onClick = onAnswerNow) { BtnLabel("Answer now", symbol = "⏩", note = "End the thinking: the model answers from what it has") }
             }
             if (open) SelectionContainer {
                 Text(m.reasoning, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -494,7 +496,7 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, onAnswerNow: (() -> Unit)? = n
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp)).padding(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(lang.ifBlank { "code" }, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) { BtnLabel("Copy", symbol = "⧉") }
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this code") }
                     }
                     SelectionContainer {
                         Text(code, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.horizontalScroll(rememberScrollState()))
@@ -541,12 +543,12 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
             if (original != null || path.isEmpty()) TextButton(
                 onClick = { if (cv.write(name, text, isNew = path.isEmpty())) onClose() },
                 enabled = name.isNotBlank() && (path.isEmpty() || text != original), modifier = Modifier.whyOff(off(name.isBlank() to "Give the file a name.", (path.isNotEmpty() && text == original) to "Nothing changed yet.")),
-            ) { BtnLabel("Save", symbol = "✓") }
+            ) { BtnLabel("Save", symbol = "✓", note = "Write the file into the project") }
         },
         dismissButton = {
             Row {
                 if (path.isNotEmpty() && original != null) TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }, modifier = Modifier.hint("Copy")) { Text("⧉") }
-                if (path.isNotEmpty()) DangerButton("Delete", onClick = { cv.delete(path); onClose() }, twice = true)
+                if (path.isNotEmpty()) DangerButton("Delete", onClick = { cv.delete(path); onClose() }, twice = true, note = "Delete this file from the project; tap twice")
             }
         },
     )
@@ -586,7 +588,7 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                             otherAppFailed(e)
                             ApiLog.add("Code: couldn't open the page in the browser: ${e.message}", "Code", isProblem = true)
                         }
-                    }) { BtnLabel("Open in Chrome", symbol = "🌐", tag = "Chrome") }
+                    }) { BtnLabel("Open in Chrome", symbol = "🌐", tag = "Chrome", note = "The page in Chrome, served only to this phone: camera, microphone and the rest work there") }
                     androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close")) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
                 }
                 // Sites the page tried to load from, not allowed yet: allowed here once, then the page loads again.
@@ -597,8 +599,8 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                     Text("This page wants to load from: ${waiting.sorted().joinToString(", ")}. Nothing is loaded from a site until you allow it (once per site).",
                         style = MaterialTheme.typography.bodySmall)
                     Row {
-                        TextButton(onClick = { SiteConsent.allow(ctx, "preview", waiting); SiteConsent.clearWaiting(); reload++ }) { BtnLabel("Allow these", symbol = "✓") }
-                        TextButton(onClick = { SiteConsent.clearWaiting() }) { BtnLabel("Not now", symbol = "✕") }
+                        TextButton(onClick = { SiteConsent.allow(ctx, "preview", waiting); SiteConsent.clearWaiting(); reload++ }) { BtnLabel("Allow these", symbol = "✓", note = "Let the preview load from these sites; asked once per site") }
+                        TextButton(onClick = { SiteConsent.clearWaiting() }) { BtnLabel("Not now", symbol = "✕", note = "Nothing is loaded from them") }
                     }
                 }
                 androidx.compose.runtime.key(reload) { AndroidView(
@@ -757,8 +759,8 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                 SecretField(token, { token = it }, "Token")
                 Explain("A fine-grained token with \"Contents: read and write\" (and \"Administration: write\" to make new repositories), " +
                         "only for the repositories you choose. Kept encrypted on this phone. Public repositories can be copied without one.")
-                TextButton(onClick = { uri.openUri("https://github.com/settings/personal-access-tokens/new") }) { BtnLabel("Make a token", symbol = SIGN_WEB) }
-                if (token != cv.githubToken()) TextButton(onClick = { cv.setGithubToken(token) }) { BtnLabel("Save the token", symbol = SIGN_SAVE) }
+                TextButton(onClick = { uri.openUri("https://github.com/settings/personal-access-tokens/new") }) { BtnLabel("Make a token", symbol = SIGN_WEB, note = "Opens GitHub's page for a new fine-grained token") }
+                if (token != cv.githubToken()) TextButton(onClick = { cv.setGithubToken(token) }) { BtnLabel("Save the token", symbol = SIGN_SAVE, note = "Keep it encrypted on this phone") }
                 HorizontalDivider()
                 if (project != null) {
                     Text("This project: $project", style = MaterialTheme.typography.titleSmall)
@@ -778,17 +780,17 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                     pushOff?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     // A to Z, wrapping on narrow screens (5.8.22): ＋ New private repository, ⤓ Pull, ⤴ Push.
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(onClick = { cv.setGithubToken(token); cv.createRepo() }, enabled = busy == null && token.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, token.isBlank() to "Needs the GitHub token (the field at the top)."))) { BtnLabel("New private repository", symbol = SIGN_ADD) }
+                        OutlinedButton(onClick = { cv.setGithubToken(token); cv.createRepo() }, enabled = busy == null && token.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, token.isBlank() to "Needs the GitHub token (the field at the top)."))) { BtnLabel("New private repository", symbol = SIGN_ADD, note = "Make a private repository on GitHub with this project's name") }
                         // ⤓ Pull (5.8.22): what changed on GitHub since the last import, push or pull.
                         OutlinedButton(
                             onClick = { if (token.isNotBlank()) cv.setGithubToken(token); if (cv.setGitTarget(owner, repo, branch)) cv.pull() },
                             enabled = busy == null && owner.isNotBlank() && repo.isNotBlank(),
                             modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, (owner.isBlank() || repo.isBlank()) to "Needs the owner and the repository.")),
-                        ) { BtnLabel("Pull", symbol = "⤓") }
+                        ) { BtnLabel("Pull", symbol = "⤓", note = "Bring in what changed on GitHub; the project is copied aside first") }
                         Button(
                             onClick = { cv.setGithubToken(token); if (cv.setGitTarget(owner, repo, branch)) cv.push(message) },
                             enabled = busy == null && owner.isNotBlank() && repo.isNotBlank() && token.isNotBlank(), modifier = Modifier.whyOff(pushOff),
-                        ) { BtnLabel("Push", symbol = "⤴") }
+                        ) { BtnLabel("Push", symbol = "⤴", note = "Send the project's files to GitHub in one commit") }
                     }
                     // ⤓ Pull's conflicts: changed here and on GitHub. Per file: 👁 Compare, Keep mine, Take GitHub's; with
                     // several, mark some (or All) and decide them together (5.8.25).
@@ -866,14 +868,14 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                     val target = remember(project, busy) { cv.gitTarget() } // read again after a push
                     if (target != null && branch.isNotBlank() && branch.trim() == target.branch && target.default != null && branch.trim() != target.default)
                         OutlinedButton(onClick = { cv.setGithubToken(token); cv.pullRequest(message) }, enabled = busy == null && token.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, token.isBlank() to "Needs the GitHub token (the field at the top)."))) {
-                            BtnLabel("Pull request into ${target.default}", symbol = "⇄")
+                            BtnLabel("Pull request into ${target.default}", symbol = "⇄", note = "Opens github.com to see this branch's changes and merge them")
                         }
                     // How Pull and Push work: in "?" (5.8.24: a long paragraph here).
                     HorizontalDivider()
                 }
                 Text("Copy a repository into a new project", style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(value = from, onValueChange = { from = it }, singleLine = true, label = { Text("owner/repository or its link") }, modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = { if (token.isNotBlank()) cv.setGithubToken(token); cv.importRepo(from, "") }, enabled = busy == null && from.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, from.isBlank() to "Enter owner/repository or its link first."))) { BtnLabel("Copy it here", symbol = "⤓") }
+                OutlinedButton(onClick = { if (token.isNotBlank()) cv.setGithubToken(token); cv.importRepo(from, "") }, enabled = busy == null && from.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, from.isBlank() to "Enter owner/repository or its link first."))) { BtnLabel("Copy it here", symbol = "⤓", note = "Copy the repository's text files into a new project") }
                 Explain("Text files up to 300 KB (at most 400); images and other binary files are left out.")
                 busy?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             }
