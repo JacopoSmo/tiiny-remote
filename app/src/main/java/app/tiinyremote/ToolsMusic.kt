@@ -212,6 +212,8 @@ fun Tools.chatOnce(c: DeviceClient, model: String, system: String, user: String,
             .put(JSONObject().put("role", "system").put("content", system))
             .put(JSONObject().put("role", "user").put("content", user)))
     thinking(body, mode, on = false)
+    // Only a model with its own sampling values gets them here (the answer temperature): the others as before.
+    if (Sampling.of(model, long = false) != null) sampling(body, model, thinking = false)
     val r = c.request("POST", "/v1/chat/completions", body, timeoutSec)
     if (!r.ok) throw MediaException(r.error())
     val text = r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content") ?: ""

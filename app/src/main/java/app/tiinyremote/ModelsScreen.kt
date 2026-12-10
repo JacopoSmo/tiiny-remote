@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -476,6 +477,11 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
                     )
                     TextButton(onClick = { MultiImage.forget(ctx, m.id); oneImage = false }, modifier = Modifier.hint("Forget that this model refused several images: up to 3 per message again")) { Text("🖼 Allow 3 images again") }
                 }
+                // Sampling (5.8.27): the temperature while it thinks and the one for its answer, per model.
+                if (m.isChat) {
+                    HorizontalDivider()
+                    SamplingBlock(m)
+                }
                 if (m.protected) Explain("Can't be deleted: TiinyOS needs it for its own file and chat search.") else if (onReinstall != null && m.status == "stopped") {
                     // For a model that keeps failing to load: deleted and downloaded again. Asks with a second tap.
                     HorizontalDivider()
@@ -515,24 +521,28 @@ internal fun ModelCard(
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.height(IntrinsicSize.Min).padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 12.dp)) {
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
-                    if (m.isMoE) MoeBadge()
-                    if (recommendedFor.isNotEmpty()) IconButton(onClick = onRecs, modifier = Modifier.hint("Recommended for").then(Modifier.size(36.dp))) {
-                        // The same 👍 as at the top of the page (a line pictogram with line icons on).
-                        SignText("👍", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { contentDescription = "Recommended: for what" })
-                    }
-                    IconButton(onClick = onInfo, modifier = Modifier.hint("About this model").then(Modifier.size(36.dp))) {
-                        Icon(Icons.Filled.Info, contentDescription = "About this model", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                    }
-                    IconButton(onClick = onRename, modifier = Modifier.hint("Rename in this app").then(Modifier.size(32.dp))) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Rename in this app", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = onStats, modifier = Modifier.hint("Statistics").then(Modifier.size(32.dp))) {
-                        SignText("📊", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { contentDescription = "Statistics of this model" })
-                    }
-                    if (m.status == "stopped" && !m.protected) IconButton(onClick = onDelete, modifier = Modifier.hint("Delete from the Tiiny").then(Modifier.size(32.dp))) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Delete from the Tiiny", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
+                // The name first; its buttons beside it when there's room, else on a line of their own (5.8.27: on a narrow
+                // or large-print screen five buttons left the name one letter a line).
+                FlowRow {
+                    Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.align(Alignment.CenterVertically))
+                    if (m.isMoE) Box(Modifier.align(Alignment.CenterVertically)) { MoeBadge() }
+                    Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                        if (recommendedFor.isNotEmpty()) IconButton(onClick = onRecs, modifier = Modifier.hint("Recommended for").then(Modifier.size(36.dp))) {
+                            // The same 👍 as at the top of the page (a line pictogram with line icons on).
+                            SignText("👍", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { contentDescription = "Recommended: for what" })
+                        }
+                        IconButton(onClick = onInfo, modifier = Modifier.hint("About this model").then(Modifier.size(36.dp))) {
+                            Icon(Icons.Filled.Info, contentDescription = "About this model", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                        }
+                        IconButton(onClick = onRename, modifier = Modifier.hint("Rename in this app").then(Modifier.size(32.dp))) {
+                            Icon(Icons.Filled.Edit, contentDescription = "Rename in this app", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(onClick = onStats, modifier = Modifier.hint("Statistics").then(Modifier.size(32.dp))) {
+                            SignText("📊", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { contentDescription = "Statistics of this model" })
+                        }
+                        if (m.status == "stopped" && !m.protected) IconButton(onClick = onDelete, modifier = Modifier.hint("Delete from the Tiiny").then(Modifier.size(32.dp))) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Delete from the Tiiny", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
                 if (updating != null) {

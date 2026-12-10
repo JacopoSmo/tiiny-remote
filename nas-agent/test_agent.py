@@ -1602,6 +1602,41 @@ class Agent296(unittest.TestCase):
         called.assert_not_called()
 
 
+class Agent298(unittest.TestCase):
+    """2.9.8: news without a topic asks for the top news, not for nothing."""
+
+    def test_headlines_without_a_topic(self):
+        asked = []
+
+        def fake_http(url, *a, **kw):
+            asked.append(url)
+            return 200, {}, json.dumps({"results": [{"title": f"T{i}", "url": f"https://x.example/{i}", "content": ""} for i in range(5)]}).encode()
+        with mock.patch.object(agent, "config", return_value={"searx_url": "https://searx.example"}), mock.patch.object(agent, "http", fake_http), \
+                mock.patch.object(agent, "searx_pace", lambda: None):
+            hits, via = agent.search("  ", news=True)
+        self.assertEqual(via, "SearXNG")
+        self.assertEqual(len(hits), 5)
+        self.assertIn("q=top%20news", asked[0])
+
+
+class Agent298Sampling(unittest.TestCase):
+    """2.9.8: a model's own sampling values from the app replace the temperature, by round."""
+
+    def test_own_values_by_round(self):
+        cfg = {"sampling": {"Qwen/Q": {"think": 0.93, "answer": 0.7}, "Other/M": {"think": 1.0, "answer": 0.5}}}
+        with mock.patch.object(agent, "config", return_value=cfg):
+            self.assertEqual(agent.qwen_sampling({}, "Qwen/Q", True), {"temperature": 0.93, "top_p": 0.95})
+            self.assertEqual(agent.qwen_sampling({}, "Qwen/Q", False), {"temperature": 0.7, "top_p": 0.8})
+            self.assertEqual(agent.qwen_sampling({}, "Other/M", False), {"temperature": 0.5})
+            self.assertEqual(agent.qwen_sampling({}, "Qwen/Plain", True), {"temperature": 0.6, "top_p": 0.95})
+            self.assertEqual(agent.qwen_sampling({}, "Other/Plain", True), {})
+            self.assertEqual(agent.qwen_sampling({"temperature": 0.0}, "Qwen/Q", True), {"temperature": 0.0})  # grading stays at 0
+
+    def test_bad_values_are_left_out(self):
+        with mock.patch.object(agent, "config", return_value={"sampling": {"Other/M": {"think": "hot"}}}):
+            self.assertEqual(agent.qwen_sampling({}, "Other/M", True), {})
+
+
 class Agent297(unittest.TestCase):
     """2.9.7: a locked Tiiny (502) is one night-check item, and the NPU isn't asked."""
 

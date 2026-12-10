@@ -334,8 +334,8 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
     val gapCount = remember(s.models, history, speedLog, freshSets) { t.gaps(s.models).count }
     fun open(set: String) = chats.count { m -> history.none { it.set == set && it.model == m.testKey && !it.average.isNaN() } }
     for ((level, title, text, needsNight) in listOf(
-        Quad(QualityMath.QUICK, "Quick check", "The floor: 3 tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
-        Quad(QualityMath.REFERENCE, "Reference", "The 8 fixed tasks (strong or weak). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
+        Quad(QualityMath.QUICK, "Quick check", "The floor: the Reference's 9 tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
+        Quad(QualityMath.REFERENCE, "Reference", "The 13 fixed tasks (strong or weak; renewed in 5.8.27, so every model owes them once). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
         Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). Models without results run in a night shift with nothing else queued, up to 4 a night. ${open(q.id)} without results." }
             ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
         Quad("gaps", "Gaps", "Results out of date or incomplete, tested again in a night shift with nothing else queued, one kind a night, the recommended models first: renewed tasks of the Quality set (each model answers only them, graded by their writer), the kept tests' missing answers (or a grader's own answers, by the second), Reference results of models updated since (up to 8) or graded by another grader than the kept one, Quality results of updated models (up to 4), speed pairs with \u201c—\u201d columns or an updated model (up to 8), tasks answered without thinking (asked again with twice the room, up to 4). Each gap is tried once. ${gapCount} open.", true),
@@ -450,7 +450,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatSort("Fastest", compareBy<QualityRecord> { it.secs.real() ?: Double.MAX_VALUE }),
                         ), centre = true
                     )
-                    if (set.id != QualityMath.QUICK && QualityMath.tooEasy(latest)) Text(
+                    if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && QualityMath.tooEasy(latest)) Text(
                         "Too easy now: most score 9 or more. Make a new Quality set on the Test page.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     )
@@ -543,10 +543,12 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                 PromptBox(QualityMath.GRADE_INTRO.trim() + "\n\n[the task, what a good answer does, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
                 Text("For a new Quality set, the best model by quality is asked", style = MaterialTheme.typography.titleSmall)
                 PromptBox(QualityMath.freshPrompt(set.tasks))
-                Explain("Three levels. Quick check, the floor: the 3 tasks with one right answer (Arithmetic, Data extraction, Following " +
-                        "instructions), checked by the app's code, so no grader is loaded. Reference: those 3 and 5 graded tasks; it " +
-                        "never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
-                        "writes 5 harder graded tasks, and the app adds 3 harder ones with one right answer it makes itself, so their " +
+                Explain("Three levels. Quick check, the floor: the 9 tasks with one right answer (arithmetic, reasoning, reading code, a tool " +
+                        "call, a long text, staying on task, saying what isn't there, data extraction, following instructions), checked by the " +
+                        "app's code, so no grader is loaded. Reference: those 9 and 4 graded tasks (summary, translation, code, a German " +
+                        "letter); renewed once, in 5.8.27 (the first had become too easy and leaned on the grader; its results stay " +
+                        "under \"until 5.8.26\"); it otherwise never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
+                        "writes 4 harder graded tasks, and the app adds 6 harder ones with one right answer it makes itself, so their " +
                         "answers are right by construction (the best among the strong). A new Quality set replaces the one before: when " +
                         "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. Each model answers " +
                         "as in a chat, with its own thinking; no answer (an error) counts as 1.")

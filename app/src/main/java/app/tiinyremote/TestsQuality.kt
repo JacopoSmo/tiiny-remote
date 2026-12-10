@@ -31,11 +31,15 @@ internal fun Tests.loadSets(): List<QualitySet> = try {
 fun Tests.taskSets(): List<QualitySet> = listOf(QualityMath.REFERENCE_SET) + _sets.value
 
 /** The sets in the statistics, as the three levels: Quick check, Reference, Quality. */
-fun Tests.statSets(): List<QualitySet> = listOf(QualityMath.QUICK_SET, QualityMath.REFERENCE_SET) + _sets.value
+fun Tests.statSets(): List<QualitySet> = listOf(QualityMath.QUICK_SET, QualityMath.REFERENCE_SET) + _sets.value +
+    // The first Reference and its quick check (until 5.8.26), while results of theirs are kept.
+    listOf(QualityMath.QUICK_1_SET, QualityMath.REFERENCE_1_SET).filter { old -> _qualityHistory.value.any { it.set == old.id } }
 
 /** Any set by its id (the quick check's too; an old Quality set's title from History when it's gone). */
 fun Tests.taskSet(id: String): QualitySet = statSets().firstOrNull { it.id == id }
     ?: QualityMath.REFERENCE_SET.takeIf { id == QualityMath.REFERENCE }
+    ?: QualityMath.REFERENCE_1_SET.takeIf { id == QualityMath.REFERENCE_1 }
+    ?: QualityMath.QUICK_1_SET.takeIf { id == QualityMath.QUICK_1 }
     ?: QualitySet(id, "an earlier Quality set", 0L, "", emptyList())
 
 fun Tests.chosenTaskSet(): QualitySet = (prefs.getString("quality_set", QualityMath.REFERENCE) ?: QualityMath.REFERENCE)

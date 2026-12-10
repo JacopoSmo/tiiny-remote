@@ -336,6 +336,8 @@ object NasAgent {
             .put("ntfy_url", c.ntfyUrl)
             .put("ntfy_token", c.ntfyToken)
             .put("ntfy_full", c.ntfyFull)
+            // Each model's own sampling values (5.8.27, agent 2.9.8): the NAS's jobs use them as the phone does.
+            .put("sampling", Sampling.forNas())
             // The phone's time zone: "every day at 07:00" means 07:00 where you are, wherever the NAS's clock is set.
             .put("time_zone", java.time.ZoneId.systemDefault().id)
             .put("automations", JSONArray(store.automations().filter { it.where == "nas" }.map { it.json() }))
@@ -440,7 +442,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.7"
+    const val NEWEST = "2.9.8"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)

@@ -160,6 +160,10 @@ def chat(model, messages, tools=None, max_tokens=3000):
         body["chat_template_kwargs"] = {"enable_thinking": False}
     if tools:
         body["tools"] = tools
+    # Only a model with its own sampling values gets them here (2.9.8; the answer temperature: these rounds don't
+    # think); the others are asked as before.
+    if isinstance((config().get("sampling") or {}).get(model), dict):
+        qwen_sampling(body, model, False)
     r = tiiny("/v1/chat/completions", body, timeout=420)
     msg = ((r.get("choices") or [{}])[0]).get("message") or {}
     return msg
@@ -191,8 +195,10 @@ def process(a, model, steps):
     src, arg = a.get("source", "none"), a.get("source_arg", "")
     data = ""
     if src in ("web", "news"):
-        q = arg or a.get("instruction", "")[:120]
+        # News without a topic: the top stories, as the app's field says (2.9.8; it searched for the instruction's words).
+        q = arg or ("" if src == "news" else a.get("instruction", "")[:120])
         hits, via = search(q, news=src == "news")
+        q = q or "top stories"
         steps.append(f"{src} via {via}: {len(hits)} results")
         data = f"Results of a {'news' if src == 'news' else 'web'} search for \"{q}\":\n" + hits_text(hits)
     elif src == "calendar":

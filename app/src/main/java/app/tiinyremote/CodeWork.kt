@@ -32,6 +32,10 @@ val ModelInfo.codes get() = isChat && codesByName(id)
 
 /** The Models → Types entry for coding models (not a type the Tiiny has). */
 internal const val CODING = "Coding"
+/** Files from the phone (a .zip or single files): at most this many, this big each, this much together. */
+internal const val ZIP_FILES = 2_000
+internal const val FILE_MAX = 20_000_000L
+internal const val ZIP_TOTAL = 200_000_000L
 
 /** A round's own notes, kept apart from the project's files in its copy (5.8.22). */
 internal const val ROUND_META = ".tiiny-round"
@@ -238,6 +242,111 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val p = _current.value ?: return
         safe(p, path)?.delete()
         refreshFiles()
+    }
+
+    // ---------- files from the phone (5.8.27) ----------
+
+    /** Work on files off the screen's thread, with the note it ends in; not while the model works. */
+    private fun filing(label: String, block: suspend () -> String) {
+        if (_busy.value != null) { _note.value = "Wait until the answer is finished first."; return }
+        _busy.value = label
+        viewModelScope.launch {
+            try {
+                _note.value = withContext(Dispatchers.IO) { block() }.takeIf { it.isNotBlank() }
+            } catch (e: Exception) {
+                _note.value = "Couldn't read that: ${e.message ?: e.javaClass.simpleName}"
+                ApiLog.add("Code: files from the phone failed: ${e.javaClass.simpleName} ${e.message.orEmpty().take(200)}", "Code", isProblem = true)
+            } catch (e: OutOfMemoryError) {
+                _note.value = "That's too big for the phone's memory."
+            } finally {
+                _projects.value = listProjects()
+                refreshFiles()
+                _busy.value = null
+            }
+        }
+    }
+
+    private fun nameOf(uri: android.net.Uri): String = runCatching {
+        getApplication<Application>().contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "file"
+
+    /**
+     * A new project from a .zip (the opposite of Share as .zip): named after the .zip, its files as they are. One folder
+     * around everything (as Share packs it, and GitHub's downloads) goes. Limits against a .zip that unpacks without
+     * end: [ZIP_FILES] files, [FILE_MAX] a file, [ZIP_TOTAL] together; the app's own .tiiny and .git folders and paths
+     * that would leave the project are left out.
+     */
+    fun importZip(uri: android.net.Uri) = filing("Unpacking the .zip…") {
+        val app = getApplication<Application>()
+        val base = clean(nameOf(uri).removeSuffix(".zip").removeSuffix(".ZIP")).ifBlank { "project" }
+        // First pass: the entries' names, to see whether one folder holds everything.
+        val names = ArrayList<String>()
+        app.contentResolver.openInputStream(uri)?.use { s ->
+            java.util.zip.ZipInputStream(s).use { z ->
+                var e = z.nextEntry
+                while (e != null && names.size <= ZIP_FILES * 2) { if (!e.isDirectory) names.add(e.name.replace('\\', '/')); e = z.nextEntry }
+            }
+        } ?: throw java.io.IOException("the file can't be opened")
+        if (names.isEmpty()) throw java.io.IOException("no files in it (or it isn't a .zip)")
+        val top = names.first().substringBefore('/', "").takeIf { t -> t.isNotBlank() && names.all { it.startsWith("$t/") } }
+        var p = base
+        var n = 2
+        while (dir(p).exists()) p = base + "-" + n++
+        dir(p).mkdirs()
+        var got = 0
+        var left = 0
+        var total = 0L
+        try {
+            app.contentResolver.openInputStream(uri)?.use { s ->
+                java.util.zip.ZipInputStream(s).use { z ->
+                    var e = z.nextEntry
+                    while (e != null) {
+                        val path = e.name.replace('\\', '/').let { if (top != null) it.removePrefix("$top/") else it }
+                        if (!e.isDirectory && path.isNotBlank()) {
+                            val f = safe(p, path)?.takeIf { path.split('/').none { part -> part == ".tiiny" || part == ".git" } }
+                            val bytes = if (f == null || got >= ZIP_FILES || total >= ZIP_TOTAL) null else Docs.readAtMost(z, FILE_MAX)
+                            if (f == null || bytes == null) left++ else {
+                                f.parentFile?.mkdirs()
+                                CodeSeal.write(f, bytes)
+                                got++
+                                total += bytes.size
+                            }
+                        }
+                        e = z.nextEntry
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            dir(p).deleteRecursively() // nothing half-unpacked stays
+            throw e
+        }
+        if (got == 0) { dir(p).deleteRecursively(); throw java.io.IOException("nothing in it could be taken") }
+        withContext(Dispatchers.Main) { _projects.value = listProjects(); switchTo(p) }
+        "Project $p made from the .zip: ${count(got, "file")}" + if (left > 0) " (${count(left, "file")} left out: too big, too many, or a path that isn't allowed)." else "."
+    }
+
+    /** Files from the phone into the open project's folder; a name already there gets -2, -3… (nothing is overwritten). */
+    fun importFiles(uris: List<android.net.Uri>) = filing("Adding files…") {
+        val p = _current.value ?: return@filing "Make a project first (⋮ → New project)."
+        val app = getApplication<Application>()
+        val added = ArrayList<String>()
+        val left = ArrayList<String>()
+        for (uri in uris.take(ZIP_FILES)) {
+            val name = nameOf(uri).replace('/', '-').replace('\\', '-').trim().ifBlank { "file" }
+            val bytes = runCatching { app.contentResolver.openInputStream(uri)?.use { Docs.readAtMost(it, FILE_MAX) } }.getOrNull()
+            var path = name
+            var n = 2
+            while (safe(p, path)?.exists() == true) path = name.substringBeforeLast('.', name) + "-" + n++ + (if ('.' in name) "." + name.substringAfterLast('.') else "")
+            val f = safe(p, path)
+            if (bytes == null || f == null) { left.add(name); continue }
+            CodeSeal.write(f, bytes)
+            added.add(path)
+        }
+        listOfNotNull(
+            added.takeIf { it.isNotEmpty() }?.let { "Added: ${it.take(8).joinToString(", ")}" + (if (it.size > 8) " and ${it.size - 8} more" else "") + "." },
+            left.takeIf { it.isNotEmpty() }?.let { "Left out (over ${FILE_MAX / 1_000_000} MB, or couldn't be read): ${it.take(8).joinToString(", ")}." },
+        ).joinToString(" ")
     }
 
     /** The project packed as a .zip in the cache (for Share), without the app's .tiiny folder. */
@@ -515,7 +624,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                         penalty = 0.0
                         fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", room).also { b ->
                             Tools.thinking(b, tm, thinkNow, effort)
-                            Tools.sampling(b, model, thinkNow, penalty)
+                            Tools.sampling(b, model, thinkNow, penalty, long = mode == "build")
                             if (round < rounds) b.put("tools", tools)
                         }
                         var watch = Tools.LoopWatch()
@@ -601,7 +710,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                                 _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().copy(reasoning = "")
                                 show("(The thinking went round in circles: stopped, and once more with a penalty on repeating.)\n\n")
                             }
-                            penalty = 1.5
+                            penalty = Sampling.loopPenalty(model, long = mode == "build")
                             done = ask()
                         }
                         _busy.value = if (mode == "build") "Building…" else "Writing…"

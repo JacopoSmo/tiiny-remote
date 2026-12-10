@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Test → Decision test: which model decides how deeply to think (Thinking on Auto) and which questions go to the
- * helper. Chat and classification models answer the same 12 questions; the ranking puts those that fit beside the
+ * helper. Chat and classification models answer the same 18 questions; the ranking puts those that fit beside the
  * chat model (at most 9% of the NPU) first. The decision model is chosen here, as the helper is in Speed test.
  */
 @Composable
@@ -50,7 +50,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     val latest = remember(history) { history.groupBy { it.id }.mapValues { (_, l) -> l.maxBy { it.at } } }
 
     Explain("With Thinking on Auto, the decision model picks how deeply to think (Low, Medium, High) and which easy " +
-            "questions the helper answers. The test asks each model 12 questions with known answers. Classification " +
+            "questions the helper answers. The test asks each model 18 questions with known answers. Classification " +
             "models (like d3) only pick an option, so they're quick. Ranked first: those at most " +
             "${DecisionTest.NPU_LIMIT.toInt()}% of the NPU, as the decision model stays loaded.")
 
@@ -163,14 +163,14 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         OutlinedButton(
             onClick = { if (nas) t.decisionOnNas(chosenList, night = false) else t.decisionBatch(chosenList) },
             enabled = chosenList.isNotEmpty() && !testing,
-            modifier = Modifier.whyOff(off(chosenList.isEmpty() to "Pick models first.", testing to WhyOff.TESTING)).weight(1f).hint("Each model says, for 12 questions, how deeply to think about them"),
+            modifier = Modifier.whyOff(off(chosenList.isEmpty() to "Pick models first.", testing to WhyOff.TESTING)).weight(1f).hint("Each model says, for 18 questions, how deeply to think about them"),
         ) {
             Text("▶ Decision test: ${chosenList.size} model${if (chosenList.size != 1) "s" else ""}", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All decision results so far, model by model") }
     }
     TonightButton(onClick = { t.decisionOnNas(chosenList, night = true) }, enabled = chosenList.isNotEmpty())
-    Explain((if (nas) "On the NAS: " else "") + "each model loads in turn and answers 12 questions; your models come back " +
+    Explain((if (nas) "On the NAS: " else "") + "each model loads in turn and answers 18 questions; your models come back " +
             "at the end. About a minute a model.")
     decision?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "decision"); QueueLink() }
@@ -206,7 +206,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol("s per question", { if (it.medianSec.isNaN()) "—" else SpeedMath.f(it.medianSec) }, { it.medianSec }, higherBetter = false),
                             StatCol("NPU", { if (it.npu.isNaN()) "—" else "${Math.round(it.npu)}%" }, { it.npu }, higherBetter = false),
                             StatCol("Fits", { if (it.fits) "✓" else "too big" }),
-                            StatCol("Easy to helper", { if (it.easySent < 0) "—" else "${it.easySent}/4" + if (it.wrongSent > 0) " (+${it.wrongSent})" else "" }),
+                            StatCol("Easy to helper", { if (it.easySent < 0) "—" else "${it.easySent}/${it.asked / 3}" + if (it.wrongSent > 0) " (+${it.wrongSent})" else "" }),
                         ),
                         listOf(
                             StatSort("Best", DecisionTest.RANK),
@@ -228,9 +228,9 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         listOf(StatSort("Newest", compareByDescending<DecisionRecord> { it.at })),
                     )
                 }
-                Explain("Right: of 12 questions with a known depth (4 Low, 4 Medium, 4 High). s per question: the median. NPU: its " +
+                Explain("Right: of 18 questions with a known depth (6 Low, 6 Medium, 6 High; 12 before 5.8.27). s per question: the median. NPU: its " +
                         "share when loaded; fits = at most ${DecisionTest.NPU_LIMIT.toInt()}%, as a decision model stays loaded beside " +
-                        "the chat model. Easy to helper (classification models): how many of the 4 easy questions it would send to " +
+                        "the chat model. Easy to helper (classification models): how many of the easy questions (a third of them) it would send to " +
                         "the helper; (+n) harder ones it would send too, the mistake that counts. Ranked: fitting first, then right " +
                         "answers, time and size.")
             }

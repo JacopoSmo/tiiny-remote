@@ -278,9 +278,20 @@ def qwen_sampling(body, model, thinking=True):
     """Qwen's own sampling for its models (model card), as the app does since 5.6.5: thinking temperature 0.6 and
     top_p 0.95, without 0.7 and 0.8. Qwen warns that greedy decoding makes thinking repeat endlessly (agent 2.6.7). Other
     models and a temperature already set (grading at 0) are left as they are."""
-    if "qwen" in model.lower() and "temperature" not in body:
+    if "temperature" in body:
+        return body
+    if "qwen" in model.lower():
         # top_k left out: the Tiiny is known to pass temperature and top_p through (device notes); top_k isn't.
         body.update({"temperature": 0.6 if thinking else 0.7, "top_p": 0.95 if thinking else 0.8})
+    # The model's own values from the app (Models → ⓘ → Sampling, agent 2.9.8): the thinking temperature for a round
+    # with thinking, the answer one for a round without. Everything the NAS runs is a long task, so "long tasks only"
+    # applies here too.
+    own = (config().get("sampling") or {}).get(model)
+    if isinstance(own, dict):
+        try:
+            body["temperature"] = min(2.0, max(0.05, float(own["think" if thinking else "answer"])))
+        except (KeyError, TypeError, ValueError):
+            pass
     return body
 
 

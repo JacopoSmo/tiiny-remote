@@ -131,6 +131,8 @@ object NightShift {
         .put("runs", runs.coerceIn(1, 5))
         .put("texts", JSONObject()
             .put("story", SpeedTexts.STORY).put("code", SpeedTexts.CODE).put("job_system", CONDENSE_SYSTEM).put("job_text", SpeedTexts.JOB_TEXT)
+            // What the summary must keep (5.8.27, agent 2.9.8; older agents ignore it).
+            .put("job_facts", JSONArray(SpeedTexts.JOB_FACTS)).put("job_facts_min", SpeedTexts.JOB_FACTS_MIN)
             .put("prefix_text", SpeedTexts.PREFIX_TEXT).put("q1", SpeedTexts.PREFIX_Q1).put("q2", SpeedTexts.PREFIX_Q2))
         .put("pairs", JSONArray(pairs.map { (big, small) -> JSONObject().put("big", m(big)).put("small", m(small)) }))
 
@@ -168,6 +170,7 @@ object NightShift {
                 }
             })
             .put("answer_system", QualityMath.ANSWER_SYSTEM)
+            .put("seed", QUALITY_SEED) // agent 2.9.8: the same seed as on the phone, so answers repeat
             .put("grade", JSONObject().put("intro", QualityMath.GRADE_INTRO).put("outro", QualityMath.GRADE_OUTRO))
             .put("order", JSONObject().apply {
                 for (t in set.tasks) put(t.id, JSONArray(again?.order?.get(t.id) ?: QualityMath.order(names, t.id, seed)))

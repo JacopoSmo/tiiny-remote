@@ -104,10 +104,11 @@ object AutoRunner {
         val input = when (a.source) {
             "web", "news" -> {
                 progress("Searching…")
-                val q = a.sourceArg.ifBlank { a.instruction.take(120) }
+                // News without a topic: the top stories, as its field says (5.8.27; it searched for the instruction's words).
+                val q = a.sourceArg.ifBlank { if (a.source == "news") "" else a.instruction.take(120) }
                 val found = if (a.source == "news") WebSearch.news(s, q, "") else WebSearch.search(s, q, 8)
                 steps += "${sourceLabels[a.source]} via ${found.via}: ${found.hits.size} results"
-                "Results of a ${sourceLabels[a.source]} for \"$q\":\n" + Safety.wrap(q, hitsText(found.hits), "web search")
+                "Results of a ${sourceLabels[a.source]} for \"${q.ifBlank { "top stories" }}\":\n" + Safety.wrap(q.ifBlank { "top stories" }, hitsText(found.hits), "web search")
             }
             "calendar" -> {
                 progress("Reading the calendar…")
@@ -173,6 +174,8 @@ object AutoRunner {
             val b = JSONObject().put("model", model).put("messages", messages).put("stream", false).put("max_tokens", 3000)
             // Tool steps without long thinking: quicker, and the answer budget isn't used up by reasoning.
             Tools.thinking(b, mode, on = false)
+            // The model's sampling (5.8.27: none was sent): the answer temperature, as these rounds don't think.
+            Tools.sampling(b, model, thinking = false, long = true)
             if (withTools) {
                 val list = a.tools.mapNotNull { AGENT_TOOLS[it] }.filter { t ->
                     !(privateRead && t.getJSONObject("function").getString("name") in OUTWARD)
@@ -238,7 +241,7 @@ object AutoRunner {
             progress(if (name == "news") "News: $q" else "Searching: $q")
             val found = if (name == "news") WebSearch.news(s, q, "") else WebSearch.search(s, q, 6)
             allowedUrls += found.hits.map { it.url }
-            if (found.hits.isEmpty()) "Nothing found." else Safety.wrap(args.optString("query"), hitsText(found.hits), "web search")
+            if (found.hits.isEmpty()) "Nothing found." else Safety.wrap(q, hitsText(found.hits), if (name == "news") "news" else "web search")
         }
         "open_page" -> {
             val url = args.optString("url").trim()

@@ -12,6 +12,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   load, recommended first, type; the Store also newest) and Share; favourites, your own short names and "About
   this model" (with Reinstall). Mixture-of-experts models (…-A3B, gpt-oss) are tagged "MoE". Load and unload, with a
   swap offer when the NPU is full; a load that hangs is tried again once with the biggest other model unloaded.
+  **Sampling** per chat model (ⓘ): Model card, Long tasks (thinking 0.93, answer 0.7, a gentle penalty after a
+  thinking loop) or your own values; used by Chat, Code, Automate and the NAS agent.
 - **Store:** browse TiinyOS's Model Store, download models (at most 3 at a time, the rest wait in line; progress, pause, cancel), update models with a newer
   version, and delete models from the Tiiny.
 - **Status bar:** online/offline, models loaded, helper on/off, NPU and CPU load (colour-coded), NPU memory and RAM
@@ -21,14 +23,16 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; ⚡ in the chat's
   options switches it): alone vs. at once, the main model writing code (speculative decoding makes code faster than
   prose), the model's own timings (writing speed alone, the wait for the first word, the draft gain for code), a real
-  helper job in seconds, the repeated start, up to 3 helpers × 9 main models in one go; the helper can load by itself
+  helper job in seconds (its summary must keep the chat's facts), the repeated start, up to 3 helpers × 9 main models in one go; the helper can load by itself
   beside a chat model it's at least 25% faster than (only if it fits). The **decision test**: chat and classification
-  models (like d3) answer the same 12 questions on how deeply to think, ranked with those at most 9% of the NPU first
+  models (like d3) answer the same 18 questions on how deeply to think (follow-ups are rated with the question before), ranked with those at most 9% of the NPU first
   (a decision model stays loaded); the decision model is chosen there, with "Easy questions to the helper". The
-  **system test** checks every connection and setting at once, read-only, with why and what to do for each ✗. The **quality test**: up to 9 models answer the same tasks, graded blind by the best
-  model by quality so far (its own answers by the second best, also afterwards for an older test); tasks with one right answer are checked by the app's code; a model whose thinking runs out of room gets twice the room, then answers without thinking. Three levels: Quick check (the
-  floor, no grader), Reference (fixed, comparable over months) and Quality (harder, written by the best model plus 3 the
-  app makes; renewed once a month with the night shift, or when too easy; one of the top 3 can be chosen to write the whole next set or break ties). Switches let the NAS run them by itself:
+  **system test** checks every connection and setting at once, read-only, with why and what to do for each ✗. The
+  **temperature test** measures whether thinking and answering as two requests (so each can have its own temperature)
+  costs time on your Tiiny. The **quality test**: up to 9 models answer the same tasks, graded blind by the best
+  model by quality so far (its own answers by the second best, also afterwards for an older test); tasks with one right answer are checked by the app's code; every answer is asked with a fixed seed, so results repeat; a model whose thinking runs out of room gets twice the room, then answers without thinking. Three levels: Quick check (the
+  floor: 9 checked tasks, no grader), Reference (those 9 and 4 graded; fixed, comparable over months; renewed once in
+  5.8.27) and Quality (harder: 4 written by the best model plus 6 the app makes; renewed once a month with the night shift, or when too easy; one of the top 3 can be chosen to write the whole next set or break ties). Switches let the NAS run them by itself:
   the quick check whenever the Tiiny is free, the Reference and Quality in an empty night shift, and **Gaps** (results
   out of date or incomplete: updated models, another grader, speed pairs with "—" columns, the kept tests' missing
   answers, renewed Quality-set tasks, tasks answered without thinking, asked again with twice the room) when nothing is new. The Reference keeps its grader, so its results compare over months. The Test page's
@@ -56,12 +60,12 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   files attached as in Chat; the same Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room
   to think (Ask, Learn 8k–64k; Build 16k–128k) is learnt per model and depth from its own answers (shown in the thinking
   menu, with Reset); Auto never thinks less than Medium there; files to
-  edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser), Share as .zip and GitHub (import, push, new private
+  edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser), Add files and Project from a .zip (from the phone), Share as .zip and GitHub (import, push, new private
   repository).
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇄ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.7; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.8; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent

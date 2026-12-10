@@ -19,9 +19,12 @@ import app.tiinyremote.Tests.Gaps
 
 // Tests: the switches (tests by themselves on the NAS) and Gaps.
 
-fun Tests.autoOn(level: String): Boolean = prefs.getBoolean("auto_$level", false)
+/** The switch's own name: the Reference and the quick check keep theirs when their tasks are renewed (5.8.27). */
+private fun autoKey(level: String) = "auto_" + when (level) { QualityMath.REFERENCE -> "reference"; QualityMath.QUICK -> "quick"; else -> level }
 
-fun Tests.setAuto(level: String, on: Boolean) = prefs.edit().putBoolean("auto_$level", on).apply()
+fun Tests.autoOn(level: String): Boolean = prefs.getBoolean(autoKey(level), false)
+
+fun Tests.setAuto(level: String, on: Boolean) = prefs.edit().putBoolean(autoKey(level), on).apply()
 
 /** The chat models a test makes sense for (no prompt enhancers), the recommended ones first. */
 fun Tests.testable(models: List<ModelInfo>): List<ModelInfo> {
@@ -254,7 +257,7 @@ fun Tests.keepQuality(
         }
     }
     if (open.isNotEmpty()) settleRenewals(raw.set, graded, started)
-    // The Reference holds the quick check's three tasks: a model without a quick check gets one from them.
+    // The Reference holds the quick check's tasks: a model without a quick check gets one from them.
     if (raw.set == QualityMath.REFERENCE) {
         val quick = QualityMath.QUICK_SET.tasks
         // Checked by an earlier test (not the run this one replaces, whose quick records go with it).
@@ -307,10 +310,19 @@ internal fun Tests.onlyLoaded(c: DeviceClient, keep: List<ModelInfo>, show: (Str
  * long think outlasts the Tiiny's 10-minute wait for a silent request; room for the thinking on top. Ran out of room
  * (no answer, or one cut off at the cap): once more with twice the room, then once without thinking (each marked).
  */
+/** The seed every quality answer is asked with, on the phone and on the NAS. */
+internal const val QUALITY_SEED = 20261210
+
 internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thinkRoom: Int = THINK_ROOM): QualityAnswer {
     val mode = Tools.thinkingMode(c, model)
     val thinks = mode != "none"
-    fun body(room: Int) = JSONObject().put("model", model).put("stream", true).put("temperature", 0.3)
+    // A fixed seed (5.8.27): the Tiiny passes it to the model, so the same model gives the same answer next month, and
+    // grades compare. Qwen models at their model card's values (0.3 while thinking is near what Qwen warns makes
+    // them repeat); the test keeps to the card whatever a model's own sampling is set to.
+    val qwen = model.contains("qwen", ignoreCase = true)
+    fun body(room: Int) = JSONObject().put("model", model).put("stream", true).put("temperature", if (!qwen) 0.3 else if (thinks) 0.6 else 0.7)
+        .also { if (qwen) it.put("top_p", if (thinks) 0.95 else 0.8) }
+        .put("seed", QUALITY_SEED)
         .put("max_tokens", task.maxTokens + room)
         .put("messages", JSONArray()
             .put(JSONObject().put("role", "system").put("content", QualityMath.ANSWER_SYSTEM))

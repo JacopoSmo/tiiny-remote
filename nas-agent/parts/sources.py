@@ -56,6 +56,8 @@ def searx_answered():
 
 
 def search(query, news=False, count=8):
+    if news and not query.strip():
+        query = "top news"  # headlines without a topic (2.9.8): an empty search got an error from SearXNG and nothing useful after it
     cfg = config()
     searx = (cfg.get("searx_url") or "").rstrip("/")
     few = []

@@ -5,7 +5,7 @@ import org.json.JSONObject
 /**
  * Helper or decision model for "how deeply to think" (Auto thinking)? The fast helper writes one word (LOW, MEDIUM,
  * HIGH); a d3 decision model (vllm-sr, via POST /v1/systemone) doesn't write at all: it reads the question once and
- * gives each option a probability. This test asks each chosen model (chat or classification) the same 12 questions,
+ * gives each option a probability. This test asks each chosen model (chat or classification) the same 18 questions,
  * with the depth they should get, and ranks them: fitting beside the chat model (at most 9% of the NPU) first, then
  * right answers, time and size.
  */
@@ -24,6 +24,14 @@ object DecisionTest {
         "My Python function returns None instead of the sum of a list; here it is: def s(l):\n  t=0\n  for x in l: t+=x" to "high",
         "Plan a 5-day trip through Switzerland by train for a family of four on a budget of 3000 francs, with a day-by-day schedule." to "high",
         "A bat and a ball cost 1.10 together; the bat costs 1.00 more than the ball. What does the ball cost? Explain." to "high",
+        // 5.8.27: six that don't give themselves away by their length or tone (d3 had all twelve right, so the test
+        // no longer told the decision models apart).
+        "ok thx 👍" to "low",
+        "What day comes after Tuesday?" to "low",
+        "Summarise the plot of Romeo and Juliet in three sentences." to "medium",
+        "Wie schreibe ich eine höfliche Erinnerung an eine unbezahlte Rechnung?" to "medium",
+        "Is 221 a prime number? Show why." to "high",
+        "Hi! Quick one 🙂 if I put 500 francs a month into a fund at 4% a year, how much do I have after 15 years?" to "high",
     )
 
     private val CRITERIA = JSONObject()
@@ -64,6 +72,14 @@ object DecisionTest {
         return two.maxBy { LEVELS.indexOf(it) }
     }
 
+    /**
+     * A short follow-up ("And why?", "Show the steps") says little by itself: with the user's message before it, the
+     * decision model sees what it is about (5.8.27). Longer messages, and a chat's first, go as they are.
+     */
+    fun followUp(q: String, earlier: String?): String =
+        if (earlier.isNullOrBlank() || q.trim().split(Regex("\\s+")).size > 8) q
+        else "(A follow-up to the user's earlier message: \"${earlier.trim().replace(Regex("\\s+"), " ").take(300)}\")\n\n$q"
+
     /** The d3 model's pick for [q] (with the unsure rule) and the raw answer. */
     fun d3(c: DeviceClient, model: String, q: String, timeoutSec: Int = 30): Pair<String?, String> =
         decide(c, model, q, timeoutSec).let { it.depth to it.raw }
@@ -91,7 +107,7 @@ object DecisionTest {
     /** Fits beside the chat model: at most [NPU_LIMIT] of the NPU. */
     fun fits(npu: Double?) = npu != null && npu <= NPU_LIMIT
 
-    /** One model on all 12 questions (it must be loaded). */
+    /** One model on all the questions (it must be loaded). */
     fun measure(c: DeviceClient, m: ModelInfo, show: (String) -> Unit): DecisionRecord {
         val kind = kindOf(m)
         var right = 0
@@ -138,7 +154,8 @@ object DecisionTest {
 
     /** The ranking: fitting models first, then most right, fastest, smallest. */
     val RANK: Comparator<DecisionRecord> = compareBy<DecisionRecord> { if (fits(it.npu.takeIf { n -> !n.isNaN() })) 0 else 1 }
-        .thenByDescending { it.right - it.failed }
+        // By share, not by count (5.8.27: results from the first 12 questions stand beside those from 18).
+        .thenByDescending { it.right.toDouble() / maxOf(1, it.asked) }
         .thenBy { if (it.medianSec.isNaN()) Double.MAX_VALUE else it.medianSec }
         .thenBy { if (it.npu.isNaN()) Double.MAX_VALUE else it.npu }
 
@@ -153,7 +170,7 @@ object DecisionTest {
 
 /**
  * One model's decision test: right answers of [asked], the median seconds per question, its NPU share, and for a
- * classification model how many of the easy questions it would send to the helper ([easySent] of 4) and how many
+ * classification model how many of the easy questions it would send to the helper ([easySent] of the easy third) and how many
  * harder ones too ([wrongSent], the mistake that counts); -1 for chat models.
  */
 data class DecisionRecord(
@@ -166,7 +183,7 @@ data class DecisionRecord(
     fun line() = "$name: $right of $asked right, " + (if (medianSec.isNaN()) "" else "${SpeedMath.f(medianSec)} s per question, ") +
         (if (npu.isNaN()) "NPU ?" else "${Math.round(npu)}% of the NPU") +
         (if (!fits) " (too big to keep loaded)" else "") + (if (failed > 0) ", $failed without an answer" else "") +
-        if (easySent >= 0) "; easy ones to the helper: $easySent of 4" + (if (wrongSent > 0) ", $wrongSent harder too" else "") else ""
+        if (easySent >= 0) "; easy ones to the helper: $easySent of ${asked / 3}" + (if (wrongSent > 0) ", $wrongSent harder too" else "") else ""
 
     fun json(): JSONObject = JSONObject().put("at", at).put("id", id).put("name", name).put("kind", kind).put("right", right)
         .put("asked", asked).put("failed", failed).put("easy", easySent).put("wrong", wrongSent).put("by", by)
