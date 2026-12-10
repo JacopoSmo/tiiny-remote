@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -522,10 +523,10 @@ internal fun ModelCard(
             Column(Modifier.weight(1f)) {
                 // The name first; its buttons beside it when there's room, else on a line of their own (5.8.27: on a narrow
                 // or large-print screen five buttons left the name one letter a line).
-                FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
-                    Text(m.name, style = MaterialTheme.typography.titleSmall)
-                    if (m.isMoE) MoeBadge()
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow {
+                    Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.align(Alignment.CenterVertically))
+                    if (m.isMoE) Box(Modifier.align(Alignment.CenterVertically)) { MoeBadge() }
+                    Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
                         if (recommendedFor.isNotEmpty()) IconButton(onClick = onRecs, modifier = Modifier.hint("Recommended for").then(Modifier.size(36.dp))) {
                             // The same 👍 as at the top of the page (a line pictogram with line icons on).
                             SignText("👍", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { contentDescription = "Recommended: for what" })
