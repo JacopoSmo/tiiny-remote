@@ -94,7 +94,7 @@ data class QualityRecord(
             return QualityRecord(
                 o.optLong("at"), o.optString("model"), o.optString("judge"), o.optDouble("average"), o.optDouble("secs"),
                 t.keys().asSequence().associateWith { t.optDouble(it) }, o.optString("by", "phone").ifBlank { "phone" }, o.optString("note"),
-                o.optString("set", QualityMath.REFERENCE_1).ifBlank { QualityMath.REFERENCE_1 } // kept before sets were named: the first Reference,
+                o.optString("set", QualityMath.REFERENCE_1).ifBlank { QualityMath.REFERENCE_1 }, // kept before sets were named: the first Reference
                 o.optJSONArray("no_think")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 o.optJSONArray("double_room")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
             )

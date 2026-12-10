@@ -331,8 +331,15 @@ def quality_job(j, say):
             check_stop(jid)
             say(f"{m['name']} ({i + 1} of {len(models)}), task {k + 1} of {len(tasks)}: {t['title']}")
             base = int(t.get("max_tokens", 1500))
-            body = {"model": m["id"], "temperature": 0.3, "max_tokens": base + (room if thinks else 0),
+            # A fixed seed (2.9.8, sent by the app): the same model gives the same answer next month. Qwen models at
+            # their model card's values (0.3 while thinking is near what Qwen warns makes them repeat), as the app.
+            qwen = "qwen" in m["id"].lower()
+            body = {"model": m["id"], "temperature": (0.6 if thinks else 0.7) if qwen else 0.3, "max_tokens": base + (room if thinks else 0),
                     "messages": [{"role": "system", "content": s["answer_system"]}, {"role": "user", "content": t["prompt"]}]}
+            if qwen:
+                body["top_p"] = 0.95 if thinks else 0.8
+            if isinstance(s.get("seed"), int):
+                body["seed"] = s["seed"]
             try:
                 # Streamed: a long think outlasts the Tiiny's 10-minute wait for a silent request.
                 info = {}

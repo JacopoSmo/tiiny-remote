@@ -25,6 +25,9 @@ Download the .apk below on your phone and open it to install or update (or in th
   grader for five of its eight grades and tested nothing long tasks need. Its results stay in the statistics, under
   "until 5.8.26"; every model owes the new one once (Test automations do it by themselves). The Quick check is the
   nine checked tasks; a new Quality set gets six harder checked tasks from the app (three before).
+- **Quality answers repeat:** every answer is asked with a fixed seed (the Tiiny passes it to the model), so the
+  same model gives the same answer next month and grades compare; Qwen models are asked at their model card's
+  temperature (0.3 while thinking was near what Qwen warns makes them repeat).
 - **Speed test, the helper job:** the summary must keep at least 3 of 5 facts of the chat it condenses; a helper that
   is quick but drops them no longer counts as the quicker helper.
 - **Decision test:** 18 questions (12 before), six of them not giving themselves away by length or tone; ranked by
