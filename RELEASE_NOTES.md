@@ -19,6 +19,12 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Every button says what it does:** hold a button for a short note, without it doing anything; done page by page,
   first Automate (with Connectors) and Activity, the chips and tools included (on Automate the grey line about agents
   and processes gave way to the notes on Agent and Process).
+- **Code → GitHub, conflicts after ⤓ Pull:** 👁 Compare shows both versions line by line before you choose (red −:
+  only here, green +: only on GitHub). With several files in conflict, tick some or ☑ All, then Keep mine or Take
+  GitHub's for all of them at once.
+- **Log, calmer:** when Android doesn't let the app show its background notice (the app was started in the
+  background), the log says so plainly and no longer as a problem; nothing was lost then either. The model list is
+  written again only when the models themselves change, not at nearly every start.
 
 ## What's new in 5.8.24
 - **Choosing a source, the same everywhere:** 📷 Camera, Gallery (what you made) and 🖼 Photos (the phone's), A to Z,

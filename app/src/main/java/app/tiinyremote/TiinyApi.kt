@@ -491,7 +491,10 @@ class TiinyApi(url: String, private val key: String) {
             val lines = (0 until arr.length()).mapNotNull { i ->
                 arr.optJSONObject(i)?.let { m -> "${m.optString("id")} · ${m.optString("type")} · ${m.optString("status")} · ${m.optInt("npu_usage")}% NPU" }
             }
-            if (LogKeep.changed("models", lines.hashCode(), "Model list as the Tiiny")) ApiLog.add("Model list as the Tiiny reports it (${lines.size}):\n" + lines.joinToString("\n"))
+            // Logged again only when the models themselves change (5.8.25: a model's state or NPU share changing
+            // wrote all the lines again at nearly every start).
+            val which = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { m -> m.optString("id") + "|" + m.optString("type") } }.sorted()
+            if (LogKeep.changed("models", which.hashCode(), "Model list as the Tiiny")) ApiLog.add("Model list as the Tiiny reports it (${lines.size}):\n" + lines.joinToString("\n"))
         }
 
         val instances = run.optJSONObject("instances") ?: JSONObject()

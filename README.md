@@ -90,7 +90,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
 - **Undo and second chances:** ↶ Undo for every Code Build round, automations and project files; ⏩ Answer now while
   a model thinks; ↻ Again with more room after a cut-off or early answer; ✎ Edit the newest question and ask again;
-  ⤓ Pull from GitHub with a copy kept first; a set-up checklist on Start.
+  ⤓ Pull from GitHub with a copy kept first (conflicts: 👁 Compare, then keep or take, one by one or all at once); a set-up checklist on Start.
 - **Help:** a welcome tour at the first start and a ? beside every page's title. A greyed-out control says why when
   tapped; a long press on a button says what it does (every button on Automate and Activity, sign-only ones everywhere).
 - **Updates:** Settings → App updates; with Beta on, each version a day before everyone (same app). Problems go to

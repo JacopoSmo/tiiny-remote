@@ -790,18 +790,77 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                             enabled = busy == null && owner.isNotBlank() && repo.isNotBlank() && token.isNotBlank(), modifier = Modifier.whyOff(pushOff),
                         ) { BtnLabel("Push", symbol = "⤴") }
                     }
-                    // ⤓ Pull's conflicts: changed here and on GitHub; one choice per file.
+                    // ⤓ Pull's conflicts: changed here and on GitHub. Per file: 👁 Compare, Keep mine, Take GitHub's; with
+                    // several, mark some (or All) and decide them together (5.8.25).
                     val clashes by cv.conflicts.collectAsState()
-                    for (c in clashes) Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                        Text("⚠ ${c.path}: changed here and on GitHub" + when {
-                            c.theirsGone -> " (deleted there)"
-                            c.mineGone -> " (deleted here)"
-                            else -> ""
-                        }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TextButton(onClick = { cv.resolve(c, theirs = false) }, enabled = busy == null) { BtnLabel("Keep mine", symbol = "✓") }
-                            TextButton(onClick = { cv.resolve(c, theirs = true) }, enabled = busy == null) { BtnLabel("Take GitHub's", symbol = "⤓") }
+                    var marked by remember { mutableStateOf(setOf<String>()) }
+                    val chosen = clashes.filter { it.path in marked }
+                    if (clashes.size > 1) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.Center) {
+                        Text(if (chosen.isEmpty()) "${clashes.size} files in conflict" else "${chosen.size} of ${clashes.size} marked", style = MaterialTheme.typography.titleSmall)
+                        TextButton(onClick = { marked = if (chosen.size == clashes.size) emptySet() else clashes.map { it.path }.toSet() }) {
+                            BtnLabel(if (chosen.size == clashes.size) "None" else "All", symbol = "☑", note = "Mark every file in conflict, or none")
                         }
+                        val none = off((busy != null) to WhyOff.WORKING, chosen.isEmpty() to "Mark files first (the boxes), or All.")
+                        TextButton(onClick = { cv.resolve(chosen, theirs = false); marked = emptySet() }, enabled = none == null, modifier = Modifier.whyOff(none)) {
+                            BtnLabel("Keep mine", symbol = "✓", note = "For the marked files: this project's versions stay; the next push sends them")
+                        }
+                        TextButton(onClick = { cv.resolve(chosen, theirs = true); marked = emptySet() }, enabled = none == null, modifier = Modifier.whyOff(none)) {
+                            BtnLabel("Take GitHub's", symbol = "⤓", note = "For the marked files: GitHub's versions replace this project's (↶ Undo a round brings them back)")
+                        }
+                    }
+                    for (c in clashes) Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (clashes.size > 1) androidx.compose.material3.Checkbox(checked = c.path in marked, onCheckedChange = { marked = if (it) marked + c.path else marked - c.path })
+                            Text("⚠ ${c.path}: changed here and on GitHub" + when {
+                                c.theirsGone -> " (deleted there)"
+                                c.mineGone -> " (deleted here)"
+                                else -> ""
+                            }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                        }
+                        // A to Z: Compare, Keep mine, Take GitHub's.
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(onClick = { cv.compare(c) }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) {
+                                BtnLabel("Compare", symbol = "👁", note = "Both versions line by line, before you choose")
+                            }
+                            TextButton(onClick = { cv.resolve(listOf(c), theirs = false) }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) {
+                                BtnLabel("Keep mine", symbol = "✓", note = "This project's version stays; the next push sends it")
+                            }
+                            TextButton(onClick = { cv.resolve(listOf(c), theirs = true) }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) {
+                                BtnLabel("Take GitHub's", symbol = "⤓", note = "GitHub's version replaces this project's")
+                            }
+                        }
+                    }
+                    val compared by cv.compared.collectAsState()
+                    compared?.let { cmp ->
+                        ScaledAlertDialog(
+                            onDismissRequest = { cv.compareSeen() },
+                            title = { ClosableTitle({ cv.compareSeen() }) { Text("👁 ${cmp.path}") } },
+                            text = {
+                                Column {
+                                    Text(cmp.note + " Red −: only here. Green +: only on GitHub.", style = MaterialTheme.typography.bodySmall)
+                                    // Only what differs, with two lines around it; long files stay readable.
+                                    val near = remember(cmp) {
+                                        val keep = BooleanArray(cmp.lines.size)
+                                        cmp.lines.forEachIndexed { i, l -> if (l.first != ' ') for (k in maxOf(0, i - 2)..minOf(cmp.lines.size - 1, i + 2)) keep[k] = true }
+                                        val out = ArrayList<Pair<Char, String>>()
+                                        var gap = false
+                                        cmp.lines.forEachIndexed { i, l -> if (keep[i]) { if (gap && out.isNotEmpty()) out += '…' to "⋯"; gap = false; out += l } else gap = true }
+                                        out.take(1500)
+                                    }
+                                    androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp).horizontalScroll(rememberScrollState())) {
+                                        items(near.size) { i ->
+                                            val (k, line) = near[i]
+                                            Text(
+                                                (when (k) { '-' -> "− "; '+' -> "+ "; '…' -> ""; else -> "  " }) + line,
+                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, softWrap = false,
+                                                color = when (k) { '-' -> MaterialTheme.colorScheme.error; '+' -> androidx.compose.ui.graphics.Color(0xFF2E7D32); else -> MaterialTheme.colorScheme.onSurfaceVariant },
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                            confirmButton = {},
+                        )
                     }
                     // A branch other than the main one: its changes can be asked into the main branch.
                     val target = remember(project, busy) { cv.gitTarget() } // read again after a push

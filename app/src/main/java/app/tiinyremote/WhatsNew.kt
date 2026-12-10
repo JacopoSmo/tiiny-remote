@@ -25,6 +25,7 @@ object WhatsNew {
         "5.8.25" to listOf(
             Item("🎨", "Two new styles", "Late Sunset and Pine Forest; the styles are A to Z now, without letters.", "settings", "Settings"),
             Item("🔘", "Switches on the right", "Every switch stands after its text, as on most phones."),
+            Item("👁", "Compare before you choose", "Code → GitHub: a Pull conflict shows both versions line by line; several files are decided at once.", "code", "Code"),
             Item("👆", "Hold a button", "It says what it does, without doing it: on Automate and Activity so far, page by page.", "automations", "Automate"),
         ),
         "5.8.24" to listOf(
