@@ -33,6 +33,8 @@ From a Slytherin run over the app's text, buttons and code:
   warm, for Late Sunset; Lora, with brush-like curves, for Pine Forest. They shared Ink & Paper's and Alpine Slate's.
 - **Greyed controls all say why:** some twenty buttons and switches that were greyed without a reason now give it
   on a tap.
+- **⚠ Issues, without false alarms:** the "WebSocket look" (a description the system test writes) no longer counts
+  as an issue; a routine check that couldn't connect says, as a timed-out one does, that it's routine.
 - **Under the bonnet:** Chat and Code share the one-image retry, the "no room" check and the thinking line; the gap
   jobs are built in one place for "All gaps" and the nightly pick; a lost connection is reported in one place.
 

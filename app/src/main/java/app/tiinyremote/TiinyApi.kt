@@ -412,7 +412,7 @@ class TiinyApi(url: String, private val key: String) {
             if (!routine || (lastRoutineProblem != problem && now - (routineSaid[problem] ?: 0L) > 600_000L)) {
                 if (routine) { lastRoutineProblem = problem; routineSaid[problem] = now }
                 ApiLog.add("$method $base$path\n  -> ${e.javaClass.simpleName}: ${e.message}" +
-                    if (routine && e is java.net.SocketTimeoutException) "\n  (a routine check: the Tiiny was busy, restarting or slow to answer, or the phone had just left the home network)" else "")
+                    if (routine && (e is java.net.SocketTimeoutException || e is java.net.ConnectException)) "\n  (a routine check: the Tiiny was busy, restarting or slow to answer, or the phone had just left the home network)" else "")
             }
             // Connected, but no answer in time: busy, not gone (a connection that fails says "failed to connect").
             val busy = e is java.net.SocketTimeoutException && e.message?.contains("connect", ignoreCase = true) != true
