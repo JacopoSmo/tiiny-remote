@@ -408,7 +408,6 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         val version = remember { AppUpdate.installed(ctx) }
         val secDisplay: @Composable () -> Unit = {
             Fold("set_display", "Display", listOf(LAYOUTS.firstOrNull { it.first == cur.layout }?.second, Look.STYLES.firstOrNull { it.first == cur.style }?.second, "text " + (TEXT_SCALES.firstOrNull { it.first == cur.textScale }?.second ?: "normal")).filterNotNull().joinToString(" · "), open = false) {
-            Explain("Changes apply right away.")
             // A–Z by name (a hint stays under its setting).
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Enter key sends messages in Chat and Code (Shift+Enter for a new line), for the hardware keyboard", modifier = Modifier.weight(1f))
@@ -765,7 +764,6 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 }
                 Switch(checked = nightOn, onCheckedChange = { nightOn = it; NightCheck.set(ctx, it); if (it) askIfNeeded() })
             }
-            Explain("The log (with Share) is on the Activity page.")
 
             }
         }

@@ -35,6 +35,8 @@ class TiinyApp : Application(), androidx.lifecycle.ViewModelStoreOwner {
         kotlin.concurrent.thread(name = "share-cleanup") {
             val old = System.currentTimeMillis() - 3_600_000
             java.io.File(cacheDir, "share").listFiles()?.filter { it.lastModified() < old }?.forEach { it.deleteRecursively() }
+            // A camera photo left behind (5.8.26): Android ended the app while the camera was open, so it was never read and deleted.
+            java.io.File(cacheDir, "camera").listFiles()?.filter { it.lastModified() < old }?.forEach { it.delete() }
         }
         // The log from before this start (encrypted on the phone), unless turned off in Privacy and backup.
         LogKeep.start(this, runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?")

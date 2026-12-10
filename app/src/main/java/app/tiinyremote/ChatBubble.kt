@@ -208,7 +208,7 @@ internal fun ChatBubble(
                         }
                     }
                     if (onTranslate != null && appErrorOf(m.text) == null) Box {
-                        TextButton(onClick = { langs = true }) { BtnLabel("Translate", TranslateIcon) }
+                        TextButton(onClick = { langs = true }) { BtnLabel("Translate", symbol = SIGN_TRANSLATE) }
                         ScaledDropdownMenu(expanded = langs, onDismissRequest = { langs = false }) {
                             for (lang in TRANSLATE_LANGUAGES) {
                                 DropdownMenuItem(text = { Text(lang) }, onClick = { langs = false; onTranslate(lang) })

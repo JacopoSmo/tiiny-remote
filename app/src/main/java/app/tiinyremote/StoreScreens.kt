@@ -96,7 +96,7 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
                     )
                     Row {
                         if (waits) {}
-                        else if (d.failed) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Try again", Icons.Filled.Refresh) }
+                        else if (d.failed) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Try again", symbol = SIGN_REFRESH) }
                         else if (d.paused) TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel("Resume", Icons.Filled.PlayArrow) }
                         else TextButton(onClick = { vm.pauseDownload(d) }) { BtnLabel("Pause", symbol = "⏸") }
                         Spacer(Modifier.weight(1f))
@@ -368,7 +368,7 @@ internal fun StoreList(
                 }
             },
             confirmButton = { Button(onClick = { vm.download(m.id, m.name); confirm = null }) { BtnLabel("Download", symbol = "⤓") } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { BtnLabel("Cancel", Icons.Filled.Close) } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
 }

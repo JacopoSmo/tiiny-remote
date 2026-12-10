@@ -22,6 +22,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.26" to listOf(
+            Item("✕", "One sign per word", "Cancel, Undo, Save, Edit, Load and others show the same sign on every page."),
+            Item("🧹", "Fewer grey lines", "Lines that only repeated \"?\" or the long-press notes are gone."),
+        ),
         "5.8.25" to listOf(
             Item("🎨", "Two new styles", "Late Sunset and Pine Forest; the styles are A to Z now, without letters.", "settings", "Settings"),
             Item("🔘", "Switches on the right", "Every switch stands after its text, as on most phones."),

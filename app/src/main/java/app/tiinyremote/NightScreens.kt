@@ -99,7 +99,7 @@ internal fun NightShiftSettings(s: UiState, vm: MainViewModel, st: StudioViewMod
         Switch(checked = cur.nightShift, enabled = nas || cur.nightShift, onCheckedChange = { vm.setDisplay(cur.copy(nightShift = it)) })
     }
     if (!cur.nightShift && !nas) Text(
-        "Needs the NAS agent: Automate → Connectors → NAS agent.",
+        WhyOff.NAS,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

@@ -160,10 +160,10 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     Explain("Backup: settings, chats, the Gallery, voices, Code projects and automations, encrypted on this phone with a " +
             "backup password and kept by the NAS agent (the newest five). The NAS can't read it; without the password nobody can.")
     // Without the NAS agent the buttons stay, greyed, with where to set it up.
-    if (!c.nasReady) Text("Needs the NAS agent: Automate → Connectors → NAS agent.", style = MaterialTheme.typography.bodySmall)
+    if (!c.nasReady) Text(WhyOff.NAS, style = MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { makeAsk = true }, enabled = busy == null && c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to "Needs the NAS agent: Automate → Connectors.", (busy != null) to WhyOff.WORKING))) { BtnLabel("Back up now", symbol = "📦") }
-        OutlinedButton(onClick = { refresh() }, enabled = busy == null && c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to "Needs the NAS agent: Automate → Connectors.", (busy != null) to WhyOff.WORKING))) { BtnLabel("Reload", symbol = SIGN_REFRESH) }
+        OutlinedButton(onClick = { makeAsk = true }, enabled = busy == null && c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to WhyOff.NAS, (busy != null) to WhyOff.WORKING))) { BtnLabel("Back up now", symbol = "📦") }
+        OutlinedButton(onClick = { refresh() }, enabled = busy == null && c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to WhyOff.NAS, (busy != null) to WhyOff.WORKING))) { BtnLabel("Reload", symbol = SIGN_REFRESH) }
     }
     // 📅 The weekly backup by itself (5.8.21): needs the password remembered (sealed with this phone's key).
     var autoOn by remember { mutableStateOf(AutoBackup.on(ctx)) }

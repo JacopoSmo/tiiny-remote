@@ -556,7 +556,7 @@ fun AppRoot(vm: MainViewModel) {
             title = { Text("Rename chat") },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
             confirmButton = { TextButton(onClick = { st.renameChat(c.id, name); renaming = null }) { BtnLabel("Save", symbol = "✓") } },
-            dismissButton = { TextButton(onClick = { renaming = null }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },
+            dismissButton = { TextButton(onClick = { renaming = null }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
 
@@ -582,7 +582,7 @@ fun AppRoot(vm: MainViewModel) {
                     TextButton(onClick = { vm.answerFaultWarn("silence") }) { BtnLabel("Don't warn again", symbol = "✓") }
                 }
             },
-            dismissButton = { TextButton(onClick = { vm.answerFaultWarn("cancel") }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },
+            dismissButton = { TextButton(onClick = { vm.answerFaultWarn("cancel") }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
 
@@ -599,7 +599,7 @@ fun AppRoot(vm: MainViewModel) {
                 )
             },
             confirmButton = { TextButton(onClick = { vm.confirmSwap() }) { BtnLabel("Unload & load", symbol = "⇄") } },
-            dismissButton = { TextButton(onClick = { vm.cancelSwap() }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },
+            dismissButton = { TextButton(onClick = { vm.cancelSwap() }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
 }

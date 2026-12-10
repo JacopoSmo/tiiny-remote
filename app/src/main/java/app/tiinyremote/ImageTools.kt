@@ -222,7 +222,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     var before by remember(edit) { mutableStateOf<String?>(null) } // the prompt before "Improve", for Undo
     var images by remember { mutableStateOf<List<PickedImage>>(emptyList()) }
     var aspect by rememberSaveable(edit) { mutableStateOf(st.setting(if (edit) "img.aspect.edit" else "img.aspect", if (edit) "src" else "1:1")) }
-    var res by rememberSaveable { mutableStateOf(st.setting("img.res", "768").toInt()) }
+    var res by rememberSaveable { mutableStateOf(st.setting("img.res", "768").toIntOrNull() ?: 768) }
     var n by rememberSaveable { mutableStateOf(1) }
     var transparent by rememberSaveable { mutableStateOf(false) }
     var advanced by remember { mutableStateOf(false) }
@@ -311,7 +311,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         }
         before?.let { old ->
             Spacer(Modifier.width(8.dp))
-            TextButton(onClick = { prompt = TextFieldValue(old, TextRange(old.length)); before = null }) { BtnLabel("Undo", symbol = "↩") }
+            TextButton(onClick = { prompt = TextFieldValue(old, TextRange(old.length)); before = null }) { BtnLabel("Undo", symbol = "↶") }
         }
     }
     if (qwenImage && pe != null) Hint("✦ uses ${pe.name}, made for Qwen-Image's ${if (edit) "edits" else "prompts"}.")

@@ -125,7 +125,7 @@ fun SettingsSections(sections: List<Pair<String, @Composable () -> Unit>>) {
         justDragged = { System.currentTimeMillis() - endedAt < 400 },
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Explain("Long-press a title and drag to reorder.", modifier = Modifier.weight(1f))
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
         val az = SettingsOrder.az(keys)
         if (order != az) TextButton(onClick = { order = az; SettingsOrder.save(ctx, az) }) { BtnLabel("A–Z", symbol = "↺") }
     }

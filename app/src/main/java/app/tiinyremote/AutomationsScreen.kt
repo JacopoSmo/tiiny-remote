@@ -312,7 +312,6 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
     }
     if (all0.isEmpty()) Text("No results yet. Run an automation, or wait for its time.", style = MaterialTheme.typography.bodyMedium)
     else if (all.isEmpty()) Text("No result matches.", style = MaterialTheme.typography.bodyMedium)
-    else if (marked.isEmpty()) Explain("Long-press a result to mark it (then tap others): share or delete several at once.")
     var lastGroup: String? = null
     for (r in runs) androidx.compose.runtime.key(r.id) {
         if (sort == "name" && r.name != lastGroup) {
@@ -504,7 +503,7 @@ private fun AutomationEditor(
                         (timed && normTime(a.time) == null) to "Enter a time, e.g. 07:00.",
                         (timed && a.days.isEmpty()) to "Pick at least one day.",
                         (a.kind == "agent" && a.tools.isEmpty()) to "Pick at least one tool.",
-                        (a.where == "nas" && !conn.nasReady) to "Needs the NAS agent: Automate → Connectors.",
+                        (a.where == "nas" && !conn.nasReady) to WhyOff.NAS,
                     ),
                 )) { BtnLabel("Save", symbol = "✓", note = "Keep the changes") }
         },

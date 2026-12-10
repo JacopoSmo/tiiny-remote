@@ -364,7 +364,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                 )
             },
             confirmButton = { DangerButton("Delete", onClick = { vm.deleteModel(m); deleteM = null }) },
-            dismissButton = { TextButton(onClick = { deleteM = null }) { BtnLabel("Cancel", Icons.Filled.Close) } },
+            dismissButton = { TextButton(onClick = { deleteM = null }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
     info?.let { m -> ModelInfoDialog(m, onReinstall = { vm.reinstall(m) }) { info = null } }
@@ -385,11 +385,11 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                     OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name in this app") })
                 }
             },
-            confirmButton = { TextButton(onClick = { vm.renameModel(m.id, name); renameM = null }) { BtnLabel("Save", Icons.Filled.Check) } },
+            confirmButton = { TextButton(onClick = { vm.renameModel(m.id, name); renameM = null }) { BtnLabel("Save", symbol = "✓") } },
             dismissButton = {
                 Row {
                     TextButton(onClick = { vm.renameModel(m.id, ""); renameM = null }) { BtnLabel("Use original", symbol = SIGN_REFRESH) }
-                    TextButton(onClick = { renameM = null }) { BtnLabel("Cancel", Icons.Filled.Close) }
+                    TextButton(onClick = { renameM = null }) { BtnLabel("Cancel", symbol = "✕") }
                 }
             },
         )
@@ -605,8 +605,8 @@ internal fun ModelCard(
                     when {
                         working || m.status == "loading" -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                         m.running -> OutlinedButton(onClick = onUnload, modifier = Modifier.fillMaxWidth()) { BtnLabel("Unload", symbol = "■") }
-                        unavailable -> TextButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { BtnLabel("Try again", androidx.compose.material.icons.Icons.Filled.Refresh) }
-                        else -> Button(onClick = onLoad, modifier = Modifier.fillMaxWidth()) { BtnLabel("Load", androidx.compose.material.icons.Icons.Filled.PlayArrow) }
+                        unavailable -> TextButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { BtnLabel("Try again", symbol = SIGN_REFRESH) }
+                        else -> Button(onClick = onLoad, modifier = Modifier.fillMaxWidth()) { BtnLabel("Load", symbol = SIGN_PLAY) }
                     }
                 }
             }

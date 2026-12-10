@@ -189,7 +189,7 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                 androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = { onClose(); st.delete(e) }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
                     if (name != null) TextButton(onClick = { onClose(); st.editThis(name) }) {
-                        BtnLabel("Edit", androidx.compose.material.icons.Icons.Filled.Edit)
+                        BtnLabel("Edit", symbol = "✎")
                     }
                     if (name != null) TextButton(onClick = { onClose(); st.sendToChat(e, name) }) {
                         BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send)

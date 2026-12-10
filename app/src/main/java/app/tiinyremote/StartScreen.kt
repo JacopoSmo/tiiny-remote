@@ -235,7 +235,6 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
                 onClick = { order = original; StartOrder.save(ctx, null) },
                 modifier = Modifier.padding(top = 6.dp),
             ) { BtnLabel("Original order", symbol = SIGN_REFRESH) }
-            Explain("Long-press a card to move it.", modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
         }
     }
 }

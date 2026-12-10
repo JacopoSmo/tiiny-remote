@@ -119,7 +119,7 @@ internal fun CreateHeader(current: String, setTool: (String) -> Unit, openGaller
                 FilterChip(selected = t == current, onClick = { if (t != current) setTool(t) }, label = { SignText(choiceLabel(icon, word)) })
             }
         } else Spacer(Modifier.weight(1f))
-        TextButton(onClick = { openGallery(current) }) { BtnLabel("Gallery", GalleryIcon) }
+        TextButton(onClick = { openGallery(current) }) { BtnLabel("Gallery", symbol = SIGN_GALLERY) }
     }
 }
 
@@ -247,7 +247,6 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
             }
         }
         item {
-            if (results.isNotEmpty() && marked.isEmpty()) Explain("Long-press to mark several, then share or delete them.")
             Spacer(Modifier.padding(8.dp))
         }
     }

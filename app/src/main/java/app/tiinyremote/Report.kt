@@ -108,6 +108,6 @@ fun ReportDialog(s: UiState, onClose: () -> Unit) {
                 modifier = Modifier.whyOff(off(title.isBlank() to "Give it a title.", what.isBlank() to "Say what happened.")),
             ) { BtnLabel("Open GitHub", symbol = "↗") }
         },
-        dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", Icons.Filled.Close) } },
+        dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }

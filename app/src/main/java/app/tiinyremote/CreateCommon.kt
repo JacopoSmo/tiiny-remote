@@ -296,7 +296,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
                 else -> Button(
                     onClick = { vm.load(model) },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                ) { BtnLabel("Load", androidx.compose.material.icons.Icons.Filled.PlayArrow) }
+                ) { BtnLabel("Load", symbol = SIGN_PLAY) }
             }
         }
         return model
@@ -331,7 +331,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
                 when {
                     model.running -> {}
                     working -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else -> Button(onClick = { vm.load(model) }) { BtnLabel("Load", androidx.compose.material.icons.Icons.Filled.PlayArrow) }
+                    else -> Button(onClick = { vm.load(model) }) { BtnLabel("Load", symbol = SIGN_PLAY) }
                 }
             }
         }
