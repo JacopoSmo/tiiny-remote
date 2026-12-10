@@ -22,6 +22,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.27" to listOf(
+            Item("📰", "NAS agent 2.9.8", "News without a topic works in agent automations on the NAS too. Update: Connectors → Set up NAS, step 5.", "automations", "Automate"),
+        ),
         "5.8.26" to listOf(
             Item("✕", "One sign per word", "Cancel, Undo, Save, Edit, Load and others show the same sign on every page."),
             Item("👆", "Hold any button", "Every button in the app says what it does while you hold it, without doing it."),

@@ -1602,6 +1602,23 @@ class Agent296(unittest.TestCase):
         called.assert_not_called()
 
 
+class Agent298(unittest.TestCase):
+    """2.9.8: news without a topic asks for the top news, not for nothing."""
+
+    def test_headlines_without_a_topic(self):
+        asked = []
+
+        def fake_http(url, *a, **kw):
+            asked.append(url)
+            return 200, {}, json.dumps({"results": [{"title": f"T{i}", "url": f"https://x.example/{i}", "content": ""} for i in range(5)]}).encode()
+        with mock.patch.object(agent, "config", return_value={"searx_url": "https://searx.example"}), mock.patch.object(agent, "http", fake_http), \
+                mock.patch.object(agent, "searx_pace", lambda: None):
+            hits, via = agent.search("  ", news=True)
+        self.assertEqual(via, "SearXNG")
+        self.assertEqual(len(hits), 5)
+        self.assertIn("q=top%20news", asked[0])
+
+
 class Agent297(unittest.TestCase):
     """2.9.7: a locked Tiiny (502) is one night-check item, and the NPU isn't asked."""
 

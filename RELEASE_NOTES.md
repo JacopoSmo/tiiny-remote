@@ -10,6 +10,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.27
+- **NAS agent 2.9.8:** an agent automation on the NAS asking for news without a topic gets the top news (an empty
+  search went to SearXNG and failed). Update the agent: Automate → Connectors → Set up NAS, step 5.
+- An agent automation's news results are labelled as news, with their topic, for the model.
+
 ## What's new in 5.8.26
 From a Slytherin run over the app's text, buttons and code:
 - **One sign per word:** Cancel is ✕ everywhere, Undo ↶, Save ✓, Edit ✎; Load, Try again, Gallery and Translate each

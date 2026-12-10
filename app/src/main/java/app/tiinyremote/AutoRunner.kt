@@ -238,7 +238,7 @@ object AutoRunner {
             progress(if (name == "news") "News: $q" else "Searching: $q")
             val found = if (name == "news") WebSearch.news(s, q, "") else WebSearch.search(s, q, 6)
             allowedUrls += found.hits.map { it.url }
-            if (found.hits.isEmpty()) "Nothing found." else Safety.wrap(args.optString("query"), hitsText(found.hits), "web search")
+            if (found.hits.isEmpty()) "Nothing found." else Safety.wrap(q, hitsText(found.hits), if (name == "news") "news" else "web search")
         }
         "open_page" -> {
             val url = args.optString("url").trim()
