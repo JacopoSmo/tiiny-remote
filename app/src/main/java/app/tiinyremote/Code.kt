@@ -117,6 +117,13 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var menu by remember { mutableStateOf(false) }
     var projMenu by remember { mutableStateOf(false) }
     var newProject by remember { mutableStateOf(false) }
+    // Files from the phone (5.8.27): single files into the project, or a whole project from a .zip.
+    val pickFiles = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) cv.importFiles(uris)
+    }
+    val pickZip = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) cv.importZip(uri)
+    }
     var github by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     // Screenshots are blocked only while a file that looks secret is open (5.8.22; in 5.8.21 always in Code): FileEditor.
@@ -229,11 +236,15 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                 TextButton(onClick = { menu = false; onClick() }, enabled = enabled, modifier = Modifier.fillMaxWidth().hint(note)) {
                                     SignText(label, modifier = Modifier.fillMaxWidth())
                                 }
-                            // A to Z (5.8.22), Delete last: GitHub, New file, New project, Preview, Share, Undo, Clear.
+                            // A to Z (5.8.22), Delete last: Add files, GitHub, New file, New project, Preview, Project from a .zip, Share, Undo, Clear.
+                            Act("$SIGN_ADD Add files", current != null && busy == null, note = "Copy files from the phone into this project; nothing is overwritten") { pickFiles.launch(arrayOf("*/*")) }
                             Act("🐙 GitHub…", note = "Copy a repository, pull, push, or make a pull request") { github = true }
                             Act("📄 New file", current != null, note = "Write a file into this project yourself") { editing = "" }
                             Act("$SIGN_ADD New project", note = "An empty project with its own files and chat") { newProject = true }
                             Act("$SIGN_PLAY Preview (web page)", cv.previewFile() != null, note = "Show the project's web page (index.html) here") { preview = true }
+                            Act("⤓ Project from a .zip", busy == null, note = "A new project from a .zip on the phone (the opposite of Share as .zip)") {
+                                pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+                            }
                             Act("$SIGN_SHARE Share as .zip", files.isNotEmpty() && busy == null, note = "Pack the project's files and send them to another app") {
                                 // Packed off the screen's thread (a big project takes a while), then shared.
                                 searchScope.launch {

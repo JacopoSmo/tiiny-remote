@@ -25,6 +25,12 @@ Download the .apk below on your phone and open it to install or update (or in th
   grader for five of its eight grades and tested nothing long tasks need. Its results stay in the statistics, under
   "until 5.8.26"; every model owes the new one once (Test automations do it by themselves). The Quick check is the
   nine checked tasks; a new Quality set gets six harder checked tasks from the app (three before).
+- **Code, files from the phone:** ⋮ → ＋ Add files copies files into the project (a name already there gets -2, nothing
+  is overwritten); ⋮ → ⤓ Project from a .zip makes a new project from a .zip, the opposite of Share as .zip (up to
+  2,000 files, 20 MB each; one folder around everything goes).
+- **Models on narrow screens:** a model's name keeps its line; its buttons move below it when there's no room beside
+  (they had squeezed the name to one letter a line).
+- **Automate, news without a topic:** a process now reads the top stories, as its field says, on the phone and on the NAS.
 - **Quality answers repeat:** every answer is asked with a fixed seed (the Tiiny passes it to the model), so the
   same model gives the same answer next month and grades compare; Qwen models are asked at their model card's
   temperature (0.3 while thinking was near what Qwen warns makes them repeat).
