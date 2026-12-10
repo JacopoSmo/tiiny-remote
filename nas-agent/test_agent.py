@@ -1600,3 +1600,21 @@ class Agent296(unittest.TestCase):
             agent.preload_tick()
         self.assertEqual(agent.PRELOADED, set())  # tried again at the next tick
         called.assert_not_called()
+
+
+class Agent297(unittest.TestCase):
+    """2.9.7: a locked Tiiny (502) is one night-check item, and the NPU isn't asked."""
+
+    def test_locked_is_one_item(self):
+        asked = []
+
+        def fake(path, **kw):
+            asked.append(path)
+            raise RuntimeError("The Tiiny didn't answer (HTTP 502, also when tried again)")
+        with mock.patch.object(agent, "config", return_value={}), mock.patch.object(agent, "tiiny", fake), \
+                mock.patch.object(agent, "tiiny_host", return_value=""), mock.patch.object(agent, "mailboxes", return_value=[]):
+            r = agent.night_check("normal")
+        bad = [i for i in r["items"] if not i["ok"]]
+        self.assertEqual([i["name"] for i in bad], ["Tiiny"])
+        self.assertEqual(bad[0]["detail"], agent.LOCKED_TEXT)
+        self.assertNotIn("/api/v1/npu/status", asked)
