@@ -103,6 +103,7 @@ object TempTest {
             if (stopped()) break
             step("$name: thinking alone…")
             val a = ask(c, model.id, mode, JSONArray().put(user(q)), think, think = true, stopAtThink = true)
+            if (stopped()) break // a request cut by Stop says nothing
             if (a.why != null && a.why != "wrote on") { lines += "$name: the thinking request failed (${a.why})."; continue }
             if (a.reasoning.isBlank()) { lines += "$name: one request ${secs(one.seconds)} (${if (one.right) "right" else "wrong"}); the model didn't think, so there's nothing to split."; continue }
             stops = (stops ?: true) && a.why == null
@@ -110,6 +111,7 @@ object TempTest {
             step("$name: the answer, continued…")
             val b = ask(c, model.id, mode, JSONArray().put(user(q)).put(JSONObject().put("role", "assistant").put("content", "<think>\n${a.reasoning.trim()}\n</think>\n\n")),
                 answer, think = true) { it.put("continue_final_message", true).put("add_generation_prompt", false) }
+            if (stopped()) break
             // Continued for real: it answered, and without thinking it all through again.
             val took = b.why == null && !b.thought
             continues = (continues ?: true) && took
@@ -129,6 +131,7 @@ object TempTest {
         continues?.let { lines += "Continues a started answer: " + if (it) "yes" else "no ($whyNot)" }
         if (reuse.isNotEmpty()) lines += "Reading again: $reuse."
         lines += when {
+            stopped() -> "No verdict: the test was stopped."
             continues == true && stops == true -> "The split works on this Tiiny" + (extra.maxOfOrNull { it.second }?.let { "; it added at most ${secs(maxOf(0.0, it))} here" } ?: "") +
                 ". One sum says little about quality: the times and the two yes are what counts."
             continues == false || stops == false -> "The real split isn't possible on this Tiiny as it is; \"handed over\" works anywhere, at the times above."
@@ -186,13 +189,13 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (state.running) StopButton(onClick = { TempTest.stopNow() }, text = "Stop the temperature test", note = "Ends after the request that's running")
+        if (state.running) StopButton(onClick = { TempTest.stopNow() }, text = "Stop the temperature test", note = "Stops the request that's running; no verdict then")
         else OutlinedButton(
             onClick = { model?.let { TempTest.start(ctx, st, it) } },
             enabled = model != null && s.device == DeviceState.ONLINE,
             modifier = Modifier.whyOff(off((s.device != DeviceState.ONLINE) to WhyOff.TIINY, (model == null) to "Load a chat model that thinks first (Models).")).fillMaxWidth()
                 .hint("Asks one sum three ways, twice, and times them; a few minutes"),
-        ) { Text("▶ Temperature test") }
+        ) { BtnLabel("Temperature test", symbol = SIGN_PLAY) }
     }
     if (state.running) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
