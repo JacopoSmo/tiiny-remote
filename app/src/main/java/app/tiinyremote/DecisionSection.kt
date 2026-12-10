@@ -206,7 +206,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol("s per question", { if (it.medianSec.isNaN()) "—" else SpeedMath.f(it.medianSec) }, { it.medianSec }, higherBetter = false),
                             StatCol("NPU", { if (it.npu.isNaN()) "—" else "${Math.round(it.npu)}%" }, { it.npu }, higherBetter = false),
                             StatCol("Fits", { if (it.fits) "✓" else "too big" }),
-                            StatCol("Easy to helper", { if (it.easySent < 0) "—" else "${it.easySent}/4" + if (it.wrongSent > 0) " (+${it.wrongSent})" else "" }),
+                            StatCol("Easy to helper", { if (it.easySent < 0) "—" else "${it.easySent}/${it.asked / 3}" + if (it.wrongSent > 0) " (+${it.wrongSent})" else "" }),
                         ),
                         listOf(
                             StatSort("Best", DecisionTest.RANK),
@@ -230,7 +230,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                 }
                 Explain("Right: of 18 questions with a known depth (6 Low, 6 Medium, 6 High; 12 before 5.8.27). s per question: the median. NPU: its " +
                         "share when loaded; fits = at most ${DecisionTest.NPU_LIMIT.toInt()}%, as a decision model stays loaded beside " +
-                        "the chat model. Easy to helper (classification models): how many of the 4 easy questions it would send to " +
+                        "the chat model. Easy to helper (classification models): how many of the easy questions (a third of them) it would send to " +
                         "the helper; (+n) harder ones it would send too, the mistake that counts. Ranked: fitting first, then right " +
                         "answers, time and size.")
             }

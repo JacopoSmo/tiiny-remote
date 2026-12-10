@@ -104,10 +104,11 @@ object AutoRunner {
         val input = when (a.source) {
             "web", "news" -> {
                 progress("Searching…")
-                val q = a.sourceArg.ifBlank { a.instruction.take(120) }
+                // News without a topic: the top stories, as its field says (5.8.27; it searched for the instruction's words).
+                val q = a.sourceArg.ifBlank { if (a.source == "news") "" else a.instruction.take(120) }
                 val found = if (a.source == "news") WebSearch.news(s, q, "") else WebSearch.search(s, q, 8)
                 steps += "${sourceLabels[a.source]} via ${found.via}: ${found.hits.size} results"
-                "Results of a ${sourceLabels[a.source]} for \"$q\":\n" + Safety.wrap(q, hitsText(found.hits), "web search")
+                "Results of a ${sourceLabels[a.source]} for \"${q.ifBlank { "top stories" }}\":\n" + Safety.wrap(q.ifBlank { "top stories" }, hitsText(found.hits), "web search")
             }
             "calendar" -> {
                 progress("Reading the calendar…")

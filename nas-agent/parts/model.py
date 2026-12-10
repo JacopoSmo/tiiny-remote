@@ -195,8 +195,10 @@ def process(a, model, steps):
     src, arg = a.get("source", "none"), a.get("source_arg", "")
     data = ""
     if src in ("web", "news"):
-        q = arg or a.get("instruction", "")[:120]
+        # News without a topic: the top stories, as the app's field says (2.9.8; it searched for the instruction's words).
+        q = arg or ("" if src == "news" else a.get("instruction", "")[:120])
         hits, via = search(q, news=src == "news")
+        q = q or "top stories"
         steps.append(f"{src} via {via}: {len(hits)} results")
         data = f"Results of a {'news' if src == 'news' else 'web'} search for \"{q}\":\n" + hits_text(hits)
     elif src == "calendar":

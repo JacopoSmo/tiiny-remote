@@ -155,7 +155,7 @@ object DecisionTest {
     /** The ranking: fitting models first, then most right, fastest, smallest. */
     val RANK: Comparator<DecisionRecord> = compareBy<DecisionRecord> { if (fits(it.npu.takeIf { n -> !n.isNaN() })) 0 else 1 }
         // By share, not by count (5.8.27: results from the first 12 questions stand beside those from 18).
-        .thenByDescending { (it.right - it.failed).toDouble() / maxOf(1, it.asked) }
+        .thenByDescending { it.right.toDouble() / maxOf(1, it.asked) }
         .thenBy { if (it.medianSec.isNaN()) Double.MAX_VALUE else it.medianSec }
         .thenBy { if (it.npu.isNaN()) Double.MAX_VALUE else it.npu }
 
@@ -170,7 +170,7 @@ object DecisionTest {
 
 /**
  * One model's decision test: right answers of [asked], the median seconds per question, its NPU share, and for a
- * classification model how many of the easy questions it would send to the helper ([easySent] of 4) and how many
+ * classification model how many of the easy questions it would send to the helper ([easySent] of the easy third) and how many
  * harder ones too ([wrongSent], the mistake that counts); -1 for chat models.
  */
 data class DecisionRecord(
@@ -183,7 +183,7 @@ data class DecisionRecord(
     fun line() = "$name: $right of $asked right, " + (if (medianSec.isNaN()) "" else "${SpeedMath.f(medianSec)} s per question, ") +
         (if (npu.isNaN()) "NPU ?" else "${Math.round(npu)}% of the NPU") +
         (if (!fits) " (too big to keep loaded)" else "") + (if (failed > 0) ", $failed without an answer" else "") +
-        if (easySent >= 0) "; easy ones to the helper: $easySent of 4" + (if (wrongSent > 0) ", $wrongSent harder too" else "") else ""
+        if (easySent >= 0) "; easy ones to the helper: $easySent of ${asked / 3}" + (if (wrongSent > 0) ", $wrongSent harder too" else "") else ""
 
     fun json(): JSONObject = JSONObject().put("at", at).put("id", id).put("name", name).put("kind", kind).put("right", right)
         .put("asked", asked).put("failed", failed).put("easy", easySent).put("wrong", wrongSent).put("by", by)

@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 /** Models → ⓘ → Sampling: the model card's values, the long-task profile, or your own (5.8.27). */
 @Composable
@@ -25,13 +26,15 @@ internal fun SamplingBlock(m: ModelInfo) {
         if (changed == 0) return@LaunchedEffect
         kotlinx.coroutines.delay(1500)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { NasAgent.push(ctx) } }
+        changed = 0
+    }
+    // Closed within that moment: sent all the same.
+    androidx.compose.runtime.DisposableEffect(m.id) {
+        onDispose { if (changed != 0) AppScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { NasAgent.push(ctx.applicationContext) } } }
     }
     fun keep(o: Sampling.Own?) { own = o; Sampling.set(m.id, o); changed++ }
-    val preset = when (own) {
-        null -> "card"
-        Sampling.LONG -> "long"
-        else -> "own"
-    }
+    // What was chosen, kept by itself: own values that happen to equal the profile stay "Own values".
+    var preset by remember(m.id) { mutableStateOf(when (own) { null -> "card"; Sampling.LONG -> "long"; else -> "own" }) }
     Text("Sampling", style = MaterialTheme.typography.titleSmall)
     SettingDropdown(
         "", listOf(
@@ -40,11 +43,11 @@ internal fun SamplingBlock(m: ModelInfo) {
             "own" to "Own values",
         ), preset,
     ) {
+        preset = it
         keep(when (it) {
             "card" -> null
             "long" -> Sampling.LONG
-            // Starts from what's set now, a step off the profile so it reads as your own.
-            else -> (own ?: Sampling.LONG).let { o -> if (o == Sampling.LONG) o.copy(longOnly = false) else o }
+            else -> own ?: Sampling.LONG.copy(longOnly = false) // starts from what's set now
         })
     }
     val o = own

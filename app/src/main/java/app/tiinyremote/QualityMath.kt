@@ -594,7 +594,7 @@ object Measured {
         for (c in chats) if (!c.rate.isNaN() && c.alone) rates.getOrPut(c.model.substringAfterLast('/')) { ArrayList() } += c.rate
         // Per set of tasks, the latest grade (one number across sets mixed easy and hard tasks); the quick check (all
         // pass) says little and is left out, and a grade a model gave itself is marked.
-        val grade = quality.filter { it.set != QualityMath.QUICK && !it.average.isNaN() }.groupBy { it.model }
+        val grade = quality.filter { it.set != QualityMath.QUICK && it.set != QualityMath.QUICK_1 && !it.average.isNaN() }.groupBy { it.model }
             .mapValues { (_, l) -> l.groupBy { it.set }.values.map { g -> g.maxBy { it.at } } }
         val models = (rates.keys + jobs.keys + grade.keys).sorted()
         if (models.isEmpty()) return ""
@@ -604,7 +604,7 @@ object Measured {
                 code[m]?.let { "code ${SpeedMath.f(SpeedMath.median(it))} tok/s (speculative decoding: use this speed for coding tasks)" },
                 jobs[m]?.let { "helper job ${SpeedMath.f(it.average())} s" },
                 grade[m]?.joinToString(", ") { r ->
-                    (if (r.set == QualityMath.REFERENCE) "Reference" else "harder Quality set") + " quality ${SpeedMath.f(r.average)}/10 (" +
+                    (when (r.set) { QualityMath.REFERENCE -> "Reference"; QualityMath.REFERENCE_1 -> "Reference until 5.8.26"; else -> "harder Quality set" }) + " quality ${SpeedMath.f(r.average)}/10 (" +
                         (if (r.judge == m) "graded by itself, read with care" else "graded by ${r.judge}") + ")"
                 }?.ifBlank { null },
             ).joinToString(", ").let { "$m: $it" }
