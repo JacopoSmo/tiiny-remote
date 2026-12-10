@@ -7,8 +7,15 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.6** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.23 (NAS agent 2.9.7)
+- **A locked Tiiny is said as one thing:** after a restart the Tiiny answers 502 until it's unlocked. The System test
+  and the night checks now say "locked after a restart" once, instead of 7 ✗ for TiinyOS, Token count, Model Store, the
+  NAS agent and the NAS's Tiiny and NPU checks; the notice reads "Tiiny locked after a restart". The NAS agent no
+  longer asks the NPU while the Tiiny is locked.
+- Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5).
 
 ## What's new in 5.8.22
 - **The answer's row, A to Z:** ↻ Again with more room (after a cut-off, an answer with no room left, one the Tiiny

@@ -16,6 +16,7 @@ SEARX_OLD_DAYS = 120  # a SearXNG older than this is marked outdated (its engine
 # Nothing new starts after this (2.9.6): what runs then may take its own 30 s, so the app's 120 s wait for
 # /check?now=1 is kept.
 CHECK_DEADLINE_S = 75
+LOCKED_TEXT = "locked after a restart (it answers 502 until it's unlocked): Tiiny Remote unlocks it when it's next open at home"
 
 
 # ---------- unclean restart ----------
@@ -160,18 +161,22 @@ def night_check(app):
         item(name, False, f"not tested in time (nothing new starts after {CHECK_DEADLINE_S} s)")
         return True
 
+    locked = False
     try:
         tiiny("/v1/models", timeout=15, retries=False)
         item("Tiiny", True, "answers (unlocked)")
     except Exception as e:
-        item("Tiiny", False, e)
-    try:
-        n = tiiny("/api/v1/npu/status", timeout=10, retries=False).get("npu") or {}
-        reason = n.get("reason") or n.get("failure")
-        item("NPU", not isinstance(reason, dict),
-             f"fault: {reason.get('code', '')} {reason.get('message', '')}".strip() if isinstance(reason, dict) else "no fault reported")
-    except Exception as e:
-        item("NPU", False, e)
+        # 502 from the Tiiny's front: locked after a restart (2.9.7); said as that, and the NPU isn't asked then.
+        locked = "HTTP 502" in str(e)
+        item("Tiiny", False, LOCKED_TEXT if locked else e)
+    if not locked:
+        try:
+            n = tiiny("/api/v1/npu/status", timeout=10, retries=False).get("npu") or {}
+            reason = n.get("reason") or n.get("failure")
+            item("NPU", not isinstance(reason, dict),
+                 f"fault: {reason.get('code', '')} {reason.get('message', '')}".strip() if isinstance(reason, dict) else "no fault reported")
+        except Exception as e:
+            item("NPU", False, e)
     if tiiny_host():
         t = hottest()
         if TEMPS["state"] == "needs-key":
@@ -266,7 +271,10 @@ def run_check(app, push=False):
     bump("check", app)
     bad = [i for i in r["items"] if not i["ok"]]
     log(f"Night check ({app}): " + (f"{len(bad)} problem(s): " + ", ".join(i["name"] for i in bad) if bad else "all fine"))
-    if push and bad:
+    if push and len(bad) == 1 and bad[0]["name"] == "Tiiny" and bad[0]["detail"] == LOCKED_TEXT:
+        CTX.app = app
+        notify("Tiiny locked after a restart", "The Tiiny is locked after a restart. Tiiny Remote unlocks it when it's next open at home.")
+    elif push and bad:
         CTX.app = app
         # Only the names go out: a server's error text can carry a login name, and a public ntfy topic can be read by
         # anyone who guesses it. The details are in the app (Test → System test).
