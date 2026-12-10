@@ -71,6 +71,12 @@ def speed_job(jid, model, texts):
         out = chat_once(model, texts["job_system"], texts["job_text"], 700)
         if len(out) < 150:
             raise RuntimeError(f"{model.split('/')[-1]}: a summary of {len(out)} characters")
+        # What the summary must keep (2.9.8, sent by the app): quick but without the facts isn't the job done.
+        facts = [f for f in (texts.get("job_facts") or []) if isinstance(f, str)]
+        if facts:
+            kept = sum(1 for f in facts if re.search(f, out))
+            if kept < int(texts.get("job_facts_min", 0) or 0):
+                raise RuntimeError(f"{model.split('/')[-1]}: a summary that keeps only {kept} of {len(facts)} facts")
         return time.monotonic() - t0
     try:
         return once()

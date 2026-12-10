@@ -18,6 +18,18 @@ Download the .apk below on your phone and open it to install or update (or in th
   Automations now send a temperature at all (they sent none). The NAS agent 2.9.8 uses the same values.
 - **Temperature test (Test):** whether your Tiiny can split thinking and answer into two requests with their own
   temperatures, and what that costs in seconds, after a short and a long conversation.
+- **A new Reference for the Quality test:** thirteen tasks, nine of them with one right answer that the app checks
+  itself (arithmetic with times, reasoning, reading code, a tool call, the newer of two facts in a long text, staying
+  on task when the text says otherwise, saying what isn't there, data extraction, following instructions), and four a
+  grader grades (summary, translation, code, a German letter). The first Reference had become too easy, leaned on the
+  grader for five of its eight grades and tested nothing long tasks need. Its results stay in the statistics, under
+  "until 5.8.26"; every model owes the new one once (Test automations do it by themselves). The Quick check is the
+  nine checked tasks; a new Quality set gets six harder checked tasks from the app (three before).
+- **Speed test, the helper job:** the summary must keep at least 3 of 5 facts of the chat it condenses; a helper that
+  is quick but drops them no longer counts as the quicker helper.
+- **Decision test:** 18 questions (12 before), six of them not giving themselves away by length or tone; ranked by
+  share, so earlier results stand beside new ones. On Auto, a short follow-up ("And why?") is rated together with
+  the message before it.
 - **NAS agent 2.9.8:** an agent automation on the NAS asking for news without a topic gets the top news (an empty
   search went to SearXNG and failed). Update the agent: Automate → Connectors → Set up NAS, step 5.
 - An agent automation's news results are labelled as news, with their topic, for the model.

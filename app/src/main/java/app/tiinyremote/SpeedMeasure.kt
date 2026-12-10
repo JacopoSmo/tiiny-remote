@@ -35,6 +35,16 @@ object SpeedTexts {
         ).forEach { append(it).append("\n\n") }
     }
 
+    /**
+     * What a summary of that chat must keep (5.8.27): a helper that is quick but drops the facts isn't the better
+     * helper. Each is a pattern for one fact; [JOB_FACTS_MIN] of them must be in the summary for the job to count.
+     */
+    val JOB_FACTS = listOf("(?i)cascais", "(?i)fish|fisch", "120", "(?i)cooking|nata|kochkurs", "(?i)sunday|sonntag|\\b18\\b")
+    const val JOB_FACTS_MIN = 3
+
+    /** How many of [JOB_FACTS] the summary [out] keeps. */
+    fun jobFacts(out: String) = JOB_FACTS.count { Regex(it).containsMatchIn(out) }
+
     /** The long start of the repeated-start check: about 12,000 characters (four notes of the trip chat). */
     val PREFIX_TEXT: String = (1..4).joinToString("") { "Note $it of a long chat kept for reference:\n\n$JOB_TEXT" }
 
@@ -90,6 +100,8 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
             val t0 = System.nanoTime()
             val out = Tools.chatOnce(c, model, CONDENSE_SYSTEM, SpeedTexts.JOB_TEXT, 700, timeoutSec = 600)
             if (out.length < 150) throw MediaException("${model.substringAfterLast('/')}: a summary of ${out.length} characters")
+            val kept = SpeedTexts.jobFacts(out)
+            if (kept < SpeedTexts.JOB_FACTS_MIN) throw MediaException("${model.substringAfterLast('/')}: a summary that keeps only $kept of ${SpeedTexts.JOB_FACTS.size} facts")
             return (System.nanoTime() - t0) / 1e9
         }
         return try {

@@ -140,7 +140,7 @@ class QualityMathTest {
         assertEquals(false, QualityMath.tooEasy(listOf(r("a", 9.5), r("b", 8.2), r("c", 9.0), r("d", 7.0))))
         val rec = QualityRecord(1, "m", "J", 8.0, 2.0, mapOf("summary" to 8.0), set = "fresh1", note = "NPU fault")
         assertEquals(rec, QualityRecord.from(rec.json()))
-        assertEquals(QualityMath.REFERENCE, QualityRecord.from(org.json.JSONObject("{\"model\":\"m\"}")).set)
+        assertEquals(QualityMath.REFERENCE_1, QualityRecord.from(org.json.JSONObject("{\"model\":\"m\"}")).set) // kept before sets were named: the first Reference
         val raw = QualityRaw("J", emptyList(), emptyMap(), emptyMap(), "fresh1")
         assertEquals("fresh1", QualityMath.raw(QualityMath.rawJson(raw)).set)
     }

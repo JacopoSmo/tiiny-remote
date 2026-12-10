@@ -1245,14 +1245,16 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                             } else null
                             val decider = models.firstOrNull { it.isDecider && it.running }
                                 ?: wantD3?.takeIf { loadFirst(c, cfg, it, "picking the thinking depth") { m -> setStatus(id, m) } }
+                            // A short follow-up goes with the message before it, so "And why?" after a proof isn't taken for small talk.
+                            val toDecide = DecisionTest.followUp(question, _all.value[id].orEmpty().lastOrNull { it.role == "user" && it.text.trim() != question }?.text)
                             val byD3 = decided ?: if (decider != null && question.isNotBlank()) try {
-                                DecisionTest.d3(c, decider.id, question, timeoutSec = 5).first
+                                DecisionTest.d3(c, decider.id, toDecide, timeoutSec = 5).first
                             } catch (e: Exception) {
                                 null
                             } else null
                             val asked = byD3 ?: if (helper != null && cfg.autoAsksHelper && question.isNotBlank()) try {
                                 // At most 10 s: a helper that thinks long first mustn't hold up the answer.
-                                DecisionTest.helper(c, helper, question, timeoutSec = 10)
+                                DecisionTest.helper(c, helper, toDecide, timeoutSec = 10)
                             } catch (e: Exception) {
                                 null
                             } else null

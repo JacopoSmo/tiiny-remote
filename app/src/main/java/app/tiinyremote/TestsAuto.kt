@@ -19,9 +19,12 @@ import app.tiinyremote.Tests.Gaps
 
 // Tests: the switches (tests by themselves on the NAS) and Gaps.
 
-fun Tests.autoOn(level: String): Boolean = prefs.getBoolean("auto_$level", false)
+/** The switch's own name: the Reference and the quick check keep theirs when their tasks are renewed (5.8.27). */
+private fun autoKey(level: String) = "auto_" + when (level) { QualityMath.REFERENCE -> "reference"; QualityMath.QUICK -> "quick"; else -> level }
 
-fun Tests.setAuto(level: String, on: Boolean) = prefs.edit().putBoolean("auto_$level", on).apply()
+fun Tests.autoOn(level: String): Boolean = prefs.getBoolean(autoKey(level), false)
+
+fun Tests.setAuto(level: String, on: Boolean) = prefs.edit().putBoolean(autoKey(level), on).apply()
 
 /** The chat models a test makes sense for (no prompt enhancers), the recommended ones first. */
 fun Tests.testable(models: List<ModelInfo>): List<ModelInfo> {
@@ -254,7 +257,7 @@ fun Tests.keepQuality(
         }
     }
     if (open.isNotEmpty()) settleRenewals(raw.set, graded, started)
-    // The Reference holds the quick check's three tasks: a model without a quick check gets one from them.
+    // The Reference holds the quick check's tasks: a model without a quick check gets one from them.
     if (raw.set == QualityMath.REFERENCE) {
         val quick = QualityMath.QUICK_SET.tasks
         // Checked by an earlier test (not the run this one replaces, whose quick records go with it).
