@@ -596,6 +596,10 @@ object Measured {
         // pass) says little and is left out, and a grade a model gave itself is marked.
         val grade = quality.filter { it.set != QualityMath.QUICK && it.set != QualityMath.QUICK_1 && !it.average.isNaN() }.groupBy { it.model }
             .mapValues { (_, l) -> l.groupBy { it.set }.values.map { g -> g.maxBy { it.at } } }
+        // The Quality set in use: the one tested last. Grades from earlier sets were for easier tasks and don't compare
+        // (5.8.28: a model tested only on an old set stood there with "harder Quality set 10.0").
+        val fixed = setOf(QualityMath.REFERENCE, QualityMath.REFERENCE_1, QualityMath.QUICK, QualityMath.QUICK_1)
+        val currentSet = quality.filter { it.set !in fixed }.maxByOrNull { it.at }?.set
         val models = (rates.keys + jobs.keys + grade.keys).sorted()
         if (models.isEmpty()) return ""
         val lines = models.take(40).map { m ->
@@ -604,7 +608,12 @@ object Measured {
                 code[m]?.let { "code ${SpeedMath.f(SpeedMath.median(it))} tok/s (speculative decoding: use this speed for coding tasks)" },
                 jobs[m]?.let { "helper job ${SpeedMath.f(it.average())} s" },
                 grade[m]?.joinToString(", ") { r ->
-                    (when (r.set) { QualityMath.REFERENCE -> "Reference"; QualityMath.REFERENCE_1 -> "Reference until 5.8.26"; else -> "harder Quality set" }) + " quality ${SpeedMath.f(r.average)}/10 (" +
+                    (when (r.set) {
+                        QualityMath.REFERENCE -> "Reference"
+                        QualityMath.REFERENCE_1 -> "Reference until 5.8.26"
+                        currentSet -> "current harder Quality set"
+                        else -> "an earlier, easier Quality set (not comparable with the current one)"
+                    }) + " quality ${SpeedMath.f(r.average)}/10 (" +
                         (if (r.judge == m) "graded by itself, read with care" else "graded by ${r.judge}") + ")"
                 }?.ifBlank { null },
             ).joinToString(", ").let { "$m: $it" }

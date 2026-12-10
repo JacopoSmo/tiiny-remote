@@ -10,6 +10,16 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.28
+
+- **Recommendations, a new built-in set (10 Dec 2026):** second image pick FLUX 3 Image Klein (Artificial Analysis'
+  open-weights board: 1038, beside Qwen-Image-2.1 at 1046) instead of HiDream-O1-Image-Dev (807 there; the high
+  figure belonged to HiDream-O1-Image, which the Store doesn't have); the helper has one pick, Qwen3.5-9B-Turbo
+  (your tests: its helper job takes 11 s, Qwen3-4B's 18 s). It replaces a reviewed set once.
+- **What the review is told about your tests:** grades from an earlier Quality set are named as that ("earlier,
+  easier: not comparable") instead of standing beside the current set's as "harder Quality set" (a model tested only
+  on an old set showed 10.0).
+
 ## What's new in 5.8.27
 - **Sampling per model (Models → ⓘ → Sampling):** the temperature while a model thinks and the one for its answer.
   Model card (as before: Qwen's own values for Qwen models, nothing for the others), **Long tasks** (thinking 0.93,
