@@ -411,14 +411,14 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Explain("Changes apply right away.")
             // A–Z by name (a hint stays under its setting).
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = cur.enterSends, onCheckedChange = { vm.setDisplay(cur.copy(enterSends = it)) })
+                Text("Enter key sends messages in Chat and Code (Shift+Enter for a new line), for the hardware keyboard", modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(10.dp))
-                Text("Enter key sends messages in Chat and Code (Shift+Enter for a new line), for the hardware keyboard")
+                Switch(checked = cur.enterSends, onCheckedChange = { vm.setDisplay(cur.copy(enterSends = it)) })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = cur.explanations, onCheckedChange = { vm.setDisplay(cur.copy(explanations = it)) })
+                Text("Explanations: the grey lines that explain a screen (off: only \"?\" explains; warnings stay)", modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(10.dp))
-                Text("Explanations: the grey lines that explain a screen (off: only \"?\" explains; warnings stay)")
+                Switch(checked = cur.explanations, onCheckedChange = { vm.setDisplay(cur.copy(explanations = it)) })
             }
             var legend by remember { mutableStateOf(false) }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -546,9 +546,9 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             SecretField(tpw, { tpw = it }, "Tiiny password (the one tiiny login asks for)")
             Explain("Used to unlock the Tiiny directly. It goes only to the Tiiny and is stored encrypted on this phone.")
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = auto, onCheckedChange = { auto = it })
+                Text("Unlock automatically when the Tiiny is locked (at home or through WireGuard)", modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(10.dp))
-                Text("Unlock automatically when the Tiiny is locked (at home or through WireGuard)")
+                Switch(checked = auto, onCheckedChange = { auto = it })
             }
             DangerButton("Forget saved Tiiny login key", onClick = { vm.forgetTiinyLogin() }, twice = true)
             // The NAS fallback belongs to unlocking: right under it.
@@ -624,14 +624,14 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 if (s.vpn.wireguardInstalled) TextButton(onClick = { vm.openWireGuard() }) { BtnLabel("Open WireGuard", androidx.compose.material.icons.Icons.AutoMirrored.Filled.ExitToApp) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = autoVpn, onCheckedChange = { autoVpn = it })
+                Text("Switch the VPN on automatically when I'm away from home (or the Tiiny can't be reached)", modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(10.dp))
-                Text("Switch the VPN on automatically when I'm away from home (or the Tiiny can't be reached)")
+                Switch(checked = autoVpn, onCheckedChange = { autoVpn = it })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = offHome, onCheckedChange = { offHome = it }, enabled = autoVpn, modifier = Modifier.whyOff(off(!autoVpn to "Switch on \"Switch the VPN on automatically\" first.")))
+                Text("…and off again when I'm back on my home network", modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(10.dp))
-                Text("…and off again when I'm back on my home network")
+                Switch(checked = offHome, onCheckedChange = { offHome = it }, enabled = autoVpn, modifier = Modifier.whyOff(off(!autoVpn to "Switch on \"Switch the VPN on automatically\" first.")))
             }
             Explain("Home is recognised by your Wi-Fi having the Tiiny's address range (e.g. 192.168.3.x); no location " +
                     "access is needed. Automatic switching runs while this app is open and pauses for 10 minutes after " +

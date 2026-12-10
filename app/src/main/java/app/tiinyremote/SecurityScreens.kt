@@ -42,6 +42,8 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     // ---- App lock
     var lockWhy by remember { mutableStateOf<String?>(null) }
     Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("App lock: fingerprint, face or the phone's screen lock to open Tiiny Remote. Code projects and the projects' documents are then sealed on the phone too, like encrypted chats.", modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(10.dp))
         Switch(checked = cur.appLock, onCheckedChange = { on ->
             if (!on) { vm.setDisplay(cur.copy(appLock = false)); CodeSeal.setOn(ctx, false) }
             else {
@@ -49,17 +51,15 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
                 if (why != null) lockWhy = why else { vm.setDisplay(cur.copy(appLock = true)); CodeSeal.setOn(ctx, true) }
             }
         })
-        Spacer(Modifier.width(10.dp))
-        Text("App lock: fingerprint, face or the phone's screen lock to open Tiiny Remote. Code projects and the projects' documents are then sealed on the phone too, like encrypted chats.")
     }
     lockWhy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
     if (cur.appLock) SettingDropdown("Lock", LOCK_AFTER, cur.lockAfter.toString()) { vm.setDisplay(cur.copy(lockAfter = it.toInt())) }
 
     // ---- Recent apps
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Switch(checked = cur.hideRecents, onCheckedChange = { vm.setDisplay(cur.copy(hideRecents = it)) })
+        Text("🙈 Hide in recent apps: no preview of the app there", modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
-        Text("🙈 Hide in recent apps: no preview of the app there")
+        Switch(checked = cur.hideRecents, onCheckedChange = { vm.setDisplay(cur.copy(hideRecents = it)) })
     }
     if (cur.hideRecents && android.os.Build.VERSION.SDK_INT < 33) Text(
         "⚠ On this phone (Android 12 or older) it also blocks screenshots and screen recordings of the app.",
@@ -69,9 +69,9 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     // ---- The log across restarts
     var keepLog by remember { mutableStateOf(LogKeep.on(ctx)) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Switch(checked = keepLog, onCheckedChange = { keepLog = it; LogKeep.setOn(ctx, it) })
+        Text("Keep the log after a restart: the newest ${LogKeep.KEEP} entries, encrypted on this phone, without keys or passwords. Off deletes them.", modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
-        Text("Keep the log after a restart: the newest ${LogKeep.KEEP} entries, encrypted on this phone, without keys or passwords. Off deletes them.")
+        Switch(checked = keepLog, onCheckedChange = { keepLog = it; LogKeep.setOn(ctx, it) })
     }
 
     // ---- 🌐 Sites allowed (5.8.22): those you allowed for the chat and for Code's previews, each with ⊘ Revoke.
@@ -169,13 +169,13 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     var autoOn by remember { mutableStateOf(AutoBackup.on(ctx)) }
     var autoAsk by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("📅 Back up weekly by itself: at night, while charging, on the home Wi-Fi. Uses the backup password remembered on this phone.", modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(10.dp))
         Switch(checked = autoOn, enabled = c.nasReady, onCheckedChange = { on ->
             // No password remembered, or one from before 5.8.21 shorter than 12: a new one first.
             if (on && (store.backupPassword()?.length ?: 0) < 12) autoAsk = true
             else { autoOn = on; AutoBackup.set(ctx, on) }
         })
-        Spacer(Modifier.width(10.dp))
-        Text("📅 Back up weekly by itself: at night, while charging, on the home Wi-Fi. Uses the backup password remembered on this phone.")
     }
     // Turned on with an older, shorter password (before this check): it doesn't run until there's a new one.
     if (autoOn && (store.backupPassword()?.length ?: 0) < 12) Row(verticalAlignment = Alignment.CenterVertically) {

@@ -388,10 +388,10 @@ private fun AutomationEditor(
                 // 1. When
                 Text("When", style = MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = timed, onCheckedChange = { timed = it; a = a.copy(time = if (it) a.time.ifBlank { "07:00" } else "") })
-                    Spacer(Modifier.width(8.dp))
                     // One label that doesn't flip: a switch saying "Only when I tap Run" while off read as the opposite.
-                    Text("At a set time" + if (timed) "" else " (off: only when you tap Run now)", style = MaterialTheme.typography.bodyMedium)
+                    Text("At a set time" + if (timed) "" else " (off: only when you tap Run now)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
+                    Switch(checked = timed, onCheckedChange = { timed = it; a = a.copy(time = if (it) a.time.ifBlank { "07:00" } else "") })
                 }
                 if (timed) {
                     OutlinedTextField(
@@ -428,9 +428,9 @@ private fun AutomationEditor(
                         "email" -> {
                             SettingDropdown("From the last", listOf("12" to "12 hours", "24" to "24 hours", "72" to "3 days", "168" to "7 days"), a.sourceArg) { a = a.copy(sourceArg = it) }
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Only unread", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Spacer(Modifier.width(10.dp))
                                 Switch(checked = a.unreadOnly, onCheckedChange = { a = a.copy(unreadOnly = it) })
-                                Spacer(Modifier.width(8.dp))
-                                Text("Only unread", style = MaterialTheme.typography.bodyMedium)
                             }
                             if (!conn.emailReady) Text("Set up email under Connectors first.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
@@ -459,9 +459,9 @@ private fun AutomationEditor(
                     a.model,
                 ) { a = a.copy(model = it) }
                 if (a.model.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Load it if needed (never unloads another model)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
                     Switch(checked = a.loadModel, onCheckedChange = { a = a.copy(loadModel = it) })
-                    Spacer(Modifier.width(8.dp))
-                    Text("Load it if needed (never unloads another model)", style = MaterialTheme.typography.bodyMedium)
                 }
                 // 4. Task
                 Text(if (a.kind == "agent") "Goal" else "What to do with it", style = MaterialTheme.typography.titleMedium)
@@ -475,14 +475,14 @@ private fun AutomationEditor(
                 val notifyCtx = LocalContext.current
                 val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Notify me with the result (failures always notify)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
                     Switch(checked = a.notify, onCheckedChange = {
                         a = a.copy(notify = it)
                         if (it && android.os.Build.VERSION.SDK_INT >= 33 &&
                             androidx.core.content.ContextCompat.checkSelfPermission(notifyCtx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
                         ) askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     })
-                    Spacer(Modifier.width(8.dp))
-                    Text("Notify me with the result (failures always notify)", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         },

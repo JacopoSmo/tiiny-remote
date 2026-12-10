@@ -10,6 +10,13 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.25
+- **Switches on the right:** every switch now stands after its text, on the right, across the app (some were on the
+  left: Privacy and backup, Unlocking, WireGuard VPN, Display, Automate's editor, Create's options).
+- **Styles without letters, A to Z, and two new ones:** Alpine Slate, Graphite & Brass, Ink & Paper, **Late Sunset**
+  (warm dusk greys with terracotta and rose, serif titles), **Pine Forest** (forest greens with moss, rounded titles),
+  Wallpaper; each light or dark.
+
 ## What's new in 5.8.24
 - **Choosing a source, the same everywhere:** 📷 Camera, Gallery (what you made) and 🖼 Photos (the phone's), A to Z,
   on Describe, Edit, Read text, 3D, Video's first frame and Translate; Describe and Edit had no Gallery, and Create's

@@ -191,15 +191,15 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(110.dp),
                             )
                             Spacer(Modifier.width(12.dp))
-                            Switch(checked = b.ssl, onCheckedChange = { set(b.copy(ssl = it, port = if (it) 993 else 143, pin = if (it) false else b.pin)) })
-                            Spacer(Modifier.width(6.dp))
                             Text(if (b.ssl) "SSL/TLS" else "STARTTLS", style = MaterialTheme.typography.bodySmall)
+                            Spacer(Modifier.width(6.dp))
+                            Switch(checked = b.ssl, onCheckedChange = { set(b.copy(ssl = it, port = if (it) 993 else 143, pin = if (it) false else b.pin)) })
                         }
                         // Proton's Bridge (or another server with its own certificate): STARTTLS with the certificate pinned.
                         if (!b.ssl) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Own certificate (Proton Bridge): pinned the first time", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            Spacer(Modifier.width(10.dp))
                             Switch(checked = b.pin, onCheckedChange = { set(b.copy(pin = it)) })
-                            Spacer(Modifier.width(6.dp))
-                            Text("Own certificate (Proton Bridge): pinned the first time", style = MaterialTheme.typography.bodySmall)
                         }
                         var forgetMail by remember { mutableStateOf(false) }
                         if (b.pin) TextButton(onClick = { forgetMail = true }) { BtnLabel("Forget certificate", symbol = "⊘") }

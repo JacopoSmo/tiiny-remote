@@ -88,7 +88,7 @@ data class AppSettings(
     val startScreen: String = "last",
     /** The sidebar's top part, in your order (section numbers, comma-separated); Activity, Models and Settings stay below. */
     val navOrder: String = "",
-    /** Display → Style: "wallpaper" (Android's colours from the wallpaper) or a designed look "a", "b", "c" (Look.kt). */
+    /** Display → Style: "wallpaper" (Android's colours from the wallpaper) or a designed look "a", "b", "c", "sunset", "pine" (Look.kt). */
     val style: String = "wallpaper",
     /** Display → Pictograms: one family of line icons instead of the phone's colour emoji. */
     val lineIcons: Boolean = false,
