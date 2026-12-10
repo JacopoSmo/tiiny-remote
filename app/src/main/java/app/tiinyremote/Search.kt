@@ -38,8 +38,8 @@ object Find {
 }
 
 @Composable
-fun SearchButton(onClick: () -> Unit) {
-    TextButton(onClick = onClick) { BtnLabel("Search", Icons.Filled.Search) }
+fun SearchButton(note: String = "Find words on this page", onClick: () -> Unit) {
+    TextButton(onClick = onClick) { BtnLabel("Search", Icons.Filled.Search, note = note) }
 }
 
 /** The open search: the field, then [trailing] (e.g. "↑ ↓ 2 of 7"), then ✕. */

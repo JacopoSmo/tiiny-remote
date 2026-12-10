@@ -15,17 +15,22 @@ import androidx.compose.ui.unit.sp
 
 /**
  * Settings → Display → Style: the app's colours from the phone's wallpaper (Android's own, the standard), or one of
- * three designed looks, each in a light and a dark version:
- *  A · Ink & Paper: paper white and ink, a deep teal; serif titles.
- *  B · Graphite & Brass: graphite with brass; a clean sans-serif throughout.
- *  C · Alpine Slate: mist and slate with glacier blue; rounded titles.
+ * five designed looks, each in a light and a dark version (A–Z in the menu, 5.8.25: no letters any more):
+ *  Alpine Slate ("c"): mist and slate with glacier blue; rounded titles.
+ *  Graphite & Brass ("b"): graphite with brass; a clean sans-serif throughout.
+ *  Ink & Paper ("a"): paper white and ink, a deep teal; serif titles.
+ *  Late Sunset ("sunset", 5.8.25): warm dusk greys with terracotta and rose; serif titles.
+ *  Pine Forest ("pine", 5.8.25): forest greens with moss and needle green; rounded titles.
  */
 object Look {
     val STYLES = listOf(
-        "a" to "A · Ink & Paper",
-        "b" to "B · Graphite & Brass",
-        "c" to "C · Alpine Slate",
-        "wallpaper" to "Wallpaper", // the standard: listed after the designed ones (5.8.24)
+        // A–Z by name (the keys stay as they were saved).
+        "c" to "Alpine Slate",
+        "b" to "Graphite & Brass",
+        "a" to "Ink & Paper",
+        "sunset" to "Late Sunset",
+        "pine" to "Pine Forest",
+        "wallpaper" to "Wallpaper", // the standard
     )
 
     private class Tones(
@@ -65,6 +70,14 @@ object Look {
             0xFFE4EBF1, 0xFF9DAAB6, 0xFF6B7885, 0xFF26323F, 0xFF8FB4DB, 0xFF0B2440, 0xFF1E3F61, 0xFFD3E3F3))
         else scheme(false, Tones(0xFFEEF2F5, 0xFFFFFFFF, 0xFFF7F9FB, 0xFFE8EDF1, 0xFFE1E8ED, 0xFFDAE2E9,
             0xFF0F1B26, 0xFF4F5E6B, 0xFF7E8B96, 0xFFD2DBE3, 0xFF2D5D8B, 0xFFFFFFFF, 0xFFD3E3F3, 0xFF0E2D4A))
+        "sunset" -> if (dark) scheme(true, Tones(0xFF1A1314, 0xFF140F10, 0xFF221A1B, 0xFF281F20, 0xFF302527, 0xFF382B2D,
+            0xFFF2E6E2, 0xFFB8A39E, 0xFF85706C, 0xFF3A2D2F, 0xFFE8927C, 0xFF3A130B, 0xFF5A2A22, 0xFFFFDAD1))
+        else scheme(false, Tones(0xFFFAF3F0, 0xFFFFFFFF, 0xFFFDF8F6, 0xFFF5EBE7, 0xFFEFE2DD, 0xFFE8D9D3,
+            0xFF241A18, 0xFF6B5752, 0xFF95807A, 0xFFE3D4CE, 0xFFA8432F, 0xFFFFFFFF, 0xFFF7D9D0, 0xFF41120A))
+        "pine" -> if (dark) scheme(true, Tones(0xFF0F1613, 0xFF0B110E, 0xFF151E1A, 0xFF1A241F, 0xFF202B25, 0xFF26322C,
+            0xFFE3EDE7, 0xFF9DB0A5, 0xFF6C7F74, 0xFF26332C, 0xFF8CC7A1, 0xFF0B2A18, 0xFF1E4630, 0xFFCDEBD6))
+        else scheme(false, Tones(0xFFF1F5F2, 0xFFFFFFFF, 0xFFF8FAF8, 0xFFEAF0EC, 0xFFE3EBE6, 0xFFDBE5DF,
+            0xFF141E18, 0xFF4F6157, 0xFF7D8E84, 0xFFD3DED7, 0xFF2E6B47, 0xFFFFFFFF, 0xFFCDE7D6, 0xFF0D2F1C))
         else -> null
     }
 
@@ -92,13 +105,14 @@ object Look {
      *  1 page titles 22 · 2 section headings 18 semibold · 3 card titles 16 semibold · 4 body (and buttons) 15 ·
      *  5 notes, captions and small labels 12.
      * Typefaces: the phone's font; the designed pair (Inter for text, titles and section headings in the style's own
-     * face: Newsreader for A, Inter Tight for B and the wallpaper colours, Manrope for C); or Inter everywhere.
+     * face: Newsreader for Ink & Paper and Late Sunset, Inter Tight for Graphite & Brass and the wallpaper colours, Manrope
+     * for Alpine Slate and Pine Forest); or Inter everywhere.
      */
     fun typography(style: String, faces: String): Typography {
         val base = Typography()
         val text: FontFamily? = if (faces == "system") null else inter
         val head: FontFamily? = when (faces) {
-            "pair" -> when (style) { "a" -> newsreader; "c" -> manrope; else -> interTight }
+            "pair" -> when (style) { "a", "sunset" -> newsreader; "c", "pine" -> manrope; else -> interTight }
             "one" -> inter
             else -> null
         }

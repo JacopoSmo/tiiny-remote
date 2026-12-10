@@ -10,6 +10,22 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.25
+- **Switches on the right:** every switch now stands after its text, on the right, across the app (some were on the
+  left: Privacy and backup, Unlocking, WireGuard VPN, Display, Automate's editor, Create's options).
+- **Styles without letters, A to Z, and two new ones:** Alpine Slate, Graphite & Brass, Ink & Paper, **Late Sunset**
+  (warm dusk greys with terracotta and rose, serif titles), **Pine Forest** (forest greens with moss, rounded titles),
+  Wallpaper; each light or dark.
+- **Every button says what it does:** hold a button for a short note, without it doing anything; done page by page,
+  first Automate (with Connectors) and Activity, the chips and tools included (on Automate the grey line about agents
+  and processes gave way to the notes on Agent and Process).
+- **Code → GitHub, conflicts after ⤓ Pull:** 👁 Compare shows both versions line by line before you choose (red −:
+  only here, green +: only on GitHub). With several files in conflict, tick some or ☑ All, then Keep mine or Take
+  GitHub's for all of them at once.
+- **Log, calmer:** when Android doesn't let the app show its background notice (the app was started in the
+  background), the log says so plainly and no longer as a problem; nothing was lost then either. The model list is
+  written again only when the models themselves change, not at nearly every start.
+
 ## What's new in 5.8.24
 - **Choosing a source, the same everywhere:** 📷 Camera, Gallery (what you made) and 🖼 Photos (the phone's), A to Z,
   on Describe, Edit, Read text, 3D, Video's first frame and Translate; Describe and Edit had no Gallery, and Create's

@@ -525,13 +525,14 @@ internal fun seedOf(text: String): Long = text.trim().toLongOrNull() ?: Random.n
 @Composable
 internal fun SwitchRow(checked: Boolean, enabled: Boolean = true, title: String, detail: String, onChange: (Boolean) -> Unit) {
     Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
-            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
-            Spacer(Modifier.width(12.dp))
-            Column {
+        // The switch on the right, after its text, as everywhere (5.8.25).
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Spacer(Modifier.width(12.dp))
+            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
         }
     }
 }

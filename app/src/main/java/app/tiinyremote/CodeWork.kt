@@ -975,7 +975,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         _busy.value = label
         viewModelScope.launch {
             try {
-                _note.value = withContext(Dispatchers.IO) { block() }
+                _note.value = withContext(Dispatchers.IO) { block() }.takeIf { it.isNotBlank() }
             } catch (e: Exception) {
                 _note.value = "GitHub: ${e.message}"
             } catch (e: OutOfMemoryError) {
@@ -1179,25 +1179,60 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             if (roundDir != null) " ↶ Undo a round brings back the project as it was." else " (Over 50 MB: no copy was kept to undo it.)"
     }
 
-    /** One file of a ⤓ Pull conflict decided: [theirs] takes GitHub's, else this project's stays (and goes with the next push). */
-    fun resolve(c: PullConflict, theirs: Boolean) = github(if (theirs) "Taking GitHub's ${c.path}…" else "Keeping ${c.path}…") {
+    /**
+     * Files of a ⤓ Pull conflict decided, one or several at once (5.8.25): [theirs] takes GitHub's, else this project's
+     * stay (and go with the next push). A file that can't be fetched stays in conflict; the others are done.
+     */
+    fun resolve(cs: List<PullConflict>, theirs: Boolean) = github(
+        (if (theirs) "Taking GitHub's " else "Keeping ") + (cs.singleOrNull()?.path ?: "${cs.size} files") + "…",
+    ) {
+        val p = _current.value ?: return@github "No project open."
+        val t = gitTarget() ?: return@github "Choose the repository first."
+        val base = t.base.toMutableMap()
+        val done = ArrayList<String>()
+        val failed = ArrayList<String>()
+        for (c in cs) {
+            val f = safe(p, c.path)
+            if (f == null) { failed += c.path; continue }
+            if (theirs) {
+                if (c.remoteSha == null) f.delete() else {
+                    val bytes = blob("/repos/${t.owner}/${t.repo}", c.remoteSha)
+                    if (bytes == null) { failed += c.path; continue }
+                    f.parentFile?.mkdirs()
+                    CodeSeal.write(f, bytes)
+                }
+            }
+            if (c.remoteSha == null) base.remove(c.path) else base[c.path] = c.remoteSha
+            done += c.path
+        }
+        val left = _conflicts.value.filter { it.path !in done }
+        _conflicts.value = left
+        saveTarget(p, t.copy(base = base, head = if (left.isEmpty()) pullHead ?: t.head else t.head))
+        if (done.isNotEmpty()) ApiLog.add("Code: ⤓ pull conflict ${done.joinToString()}: ${if (theirs) "took GitHub's" else "kept this project's"}", "Code")
+        val what = done.singleOrNull() ?: "${done.size} files"
+        (if (done.isEmpty()) "" else if (theirs) "$what: GitHub's version now." else "$what: this project's version stays; the next push sends it.") +
+            if (failed.isEmpty()) "" else " Couldn't get from GitHub (large or binary): ${failed.joinToString()}."
+    }
+
+    /** 👁 Compare (5.8.25): a conflict's two versions line by line, before choosing. */
+    data class Compared(val path: String, val lines: List<Pair<Char, String>>, val note: String)
+    private val _compared = MutableStateFlow<Compared?>(null)
+    val compared: StateFlow<Compared?> = _compared.asStateFlow()
+    fun compareSeen() { _compared.value = null }
+    fun compare(c: PullConflict) = github("Comparing ${c.path}…") {
         val p = _current.value ?: return@github "No project open."
         val t = gitTarget() ?: return@github "Choose the repository first."
         val f = safe(p, c.path) ?: return@github "Not allowed: ${c.path}"
-        if (theirs) {
-            if (c.remoteSha == null) f.delete() else {
-                val bytes = blob("/repos/${t.owner}/${t.repo}", c.remoteSha) ?: return@github "Couldn't get ${c.path} from GitHub (large or binary)."
-                f.parentFile?.mkdirs()
-                CodeSeal.write(f, bytes)
-            }
-        }
-        val base = t.base.toMutableMap()
-        if (c.remoteSha == null) base.remove(c.path) else base[c.path] = c.remoteSha
-        val left = _conflicts.value.filter { it.path != c.path }
-        _conflicts.value = left
-        saveTarget(p, t.copy(base = base, head = if (left.isEmpty()) pullHead ?: t.head else t.head))
-        ApiLog.add("Code: ⤓ pull conflict ${c.path}: ${if (theirs) "took GitHub's" else "kept this project's"}", "Code")
-        if (theirs) "${c.path}: GitHub's version now." else "${c.path}: this project's version stays; the next push sends it."
+        val mine = if (c.mineGone || !f.exists()) null else String(CodeSeal.read(f))
+        val theirs = if (c.remoteSha == null) null else String(blob("/repos/${t.owner}/${t.repo}", c.remoteSha) ?: return@github "Couldn't get ${c.path} from GitHub (large or binary).")
+        val lines = lineDiff(mine?.lines() ?: emptyList(), theirs?.lines() ?: emptyList())
+        _compared.value = Compared(c.path, lines, when {
+            mine == null -> "Deleted here; all of it is GitHub's."
+            theirs == null -> "Deleted on GitHub; all of it is this project's."
+            lines.none { it.first != ' ' } -> "Both are the same."
+            else -> "${lines.count { it.first == '-' }} line(s) only here, ${lines.count { it.first == '+' }} only on GitHub."
+        })
+        ""
     }
 
     /** A file's content from GitHub by its id, up to 300 KB of text (as import takes); null otherwise. */

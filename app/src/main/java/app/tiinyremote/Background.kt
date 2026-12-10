@@ -93,7 +93,10 @@ object Background {
                 } catch (e: Exception) {
                     lastApplied = UNSET // tried again with the next call, not only once the label changes
                     // Android refuses to start it while the app is in the background: the work goes on regardless.
-                    if (!refused) ApiLog.add("Couldn't keep working in the background: ${e.message}")
+                    // 5.8.25: said plainly, and not as a problem (it read like a fault, with Android's own wording).
+                    if (!refused) ApiLog.add("Android didn't let the app show its background notice just now (the app was started " +
+                        "in the background). Nothing is lost: the work goes on, and Stay connected checks every 15 minutes; " +
+                        "opening the app brings the notice back.", "Device", isProblem = false)
                     refused = true
                 }
             } else {
