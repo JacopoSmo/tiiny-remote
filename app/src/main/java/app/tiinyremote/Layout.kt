@@ -70,9 +70,11 @@ import androidx.compose.ui.window.DialogProperties
 /**
  * A button's content: a sign (icon or symbol) and/or the word, as Settings → Labels says. A button without a sign
  * always shows its word; with pictograms only, the word is still read out by TalkBack.
+ * [note] (5.8.25): what the button does, said on a long press (with pictograms only, after its word); every button
+ * has one (button_notes.py), except the self-evident Cancel, Close and OK.
  */
 @Composable
-fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, symbol: String? = null, tag: String? = null) {
+fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, symbol: String? = null, tag: String? = null, note: String? = null) {
     val style = LocalUi.current.labels
     val hasSign = icon != null || symbol != null
     val showSign = hasSign && style != "words"
@@ -82,7 +84,11 @@ fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector
         verticalAlignment = Alignment.CenterVertically,
         // The word for TalkBack when only the sign shows (when the word shows, it's read already), and on a long press
         // (5.8.22: with Labels on "Pictograms only", every such button says what it does, and the long press doesn't do it).
-        modifier = if (showWord) Modifier else Modifier.clearAndSetSemantics { contentDescription = text }.hint(text),
+        modifier = when {
+            !showWord -> Modifier.clearAndSetSemantics { contentDescription = text }.hint(if (note != null) "$text: $note" else text)
+            note != null -> Modifier.hint(note)
+            else -> Modifier
+        },
     ) {
         if (showSign) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = gap.size(18.dp))
@@ -121,6 +127,8 @@ fun DangerButton(
     symbol: String? = null,
     /** With [twice]: what the first tap shows (what will happen), instead of "Really …?". */
     asks: String? = null,
+    /** What it does, on a long press (BtnLabel's note). */
+    note: String? = null,
 ) {
     var asked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     // Not tapped again within 4 s: back to the plain button.
@@ -135,13 +143,13 @@ fun DangerButton(
         ),
     ) {
         if (asked) BtnLabel(asks ?: ("Really " + text.replaceFirstChar { it.lowercase() } + "?"), symbol = "⚠")
-        else BtnLabel(text, if (symbol != null) null else icon, symbol)
+        else BtnLabel(text, if (symbol != null) null else icon, symbol, note = note)
     }
 }
 
 /** The one red Stop, for everything that makes or fetches something: chat, results, code, tests, downloads. */
 @Composable
-fun StopButton(onClick: () -> Unit, modifier: Modifier = Modifier, text: String = "Stop") {
+fun StopButton(onClick: () -> Unit, modifier: Modifier = Modifier, text: String = "Stop", note: String? = null) {
     androidx.compose.material3.TextButton(
         onClick = onClick,
         modifier = modifier,
@@ -149,7 +157,7 @@ fun StopButton(onClick: () -> Unit, modifier: Modifier = Modifier, text: String 
             containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
             contentColor = MaterialTheme.colorScheme.error,
         ),
-    ) { BtnLabel(text, symbol = "■") }
+    ) { BtnLabel(text, symbol = "■", note = note) }
 }
 
 /**
@@ -371,7 +379,7 @@ internal fun UndoBar(what: String, onUndo: () -> Unit, onClose: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
         .background(MaterialTheme.colorScheme.secondaryContainer, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(horizontal = 8.dp)) {
         Text(what, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        androidx.compose.material3.TextButton(onClick = onUndo) { BtnLabel("Undo", symbol = "↶") }
+        androidx.compose.material3.TextButton(onClick = onUndo) { BtnLabel("Undo", symbol = "↶", note = "Take back what was just done") }
         androidx.compose.material3.TextButton(onClick = onClose, modifier = Modifier.hint("Hide")) { Text("✕") }
     }
 }

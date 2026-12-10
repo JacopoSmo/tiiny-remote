@@ -28,6 +28,8 @@ jobs:
         run: python3 .github/scripts/own_text.py app/src/main
       - name: Every sign-only button explains itself on a long press
         run: python3 .github/scripts/sign_hints.py app/src/main
+      - name: Every button says what it does on a long press (page by page)
+        run: python3 .github/scripts/button_notes.py app/src/main
       - name: The pictogram legend has one sign per row
         run: python3 .github/scripts/legend_rows.py
       - name: Automated checks and compile

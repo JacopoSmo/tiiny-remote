@@ -59,7 +59,7 @@ val WELCOME_TOUR = listOf(
     GuideStep(SIGN_LOCK, "Private and safe", "Settings → Privacy and backup: an app lock (fingerprint, face or screen lock), no preview in recent apps, and encrypted backups to your NAS. Single chats can be encrypted on the phone (Chat options: 🔒).", "Settings"),
     GuideStep("📲", "Quick ways in", "Long-press the app's icon, add a widget (quick ways in, or the Tiiny's status), the Quick Settings tiles \"Ask Tiiny\" and \"Translate copied\", or share something to Tiiny Remote from another app.", "Home screen"),
     GuideStep("🔍", "Find things", "🔍 Search where lists get long: this chat and History, Code (conversation, files, projects), Automate and the log. After an update, What's new shows only what changed.", "Chat · Code · Automate · Activity"),
-    GuideStep("❓", "Help on every page", "The ? next to each page's title walks you through that page. Settings → Display → Labels → $SIGN_INFO explains every pictogram. A greyed-out button, chip or switch says why when you tap it; a long press on a button showing only its sign says what it does, without doing it.", "Next to the title"),
+    GuideStep("❓", "Help on every page", "The ? next to each page's title walks you through that page. Settings → Display → Labels → $SIGN_INFO explains every pictogram. A greyed-out button, chip or switch says why when you tap it; a long press on a button says what it does, without doing it (every button on Automate and Activity; elsewhere, those showing only their sign).", "Next to the title"),
 )
 
 /** The page guide behind each title's ?. */

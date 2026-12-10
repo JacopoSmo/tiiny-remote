@@ -92,7 +92,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   a model thinks; ↻ Again with more room after a cut-off or early answer; ✎ Edit the newest question and ask again;
   ⤓ Pull from GitHub with a copy kept first; a set-up checklist on Start.
 - **Help:** a welcome tour at the first start and a ? beside every page's title. A greyed-out control says why when
-  tapped; a long press on a sign-only button says what it does.
+  tapped; a long press on a button says what it does (every button on Automate and Activity, sign-only ones everywhere).
 - **Updates:** Settings → App updates; with Beta on, each version a day before everyone (same app). Problems go to
   the developer as a GitHub issue (Activity → 🐞 Bug reporter).
 - **From outside the app:** the icon's long-press menu, two widgets (quick ways in, with a
@@ -103,7 +103,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Sidebar and navigation:** Start on top, the pages alphabetical (your own order and start screen with ⚙), ⏻ to shut the app down completely, ← Back and
   → Next (forward again after going back).
 - **Display:** a compact layout for square screens (e.g. Unihertz Titan 2), sizes (menus and dialogs included),
-  styles (wallpaper colours or A · B · C), colourful emoji or line icons, typefaces, a quiet status bar, labels as
+  styles (Alpine Slate, Graphite & Brass, Ink & Paper, Late Sunset, Pine Forest or the wallpaper colours), colourful emoji or line icons, typefaces, a quiet status bar, labels as
   words, pictograms or both (with a legend), and Enter-to-send for hardware keyboards.
 - **In the background (optional):** keeps working while a job, chat answer, speed test or download runs with the
   app in the background, and notifies you when it's done.

@@ -16,6 +16,9 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Styles without letters, A to Z, and two new ones:** Alpine Slate, Graphite & Brass, Ink & Paper, **Late Sunset**
   (warm dusk greys with terracotta and rose, serif titles), **Pine Forest** (forest greens with moss, rounded titles),
   Wallpaper; each light or dark.
+- **Every button says what it does:** hold a button for a short note, without it doing anything; done page by page,
+  first Automate (with Connectors) and Activity, the chips and tools included (on Automate the grey line about agents
+  and processes gave way to the notes on Agent and Process).
 
 ## What's new in 5.8.24
 - **Choosing a source, the same everywhere:** 📷 Camera, Gallery (what you made) and 🖼 Photos (the phone's), A to Z,

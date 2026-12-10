@@ -1,0 +1,52 @@
+"""Every button says what it does on a long press (5.8.25): BtnLabel(…, note = "…"), DangerButton/StopButton(…, note =
+"…"), or Modifier.hint("…") on the button or chip. Done page by page: the files in DONE are checked, the rest follow.
+Cancel, Close and OK need none. Fails the build for a button without one in a checked file."""
+import pathlib
+import re
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+from sign_hints import call_span  # noqa: E402
+
+# Page by page: Automate (with Connectors) and Activity first, plus the shared pieces they use.
+DONE = ["AutomationsScreen.kt", "ConnectorsCard.kt", "ActivityScreen.kt"]
+PLAIN = {"Cancel", "Close", "OK"}
+BUTTONS = r"\b(TextButton|Button|OutlinedButton|FilterChip)\("
+
+
+def main():
+    root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "app/src/main")
+    bad = []
+    for name in DONE:
+        f = next(root.rglob(name))
+        src = f.read_text(encoding="utf-8")
+        for m in re.finditer(BUTTONS, src):
+            before = src[max(0, m.start() - 12):m.start()]
+            if "fun " in before or "import" in src[src.rfind("\n", 0, m.start()):m.start()]:
+                continue
+            args, body = call_span(src, m.start())
+            whole = args + body
+            if "hint(" in args or "note =" in whole:
+                continue
+            word = re.search(r'BtnLabel\(\s*"([^"]*)"', whole)
+            if word and word.group(1) in PLAIN:
+                continue
+            # A chip's label is in its arguments, a button's in its content.
+            if m.group(1) == "FilterChip" and "dayNames" in args:
+                continue  # Mon … Sun: the day is its own note
+            line = src.count("\n", 0, m.start()) + 1
+            bad.append(f"{f}:{line}: {m.group(1)} {(body or args).strip()[:70]}")
+        for m in re.finditer(r"\b(DangerButton|StopButton|SearchButton)\(", src):
+            args, _ = call_span(src, m.start())
+            if "note" not in args and not (m.group(1) == "SearchButton" and '"' in args):
+                bad.append(f"{f}:{src.count(chr(10), 0, m.start()) + 1}: {m.group(1)} without a note")
+        for m in re.finditer(r"\bSearchButton \{", src):
+            bad.append(f"{f}:{src.count(chr(10), 0, m.start()) + 1}: SearchButton without its own note")
+    for b in bad:
+        print(b)
+    print(f"{len(bad)} button(s) without a long-press note in {len(DONE)} checked file(s)")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()
