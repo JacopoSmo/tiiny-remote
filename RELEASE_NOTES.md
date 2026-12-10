@@ -11,6 +11,13 @@ Download the .apk below on your phone and open it to install or update (or in th
   setup file; built on the NAS yourself, the line below it builds it again).
 
 ## What's new in 5.8.27
+- **Sampling per model (Models → ⓘ → Sampling):** the temperature while a model thinks and the one for its answer.
+  Model card (as before: Qwen's own values for Qwen models, nothing for the others), **Long tasks** (thinking 0.93,
+  answer 0.7) or your own values, with "Only for long tasks" (Automate, Code's Build, jobs on the NAS). The penalty
+  for the one try after a thinking loop is yours to set too (it was fixed at 1.5; the long-task profile uses 0.5).
+  Automations now send a temperature at all (they sent none). The NAS agent 2.9.8 uses the same values.
+- **Temperature test (Test):** whether your Tiiny can split thinking and answer into two requests with their own
+  temperatures, and what that costs in seconds, after a short and a long conversation.
 - **NAS agent 2.9.8:** an agent automation on the NAS asking for news without a topic gets the top news (an empty
   search went to SearXNG and failed). Update the agent: Automate → Connectors → Set up NAS, step 5.
 - An agent automation's news results are labelled as news, with their topic, for the model.

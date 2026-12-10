@@ -173,6 +173,8 @@ object AutoRunner {
             val b = JSONObject().put("model", model).put("messages", messages).put("stream", false).put("max_tokens", 3000)
             // Tool steps without long thinking: quicker, and the answer budget isn't used up by reasoning.
             Tools.thinking(b, mode, on = false)
+            // The model's sampling (5.8.27: none was sent): the answer temperature, as these rounds don't think.
+            Tools.sampling(b, model, thinking = false, long = true)
             if (withTools) {
                 val list = a.tools.mapNotNull { AGENT_TOOLS[it] }.filter { t ->
                     !(privateRead && t.getJSONObject("function").getString("name") in OUTWARD)

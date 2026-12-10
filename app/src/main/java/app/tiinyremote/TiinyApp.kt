@@ -20,6 +20,8 @@ class TiinyApp : Application(), androidx.lifecycle.ViewModelStoreOwner {
         // After a restore: its passwords and sealed files sealed again with this phone's key, before any work runs
         // (the weekly backup, say) that could otherwise send them on still unsealed.
         Backup.applySecrets(this)
+        Sampling.init(this) // each model's own sampling values (5.8.27)
+        TempTest.init(this)
         CodeSeal.init(this) // Code and project files sealed while the app lock is on (5.8.21)
         Pace.init(this)
         // Stay connected (5.8.22): the checks start with the app, not with its screen, so they go on also when Android

@@ -238,14 +238,18 @@ object Tools {
      * without thinking 0.7, 0.8, 20. Qwen warns that greedy decoding makes thinking repeat endlessly, and the app sent
      * nothing before (whatever the Tiiny then used). [penalty] (presence_penalty, Qwen: 0 to 2) after a loop. Other
      * models keep their own defaults; a model whose request refuses these is asked without them from then on.
+     * Your own values for a model (Models → ⓘ → Sampling, 5.8.27) replace the temperature: the thinking one for a
+     * round with thinking, the answer one for a round without. [long]: a long task in the background.
      */
-    fun sampling(body: JSONObject, model: String, thinking: Boolean, penalty: Double = 0.0): JSONObject = body.apply {
+    fun sampling(body: JSONObject, model: String, thinking: Boolean, penalty: Double = 0.0, long: Boolean = false): JSONObject = body.apply {
         if (model in noSampling) return@apply
-        if (model.contains("qwen", ignoreCase = true)) {
+        val qwen = model.contains("qwen", ignoreCase = true)
+        if (qwen) {
             put("temperature", if (thinking) 0.6 else 0.7)
             put("top_p", if (thinking) 0.95 else 0.8)
             put("top_k", 20)
         }
+        Sampling.of(model, long)?.let { put("temperature", if (thinking) it.think else it.answer) }
         if (penalty > 0) put("presence_penalty", penalty)
     }
 

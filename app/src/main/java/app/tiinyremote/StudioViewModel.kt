@@ -1479,7 +1479,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 if (penalty == 0.0) {
                                     upd(id) { list -> list.lastOrNull()?.let { list.dropLast(1) + it.copy(reasoning = "") } ?: list }
                                     setStatus(id, "The thinking went round in circles: once more with a penalty on repeating…")
-                                    penalty = 1.5
+                                    penalty = Sampling.loopPenalty(model, long = false)
                                     done = stream()
                                 }
                                 if (watch.looped && done.content.isBlank()) throw MediaException(

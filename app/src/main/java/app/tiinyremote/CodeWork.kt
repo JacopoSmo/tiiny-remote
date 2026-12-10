@@ -515,7 +515,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                         penalty = 0.0
                         fun body() = JSONObject().put("model", model).put("messages", convo).put("stream", true).put("max_tokens", room).also { b ->
                             Tools.thinking(b, tm, thinkNow, effort)
-                            Tools.sampling(b, model, thinkNow, penalty)
+                            Tools.sampling(b, model, thinkNow, penalty, long = mode == "build")
                             if (round < rounds) b.put("tools", tools)
                         }
                         var watch = Tools.LoopWatch()
@@ -601,7 +601,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                                 _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().copy(reasoning = "")
                                 show("(The thinking went round in circles: stopped, and once more with a penalty on repeating.)\n\n")
                             }
-                            penalty = 1.5
+                            penalty = Sampling.loopPenalty(model, long = mode == "build")
                             done = ask()
                         }
                         _busy.value = if (mode == "build") "Building…" else "Writing…"

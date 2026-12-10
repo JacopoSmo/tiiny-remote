@@ -160,6 +160,10 @@ def chat(model, messages, tools=None, max_tokens=3000):
         body["chat_template_kwargs"] = {"enable_thinking": False}
     if tools:
         body["tools"] = tools
+    # Only a model with its own sampling values gets them here (2.9.8; the answer temperature: these rounds don't
+    # think); the others are asked as before.
+    if isinstance((config().get("sampling") or {}).get(model), dict):
+        qwen_sampling(body, model, False)
     r = tiiny("/v1/chat/completions", body, timeout=420)
     msg = ((r.get("choices") or [{}])[0]).get("message") or {}
     return msg

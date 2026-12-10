@@ -74,7 +74,8 @@ file)? Build it again: `sudo docker compose up -d --build`. Optionally free spac
 nothing uses any more: `sudo docker image prune -f`.
 
 What 2.9.8 adds: an agent automation asking for news without a topic gets the top news (an empty search went to
-SearXNG and failed).
+SearXNG and failed); a model's own sampling values from the app (Models → ⓘ → Sampling: a temperature for thinking,
+one for the answer) are used for the NAS's jobs and automations.
 
 What 2.9.7 adds: a Tiiny answering 502 (locked after a restart) is one night-check item, "locked after a restart", and
 its push says just that; the NPU isn't asked then.

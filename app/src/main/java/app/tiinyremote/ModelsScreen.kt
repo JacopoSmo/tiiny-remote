@@ -476,6 +476,11 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
                     )
                     TextButton(onClick = { MultiImage.forget(ctx, m.id); oneImage = false }, modifier = Modifier.hint("Forget that this model refused several images: up to 3 per message again")) { Text("🖼 Allow 3 images again") }
                 }
+                // Sampling (5.8.27): the temperature while it thinks and the one for its answer, per model.
+                if (m.isChat) {
+                    HorizontalDivider()
+                    SamplingBlock(m)
+                }
                 if (m.protected) Explain("Can't be deleted: TiinyOS needs it for its own file and chat search.") else if (onReinstall != null && m.status == "stopped") {
                     // For a model that keeps failing to load: deleted and downloaded again. Asks with a second tap.
                     HorizontalDivider()

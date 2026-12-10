@@ -336,6 +336,8 @@ object NasAgent {
             .put("ntfy_url", c.ntfyUrl)
             .put("ntfy_token", c.ntfyToken)
             .put("ntfy_full", c.ntfyFull)
+            // Each model's own sampling values (5.8.27, agent 2.9.8): the NAS's jobs use them as the phone does.
+            .put("sampling", Sampling.forNas())
             // The phone's time zone: "every day at 07:00" means 07:00 where you are, wherever the NAS's clock is set.
             .put("time_zone", java.time.ZoneId.systemDefault().id)
             .put("automations", JSONArray(store.automations().filter { it.where == "nas" }.map { it.json() }))

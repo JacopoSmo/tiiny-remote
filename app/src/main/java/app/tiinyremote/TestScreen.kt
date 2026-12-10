@@ -104,6 +104,15 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             SystemTestSection(s, vm, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        val temp by TempTest.state.collectAsState()
+        Fold("temperature", "Temperature test", when {
+            temp.running -> "Running…"
+            temp.at > 0 -> "last ${fmt.format(java.util.Date(temp.at))}"
+            else -> "Nothing tested yet"
+        }, open = false, openNow = focus == "temperature") {
+            TempSection(s, st)
+        }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
         val autoOn = listOf("gaps" to "Gaps", "quality" to "Quality", QualityMath.QUICK to "Quick check", QualityMath.REFERENCE to "Reference")
             .filter { t.autoOn(it.first) }.map { it.second }
         Fold("auto", "Test automations", if (autoOn.isEmpty()) "All off" else "On: " + autoOn.joinToString(", "), open = false) {
@@ -113,7 +122,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
 }
 
 /** The Test page's parts a Start tile can open. */
-internal val TEST_PARTS = setOf("decision", "quality", "speed", "system")
+internal val TEST_PARTS = setOf("decision", "quality", "speed", "system", "temperature")
 
 /** The ⓘ beside the speed test: dense vs. mixture-of-experts models, and which to use for what. */
 @Composable
