@@ -162,7 +162,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                if (missing.isNotEmpty()) OutlinedButton(onClick = { ask = missing }) { BtnLabel("Download all missing (${missing.size})", symbol = "⤓") }
+                if (missing.isNotEmpty()) OutlinedButton(onClick = { ask = missing }) { BtnLabel("Download missing (${missing.size})", symbol = "⤓") }
                 Explain("Update with the Tiiny's AI: " + (reviewer?.let { "${it.name} reads the Store's list and decides anew, in the background (several minutes; other models are put back afterwards), or 🌙 tonight on the NAS (the phone needn't stay on)." }
                         ?: "needs a chat model on the Tiiny."), modifier = Modifier.padding(top = 6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -204,7 +204,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                         onClick = { st.reviewRecommendationsTonight(shop?.store.orEmpty(), models) },
                     )
                     var resetAsk by remember { mutableStateOf(false) }
-                    if (!Recs.isBuiltIn(set)) TextButton(onClick = { resetAsk = true }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Back to the built-in set", symbol = SIGN_REFRESH) }
+                    if (!Recs.isBuiltIn(set)) TextButton(onClick = { resetAsk = true }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Built-in set", symbol = SIGN_REFRESH) }
                     if (resetAsk) ConfirmDelete(
                         "Back to the built-in recommendations?", "The reviewed set (and why each model was picked) goes for good; the built-in one comes back.",
                         onDelete = { resetAsk = false; Recs.reset(ctx) }, onCancel = { resetAsk = false }, deleteText = "Back to built-in",

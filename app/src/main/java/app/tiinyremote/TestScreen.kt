@@ -254,7 +254,7 @@ internal fun FaultSection() {
     if (alone > 0) Text("$alone fault${if (alone != 1) "s" else ""} with one or no big model on the NPU.", style = MaterialTheme.typography.bodySmall)
     if (faults.isNotEmpty()) Explain("From two faults on, loading such a pair asks first: unload one first (they then work one after the other), load anyway, or don't warn again.")
     if (silenced.isNotEmpty() || faults.isNotEmpty()) Row {
-        if (silenced.isNotEmpty()) TextButton(onClick = { FaultLog.unsilenceAll(ctx); tick++ }) { BtnLabel("Warn again for every pair", symbol = "⚠") }
+        if (silenced.isNotEmpty()) TextButton(onClick = { FaultLog.unsilenceAll(ctx); tick++ }) { BtnLabel("Warn again", symbol = "⚠") }
         if (faults.isNotEmpty()) DangerButton("Forget the faults", onClick = { FaultLog.clear(ctx); tick++ }, twice = true)
     }
 }

@@ -255,7 +255,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 if (nasHost.isNotBlank() && boxes.size <= Mailbox.MAX && boxes.none { it.pin }) TextButton(onClick = {
                     val p = Mailbox(host = nasHost, port = 1143, ssl = false, pin = true)
                     boxes = boxes.let { l -> if (l.last().host.isBlank() && l.last().user.isBlank()) l.dropLast(1) + p else if (l.size < Mailbox.MAX) l + p else l }
-                }) { BtnLabel("Add Proton (Bridge on the NAS)", symbol = "＋") }
+                }) { BtnLabel("Add Proton", symbol = "＋") }
             }
             if (protonGuide) TerminalGuide(
                 "Set up Proton (Bridge on the NAS)", PROTON_STEPS,
@@ -464,6 +464,6 @@ private fun TestAnswer(key: String, testing: Set<String>, tests: Map<String, Aut
         Text((if (r.ok) "✓ " else "⚠ ") + r.text, style = MaterialTheme.typography.bodyMedium)
         // ✗ opens its fix (5.8.21): the likely next step as a button, as beside other errors.
         if (!r.ok) NextStepButtons(r.text, analyse = true)
-        TextButton(onClick = openLogs, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { BtnLabel("Open the log (Automate)", symbol = SIGN_ACTIVITY) }
+        TextButton(onClick = openLogs, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { BtnLabel("Open the log", symbol = SIGN_ACTIVITY) }
     }
 }

@@ -579,7 +579,7 @@ fun AppRoot(vm: MainViewModel) {
                 Column(horizontalAlignment = Alignment.End) {
                     TextButton(onClick = { vm.answerFaultWarn("first") }) { BtnLabel("Unload ${w.other.name} first", symbol = "⊘") }
                     TextButton(onClick = { vm.answerFaultWarn("anyway") }) { BtnLabel("Load anyway", symbol = "▶") }
-                    TextButton(onClick = { vm.answerFaultWarn("silence") }) { BtnLabel("Don't warn again for this pair", symbol = "✓") }
+                    TextButton(onClick = { vm.answerFaultWarn("silence") }) { BtnLabel("Don't warn again", symbol = "✓") }
                 }
             },
             dismissButton = { TextButton(onClick = { vm.answerFaultWarn("cancel") }) { BtnLabel("Cancel", androidx.compose.material.icons.Icons.Filled.Close) } },

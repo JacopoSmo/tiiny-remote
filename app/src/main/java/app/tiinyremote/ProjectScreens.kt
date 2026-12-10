@@ -97,12 +97,12 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 Text("Chats", style = MaterialTheme.typography.titleMedium)
                 val mine = chats.filter { it.project == p.id }
-                if (mine.isEmpty()) Text("None yet: ＋ New chat in this project starts one.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (mine.isEmpty()) Text("None yet: ＋ New chat starts one.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 for (c in mine) Text(
                     c.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().clickable { onOpenChat(c.id) }.padding(vertical = 6.dp),
                 )
-                OutlinedButton(onClick = { st.newChatIn(p.id); onClose() }, modifier = Modifier.padding(top = 4.dp)) { BtnLabel("New chat in this project", symbol = SIGN_ADD) } // with words always: two ＋ here
+                OutlinedButton(onClick = { st.newChatIn(p.id); onClose() }, modifier = Modifier.padding(top = 4.dp)) { BtnLabel("New chat", symbol = SIGN_ADD) } // with words always: two ＋ here
                 HorizontalDivider(Modifier.padding(vertical = 10.dp))
                 Text("Files", style = MaterialTheme.typography.titleMedium)
                 Explain("Each question gets the pieces of these files that match it: by meaning with an embedding model on the Tiiny " +

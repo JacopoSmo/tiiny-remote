@@ -28,6 +28,13 @@ Download the .apk below on your phone and open it to install or update (or in th
   warnings (no SearXNG address, a model not made for tools) now show in red.
 - **Transcribe (ASR) and Read text (OCR):** the names everywhere (Models' types and lines, Always ready, messages,
   Start); in Create the task buttons are just ASR and OCR, to save room.
+- **Shorter names:** menus and buttons say just what they are (Settings: Pictograms only, Quiet / Standard, Shown 👍,
+  Mode Auto (Phone), Auto / Square / Tall, Emoji / Lines, Wallpaper after the designed styles, SearXNG, else phone;
+  Save and test, Add Proton, Make a token, Download missing, Built-in set, Edit, New chat, Don't warn again…); what
+  they leave out is in "?". An answer's Share menu: Answer, Copy both, Question and answer. Code → GitHub's long
+  paragraph moved into "?".
+- **Settings' "?" in the order of Settings:** a step per section, A to Z, each saying where it is; Web search has
+  its own step now.
 - **Create stays at the top:** opening a tool with an earlier result no longer scrolls down to it; a result that
   finishes while you watch still does.
 - **Long press explains while you hold:** a sign-only button's note comes once it's been held about half a second,

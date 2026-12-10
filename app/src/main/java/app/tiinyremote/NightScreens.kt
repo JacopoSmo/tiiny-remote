@@ -126,7 +126,7 @@ internal fun LoadAheadSettings(s: UiState, vm: MainViewModel) {
     Text("Load ahead", style = MaterialTheme.typography.bodyLarge)
     Explain("Learns when you use which model and loads it shortly before, so you don't wait for loading. It needs one to two " +
             "weeks of use to guess well. Suggest: a line offers to load. Automatic: loads by itself, into free room only (it never unloads a model).")
-    val options = listOf("off" to "Off", "suggest" to "Suggest (a line offers to load)", "auto" to "Automatic (never unloads a model in use)")
+    val options = listOf("off" to "Off", "suggest" to "Suggest", "auto" to "Automatic")
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             SettingDropdown("", options, cur.loadAhead, shown = { v -> options.firstOrNull { it.first == v }?.second?.substringBefore(" (") ?: v }) {

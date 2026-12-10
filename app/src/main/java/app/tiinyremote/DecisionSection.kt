@@ -63,7 +63,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         Box(Modifier.weight(1f)) {
             SettingDropdown(
                 "Decision model",
-                listOf("" to "Automatic (a d3 model, by its name)") + deciders.map { m ->
+                listOf("" to "Automatic") + deciders.map { m ->
                     m.id to (if (m.running) "● " else "") + m.name + " · ${Math.round(m.npuUsage ?: 0.0)}%" +
                         (if (DecisionTest.fits(m.npuUsage)) "" else " · too big") +
                         (latest[m.id]?.let { " · ${it.right}/${it.asked}" } ?: "")
@@ -138,7 +138,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
-                text = { Text("Only those that fit (at most ${DecisionTest.NPU_LIMIT.toInt()}% of the NPU)") },
+                text = { Text("Only those that fit") },
                 onClick = { picked = candidates.filter { DecisionTest.fits(it.npuUsage) }.map { it.id }; t.setDecisionSet(picked); open = false },
             )
             for (m in candidates) {

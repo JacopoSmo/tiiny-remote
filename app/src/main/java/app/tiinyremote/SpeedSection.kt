@@ -77,7 +77,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     SettingDropdown(
         "Helper",
         // ● = loaded now, as in the chat's model menu; mixture-of-experts models carry their tag.
-        listOf("" to "None (the chat model does everything)") + chatModels.map { m ->
+        listOf("" to "None") + chatModels.map { m ->
             // No-break spaces: the ● stays in front of its name, even when a long name wraps.
             m.id to (if (m.running) "●\u00A0" else "") + m.name + (if (m.isMoE) "\u00A0\u00A0" + tag("MoE") else "") +
                 (if (helperRecs.any { it.id == m.id } || m.id in measuredOk) "\u00A0\u00A0👍" else "")

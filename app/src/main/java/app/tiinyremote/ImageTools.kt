@@ -298,7 +298,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                 )
             },
             confirmButton = { TextButton(enabled = rec != null, modifier = Modifier.whyOff(off((rec == null) to "Not offered in the Store right now.")), onClick = { peOffer = false; peAsk = true }) { BtnLabel("Download it", symbol = "⤓") } },
-            dismissButton = { TextButton(onClick = { peOffer = false; improve() }) { BtnLabel("Use the chat model now", symbol = SIGN_CHAT) } },
+            dismissButton = { TextButton(onClick = { peOffer = false; improve() }) { BtnLabel("Use chat model", symbol = SIGN_CHAT) } },
         )
     }
     if (peAsk) Recs.first(peTask)?.let { r -> DownloadAsk(listOf(r.id), "👍 " + r.why) { peAsk = false } }

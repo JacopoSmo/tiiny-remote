@@ -591,7 +591,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             // Keyed by place: a message keeps its place, so what's open in it (its thinking) stays open off screen.
             itemsIndexed(msgs, key = { i, _ -> "$current:$i" }) { i, m ->
                 val live = busy && i == msgs.lastIndex
-                // The question an answer belongs to, for "Share question and answer".
+                // The question an answer belongs to, for Share → "Question and answer".
                 val asked = msgs.getOrNull(i - 1)?.takeIf { m.role == "assistant" && it.role == "user" }?.text
                 val shownHit = hits.getOrNull(hitAt)
                 Box {

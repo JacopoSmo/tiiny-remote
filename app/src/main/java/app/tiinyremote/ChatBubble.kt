@@ -199,11 +199,12 @@ internal fun ChatBubble(
                     Box {
                         TextButton(onClick = { shareMenu = true }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
                         ScaledDropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
+                            // A–Z, short (5.8.24): what's shared; "Copy both" copies question and answer.
+                            DropdownMenuItem(text = { Text("Answer") }, onClick = { shareMenu = false; share(m.text.trim()) })
                             if (question != null) {
-                                DropdownMenuItem(text = { Text("Share question and answer") }, onClick = { shareMenu = false; share(pair) })
-                                DropdownMenuItem(text = { Text("Copy question and answer") }, onClick = { shareMenu = false; clipboard.setText(AnnotatedString(pair)) })
+                                DropdownMenuItem(text = { Text("Copy both") }, onClick = { shareMenu = false; clipboard.setText(AnnotatedString(pair)) })
+                                DropdownMenuItem(text = { Text("Question and answer") }, onClick = { shareMenu = false; share(pair) })
                             }
-                            DropdownMenuItem(text = { Text("Share the answer") }, onClick = { shareMenu = false; share(m.text.trim()) })
                         }
                     }
                     if (onTranslate != null && appErrorOf(m.text) == null) Box {

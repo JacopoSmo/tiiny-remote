@@ -89,7 +89,7 @@ fun Explain(text: String, modifier: Modifier = Modifier) {
 val LABEL_STYLES = listOf(
     // A–Z, as every menu.
     "both" to "Pictograms and words",
-    "icons" to "Pictograms only (saves space)",
+    "icons" to "Pictograms only",
     "words" to "Words only",
 )
 
@@ -206,12 +206,12 @@ fun ScaledDropdownMenu(
 
 /** Screen layouts the user can pick in Settings → Display. */
 val LAYOUTS = listOf(
-    "auto" to "Auto (from the screen's shape)",
-    "square" to "Square · compact (Unihertz Titan 2, 1:1)",
-    "tall" to "Tall phone (19.5:9 and similar)",
+    "auto" to "Auto",
+    "square" to "Square",
+    "tall" to "Tall",
 )
 val THEMES = listOf(
-    "auto" to "Auto (as the phone is set)",
+    "auto" to "Auto (Phone)",
     "dark" to "Dark",
     "light" to "Light",
 )

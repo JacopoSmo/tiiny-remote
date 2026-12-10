@@ -431,18 +431,18 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
             if (legend) PictogramLegend { legend = false }
             SettingDropdown("Layout", LAYOUTS, cur.layout) { vm.setDisplay(cur.copy(layout = it)) }
-            Explain("Square · compact: sections in the ☰ sidebar, a slim top bar and the chat options on one line: more room for content.")
+            Explain("Square: sections in the ☰ sidebar, a slim top bar and the chat options on one line: more room for content.")
             SettingDropdown("Mode", THEMES, cur.theme) { vm.setDisplay(cur.copy(theme = it)) }
             SettingDropdown(
                 "Pictograms",
-                listOf("emoji" to "Colourful (the phone's emoji)", "lines_colour" to "Line icons (colourful)", "lines_style" to "Line icons (the style's colour)"),
+                listOf("emoji" to "Emoji", "lines_colour" to "Lines, coloured", "lines_style" to "Lines, plain"),
                 if (!cur.lineIcons) "emoji" else if (cur.lineColour) "lines_colour" else "lines_style",
             ) { vm.setDisplay(cur.copy(lineIcons = it != "emoji", lineColour = it == "lines_colour")) }
-            SettingDropdown("Recommended models", listOf("hidden" to "Hidden", "shown" to "Shown (👍 in the model menus)"), if (cur.showRecs) "shown" else "hidden") {
+            SettingDropdown("Recommended models", listOf("hidden" to "Hidden", "shown" to "Shown 👍"), if (cur.showRecs) "shown" else "hidden") {
                 vm.setDisplay(cur.copy(showRecs = it == "shown"))
             }
             SettingDropdown("Size of everything", UI_SCALES, cur.uiScale) { vm.setDisplay(cur.copy(uiScale = it)) }
-            SettingDropdown("Status bar", listOf("quiet" to "Quiet (one thin line)", "standard" to "Standard (coloured)"), if (cur.quietStatus) "quiet" else "standard") {
+            SettingDropdown("Status bar", listOf("quiet" to "Quiet", "standard" to "Standard"), if (cur.quietStatus) "quiet" else "standard") {
                 vm.setDisplay(cur.copy(quietStatus = it == "quiet"))
             }
             SettingDropdown("Style", Look.STYLES, cur.style) { vm.setDisplay(cur.copy(style = it)) }
@@ -581,7 +581,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             OutlinedTextField(
                 value = cmd,
                 onValueChange = { cmd = it },
-                label = { Text("Unlock command (advanced)") },
+                label = { Text("Unlock command") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2,
             )
@@ -594,7 +594,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     vm.testNas()
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { BtnLabel("Save and test NAS login", symbol = "🔌") }
+            ) { BtnLabel("Save and test", symbol = "🔌") }
             DangerButton("Forget saved NAS key", onClick = { vm.forgetHostKey() }, twice = true)
 
             }
@@ -608,7 +608,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             OutlinedTextField(
                 value = tunnel,
                 onValueChange = { tunnel = it },
-                label = { Text("Tunnel name, exactly as in the WireGuard app") },
+                label = { Text("Tunnel name") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -661,9 +661,9 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             ) { searxGuide = false }
             Text("Search with", style = MaterialTheme.typography.labelLarge)
             for ((v, label) in listOf(
-                "auto" to "Your SearXNG when reachable, else the phone (works anywhere)",
-                "searx" to "Only your SearXNG (at home or on the VPN)",
-                "phone" to "Only the phone (never the NAS)",
+                "auto" to "SearXNG, else phone",
+                "searx" to "Only SearXNG",
+                "phone" to "Only the phone",
             )) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     RadioButton(selected = searchMode == v, onClick = { searchMode = v; searxTest = null })

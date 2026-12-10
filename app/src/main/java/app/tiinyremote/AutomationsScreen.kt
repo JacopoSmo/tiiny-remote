@@ -215,12 +215,12 @@ private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, onEdit
 
 /** How Automate's results can be ordered. */
 private val RESULT_SORTS = listOf(
-    "new" to "Newest first", "name" to "By automation", "kind" to "By type (agent, process)", "old" to "Oldest first", "problems" to "Problems first",
+    "new" to "Newest first", "name" to "By automation", "kind" to "By type", "old" to "Oldest first", "problems" to "Problems first",
 )
 
 /** The automations' order (newest first is the standard). */
 private val AUTO_SORTS = listOf(
-    "new" to "Newest first", "name" to "A–Z", "kind" to "By type (agent, process)", "last" to "Last run", "next" to "Next run",
+    "new" to "Newest first", "name" to "A–Z", "kind" to "By type", "last" to "Last run", "next" to "Next run",
 )
 
 /**
@@ -407,7 +407,7 @@ private fun AutomationEditor(
                         )
                     }
                 }
-                SettingDropdown("Runs on", listOf("phone" to "This phone", "nas" to "The NAS agent (24/7)" + if (conn.nasReady) "" else ": not set up"), a.where) {
+                SettingDropdown("Runs on", listOf("phone" to "This phone", "nas" to "NAS agent" + if (conn.nasReady) "" else ": not set up"), a.where) {
                     // Not set up: it can't be chosen (the line says so and where to set it up).
                     if (it != "nas" || conn.nasReady) a = a.copy(where = it)
                 }
