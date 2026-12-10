@@ -38,6 +38,6 @@ fun NextStepButtons(error: String, analyse: Boolean = true) {
     val steps = NextStep.of(error) + listOfNotNull(NextStep.Step("🔬 Analyse", "analyse").takeIf { analyse })
     if (steps.isEmpty()) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (s in steps) TextButton(onClick = { Nav.request.value = s.go }) { SignText(s.label) }
+        for (s in steps) TextButton(onClick = { Nav.request.value = s.go }, modifier = androidx.compose.ui.Modifier.hint(if (s.go == "analyse") "A model looks into the last minutes of the log, in a new chat" else "Opens the page where this is set right")) { SignText(s.label) }
     }
 }

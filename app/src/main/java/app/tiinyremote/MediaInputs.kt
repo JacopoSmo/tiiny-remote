@@ -133,9 +133,9 @@ internal fun ImagePickerRow(
     val camera = rememberCamera({ error = it }) { add(listOf(it)) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = camera) { BtnLabel("Camera", symbol = "📷") }
+            OutlinedButton(onClick = camera) { BtnLabel("Camera", symbol = "📷", note = "Take a new photo with the phone's camera") }
             file?.invoke()
-            OutlinedButton(onClick = { fromGallery = true }) { BtnLabel("Gallery", symbol = SIGN_GALLERY) }
+            OutlinedButton(onClick = { fromGallery = true }) { BtnLabel("Gallery", symbol = SIGN_GALLERY, note = "Pick from the images made in this app") }
             OutlinedButton(onClick = {
                 val req = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                 // A picker that refuses (too many images asked for, none on the phone) is logged and falls back to
@@ -146,8 +146,8 @@ internal fun ImagePickerRow(
                     ApiLog.add("Choose image: the phone's picker refused (${e.javaClass.name}: ${e.message})\n" + e.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "Create")
                     runCatching { single.launch(req) }.onFailure { error = "The phone's image picker didn't open: ${it.message ?: it.javaClass.simpleName}" }
                 }
-            }) { BtnLabel("Photos", symbol = "🖼") }
-            if (images.isNotEmpty()) TextButton(onClick = { onPicked(emptyList()) }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close) }
+            }) { BtnLabel("Photos", symbol = "🖼", note = "Pick from the phone's photos") }
+            if (images.isNotEmpty()) TextButton(onClick = { onPicked(emptyList()) }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take the image off again") }
         }
         if (images.isNotEmpty()) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -260,22 +260,22 @@ internal fun AudioInput(
                     val wav = recorder.stop()
                     recording = false
                     onAudio(PickedAudio(wav, "audio/wav", "recording.wav", wav.size / 32000.0))
-                }, text = "Stop (%.0f s)".format(seconds))
+                }, text = "Stop (%.0f s)".format(seconds), note = "Stop recording and use what was recorded")
             } else {
                 // A–Z: File, Gallery, Record.
                 OutlinedButton(onClick = {
                     chooser.start = FileStart.at(ctx, fileKey)
                     runCatching { pick.launch(mimes) }.onFailure { error = "No file picker found." }
-                }) { BtnLabel("File", symbol = "📄") }
+                }) { BtnLabel("File", symbol = "📄", note = "Pick an audio or video file from the phone") }
                 if (st != null) {
                     Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = { fromResults = true }) { BtnLabel("Gallery", symbol = SIGN_GALLERY) }
+                    OutlinedButton(onClick = { fromResults = true }) { BtnLabel("Gallery", symbol = SIGN_GALLERY, note = "Pick from the audio made in this app") }
                 }
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = {
                     if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
                     else perm.launch(Manifest.permission.RECORD_AUDIO)
-                }) { BtnLabel("Record", symbol = SIGN_MIC) }
+                }) { BtnLabel("Record", symbol = SIGN_MIC, note = "Record with the phone's microphone") }
             }
         }
         audio?.let { a ->
@@ -285,7 +285,7 @@ internal fun AudioInput(
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { onAudio(null) }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close) }
+                TextButton(onClick = { onAudio(null) }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take the audio off again") }
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -313,7 +313,7 @@ internal fun AudioResultPicker(st: StudioViewModel, wavOnly: Boolean, onClose: (
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (files.isEmpty()) Text(if (wavOnly) "No WAV made yet." else "No audio made yet.")
-                for ((e, name) in files) TextButton(onClick = { onPick(name) }, modifier = Modifier.fillMaxWidth()) {
+                for ((e, name) in files) TextButton(onClick = { onPick(name) }, modifier = Modifier.fillMaxWidth().hint("Use this one")) {
                     Column(Modifier.fillMaxWidth()) {
                         Text(e.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(

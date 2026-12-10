@@ -22,6 +22,13 @@ From a Slytherin run over the app's text, buttons and code:
   taken the job (a refusal leaves it open), and one whose grader is gone no longer holds up the other kinds.
 - **Hold a button, now on Chat and Code too:** every button and chip of Chat (options, answers, projects, thinking)
   and Code (modes, the project's actions, files, preview, GitHub) says what it does while you hold it.
+- **Headlines with "Only SearXNG":** asking for today's news without a topic failed with no reason (the model then
+  fell back to an ordinary search). SearXNG is now asked for the top news.
+- **A failed chat tool is in the log:** when news, a search or another tool of the chat fails, Activity says so (only
+  the model heard of it before).
+- **Copy and Share under an answer** offer the same two: Answer, Question and answer ("Copy both" is gone from Share).
+- **Beta releases:** if GitHub drops the APK while publishing (5.8.25 came without one for some hours), the build now
+  notices and uploads it again.
 - **Under the bonnet:** Chat and Code share the one-image retry, the "no room" check and the thinking line; the gap
   jobs are built in one place for "All gaps" and the nightly pick; a lost connection is reported in one place.
 

@@ -61,6 +61,10 @@ jobs:
       # First as a beta (a pre-release, "beta-…"): the app's Beta channel offers it at once. A day later promote.yml
       # publishes the same .apk as "v…", marked Latest, for everyone.
       - name: Publish it as a beta
+        id: beta
+        # GitHub's upload fails now and then (5.8.25: HTTP 500 left the release without its APK, so nobody could
+        # update): the next step checks the APK is there and uploads it again if not.
+        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: beta-${{ env.APP_VERSION }}
@@ -69,3 +73,19 @@ jobs:
           make_latest: "false"
           body_path: release_body.md
           files: TiinyRemote-*.apk
+      - name: Make sure the APK is on the beta release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="beta-$APP_VERSION"
+          for i in 1 2 3 4 5 6; do
+            if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" -q '.assets[].name' 2>/dev/null | grep -q '\.apk$'; then
+              echo "The APK is on $tag."; exit 0
+            fi
+            echo "No APK on $tag yet (try $i): uploading it."
+            gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --latest=false --title "Tiiny Remote $APP_VERSION (beta)" --notes-file release_body.md || true
+            gh release upload "$tag" TiinyRemote-*.apk --clobber || true
+            sleep 20
+          done
+          echo "::error::The beta release $tag has no APK: the app can't update to it. Run this job again."
+          exit 1

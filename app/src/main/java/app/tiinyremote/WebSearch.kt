@@ -211,10 +211,14 @@ object WebSearch {
         val q = topic.trim()
         // SearXNG's news of the day, else of the week; only a handful (2 stray items, say) goes on to the other sources.
         var few: List<Hit> = emptyList()
-        if (s.searchMode != "phone" && s.searxUrl.isNotBlank() && q.isNotEmpty()) {
+        // Headlines without a topic (5.8.26): with "Only SearXNG" nothing was asked at all, and the news failed with
+        // no reason. SearXNG is asked for "top news" then; with the phone's sources allowed, their own headline feeds
+        // are better and stay first.
+        val sq = q.ifEmpty { if (s.searchMode == "searx") "top news" else "" }
+        if (s.searchMode != "phone" && s.searxUrl.isNotBlank() && sq.isNotEmpty()) {
             try {
                 for (range in listOf("day", "week")) {
-                    val hits = searx(s.searxUrl, q, count, if (s.searchMode == "searx") 10 else 4, "&categories=news&time_range=$range")
+                    val hits = searx(s.searxUrl, sq, count, if (s.searchMode == "searx") 10 else 4, "&categories=news&time_range=$range")
                     if (hits.size >= 4) return Found(hits, "SearXNG news", errors)
                     if (hits.size > few.size) few = hits
                 }
@@ -225,7 +229,7 @@ object WebSearch {
         }
         if (s.searchMode == "searx") {
             if (few.isNotEmpty()) return Found(few, "SearXNG news", errors)
-            throw MediaException("SearXNG had no news (${errors.joinToString("; ")}).")
+            throw MediaException("SearXNG had no news (${errors.joinToString("; ").ifBlank { if (s.searxUrl.isBlank()) "no SearXNG address is set: Settings → Web search" else "it returned nothing" }}).")
         }
         if (s.tavilyKey.isNotBlank()) {
             try {

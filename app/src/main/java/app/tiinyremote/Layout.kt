@@ -180,11 +180,11 @@ fun StopAsk(
         text = { Text(detail) },
         confirmButton = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                extra?.let { (label, act) -> androidx.compose.material3.TextButton(onClick = { act(); onClose() }) { BtnLabel(label, symbol = "⏸") } }
-                StopButton(onClick = { onStop(); onClose() }, text = stopText)
+                extra?.let { (label, act) -> androidx.compose.material3.TextButton(onClick = { act(); onClose() }) { BtnLabel(label, symbol = "⏸", note = "The gentler way: it ends cleanly instead of being cut off") } }
+                StopButton(onClick = { onStop(); onClose() }, text = stopText, note = "Stop it now, as described above")
             }
         },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onClose) { BtnLabel(keepText, symbol = SIGN_PLAY) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onClose) { BtnLabel(keepText, symbol = SIGN_PLAY, note = "Close this question; nothing is stopped") } },
     )
 }
 
@@ -200,7 +200,7 @@ fun StopAsking(
     extra: Pair<String, () -> Unit>? = null,
 ) {
     var ask by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    StopButton(onClick = { ask = true }, modifier = modifier, text = text)
+    StopButton(onClick = { ask = true }, modifier = modifier, text = text, note = "Stop it; asks first and says what is kept")
     if (ask) StopAsk(what, detail, onStop, onClose = { ask = false }, stopText = stopText, extra = extra)
 }
 
@@ -247,7 +247,7 @@ fun TerminalGuide(
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // A link to the same guide elsewhere (GitHub), first.
                 link?.let { (label, url) ->
-                    androidx.compose.material3.TextButton(onClick = { runCatching { uri.openUri(url) } }) { Text(label) }
+                    androidx.compose.material3.TextButton(onClick = { runCatching { uri.openUri(url) } }, modifier = Modifier.hint("Opens in the browser")) { Text(label) }
                 }
                 for ((what, cmd) in steps) {
                     // "## …" starts a part of the guide; a step without commands is only text.
@@ -273,7 +273,7 @@ fun TerminalGuide(
                             // A command with the token in it: marked sensitive and cleared after 60 s (5.8.21).
                             onClick = { Clip.copy(clipCtx, cmd, "Command", secret = Clip.looksSecret(cmd)) },
                             modifier = Modifier.align(Alignment.End),
-                        ) { BtnLabel("Copy", symbol = "⧉") }
+                        ) { BtnLabel("Copy", symbol = "⧉", note = "Copy this command, to paste it in the terminal") }
                     }
                 }
                 Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -306,6 +306,8 @@ private object TonightCheck {
  * 🌙 Tonight, everywhere the same: without the NAS agent or the night shift it's shown greyed, and a tap says what
  * it needs (hidden, it left people wondering where it went; disabled, it couldn't say why).
  */
+private const val TONIGHT_NOTE = "Plan it for tonight: the NAS agent runs it in the night shift"
+
 @Composable
 fun TonightButton(onClick: () -> Unit, enabled: Boolean = true, outlined: Boolean = false, modifier: Modifier = Modifier) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -319,8 +321,8 @@ fun TonightButton(onClick: () -> Unit, enabled: Boolean = true, outlined: Boolea
     val grey = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     val act = { if (why != null) android.widget.Toast.makeText(ctx, why, android.widget.Toast.LENGTH_LONG).show() else onClick() }
     val label: @Composable () -> Unit = { if (why != null) Text("🌙 Tonight", color = grey) else BtnLabel("Tonight", symbol = "🌙") }
-    if (outlined) androidx.compose.material3.OutlinedButton(onClick = act, enabled = enabled || why != null, modifier = modifier) { label() }
-    else androidx.compose.material3.TextButton(onClick = act, enabled = enabled || why != null, modifier = modifier) { label() }
+    if (outlined) androidx.compose.material3.OutlinedButton(onClick = act, enabled = enabled || why != null, modifier = modifier.hint(TONIGHT_NOTE)) { label() }
+    else androidx.compose.material3.TextButton(onClick = act, enabled = enabled || why != null, modifier = modifier.hint(TONIGHT_NOTE)) { label() }
 }
 
 
@@ -368,8 +370,8 @@ fun ConfirmDelete(title: String, text: String, onDelete: () -> Unit, onCancel: (
         text = { Text(text) },
         // Signs as every button (5.8.22): 🗑 for the deed, ✕ for keeping things as they are.
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDelete,
-            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { BtnLabel(deleteText, androidx.compose.material.icons.Icons.Filled.Delete) } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onCancel) { BtnLabel(cancelText, symbol = "✕") } },
+            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { BtnLabel(deleteText, androidx.compose.material.icons.Icons.Filled.Delete, note = "Do it, as described above") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onCancel) { BtnLabel(cancelText, symbol = "✕", note = "Leave everything as it is") } },
     )
 }
 

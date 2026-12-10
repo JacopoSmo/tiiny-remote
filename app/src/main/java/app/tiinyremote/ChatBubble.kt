@@ -111,6 +111,7 @@ internal fun ChatBubble(
     var showThinking by rememberSaveable { mutableStateOf(false) }
     var langs by remember { mutableStateOf(false) }
     var shareMenu by remember { mutableStateOf(false) }
+    var copyMenu by remember { mutableStateOf(false) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
@@ -195,16 +196,21 @@ internal fun ChatBubble(
                     // A to Z (5.8.22): ↻ Again with more room, 🔁 Another model, ⧉ Copy, Share, Translate.
                     if (onMoreRoom != null) TextButton(onClick = onMoreRoom) { BtnLabel(moreRoomLabel, symbol = "↻", note = "The same question once more, with twice the room to think") }
                     if (onAnother != null) TextButton(onClick = onAnother) { BtnLabel("Another model", symbol = "🔁", note = "Ask a model you pick the same question; its answer comes at the end") }
-                    TextButton(onClick = { clipboard.setText(AnnotatedString(m.text.trim())) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this answer") }
+                    // Copy and Share offer the same two (5.8.26): Answer, Question and answer.
                     Box {
-                        TextButton(onClick = { shareMenu = true }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "This answer, alone or with its question, to another app") }
+                        TextButton(onClick = { if (question != null) copyMenu = true else clipboard.setText(AnnotatedString(m.text.trim())) }) {
+                            BtnLabel("Copy", symbol = "⧉", note = "Copy this answer, alone or with its question")
+                        }
+                        ScaledDropdownMenu(expanded = copyMenu, onDismissRequest = { copyMenu = false }) {
+                            DropdownMenuItem(text = { Text("Answer") }, onClick = { copyMenu = false; clipboard.setText(AnnotatedString(m.text.trim())) })
+                            DropdownMenuItem(text = { Text("Question and answer") }, onClick = { copyMenu = false; clipboard.setText(AnnotatedString(pair)) })
+                        }
+                    }
+                    Box {
+                        TextButton(onClick = { if (question != null) shareMenu = true else share(m.text.trim()) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "This answer, alone or with its question, to another app") }
                         ScaledDropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
-                            // A–Z, short (5.8.24): what's shared; "Copy both" copies question and answer.
                             DropdownMenuItem(text = { Text("Answer") }, onClick = { shareMenu = false; share(m.text.trim()) })
-                            if (question != null) {
-                                DropdownMenuItem(text = { Text("Copy both") }, onClick = { shareMenu = false; clipboard.setText(AnnotatedString(pair)) })
-                                DropdownMenuItem(text = { Text("Question and answer") }, onClick = { shareMenu = false; share(pair) })
-                            }
+                            if (question != null) DropdownMenuItem(text = { Text("Question and answer") }, onClick = { shareMenu = false; share(pair) })
                         }
                     }
                     if (onTranslate != null && appErrorOf(m.text) == null) Box {

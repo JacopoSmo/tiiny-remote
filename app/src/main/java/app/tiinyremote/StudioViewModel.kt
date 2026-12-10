@@ -1526,6 +1526,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                     else runTool(id, c, call.name, args, models, p)
                                 } catch (e: Exception) {
                                     if (chatStop.get()) throw e
+                                    // Said in the log too (5.8.26): only the model heard of a failed tool, so a news
+                                    // or search failure couldn't be seen in Activity, nor by Analyse.
+                                    ApiLog.add("${call.name.replace('_', ' ')} failed: ${e.message}", if (call.name in WEB_TOOLS) "Search" else "Chat", isProblem = true)
                                     null to "That didn't work: ${e.message}"
                                 }
                             }

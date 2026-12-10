@@ -25,6 +25,8 @@ object WhatsNew {
         "5.8.26" to listOf(
             Item("✕", "One sign per word", "Cancel, Undo, Save, Edit, Load and others show the same sign on every page."),
             Item("👆", "Hold a button, on Chat and Code too", "Every button and chip of Chat and Code says what it does while you hold it.", "chat", "Chat"),
+            Item("⧉", "Copy and Share alike", "Under an answer both offer: Answer, Question and answer.", "chat", "Chat"),
+            Item("📰", "Headlines with Only SearXNG", "Today's news without a topic works with Web search on Only SearXNG."),
             Item("🧹", "Fewer grey lines", "Lines that only repeated \"?\" or the long-press notes are gone."),
         ),
         "5.8.25" to listOf(
