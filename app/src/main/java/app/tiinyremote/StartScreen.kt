@@ -96,10 +96,10 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
         Task("automate", SIGN_AUTOMATE, "Automate something", "Daily email summaries, news, reminders") { goTab(5) },
         Task("edit", "✎", "Change an image", "Edit one of yours") { tool("edit") },
         Task("describe", "👁", "Describe an image", "What's in an image") { tool("describe") },
-        Task("ocr", SIGN_OCR, "Read text from an image", "OCR: a receipt, a sign, a page, a screenshot") { tool("ocr") },
+        Task("ocr", SIGN_OCR, "Read text (OCR)", "A receipt, a sign, a page, a screenshot") { tool("ocr") },
         Task("song", "🎵", "Make a song", "Style and lyrics, with vocals") { tool("song") },
         Task("speech", "🗣", "Read a text aloud", "In a voice, or your own") { tool("speech") },
-        Task("transcribe", "👂", "Write down a recording", "Speech to text from a recording or file") { tool("transcribe") },
+        Task("transcribe", "👂", "Transcribe (ASR)", "Write down a recording or an audio file") { tool("transcribe") },
         Task("loop", "➰", "Make a music loop", "Short loops at a set tempo and key") { tool("loop") },
         Task("video", "🎬", "Make a short video", "From a scene or an image") { tool("video") },
         Task("mesh", "🧊", "Make a 3D model", "From an image") { tool("mesh") },
@@ -235,12 +235,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
                 onClick = { order = original; StartOrder.save(ctx, null) },
                 modifier = Modifier.padding(top = 6.dp),
             ) { BtnLabel("Original order", symbol = SIGN_REFRESH) }
-            Text(
-                "Long-press a card to move it.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-            )
+            Explain("Long-press a card to move it.", modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
         }
     }
 }
@@ -326,10 +321,7 @@ private fun StartSettingsDialog(onForget: () -> Unit, onClose: () -> Unit) {
                 Text("Colours by type", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))
                 StartSwitch("On Start", look.colourStart, "Each type its colour; Create's kinds as shades of Create's.") { put(look.copy(colourStart = it)) }
                 StartSwitch("Elsewhere", look.colourElse, "The same colours in the bottom bar, Create's kinds and the page titles.") { put(look.copy(colourElse = it)) }
-                Text(
-                    "The colours are told apart with the common kinds of colour blindness too, and the pictograms stay.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Explain("The colours are told apart with the common kinds of colour blindness too, and the pictograms stay.")
             }
         },
         confirmButton = {},

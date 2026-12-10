@@ -84,7 +84,7 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
                     color = if (tooBig) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (tooBig) Text("Not enough room: delete a model you don't use first (Models).", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                Text("The Tiiny downloads it over its own Wi-Fi; Models shows the progress.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Explain("The Tiiny downloads it over its own Wi-Fi; Models shows the progress.")
             }
         },
         confirmButton = {
@@ -163,12 +163,8 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 if (missing.isNotEmpty()) OutlinedButton(onClick = { ask = missing }) { BtnLabel("Download all missing (${missing.size})", symbol = "⤓") }
-                Text(
-                    "Update with the Tiiny's AI: " + (reviewer?.let { "${it.name} reads the Store's list and decides anew, in the background (several minutes; other models are put back afterwards), or 🌙 tonight on the NAS (the phone needn't stay on)." }
-                        ?: "needs a chat model on the Tiiny."),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+                Explain("Update with the Tiiny's AI: " + (reviewer?.let { "${it.name} reads the Store's list and decides anew, in the background (several minutes; other models are put back afterwards), or 🌙 tonight on the NAS (the phone needn't stay on)." }
+                        ?: "needs a chat model on the Tiiny."), modifier = Modifier.padding(top = 6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(
                         enabled = busy == null && reviewer != null && shop?.store != null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, (reviewer == null) to "No chat model to review with.", (shop?.store == null) to "The Store isn't loaded yet.")),
@@ -241,17 +237,13 @@ private fun RecsPromptInfo(st: StudioViewModel, onClose: () -> Unit) {
                 Text("Then, from the web", style = MaterialTheme.typography.titleSmall)
                 PromptBox(Recs.RESEARCH_HEAD + "\n<per model: the results entered as data and the benchmark table rows (with numbers) of its Hugging Face model card, or of the card of the model it was made from; if none, sentences naming it with a benchmark and a number from benchmark sites only (Artificial Analysis, LMArena, LiveBench…); else \u201cno benchmark numbers found\u201d. Abliterated, heretic and uncensored models are left out.>")
                 PromptBox(Recs.COMPARE_HEAD + "\n<per task, one search for its first two benchmarks and its three likeliest candidates, e.g. \u201cOmniDocBench OCRBench GLM-OCR Unlimited-OCR PP-OCRv6-Medium\u201d; from leaderboards and papers only, the sentences that name a candidate and hold a number>")
-                Text(
-                    "Before each round the app (or the NAS, at night) looks up its candidates on the web: the current picks, the " +
+                Explain("Before each round the app (or the NAS, at night) looks up its candidates on the web: the current picks, the " +
                         "models measured here, then the newest, up to 14 chat models and 8 of each other kind, and searches per task for " +
                         "leaderboards and papers that compare several of them. The model thinks it over, looks things up itself where " +
                         "it decides a pick (searches, pages, model cards; up to ${Recs.LOOKUPS} per round, follow-ups included) " +
                         "and answers in JSON; the app keeps only models that are in the Store and tasks it knows, two per task at most. " +
                         "Your own measurements outrank the web wherever a model was measured; quality comes first, speed second, and " +
-                        "the NPU share counts mainly for what runs side by side (the helper beside a main model).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                        "the NPU share counts mainly for what runs side by side (the helper beside a main model).")
             }
         },
         confirmButton = {},

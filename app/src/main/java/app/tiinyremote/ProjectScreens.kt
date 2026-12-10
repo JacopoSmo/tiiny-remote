@@ -105,11 +105,8 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                 OutlinedButton(onClick = { st.newChatIn(p.id); onClose() }, modifier = Modifier.padding(top = 4.dp)) { BtnLabel("New chat in this project", symbol = SIGN_ADD) } // with words always: two ＋ here
                 HorizontalDivider(Modifier.padding(vertical = 10.dp))
                 Text("Files", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Each question gets the pieces of these files that match it: by meaning with an embedding model on the Tiiny " +
-                        "(the smallest installed, loaded if it fits), otherwise by words. The project keeps its own copy of each file's text, on this phone; ✕ removes that copy, never your original.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Explain("Each question gets the pieces of these files that match it: by meaning with an embedding model on the Tiiny " +
+                        "(the smallest installed, loaded if it fits), otherwise by words. The project keeps its own copy of each file's text, on this phone; ✕ removes that copy, never your original.")
                 // ↶ Undo the last ✕ (5.8.21).
                 val undo by st.projectUndo.collectAsState()
                 undo?.takeIf { it.first == p.id }?.let { (_, d, _) -> UndoBar("Removed ${d.name}", onUndo = { st.undoProjectFile() }, onClose = { st.projectUndoSeen() }) }
@@ -137,11 +134,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                     }
                 }
                 note?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                Text(
-                    "Up to ${Projects.MAX_DOCS} files, ${Projects.MAX_TOTAL / 1_000_000} million characters together.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+                Explain("Up to ${Projects.MAX_DOCS} files, ${Projects.MAX_TOTAL / 1_000_000} million characters together.", modifier = Modifier.padding(top = 4.dp))
             }
         },
         confirmButton = {

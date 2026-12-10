@@ -156,7 +156,7 @@ fun ResultCard(
                     }
                     if (e.kind == "song" && st.canContinue(e)) {
                         OutlinedButton(onClick = { st.continueSong(e) }) { BtnLabel("Continue to full song", symbol = "🎵") }
-                        Text("Takes about 15 minutes; the Tiiny keeps the preview's session only for a while.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Explain("Takes about 15 minutes; the Tiiny keeps the preview's session only for a while.")
                     }
                 }
                 "video" -> file?.let { f ->

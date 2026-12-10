@@ -107,22 +107,15 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
         icsUrl = ics.map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n"), nasUrl = nasUrl.trim(),
         nasToken = token.trim(), ntfyUrl = ntfy.trim(), ntfyToken = ntfyToken.trim(), ntfyFull = ntfyFull,
     )
-    Text(
-        "Choose how much to connect: nothing, the calendar, email, or both. Everything stays between your phone, your " +
-            "Tiiny and (if you use it) your NAS.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Explain("Choose how much to connect: nothing, the calendar, email, or both. Everything stays between your phone, your " +
+            "Tiiny and (if you use it) your NAS.")
     // As the parts of Test and Settings: a line between, no card around.
     androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
     Column(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // Each connector folds, with a line of where it stands; open at first only while it isn't set up.
             Fold("conn_calendar", "Calendar", if (calOk) "Allowed: the phone's calendars, read-only" else "Not allowed yet", open = !calOk) {
-            Text(
-                "Reads the calendars on this phone (Google, Exchange, … whatever is synced), read-only.",
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Explain("Reads the calendars on this phone (Google, Exchange, … whatever is synced), read-only.")
             var revoking by remember { mutableStateOf(false) }
             var calRevoked by remember { mutableStateOf(false) }
             if (calOk && calRevoked) Text(
@@ -172,11 +165,8 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 "conn_email", "Email (IMAP, read-only)",
                 if (conn.emailReady) conn.mailboxes.joinToString(" · ") { it.user } else "Not set up", open = !conn.emailReady,
             ) {
-            Text(
-                "Up to ${Mailbox.MAX} accounts, each with its server's IMAP address and, for most services, an app password (see " +
-                    "Set up IMAP). Nothing is marked as read, moved or deleted.",
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Explain("Up to ${Mailbox.MAX} accounts, each with its server's IMAP address and, for most services, an app password (see " +
+                    "Set up IMAP). Nothing is marked as read, moved or deleted.")
             boxes.forEachIndexed { i, b ->
                 fun set(n: Mailbox) { boxes = boxes.toMutableList().also { it[i] = n } }
                 // Tested and unchanged: one line with its address, folded; a new or changed one stays open.
@@ -307,22 +297,16 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 ).joinToString(" · "),
                 open = !conn.nasReady,
             ) {
-            Text(
-                "A small service in Docker on your NAS runs automations marked \"on the NAS\" even when your phone is off. " +
+            Explain("A small service in Docker on your NAS runs automations marked \"on the NAS\" even when your phone is off. " +
                     "Set it up from nas-agent/ in the Tiiny Remote repository on GitHub, then enter its address and token here. " +
-                    "The app sends it the NAS automations, the Tiiny's address and key, and the email details.",
-                style = MaterialTheme.typography.bodySmall,
-            )
+                    "The app sends it the NAS automations, the Tiiny's address and key, and the email details.")
             OutlinedTextField(nasUrl, { nasUrl = it }, label = { Text("Address, e.g. http://192.168.3.10:8765") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             SecretField(token, { token = it.trim() }, "Token (AGENT_TOKEN on the NAS)")
             if (token.any { it.code !in 0x21..0x7e }) Text(
                 NasAgent.TOKEN_WHY, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
             )
-            Text(
-                "The NAS can't read this phone's calendar: give it your calendars' private iCal links instead (optional, one per " +
-                    "calendar, up to 10).",
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Explain("The NAS can't read this phone's calendar: give it your calendars' private iCal links instead (optional, one per " +
+                    "calendar, up to 10).")
             ics.forEachIndexed { i, link ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SecretField(
@@ -378,10 +362,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("The whole result in the push", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "Off: only its name. On ntfy.sh anyone who guesses the topic can read a push, so runs that read your email or calendar push only their name either way.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Explain("Off: only its name. On ntfy.sh anyone who guesses the topic can read a push, so runs that read your email or calendar push only their name either way.")
                     }
                     Switch(checked = ntfyFull, onCheckedChange = { ntfyFull = it })
                 }

@@ -104,12 +104,8 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     if (helperM != null) Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Load automatically when useful", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "Loads ${helperM.name} beside a chat model it's at least 25% faster than (speed test), if it fits; nothing " +
-                    "is unloaded for it. Not during tests. Unloaded by you (■), it waits until other chat models load.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Explain("Loads ${helperM.name} beside a chat model it's at least 25% faster than (speed test), if it fits; nothing " +
+                    "is unloaded for it. Not during tests. Unloaded by you (■), it waits until other chat models load.")
         }
         Switch(checked = cur.autoHelper, onCheckedChange = { vm.setDisplay(cur.copy(autoHelper = it)) })
     }
@@ -138,11 +134,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Auto thinking asks the helper", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "With Thinking on Auto, the helper picks Low, Medium or High per question, in Chat and Code. Off: the app decides from the question's length and words. The decision model, when loaded (Test → Decision test), decides instead.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Explain("With Thinking on Auto, the helper picks Low, Medium or High per question, in Chat and Code. Off: the app decides from the question's length and words. The decision model, when loaded (Test → Decision test), decides instead.")
         }
         Switch(checked = cur.autoAsksHelper, onCheckedChange = { vm.setDisplay(cur.copy(autoAsksHelper = it)) })
     }

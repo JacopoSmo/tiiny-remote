@@ -88,8 +88,7 @@ fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) 
         text = {
             Column {
                 Text(what, style = MaterialTheme.typography.bodyMedium)
-                Text("Attached in Chat, ready to ask about: nothing goes out until you send it.", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Explain("Attached in Chat, ready to ask about: nothing goes out until you send it.")
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },

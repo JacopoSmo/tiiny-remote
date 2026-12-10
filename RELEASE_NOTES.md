@@ -23,6 +23,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Translate a document:** Text has 📄 File (PDF with a text layer, Word, Excel, PowerPoint, text). A long text is
   translated in parts of about 6,000 characters until it's all done; before, everything after the first 16,000
   characters was left out without a word.
+- **Settings → Display → Explanations:** on to start with; off hides the grey lines that explain a screen, for
+  when you know the app. "?" still explains everything; warnings, states, counts and long-press notes stay. A chat's
+  warnings (no SearXNG address, a model not made for tools) now show in red.
+- **Transcribe (ASR) and Read text (OCR):** the names everywhere (Models' types and lines, Always ready, messages,
+  Start); in Create the task buttons are just ASR and OCR, to save room.
 - **Create stays at the top:** opening a tool with an earlier result no longer scrolls down to it; a result that
   finishes while you watch still does.
 - **Long press explains while you hold:** a sign-only button's note comes once it's been held about half a second,

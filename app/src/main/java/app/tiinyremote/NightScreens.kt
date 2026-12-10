@@ -92,12 +92,8 @@ internal fun NightShiftSettings(s: UiState, vm: MainViewModel, st: StudioViewMod
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Use the night shift", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "In these hours the NAS agent works through the night queue (🌙 Tonight beside a start button in Create, and on the Test page). " +
-                    "It loads the models each job needs and puts yours back after. In the morning the results are in the app and a report comes as a notice.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Explain("In these hours the NAS agent works through the night queue (🌙 Tonight beside a start button in Create, and on the Test page). " +
+                    "It loads the models each job needs and puts yours back after. In the morning the results are in the app and a report comes as a notice.")
         }
         // Without the NAS agent there's no one to work at night: greyed (on still turns off).
         Switch(checked = cur.nightShift, enabled = nas || cur.nightShift, onCheckedChange = { vm.setDisplay(cur.copy(nightShift = it)) })
@@ -128,12 +124,8 @@ internal fun LoadAheadSettings(s: UiState, vm: MainViewModel) {
     val cur = s.settings
     var stats by remember { mutableStateOf(false) }
     Text("Load ahead", style = MaterialTheme.typography.bodyLarge)
-    Text(
-        "Learns when you use which model and loads it shortly before, so you don't wait for loading. It needs one to two " +
-            "weeks of use to guess well. Suggest: a line offers to load. Automatic: loads by itself, into free room only (it never unloads a model).",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Explain("Learns when you use which model and loads it shortly before, so you don't wait for loading. It needs one to two " +
+            "weeks of use to guess well. Suggest: a line offers to load. Automatic: loads by itself, into free room only (it never unloads a model).")
     val options = listOf("off" to "Off", "suggest" to "Suggest (a line offers to load)", "auto" to "Automatic (never unloads a model in use)")
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {

@@ -116,8 +116,8 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
     val hasAsr = s.models.any { it.isAsr }
     val needs = when {
         !chatReady -> "Load a chat model first (Models): it does the translating."
-        mode == "photo" && !visionReady && !hasOcr -> "For photos, load a chat model that sees images, or install an OCR model."
-        mode == "voice" && !hasAsr -> "For speech, install a speech-to-text (ASR) model, e.g. Qwen3-ASR."
+        mode == "photo" && !visionReady && !hasOcr -> "For photos, load a chat model that sees images, or install a Read text (OCR) model."
+        mode == "voice" && !hasAsr -> "For speech, install a Transcribe (ASR) model, e.g. Qwen3-ASR."
         else -> null
     }
 

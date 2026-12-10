@@ -49,7 +49,7 @@ data class Category(val id: String, val label: String, val icon: String, val too
 
 internal val CATEGORIES = listOf(
     Category("3d", "3D", "🧊", listOf("mesh")),
-    Category("audio", "Audio", "🎧", listOf("loop", "song", "transcribe", "speech")),
+    Category("audio", "Audio", "🎧", listOf("transcribe", "loop", "song", "speech")),
     Category("image", "Image", "🖼", listOf("image", "describe", "edit", "ocr")),
     Category("text", "Text", "📝", listOf("classify", "embed", "rerank")),
     Category("video", "Video", "🎬", listOf("video")),
@@ -58,7 +58,7 @@ internal val CATEGORIES = listOf(
 /** The choices' names and pictograms (the same as Models → Types). */
 internal val CHOICES = mapOf(
     "image" to ("✦" to "Create"), "describe" to ("👁" to "Describe"), "edit" to ("✎" to "Edit"), "ocr" to (SIGN_OCR to "OCR"),
-    "speech" to ("🗣" to "Voice"), "loop" to ("➰" to "Loop"), "song" to ("🎵" to "Song"), "transcribe" to ("👂" to "Transcribe"),
+    "speech" to ("🗣" to "Voice"), "loop" to ("➰" to "Loop"), "song" to ("🎵" to "Song"), "transcribe" to ("👂" to "ASR"),
     "classify" to ("🏷" to "Classification"), "embed" to ("🔗" to "Embedding"), "rerank" to ("🥇" to "Reranking"),
     "mesh" to ("🧊" to "3D model"), "video" to ("🎬" to "Video"),
 )
@@ -247,10 +247,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
             }
         }
         item {
-            if (results.isNotEmpty() && marked.isEmpty()) Text(
-                "Long-press to mark several, then share or delete them.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (results.isNotEmpty() && marked.isEmpty()) Explain("Long-press to mark several, then share or delete them.")
             Spacer(Modifier.padding(8.dp))
         }
     }

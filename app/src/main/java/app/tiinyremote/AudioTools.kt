@@ -125,6 +125,8 @@ internal fun toggleTag(text: String, tag: String): String =
 
 @Composable
 internal fun Hint(text: String, warn: Boolean = false) {
+    // An explanation hides with Settings → Display → Explanations off; a warning always shows.
+    if (!warn && !LocalUi.current.explain) return
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,

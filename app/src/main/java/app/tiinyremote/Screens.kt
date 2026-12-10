@@ -337,7 +337,7 @@ fun AppRoot(vm: MainViewModel) {
     CompositionLocalProvider(
         LocalDensity provides appDensity,
         LocalAppDensity provides appDensity,
-        LocalUi provides UiPrefs(compact = compact, enterSends = s.settings.enterSends, labels = s.settings.labels),
+        LocalUi provides UiPrefs(compact = compact, enterSends = s.settings.enterSends, labels = s.settings.labels, explain = s.settings.explanations),
         LocalModelShop provides ModelShop(
             store = s.store, installed = s.models.map { it.id }.toSet(), downloading = s.downloads.map { it.id }.toSet(),
             showRecs = s.settings.showRecs, download = { id, name -> vm.download(id, name) }, loadStore = { vm.loadStore() },

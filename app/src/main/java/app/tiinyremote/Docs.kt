@@ -95,7 +95,7 @@ object Docs {
             throw MediaException("$name is too big to read on the phone.")
         } ?: throw MediaException("Couldn't open $name.")
         val clean = text.replace(Regex("[ \\t]+\\n"), "\n").replace(Regex("\\n{3,}"), "\n\n").trim()
-        if (clean.isBlank()) throw MediaException("No text found in $name (a scanned PDF? Then attach it as an image, or use OCR).")
+        if (clean.isBlank()) throw MediaException("No text found in $name (a scanned PDF? Then attach it as an image, or use Create → Read text (OCR)).")
         return PickedFile(name, clean.take(MAX_CHARS), clean.length > MAX_CHARS, clean.takeIf { it.length > MAX_CHARS })
     }
 

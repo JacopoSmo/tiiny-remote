@@ -101,8 +101,7 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
             for (d in DEPTHS) Text(when (d) { "medium" -> "Mid"; "veryhigh" -> "V.high"; "manual" -> "Man."; else -> DEPTH_LABELS.getValue(d) }, style = MaterialTheme.typography.labelSmall)
         }
         Spacer(Modifier.height(6.dp))
-        Text(
-            when (depth) {
+        Explain(when (depth) {
                 "off" -> "Answers at once, without thinking first. Fastest."
                 "auto" -> "Picks the depth from each question: little for everyday questions, more for maths, code, analysis and plans."
                 "low" -> "Thinks briefly. Good for simple questions and chat."
@@ -112,10 +111,7 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
                 "manual" -> "Thinks as the model usually does (like Mid), with the room you type below."
                 else -> "Thinks as long as it needs and double-checks every step. Slowest."
             } + (if (depth == "auto" && "build" in places) " Here never less than Mid: work on code isn't small talk." else "") + if (alwaysThinks) " This model always thinks: Off isn't possible, and its own Low, Medium and High are used." else
-                " The model is told how deeply to think; it mostly follows.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+                " The model is told how deeply to think; it mostly follows.")
         // Its room (thinking and answer together) per depth: learnt from its own answers once there are enough.
         if (model != null && places.isNotEmpty()) {
             val ctx = LocalContext.current
@@ -150,13 +146,9 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
                 (when (place) { "build" -> "Build: "; "ask" -> "Ask, Learn: "; else -> "" }) + line,
                 style = MaterialTheme.typography.bodySmall,
             )
-            Text(
-                "* learnt from its own answers (after ${ThinkRoom.MIN_ANSWERS} at a depth: what 9 of 10 needed, plus half; " +
+            Explain("* learnt from its own answers (after ${ThinkRoom.MIN_ANSWERS} at a depth: what 9 of 10 needed, plus half; " +
                     "never below half the fixed room; an answer cut off asks for twice its room, up to Max); the others are the fixed room. " +
-                    "Room is time: at about 15 tokens a second (Qwen3.8-27B thinking), 16k take some 18 minutes, 128k over 2 hours.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+                    "Room is time: at about 15 tokens a second (Qwen3.8-27B thinking), 16k take some 18 minutes, 128k over 2 hours.")
             if (recorded) DangerButton("Reset what it learnt", onClick = { ThinkRoom.reset(ctx, model); tick++ }, twice = true)
         }
     }
@@ -170,15 +162,11 @@ internal fun ModeChoices(selected: String, onPick: (String) -> Unit) {
             text = {
                 Column {
                     Text((if (key == selected) "◉ " else "○ ") + label + if (key != "normal") " " + sign(label) else "")
-                    Text(
-                        when (key) {
+                    Explain(when (key) {
                             "socratic" -> "Guides you to the answer with questions and hints instead of giving it. Ask for the answer and you get it."
                             "student" -> "Teaches: step by step, with examples, shows the method on exercises, and ends with a question to check understanding."
                             else -> "Answers directly."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                        })
                 }
             },
             modifier = Modifier.width(300.dp),

@@ -45,11 +45,11 @@ fun HaveDialog(onClose: () -> Unit) {
         title = { Text("What do you have?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Besides the Tiiny. What you don't have is hidden, so it doesn't sit there greyed out. Change it any time: Settings → What you have.", style = MaterialTheme.typography.bodySmall)
+                Explain("Besides the Tiiny. What you don't have is hidden, so it doesn't sit there greyed out. Change it any time: Settings → What you have.")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("A NAS (Docker)", style = MaterialTheme.typography.bodyLarge)
-                        Text("For the NAS agent: automations and the night shift while the phone sleeps, backups, temperatures.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Explain("For the NAS agent: automations and the night shift while the phone sleeps, backups, temperatures.")
                     }
                     Spacer(Modifier.width(8.dp))
                     Switch(checked = nas, onCheckedChange = { nas = it })
@@ -57,7 +57,7 @@ fun HaveDialog(onClose: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("A WireGuard VPN", style = MaterialTheme.typography.bodyLarge)
-                        Text("To use the Tiiny away from home.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Explain("To use the Tiiny away from home.")
                     }
                     Spacer(Modifier.width(8.dp))
                     Switch(checked = vpn, onCheckedChange = { vpn = it })

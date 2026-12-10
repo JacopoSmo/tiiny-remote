@@ -142,7 +142,7 @@ private fun MarkDialog(src: Bitmap, title: String, onClose: () -> Unit, onDone: 
     FullScreenDialog(onClose) {
         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
-            Text("Cover it generously; the red goes to the model with the image.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Explain("Cover it generously; the red goes to the model with the image.")
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val scale = minOf(constraints.maxWidth.toFloat() / src.width, constraints.maxHeight.toFloat() / src.height)
                 val wDp = with(androidx.compose.ui.platform.LocalDensity.current) { (src.width * scale).toDp() }
@@ -206,7 +206,7 @@ private fun ExtendDialog(onClose: () -> Unit, onDone: (String, Float) -> Unit) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (e in listOf(0.25f, 0.5f, 1f)) FilterChip(selected = extra == e, onClick = { extra = e }, label = { Text("+${(e * 100).toInt()}%") })
                 }
-                Text("The new parts are painted to match the image.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Explain("The new parts are painted to match the image.")
             }
         },
         confirmButton = { TextButton(onClick = { onDone(sides, extra) }) { Text("Extend") } },

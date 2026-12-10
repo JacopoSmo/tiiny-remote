@@ -277,7 +277,7 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
 
     LabelRow("Source image")
     ImagePickerRow(images, 1, st) { images = it }
-    Text("One object, plain background works best.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Explain("One object, plain background works best.")
 
     SwitchRow(
         checked = cutout && cm != null,

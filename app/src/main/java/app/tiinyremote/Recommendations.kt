@@ -41,7 +41,7 @@ object Recs {
         RecTask("q_background", "Remove the background", "cutting out the subject"),
         RecTask("q_zoom", "Zoom into a part", "a close-up of a red-marked area"),
         RecTask("ocr", "Read text (OCR)", "text, tables and formulas from photos and documents", kept = true, bench = "OmniDocBench, OCRBench, olmOCR-Bench"),
-        RecTask("transcribe", "Speech to text", "dictation and transcription, many languages incl. German", kept = true, bench = "Open ASR Leaderboard WER, FLEURS, Common Voice, speed (RTFx)"),
+        RecTask("transcribe", "Transcribe (ASR)", "dictation and transcription, many languages incl. German", kept = true, bench = "Open ASR Leaderboard WER, FLEURS, Common Voice, speed (RTFx)"),
         RecTask("meetings", "Who said what", "transcripts with speakers and times", bench = "cpCER, cpWER, DER, AISHELL-4, AMI"),
         RecTask("speech", "Read aloud", "natural voices in many languages incl. German, voice cloning", bench = "Seed-TTS WER, speaker similarity (SIM), TTS Arena Elo, languages"),
         RecTask("speechfast", "Read aloud, tiny", "a very small voice model to keep loaded; German matters", kept = true, bench = "Seed-TTS WER, TTS Arena Elo, languages, real-time factor"),

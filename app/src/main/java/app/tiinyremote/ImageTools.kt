@@ -456,10 +456,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Live preview", style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            "Watch the image form. Slower: each preview costs about 2.5 s per megapixel.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Explain("Watch the image form. Slower: each preview costs about 2.5 s per megapixel.")
                     }
                     Switch(checked = livePreview, onCheckedChange = { livePreview = it; st.setSetting("img.preview", if (it) "1" else "0") })
                 }
@@ -623,10 +620,7 @@ private fun CharacterDialog(ch: PicCharacter, onClose: () -> Unit, onDelete: () 
                     )
                     ClearX(desc.isNotEmpty(), { desc = "" }, Modifier.align(Alignment.BottomEnd))
                 }
-                Text(
-                    "Colours, clothes, hair and marks work best. Used word for word, with the seed, in every image.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Explain("Colours, clothes, hair and marks work best. Used word for word, with the seed, in every image.")
                 OutlinedTextField(seed, { v -> seed = v.filter { it.isDigit() }.take(10) }, label = { Text("Seed") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (ch.name.isNotBlank()) DangerButton("Delete", onClick = onDelete, twice = true)
             }

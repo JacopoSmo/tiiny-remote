@@ -203,12 +203,8 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                 PromptBox(CONDENSE_SYSTEM + "\n\n" + SpeedTexts.JOB_TEXT)
                 Text("Repeated start: the chat above four times as a long reference (about 10,000 tokens), asked twice, then a new question", style = MaterialTheme.typography.titleSmall)
                 PromptBox(SpeedTexts.PREFIX_Q1 + "\n" + SpeedTexts.PREFIX_Q2)
-                Text(
-                    "Staying useful: these texts measure the Tiiny, not how clever a model is, so they don't wear out like quality " +
-                        "tasks do. They're changed only if what you use the app for changes, e.g. much longer chats.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Explain("Staying useful: these texts measure the Tiiny, not how clever a model is, so they don't wear out like quality " +
+                        "tasks do. They're changed only if what you use the app for changes, e.g. much longer chats.")
             }
         },
         confirmButton = {},
@@ -256,11 +252,7 @@ internal fun FaultSection() {
     }
     val alone = faults.count { it.models.size < 2 }
     if (alone > 0) Text("$alone fault${if (alone != 1) "s" else ""} with one or no big model on the NPU.", style = MaterialTheme.typography.bodySmall)
-    if (faults.isNotEmpty()) Text(
-        "From two faults on, loading such a pair asks first: unload one first (they then work one after the other), load anyway, or don't warn again.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    if (faults.isNotEmpty()) Explain("From two faults on, loading such a pair asks first: unload one first (they then work one after the other), load anyway, or don't warn again.")
     if (silenced.isNotEmpty() || faults.isNotEmpty()) Row {
         if (silenced.isNotEmpty()) TextButton(onClick = { FaultLog.unsilenceAll(ctx); tick++ }) { BtnLabel("Warn again for every pair", symbol = "⚠") }
         if (faults.isNotEmpty()) DangerButton("Forget the faults", onClick = { FaultLog.clear(ctx); tick++ }, twice = true)

@@ -458,15 +458,9 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                                 }
                             }
                         }
-                        if (temps.isEmpty()) Text(
-                            "Temperatures: the NAS agent can read them (Automate → Connectors → Set up temperatures).",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            "The Tiiny's 80 GB are two parts: 48 GB on the NPU, where the models run, and 32 GB beside the CPU " +
-                                "for TiinyOS and its services (shown as CPU RAM, about 33 GB as the system counts it).",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (temps.isEmpty()) Explain("Temperatures: the NAS agent can read them (Automate → Connectors → Set up temperatures).")
+                        Explain("The Tiiny's 80 GB are two parts: 48 GB on the NPU, where the models run, and 32 GB beside the CPU " +
+                                "for TiinyOS and its services (shown as CPU RAM, about 33 GB as the system counts it).")
                         st?.npuIssue?.let { issue ->
                             Text(
                                 "⚠ The NPU reported a fault: $issue. Once is usually harmless; if it keeps happening, tell Tiiny support.",
@@ -487,11 +481,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         )
                     }
                 }
-                Text(
-                    "Models load into the NPU's memory; loading takes roughly 30–60 s. The device can only hold what fits in 100% NPU.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Explain("Models load into the NPU's memory; loading takes roughly 30–60 s. The device can only hold what fits in 100% NPU.")
             }
     }
 }

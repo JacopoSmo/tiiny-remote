@@ -251,10 +251,7 @@ internal fun GalleryImagePicker(
                     if (chosen.isNotEmpty() && onPickMany != null) TextButton(onClick = { onPickMany(chosen) }) { BtnLabel("Add", symbol = "✓") }
                     TextButton(onClick = onClose, modifier = Modifier.hint("Close")) { Text("✕") }
                 }
-                if (onPickMany != null && most > 1 && pics.size > 1 && chosen.isEmpty()) Text(
-                    "Tap one to add it; long-press to choose up to $most.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (onPickMany != null && most > 1 && pics.size > 1 && chosen.isEmpty()) Explain("Tap one to add it; long-press to choose up to $most.")
                 if (pics.isEmpty()) Text("No images made yet: Create → Make an image, or ask in Chat with Can make things on.", style = MaterialTheme.typography.bodyMedium)
                 // Only the rows on screen are drawn (and their images read): hundreds of images no longer fill the memory.
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
@@ -340,8 +337,8 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
                     android.content.pm.PackageManager.PERMISSION_GRANTED
                 ) start() else ask.launch(android.Manifest.permission.RECORD_AUDIO)
             },
-            enabled = enabled && hasAsr, modifier = Modifier.hint("Dictate").whyOff(off(!hasAsr to "Dictating needs a speech-to-text (ASR) model on the Tiiny.", !enabled to WhyOff.HELPER)),
-        ) { Icon(MicIcon, contentDescription = if (hasAsr) "Dictate" else "Dictating needs a speech-to-text (ASR) model on the Tiiny") }
+            enabled = enabled && hasAsr, modifier = Modifier.hint("Dictate").whyOff(off(!hasAsr to "Dictating needs a Transcribe (ASR) model on the Tiiny.", !enabled to WhyOff.HELPER)),
+        ) { Icon(MicIcon, contentDescription = if (hasAsr) "Dictate" else "Dictating needs a Transcribe (ASR) model on the Tiiny") }
     }
 }
 

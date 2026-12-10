@@ -473,10 +473,15 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             confirmButton = { TextButton(onClick = { encryptAsk = false; st.setEncrypted(current, true) }) { BtnLabel("Encrypt", symbol = "🔒") } },
             dismissButton = { TextButton(onClick = { encryptAsk = false }) { BtnLabel("Cancel", symbol = "✕") } },
         )
-        val hint = when {
+        // A problem shows always; what the model may do is an explanation (Settings → Display → Explanations).
+        val problem = when {
             model == null -> null
             !hasSearx && web -> "Web search is set to SearXNG only, but no address is set: Settings → Web search."
             (canMake || (web && hasSearx)) && !makes -> "This model isn't marked for tool use: it may not make things or search, or not reliably. Pick one marked \"Makes things\"."
+            else -> null
+        }
+        val hint = when {
+            model == null || problem != null -> null
             web && hasSearx && !canMake -> "The model may search the web and read pages."
             canMake -> (if (web && hasSearx) "The model may search the web, " else "The model may ") + "make and edit images, speak and make music, swapping models when needed (can take minutes)."
             !thinks -> "This model doesn't think before answering."
@@ -491,9 +496,10 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             else -> null
         }
         val shownHint = listOfNotNull(hint, modeNote, helperNote).joinToString(" ").ifBlank { null }
-        // On compact screens the hint shows only before the chat starts, to leave room for the conversation.
-        if (shownHint != null && (!ui.compact || msgs.isEmpty())) {
-            Text(shownHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // On compact screens these show only before the chat starts, to leave room for the conversation.
+        if (!ui.compact || msgs.isEmpty()) {
+            problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            shownHint?.let { Explain(it) }
         }
         // A tapped suggestion goes alone: what's being typed and a picked picture stay for the next message.
         fun sendText(text: String, typed: Boolean) {
@@ -562,10 +568,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     }
                 }
             } else if (msgs.isEmpty()) {
-                SignText(
+                Explain(
                     "Earlier chats: $SIGN_HISTORY top right. \"A3B\" models answer fast; 27B ones are slower but more careful.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 12.dp),
                 )
             }

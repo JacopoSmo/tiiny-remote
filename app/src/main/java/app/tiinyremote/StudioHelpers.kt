@@ -47,9 +47,9 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
         note(
             when (tool) {
                 "chat" -> "This needs a chat model loaded on the Tiiny."
-                "ocr" -> "Reading text from an image needs an OCR model (or a chat model that sees images) on the Tiiny."
+                "ocr" -> "Reading text from an image needs a Read text (OCR) model (or a chat model that sees images) on the Tiiny."
                 "describe" -> "This needs a chat model that sees images, loaded on the Tiiny."
-                else -> "This needs a speech-to-text (ASR) model on the Tiiny."
+                else -> "This needs a Transcribe (ASR) model on the Tiiny."
             },
         )
         return
