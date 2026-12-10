@@ -285,7 +285,7 @@ private fun ChatImagesRow(m: ChatMsg, live: Boolean, st: StudioViewModel, mine: 
                     )
                 } ?: Box(Modifier.size(64.dp))
                 if (mine && (!m.imagesSmall || i in m.fullImages)) FilterChip(
-                    selected = i in m.fullImages, enabled = !live, modifier = Modifier.hint("Keep this image at full size when older images shrink"),
+                    selected = i in m.fullImages, enabled = !live, modifier = Modifier.whyOff(off(live to "Wait for the answer first.")).hint("Keep this image at full size when older images shrink"),
                     onClick = { st.markFull(m, i, i !in m.fullImages) },
                     label = { Text("◎ Full size", style = MaterialTheme.typography.labelSmall) },
                 )

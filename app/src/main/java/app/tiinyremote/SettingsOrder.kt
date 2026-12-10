@@ -127,7 +127,7 @@ fun SettingsSections(sections: List<Pair<String, @Composable () -> Unit>>) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
         val az = SettingsOrder.az(keys)
-        if (order != az) TextButton(onClick = { order = az; SettingsOrder.save(ctx, az) }) { BtnLabel("A–Z", symbol = "↺") }
+        if (order != az) TextButton(onClick = { order = az; SettingsOrder.save(ctx, az) }) { BtnLabel("A–Z", symbol = "↺", note = "Sort the sections alphabetically again") }
     }
     CompositionLocalProvider(LocalSectionDrag provides drag) {
         Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {

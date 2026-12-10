@@ -20,8 +20,8 @@ From a Slytherin run over the app's text, buttons and code:
   the connection"; a camera photo left behind when Android ended the app is deleted at the next start; a damaged saved
   image size no longer stops Create → Image from opening; the nightly Gaps marks a gap as tried only once the NAS has
   taken the job (a refusal leaves it open), and one whose grader is gone no longer holds up the other kinds.
-- **Hold a button, now on Chat and Code too:** every button and chip of Chat (options, answers, projects, thinking)
-  and Code (modes, the project's actions, files, preview, GitHub) says what it does while you hold it.
+- **Hold any button:** every button and chip in the app now says what it does while you hold it, without doing it
+  (5.8.25 began with Automate and Activity). Chips that only pick a value of their row (a size, a tag) need none.
 - **Headlines with "Only SearXNG":** asking for today's news without a topic failed with no reason (the model then
   fell back to an ordinary search). SearXNG is now asked for the top news.
 - **A failed chat tool is in the log:** when news, a search or another tool of the chat fails, Activity says so (only

@@ -93,12 +93,12 @@ fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) 
             }
         },
         confirmButton = {
-            TextButton(onClick = { toChat() }, enabled = known != null) { BtnLabel(if (known == null) "Checking…" else "Chat", symbol = SIGN_CHAT) }
+            TextButton(onClick = { toChat() }, enabled = known != null) { BtnLabel(if (known == null) "Checking…" else "Chat", symbol = SIGN_CHAT, note = "Attach it in Chat, ready to ask about; nothing is sent yet") }
             if (inc.text != null && inc.uris.isEmpty()) TextButton(onClick = {
                 Nav.translateText.value = inc.text
                 Nav.request.value = "translate"
                 onDone()
-            }) { BtnLabel("Translate", symbol = SIGN_TRANSLATE) }
+            }) { BtnLabel("Translate", symbol = SIGN_TRANSLATE, note = "Put the text into Translate") }
         },
         dismissButton = { TextButton(onClick = onDone) { BtnLabel("Cancel", symbol = "✕") } },
     )

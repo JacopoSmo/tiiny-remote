@@ -148,8 +148,10 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                 // Then what a kept test is missing (answers, or grades by a second grader). One whose grader is gone
                 // is set aside, and the night goes on to the next kind.
                 incompleteGap(models)?.let { (lq, ask, judge2) ->
-                    val title = sendIncomplete(lq, ask, judge2, models, "night", now) ?: return@let
+                    // Tonight counts as used before the job is sent (as for the other kinds): a refusal by the NAS isn't
+                    // tried again every round of the night.
                     prefs.edit().putString("auto_night_day", today).apply()
+                    val title = sendIncomplete(lq, ask, judge2, models, "night", now) ?: run { prefs.edit().remove("auto_night_day").apply(); return@let }
                     ApiLog.add("$title: queued for tonight", "Test")
                     return@launch
                 }

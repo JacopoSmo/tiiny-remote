@@ -64,6 +64,6 @@ fun HaveDialog(onClose: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { Have.set(ctx, nas, vpn); onClose() }) { BtnLabel("Save", symbol = "✓") } },
+        confirmButton = { TextButton(onClick = { Have.set(ctx, nas, vpn); onClose() }) { BtnLabel("Save", symbol = "✓", note = "Keep it; what you don't have is hidden") } },
     )
 }

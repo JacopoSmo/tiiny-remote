@@ -106,7 +106,7 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            for ((i, s) in sorts.withIndex()) FilterChip(selected = byCol < 0 && sortAt == i, onClick = { sortAt = i; byCol = -1 }, label = { Text(s.label) })
+            for ((i, s) in sorts.withIndex()) FilterChip(selected = byCol < 0 && sortAt == i, onClick = { sortAt = i; byCol = -1 }, label = { Text(s.label) }, modifier = Modifier.hint("Order the table this way"))
         }
         Column(Modifier.horizontalScroll(rememberScrollState())) {
             Row(verticalAlignment = Alignment.Bottom) {

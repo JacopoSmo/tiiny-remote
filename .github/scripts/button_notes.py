@@ -1,5 +1,6 @@
 """Every button says what it does on a long press (5.8.25): BtnLabel(…, note = "…"), DangerButton/StopButton(…, note =
-"…"), or Modifier.hint("…") on the button or chip. Done page by page: the files in DONE are checked, the rest follow.
+"…"), or Modifier.hint("…") on the button or chip, in every file. A chip or dropdown that only shows one value of its
+labelled row (a size, a tag, a day) carries /* value chip */ instead: the row says what it is.
 Cancel, Close and OK need none. Fails the build for a button without one in a checked file."""
 import pathlib
 import re
@@ -8,13 +9,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from sign_hints import call_span  # noqa: E402
 
-# Page by page: Automate (with Connectors) and Activity first, then Chat (with its bubbles, input, projects, thinking), then Code.
-DONE = ["AutomationsScreen.kt", "ConnectorsCard.kt", "ActivityScreen.kt",
-        "ChatScreen.kt", "ChatBubble.kt", "ChatInput.kt", "ProjectScreens.kt", "ThinkingControls.kt", "Code.kt",
-        "Layout.kt", "MediaInputs.kt", "NextStep.kt", "Scaling.kt",
-        "ImageTools.kt", "QuickEdits.kt", "ResultCard.kt", "ResultViewer.kt", "CreateNav.kt", "CreateCommon.kt",
-        "AudioTools.kt", "TextTools.kt", "VideoMeshTools.kt",
-        "ModelsScreen.kt", "StoreScreens.kt", "RecsUi.kt"]
+# Every page is done (5.8.26): every file is checked.
 PLAIN = {"Cancel", "Close", "OK"}
 BUTTONS = r"\b(TextButton|Button|OutlinedButton|FilterChip|AssistChip)\("
 
@@ -22,8 +17,8 @@ BUTTONS = r"\b(TextButton|Button|OutlinedButton|FilterChip|AssistChip)\("
 def main():
     root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "app/src/main")
     bad = []
-    for name in DONE:
-        f = next(root.rglob(name))
+    files = sorted(root.rglob("*.kt"))
+    for f in files:
         src = f.read_text(encoding="utf-8")
         for m in re.finditer(BUTTONS, src):
             before = src[max(0, m.start() - 12):m.start()]
@@ -64,7 +59,7 @@ def main():
                 bad.append(f"{f}:{src.count(chr(10), 0, m.start()) + 1}: {m.group(1)} with two modifiers")
     for b in bad:
         print(b)
-    print(f"{len(bad)} button(s) without a long-press note in {len(DONE)} checked file(s)")
+    print(f"{len(bad)} button(s) without a long-press note in {len(files)} file(s)")
     sys.exit(1 if bad else 0)
 
 

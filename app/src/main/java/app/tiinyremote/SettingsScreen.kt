@@ -483,7 +483,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                             finding = null
                         }
                     }
-                }, modifier = Modifier.hint("Find the Tiiny on my Wi-Fi")) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny on my Wi-Fi" }) }
+                }, modifier = Modifier.whyOff(off((finding != null) to "Looking already…")).hint("Find the Tiiny on my Wi-Fi")) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny on my Wi-Fi" }) }
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
@@ -496,7 +496,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
             finding?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) }
             findNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            found?.takeIf { it.size > 1 }?.let { hits -> Row { for (h in hits) TextButton(onClick = { url = h }) { Text(h.removePrefix("http://")) } } }
+            found?.takeIf { it.size > 1 }?.let { hits -> Row { for (h in hits) TextButton(onClick = { url = h }, modifier = Modifier.hint("Use this address for the Tiiny")) { Text(h.removePrefix("http://")) } } }
             SecretField(key, { key = it }, "API key (TiinyOS → Settings → API Key)")
             // Restart and power off: in the Tiiny's own section, beside its address and key.
             var powerAsk by remember { mutableStateOf<Boolean?>(null) } // true: restart, false: power off
@@ -507,9 +507,9 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     onClick = { powerAsk = false },
                     enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { BtnLabel("Power off", PowerIcon) }
+                ) { BtnLabel("Power off", PowerIcon, note = "Shut the Tiiny down; its power button starts it again. Asks first") }
                 Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", symbol = "↺") }
+                OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", symbol = "↺", note = "Restart the Tiiny; its models are unloaded. Asks first") }
             }
             Explain("Both unload the models and stop what's running. After a restart it's locked until unlocked (automatic with the saved password); after power off, its power button starts it again.")
             powerAsk?.let { restart ->
@@ -528,16 +528,16 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     },
                     confirmButton = {
                         TextButton(onClick = { vm.power(restart); powerAsk = null }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                            if (restart) BtnLabel("Restart", symbol = "↺") else BtnLabel("Power off", PowerIcon)
+                            if (restart) BtnLabel("Restart", symbol = "↺", note = "Restart it now") else BtnLabel("Power off", PowerIcon, note = "Shut it down now")
                         }
                     },
-                    dismissButton = { TextButton(onClick = { powerAsk = null }) { BtnLabel("Keep it on", symbol = "✕") } },
+                    dismissButton = { TextButton(onClick = { powerAsk = null }) { BtnLabel("Keep it on", symbol = "✕", note = "Nothing happens to the Tiiny") } },
                 )
             }
 
             // Everything about reaching the Tiiny together: its address and power, unlocking it, WireGuard from away.
             // A Save in every section with fields (5.8.22: only "Unlocking after a restart" had one; edits elsewhere were lost).
-            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓") }
+            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓", note = "Keep what you changed in this section") }
             }
         }
         val secUnlock: @Composable () -> Unit = {
@@ -549,7 +549,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Spacer(Modifier.width(10.dp))
                 Switch(checked = auto, onCheckedChange = { auto = it })
             }
-            DangerButton("Forget saved Tiiny login key", onClick = { vm.forgetTiinyLogin() }, twice = true)
+            DangerButton("Forget saved Tiiny login key", onClick = { vm.forgetTiinyLogin() }, twice = true, note = "The next unlock logs in with the password again; tap twice")
             // The NAS fallback belongs to unlocking: right under it.
             Text("NAS, as a fallback for unlocking", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
             OutlinedTextField(
@@ -584,17 +584,17 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2,
             )
-            TextButton(onClick = { cmd = DEFAULT_UNLOCK_COMMAND }) { BtnLabel("Reset unlock command", symbol = SIGN_REFRESH) }
+            TextButton(onClick = { cmd = DEFAULT_UNLOCK_COMMAND }) { BtnLabel("Reset unlock command", symbol = SIGN_REFRESH, note = "Put the standard command back") }
 
-            Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓") }
+            Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓", note = "Keep what you changed in this section") }
             OutlinedButton(
                 onClick = {
                     vm.saveSettings(current())
                     vm.testNas()
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { BtnLabel("Save and test", symbol = "🔌") }
-            DangerButton("Forget saved NAS key", onClick = { vm.forgetHostKey() }, twice = true)
+            ) { BtnLabel("Save and test", symbol = "🔌", note = "Save, then log in to the NAS and look for the Tiiny CLI") }
+            DangerButton("Forget saved NAS key", onClick = { vm.forgetHostKey() }, twice = true, note = "Only after setting the NAS up anew: the next login trusts its new key; tap twice")
 
             }
         }
@@ -617,10 +617,10 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 when {
                     !s.vpn.wireguardInstalled -> Text("WireGuard app not found on this phone.", style = MaterialTheme.typography.bodyMedium)
                     s.vpn.permitted -> Text("Control of WireGuard: allowed", style = MaterialTheme.typography.bodyMedium)
-                    else -> OutlinedButton(onClick = { permLauncher.launch(Vpn.PERMISSION) }) { BtnLabel("Allow controlling WireGuard", symbol = "🛡") }
+                    else -> OutlinedButton(onClick = { permLauncher.launch(Vpn.PERMISSION) }) { BtnLabel("Allow controlling WireGuard", symbol = "🛡", note = "Android asks once: lets this app switch WireGuard tunnels") }
                 }
                 Spacer(Modifier.weight(1f))
-                if (s.vpn.wireguardInstalled) TextButton(onClick = { vm.openWireGuard() }) { BtnLabel("Open WireGuard", androidx.compose.material.icons.Icons.AutoMirrored.Filled.ExitToApp) }
+                if (s.vpn.wireguardInstalled) TextButton(onClick = { vm.openWireGuard() }) { BtnLabel("Open WireGuard", androidx.compose.material.icons.Icons.AutoMirrored.Filled.ExitToApp, note = "Opens the WireGuard app, for its settings") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Switch the VPN on automatically when I'm away from home (or the Tiiny can't be reached)", modifier = Modifier.weight(1f))
@@ -637,7 +637,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     "you switch the VPN yourself.")
 
             // A Save in every section with fields (5.8.22: only "Unlocking after a restart" had one; edits elsewhere were lost).
-            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓") }
+            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓", note = "Keep what you changed in this section") }
             }
         }
         val secSearch: @Composable () -> Unit = {
@@ -653,7 +653,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             )
             Explain("Lets chat models search the web and read pages (\"Web search\" in the Chat tab). Pages are always opened by this phone.")
             var searxGuide by remember { mutableStateOf(false) }
-            TextButton(onClick = { searxGuide = true }) { BtnLabel("Set up SearXNG", symbol = "📜", tag = "SearXNG") }
+            TextButton(onClick = { searxGuide = true }) { BtnLabel("Set up SearXNG", symbol = "📜", tag = "SearXNG", note = "Step by step: your own search service on the NAS") }
             if (searxGuide) TerminalGuide(
                 "SearXNG from the terminal", SEARX_STEPS,
                 "Keep port 8888 on your home network (don't forward it on the router); away from home the app reaches it through WireGuard.",
@@ -687,12 +687,12 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                             e.message ?: e.toString()
                         }
                     }
-                }) { BtnLabel("Test search", symbol = "🔍") }
+                }) { BtnLabel("Test search", symbol = "🔍", note = "Run one search with these settings and say where it came from") }
             }
             searxTest?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
             // A Save in every section with fields (5.8.22: only "Unlocking after a restart" had one; edits elsewhere were lost).
-            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓") }
+            if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓", note = "Keep what you changed in this section") }
             }
         }
         val secBackground: @Composable () -> Unit = {
@@ -821,8 +821,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                         }
                     }
                     // Not loaded: loaded with one tap now (makes room as a load from Models does), without waiting.
-                    if (m != null && !m.running) TextButton(onClick = { vm.load(m) }) { BtnLabel("Load", symbol = SIGN_PLAY) }
-                    Switch(checked = slot.on, enabled = m != null || slot.on, onCheckedChange = {
+                    if (m != null && !m.running) TextButton(onClick = { vm.load(m) }) { BtnLabel("Load", symbol = SIGN_PLAY, note = "Load this model onto the Tiiny now") }
+                    Switch(checked = slot.on, enabled = m != null || slot.on, modifier = Modifier.whyOff(off((m == null && !slot.on) to "No model for this is installed: Models → Store.")), onCheckedChange = {
                         vm.setDisplay(when (slot.task) {
                             "decide" -> cur.copy(keepDecide = it)
                             "transcribe" -> cur.copy(keepAsr = it)
@@ -904,11 +904,11 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { checkNow() }, enabled = updBusy == null, modifier = Modifier.whyOff(off((updBusy != null) to WhyOff.WORKING))) { BtnLabel("Check for updates", Icons.Filled.Refresh, tag = "Check now") }
+                OutlinedButton(onClick = { checkNow() }, enabled = updBusy == null, modifier = Modifier.whyOff(off((updBusy != null) to WhyOff.WORKING))) { BtnLabel("Check for updates", Icons.Filled.Refresh, tag = "Check now", note = "Look on GitHub for a newer version of the app") }
                 Spacer(Modifier.width(8.dp))
                 if (release != null || AppUpdate.known(ctx) != null) {
                     Button(onClick = { release?.let { updateNow(it) } ?: checkNow { updateNow(it) } }, enabled = updBusy == null, modifier = Modifier.whyOff(off((updBusy != null) to WhyOff.WORKING))) {
-                        BtnLabel("Update app", symbol = "⤓")
+                        BtnLabel("Update app", symbol = "⤓", note = "Download the newer version; Android then asks to install it")
                     }
                 }
             }
@@ -924,7 +924,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         val hasVpn = remember(haveTick) { Have.vpn(ctx) } || cur.wgTunnel.isNotBlank()
         Row(verticalAlignment = Alignment.CenterVertically) {
             SignText("🧰 What you have: " + remember(haveTick) { Have.summary(ctx) }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = { haveAsk = true }) { BtnLabel("Change", Icons.Filled.Edit) }
+            TextButton(onClick = { haveAsk = true }) { BtnLabel("Change", Icons.Filled.Edit, note = "Say again what you have: a NAS, WireGuard") }
         }
         SettingsSections(
             listOfNotNull(
@@ -941,7 +941,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { Guides.request.value = -1 }) { BtnLabel("Welcome tour", symbol = "👋") }
+            TextButton(onClick = { Guides.request.value = -1 }) { BtnLabel("Welcome tour", symbol = "👋", note = "The tour from the first start, once more") }
             IconButton(onClick = { about = true }, modifier = Modifier.hint("About this app")) {
                 Icon(Icons.Filled.Info, contentDescription = "About this app", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -978,7 +978,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                 AboutHead("Version")
                 AboutBody("$version${if (exp) " · experimental channel (separate app, newest features first)" else ""}\n${ctx.packageName}\n$device")
                 TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(info)) }) {
-                    BtnLabel("Copy for a bug report", symbol = "⧉")
+                    BtnLabel("Copy for a bug report", symbol = "⧉", note = "Copy the app's version, its package name and the phone's model")
                 }
                 AboutHead("Your Tiiny")
                 AboutBody(

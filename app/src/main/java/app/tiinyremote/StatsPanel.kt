@@ -392,12 +392,12 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                                     }
                                 }
                                 Text(fmt(m.npuUsage, "%", 1), style = MaterialTheme.typography.labelMedium)
-                                TextButton(onClick = { vm.unload(m) }, enabled = m.id !in s.working, modifier = Modifier.whyOff(off((m.id in s.working) to WhyOff.WORKING))) { BtnLabel("Unload", symbol = "■") }
+                                TextButton(onClick = { vm.unload(m) }, enabled = m.id !in s.working, modifier = Modifier.whyOff(off((m.id in s.working) to WhyOff.WORKING))) { BtnLabel("Unload", symbol = "■", note = "Take this model off the NPU; it stays installed") }
                             }
                         }
                         // Several loaded: all off in one go (TiinyOS's "unload all"); "Always ready" ones wait until you load one, or 10 minutes.
                         if (running.size > 1) {
-                            DangerButton("Unload all", onClick = { vm.unloadAll() }, enabled = s.working.isEmpty(), symbol = "■", twice = true,
+                            DangerButton("Unload all", onClick = { vm.unloadAll() }, enabled = s.working.isEmpty(), modifier = Modifier.whyOff(off(s.working.isNotEmpty() to WhyOff.WORKING)), symbol = "■", twice = true, note = "Take every model off the NPU; tap twice",
                                 asks = "Tap again: unload all ${running.size}")
                         }
                         val chosen = s.settings.helperModel

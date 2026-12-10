@@ -159,12 +159,12 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 OutlinedButton(onClick = {
                     chooser.start = FileStart.at(ctx, FileStart.tool("translate"))
                     runCatching { pickDoc.launch(Docs.MIMES) }.onFailure { error = "No file picker found." }
-                }, enabled = !reading) { BtnLabel(if (reading) "Reading…" else "File", symbol = "📄") }
+                }, enabled = !reading) { BtnLabel(if (reading) "Reading…" else "File", symbol = "📄", note = "Pick a document (PDF, Office, text) to translate") }
                 val d = doc
                 if (d != null) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("📄 ${d.first} · ${"%,d".format(d.second.length)} characters, translated in parts of about 6,000",
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { doc = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close) }
+                    TextButton(onClick = { doc = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take the document off again") }
                 } else Box {
                     OutlinedTextField(
                         input, { input = it }, minLines = 4, modifier = Modifier.fillMaxWidth(),
@@ -191,7 +191,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 }
             },
             enabled = ready,
-            modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, (needs != null) to (needs ?: ""), !ready to "Type or pick something to translate first.")).fillMaxWidth(),
+            modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, (needs != null) to (needs ?: ""), !ready to "Type or pick something to translate first.")).fillMaxWidth().hint("Translate it with a chat model on the Tiiny"),
         ) { SignText(choiceLabel(SIGN_TRANSLATE, "Translate into $to")) }
         busy?.let {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -210,14 +210,14 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                     )
                     SelectionContainer { MarkdownText(r) }
                     Row {
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(r)) }) { BtnLabel("Copy", symbol = "⧉") }
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(r)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy the translation") }
                         TextButton(onClick = {
                             runCatching {
                                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                                     .putExtra(android.content.Intent.EXTRA_TEXT, r)
                                 ctx.startActivity(android.content.Intent.createChooser(send, "Share"))
                             }
-                        }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
+                        }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the translation to another app") }
                     }
                 }
             }

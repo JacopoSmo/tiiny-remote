@@ -156,10 +156,10 @@ internal fun StatusCard(s: UiState, vm: MainViewModel, onUnlock: () -> Unit, onS
                             Text("Unlocking…")
                         }
                     } else {
-                        Button(onClick = onUnlock) { BtnLabel("Unlock now", androidx.compose.material.icons.Icons.Filled.Lock) }
+                        Button(onClick = onUnlock) { BtnLabel("Unlock now", androidx.compose.material.icons.Icons.Filled.Lock, note = "Unlock the Tiiny after its restart, as set under Settings → Unlocking") }
                     }
                 DeviceState.NOT_CONFIGURED, DeviceState.UNAUTHORIZED ->
-                    Button(onClick = onSettings) { BtnLabel("Open Settings", androidx.compose.material.icons.Icons.Filled.Settings) }
+                    Button(onClick = onSettings) { BtnLabel("Open Settings", androidx.compose.material.icons.Icons.Filled.Settings, note = "Opens Settings, to set this right") }
                 else -> {}
             }
         }
@@ -184,10 +184,10 @@ internal fun VpnButton(s: UiState, vm: MainViewModel, onSettings: () -> Unit) {
         vm.permissionResult(granted)
     }
     when {
-        !v.wireguardInstalled -> TextButton(onClick = onSettings) { BtnLabel("Set up VPN", symbol = "🛡") }
-        !v.permitted -> TextButton(onClick = { launcher.launch(Vpn.PERMISSION) }) { BtnLabel("Allow VPN", symbol = "🛡") }
+        !v.wireguardInstalled -> TextButton(onClick = onSettings) { BtnLabel("Set up VPN", symbol = "🛡", note = "Opens Settings → WireGuard VPN") }
+        !v.permitted -> TextButton(onClick = { launcher.launch(Vpn.PERMISSION) }) { BtnLabel("Allow VPN", symbol = "🛡", note = "Android asks once: lets this app switch WireGuard tunnels") }
         v.switching -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        v.active -> TextButton(onClick = { vm.toggleVpn() }) { BtnLabel("Turn VPN off", symbol = "🛡") }
-        else -> TextButton(onClick = { vm.toggleVpn() }) { BtnLabel("Turn VPN on", symbol = "🛡") }
+        v.active -> TextButton(onClick = { vm.toggleVpn() }) { BtnLabel("Turn VPN off", symbol = "🛡", note = "Switch the WireGuard tunnel off; automatic switching pauses for 10 minutes") }
+        else -> TextButton(onClick = { vm.toggleVpn() }) { BtnLabel("Turn VPN on", symbol = "🛡", note = "Switch the WireGuard tunnel on, to reach the Tiiny from away") }
     }
 }
