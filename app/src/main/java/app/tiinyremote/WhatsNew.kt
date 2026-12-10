@@ -23,6 +23,9 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.24" to listOf(
+            Item("📷", "Camera, Gallery, Photos", "The same three, A to Z, wherever an image is the source; Read text adds File.", "create", "Create"),
+            Item("📄", "Translate a document", "Translate → Text → File; a long one is translated in parts until it's all done.", "translate", "Translate"),
+            Item("📂", "Files open where you were", "Each chat, project and Create tool remembers its last folder; new ones start on the main storage."),
             Item("👆", "Long press explains sooner", "A sign-only button's note comes while you still hold it, after about half a second."),
         ),
         "5.8.23" to listOf(

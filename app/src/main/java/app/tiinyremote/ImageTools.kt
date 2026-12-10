@@ -7,7 +7,6 @@ package app.tiinyremote
 
 import androidx.compose.material.icons.filled.Close
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -254,8 +253,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
 
     if (edit) {
         LabelRow("Source image", if (refs > 1) "source + up to ${refs - 1} references" else "pick an image or one of yours")
-        ImagePickerRow(images, refs, if (refs > 1) "Choose image(s)" else "Choose an image") { images = it }
-        RecentImages(st) { img -> images = (if (refs > 1) images + img else listOf(img)).take(refs) }
+        ImagePickerRow(images, refs, st) { images = it }
         if (refs > 1 && images.size > 1) Hint("Call them “image 1”, “image 2” … in the instruction.")
         QuickEdits(st, models, images.firstOrNull())
     }
@@ -527,8 +525,11 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
     var source by remember { mutableStateOf<TextSource?>(null) }
     var opening by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    // 📄 File opens where the last one was picked (5.8.24), else on the main storage.
+    val chooser = remember { OpenDocumentAt() }
+    val pick = rememberLauncherForActivityResult(chooser) { uri ->
         if (uri != null) scope.launch {
+            FileStart.picked(ctx, FileStart.tool("ocr"), uri)
             opening = true
             error = null
             try {
@@ -540,14 +541,15 @@ internal fun TextTool(model: ModelInfo?, notReady: String?, st: StudioViewModel)
             }
         }
     }
-    LabelRow("Source image", "pick an image or document")
-    OutlinedCard(onClick = { pick.launch(DocText.MIMES) }, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp)) {
-            Text(if (opening) "Opening…" else "Choose an image or document", style = MaterialTheme.typography.titleSmall)
-            Hint("Photos, scans, screenshots, PDF, Word, PowerPoint, Excel, OpenDocument, EPUB, RTF, HTML or text. Documents are read right away.")
-        }
-    }
-    RecentImages(st) { img -> source = TextSource.Picture("your image", img) }
+    LabelRow("Source image", "an image or a document")
+    // A–Z: Camera, File, Gallery, Photos (5.8.24: one "Choose an image or document" that opened deep in a folder).
+    // The chosen image shows large below, with its own Remove.
+    ImagePickerRow(emptyList(), 1, st, file = {
+        OutlinedButton(onClick = {
+            chooser.start = FileStart.at(ctx, FileStart.tool("ocr"))
+            runCatching { pick.launch(DocText.MIMES) }.onFailure { error = "No file picker found." }
+        }, enabled = !opening) { BtnLabel(if (opening) "Opening…" else "File", symbol = "📄") }
+    }) { imgs -> source = imgs.firstOrNull()?.let { TextSource.Picture("your image", it) } }
     error?.let { Hint(it, warn = true) }
     when (val s = source) {
         is TextSource.Picture -> {

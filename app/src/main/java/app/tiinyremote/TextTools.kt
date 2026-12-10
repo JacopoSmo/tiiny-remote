@@ -25,7 +25,6 @@ import android.content.pm.PackageManager
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -92,8 +91,8 @@ internal fun ReadTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     val tool = if (ocr) "ocr" else "describe"
     var images by remember { mutableStateOf<List<PickedImage>>(emptyList()) }
     var question by rememberSaveable { mutableStateOf("") }
-    ImagePickerRow(images, 1, "Choose an image") { images = it }
-    RecentImages(st) { images = listOf(it) }
+    LabelRow("Source image")
+    ImagePickerRow(images, 1, st) { images = it }
     if (!ocr) {
         Field(question, { question = it }, "Question (empty = describe it)", lines = 2)
         Text(

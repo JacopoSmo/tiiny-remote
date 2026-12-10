@@ -181,7 +181,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔁" to "Another model: an answer's question asked of a model you pick (its answer comes at the end, named)",
         "↺" to "Settings: A–Z order again (after you dragged sections; long-press a title to drag it); Restart the Tiiny; Restore a backup",
         "◎" to "Full size: a chat image kept as it is (the others shrink to ${ChatImages.SMALL} px once you send the next message)",
-        "🖼" to "A message's images: tap one to attach it again",
+        "🖼" to "Photos: images from the phone; a message's images (tap one to attach it again)",
         "✨" to "Start: what you can do, as tasks",
         "🏆" to "Statistics: the best of a column (fastest, quickest, best grade)",
         "✦" to "The Tiiny's AI writes it anew: improve a prompt, review the recommendations, a new Quality set",
@@ -198,12 +198,12 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "💬" to "Continue in chat (Automate's results)",
         "🎲" to "Roll: a new random seed or example",
         "💡" to "An example to start from",
-        "🎧" to "Audio you made before (Create)",
+        "🎧" to "Audio (Create)",
         "🎵" to "Continue a song to its full length",
         "⛶" to "Full view of a result",
         "⤴" to "Push to GitHub (Code)",
         "🧹" to "Clear this conversation (Code; asks first), or what you drew (Edit a part of an image)",
-        "📷" to "Take a photo (Translate)",
+        "📷" to "Camera: take a photo (Chat, Code, Create, Translate)",
         "👁" to "Show or hide (a password, a token)",
         "👋" to "The welcome tour again (Settings, at the bottom)",
         "‹" to "Previous (in the full view)",
@@ -212,7 +212,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🏷" to "Suggest tags (Create → Song); Classification",
         "👂" to "Auto-transcribe a voice recording (Create → Voice); Transcribe",
         "🎙" to "A voice you saved (Create → Voice)",
-        "📄" to "A file: attach one (Chat, Code), a new file (Code), a document on Start",
+        "📄" to "File(s): attach (Chat, Code), read or translate (Create, Translate), a new file (Code), a document on Start",
         "⚙" to "Keep it loaded (Test → Decision test); settings of a part",
         // The welcome tour's and What's new's topics, one sign each (5.8.22: all in one row stacked into a tall column).
         "🎨" to "Tour: your look (Settings → Display)",
@@ -295,7 +295,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
                             SignText(typeIcon(ty), modifier = Modifier.width(36.dp))
                             Text(ty, style = MaterialTheme.typography.bodyMedium)
                         }
-                        "Pages" -> for ((icon, what) in listOf(GalleryIcon to "Gallery: everything made", TranslateIcon to "Translate: text, photos, speech",
+                        "Pages" -> for ((icon, what) in listOf(GalleryIcon to "Gallery: everything made; pick from it (Chat, Code, Create, Translate)", TranslateIcon to "Translate: text, photos, speech",
                             AutomationIcon to "Automate: $SIGN_AGENT agents, $SIGN_PROCESS processes", CodeIcon to "Code: 💬 ask, 🛠 build, 🎓 learn")) Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.width(36.dp)) { Icon(icon, null, Modifier.size(18.dp)) }
                             SignText(what, style = MaterialTheme.typography.bodyMedium)

@@ -23,7 +23,6 @@ import androidx.compose.ui.input.key.Key
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -763,6 +762,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             AttachButton(
                 st = st,
                 seesImages = model?.seesImages == true,
+                fileKey = FileStart.chat(current),
                 // Up to 3 images a message (1 for a model that refused more before).
                 onImage = { p ->
                     val most = MultiImage.max(ctx, model?.id)

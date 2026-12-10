@@ -137,7 +137,7 @@ internal fun AttachedLine(
  * (PDF, Word, Excel, PowerPoint, text), whose text is read on the phone and sent along.
  */
 @Composable
-internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (PickedImage) -> Unit, onFile: (PickedFile) -> Unit, onError: (String) -> Unit) {
+internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, fileKey: String?, onImage: (PickedImage) -> Unit, onFile: (PickedFile) -> Unit, onError: (String) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var fromGallery by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -170,20 +170,12 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (Pi
             for (u in uris.take(MultiImage.MAX)) onImage(withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.image(ctx, u, 2048) })
         }
     }
-    val shot = remember { java.io.File(ctx.cacheDir, "camera").apply { mkdirs() }.let { java.io.File(it, "chat.jpg") } }
-    // Made only when a photo is taken: nothing to look up while the screen is drawn.
-    fun shotUri() = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", shot)
-    val camera = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok ->
-        if (ok) load {
-            try {
-                onImage(withContext(kotlinx.coroutines.Dispatchers.IO) { Inputs.image(ctx, shotUri(), 2048) })
-            } finally {
-                shot.delete()
-            }
-        }
-    }
+    val camera = rememberCamera(onError, onImage)
     // Several files at once (up to five per message); each read on its own, so one that can't be read doesn't stop the rest.
-    val pickFile = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    // The chooser opens where this chat's or project's last file was (5.8.24), else on the main storage.
+    val chooser = remember { OpenDocumentsAt() }
+    val pickFile = rememberLauncherForActivityResult(chooser) { uris ->
+        uris.firstOrNull()?.let { FileStart.picked(ctx, fileKey, it) }
         if (uris.isNotEmpty()) load {
             for (u in uris.take(Docs.MAX_FILES)) try {
                 onFile(withContext(kotlinx.coroutines.Dispatchers.IO) { Docs.read(ctx, u) })
@@ -196,38 +188,43 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, onImage: (Pi
         IconButton(onClick = { open = true }, modifier = Modifier.hint("Attach an image or a file")) { Icon(androidx.compose.material.icons.Icons.Filled.Add, contentDescription = "Attach an image or a file") }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)
-            // A–Z: File, Image from the Gallery, Image from the phone, Take a photo.
-            DropdownMenuItem(
-                text = { Text("📄 File: PDF, Office, text") },
-                contentPadding = pad,
-                onClick = { open = false; runCatching { pickFile.launch(Docs.MIMES) }.onFailure { otherAppFailed(it); onError("No file picker found.") } },
-            )
+            // A–Z: Camera, Files, Gallery, Photos (5.8.24: short; "?" explains them).
+            val noImages = off(!seesImages to "This model doesn't see images: pick one with 👁.")
             if (!seesImages) Text(
                 "Images: pick a model that sees them (👁)",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             )
             DropdownMenuItem(
-                text = { Text("🖼 Images from the Gallery (long-press: several)") },
-                enabled = seesImages, modifier = Modifier.whyOff(off(!seesImages to "This model doesn't see images: pick one with 👁.")),
+                text = { Text("📷 Camera") },
+                enabled = seesImages, modifier = Modifier.whyOff(noImages),
+                contentPadding = pad,
+                onClick = { open = false; camera() },
+            )
+            DropdownMenuItem(
+                text = { Text("📄 Files") },
+                contentPadding = pad,
+                onClick = {
+                    open = false
+                    chooser.start = FileStart.at(ctx, fileKey)
+                    runCatching { pickFile.launch(Docs.MIMES) }.onFailure { otherAppFailed(it); onError("No file picker found.") }
+                },
+            )
+            DropdownMenuItem(
+                text = { SignText("$SIGN_GALLERY Gallery") },
+                enabled = seesImages, modifier = Modifier.whyOff(noImages),
                 contentPadding = pad,
                 onClick = { open = false; fromGallery = true },
             )
             DropdownMenuItem(
-                text = { Text("🖼 Images from the phone (up to ${MultiImage.MAX})") },
-                enabled = seesImages, modifier = Modifier.whyOff(off(!seesImages to "This model doesn't see images: pick one with 👁.")),
+                text = { Text("🖼 Photos") },
+                enabled = seesImages, modifier = Modifier.whyOff(noImages),
                 contentPadding = pad,
                 onClick = {
                     open = false
                     runCatching { pickImage.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                         .onFailure { otherAppFailed(it); onError("The phone's image picker didn't open.") }
                 },
-            )
-            DropdownMenuItem(
-                text = { Text("📷 Take a photo") },
-                enabled = seesImages, modifier = Modifier.whyOff(off(!seesImages to "This model doesn't see images: pick one with 👁.")),
-                contentPadding = pad,
-                onClick = { open = false; runCatching { camera.launch(shotUri()) }.onFailure { otherAppFailed(it); onError("No camera app found.") } },
             )
         }
     }

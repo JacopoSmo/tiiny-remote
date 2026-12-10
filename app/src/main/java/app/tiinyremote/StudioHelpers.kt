@@ -154,16 +154,47 @@ fun StudioViewModel.translateText(text: String, language: String, models: List<M
  */
 fun StudioViewModel.translateFull(text: String, from: String, to: String, models: List<ModelInfo>, onDone: (Pair<String, String>) -> Unit) {
     val keep = " Keep the meaning, tone and layout (lines, lists, prices, Markdown); don't translate names, code or links."
-    val system = if (from.isBlank())
+    fun system(lang: String) = if (lang.isBlank())
         "Translate the user's text into $to.$keep First line: the language the text is written in, in English, in square brackets, " +
             "e.g. [German]. Then the translation only, nothing else."
-    else "Translate the user's text from $from into $to.$keep Reply with the translation only."
-    helperRun("Translating into $to…", "chat", models, { it.isChat && it.running }, { c, m ->
-        Tools.chatOnce(c, m, system, text.take(16_000), 6000)
+    else "Translate the user's text from $lang into $to.$keep Reply with the translation only."
+    // In parts, one after another (5.8.24: everything after the first 16,000 characters was dropped without a word).
+    val parts = translateParts(text)
+    val label = "Translating into $to…"
+    helperRun(label, "chat", models, { it.isChat && it.running }, { c, m ->
+        var lang = from
+        val out = StringBuilder()
+        for ((i, part) in parts.withIndex()) {
+            if (parts.size > 1) _helper.value = "Translating into $to: part ${i + 1} of ${parts.size}…"
+            var t = Tools.chatOnce(c, m, system(lang), part, 6000)
+            // The first part says the language; the rest are translated from it.
+            if (lang.isBlank()) Regex("^\\s*\\[([^\\]]{2,40})]\\s*\\n?").find(t)?.let { r ->
+                lang = r.groupValues[1].trim()
+                t = t.substring(r.range.last + 1)
+                out.insert(0, "[$lang]\n")
+            }
+            if (out.isNotEmpty() && !out.endsWith("\n")) out.append("\n\n")
+            out.append(t.trim())
+        }
+        out.toString()
     }) { out ->
         val m = Regex("^\\s*\\[([^\\]]{2,40})]\\s*\\n?").find(out)
         onDone(if (from.isBlank() && m != null) m.groupValues[1].trim() to out.substring(m.range.last + 1).trim() else from to out.trim())
     }
+}
+
+/** A text in parts of at most [most] characters, cut between paragraphs, else lines, else sentences. */
+internal fun translateParts(text: String, most: Int = 6_000): List<String> {
+    val out = ArrayList<String>()
+    var rest = text.trim()
+    while (rest.length > most) {
+        val head = rest.substring(0, most)
+        val cut = listOf("\n\n", "\n", ". ", " ").firstNotNullOfOrNull { sep -> head.lastIndexOf(sep).takeIf { it > most / 2 }?.let { it + sep.length } } ?: most
+        out += rest.substring(0, cut).trim()
+        rest = rest.substring(cut).trim()
+    }
+    if (rest.isNotEmpty()) out += rest
+    return out
 }
 
 /**

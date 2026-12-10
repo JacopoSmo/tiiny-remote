@@ -94,7 +94,7 @@ class ScreenTest {
         open(2)
         rule.onNodeWithContentDescription("Attach an image or a file").performClick()
         val lines = menu()
-        val want = listOf("File", "Images from the Gallery", "Images from the phone", "Take a photo")
+        val want = listOf("Camera", "Files", "Gallery", "Photos")
         assertEquals("Attach menu as shown: $lines", want, orderOf(lines, want))
     }
 
