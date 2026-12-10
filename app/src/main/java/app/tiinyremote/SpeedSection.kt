@@ -77,7 +77,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     SettingDropdown(
         "Helper",
         // ● = loaded now, as in the chat's model menu; mixture-of-experts models carry their tag.
-        listOf("" to "None (the chat model does everything)") + chatModels.map { m ->
+        listOf("" to "None") + chatModels.map { m ->
             // No-break spaces: the ● stays in front of its name, even when a long name wraps.
             m.id to (if (m.running) "●\u00A0" else "") + m.name + (if (m.isMoE) "\u00A0\u00A0" + tag("MoE") else "") +
                 (if (helperRecs.any { it.id == m.id } || m.id in measuredOk) "\u00A0\u00A0👍" else "")
@@ -93,7 +93,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
       if (helperM != null) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
           when {
               helperM.id in s.working || helperM.status == "loading" -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-              helperM.running -> IconButton(onClick = { vm.unload(helperM) }) { SignText("■", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+              helperM.running -> IconButton(onClick = { vm.unload(helperM) }, modifier = Modifier.hint("Unload")) { SignText("■", color = MaterialTheme.colorScheme.onSurfaceVariant) }
               else -> IconButton(onClick = { vm.load(helperM) }, modifier = Modifier.hint("Load ${helperM.name}")) {
                   Icon(Icons.Filled.PlayArrow, contentDescription = "Load ${helperM.name}", tint = MaterialTheme.colorScheme.primary)
               }
@@ -104,12 +104,8 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     if (helperM != null) Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Load automatically when useful", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "Loads ${helperM.name} beside a chat model it's at least 25% faster than (speed test), if it fits; nothing " +
-                    "is unloaded for it. Not during tests. Unloaded by you (■), it waits until other chat models load.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Explain("Loads ${helperM.name} beside a chat model it's at least 25% faster than (speed test), if it fits; nothing " +
+                    "is unloaded for it. Not during tests. Unloaded by you (■), it waits until other chat models load.")
         }
         Switch(checked = cur.autoHelper, onCheckedChange = { vm.setDisplay(cur.copy(autoHelper = it)) })
     }
@@ -138,11 +134,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Auto thinking asks the helper", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "With Thinking on Auto, the helper picks Low, Medium or High per question, in Chat and Code. Off: the app decides from the question's length and words. The decision model, when loaded (Test → Decision test), decides instead.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Explain("With Thinking on Auto, the helper picks Low, Medium or High per question, in Chat and Code. Off: the app decides from the question's length and words. The decision model, when loaded (Test → Decision test), decides instead.")
         }
         Switch(checked = cur.autoAsksHelper, onCheckedChange = { vm.setDisplay(cur.copy(autoAsksHelper = it)) })
     }
@@ -220,7 +212,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         cur.speedRuns.toString(),
     ) { vm.setDisplay(cur.copy(speedRuns = it.toInt())) }
     if (history) SpeedHistoryDialog(st) { history = false }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    androidx.compose.foundation.layout.FlowRow() {
         // The red Stop asks: after this step, or now.
         if (testing) {
             val stopping by st.tests.speedStopping.collectAsState()

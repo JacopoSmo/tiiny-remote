@@ -60,6 +60,9 @@ object Background {
         androidx.core.app.NotificationManagerCompat.from(ctx).cancel(Notifier.WORK_ID)
     }
 
+    /** Stay connected is among the reasons: Android should start the notice again if it ends it (5.8.22). */
+    fun connected() = synchronized(this) { CONNECTED in reasons }
+
     /** After the setting changed: start or stop the service to match. */
     fun refresh(ctx: Context) = apply(ctx.applicationContext, synchronized(this) { current() })
 
@@ -90,7 +93,10 @@ object Background {
                 } catch (e: Exception) {
                     lastApplied = UNSET // tried again with the next call, not only once the label changes
                     // Android refuses to start it while the app is in the background: the work goes on regardless.
-                    if (!refused) ApiLog.add("Couldn't keep working in the background: ${e.message}")
+                    // 5.8.25: said plainly, and not as a problem (it read like a fault, with Android's own wording).
+                    if (!refused) ApiLog.add("Android didn't let the app show its background notice just now (the app was started " +
+                        "in the background). Nothing is lost: the work goes on, and Stay connected checks every 15 minutes; " +
+                        "opening the app brings the notice back.", "Device", isProblem = false)
                     refused = true
                 }
             } else {
@@ -117,20 +123,37 @@ class WorkService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val n = Notifier.work(this, intent?.getStringExtra("label") ?: "Working…")
+        // No intent: Android started the notice again after ending it (Stay connected asks it to, 5.8.22). The app's
+        // checks start with the app itself (TiinyApp), which sets the notice's text again.
+        val restarted = intent == null
+        if (restarted) ApiLog.add("Stay connected: Android started the background notice again after ending it", "Device")
+        val n = Notifier.work(this, intent?.getStringExtra("label") ?: "Connected · checking the Tiiny…")
         // Android 14+: "special use" (staying connected to your own device) has no daily time limit; dataSync before.
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(Notifier.WORK_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(Notifier.WORK_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(Notifier.WORK_ID, n)
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(Notifier.WORK_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(Notifier.WORK_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(Notifier.WORK_ID, n)
+            }
+        } catch (e: Exception) {
+            // Android may refuse a restarted one from the background (Android 12 on): the 15-minute check goes on.
+            ApiLog.add(if (restarted) "Stay connected: Android didn't let the background notice start again (${e.javaClass.simpleName}); the 15-minute check goes on"
+                else "The background notice couldn't start (${e.javaClass.simpleName}); the work goes on while Android lets it", "Device")
+            stopSelf()
+            return START_NOT_STICKY
         }
         if (intent?.action == STOP) {
             // Only if no start came after this stop (work that began right after other work ended keeps the service).
             if (stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_REMOVE)
+            return START_NOT_STICKY
         }
-        return START_NOT_STICKY
+        if (restarted && (!Store(this).load().stayConnected || StayConnected.quitted(this))) { stopSelf(); return START_NOT_STICKY }
+        if (restarted) runCatching { (application as TiinyApp).main() }
+        // With Stay connected, Android is asked to start it again if it ends it to save memory (it ended the whole
+        // app before: 9 Dec, the Tiiny was unlocked only once the app was opened again).
+        return if (Background.connected() || (restarted && Store(this).load().stayConnected)) START_STICKY else START_NOT_STICKY
     }
 
     /** Android 15 allows this kind of service 6 hours a day; when they're used up it must stop at once. */
@@ -140,6 +163,7 @@ class WorkService : Service() {
     }
 
     override fun onDestroy() {
+        if (Background.connected()) ApiLog.add("Stay connected: the background notice ended (Android stopped it); Android starts it again when it can, and the 15-minute check goes on", "Device")
         Background.serviceGone()
         super.onDestroy()
     }

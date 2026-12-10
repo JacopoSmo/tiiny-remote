@@ -91,6 +91,8 @@ data class ModelInfo(
     val isOcr get() = type == "Image-to-Text" && !id.contains("DocLayout", true)
     val isSpeech get() = type == "Text-to-Speech"
     val isAsr get() = type == "ASR"
+    /** The type as shown (5.8.24): what it does, with the Tiiny's own term in brackets. */
+    val typeShown get() = modelType(type, id)
     /** Projects' search: finds the pieces of files by meaning (embedding) and sorts them (reranking). */
     val isEmbedder get() = type.equals("Text Embedding", true)
     val isMusic get() = type == "Music Generation"
@@ -489,7 +491,10 @@ class TiinyApi(url: String, private val key: String) {
             val lines = (0 until arr.length()).mapNotNull { i ->
                 arr.optJSONObject(i)?.let { m -> "${m.optString("id")} · ${m.optString("type")} · ${m.optString("status")} · ${m.optInt("npu_usage")}% NPU" }
             }
-            if (LogKeep.changed("models", lines.hashCode(), "Model list as the Tiiny")) ApiLog.add("Model list as the Tiiny reports it (${lines.size}):\n" + lines.joinToString("\n"))
+            // Logged again only when the models themselves change (5.8.25: a model's state or NPU share changing
+            // wrote all the lines again at nearly every start).
+            val which = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let { m -> m.optString("id") + "|" + m.optString("type") } }.sorted()
+            if (LogKeep.changed("models", which.hashCode(), "Model list as the Tiiny")) ApiLog.add("Model list as the Tiiny reports it (${lines.size}):\n" + lines.joinToString("\n"))
         }
 
         val instances = run.optJSONObject("instances") ?: JSONObject()
@@ -762,11 +767,13 @@ class TiinyApi(url: String, private val key: String) {
     /** Unloads every model in one go (TiinyOS's "unload all"). */
     fun unloadAll() {
         ok(call("POST", "/api/v1/models/unload_all", JSONObject(), 180))
+        invalidate()
     }
 
     /** Ends every task the Tiiny is working on, whoever asked; the models stay loaded (TiinyOS's "interrupt all"). */
     fun interruptAll() {
         ok(call("POST", "/api/v1/models/interrupt_all", JSONObject(), 30))
+        invalidate()
     }
 }
 
@@ -784,3 +791,14 @@ internal fun String.withoutThinking(): String =
     replace(THINK_BLOCK, "")
         .let { t -> if ("</think>" in t) t.substringAfterLast("</think>") else t }
         .let { t -> t.indexOf("<think>").let { if (it >= 0) t.substring(0, it) else t } }
+
+/**
+ * A model type as shown (5.8.24): "ASR" is "Transcribe (ASR)", an OCR model's "Image-to-Text" is "Read text (OCR)"
+ * (PP-DocLayoutV3 is "Image-to-Text" too but reads no text: it keeps that name). Other types as the Tiiny names them.
+ * Without an [id], a whole type (the Types filter).
+ */
+fun modelType(type: String, id: String = ""): String = when {
+    type == "ASR" -> "Transcribe (ASR)"
+    type == "Image-to-Text" && !id.contains("DocLayout", true) -> "Read text (OCR)"
+    else -> type
+}

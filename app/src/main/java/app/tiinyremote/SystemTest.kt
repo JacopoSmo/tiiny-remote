@@ -56,13 +56,14 @@ data class SystemReport(val checks: List<SysCheck> = emptyList(), val at: Long =
  * downloads, installs, deletes or loads models; Unlock runs only if the Tiiny is actually locked. What isn't set up
  * shows "— not set up", not ✗. The whole report also goes to the log, as one entry.
  */
-fun Tests.systemTest(vm: MainViewModel) {
+/** [nightly]: the nightly run (5.8.22): the NAS skips its own night check after it, so there's one notice, not two. */
+fun Tests.systemTest(vm: MainViewModel, nightly: Boolean = false) {
     if (_system.value.running) return
     _system.value = SystemReport(running = true, at = System.currentTimeMillis())
     scope.launch {
         val out = ArrayList<SysCheck>()
         try {
-            systemChecks(app, vm.settings, vm) { c -> out += c; _system.value = _system.value.copy(checks = out.toList()) }
+            systemChecks(app, vm.settings, vm, nightly) { c -> out += c; _system.value = _system.value.copy(checks = out.toList()) }
         } finally {
             val done = SystemReport(out.toList(), _system.value.at, running = false)
             _system.value = done
@@ -76,7 +77,7 @@ fun Tests.systemTest(vm: MainViewModel) {
  * Every check of the System test, each handed to [add] as it's done. Without [vm] (the morning check in the
  * background, 5.8.21) nothing is unlocked and the VPN is read directly.
  */
-internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, vm: MainViewModel?, add: (SysCheck) -> Unit) {
+internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, vm: MainViewModel?, nightly: Boolean = false, add: (SysCheck) -> Unit) {
         suspend fun check(name: String, block: () -> SysCheck) = add(
             try {
                 withContext(Dispatchers.IO) { block() }
@@ -85,6 +86,10 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
             },
         )
         val conn = withContext(Dispatchers.IO) { AutoStore(app).connectors() }
+        // Locked after a restart (5.8.23): the Tiiny's front answers 502 on every route until it's unlocked. Then that
+        // is said once, and what only fails because of it isn't counted as a fault of its own (it was 7 ✗ for one cause).
+        var locked502 = false
+        val lockedSkip = "not checked: the Tiiny is locked after a restart"
         run {
             // The Tiiny: reachable with the key, unlocked (unlocked here only if it's locked), TiinyOS.
             if (!s.tiinyConfigured) add(SysCheck("Tiiny", "skip", "not set up", "Settings → Tiiny"))
@@ -95,12 +100,19 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                     when {
                         // Worded so the log's key filter (it hides what follows "key:") leaves it readable.
                         r.ok -> SysCheck("Tiiny (address, API key)", "ok", "accepted")
+                        r.code == 502 -> {
+                            locked502 = true
+                            SysCheck("Tiiny (address, API key)", "fail", "locked after a restart: its services answer once it's unlocked",
+                                if (s.autoUnlock) "Open Tiiny Remote at home: it unlocks the Tiiny by itself" else "Open Tiiny Remote and tap Unlock")
+                        }
                         r.code == 401 || r.code == 403 -> SysCheck("Tiiny (address, API key)", "fail", "refused (HTTP ${r.code})", "Settings → Tiiny → API key: copy it again from TiinyOS")
                         else -> SysCheck("Tiiny (address, API key)", "fail", r.error(), "Check the Tiiny is on and the address in Settings → Tiiny")
                     }
                 }
-                check("TiinyOS") {
+                if (locked502) add(SysCheck("TiinyOS", "skip", lockedSkip))
+                else check("TiinyOS") {
                     val r = DeviceClient(s.tiinyUrl, s.apiKey).request("GET", "/upgrade/api/v2/device", null, 10, log = false)
+                    if (r.code == 502) { locked502 = true; return@check SysCheck("TiinyOS", "fail", "locked after a restart", "Open Tiiny Remote at home: it unlocks the Tiiny") }
                     // TiinyOS's own version is data.versions.current (as Activity's Tiiny stats read it); other
                     // "…version" values there belong to single packages, so only named when that one is missing.
                     val os = if (r.ok) runCatching { r.json().optJSONObject("data")?.optJSONObject("versions")?.optString("current") }.getOrNull()?.takeIf { it.isNotBlank() && it != "null" } else null
@@ -123,21 +135,22 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
             val locked = device == DeviceState.LOCKED
             when {
                 !s.tiinyConfigured -> {}
-                vm == null -> add(SysCheck("Unlock Tiiny", "skip", "not tried by the morning check: the app unlocks when it next connects"))
+                vm == null -> add(SysCheck("Unlock Tiiny", "skip", "not tried in the background: the app unlocks when it's next open at home"))
                 device != DeviceState.ONLINE && !locked -> add(SysCheck("Unlock Tiiny", "skip", "the Tiiny doesn't answer now, so whether it's locked is unknown"))
                 !locked -> add(SysCheck("Unlock Tiiny", "ok", "unlocked; nothing to do"))
                 !vm.canUnlock(s) -> add(SysCheck("Unlock Tiiny", "fail", "locked, and no way to unlock is set up", "Settings → Unlocking after a restart: the Tiiny's password"))
+                // Unlocking by itself switched off: not done behind your back by a test either.
+                !s.autoUnlock -> add(SysCheck("Unlock Tiiny", "skip", "locked; unlocking by itself is off (Settings → Unlocking after a restart)"))
                 else -> {
-                    vm.unlock()
+                    vm.unlock(automatic = true) // nobody may be watching (the nightly run): the unattended rules apply
                     var waited = 0
-                    // Until it's unlocked, or the unlock stopped (said in the log), at most 5 minutes.
                     // Until it answers unlocked (its services restart after the login), or the unlock stopped; 5 minutes at most.
                     while (waited < 300 && vm.state.value.device != DeviceState.ONLINE && (waited < 6 || vm.state.value.unlocking)) { kotlinx.coroutines.delay(2_000); waited += 2 }
                     add(
                         when {
                             vm.state.value.device == DeviceState.ONLINE -> SysCheck("Unlock Tiiny", "ok", "was locked; unlocked now")
                             waited >= 300 -> SysCheck("Unlock Tiiny", "fail", "not unlocked after 5 minutes", "Activity → the Unlock lines say why; or open TiinyOS on a computer")
-                            else -> SysCheck("Unlock Tiiny", "fail", "the unlock stopped", "Activity → the Unlock lines say why; check the Tiiny's password in Settings")
+                            else -> SysCheck("Unlock Tiiny", "fail", "the unlock stopped or was held (not proved to be home)", "Activity → the Unlock lines say why")
                         },
                     )
                 }
@@ -158,7 +171,10 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                     else SysCheck("NAS login (unlocking)", "fail", r.error, "UGOS → Control Panel → Terminal: switch SSH on, or check the port")
                 }
             }
-            if (s.tiinyConfigured) {
+            if (s.tiinyConfigured && locked502) {
+                add(SysCheck("Token count", "skip", lockedSkip))
+                add(SysCheck("Model Store", "skip", lockedSkip))
+            } else if (s.tiinyConfigured) {
                 check("Token count") {
                     val t = TiinyInfo.tokenStats(DeviceClient(s.tiinyUrl, s.apiKey))
                     if (t == null) SysCheck("Token count", "skip", "this TiinyOS doesn't count tokens")
@@ -193,6 +209,7 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                     val st = NasAgent.status(conn)
                     val v = st.optString("version").ifBlank { "(version unknown)" }
                     when {
+                        !st.optBoolean("tiiny_ok") && locked502 -> SysCheck("NAS agent", "ok", "$v works; the Tiiny is locked, so it waits for the unlock")
                         !st.optBoolean("tiiny_ok") -> SysCheck("NAS agent", "fail", "$v works, but doesn't reach the Tiiny: ${st.optString("tiiny_error")}", "Automate → Connectors → NAS agent → Test, then Save")
                         NasAgent.older(v, NasAgent.NEWEST) -> SysCheck("NAS agent", "fail", "$v works; $NEWEST_TEXT ${NasAgent.NEWEST}", NasAgent.updateHow)
                         else -> SysCheck("NAS agent", "ok", "$v works and reaches the Tiiny")
@@ -204,10 +221,13 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                 )
                 // The agent's own night check (agent 2.9.5), run now: what the NAS reaches.
                 if (NasAgent.features(conn)?.contains("check") == true) check("NAS: night check") {
-                    val r = NasAgent.check(conn, now = true)
+                    val r = NasAgent.check(conn, now = true, nightly = nightly)
                     val items = r.optJSONArray("items")
+                    // The NAS's Tiiny and NPU checks fail for the same lock: not counted again.
                     val bad = (0 until (items?.length() ?: 0)).mapNotNull { items!!.optJSONObject(it) }.filter { !it.optBoolean("ok") }
+                        .filter { !(locked502 && it.optString("name") in setOf("Tiiny", "NPU")) }
                     if (items == null) SysCheck("NAS: night check", "skip", "no answer")
+                    else if (bad.isEmpty() && locked502) SysCheck("NAS: night check", "ok", "${items.length()} checks from the NAS; the Tiiny's wait for the unlock")
                     else if (bad.isEmpty()) SysCheck("NAS: night check", "ok", "${items.length()} checks from the NAS, all fine")
                     else SysCheck("NAS: night check", "fail", bad.joinToString("; ") { it.optString("name") + ": " + it.optString("detail") }.take(300),
                         "The NAS sees these: check them on the NAS's side (its connectors, its disk)")
@@ -217,6 +237,11 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                     when {
                         t == null -> SysCheck("Temperatures", "skip", "this agent doesn't read them")
                         t.temps.isNotEmpty() -> SysCheck("Temperatures", "ok", "${t.temps.size} sensors read")
+                        // Set up, but not reading (5.8.22: shown as skipped, so a lost key went unnoticed).
+                        t.state == "needs-key" -> SysCheck("Temperatures", "fail", "the Tiiny doesn't know the agent's key yet",
+                            "Automate → Connectors → NAS agent → 📜 Set up temperatures")
+                        t.state == "error" -> SysCheck("Temperatures", "fail", t.why.ifBlank { "the agent can't read them" },
+                            "Automate → Connectors → NAS agent: temperatures")
                         else -> SysCheck("Temperatures", "skip", t.why.ifBlank { "none read yet (the agent asks every minute)" })
                     }
                 }
@@ -314,13 +339,9 @@ private fun hintFor(name: String, why: String): String = when {
 @Composable
 internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val report by st.tests.system.collectAsState()
-    Text(
-        "One tap runs every Test button of the app: the Tiiny, unlocking, token count, Store, live channels, email, " +
+    Explain("One tap runs every Test button of the app: the Tiiny, unlocking, token count, Store, live channels, email, " +
             "calendars, NAS agent, web search, SearXNG, app updates and VPN. It only reads (it unlocks only a locked " +
-            "Tiiny). ✗ says why and what to do; the list also goes to the log, and the last check is kept here.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+            "Tiiny). ✗ says why and what to do; the list also goes to the log, and the last check is kept here.")
     OutlinedButton(onClick = { st.tests.systemTest(vm) }, enabled = !report.running, modifier = Modifier.whyOff(off(report.running to "Checking already…")).fillMaxWidth()) {
         BtnLabel(if (report.running) "Checking…" else "Run the system test", symbol = "🩺")
     }

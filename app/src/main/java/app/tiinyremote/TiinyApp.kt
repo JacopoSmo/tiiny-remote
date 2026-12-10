@@ -7,6 +7,11 @@ class TiinyApp : Application(), androidx.lifecycle.ViewModelStoreOwner {
     /** The app's own view models (the connection's, 5.8.21): they live as long as the app, not one screen. */
     override val viewModelStore = androidx.lifecycle.ViewModelStore()
 
+    /** The connection's view model: made here when no screen is open (Stay connected), the same one the screen uses. */
+    fun main(): MainViewModel = androidx.lifecycle.ViewModelProvider(
+        this, androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.getInstance(this),
+    )[MainViewModel::class.java]
+
     override fun onCreate() {
         super.onCreate()
         CrashNote.install(this) // first: a crash anywhere after this is written down for the next start
@@ -17,6 +22,13 @@ class TiinyApp : Application(), androidx.lifecycle.ViewModelStoreOwner {
         Backup.applySecrets(this)
         CodeSeal.init(this) // Code and project files sealed while the app lock is on (5.8.21)
         Pace.init(this)
+        // Stay connected (5.8.22): the checks start with the app, not with its screen, so they go on also when Android
+        // started the app again by itself (it had ended it to save memory: 9 Dec, the Tiiny unlocked only once opened).
+        if (Store(this).load().stayConnected && !StayConnected.quitted(this)) {
+            android.os.Handler(mainLooper).post { runCatching { main() } }
+        }
+        // After start-up, and never fatal: WorkManager may not be ready this early (tests set it up later).
+        android.os.Handler(mainLooper).post { runCatching { StayConnected.schedule(this) } }
         // Files shared last time (a chat as PDF or text, a project as .zip): the other app has them by now. An encrypted
         // chat's export doesn't stay on the phone in plain text.
         // Only those older than an hour: a share the other app is still reading (Android restarted the app for it) stays.

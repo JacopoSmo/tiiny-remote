@@ -38,7 +38,10 @@ object NightCheck {
         // A newer app version shows as ✗ in the test, but isn't a fault: no notification every night for it.
         val bad = r.checks.filter { it.state == "fail" && it.name != "App updates" }
         if (bad.isEmpty()) return
-        Notifier.nightCheck(ctx, "Night check: ${bad.size} problem${if (bad.size == 1) "" else "s"}", bad.joinToString("\n") { it.line() }, r.at)
+        // Locked after a restart is the cause, not a fault: said as such (5.8.23).
+        val lockedOnly = bad.size == 1 && bad[0].name == "Tiiny (address, API key)" && "locked after a restart" in bad[0].reason
+        Notifier.nightCheck(ctx, if (lockedOnly) "Tiiny locked after a restart" else "Night check: ${bad.size} problem${if (bad.size == 1) "" else "s"}",
+            bad.joinToString("\n") { it.line() }, r.at)
     }
 
     /** The background part: every hour while there's a network; it runs the check only when it's due. */
@@ -61,7 +64,7 @@ class NightCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         val at = System.currentTimeMillis()
         val out = ArrayList<SysCheck>()
         try {
-            systemChecks(app, Store(app).load(), null) { out += it }
+            systemChecks(app, Store(app).load(), null, nightly = true) { out += it }
         } catch (e: Exception) {
             out += SysCheck("Morning check", "fail", (e.message ?: e.javaClass.simpleName).take(160))
         }

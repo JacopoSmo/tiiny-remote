@@ -350,7 +350,12 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
         _testing.value = _testing.value - key
     }
 
-    fun testNas(c: Connectors) = test("nas", "NAS agent") { NasAgent.test(c) }
+    // The settings go first (5.8.22): right after Save they may still be on the way, and the test push would find
+    // no ntfy address yet. The same settings within a minute aren't sent twice.
+    fun testNas(c: Connectors) = test("nas", "NAS agent") {
+        if (c.nasUrl.trim() == store.connectors().nasUrl.trim()) runCatching { NasAgent.push(getApplication()) }
+        NasAgent.test(c)
+    }
 
     /** 🔑 New key for the agent: a new token and certificate, kept here at once ([onToken] fills the field). */
     fun rotateNas(c: Connectors, onToken: (String) -> Unit) = test("nas", "NAS agent: new key") {

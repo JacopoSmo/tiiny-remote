@@ -7,8 +7,118 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.5** (Automate → Connectors → Set up NAS, step 5: it now sets the fixed version in
-  the setup file).
+- Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+  setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.25
+- **Switches on the right:** every switch now stands after its text, on the right, across the app (some were on the
+  left: Privacy and backup, Unlocking, WireGuard VPN, Display, Automate's editor, Create's options).
+- **Styles without letters, A to Z, and two new ones:** Alpine Slate, Graphite & Brass, Ink & Paper, **Late Sunset**
+  (warm dusk greys with terracotta and rose, serif titles), **Pine Forest** (forest greens with moss, rounded titles),
+  Wallpaper; each light or dark.
+- **Every button says what it does:** hold a button for a short note, without it doing anything; done page by page,
+  first Automate (with Connectors) and Activity, the chips and tools included (on Automate the grey line about agents
+  and processes gave way to the notes on Agent and Process).
+- **Code → GitHub, conflicts after ⤓ Pull:** 👁 Compare shows both versions line by line before you choose (red −:
+  only here, green +: only on GitHub). With several files in conflict, tick some or ☑ All, then Keep mine or Take
+  GitHub's for all of them at once.
+- **Log, calmer:** when Android doesn't let the app show its background notice (the app was started in the
+  background), the log says so plainly and no longer as a problem; nothing was lost then either. The model list is
+  written again only when the models themselves change, not at nearly every start.
+
+## What's new in 5.8.24
+- **Choosing a source, the same everywhere:** 📷 Camera, Gallery (what you made) and 🖼 Photos (the phone's), A to Z,
+  on Describe, Edit, Read text, 3D, Video's first frame and Translate; Describe and Edit had no Gallery, and Create's
+  tools had no camera. "From your images" (your newest images) is on every image screen but Translate. Read text has
+  📄 File too, instead of one "Choose an image or document".
+- **Short names in ＋:** Camera, Files, Gallery, Photos in Chat and Code; Gallery has its own sign.
+- **Audio:** 📄 File, Gallery, 🎙 Record (they were "Pick a file" or "Upload…", "From your audio" and Record).
+- **The file chooser opens where you were:** each chat, Code project and Create tool keeps the folder of its last
+  file; anything new starts on the phone's main storage (it opened in the last folder used anywhere). A phone's
+  chooser may ignore the suggestion.
+- **Translate a document:** Text has 📄 File (PDF with a text layer, Word, Excel, PowerPoint, text). A long text is
+  translated in parts of about 6,000 characters until it's all done; before, everything after the first 16,000
+  characters was left out without a word.
+- **Settings → Display → Explanations:** on to start with; off hides the grey lines that explain a screen, for
+  when you know the app. "?" still explains everything; warnings, states, counts and long-press notes stay. A chat's
+  warnings (no SearXNG address, a model not made for tools) now show in red.
+- **Transcribe (ASR) and Read text (OCR):** the names everywhere (Models' types and lines, Always ready, messages,
+  Start); in Create the task buttons are just ASR and OCR, to save room.
+- **Shorter names:** menus and buttons say just what they are (Settings: Pictograms only, Quiet / Standard, Shown 👍,
+  Mode Auto (Phone), Auto / Square / Tall, Emoji / Lines, Wallpaper after the designed styles, SearXNG, else phone;
+  Save and test, Add Proton, Make a token, Download missing, Built-in set, Edit, New chat, Don't warn again…); what
+  they leave out is in "?". An answer's Share menu: Answer, Copy both, Question and answer. Code → GitHub's long
+  paragraph moved into "?".
+- **Settings' "?" in the order of Settings:** a step per section, A to Z, each saying where it is; Web search has
+  its own step now.
+- **Create stays at the top:** opening a tool with an earlier result no longer scrolls down to it; a result that
+  finishes while you watch still does.
+- **Long press explains while you hold:** a sign-only button's note comes once it's been held about half a second,
+  as Android's own tooltips do (it came only when the finger was lifted). Lifting it afterwards still doesn't tap.
+
+## What's new in 5.8.23 (NAS agent 2.9.7)
+- **A locked Tiiny is said as one thing:** after a restart the Tiiny answers 502 until it's unlocked. The System test
+  and the night checks now say "locked after a restart" once, instead of 7 ✗ for TiinyOS, Token count, Model Store, the
+  NAS agent and the NAS's Tiiny and NPU checks; the notice reads "Tiiny locked after a restart". The NAS agent no
+  longer asks the NPU while the Tiiny is locked.
+- Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5).
+
+## What's new in 5.8.22
+- **The answer's row, A to Z:** ↻ Again with more room (after a cut-off, an answer with no room left, one the Tiiny
+  stopped sending, or ⏩ Answer now), 🔁 Another model, ⧉ Copy, Share, Translate. **✎ Edit** your newest question
+  and ask again (↶ Undo puts it back). In Code too.
+- **⤒ steps up:** to the start of the message you're in (a long thinking, a long answer), then message by message to
+  the top; a streaming answer no longer pulls you down meanwhile.
+- **⏩ Answer now** sits in the 💭 line, with its word; the thinking timer keeps counting when you scroll away, and
+  🌡 shows when the Tiiny is above your heat limit.
+- **■ Stop:** nothing written says so in the bubble (no empty grey one); if the Tiiny goes on writing the stopped
+  answer, a note says so, and after a minute ■ Interrupt on the Tiiny ends it there. The log notes each stop.
+- **Stay connected, also when Android ends the app:** the checks start with the app (not its screen), Android is
+  asked to start the notice again, and its own scheduler wakes the app every 15 minutes for a check and the widgets.
+- **Code:** ⤓ Pull from GitHub (changes since the last copy, push or pull; a copy kept first; files changed on both
+  sides are yours to choose), and Push asks you to pull first when GitHub is newer. Big files are written in parts
+  (append_file), no backup copies, and a broken tool call from the Tiiny ("Failed to parse tool call arguments") is
+  answered instead of ending the work. Screenshots are blocked only while a file that looks secret is open; the
+  GitHub token field works like the API key in Settings.
+- **Long files and pages, faster:** reading on goes without thinking (the round after the end thinks as set),
+  straight to the part asked about, with "📄 Reading part 4 of 12"; long web pages come in parts too.
+- **🌐 Sites allowed** in Settings → Privacy and backup, each with ⊘ Revoke; each question and refusal is logged.
+- **Unlocking by itself proves it's home:** with the NAS agent set up, its pinned certificate must answer first (a
+  hotel Wi-Fi with the same address range can't, nor another VPN), and the password goes only where home is proved or
+  through WireGuard. One rule for the background unlock, the nightly test and Stay connected; unlocking by hand is
+  your call. The nightly test doesn't unlock when unlocking by itself is off.
+- **A broken connection mid-answer** says so, with ↻ Ask again under it, and the log notes whether the app was on
+  screen and which network the phone was on.
+- **The pictogram legend in topics, A to Z** (Activity and log, Automate, Chat, Code, Create and Gallery, Everyday
+  buttons, Model types, Models, Pages, Settings and privacy, Status bar and the Tiiny, Tests, Welcome tour and Start).
+- **Several images at once:** up to 3 from the phone's picker, or long-press in the Gallery to choose several.
+- **Every sign-only button explains itself on a long press** (also with Labels on "Pictograms only"), and the long press
+  doesn't trigger it; CI checks every button. The pictogram legend has one sign per row, with line pictograms for
+  ↶ ⤒ ↻ ⏩.
+- **Narrow phones:** Activity's count gets its own line and its buttons wrap (A to Z); more button rows wrap instead
+  of running off the screen, and a screen test checks a 320 dp phone with large text.
+- **Always ready stops retrying a load that never finishes:** after 2 in a row (a model shown loading, then gone)
+  it says so and waits 30 minutes, or until a model is unloaded.
+- **Settings keep what you type:** every section with fields (Tiiny, WireGuard VPN, Web search) has its own ✓ Save
+  once something changed (only "Unlocking after a restart" had one), and choosing an Always ready model no longer
+  drops a password half typed.
+- **Backups, safer:** the backup's date and phone come from inside it (the NAS's list could be changed), restoring
+  carries on when you leave Settings, the remembered password is used without being shown (👁 Show asks the lock),
+  a new password other than the remembered one is typed twice (12 characters or more), and a weekly backup that
+  can't read its password on a new phone says so.
+- **Long files, whole:** the safety check reads a long attachment to its end, and a long PDF added to a project
+  keeps all its text. Reading on in your own file still works when the model may only search the web.
+- **Chats:** the wide layout has Share; 🌐 a page's question shows its whole address and which chat asks, and
+  "Waiting for your OK" shows meanwhile; ■ Stop is heard while d3 rates a question and while a site question waits.
+- **One sign per action:** ↶ Undo everywhere (↩ is Back), ↺ Restart and Restore; Delete and Cancel in confirmations
+  carry 🗑 and ✕; menus A to Z (Labels, Status bar, Recommended models, Typefaces).
+- **NAS agent 2.9.6:** its night check starts nothing new after 75 seconds and isn't run twice when the phone's
+  nightly test asked; the night shift's push says how many jobs were done, not what they were; load ahead tries again after a busy
+  minute; wrong tokens from many addresses at once get no answer. The System test shows a temperature reading that
+  stopped (a missing key) as a problem; Test sends the settings first; a backup the NAS refused says why.
+- **Smaller things:** Always ready loads back to back after an unlock and pauses after Unload all (until you load a
+  model, or 10 minutes); web pages' encryption lines are tagged Search; GitHub's expected 404 for a new branch isn't
+  a problem any more; Create asks a song model about itself only once it's loaded; the chat searches less often.
 
 ## What's new in 5.8.21
 - **Night check, also with the phone in flight mode:** the NAS agent (2.9.5) checks its side at 03:40 (the Tiiny,

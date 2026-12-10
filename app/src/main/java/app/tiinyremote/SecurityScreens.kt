@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 
 val LOCK_AFTER = listOf("0" to "At once", "60" to "After 1 minute away", "300" to "After 5 minutes away", "900" to "After 15 minutes away")
 
-/** Settings → Privacy: the app lock and the encrypted backup to the NAS. */
+/** Settings → Privacy and backup: the app lock and the encrypted backup to the NAS. */
 @Composable
 fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     val ctx = LocalContext.current
@@ -42,6 +42,8 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     // ---- App lock
     var lockWhy by remember { mutableStateOf<String?>(null) }
     Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("App lock: fingerprint, face or the phone's screen lock to open Tiiny Remote. Code projects and the projects' documents are then sealed on the phone too, like encrypted chats.", modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(10.dp))
         Switch(checked = cur.appLock, onCheckedChange = { on ->
             if (!on) { vm.setDisplay(cur.copy(appLock = false)); CodeSeal.setOn(ctx, false) }
             else {
@@ -49,17 +51,15 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
                 if (why != null) lockWhy = why else { vm.setDisplay(cur.copy(appLock = true)); CodeSeal.setOn(ctx, true) }
             }
         })
-        Spacer(Modifier.width(10.dp))
-        Text("App lock: fingerprint, face or the phone's screen lock to open Tiiny Remote. Code projects and the projects' documents are then sealed on the phone too, like encrypted chats.")
     }
     lockWhy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
     if (cur.appLock) SettingDropdown("Lock", LOCK_AFTER, cur.lockAfter.toString()) { vm.setDisplay(cur.copy(lockAfter = it.toInt())) }
 
     // ---- Recent apps
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Switch(checked = cur.hideRecents, onCheckedChange = { vm.setDisplay(cur.copy(hideRecents = it)) })
+        Text("🙈 Hide in recent apps: no preview of the app there", modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
-        Text("🙈 Hide in recent apps: no preview of the app there")
+        Switch(checked = cur.hideRecents, onCheckedChange = { vm.setDisplay(cur.copy(hideRecents = it)) })
     }
     if (cur.hideRecents && android.os.Build.VERSION.SDK_INT < 33) Text(
         "⚠ On this phone (Android 12 or older) it also blocks screenshots and screen recordings of the app.",
@@ -69,29 +69,53 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     // ---- The log across restarts
     var keepLog by remember { mutableStateOf(LogKeep.on(ctx)) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Switch(checked = keepLog, onCheckedChange = { keepLog = it; LogKeep.setOn(ctx, it) })
+        Text("Keep the log after a restart: the newest ${LogKeep.KEEP} entries, encrypted on this phone, without keys or passwords. Off deletes them.", modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
-        Text("Keep the log after a restart: the newest ${LogKeep.KEEP} entries, encrypted on this phone, without keys or passwords. Off deletes them.")
+        Switch(checked = keepLog, onCheckedChange = { keepLog = it; LogKeep.setOn(ctx, it) })
     }
+
+    // ---- 🌐 Sites allowed (5.8.22): those you allowed for the chat and for Code's previews, each with ⊘ Revoke.
+    var siteTick by remember { mutableStateOf(0) }
+    val chatSites = remember(siteTick) { SiteConsent.all(ctx, "chat") }
+    val previewSites = remember(siteTick) { SiteConsent.all(ctx, "preview") }
+    Text("🌐 Sites allowed", style = MaterialTheme.typography.titleSmall)
+    if (chatSites.isEmpty() && previewSites.isEmpty()) Text(
+        "None yet. A chat asks before reading a page from a site outside its search results; Code's preview asks before loading from a site.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    for ((use, label, sites) in listOf(Triple("chat", "Chats", chatSites), Triple("preview", "Code previews", previewSites))) {
+        if (sites.isEmpty()) continue
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        for (h in sites) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(h, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            TextButton(onClick = { SiteConsent.forget(ctx, use, h); siteTick++ }) { BtnLabel("Revoke", symbol = "⊘") }
+        }
+    }
+    if (chatSites.isNotEmpty() || previewSites.isNotEmpty()) Explain("A revoked site is asked about again the next time.")
 
     // ---- Backup
     val c = remember { AutoStore(ctx).connectors() }
     val scope = rememberCoroutineScope()
     var list by remember { mutableStateOf(BackupListCache.fresh()) }
-    var busy by remember { mutableStateOf<String?>(null) }
-    var progress by remember { mutableStateOf(0f) }
+    // What the backup or restore is doing, and how far: process-wide (5.8.22), as both run on in the app's scope;
+    // back in Settings the buttons stay off meanwhile, so a second one can't start beside it.
+    var busy by RestoreHold.busy
+    var progress by RestoreHold.progress
     var note by remember { mutableStateOf<String?>(null) }
     var ask by remember { mutableStateOf<Backup.Entry?>(null) } // restore: password for this one
     var makeAsk by remember { mutableStateOf(false) }
     var delAsk by remember { mutableStateOf<Backup.Entry?>(null) }
-    var restored by remember { mutableStateOf<java.io.File?>(null) } // the unpacked backup, waiting to be put in place
+    // The unpacked backup, waiting to be put in place: kept outside the screen (5.8.22), so folding the section,
+    // leaving Settings or the app lock doesn't drop it.
+    var restored by RestoreHold.stage
     val store = remember { Store(ctx) }
 
     fun refresh() = scope.launch {
         note = null
         list = try { withContext(Dispatchers.IO) { NasAgent.backups(c) }.also { BackupListCache.keep(it) } } catch (e: Exception) { note = e.message; null }
     }
-    // Asked once when Settings opens, then again only after 5 minutes, a backup made or deleted, or Refresh.
+    // Asked once when Settings opens, then again only after 5 minutes, a backup made or deleted, or ⟳ Reload.
     LaunchedEffect(c.nasReady) { if (c.nasReady && list == null) refresh() }
 
     // Runs on when you leave Settings or turn the phone (the app's own scope, kept alive in the background); the
@@ -115,7 +139,8 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         }
     }
 
-    fun restore(e: Backup.Entry, pw: String) = scope.launch {
+    // In the app's scope as Back up now (5.8.22: leaving Settings cancelled a download half-way).
+    fun restore(e: Backup.Entry, pw: String) = AppScope.launch {
         busy = "Fetching from the NAS"; progress = 0f; note = null
         val file = java.io.File(ctx.cacheDir, "restore.trb")
         try {
@@ -132,11 +157,8 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         }
     }
 
-    Text(
-        "Backup: settings, chats, the Gallery, voices, Code projects and automations, encrypted on this phone with a " +
-            "backup password and kept by the NAS agent (the newest five). The NAS can't read it; without the password nobody can.",
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Explain("Backup: settings, chats, the Gallery, voices, Code projects and automations, encrypted on this phone with a " +
+            "backup password and kept by the NAS agent (the newest five). The NAS can't read it; without the password nobody can.")
     // Without the NAS agent the buttons stay, greyed, with where to set it up.
     if (!c.nasReady) Text("Needs the NAS agent: Automate → Connectors → NAS agent.", style = MaterialTheme.typography.bodySmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -147,12 +169,20 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     var autoOn by remember { mutableStateOf(AutoBackup.on(ctx)) }
     var autoAsk by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("📅 Back up weekly by itself: at night, while charging, on the home Wi-Fi. Uses the backup password remembered on this phone.", modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(10.dp))
         Switch(checked = autoOn, enabled = c.nasReady, onCheckedChange = { on ->
-            if (on && store.backupPassword() == null) autoAsk = true
+            // No password remembered, or one from before 5.8.21 shorter than 12: a new one first.
+            if (on && (store.backupPassword()?.length ?: 0) < 12) autoAsk = true
             else { autoOn = on; AutoBackup.set(ctx, on) }
         })
-        Spacer(Modifier.width(10.dp))
-        Text("📅 Back up weekly by itself: at night, while charging, on the home Wi-Fi. Uses the backup password remembered on this phone.")
+    }
+    // Turned on with an older, shorter password (before this check): it doesn't run until there's a new one.
+    if (autoOn && (store.backupPassword()?.length ?: 0) < 12) Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(if (store.backupPassword() == null) "No backup password is remembered on this phone (one remembered on another phone can't be read here), so the weekly backup waits for one."
+            else "The remembered backup password is shorter than 12 characters, so the weekly backup waits for a new one.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+        TextButton(onClick = { autoAsk = true }) { BtnLabel("New password", symbol = "🔐") }
     }
     if (autoOn) {
         val fmt = remember { java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault()) }
@@ -177,8 +207,9 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
                 Text(fmt.format(java.util.Date(e.time * 1000)), style = MaterialTheme.typography.bodyMedium)
                 Text("${e.name.substringAfter('_').substringAfter('_')} · ${Backup.mb(e.size)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = { ask = e }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Restore", symbol = "⤓") }
+            // A–Z: Delete, Restore.
             TextButton(onClick = { delAsk = e }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
+            TextButton(onClick = { ask = e }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Restore", symbol = "↺") }
         }
     }
 
@@ -187,6 +218,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         text = "The backup password locks the backup. Keep it safe: without it, the backup can't be opened (not even by you).",
         twice = store.backupPassword() == null,
         remembered = store.backupPassword(),
+        newOne = true,
         onCancel = { makeAsk = false },
     ) { pw, remember ->
         makeAsk = false
@@ -197,9 +229,11 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     }
     if (autoAsk) PasswordDialog(
         title = "Weekly backup",
-        text = "The weekly backup needs the backup password remembered on this phone (sealed with its key). Keep it safe " +
+        text = (if ((store.backupPassword()?.length ?: 12) < 12) "The remembered backup password is shorter than 12 characters: as backups now run by " +
+            "themselves, they need a stronger one. Backups made with the old one still open with it (keep it too).\n\n" else "") +
+            "The weekly backup needs the backup password remembered on this phone (sealed with its key). Keep it safe " +
             "elsewhere too: without it, no backup can be opened, not even by you.",
-        twice = true, remembered = null, keepFixed = true,
+        twice = true, remembered = null, askKeep = false,
         onCancel = { autoAsk = false },
     ) { pw, _ ->
         autoAsk = false
@@ -211,8 +245,8 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         PasswordDialog(
             title = "Restore this backup?",
             text = "Everything in Tiiny Remote on this phone is replaced by the backup. Then the app closes; open it again. " +
-                "On another phone, Connectors may need their passwords once more.",
-            twice = false, remembered = store.backupPassword(), onCancel = { ask = null },
+                "On another phone, the backup password needs remembering again, and the kept log stays behind.",
+            twice = false, remembered = store.backupPassword(), askKeep = false, onCancel = { ask = null },
         ) { pw, _ -> ask = null; restore(e, pw) }
     }
     delAsk?.let { e ->
@@ -234,7 +268,13 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
             // ✕ or a tap outside cancels, as Cancel does: the unpacked copy goes.
             onDismissRequest = cancelRestore,
             title = { ClosableTitle(cancelRestore) { Text("Ready to restore") } },
-            text = { Text("The backup is checked. Tiiny Remote puts it in place and closes; open it again: everything is as it was in the backup.") },
+            text = {
+                // Its date from inside the backup (5.8.22), not from the NAS's list.
+                val made = remember(stage) { Backup.made(stage) }
+                val fmt = remember { java.text.SimpleDateFormat("EEE d MMM yyyy, HH:mm", java.util.Locale.getDefault()) }
+                Text((made?.let { (t, phone) -> "Made ${fmt.format(java.util.Date(t))}" + (if (phone.isNotBlank()) " on $phone" else "") + ".\n\n" } ?: "") +
+                    "The backup is checked. Tiiny Remote puts it in place and closes; open it again: everything is as it was in the backup.")
+            },
             confirmButton = {
                 TextButton(onClick = {
                     note = "Restoring…"
@@ -258,38 +298,70 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
 
 @Composable
 private fun PasswordDialog(
-    title: String, text: String, twice: Boolean, remembered: String?, keepFixed: Boolean = false, onCancel: () -> Unit, onOk: (String, Boolean) -> Unit,
+    title: String, text: String, twice: Boolean, remembered: String?, askKeep: Boolean = true,
+    /** A password for a new backup: one other than the remembered is typed twice, 12 or more (5.8.22). */
+    newOne: Boolean = false,
+    onCancel: () -> Unit, onOk: (String, Boolean) -> Unit,
 ) {
-    var pw by remember { mutableStateOf(remembered ?: "") }
+    val ctx = LocalContext.current
+    // The remembered one is used, not filled in (5.8.22: it showed with 👁 Show, past the app lock); typing another is a choice.
+    var useRemembered by remember { mutableStateOf(remembered != null) }
+    var pw by remember { mutableStateOf("") }
     var pw2 by remember { mutableStateOf("") }
-    var keep by remember { mutableStateOf(remembered != null || keepFixed) }
+    var keep by remember { mutableStateOf(remembered != null || !askKeep) }
     var visible by remember { mutableStateOf(false) } // Show / Hide while typing
-    SecureWhile(visible)
     val mask = if (visible) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation()
-    val eye: @Composable () -> Unit = { TextButton(onClick = { visible = !visible }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁") } }
+    val eye: @Composable () -> Unit = { TextButton(onClick = {
+        var c: android.content.Context? = ctx
+        while (c is android.content.ContextWrapper && c !is androidx.fragment.app.FragmentActivity) c = c.baseContext
+        val act = c as? androidx.fragment.app.FragmentActivity
+        when {
+            visible -> visible = false
+            !Store(ctx).load().appLock -> visible = true
+            act != null -> AppLock.confirm(act, "Show the backup password") { visible = true }
+            else -> WhyOff.say(ctx, "Open it where the app lock can be asked")
+        }
+    }) { BtnLabel(if (visible) "Hide" else "Show", symbol = "👁") } }
     // A new password (typed twice): 12 characters or more (5.8.21), as it locks everything once backups run by
     // themselves. One to open an older backup: 8, as it was then.
-    val okEnabled = pw.length >= (if (twice) 12 else 8) && (!twice || pw == pw2)
+    val typed = !useRemembered
+    val two = typed && (twice || (newOne && remembered != null))
+    val okEnabled = !typed || (pw.length >= (if (two) 12 else 8) && (!two || pw == pw2))
     AlertDialog(
         onDismissRequest = onCancel,
+        // No screenshots of this window (its own; the screen's block came a frame late).
+        properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text, style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(pw, { pw = it }, label = { Text(if (twice) "Backup password (12 or more characters)" else "Backup password") }, singleLine = true, visualTransformation = mask, trailingIcon = eye)
-                if (twice && pw.isNotEmpty()) Text(passwordStrength(pw), style = MaterialTheme.typography.bodySmall,
-                    color = if (pw.length < 12) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                if (twice) OutlinedTextField(pw2, { pw2 = it }, label = { Text("The same again") }, singleLine = true, visualTransformation = mask, trailingIcon = eye,
-                    isError = pw2.isNotEmpty() && pw2 != pw)
-                if (!keepFixed) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(keep, { keep = it })
-                    Text("Remember it on this phone (encrypted)", style = MaterialTheme.typography.bodySmall)
+                if (remembered != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(useRemembered, { useRemembered = it })
+                    Text("Use the password remembered on this phone", style = MaterialTheme.typography.bodySmall)
+                }
+                if (typed) {
+                    OutlinedTextField(pw, { pw = it }, label = { Text(if (two) "Backup password (12 or more characters)" else "Backup password") }, singleLine = true, visualTransformation = mask, trailingIcon = eye)
+                    if (two && pw.isNotEmpty()) Text(passwordStrength(pw), style = MaterialTheme.typography.bodySmall,
+                        color = if (pw.length < 12) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (two) OutlinedTextField(pw2, { pw2 = it }, label = { Text("The same again") }, singleLine = true, visualTransformation = mask, trailingIcon = eye,
+                        isError = pw2.isNotEmpty() && pw2 != pw)
+                    if (askKeep) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(keep, { keep = it })
+                        Text("Remember it on this phone (encrypted)", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onOk(pw, keep) }, enabled = okEnabled) { Text("OK") } },
+        confirmButton = { TextButton(onClick = { onOk(if (typed) pw else remembered.orEmpty(), keep) }, enabled = okEnabled) { BtnLabel("OK", symbol = "✓") } },
         dismissButton = { TextButton(onClick = onCancel) { BtnLabel("Cancel", symbol = "✕") } },
     )
+}
+
+/** A backup or restore under way, and a checked, unpacked backup waiting for "Restore and close": outlive the Settings screen (5.8.22). */
+internal object RestoreHold {
+    val stage = androidx.compose.runtime.mutableStateOf<java.io.File?>(null)
+    val busy = androidx.compose.runtime.mutableStateOf<String?>(null)
+    val progress = androidx.compose.runtime.mutableStateOf(0f)
 }
 
 /** The NAS's list of backups as last fetched: Settings asks the NAS again only when it's older than 5 minutes. */

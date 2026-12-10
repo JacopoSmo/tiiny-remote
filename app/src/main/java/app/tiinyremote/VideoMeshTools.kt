@@ -25,11 +25,9 @@ import android.content.pm.PackageManager
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,8 +66,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -142,11 +138,10 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Start from an image", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        Text("Start the clip from an image (first frame)", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
         Text("optional", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    ImagePickerRow(images, 1, "First frame") { images = it }
-    RecentImages(st) { images = listOf(it) }
+    ImagePickerRow(images, 1, st) { images = it }
 
     Text("Size", style = MaterialTheme.typography.labelLarge)
     Chips(canvases.map { it to sizeLabel(it) }, sz) { size = it; st.setSetting("video.size", it) }
@@ -268,8 +263,6 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     var cutout by remember { mutableStateOf(st.setting("mesh.cutout", "true") == "true") }
     var seed by rememberSaveable { mutableStateOf("") }
     var advanced by remember { mutableStateOf(false) }
-    val results by st.results.collectAsState()
-    val scope = rememberCoroutineScope()
 
     val prec = if (t.precisions.any { it.first == precision }) precision else t.precisions.firstOrNull()?.first ?: "draft"
     val qual = if (quality in t.qualities) quality else if ("balance" in t.qualities) "balance" else t.qualities.firstOrNull() ?: "balance"
@@ -283,27 +276,8 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     val plan = listOfNotNull(if (cuts) "cutout" else null, "shape", if (nFaces > 0) "simplify" else null) + (if (tex) listOf("texture", "export") else emptyList())
 
     LabelRow("Source image")
-    ImagePickerRow(images, 1, "Choose an image") { images = it }
-    Text("One object, plain background works best.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    val recent = results.filter { it.kind == "image" && it.mainFile != null }.take(12)
-    if (recent.isNotEmpty()) {
-        LabelRow("From your images")
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (e in recent) {
-                val f = st.store.file(e.mainFile!!)
-                val thumb = rememberThumbnail(f, 256)
-                if (thumb != null) {
-                    Card(onClick = {
-                        scope.launch {
-                            withContext(Dispatchers.IO) { Inputs.fromFile(f) }?.let { images = listOf(it) }
-                        }
-                    }) {
-                        Image(thumb.asImageBitmap(), e.title, Modifier.size(84.dp), contentScale = ContentScale.Crop)
-                    }
-                }
-            }
-        }
-    }
+    ImagePickerRow(images, 1, st) { images = it }
+    Explain("One object, plain background works best.")
 
     SwitchRow(
         checked = cutout && cm != null,

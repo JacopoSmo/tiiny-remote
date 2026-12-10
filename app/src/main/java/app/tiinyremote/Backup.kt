@@ -1,6 +1,7 @@
 package app.tiinyremote
 
 import android.content.Context
+import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.DataInputStream
@@ -131,6 +132,10 @@ object Backup {
                 secrets.put(file, o)
             }
             zip.putNextEntry(ZipEntry("secrets.json")); zip.write(secrets.toString().toByteArray()); zip.closeEntry()
+            // When and on which phone, inside the encryption (5.8.22): the NAS's list could be changed, this can't, so
+            // "Ready to restore" shows the backup's real date (an older backup passed off as the newest is seen).
+            zip.putNextEntry(ZipEntry(MADE)); zip.write(JSONObject().put("time", System.currentTimeMillis())
+                .put("phone", "${Build.MANUFACTURER} ${Build.MODEL}").toString().toByteArray()); zip.closeEntry()
             val root = data(ctx)
             // What went in, per folder (chats, results, voices…), for the log.
             val count = linkedMapOf<String, Pair<Int, Long>>()
@@ -182,7 +187,7 @@ object Backup {
                     val name = e.name
                     val plain = name.removePrefix("sealed/")
                     // Only what a backup holds, and nothing that could lead outside the app's folder.
-                    val ok = name == "secrets.json" || (plain.startsWith("files/") || plain.startsWith("shared_prefs/")) &&
+                    val ok = name == "secrets.json" || name == MADE || (plain.startsWith("files/") || plain.startsWith("shared_prefs/")) &&
                         ".." !in name.split('/') && !name.startsWith("/") && (plain == name || PhoneSealed.sealable(plain))
                     if (!ok || e.isDirectory) continue
                     val f = File(stage, name)
@@ -209,6 +214,13 @@ object Backup {
      * Replaces the app's data with the unpacked backup. The secrets wait, sealed with this phone's key, until the app
      * opens again (then [applySecrets]); the app must close right after this.
      */
+    /** When the unpacked backup was made, and on which phone, as sealed inside it; null for one from before 5.8.22. */
+    fun made(stage: File): Pair<Long, String>? = runCatching {
+        JSONObject(File(stage, MADE).readText()).let { it.getLong("time") to it.optString("phone") }
+    }.getOrNull()
+
+    private const val MADE = "made.json"
+
     fun swap(ctx: Context, stage: File) {
         val root = data(ctx)
         val secrets = File(stage, "secrets.json").takeIf { it.exists() }?.readText()?.let { Crypto.decrypt(it) }
@@ -242,7 +254,7 @@ object Backup {
                     PhoneSealed.seal(rel, text)?.let { b ->
                         val to = File(root, rel)
                         to.parentFile?.mkdirs()
-                        File(to.parentFile, to.name + ".part").apply { writeBytes(b); if (!renameTo(to)) { copyTo(to, overwrite = true); delete() } }
+                        File(to.parentFile, to.name + CodeSeal.tempSuffix()).apply { writeBytes(b); if (!renameTo(to)) { copyTo(to, overwrite = true); delete() } }
                     }
                 }.onFailure { ApiLog.add("Restore: $rel couldn't be sealed again (${it.javaClass.simpleName})", "Automate", isProblem = true) }
             }
@@ -352,6 +364,9 @@ object AutoBackup {
       }
     }
 
+    /** The weekly backup is on but this phone has no backup password it can read (a restore from another phone). */
+    internal const val NO_PASSWORD_HERE = "no backup password is remembered on this phone (one remembered on another phone can't be read here): set one in Settings → Privacy and backup"
+
     internal fun done(ctx: Context, error: String?) {
         prefs(ctx).edit().apply { if (error == null) putLong("last", System.currentTimeMillis()).remove("error") else putString("error", error) }.apply()
     }
@@ -366,7 +381,17 @@ class AutoBackupWorker(ctx: Context, params: androidx.work.WorkerParameters) : a
         val pw = Store(app).backupPassword()
         // While the phone is idle and charging (Android's night, in practice), at home (the Tiiny's network), with the
         // NAS agent and a remembered password; else the next day.
-        if (!c.nasReady || pw == null || Vpn.onHomeNetwork(app, s.tiinyUrl) != true) return Result.success()
+        // None remembered here (5.8.22): after a restore onto another phone the remembered one can't be opened, so it's said.
+        if (pw == null) {
+            AutoBackup.done(app, AutoBackup.NO_PASSWORD_HERE)
+            return Result.success()
+        }
+        if (!c.nasReady || Vpn.onHomeNetwork(app, s.tiinyUrl) != true) return Result.success()
+        // A password from before 5.8.21 shorter than 12: not used for backups that run by themselves (Settings asks for a new one).
+        if (pw.length < 12) {
+            AutoBackup.done(app, "the remembered backup password is shorter than 12 characters: set a new one in Settings → Privacy and backup")
+            return Result.success()
+        }
         return try {
             Background.set(app, "backup", "Backing up to the NAS")
             val size = AutoBackup.run(app, c, pw.toCharArray())

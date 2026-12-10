@@ -92,12 +92,8 @@ internal fun NightShiftSettings(s: UiState, vm: MainViewModel, st: StudioViewMod
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Use the night shift", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "In these hours the NAS agent works through the night queue (🌙 Tonight beside a start button in Create, and on the Test page). " +
-                    "It loads the models each job needs and puts yours back after. In the morning the results are in the app and a report comes as a notice.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Explain("In these hours the NAS agent works through the night queue (🌙 Tonight beside a start button in Create, and on the Test page). " +
+                    "It loads the models each job needs and puts yours back after. In the morning the results are in the app and a report comes as a notice.")
         }
         // Without the NAS agent there's no one to work at night: greyed (on still turns off).
         Switch(checked = cur.nightShift, enabled = nas || cur.nightShift, onCheckedChange = { vm.setDisplay(cur.copy(nightShift = it)) })
@@ -128,13 +124,9 @@ internal fun LoadAheadSettings(s: UiState, vm: MainViewModel) {
     val cur = s.settings
     var stats by remember { mutableStateOf(false) }
     Text("Load ahead", style = MaterialTheme.typography.bodyLarge)
-    Text(
-        "Learns when you use which model and loads it shortly before, so you don't wait for loading. It needs one to two " +
-            "weeks of use to guess well. Suggest: a line offers to load. Automatic: loads by itself, into free room only (it never unloads a model).",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    val options = listOf("off" to "Off", "suggest" to "Suggest (a line offers to load)", "auto" to "Automatic (never unloads a model in use)")
+    Explain("Learns when you use which model and loads it shortly before, so you don't wait for loading. It needs one to two " +
+            "weeks of use to guess well. Suggest: a line offers to load. Automatic: loads by itself, into free room only (it never unloads a model).")
+    val options = listOf("off" to "Off", "suggest" to "Suggest", "auto" to "Automatic")
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             SettingDropdown("", options, cur.loadAhead, shown = { v -> options.firstOrNull { it.first == v }?.second?.substringBefore(" (") ?: v }) {
@@ -251,7 +243,7 @@ internal fun NightQueue(st: StudioViewModel) {
                 }
                 st.syncNas()
             }
-        }) { SignText(SIGN_REFRESH, color = MaterialTheme.colorScheme.primary) }
+        }, modifier = Modifier.hint("Send again")) { SignText(SIGN_REFRESH, color = MaterialTheme.colorScheme.primary) }
         // A night job waiting: run it now instead of tonight (agent 2.6.9).
         if (j.status == "queued" && j.whenToRun == "night") IconButton(onClick = {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -266,7 +258,8 @@ internal fun NightQueue(st: StudioViewModel) {
             }
         }, modifier = Modifier.hint("Run now")) { Icon(Icons.Filled.PlayArrow, contentDescription = "Run now", tint = MaterialTheme.colorScheme.primary) }
         // ⏩ Answer now (agent 2.9.5): a chat job writing right now ends with what it has, as done.
-        if (j.status == "running" && j.kind == "chat" && NasAgent.featuresKnown(NightShift.connectors(ctx))?.contains("answer") == true) TextButton(onClick = {
+        // Not for a review (5.8.22): its rounds build on each other, and a round cut short spoils the verdict.
+        if (j.status == "running" && j.kind == "chat" && !NightShift.isRecs(j.title) && NasAgent.featuresKnown(NightShift.connectors(ctx))?.contains("answer") == true) TextButton(onClick = {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 try {
                     NasAgent.answerNow(NightShift.connectors(ctx), j.id)

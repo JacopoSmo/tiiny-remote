@@ -84,7 +84,7 @@ class ScreenTest {
         val row = rule.onNodeWithTag("chat_options_row").fetchSemanticsNode()
         val lines = row.children.flatMap { texts(it) }
         // Helper and Search show only with a helper model and a chat that has messages: not on a fresh app.
-        val want = listOf("Can make things", "Encrypted", "Suggestions", "Web search", "Mode", "Thinking", "New chat", "Summarise")
+        val want = listOf("Can make things", "Encrypt", "Suggestions", "Web search", "Mode", "Thinking", "New chat", "Share", "Summarise")
         assertEquals("Chat chips as shown: $lines", want, orderOf(lines, want))
     }
 
@@ -94,7 +94,35 @@ class ScreenTest {
         open(2)
         rule.onNodeWithContentDescription("Attach an image or a file").performClick()
         val lines = menu()
-        val want = listOf("File", "Image from the Gallery", "Image from the phone", "Take a photo")
+        val want = listOf("Camera", "Files", "Gallery", "Photos")
         assertEquals("Attach menu as shown: $lines", want, orderOf(lines, want))
+    }
+
+    /** In a row that scrolls sideways (chips): its buttons may go past the edge on purpose. */
+    private fun inSideScroll(n: SemanticsNode): Boolean {
+        var p: SemanticsNode? = n.parent
+        while (p != null) {
+            if (p.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null) return true
+            p = p.parent
+        }
+        return false
+    }
+
+    /** On a narrow phone with big text (5.8.22: a slab phone pushed Activity's Share and Clear off the screen), no button ends past the screen's edge. */
+    @Test
+    @Config(qualifiers = "w320dp-h640dp")
+    fun narrowScreenKeepsButtonsOnScreen() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+        for (tab in listOf(0, 2)) {
+            open(tab)
+            val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes()
+            val width = roots.maxOf { it.size.width }.toFloat()
+            // Unclipped: where the button really ends (boundsInRoot is cut at the screen's edge).
+            val off = rule.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
+                .filter { n -> n.size.width > 0 && n.positionInRoot.x + n.size.width > width + 1 && !inSideScroll(n) }
+                .map { n -> textOf(n).trim() + " ends at ${n.positionInRoot.x + n.size.width} of $width" }
+            assertEquals("Tab $tab: buttons past the screen's edge: $off", emptyList<String>(), off)
+            scenario?.close()
+        }
     }
 }

@@ -30,10 +30,13 @@ object CodeSeal {
     fun init(ctx: Context) {
         val lock = Store(ctx).load().appLock
         // Turned on by an older version (before 5.8.21), or a conversion cut short: finished now.
-        if (lock && !ctx.getSharedPreferences("code_seal", Context.MODE_PRIVATE).getBoolean("sealed", false)) {
-            on = false
-            setOn(ctx, true)
-        } else on = lock
+        val sealed = ctx.getSharedPreferences("code_seal", Context.MODE_PRIVATE).getBoolean("sealed", false)
+        when {
+            lock && !sealed -> { on = false; setOn(ctx, true) }
+            // Turning the lock off was cut short (or a file couldn't be opened): tried again.
+            !lock && sealed -> { on = true; setOn(ctx, false) }
+            else -> on = lock
+        }
     }
 
     @Synchronized
@@ -71,15 +74,30 @@ object CodeSeal {
     fun readText(f: File): String = String(read(f), Charsets.UTF_8)
 
     /** Written whole (a copy, then moved into place), sealed while [on]. */
-    fun write(f: File, bytes: ByteArray) = synchronized(LOCK) {
+    // Sealed or not decided under the lock (5.8.22): a write can't slip in plain after the conversion passed its file.
+    fun write(f: File, bytes: ByteArray) = synchronized(LOCK) { writeAs(f, bytes, on) }
+
+    /** Written whole, sealed or not as [sealed] says (the lock's conversion uses this, not the switch's state now). */
+    private fun writeAs(f: File, bytes: ByteArray, sealed: Boolean) = synchronized(LOCK) {
         f.parentFile?.mkdirs()
-        val tmp = File(f.parentFile, f.name + ".part" + System.nanoTime().toString(36))
-        tmp.writeBytes(if (on) seal(bytes) else bytes)
-        if (!tmp.renameTo(f)) {
-            f.delete()
-            if (!tmp.renameTo(f)) { tmp.copyTo(f, overwrite = true); tmp.delete() }
+        val tmp = File(f.parentFile, f.name + tempSuffix())
+        try {
+            tmp.writeBytes(if (sealed) seal(bytes) else bytes)
+            if (!tmp.renameTo(f)) {
+                f.delete()
+                if (!tmp.renameTo(f)) tmp.copyTo(f, overwrite = true)
+            }
+        } finally {
+            tmp.delete() // nothing left behind, whatever failed
         }
     }
+
+    /** The one suffix of half-written copies (CodeSeal, Code's file list, a restore): ".part" and 9+ letters or digits. */
+    fun tempSuffix() = ".part" + System.nanoTime().toString(36).padStart(9, '0')
+    val TEMP = Regex(".+\\.part[0-9a-z]{9,}")
+
+    /** One conversion at a time, in order: turning the lock on, off and on again quickly ends with the last choice. */
+    private val converter = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "seal-files") }
 
     fun writeText(f: File, text: String) = write(f, text.toByteArray(Charsets.UTF_8))
 
@@ -90,15 +108,16 @@ object CodeSeal {
         if (on == value) return
         on = value
         val app = ctx.applicationContext
-        kotlin.concurrent.thread(name = "seal-files") {
+        converter.execute {
+            if (on != value) return@execute // switched back meanwhile: the later run does it
             var n = 0
             var failed = 0
-            for (root in roots(app)) root.walkTopDown().filter { it.isFile && !Regex(".+\\.part[0-9a-z]*").matches(it.name) }.forEach { f ->
+            for (root in roots(app)) root.walkTopDown().filter { it.isFile && !TEMP.matches(it.name) }.forEach { f ->
                 try {
                     synchronized(LOCK) {
                         val b = f.readBytes()
                         if (isSealed(b) != value) {
-                            write(f, if (value) b else open(b))
+                            writeAs(f, if (value) b else open(b), value)
                             n++
                         }
                     }

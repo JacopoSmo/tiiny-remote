@@ -49,7 +49,7 @@ data class Category(val id: String, val label: String, val icon: String, val too
 
 internal val CATEGORIES = listOf(
     Category("3d", "3D", "🧊", listOf("mesh")),
-    Category("audio", "Audio", "🎧", listOf("loop", "song", "transcribe", "speech")),
+    Category("audio", "Audio", "🎧", listOf("transcribe", "loop", "song", "speech")),
     Category("image", "Image", "🖼", listOf("image", "describe", "edit", "ocr")),
     Category("text", "Text", "📝", listOf("classify", "embed", "rerank")),
     Category("video", "Video", "🎬", listOf("video")),
@@ -58,7 +58,7 @@ internal val CATEGORIES = listOf(
 /** The choices' names and pictograms (the same as Models → Types). */
 internal val CHOICES = mapOf(
     "image" to ("✦" to "Create"), "describe" to ("👁" to "Describe"), "edit" to ("✎" to "Edit"), "ocr" to (SIGN_OCR to "OCR"),
-    "speech" to ("🗣" to "Voice"), "loop" to ("➰" to "Loop"), "song" to ("🎵" to "Song"), "transcribe" to ("👂" to "Transcribe"),
+    "speech" to ("🗣" to "Voice"), "loop" to ("➰" to "Loop"), "song" to ("🎵" to "Song"), "transcribe" to ("👂" to "ASR"),
     "classify" to ("🏷" to "Classification"), "embed" to ("🔗" to "Embedding"), "rerank" to ("🥇" to "Reranking"),
     "mesh" to ("🧊" to "3D model"), "video" to ("🎬" to "Video"),
 )
@@ -171,16 +171,15 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
     // Back leaves marking first.
     androidx.activity.compose.BackHandler(enabled = marked.isNotEmpty()) { selected = emptySet() }
     Column(Modifier.fillMaxSize()) {
-    if (marked.isNotEmpty()) Row(
+    if (marked.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+        ) {
         Text("${marked.size} marked", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         TextButton(onClick = { selected = shown.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑") }
         TextButton(onClick = { st.shareMany(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
         // Deleted at once; the Undo bar brings them back.
         TextButton(onClick = { st.deleteMany(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
-        TextButton(onClick = { selected = emptySet() }) { Text("✕") }
+        TextButton(onClick = { selected = emptySet() }, modifier = Modifier.hint("Done choosing")) { Text("✕") }
     }
     LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -204,7 +203,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                 OutlinedTextField(
                     query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("Search titles, texts and models") },
-                    trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("✕") } },
+                    trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }, modifier = Modifier.hint("Clear the search")) { Text("✕") } },
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = newest, onClick = { newest = !newest }, label = { Text(if (newest) "Newest first ↓" else "Oldest first ↑") })
@@ -248,10 +247,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
             }
         }
         item {
-            if (results.isNotEmpty() && marked.isEmpty()) Text(
-                "Long-press to mark several, then share or delete them.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (results.isNotEmpty() && marked.isEmpty()) Explain("Long-press to mark several, then share or delete them.")
             Spacer(Modifier.padding(8.dp))
         }
     }

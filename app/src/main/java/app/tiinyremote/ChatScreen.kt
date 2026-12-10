@@ -23,7 +23,6 @@ import androidx.compose.ui.input.key.Key
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -104,7 +103,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val suggestions by st.suggestions.collectAsState()
     val helperBusy by st.helper.collectAsState()
     var quick by remember { mutableStateOf<Pair<String, String>?>(null) } // a summary or translation: title to text
-    var undoDraft by remember { mutableStateOf<String?>(null) } // the message before the last ✎ rewrite
+    var undoDraft by remember(current) { mutableStateOf<String?>(null) } // the message before the last ✎ rewrite (per chat)
     var canMake by rememberSaveable { mutableStateOf(true) }
     var web by rememberSaveable { mutableStateOf(st.setting("chat.web", "0") == "1") }
     val hasSearx = s.settings.searchMode != "searx" || s.settings.searxUrl.isNotBlank() // web search is available
@@ -157,6 +156,39 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
     }
     var attachError by remember { mutableStateOf<String?>(null) }
+    // Share the chat as text or PDF: one way for the compact menu and the wide row's button (5.8.22).
+    fun shareChat(pdf: Boolean) {
+        val title = st.chatList.value.firstOrNull { it.id == current }?.title?.takeIf { it.isNotBlank() } ?: "Chat"
+        val shown = msgs
+        scope.launch {
+            // A long chat's PDF takes a moment: made off the main thread.
+            runCatching { withContext(kotlinx.coroutines.Dispatchers.IO) { ChatExport.prepare(ctx, title, shown, pdf) } }
+                .onSuccess { runCatching { ctx.startActivity(it) } }
+                .onFailure { attachError = "Couldn't share the chat: ${it.message}" }
+        }
+    }
+    // ✎ Edit and ask again (5.8.22): the newest question back into the box with its images and file; ↶ Undo above the box.
+    // A question given back unsent (■ Stop before the answer started): into the box, when it's empty.
+    val returned by st.returned.collectAsState()
+    LaunchedEffect(returned, current) {
+        val r = returned ?: return@LaunchedEffect
+        if (r.first != current) return@LaunchedEffect
+        if (input.isBlank()) input = r.second
+        r.third?.let { attachError = it }
+        st.returnedTaken()
+    }
+    fun editQuestion() {
+        // Something typed already: not overwritten.
+        if (input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()) { attachError = "Send or clear what's in the box first, then ✎ Edit."; return }
+        val (q, f) = st.editLast(current) ?: return
+        input = q.text
+        files = listOfNotNull(f)
+        scope.launch {
+            val pics = withContext(Dispatchers.IO) { (listOfNotNull(q.image) + q.moreImages).mapNotNull { ChatImages.picked(it) } }
+            image = pics
+            fullSize = q.fullImages.mapNotNull { pics.getOrNull(it) }.toSet()
+        }
+    }
     // The messages as a list that draws only what's on screen (5.8.21): long chats open and stream quickly. Its
     // items: a head (notes above the messages), one per message, and a foot (follow-ups, buttons).
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -175,12 +207,16 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         return (lastSeen.offset + lastSeen.size - info.viewportEndOffset).coerceAtLeast(0)
     }
     var lastCount by remember { mutableStateOf(0) }
+    /** ⤒ was pressed: the chat stays where you are until you're back at the end (⤓, or scrolling down). */
+    var held by remember(current) { mutableStateOf(false) }
+    val atEnd by remember { derivedStateOf { !list.canScrollForward } }
+    LaunchedEffect(atEnd) { if (atEnd) held = false }
     val ideasNow = suggestions[current]
-    LaunchedEffect(msgs.size, msgs.lastOrNull()?.text?.length, ideasNow) {
+    LaunchedEffect(msgs.size, msgs.lastOrNull()?.text?.length, msgs.lastOrNull()?.reasoning?.length, ideasNow) {
         // A new message always shows; a streaming answer follows only while you're near the end, so reading higher up stays put.
         val viewport = list.layoutInfo.viewportEndOffset - list.layoutInfo.viewportStartOffset
-        val near = belowEnd() < viewport / 2 + 200
-        if (msgs.size != lastCount || near) toEnd(animated = msgs.size != lastCount)
+        val near = belowEnd() < viewport / 2 + 200 && !held
+        if (msgs.size != lastCount || near) { if (msgs.size != lastCount) held = false; toEnd(animated = msgs.size != lastCount) }
         lastCount = msgs.size
     }
     val ui = LocalUi.current
@@ -216,7 +252,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 val thinksNow = model?.thinks == true
                 val shownDepth = if (model?.alwaysThinks == true && depth == "off") "low" else depth
                 Box {
-                    TextButton(onClick = { options = true }, modifier = Modifier.testTag("chat_options")) {
+                    TextButton(onClick = { options = true }, modifier = Modifier.testTag("chat_options").hint("Chat options (the signs: what's on)")) {
                         SignText(listOfNotNull(
                             if (thinksNow && shownDepth != "off") sign("Thinking") else null,
                             if (canMake) sign("Can make things") else null,
@@ -238,19 +274,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                             }
                             "share" -> {
                                 DropdownMenuItem(text = { Text("◂ Back") }, onClick = { sub = null })
-                                val title = st.chatList.value.firstOrNull { it.id == current }?.title?.takeIf { it.isNotBlank() } ?: "Chat"
                                 for ((pdf, label) in listOf(false to "As text", true to "As PDF")) DropdownMenuItem(
                                     text = { Text(label) },
-                                    onClick = {
-                                        options = false; sub = null
-                                        val shown = msgs
-                                        scope.launch {
-                                            // A long chat's PDF takes a moment: made off the main thread.
-                                            runCatching { withContext(kotlinx.coroutines.Dispatchers.IO) { ChatExport.prepare(ctx, title, shown, pdf) } }
-                                                .onSuccess { runCatching { ctx.startActivity(it) } }
-                                                .onFailure { attachError = "Couldn't share the chat: ${it.message}" }
-                                        }
-                                    },
+                                    onClick = { options = false; sub = null; shareChat(pdf) },
                                 )
                             }
                             else -> {
@@ -303,22 +329,30 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         val thinks = model?.thinks == true
         val makes = model?.makesThings == true
+        // ↻ Again with more room (in the newest answer's row since 5.8.22): the question again as it was, its images and file too.
+        fun moreRoom(more: Boolean = true) {
+            val m = model ?: return
+            st.againWithMoreRoom(current, more)?.let { (q, f) ->
+                st.send(m.id, q.text, q.image, if (thinks) depth else "off", chatMode, canMake, web && hasSearx, suggest, s.models, f,
+                    moreImages = q.moreImages, fullImages = q.fullImages)
+            }
+        }
         if (!ui.compact) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("chat_options_row").horizontalScroll(rememberScrollState())) {
             // As in the options menu: switches A–Z, then Mode and Thinking, then the actions A–Z.
-            FilterChip(selected = canMake, onClick = { canMake = !canMake }, label = { SignText(tag("Can make things")) })
+            FilterChip(selected = canMake, onClick = { canMake = !canMake }, label = { TagText("Can make things") })
             Spacer(Modifier.width(8.dp))
             FilterChip(
                 selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy && saving, modifier = Modifier.whyOff(off((current in locked) to "Open it first (🔓 Open).", (current in unreadable) to "This chat can't be read any more.", busy to "Wait for the answer first.", !saving to "Not while incognito.")),
-                onClick = { toggleEncrypt() }, label = { Text("🔒 Encrypted") },
+                onClick = { toggleEncrypt() }, label = { Text("🔒 Encrypt") },
             )
             Spacer(Modifier.width(8.dp))
             if (helperM != null) {
-                FilterChip(selected = s.settings.helperOn, onClick = { toggleHelper() }, label = { SignText(tag("Helper")) })
+                FilterChip(selected = s.settings.helperOn, onClick = { toggleHelper() }, label = { TagText("Helper") })
             }
             Spacer(Modifier.width(8.dp))
-            FilterChip(selected = suggest, onClick = { toggleSuggest() }, label = { SignText(tag("Suggestions")) })
+            FilterChip(selected = suggest, onClick = { toggleSuggest() }, label = { TagText("Suggestions") })
             Spacer(Modifier.width(8.dp))
-            FilterChip(selected = web && hasSearx, onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") }, enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")), label = { SignText(tag("Web search")) })
+            FilterChip(selected = web && hasSearx, onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") }, enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")), label = { TagText("Web search") })
             Spacer(Modifier.width(8.dp))
             Box {
                 FilterChip(selected = chatMode != "normal", onClick = { sub = "mode" }, label = { SignText("🎚 Mode: $modeLabel ▾") })
@@ -344,13 +378,24 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             Spacer(Modifier.width(8.dp))
             if (msgs.isNotEmpty()) SearchButton { searching = true }
             Spacer(Modifier.width(8.dp))
+            // Share (as text or PDF), as in the compact menu (5.8.22: the wide row had none).
+            var shareOpen by remember { mutableStateOf(false) }
+            Box {
+                TextButton(onClick = { shareOpen = true }, enabled = msgs.isNotEmpty() && current !in locked,
+                    modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet."))) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
+                ScaledDropdownMenu(expanded = shareOpen, onDismissRequest = { shareOpen = false }) {
+                    for ((pdf, label) in listOf(false to "As text", true to "As PDF"))
+                        DropdownMenuItem(text = { Text(label) }, onClick = { shareOpen = false; shareChat(pdf) })
+                }
+            }
+            Spacer(Modifier.width(8.dp))
             TextButton(
                 onClick = { st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
                 enabled = msgs.isNotEmpty() && !busy && helperBusy == null, modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first.", (helperBusy != null) to WhyOff.HELPER)),
             ) { BtnLabel("Summarise", symbol = "📝") }
         }
         encryptWhy?.let { w -> ScaledAlertDialog(onDismissRequest = { encryptWhy = null }, title = { Text("🔒 Encrypt this chat") }, text = { Text(w) },
-            confirmButton = { TextButton(onClick = { encryptWhy = null }) { Text("OK") } }) }
+            confirmButton = { TextButton(onClick = { encryptWhy = null }) { BtnLabel("OK", symbol = "✓") } }) }
         // An open encrypted chat: no screenshots meanwhile (5.8.21).
         SecureWhile(st.isEncrypted(current) && current !in locked && current !in unreadable)
         // The model wants to read a page outside its search results (5.8.21): asked once per site, the whole address shown.
@@ -361,9 +406,15 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 onDismissRequest = { SiteConsent.answer(askCtx, a, false) },
                 title = { Text("🌐 Read ${a.host}?") },
                 text = {
-                    Text("The model wants to read a page that isn't from this chat's search results:\n\n${a.url.take(300)}\n\n" +
-                        "Allow ${a.host} for chats? It's asked once per site. A page could have asked the model to open an " +
-                        "address carrying parts of this chat, so allow only what you expect.", style = MaterialTheme.typography.bodySmall)
+                    // The whole address, scrolling when long (5.8.22: cut at 300 characters, what followed was hidden),
+                    // and which chat asks (another chat's answer may be the one waiting).
+                    val chatName = st.chatList.value.firstOrNull { it.id == a.chat }?.title?.takeIf { it.isNotBlank() }
+                    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                        Text((if (a.chat != current && chatName != null) "In the chat \"$chatName\", the" else "The") +
+                            " model wants to read a page that isn't from this chat's search results:\n\n${a.url}\n\n" +
+                            "Allow ${a.host} for chats? It's asked once per site. A page could have asked the model to open an " +
+                            "address carrying parts of this chat, so allow only what you expect.", style = MaterialTheme.typography.bodySmall)
+                    }
                 },
                 confirmButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, true) }) { BtnLabel("Allow", symbol = "✓") } },
                 dismissButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, false) }) { BtnLabel("No", symbol = "✕") } },
@@ -419,13 +470,18 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         "What the Tiiny keeps of it (🗃) isn't encrypted: delete it there too if needed.",
                 )
             },
-            confirmButton = { TextButton(onClick = { encryptAsk = false; st.setEncrypted(current, true) }) { Text("🔒 Encrypt") } },
+            confirmButton = { TextButton(onClick = { encryptAsk = false; st.setEncrypted(current, true) }) { BtnLabel("Encrypt", symbol = "🔒") } },
             dismissButton = { TextButton(onClick = { encryptAsk = false }) { BtnLabel("Cancel", symbol = "✕") } },
         )
-        val hint = when {
+        // A problem shows always; what the model may do is an explanation (Settings → Display → Explanations).
+        val problem = when {
             model == null -> null
             !hasSearx && web -> "Web search is set to SearXNG only, but no address is set: Settings → Web search."
             (canMake || (web && hasSearx)) && !makes -> "This model isn't marked for tool use: it may not make things or search, or not reliably. Pick one marked \"Makes things\"."
+            else -> null
+        }
+        val hint = when {
+            model == null || problem != null -> null
             web && hasSearx && !canMake -> "The model may search the web and read pages."
             canMake -> (if (web && hasSearx) "The model may search the web, " else "The model may ") + "make and edit images, speak and make music, swapping models when needed (can take minutes)."
             !thinks -> "This model doesn't think before answering."
@@ -433,16 +489,18 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         // The fast helper (Settings) at work beside the chat model, when it's loaded.
         val helperName = s.models.firstOrNull { it.id == s.settings.activeHelper && it.running && it.id != model?.id }?.name
-        val helperNote = helperName?.let { "Helper $it names the chat, suggests follow-ups, condenses long chats, and condenses pages when it's clearly faster." }
+        val helperNote = helperName?.let { "Helper $it names the chat, suggests follow-ups, condenses long chats and pages when it's clearly faster, and answers easy questions when that's on (Test → Decision test)." }
         val modeNote = when (chatMode) {
             "socratic" -> "Socratic: the model guides you with questions instead of giving the answer."
             "student" -> "Student: the model teaches step by step and checks your understanding."
             else -> null
         }
         val shownHint = listOfNotNull(hint, modeNote, helperNote).joinToString(" ").ifBlank { null }
-        // On compact screens the hint shows only before the chat starts, to leave room for the conversation.
-        if (shownHint != null && (!ui.compact || msgs.isEmpty())) {
-            Text(shownHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // On compact screens these show only before the chat starts, to leave room for the conversation.
+        if (!ui.compact || msgs.isEmpty()) {
+            problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            // Before the first message always (it goes once the chat starts); later only with Explanations on.
+            shownHint?.let { if (msgs.isEmpty()) Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) else Explain(it) }
         }
         // A tapped suggestion goes alone: what's being typed and a picked picture stay for the next message.
         fun sendText(text: String, typed: Boolean) {
@@ -476,6 +534,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
+        // The newest question (✎ Edit shows under it): worked out once, not for every message.
+        val lastQ = remember(msgs) { msgs.indexOfLast { it.role == "user" } }
         androidx.compose.foundation.lazy.LazyColumn(
             Modifier.fillMaxSize().testTag("chat_messages"),
             state = list,
@@ -509,6 +569,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     }
                 }
             } else if (msgs.isEmpty()) {
+                // Always, also with Explanations off: it goes with the first message anyway.
                 SignText(
                     "Earlier chats: $SIGN_HISTORY top right. \"A3B\" models answer fast; 27B ones are slower but more careful.",
                     style = MaterialTheme.typography.bodySmall,
@@ -526,7 +587,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                             "🖼 Older images shrink to ${ChatImages.SMALL} px with your next message, unless marked ◎ Full size.",
                             style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = { shrinkHintHidden = shrinkHintHidden + current }) { Text("✕") }
+                        TextButton(onClick = { shrinkHintHidden = shrinkHintHidden + current }, modifier = Modifier.hint("Hide")) { Text("✕") }
                     }
                 }
             }
@@ -534,11 +595,16 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             // Keyed by place: a message keeps its place, so what's open in it (its thinking) stays open off screen.
             itemsIndexed(msgs, key = { i, _ -> "$current:$i" }) { i, m ->
                 val live = busy && i == msgs.lastIndex
-                // The question an answer belongs to, for "Share question and answer".
+                // The question an answer belongs to, for Share → "Question and answer".
                 val asked = msgs.getOrNull(i - 1)?.takeIf { m.role == "assistant" && it.role == "user" }?.text
                 val shownHit = hits.getOrNull(hitAt)
                 Box {
                 ChatBubble(m, live = live, st = st, question = asked, found = i in hits, current = i == shownHit, newest = i == msgs.lastIndex,
+                    startedAt = if (live) st.answerStarted[current] else null,
+                    onAnswerNow = if (live && m.role == "assistant") { { st.answerNow() } } else null,
+                    onMoreRoom = if (!busy && i == msgs.lastIndex && m.by == null && (wantsMoreRoom(m) || LOST_NOTE in m.text) && model?.running == true) { { moreRoom(more = LOST_NOTE !in m.text) } } else null,
+                    moreRoomLabel = if (LOST_NOTE in m.text) "Ask again" else "Again with more room",
+                    onEdit = if (!busy && i == lastQ && current !in locked) { { editQuestion() } } else null,
                     onAnother = if (live || busy || m.role != "assistant" || m.text.isBlank() || m.by != null ||
                         msgs.getOrNull(i - 1)?.let { q -> q.role != "user" || (q.text.isBlank() && q.image == null) } != false) null else { { anotherFor = msgs[i - 1] } },
                     onTranslate = if (live || helperBusy != null) null else { lang ->
@@ -576,24 +642,12 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                             st.setPick("chat", last.id)
                             if (!last.running) vm.load(last)
                         }) { BtnLabel(if (last.running) "Use it" else "Load it", symbol = SIGN_PLAY) }
-                        TextButton(onClick = { st.resumedSeen() }) { Text("✕") }
+                        TextButton(onClick = { st.resumedSeen() }, modifier = Modifier.hint("Hide")) { Text("✕") }
                     }
                 }
             }
-            // Cut off at the length limit: ↻ the same question once more, with twice the room (5.8.21).
-            val lastMsg = msgs.lastOrNull()
-            if (!busy && lastMsg != null && lastMsg.role == "assistant" && CUT_NOTE in lastMsg.text && model?.running == true) {
-                // The question again as it was: its images and its file too.
-                TextButton(onClick = {
-                    val m = model ?: return@TextButton
-                    st.againWithMoreRoom(current)?.let { (q, f) ->
-                        st.send(m.id, q.text, q.image, if (thinks) depth else "off", chatMode, canMake, web && hasSearx, suggest, s.models, f,
-                            moreImages = q.moreImages, fullImages = q.fullImages)
-                    }
-                }) {
-                    BtnLabel("Again with more room", symbol = "↻")
-                }
-            }
+            // ■ Stopped, but the Tiiny is still writing the answer (5.8.22): said, and after a minute it can be ended there.
+            StoppedButStill(current)
             val ideas = suggestions[current].orEmpty()
             if (suggest && !busy && ideas.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -614,21 +668,25 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             if (farUp) {
                 SmallFloatingActionButton(
                     onClick = { jumpScope.launch { toEnd(animated = true) } },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).hint("Down to the newest message"),
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 ) { Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = "Jump to the newest message") }
             }
-            // ⤒ In a long answer, below its start: back to where it begins (5.8.21).
-            // The newest message is item msgs.size (after the head): its top above the screen by half a screen or more.
-            val pastStart by remember(msgs.size) { derivedStateOf {
-                val info = list.layoutInfo
-                val v = info.viewportEndOffset - info.viewportStartOffset
-                info.visibleItemsInfo.firstOrNull { it.index == msgs.size }?.let { it.offset < -v / 2 } ?: false
-            } }
-            if (pastStart && (msgs.lastOrNull()?.text?.length ?: 0) > 1500) {
+            // ⤒ Steps up (5.8.22): partway down a message (a long thinking, a long answer), to where it starts; at a
+            // message's start, to the one before; press again and again up to the top. It stays while there's more above.
+            val canUp by remember { derivedStateOf { list.canScrollBackward } }
+            if (canUp && msgs.isNotEmpty()) {
                 SmallFloatingActionButton(
-                    onClick = { jumpScope.launch { list.animateScrollToItem(msgs.size) } },
-                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+                    onClick = {
+                        jumpScope.launch {
+                            val first = list.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@launch
+                            // A few pixels' slack: an item just landed on counts as "at its start".
+                            val to = if (first.offset < -8) first.index else (first.index - 1).coerceAtLeast(0)
+                            held = true // reading higher up: a streaming answer doesn't pull the chat down again
+                            list.animateScrollToItem(to)
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).hint("Up: to the start of this message, then the ones before"),
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 ) { Text("⤒", style = MaterialTheme.typography.titleMedium) }
             }
@@ -646,9 +704,16 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).clickable { projOpen = true }.padding(vertical = 6.dp),
                 )
-                TextButton(onClick = { st.setChatProject(st.currentChat.value, null) }) { Text("✕") }
+                TextButton(onClick = { st.setChatProject(st.currentChat.value, null) }, modifier = Modifier.hint("Take this chat out of the project")) { Text("✕") }
             }
             if (projOpen) ProjectDialog(st, pr, onOpenChat = { st.resumeChat(it); projOpen = false }) { projOpen = false }
+        }
+        // ✎ Editing the newest question: ↶ Undo puts it and its answer back, until the next message goes.
+        val editUndo by st.editUndo.collectAsState()
+        if (current in editUndo && !busy && current !in locked) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+            Text("✎ Your question is back in the box to change and send again.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            TextButton(onClick = { st.undoEdit(current); input = ""; image = emptyList(); files = emptyList(); fullSize = emptySet() }) { BtnLabel("Undo", symbol = "↶") }
         }
         // What's attached to the next message, only when something is: a small line, not a permanent row.
         val mostImages = MultiImage.max(ctx, model?.id)
@@ -705,6 +770,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             AttachButton(
                 st = st,
                 seesImages = model?.seesImages == true,
+                fileKey = FileStart.chat(current),
                 // Up to 3 images a message (1 for a model that refused more before).
                 onImage = { p ->
                     val most = MultiImage.max(ctx, model?.id)
@@ -748,7 +814,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             Box {
                 IconButton(
                     onClick = { draftMenu = true },
-                    enabled = (input.isNotBlank() || undoDraft != null) && helperBusy == null && model?.running == true, modifier = Modifier.whyOff(off((model?.running != true) to "Load the model first.", (input.isBlank() && undoDraft == null) to "Type something first.", (helperBusy != null) to WhyOff.HELPER)),
+                    enabled = (input.isNotBlank() || undoDraft != null) && helperBusy == null && model?.running == true, modifier = Modifier.hint("Improve my message").then(Modifier.whyOff(off((model?.running != true) to "Load the model first.", (input.isBlank() && undoDraft == null) to "Type something first.", (helperBusy != null) to WhyOff.HELPER))),
                 ) { Icon(androidx.compose.material.icons.Icons.Filled.Edit, contentDescription = "Improve my message") }
                 ScaledDropdownMenu(expanded = draftMenu, onDismissRequest = { draftMenu = false }) {
                     for ((how, _) in DRAFT_ACTIONS) {
@@ -766,10 +832,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
             when {
                 busy -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    // ⏩ Answer now (5.8.21): while it's still thinking, the answer from what it has thought so far.
-                    val last = msgs.lastOrNull()
-                    if (last != null && last.role == "assistant" && last.text.isBlank() && last.reasoning.isNotBlank())
-                        TextButton(onClick = { st.answerNow() }) { BtnLabel("Answer now", symbol = "⏩") }
+                    // ⏩ Answer now is in the 💭 thinking line since 5.8.22, with its word.
                     StopAsking(
                         "this answer", "What's written so far stays in the chat. Say \"go on\" later to continue it.",
                         onStop = { st.stopChat() },

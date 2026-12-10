@@ -25,7 +25,6 @@ import android.content.pm.PackageManager
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -157,7 +156,7 @@ fun ResultCard(
                     }
                     if (e.kind == "song" && st.canContinue(e)) {
                         OutlinedButton(onClick = { st.continueSong(e) }) { BtnLabel("Continue to full song", symbol = "🎵") }
-                        Text("Takes about 15 minutes; the Tiiny keeps the preview's session only for a while.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Explain("Takes about 15 minutes; the Tiiny keeps the preview's session only for a while.")
                     }
                 }
                 "video" -> file?.let { f ->
@@ -199,7 +198,7 @@ fun ResultCard(
                     if (e.kind == "description" || e.kind == "ocr") MarkdownText(e.text) else Text(e.text)
                 }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (e.files.isNotEmpty()) TextButton(onClick = { st.saveToPhone(e) }) { BtnLabel("Save to phone", symbol = "⤓") }
                 if (e.text.isNotBlank() && e.kind in TEXT_KINDS) {
                     TextButton(onClick = { clipboard.setText(AnnotatedString(e.text)) }) { BtnLabel("Copy", symbol = "⧉") }

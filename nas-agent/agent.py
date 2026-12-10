@@ -6,6 +6,7 @@ The app sends it the automations and what they need (Tiiny address and key, sear
 it keeps the results for the app to fetch. Standard library only: nothing to install.
 """
 import base64
+import collections
 import copy
 import datetime as dt
 import email
@@ -38,7 +39,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.9.5"
+VERSION = "2.9.7"
 DATA = os.environ.get("DATA_DIR", "/data")
 # The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
 # AGENT_TOKEN from docker-compose.yml (2.9.0).

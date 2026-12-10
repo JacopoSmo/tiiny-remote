@@ -88,7 +88,7 @@ data class AppSettings(
     val startScreen: String = "last",
     /** The sidebar's top part, in your order (section numbers, comma-separated); Activity, Models and Settings stay below. */
     val navOrder: String = "",
-    /** Display → Style: "wallpaper" (Android's colours from the wallpaper) or a designed look "a", "b", "c" (Look.kt). */
+    /** Display → Style: "wallpaper" (Android's colours from the wallpaper) or a designed look "a", "b", "c", "sunset", "pine" (Look.kt). */
     val style: String = "wallpaper",
     /** Display → Pictograms: one family of line icons instead of the phone's colour emoji. */
     val lineIcons: Boolean = false,
@@ -100,6 +100,8 @@ data class AppSettings(
     val oneFace: Boolean = false,
     /** Display → Status bar: the quiet single line instead of the coloured block. */
     val quietStatus: Boolean = false,
+    /** Display → Explanations (5.8.24): the grey lines that explain a screen; off, only "?" explains. */
+    val explanations: Boolean = true,
     /** 👍 on recommended models in the model menus, and the missing ones offered there. */
     val showRecs: Boolean = true,
     /** Privacy: a fingerprint, face or the screen lock to open the app, after [lockAfter] seconds away (0: at once). */
@@ -175,6 +177,7 @@ class Store(context: Context) {
         designedFonts = prefs.getBoolean("designedFonts", false),
         oneFace = prefs.getBoolean("oneFace", false),
         quietStatus = prefs.getBoolean("quietStatus", false),
+        explanations = prefs.getBoolean("explanations", true),
         showRecs = prefs.getBoolean("showRecs", true),
         appLock = prefs.getBoolean("appLock", false),
         lockAfter = prefs.getInt("lockAfter", 60),
@@ -239,6 +242,7 @@ class Store(context: Context) {
             .putBoolean("designedFonts", s.designedFonts)
             .putBoolean("oneFace", s.oneFace)
             .putBoolean("quietStatus", s.quietStatus)
+            .putBoolean("explanations", s.explanations)
             .putBoolean("showRecs", s.showRecs)
             .putBoolean("appLock", s.appLock)
             .putInt("lockAfter", s.lockAfter)
@@ -275,7 +279,6 @@ class Store(context: Context) {
         changed() // a read between the first changed() and the write isn't kept either
     }
 
-    /** The login key the Tiiny gave in exchange for its password (what "tiiny login" keeps), encrypted. */
     /** The backup password, when "Remember it on this phone" was ticked (encrypted; never part of a backup). */
     fun backupPassword(): String? = Crypto.decrypt(prefs.getString("backup_password", null))?.takeIf { it.isNotEmpty() }
 
@@ -283,6 +286,7 @@ class Store(context: Context) {
         prefs.edit().putString("backup_password", pw?.let { Crypto.encrypt(it) }).apply()
     }
 
+    /** The login key the Tiiny gave in exchange for its password (what "tiiny login" keeps), encrypted. */
     fun authKey(): String? = Crypto.decrypt(prefs.getString("auth_key", null))?.takeIf { it.isNotEmpty() }
 
     fun setAuthKey(key: String?) {

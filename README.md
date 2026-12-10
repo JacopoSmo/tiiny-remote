@@ -61,7 +61,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇄ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.5; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.7; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent
@@ -89,9 +89,10 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the log.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
 - **Undo and second chances:** ↶ Undo for every Code Build round, automations and project files; ⏩ Answer now while
-  a model thinks; ↻ Again with more room after a cut-off answer; a set-up checklist on Start.
+  a model thinks; ↻ Again with more room after a cut-off or early answer; ✎ Edit the newest question and ask again;
+  ⤓ Pull from GitHub with a copy kept first (conflicts: 👁 Compare, then keep or take, one by one or all at once); a set-up checklist on Start.
 - **Help:** a welcome tour at the first start and a ? beside every page's title. A greyed-out control says why when
-  tapped.
+  tapped; a long press on a button says what it does (every button on Automate and Activity, sign-only ones everywhere).
 - **Updates:** Settings → App updates; with Beta on, each version a day before everyone (same app). Problems go to
   the developer as a GitHub issue (Activity → 🐞 Bug reporter).
 - **From outside the app:** the icon's long-press menu, two widgets (quick ways in, with a
@@ -102,7 +103,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Sidebar and navigation:** Start on top, the pages alphabetical (your own order and start screen with ⚙), ⏻ to shut the app down completely, ← Back and
   → Next (forward again after going back).
 - **Display:** a compact layout for square screens (e.g. Unihertz Titan 2), sizes (menus and dialogs included),
-  styles (wallpaper colours or A · B · C), colourful emoji or line icons, typefaces, a quiet status bar, labels as
+  styles (Alpine Slate, Graphite & Brass, Ink & Paper, Late Sunset, Pine Forest or the wallpaper colours), colourful emoji or line icons, typefaces, a quiet status bar, labels as
   words, pictograms or both (with a legend), and Enter-to-send for hardware keyboards.
 - **In the background (optional):** keeps working while a job, chat answer, speed test or download runs with the
   app in the background, and notifies you when it's done.
@@ -126,11 +127,10 @@ and the NAS login for the SSH unlock fallback.
 
 ## Security notes
 
-- Keys and passwords are stored encrypted with a key in the Android Keystore; app backups are off.
+- Keys and passwords are stored encrypted with a key in the Android Keystore; Android's cloud backup is off.
 - Single chats can be kept encrypted on the phone (Chat options → 🔒 Encrypt, AES-256-GCM with a key in the Android
-  Keystore that never leaves the phone): their files can't be read from a backup or a copy elsewhere; in the app they
-  open after an unlock. If that key is lost (some resets, a backup restored on another phone) such a chat can't be
-  read any more. Older backups and what the Tiiny keeps of a chat aren't affected.
+  Keystore that never leaves the phone): their files can't be read from a copy elsewhere; in the app they open after
+  an unlock. If that key is lost (some resets) such a chat can't be read any more. Older backups and what the Tiiny keeps of a chat aren't affected.
 - Plain http (the Tiiny, SearXNG, ntfy, in the app and the NAS agent) only goes to private addresses: your home
   network, the VPN (or the network you're on); anything else needs https. Names are looked up (kept 30 s). Pages the
   chat reads from the web, and the System test's plain checks, send nothing of yours and are the exception.
@@ -138,7 +138,8 @@ and the NAS login for the SSH unlock fallback.
   (5.8.21), and 👁 Show on a key or password asks for the lock first. Backups carry encrypted chats and sealed files
   opened, inside the backup's own encryption, and seal them again with the new phone's key, so they open there.
 - Screenshots and screen recordings are blocked only while a key or password shows, in an open encrypted chat and in
-  Code. A copied key or token is marked sensitive (the keyboard and Android's preview don't show it) and cleared from
+  Code while a file that looks secret is open (5.8.22). The sites you allowed for chats and Code previews are listed
+  in Settings → Privacy and backup, each with ⊘ Revoke. A copied key or token is marked sensitive (the keyboard and Android's preview don't show it) and cleared from
   the clipboard after 60 seconds.
 - A new backup password needs 12 characters or more; the weekly backup keeps it on the phone, sealed with its key.
 - The NAS agent's setup file names a fixed image version (2.9.5 on): an update is a choice, never whatever "latest"

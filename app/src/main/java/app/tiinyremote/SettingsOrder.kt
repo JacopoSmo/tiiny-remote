@@ -125,11 +125,7 @@ fun SettingsSections(sections: List<Pair<String, @Composable () -> Unit>>) {
         justDragged = { System.currentTimeMillis() - endedAt < 400 },
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "Long-press a title and drag to reorder.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
+        Explain("Long-press a title and drag to reorder.", modifier = Modifier.weight(1f))
         val az = SettingsOrder.az(keys)
         if (order != az) TextButton(onClick = { order = az; SettingsOrder.save(ctx, az) }) { BtnLabel("A–Z", symbol = "↺") }
     }

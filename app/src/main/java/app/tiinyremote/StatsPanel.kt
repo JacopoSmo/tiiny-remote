@@ -320,7 +320,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                 modifier = Modifier.weight(1f),
             )
             if (on) Text("$loadedN model${if (loadedN == 1) "" else "s"} loaded", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+            androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close").then(Modifier.size(36.dp))) {
                 Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close")
             }
         }
@@ -395,7 +395,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                                 TextButton(onClick = { vm.unload(m) }, enabled = m.id !in s.working, modifier = Modifier.whyOff(off((m.id in s.working) to WhyOff.WORKING))) { BtnLabel("Unload", symbol = "■") }
                             }
                         }
-                        // Several loaded: all off in one go (TiinyOS's "unload all"); "Always ready" ones come back by themselves.
+                        // Several loaded: all off in one go (TiinyOS's "unload all"); "Always ready" ones wait until you load one, or 10 minutes.
                         if (running.size > 1) {
                             DangerButton("Unload all", onClick = { vm.unloadAll() }, enabled = s.working.isEmpty(), symbol = "■", twice = true,
                                 asks = "Tap again: unload all ${running.size}")
@@ -458,15 +458,9 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                                 }
                             }
                         }
-                        if (temps.isEmpty()) Text(
-                            "Temperatures: the NAS agent can read them (Automate → Connectors → Set up temperatures).",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            "The Tiiny's 80 GB are two parts: 48 GB on the NPU, where the models run, and 32 GB beside the CPU " +
-                                "for TiinyOS and its services (shown as CPU RAM, about 33 GB as the system counts it).",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (temps.isEmpty()) Explain("Temperatures: the NAS agent can read them (Automate → Connectors → Set up temperatures).")
+                        Explain("The Tiiny's 80 GB are two parts: 48 GB on the NPU, where the models run, and 32 GB beside the CPU " +
+                                "for TiinyOS and its services (shown as CPU RAM, about 33 GB as the system counts it).")
                         st?.npuIssue?.let { issue ->
                             Text(
                                 "⚠ The NPU reported a fault: $issue. Once is usually harmless; if it keeps happening, tell Tiiny support.",
@@ -487,11 +481,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         )
                     }
                 }
-                Text(
-                    "Models load into the NPU's memory; loading takes roughly 30–60 s. The device can only hold what fits in 100% NPU.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Explain("Models load into the NPU's memory; loading takes roughly 30–60 s. The device can only hold what fits in 100% NPU.")
             }
     }
 }

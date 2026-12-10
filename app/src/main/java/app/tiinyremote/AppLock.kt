@@ -10,7 +10,7 @@ import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * Settings → Privacy → App lock: Tiiny Remote asks for a fingerprint, the face or the phone's screen lock when it's
+ * Settings → Privacy and backup → App lock: Tiiny Remote asks for a fingerprint, the face or the phone's screen lock when it's
  * opened, and again after it was away longer than the chosen time. Work in the background (jobs, automations,
  * notifications) goes on while it's locked.
  */

@@ -33,6 +33,14 @@ jobs:
           v=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' nas-agent/agent.py)
           [ -n "$v" ] || { echo "No VERSION in agent.py"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
+      # A published version is never overwritten (2.9.6): setup files name it, so a changed agent needs a new VERSION.
+      - name: Version not published yet
+        if: github.ref_name == 'main'
+        run: |
+          if docker buildx imagetools inspect "ghcr.io/jacoposmo/tiiny-remote-agent:${{ steps.v.outputs.version }}" >/dev/null 2>&1; then
+            echo "ghcr.io/jacoposmo/tiiny-remote-agent:${{ steps.v.outputs.version }} exists already: raise VERSION in nas-agent/agent.py."
+            exit 1
+          fi
       - uses: docker/build-push-action@v6
         with:
           context: nas-agent

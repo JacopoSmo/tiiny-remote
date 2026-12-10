@@ -91,7 +91,9 @@ internal const val TOOLS_PROMPT = " When the user wants something made (an image
 internal fun webPrompt() = " You can search the web with web_search, get current headlines with news, and read a page with open_page. Today is " +
     java.text.SimpleDateFormat("EEEE d MMMM yyyy", java.util.Locale.ENGLISH).format(java.util.Date()) + ". For anything " +
     "current, recent or that you're unsure of, search first instead of answering from memory; open the most promising " +
-    "pages when the snippets aren't enough. Base your answer on what you found and cite the sources as Markdown links."
+    "pages when the snippets aren't enough. Each search takes the user's time: use what you found first, and search " +
+    "again only when it didn't answer the question (one or two searches are enough for most questions; open a page " +
+    "the user names directly instead of searching for it). Base your answer on what you found and cite the sources as Markdown links."
 
 /** For the fast helper model: boil a page down to what the chat model needs. */
 internal const val PAGE_SYSTEM = "You condense a web page for another assistant who is answering the user's question. " +
@@ -214,18 +216,21 @@ internal fun webSpecs(): JSONArray {
         .put(fn("news", "Current news headlines from the last day, with sources and times. Leave topic empty for the top stories.",
             JSONObject().put("topic", JSONObject().put("type", "string").put("description", "What the news should be about; empty for top stories."))
                 .put("region", JSONObject().put("type", "string").put("description", "Country code for local news (ch, de, at, us, uk, fr, it) or \"world\" (default).")), "topic"))
-        .put(fn("open_page", "Read the text of a web page from the search or news results, or one the user gave. Other addresses are refused.",
-            JSONObject().put("url", JSONObject().put("type", "string").put("description", "The page's full http(s) address, exactly as listed in the results.")), "url"))
+        .put(fn("open_page", "Read the text of a web page: from the search or news results, one the user gave, or another address " +
+            "(the user is asked once per site, and may say no). A long page comes in parts of 8,000 characters: part=N reads part N.",
+            JSONObject().put("url", JSONObject().put("type", "string").put("description", "The page's full http(s) address, exactly as listed in the results."))
+                .put("part", JSONObject().put("type", "integer").put("description", "Which part of a long page (1 = the start, the default).")), "url"))
 }
 
 /** Reading on in a long attachment (5.8.21): only the file's start went along; this gives the rest, in parts. */
 internal fun attachmentSpec(): JSONObject = JSONObject().put("type", "function").put("function", JSONObject()
     .put("name", "read_attachment")
-    .put("description", "Read on in the long file the user attached: only its start came with the message. Returns the next part " +
-        "(whole lines, up to 60,000 characters) and where to read on.")
+    .put("description", "Read on in the long file the user attached: only its start (part 1) came with the message. Returns one part " +
+        "(whole lines, up to 60,000 characters), its number of all parts, and where to read on. For a question about the end " +
+        "or a later chapter, go straight to that part (part=N); read in order only when the whole file matters.")
     .put("parameters", JSONObject().put("type", "object").put("properties", JSONObject()
-        .put("from_line", JSONObject().put("type", "integer").put("description", "The line to start from, as the last part said (1: the beginning).")))
-        .put("required", JSONArray(listOf("from_line")))))
+        .put("part", JSONObject().put("type", "integer").put("description", "Which part to read (1 = the start; the last part is the end)."))
+        .put("from_line", JSONObject().put("type", "integer").put("description", "Or: the line to start from, as the last part said.")))))
 
 /** The tools the chat model may call, as in Tiiny Studio's "Can make things". */
 internal fun toolSpecs(): JSONArray {

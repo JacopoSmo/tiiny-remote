@@ -38,12 +38,7 @@ fun MeshViewer(title: String, glb: File, render: File, onClose: () -> Unit) {
                     Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(8.dp))
                     androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close")) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
                 }
-                Text(
-                    "Turn it with a finger, pinch to zoom.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
+                Explain("Turn it with a finger, pinch to zoom.", modifier = Modifier.padding(horizontal = 16.dp))
                 AndroidView(
                     factory = { c ->
                         WebView(c).apply {

@@ -276,7 +276,11 @@ def morning(app):
     add_run({"id": uuid.uuid4().hex[:12], "automation_id": "night-shift", "app": app, "name": "Night shift",
              "at": int(time.time() * 1000), "ok": all(j.get("status") == "done" for j in done), "text": text,
              "where": "nas", "model": "", "steps": []})
-    notify("Night shift", text)
+    # The push says how many (2.9.6): a job's title and summary can tell what you asked or read, and a public ntfy
+    # topic can be read by anyone who guesses it. The whole report is in Automate → Results.
+    ok_n = sum(1 for j in done if j.get("status") == "done")
+    notify("Night shift", f"{ok_n} of {len(done)} job(s) done" + (f", {len(pending)} wait for the next night" if pending else "") +
+           ". Tiiny Remote → Automate → Results has the report.")
     with LOCK:
         nights = load(NIGHT_F, {})
         nights.pop(app, None)

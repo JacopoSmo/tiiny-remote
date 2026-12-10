@@ -38,8 +38,8 @@ object Find {
 }
 
 @Composable
-fun SearchButton(onClick: () -> Unit) {
-    TextButton(onClick = onClick) { BtnLabel("Search", Icons.Filled.Search) }
+fun SearchButton(note: String = "Find words on this page", onClick: () -> Unit) {
+    TextButton(onClick = onClick) { BtnLabel("Search", Icons.Filled.Search, note = note) }
 }
 
 /** The open search: the field, then [trailing] (e.g. "↑ ↓ 2 of 7"), then ✕. */
@@ -60,7 +60,7 @@ fun SearchField(
             modifier = Modifier.weight(1f).focusRequester(focus),
         )
         trailing()
-        TextButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = "Close the search" }) { Text("✕") }
+        TextButton(onClick = onClose, modifier = Modifier.hint("Close the search").then(Modifier.semantics { contentDescription = "Close the search" })) { Text("✕") }
     }
 }
 
@@ -68,7 +68,7 @@ fun SearchField(
 @Composable
 fun MatchStepper(count: Int, at: Int, onStep: (Int) -> Unit) {
     if (count == 0) { Text("none", style = MaterialTheme.typography.labelMedium); return }
-    TextButton(onClick = { onStep((at - 1 + count) % count) }, modifier = Modifier.semantics { contentDescription = "Previous match" }) { Text("↑") }
+    TextButton(onClick = { onStep((at - 1 + count) % count) }, modifier = Modifier.hint("Previous match").then(Modifier.semantics { contentDescription = "Previous match" })) { Text("↑") }
     Text("${at + 1} of $count", style = MaterialTheme.typography.labelMedium)
-    TextButton(onClick = { onStep((at + 1) % count) }, modifier = Modifier.semantics { contentDescription = "Next match" }) { Text("↓") }
+    TextButton(onClick = { onStep((at + 1) % count) }, modifier = Modifier.hint("Next match").then(Modifier.semantics { contentDescription = "Next match" })) { Text("↓") }
 }

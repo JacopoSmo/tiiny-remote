@@ -71,6 +71,15 @@ private val AGENT_TOOLS = listOf(
     Triple("pages", "📄", "Open pages"), Triple("web", SIGN_WEB, "Web search"),
 )
 
+// What each tool lets the agent do, on a long press (5.8.25).
+private val TOOL_NOTES = mapOf(
+    "calendar" to "Read your calendar: today, tomorrow or the next 7 days",
+    "email" to "Read your recent emails (needs email under Connectors)",
+    "news" to "Today's news on a topic",
+    "pages" to "Open pages from its search or news results (only those links)",
+    "web" to "Search the web",
+)
+
 private val runTime = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.ENGLISH)
 
 private fun fmtTime(ms: Long) = runTime.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
@@ -109,16 +118,16 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
         listUndo?.let { (what, _) -> UndoBar(what, onUndo = { av.undoListChange() }, onClose = { av.listUndoSeen() }) }
         // Automate and Results on the left, Connectors (their set-up) at the right edge.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = section == "list", onClick = { section = "list" }, label = { SignText(sign("Automate") + " Automate") })
-            FilterChip(selected = section == "results", onClick = { section = "results"; av.refresh() }, label = { Text("Results") })
+            FilterChip(selected = section == "list", onClick = { section = "list" }, label = { SignText(sign("Automate") + " Automate") }, modifier = Modifier.hint("Your agents and processes, and examples to start from"))
+            FilterChip(selected = section == "results", onClick = { section = "results"; av.refresh() }, label = { Text("Results") }, modifier = Modifier.hint("What the automations brought back, newest first"))
             Spacer(Modifier.weight(1f))
-            FilterChip(selected = section == "connectors", onClick = { section = "connectors" }, label = { Text("Connectors") })
+            FilterChip(selected = section == "connectors", onClick = { section = "connectors" }, label = { Text("Connectors") }, modifier = Modifier.hint("Calendar, email, NAS agent: where automations fetch from"))
         }
         note?.let { n ->
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                 Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(n, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { av.noteShown() }) { Text("OK") }
+                    TextButton(onClick = { av.noteShown() }) { BtnLabel("OK", symbol = "✓") }
                 }
             }
         }
@@ -129,31 +138,25 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
             }
             "connectors" -> ConnectorsCard(conn, av, openLogs)
             else -> {
-                Text(
-                    "A process fetches something (news, your calendar, email), a model works on it, and you get the result. " +
-                        "An agent gets a goal and tools and decides its own steps.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Alphabetical: Agent, then Process.
                     OutlinedButton(onClick = { editing = Automation("", "New agent", kind = "agent", time = "", tools = setOf("web", "pages")) }) {
-                        BtnLabel("Agent", AgentIcon)
+                        BtnLabel("Agent", AgentIcon, note = "New agent: gets a goal and tools, and decides its own steps")
                     }
-                    OutlinedButton(onClick = { editing = Automation("", "New process") }) { BtnLabel("Process", ProcessIcon) }
-                    TextButton(onClick = { agentInfo = true }) { SignText(SIGN_INFO) }
+                    OutlinedButton(onClick = { editing = Automation("", "New process") }) { BtnLabel("Process", ProcessIcon, note = "New process: fetches something (news, calendar, email); a model works on it") }
+                    TextButton(onClick = { agentInfo = true }, modifier = Modifier.hint("Agents and processes: what they are")) { SignText(SIGN_INFO) }
                 }
                 Text("Start from an example:", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (t in AUTOMATION_TEMPLATES) {
-                        TextButton(onClick = { editing = t }) { BtnLabel(t.name, symbol = SIGN_ADD, tag = t.name) }
+                        TextButton(onClick = { editing = t }) { BtnLabel(t.name, symbol = SIGN_ADD, tag = t.name, note = "Start from this example; change anything before saving") }
                     }
                 }
-                if (list.isEmpty()) Text("No automations yet. ＋ New makes one: a morning summary of your email, today's news, a reminder.", style = MaterialTheme.typography.bodyMedium)
+                if (list.isEmpty()) Text("No automations yet. Agent or Process makes one: a morning summary of your email, today's news, a reminder.", style = MaterialTheme.typography.bodyMedium)
                 val lastAt = (runs + nasRuns).groupBy { it.automationId }.mapValues { (_, r) -> r.maxOf { it.at } }
                 if (list.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { SettingDropdown("Sort", AUTO_SORTS, autoSort) { autoSort = it; st.setSetting("auto.sort", it) } }
-                    if (!autoSearching) SearchButton { autoSearching = true }
+                    if (!autoSearching) SearchButton("Find automations by name or instruction") { autoSearching = true }
                 }
                 if (autoSearching) SearchField(autoQuery, { autoQuery = it }, onClose = { autoSearching = false; autoQuery = "" }, hint = "Names and instructions")
                 val created = list.withIndex().associate { (i, a) -> a.id to i } // saved in the order they were made
@@ -172,12 +175,8 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
                     AutomationCard(a, running[a.id], last, onEdit = { editing = a }, onRun = { av.runNow(a) }, onEnable = { av.setEnabled(a, it) })
                 }
                 if (list.any { it.where == "phone" && it.scheduled }) {
-                    Text(
-                        "Phone automations run about at their time, even with the app closed, when the phone can reach the Tiiny " +
-                            "(home Wi-Fi, or the VPN already on). Android may delay them by some minutes while the phone sleeps.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Explain("Phone automations run about at their time, even with the app closed, when the phone can reach the Tiiny " +
+                            "(home Wi-Fi, or the VPN already on). Android may delay them by some minutes while the phone sleeps.")
                 }
             }
         }
@@ -214,8 +213,8 @@ private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, onEdit
                 )
             }
             Row {
-                TextButton(onClick = onRun, enabled = doing == null, modifier = Modifier.whyOff(off((doing != null) to WhyOff.WORKING))) { BtnLabel("Run now", symbol = "▶") }
-                TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎") }
+                TextButton(onClick = onRun, enabled = doing == null, modifier = Modifier.whyOff(off((doing != null) to WhyOff.WORKING))) { BtnLabel("Run now", symbol = "▶", note = "Run it once now, outside its schedule") }
+                TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎", note = "Change what it does, when, and with which model") }
             }
         }
     }
@@ -223,12 +222,12 @@ private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, onEdit
 
 /** How Automate's results can be ordered. */
 private val RESULT_SORTS = listOf(
-    "new" to "Newest first", "name" to "By automation", "kind" to "By type (agent, process)", "old" to "Oldest first", "problems" to "Problems first",
+    "new" to "Newest first", "name" to "By automation", "kind" to "By type", "old" to "Oldest first", "problems" to "Problems first",
 )
 
 /** The automations' order (newest first is the standard). */
 private val AUTO_SORTS = listOf(
-    "new" to "Newest first", "name" to "A–Z", "kind" to "By type (agent, process)", "last" to "Last run", "next" to "Next run",
+    "new" to "Newest first", "name" to "A–Z", "kind" to "By type", "last" to "Last run", "next" to "Next run",
 )
 
 /**
@@ -271,23 +270,22 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
             Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("$n result${if (n != 1) "s" else ""} deleted", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { av.undoDelete() }) { BtnLabel("Undo", symbol = "↩") }
+                TextButton(onClick = { av.undoDelete() }) { BtnLabel("Undo", symbol = "↶", note = "Bring the deleted results back") }
             }
         }
     }
-    if (marked.isNotEmpty()) Row(
+    if (marked.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+        ) {
         Text("${marked.size} marked", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        TextButton(onClick = { selected = runs.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑") }
-        TextButton(onClick = { share(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
-        TextButton(onClick = { av.deleteRuns(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
-        TextButton(onClick = { selected = emptySet() }) { Text("✕") }
+        TextButton(onClick = { selected = runs.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑", note = "Mark every result") }
+        TextButton(onClick = { share(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the marked results to another app") }
+        TextButton(onClick = { av.deleteRuns(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete the marked results (Undo brings them back)") }
+        TextButton(onClick = { selected = emptySet() }, modifier = Modifier.hint("Done choosing")) { Text("✕") }
     } else if (all0.isNotEmpty()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SettingDropdown("Sort", RESULT_SORTS, sort) { sort = it } }
-            if (!searching) SearchButton { searching = true }
+            if (!searching) SearchButton("Find results by name or text") { searching = true }
         }
         if (sources.size > 1) SettingDropdown("From", listOf("" to "All automations") + sources, from) { fromPicked = it }
         if (searching) SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Names and results")
@@ -301,7 +299,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         val week = all0.filter { now - it.at < 7 * 86_400_000L }
         val today = week.filter { it.at >= dayStart }.sumOf { it.tokens }
         val perName = week.groupBy { it.name }.mapValues { (_, l) -> l.sumOf { it.tokens } to l.size }.entries.sortedByDescending { it.value.first }
-        TextButton(onClick = { budgetOpen = !budgetOpen }) {
+        TextButton(onClick = { budgetOpen = !budgetOpen }, modifier = Modifier.hint("Tokens the automations used, per automation")) {
             SignText((if (budgetOpen) "▾ " else "▸ ") + "🪙 Tokens: ${fmtTokens(today)} today · ${fmtTokens(week.sumOf { it.tokens })} in 7 days")
         }
         if (budgetOpen) Column(Modifier.padding(start = 12.dp)) {
@@ -309,19 +307,12 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
                 "$name: ${fmtTokens(v.first)} in ${v.second} run${if (v.second == 1) "" else "s"}",
                 style = MaterialTheme.typography.bodySmall,
             )
-            Text(
-                "Prompts and answers, as the Tiiny counted them; runs before 5.8.14 (NAS: agent 2.9.2) weren't counted.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Explain("Prompts and answers, as the Tiiny counted them; runs before 5.8.14 (NAS: agent 2.9.2) weren't counted.")
         }
     }
     if (all0.isEmpty()) Text("No results yet. Run an automation, or wait for its time.", style = MaterialTheme.typography.bodyMedium)
     else if (all.isEmpty()) Text("No result matches.", style = MaterialTheme.typography.bodyMedium)
-    else if (marked.isEmpty()) Text(
-        "Long-press a result to mark it (then tap others): share or delete several at once.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    else if (marked.isEmpty()) Explain("Long-press a result to mark it (then tap others): share or delete several at once.")
     var lastGroup: String? = null
     for (r in runs) androidx.compose.runtime.key(r.id) {
         if (sort == "name" && r.name != lastGroup) {
@@ -356,9 +347,9 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row {
-                        if (r.ok) TextButton(onClick = { st.startChatWith(r.name, r.text); openChat() }) { BtnLabel("Continue in chat", symbol = "💬") }
-                        TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(r.text)) }) { BtnLabel("Copy", symbol = "⧉") }
-                        TextButton(onClick = { av.deleteRuns(listOf(r)) }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
+                        if (r.ok) TextButton(onClick = { st.startChatWith(r.name, r.text); openChat() }) { BtnLabel("Continue in chat", symbol = "💬", note = "Open a new chat with this result, to ask about it") }
+                        TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(r.text)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this result") }
+                        TextButton(onClick = { av.deleteRuns(listOf(r)) }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete this result (Undo brings it back)") }
                     }
                 } else Text(r.text.replace(Regex("\\[([^\\]]+)]\\([^)]*\\)"), "$1").replace(Regex("[#*_`>]"), "").replace(Regex("\\s+"), " ").trim().take(140), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -404,10 +395,10 @@ private fun AutomationEditor(
                 // 1. When
                 Text("When", style = MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = timed, onCheckedChange = { timed = it; a = a.copy(time = if (it) a.time.ifBlank { "07:00" } else "") })
-                    Spacer(Modifier.width(8.dp))
                     // One label that doesn't flip: a switch saying "Only when I tap Run" while off read as the opposite.
-                    Text("At a set time" + if (timed) "" else " (off: only when you tap Run now)", style = MaterialTheme.typography.bodyMedium)
+                    Text("At a set time" + if (timed) "" else " (off: only when you tap Run now)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
+                    Switch(checked = timed, onCheckedChange = { timed = it; a = a.copy(time = if (it) a.time.ifBlank { "07:00" } else "") })
                 }
                 if (timed) {
                     OutlinedTextField(
@@ -423,7 +414,7 @@ private fun AutomationEditor(
                         )
                     }
                 }
-                SettingDropdown("Runs on", listOf("phone" to "This phone", "nas" to "The NAS agent (24/7)" + if (conn.nasReady) "" else ": not set up"), a.where) {
+                SettingDropdown("Runs on", listOf("phone" to "This phone", "nas" to "NAS agent" + if (conn.nasReady) "" else ": not set up"), a.where) {
                     // Not set up: it can't be chosen (the line says so and where to set it up).
                     if (it != "nas" || conn.nasReady) a = a.copy(where = it)
                 }
@@ -444,9 +435,9 @@ private fun AutomationEditor(
                         "email" -> {
                             SettingDropdown("From the last", listOf("12" to "12 hours", "24" to "24 hours", "72" to "3 days", "168" to "7 days"), a.sourceArg) { a = a.copy(sourceArg = it) }
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Only unread", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Spacer(Modifier.width(10.dp))
                                 Switch(checked = a.unreadOnly, onCheckedChange = { a = a.copy(unreadOnly = it) })
-                                Spacer(Modifier.width(8.dp))
-                                Text("Only unread", style = MaterialTheme.typography.bodyMedium)
                             }
                             if (!conn.emailReady) Text("Set up email under Connectors first.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
@@ -457,17 +448,13 @@ private fun AutomationEditor(
                         for ((k, label) in AGENT_TOOLS.map { (k, sign, name) -> k to "$sign $name" }) {
                             // Email needs its connector: greyed until it's set up (one chosen before can still be taken off).
                             val can = k != "email" || conn.emailReady || k in a.tools
-                            FilterChip(selected = k in a.tools, enabled = can, onClick = { a = a.copy(tools = if (k in a.tools) a.tools - k else a.tools + k) }, label = { SignText(label) })
+                            FilterChip(selected = k in a.tools, enabled = can, onClick = { a = a.copy(tools = if (k in a.tools) a.tools - k else a.tools + k) }, label = { SignText(label) }, modifier = Modifier.hint(TOOL_NOTES[k] ?: label))
                         }
                     }
                     if (!conn.emailReady) Text("✉️ Email needs email set up under Connectors.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (a.tools.any { it in setOf("calendar", "email") } && a.tools.any { it in setOf("web", "news", "pages") }) {
-                        Text(
-                            "Safety: once the agent has read your calendar or email in a run, it can't search or open pages for the " +
-                                "rest of that run, so nothing private can leak out in a search.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Explain("Safety: once the agent has read your calendar or email in a run, it can't search or open pages for the " +
+                                "rest of that run, so nothing private can leak out in a search.")
                     }
                     SettingDropdown("Most steps", listOf("3", "6", "9", "12").map { it to it }, a.maxSteps.toString()) { a = a.copy(maxSteps = it.toInt()) }
                 }
@@ -479,9 +466,9 @@ private fun AutomationEditor(
                     a.model,
                 ) { a = a.copy(model = it) }
                 if (a.model.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Load it if needed (never unloads another model)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
                     Switch(checked = a.loadModel, onCheckedChange = { a = a.copy(loadModel = it) })
-                    Spacer(Modifier.width(8.dp))
-                    Text("Load it if needed (never unloads another model)", style = MaterialTheme.typography.bodyMedium)
                 }
                 // 4. Task
                 Text(if (a.kind == "agent") "Goal" else "What to do with it", style = MaterialTheme.typography.titleMedium)
@@ -495,14 +482,14 @@ private fun AutomationEditor(
                 val notifyCtx = LocalContext.current
                 val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Notify me with the result (failures always notify)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
                     Switch(checked = a.notify, onCheckedChange = {
                         a = a.copy(notify = it)
                         if (it && android.os.Build.VERSION.SDK_INT >= 33 &&
                             androidx.core.content.ContextCompat.checkSelfPermission(notifyCtx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
                         ) askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     })
-                    Spacer(Modifier.width(8.dp))
-                    Text("Notify me with the result (failures always notify)", style = MaterialTheme.typography.bodyMedium)
                 }
             }
         },
@@ -519,9 +506,9 @@ private fun AutomationEditor(
                         (a.kind == "agent" && a.tools.isEmpty()) to "Pick at least one tool.",
                         (a.where == "nas" && !conn.nasReady) to "Needs the NAS agent: Automate → Connectors.",
                     ),
-                )) { BtnLabel("Save", symbol = "✓") }
+                )) { BtnLabel("Save", symbol = "✓", note = "Keep the changes") }
         },
-        dismissButton = if (start.id.isNotBlank()) ({ TextButton(onClick = { confirmDelete = true }) { Text("Delete", color = MaterialTheme.colorScheme.error) } }) else null,
+        dismissButton = if (start.id.isNotBlank()) ({ TextButton(onClick = { confirmDelete = true }, modifier = Modifier.hint("Delete this automation; its results stay")) { Text("Delete", color = MaterialTheme.colorScheme.error) } }) else null,
     )
 }
 

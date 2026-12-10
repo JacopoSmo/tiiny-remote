@@ -22,6 +22,37 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.25" to listOf(
+            Item("🎨", "Two new styles", "Late Sunset and Pine Forest; the styles are A to Z now, without letters.", "settings", "Settings"),
+            Item("🔘", "Switches on the right", "Every switch stands after its text, as on most phones."),
+            Item("👁", "Compare before you choose", "Code → GitHub: a Pull conflict shows both versions line by line; several files are decided at once.", "code", "Code"),
+            Item("👆", "Hold a button", "It says what it does, without doing it: on Automate and Activity so far, page by page.", "automations", "Automate"),
+        ),
+        "5.8.24" to listOf(
+            Item("📷", "Camera, Gallery, Photos", "The same three, A to Z, wherever an image is the source; Read text adds File.", "create", "Create"),
+            Item("📄", "Translate a document", "Translate → Text → File; a long one is translated in parts until it's all done.", "translate", "Translate"),
+            Item("📂", "Files open where you were", "Each chat, project and Create tool remembers its last folder; new ones start on the main storage."),
+            Item("💬", "Explanations on or off", "Settings → Display → Explanations: off hides the grey lines that explain a screen; \"?\" still explains.", "settings", "Settings"),
+            Item("👂", "Transcribe (ASR), Read text (OCR)", "Named by what they do, everywhere; in Create the buttons are just ASR and OCR."),
+            Item("👆", "Long press explains sooner", "A sign-only button's note comes while you still hold it, after about half a second."),
+        ),
+        "5.8.23" to listOf(
+            Item("🔒", "Locked, said once", "After a restart the System test and the night checks say \"locked after a restart\" once, not a ✗ for everything it stops.", "systemtest", "Test"),
+        ),
+        "5.8.22" to listOf(
+            Item("↻", "The answer's row", "A to Z under the newest answer: ↻ Again with more room, 🔁 Another model, ⧉ Copy, Share, Translate. ✎ Edit your newest question and ask again."),
+            Item("⤒", "Step up", "⤒ goes to the start of the message you're in, then message by message to the top, also in a long thinking."),
+            Item("⏩", "Answer now in the 💭 line", "Beside the thinking it cuts short, with its word; the timer keeps counting when you scroll away."),
+            Item("📶", "Stay connected", "Starts again when Android ends the app; a check every 15 minutes at least.", "settings", "Settings"),
+            Item("🐙", "⤓ Pull from GitHub", "What changed on GitHub comes into the project; a file changed on both sides is yours to choose. Big files are written in parts."),
+            Item("📄", "Long files, faster", "Reading on without thinking, straight to the part asked about, with \"part 4 of 12\"."),
+            Item("🌐", "Sites allowed", "Settings → Privacy and backup lists them, each with ⊘ Revoke.", "settings", "Settings"),
+            Item("🖼", "Several images at once", "From the phone, or long-press in the Gallery: up to 3."),
+            Item("↕", "The legend in topics", "Settings → Display → Labels → ⓘ: the pictograms grouped by topic, A to Z.", "settings", "Settings"),
+            Item("👆", "Long press explains", "Every button showing only its sign says what it does on a long press."),
+            Item("✓", "Save in every section", "Settings' Tiiny, WireGuard VPN and Web search keep what you type with their own Save.", "settings", "Settings"),
+            Item("📦", "Backups, safer", "The date shown when restoring comes from inside the backup; the remembered password is used, not shown.", "settings", "Settings"),
+        ),
         "5.8.21" to listOf(
             Item("🩺", "Night check", "The NAS checks its side at 03:40; a phone offline at night runs its part in the morning. One notice when something fails.", "systemtest", "Test"),
             Item("📅", "Weekly backup", "By itself to the NAS at night, while charging, at home; encrypted chats and Code files open on a new phone.", "settings", "Settings"),

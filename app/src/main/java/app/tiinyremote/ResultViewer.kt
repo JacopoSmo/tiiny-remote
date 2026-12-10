@@ -178,23 +178,26 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                 }
                 val name = if (e.kind == "image") e.files.getOrNull(page) else null
                 var view3d by remember(e.id) { mutableStateOf(false) }
+                // The title and ✕ on one line; the actions below, A to Z and wrapping on a narrow phone (5.8.22).
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
                         Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                         if (position != null) Text("$position · swipe for more", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close")) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
+                }
+                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = { onClose(); st.delete(e) }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
+                    if (name != null) TextButton(onClick = { onClose(); st.editThis(name) }) {
+                        BtnLabel("Edit", androidx.compose.material.icons.Icons.Filled.Edit)
+                    }
                     if (name != null) TextButton(onClick = { onClose(); st.sendToChat(e, name) }) {
                         BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send)
                     } else if (e.kind != "image" && st.canSendToChat(e)) TextButton(onClick = { onClose(); st.sendToChat(e) }) {
                         BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send)
                     }
-                    if (name != null) TextButton(onClick = { onClose(); st.editThis(name) }) {
-                        BtnLabel("Edit", androidx.compose.material.icons.Icons.Filled.Edit)
-                    }
-                    if (e.kind == "mesh") TextButton(onClick = { view3d = true }) { BtnLabel("View in 3D", symbol = "🧊") }
                     TextButton(onClick = { st.share(e) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share) }
-                    androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close")) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
+                    if (e.kind == "mesh") TextButton(onClick = { view3d = true }) { BtnLabel("View in 3D", symbol = "🧊") }
                 }
                 when (e.kind) {
                     "image" -> {

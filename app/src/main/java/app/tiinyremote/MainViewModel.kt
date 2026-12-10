@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -132,7 +133,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (modelsKick.get() && System.currentTimeMillis() - modelsCheckedAt >= 2_000) {
                     modelsKick.set(false)
                     modelsCheckedAt = System.currentTimeMillis()
-                    viewModelScope.launch { refresh() } // a slow Tiiny doesn't hold up the live channels
+                    // A slow Tiiny doesn't hold up the live channels; and kicks don't pile up behind a check under way.
+                    if (!refreshing.isLocked) viewModelScope.launch { refresh() }
                 }
                 // The live numbers: every 3 s with the details open, 5 s otherwise, 15 s on battery saver.
                 val every = if (statsOpen) 3_000L else if (Pace.saver(app)) 15_000L else 5_000L
@@ -161,22 +163,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // With the live models channel open, a change is checked the moment it happens (refreshNow): once a minute is enough.
             val live = s.settings.tiinyConfigured && NpuFeed.models.live(TiinyApi.normalize(s.settings.tiinyUrl))
             // Not reached for 2 minutes: every 30 s (the VPN or the Tiiny may take a while); battery saver: 3 times slower.
-            val away = s.device == DeviceState.UNREACHABLE && lastOnline > 0 && System.currentTimeMillis() - lastOnline > 120_000
+            val away = s.device == DeviceState.UNREACHABLE && System.currentTimeMillis() - lastSeen() > 120_000
             // Away longer (switched off, say): every 2 minutes after 10 minutes (5.8.21), no wasted battery or log lines.
-            val longAway = away && System.currentTimeMillis() - lastOnline > 10 * 60_000
+            val longAway = away && System.currentTimeMillis() - lastSeen() > 10 * 60_000
             val base = if (live) 60_000L else if (longAway) 120_000L else if (away) 30_000L else 15_000L
             delay(if (fast) 5_000L else if (Pace.saver(app)) base * 3 else base)
         }
     }
 
     fun refreshNow() {
-        viewModelScope.launch { refresh() }
+        if (!refreshing.isLocked) viewModelScope.launch { refresh() }
     }
 
     /** When the Tiiny last answered the routine check. */
     @Volatile private var lastOnline = 0L
+    /** Since when the Tiiny wasn't reached when it never was (polling slows down then too, 5.8.22). */
+    private val since = System.currentTimeMillis()
+    private fun lastSeen() = if (lastOnline > 0) lastOnline else since
 
-    internal suspend fun refresh() {
+    /** One check at a time (5.8.22): a slow one ending after a newer one can't turn ONLINE back to UNREACHABLE. */
+    private val refreshing = kotlinx.coroutines.sync.Mutex()
+
+    internal suspend fun refresh() = refreshing.withLock { refreshOnce() }
+
+    private suspend fun refreshOnce() {
         updateVpnStatus()
         val st = settings
         if (!st.tiinyConfigured) {
@@ -208,13 +218,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             // Away from home, the VPN that reaches the Tiiny is WireGuard: learn its address if it isn't known yet.
-            _state.value.vpn.let { v -> if (wgAddrs.isEmpty() && v.onHome == false && v.active) learnWireGuard(Vpn.addresses(app), "as it reaches the Tiiny from away") }
+            // WireGuard's address is learnt only when the app switches it on or off itself (5.8.22): another VPN that
+            // happened to reach the Tiiny's address was taken for it before, and a tunnel counts for unlocking.
             if (Background.visible) autoVpn(reachable = true) // switching opens WireGuard: only with the app on screen
             connectedNote()
         } catch (e: TiinyException) {
             // Busy (connected, slow to answer, during a NAS test say): still online for up to 2 minutes, the models as
             // they were; not a reason to switch the VPN.
             if (e.busy && _state.value.device == DeviceState.ONLINE && System.currentTimeMillis() - lastOnline < 120_000) return
+            // Locked or refusing the key is still the Tiiny answering: counted as seen (polling stays brisk).
+            if (e.kind != TiinyException.Kind.UNREACHABLE) lastOnline = System.currentTimeMillis()
             val ds = when (e.kind) {
                 TiinyException.Kind.LOCKED -> DeviceState.LOCKED
                 TiinyException.Kind.UNAUTHORIZED -> DeviceState.UNAUTHORIZED
@@ -235,6 +248,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var readyTried = 0L
+    /** The model Always ready last asked to load: once it's running, the next one follows at once (5.8.22). */
+    private var readyLastId: String? = null
+    /** After Unload all: Always ready leaves the NPU alone until you load a model, or 10 minutes at most (5.8.22). */
+    @Volatile private var readyPausedUntil = 0L
+    /**
+     * Loads Always ready started that never finished (the model showed "loading", then was gone: 9 Dec, d3-lite was
+     * started every 3 minutes for half an hour with the NPU memory nearly full). After 2 in a row it waits 30 minutes,
+     * or until something is unloaded.
+     */
+    private val readyFails = HashMap<String, Int>()
+    private val readyFailAt = HashMap<String, Long>()
+    private var readyFailedBeside = emptySet<String>()
     /** The models "no room" was said for: once each, until there's room for it again (not every minute). */
     private val readyNoRoom = HashSet<String>()
     @Volatile private var readyNasWait = ""
@@ -251,13 +276,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val st = settings
         if (!st.keepAsr && !st.keepOcr && !st.keepEmbed && !st.keepRerank && !st.keepTts && !st.keepDecide) return
         val now = System.currentTimeMillis()
-        if (now - readyTried < 60_000 || NpuGate.busy || NpuGate.testing || models.any { it.status == "loading" }) return
+        if (now < readyPausedUntil) return
+        // The last one loaded fine: the next follows at once (after an unlock all came one a minute, 6 minutes in all).
+        // Still loading or failed: a minute between tries, as before.
+        val lastDone = readyLastId?.let { id -> models.any { it.id == id && it.running } } == true
+        // The last load didn't finish: counted; after 2 in a row that model waits (5.8.22).
+        val loadedNow = models.filter { it.running }.map { it.id }.toSet()
+        readyLastId?.let { id ->
+            val m = models.firstOrNull { it.id == id }
+            if (m != null && !m.running && m.status != "loading" && now - readyTried > 30_000) {
+                val n = (readyFails[id] ?: 0) + 1
+                readyFails[id] = n
+                readyFailAt[id] = now
+                readyFailedBeside = loadedNow
+                readyLastId = null
+                if (n == 2) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (the Tiiny's NPU memory may be too full beside the loaded models); " +
+                    "tried again in 30 minutes, or once a model is unloaded", "Models", isProblem = true)
+            } else if (m?.running == true) readyFails.remove(id)
+        }
+        // Something was unloaded since: worth trying again.
+        if (readyFails.isNotEmpty() && readyFailedBeside.any { it !in loadedNow }) readyFails.clear()
+        if (now - readyTried < (if (lastDone) 3_000 else 60_000) || NpuGate.busy || NpuGate.testing || models.any { it.status == "loading" }) return
         // Not to the last percent: filled to exactly 100%, a load hangs (MOSS was tried every minute beside Arete).
         val free = 100 - NPU_MARGIN - models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
         // What, its recommendation task (kept loaded: picked for a small NPU share), and which models are of its kind.
         val wanted = listOfNotNull(
-            if (st.keepAsr) Triple("speech-to-text", "transcribe") { m: ModelInfo -> m.isAsr } else null,
-            if (st.keepOcr) Triple("OCR", "ocr") { m: ModelInfo -> m.isOcr } else null,
+            if (st.keepAsr) Triple("Transcribe (ASR)", "transcribe") { m: ModelInfo -> m.isAsr } else null,
+            if (st.keepOcr) Triple("Read text (OCR)", "ocr") { m: ModelInfo -> m.isOcr } else null,
             if (st.keepEmbed) Triple("projects' search", "embed") { m: ModelInfo -> m.isEmbedder } else null,
             if (st.keepRerank) Triple("projects' search order", "rerank") { m: ModelInfo -> m.isReranker } else null,
             if (st.keepTts) Triple("reading aloud", "speechfast") { m: ModelInfo -> m.isSpeech } else null,
@@ -269,6 +314,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // kind, leaving the most room for the chat models.
             val mine = models.filter { kind(it) && it.id !in _state.value.unavailable }
             val m = keptModel(task, mine, st.keepPicks) ?: continue
+            if ((readyFails[m.id] ?: 0) >= 2) {
+                if (now - (readyFailAt[m.id] ?: 0L) < 30 * 60_000L) continue
+                readyFails[m.id] = 1 // one more try after 30 minutes
+            }
             if ((m.npuUsage ?: 100.0) > free) {
                 if (readyNoRoom.add(m.id)) {
                     ApiLog.add("Always ready: no room for ${m.name} (${m.npuUsage?.let { "${Math.round(it)}%" } ?: "an unknown share"} of the NPU) beside the loaded models; it loads once there is.", "Models")
@@ -276,6 +325,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 continue
             }
             readyTried = now
+            readyLastId = m.id
             readyNoRoom.remove(m.id)
             viewModelScope.launch {
                 try {
@@ -306,6 +356,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             else "Always ready: waiting, the NAS is running a job (${test.title})", "Models",
                         )
                         readyNasWait = test.id
+                        readyLastId = null // not started: not a failed load
                         return@launch
                     }
                     if (!away) readyNasWait = ""
@@ -365,22 +416,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val gap = minOf(base shl minOf(autoUnlockFails, 5), 15 * 60_000L)
         if (s.settings.autoUnlock && canUnlock(s.settings) && !s.unlocking && now - lastAutoUnlock > gap) {
             lastAutoUnlock = now
-            // Only where the Tiiny can be trusted to be the Tiiny: on its home network, or through WireGuard. On
-            // another Wi-Fi (a hotel, say) a device at the same address could answer "locked" to get the login key
-            // and the password, which unlocking sends.
-            val home = runCatching { Vpn.onHomeNetwork(getApplication(), s.settings.tiinyUrl) }.getOrNull()
-            // A VPN that isn't another app's (WireGuard's address may not be learnt yet, e.g. right after a restart away).
-            val tunnel = s.vpn.active && !s.vpn.other
-            if (home != true && !tunnel) {
-                if (!autoUnlockHeld) ApiLog.add("Unlocking automatically: held, not on the home network and not through WireGuard" + (if (home == null) " (the home network is recognised by the Tiiny's address being an IP in the phone's Wi-Fi)" else "") + ". Unlock by hand if this is your Tiiny.", "Unlock")
-                autoUnlockHeld = true
-                return
-            }
-            autoUnlockHeld = false
+            // Where it may go is decided in unlockSteps (one rule, said once while held).
             unlock(automatic = true)
         }
     }
-    private var autoUnlockHeld = false
+    /** The unlock under way: the 15-minute background check waits for it. */
+    internal var unlockJob: kotlinx.coroutines.Job? = null
+    /** The running unlock is the automatic one (a tap by hand takes its place, 5.8.22). */
+    @Volatile internal var unlockAuto = false
+
+    /**
+     * Where unlocking may send the login key (5.8.22: one rule for every unlock, the automatic one, the nightly test,
+     * Stay connected): on the home network, or through WireGuard once its address is known (another app's VPN, or one not
+     * yet told apart, doesn't count). On another Wi-Fi (a hotel, say) a device at the same address could answer "locked"
+     * to get the key and the password. Returns (trusted, on the home network: true, false or unknown).
+     */
+    internal fun unlockPlace(): Pair<Boolean, Boolean?> {
+        val s = _state.value
+        val home = runCatching { Vpn.onHomeNetwork(getApplication(), s.settings.tiinyUrl) }.getOrNull()
+        return (home == true || unlockTunnel()) to home
+    }
+
+    /** WireGuard itself is on: its address learnt, so no other VPN is mistaken for it. */
+    internal fun unlockTunnel(): Boolean = _state.value.vpn.let { it.known && it.active && !it.other }
 
     // ---------- models ----------
 
@@ -395,6 +453,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return
             }
         }
+        // Loading a model yourself ends Always ready's pause after Unload all.
+        if (readyPausedUntil > System.currentTimeMillis()) { readyPausedUntil = 0L; ApiLog.add("Always ready: on again (you loaded ${model.name})", "Models") }
         viewModelScope.launch {
             setWorking(model.id, true)
             try {
@@ -524,8 +584,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 keepTts = s0.keepTts && !model.isSpeech, keepDecide = s0.keepDecide && !model.isDecider,
             ))
             val what = when {
-                model.isAsr -> "speech-to-text"
-                model.isOcr -> "OCR"
+                model.isAsr -> "Transcribe (ASR)"
+                model.isOcr -> "Read text (OCR)"
                 model.isEmbedder -> "the embedding model"
                 model.isSpeech -> "reading aloud"
                 model.isDecider -> "the decision model"
@@ -550,14 +610,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The NPU panel's "Unload all": every model off in one go; "Always ready" ones come back by themselves. */
+    /** The NPU panel's "Unload all": every model off in one go; "Always ready" ones come back after you load one, or in 10 minutes. */
     fun unloadAll() {
         viewModelScope.launch {
             try {
+                // Always ready doesn't load straight back what you just unloaded (it did, 4 s before Unload all, 9 Dec).
+                readyPausedUntil = System.currentTimeMillis() + 10 * 60_000L
                 withContext(Dispatchers.IO) { api().unloadAll() }
                 ApiLog.add("All models unloaded (asked from the app)", "Models")
+                if (settings.let { it.keepAsr || it.keepOcr || it.keepEmbed || it.keepRerank || it.keepTts || it.keepDecide })
+                    ApiLog.add("Always ready: paused because you unloaded, until you load a model or for 10 minutes", "Models")
                 toast("All models unloaded")
             } catch (e: TiinyException) {
+                readyPausedUntil = 0L // nothing was unloaded: no reason to hold Always ready back
                 ApiLog.add("Unloading all failed: ${e.message}", "Models", isProblem = true)
                 toast(e.message ?: "Unloading all failed")
             } finally {
@@ -683,6 +748,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // "Stay connected": while the app is away, the Tiiny is still checked every minute (status, auto-unlock).
         viewModelScope.launch {
+            // Started with no screen (Android started the app again, or the 15-minute check): said, and checked at once.
+            delay(3_000)
+            if (!Background.visible && settings.stayConnected) {
+                ApiLog.add("Stay connected: checks running with no screen open (the app was started in the background)", "Device")
+                refresh()
+            }
+            connectedNote()
             var tick = 0
             while (true) {
                 delay(60_000)
@@ -691,7 +763,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // still unlocked within a minute.
                 val locked = _state.value.device == DeviceState.LOCKED
                 // Not reached for 10 minutes or more (switched off, say): every 5 minutes at most (5.8.21).
-                val gone = _state.value.device == DeviceState.UNREACHABLE && lastOnline > 0 && System.currentTimeMillis() - lastOnline > 10 * 60_000
+                val gone = _state.value.device == DeviceState.UNREACHABLE && System.currentTimeMillis() - lastSeen() > 10 * 60_000
                 val every = if (locked) 1 else if (Pace.saver(app)) 15 else if (gone || !Pace.screenOn(app)) 5 else 1
                 if (!Background.visible && settings.stayConnected && tick % every == 0) refresh()
                 // 🌡 Heat alert while the app is away: the temperatures every 5 minutes.
@@ -790,6 +862,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             Background.stopAll(app)
+            // Closed on purpose: Stay connected doesn't start the app again by itself until it's next opened (5.8.22).
+            StayConnected.quit(app)
             done()
         }
     }
@@ -797,6 +871,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Settings → "Stay connected in the background": saved, and the notification shown or removed at once. */
     fun setStayConnected(on: Boolean) {
         setDisplay(settings.copy(stayConnected = on))
+        connectedNote()
+        StayConnected.schedule(app)
+    }
+
+
+    /** Stay connected's fallback check (5.8.22): with no screen open, the status read now (and unlocked if locked). */
+    suspend fun backgroundCheck() {
+        if (Background.visible) return
+        // The start itself is logged once by the checks' own loop (init): not twice.
+        refresh()
+        // An unlock it started: waited for (up to 3 minutes), so Android doesn't end the app in the middle of it.
+        kotlinx.coroutines.withTimeoutOrNull(180_000) { unlockJob?.join() }
         connectedNote()
     }
 
@@ -839,9 +925,4 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(toast = null) }
     }
 
-    override fun onCleared() {
-        // Kept by the app itself (5.8.21), so this runs only when the app's process ends: its notice goes too.
-        Background.set(getApplication(), Background.CONNECTED, null)
-        super.onCleared()
-    }
 }

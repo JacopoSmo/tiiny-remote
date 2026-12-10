@@ -25,7 +25,6 @@ import android.content.pm.PackageManager
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -92,15 +91,11 @@ internal fun ReadTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     val tool = if (ocr) "ocr" else "describe"
     var images by remember { mutableStateOf<List<PickedImage>>(emptyList()) }
     var question by rememberSaveable { mutableStateOf("") }
-    ImagePickerRow(images, 1, "Choose an image") { images = it }
-    RecentImages(st) { images = listOf(it) }
+    LabelRow("Source image")
+    ImagePickerRow(images, 1, st) { images = it }
     if (!ocr) {
         Field(question, { question = it }, "Question (empty = describe it)", lines = 2)
-        Text(
-            "Uses a chat model that sees images, e.g. one marked Image-Text-to-Text.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Explain("Uses a chat model that sees images, e.g. one marked Image-Text-to-Text.")
     }
     val why = notReady ?: if (images.isEmpty()) "Choose an image." else null
     RunPanel(tool, if (ocr) "Read text" else "Describe", why == null, why, st) {
@@ -122,11 +117,7 @@ internal fun items(text: String): List<String> {
 internal fun EmbedTool(model: ModelInfo?, notReady: String?, st: StudioViewModel) {
     var texts by rememberSaveable { mutableStateOf("") }
     Field(texts, { texts = it }, "Texts to compare, one per line", lines = 6)
-    Text(
-        "Shows how close the texts are in meaning. Useful to test an embedding model before using it for search.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Explain("Shows how close the texts are in meaning. Useful to test an embedding model before using it for search.")
     val list = items(texts)
     val why = notReady ?: if (list.size < 2) "Enter at least two texts." else null
     RunPanel("embed", "Compare", why == null, why, st) {
@@ -165,11 +156,7 @@ internal fun ClassifyTool(model: ModelInfo?, notReady: String?, st: StudioViewMo
     var text by rememberSaveable { mutableStateOf("") }
     val questions = remember { androidx.compose.runtime.mutableStateListOf(QuestionDraft()) }
     Field(text, { text = it }, "Text to classify", lines = 5)
-    Text(
-        "Ask typed questions about the text; the model answers with probabilities instead of writing text.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Explain("Ask typed questions about the text; the model answers with probabilities instead of writing text.")
     for ((i, q) in questions.withIndex()) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

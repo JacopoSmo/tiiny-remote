@@ -32,8 +32,11 @@ object Docs {
             val all = files.joinToString("\n\n") { "=== ${it.name} ===\n${it.text}" }
             val names = files.joinToString(", ") { it.name }
             val whole = files.joinToString("\n\n") { "=== ${it.name} ===\n${it.full ?: it.text}" }
-            PickedFile("${files.size} files: " + names.take(160) + if (names.length > 160) "…" else "", all.take(2 * MAX_CHARS),
-                files.any { it.cut } || all.length > 2 * MAX_CHARS, whole.takeIf { it.length > 2 * MAX_CHARS })
+            // As for one file (5.8.22): the start goes along, and the whole is kept whenever more exists, so the model can
+            // read on (before, a 70k file beside a small one lost its end).
+            val sent = all.take(MAX_CHARS)
+            PickedFile("${files.size} files: " + names.take(160) + if (names.length > 160) "…" else "", sent,
+                whole.length > sent.length, whole.takeIf { it.length > sent.length })
         }
     }
     val MIMES = arrayOf(
@@ -92,7 +95,7 @@ object Docs {
             throw MediaException("$name is too big to read on the phone.")
         } ?: throw MediaException("Couldn't open $name.")
         val clean = text.replace(Regex("[ \\t]+\\n"), "\n").replace(Regex("\\n{3,}"), "\n\n").trim()
-        if (clean.isBlank()) throw MediaException("No text found in $name (a scanned PDF? Then attach it as an image, or use OCR).")
+        if (clean.isBlank()) throw MediaException("No text found in $name (a scanned PDF? Then attach it as an image, or use Create → Read text (OCR)).")
         return PickedFile(name, clean.take(MAX_CHARS), clean.length > MAX_CHARS, clean.takeIf { it.length > MAX_CHARS })
     }
 

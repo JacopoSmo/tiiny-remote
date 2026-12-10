@@ -118,7 +118,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     val list = s.models
         .filter { m -> active.all { it.third(m) } && (REC_FILTER !in filters || recIds.isEmpty() || m.id in recIds) && (typeSel.isEmpty() || m.type in typeSel || CODING in typeSel && m.codes) }
         // "Search installed models": every word in its name, id, type, size or abilities, as in the Store.
-        .filter { m -> searchWords(query).let { w -> w.isEmpty() || searchHay(m.name, m.id, m.type, "", m.supported).let { h -> w.all { it in h } } } }
+        .filter { m -> searchWords(query).let { w -> w.isEmpty() || searchHay(m.name, m.id, m.type + " " + m.typeShown, "", m.supported).let { h -> w.all { it in h } } } }
         .sortedWith(
             compareBy<ModelInfo>(
                 { if (loadedFirst && it.status != "stopped") 0 else 1 }, // loaded models first, when that's on
@@ -180,7 +180,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             for (t in typeOrder) {
                                 val n = if (storeView) s.store?.count { it.type == t } ?: 0 else s.models.count { it.type == t }
                                 DropdownMenuItem(
-                                    text = { SignText((if (t in typeSel) "☑ " else "☐ ") + typeIcon(t) + " " + t + "  ($n)") },
+                                    text = { SignText((if (t in typeSel) "☑ " else "☐ ") + typeIcon(t) + " " + modelType(t) + "  ($n)") },
                                     onClick = {
                                         typeSel = if (t in typeSel) typeSel - t else typeSel + t
                                         prefs.edit().putStringSet("types", typeSel).apply()
@@ -291,7 +291,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             "Installed models on my Tiiny (${list.size} of ${s.models.size})\n$how\n\n" + list.joinToString("\n") { m ->
                                 listOfNotNull(
                                     m.id + (if (m.id in favs) " ★" else "") + (if (m.id in recIds) " 👍" else ""),
-                                    m.type.takeIf { it.isNotBlank() },
+                                    m.typeShown.takeIf { it.isNotBlank() },
                                     m.npuUsage?.let { "${Math.round(it)}% NPU" },
                                     m.sizeBytes.takeIf { it > 0 }?.let { gbSize(it) },
                                     m.loadTimeSec?.let { "loads in ~$it s" },
@@ -444,7 +444,7 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
                     m.versionLabel.takeIf { it.isNotBlank() }?.let { "Version" to it + if (m.needUpdate) " (update available)" else "" },
                     m.sizeBytes.takeIf { it > 0 }?.let { "Size on the Tiiny" to gbSize(it) },
                     "ID" to m.id,
-                    m.type.takeIf { it.isNotBlank() }?.let { "Type" to it },
+                    m.typeShown.takeIf { it.isNotBlank() }?.let { "Type" to it },
                     m.input.takeIf { it.isNotBlank() }?.let { "Input" to it.replace(",", ", ") },
                     m.supported.takeIf { it.isNotEmpty() }?.let { "Supports" to it.joinToString(", ") },
                     m.abilities.takeIf { it.isNotEmpty() }?.let { "In this app" to it.joinToString(" · ") },
@@ -476,18 +476,12 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
                     )
                     TextButton(onClick = { MultiImage.forget(ctx, m.id); oneImage = false }) { Text("🖼 Allow 3 images again") }
                 }
-                if (m.protected) Text(
-                    "Can't be deleted: TiinyOS needs it for its own file and chat search.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                ) else if (onReinstall != null && m.status == "stopped") {
+                if (m.protected) Explain("Can't be deleted: TiinyOS needs it for its own file and chat search.") else if (onReinstall != null && m.status == "stopped") {
                     // For a model that keeps failing to load: deleted and downloaded again. Asks with a second tap.
                     HorizontalDivider()
                     DangerButton("Reinstall", onClick = { onReinstall(); onClose() }, symbol = "⟳", twice = true,
                         asks = "Tap again: delete ${m.name} and download it again (${m.sizeBytes.takeIf { it > 0 }?.let { gbSize(it) } ?: "its full size"})")
-                    Text(
-                        "For a model that keeps failing to load: deleted and downloaded again. Not while it's loaded.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Explain("For a model that keeps failing to load: deleted and downloaded again. Not while it's loaded.")
                 }
             }
         },
@@ -524,20 +518,20 @@ internal fun ModelCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
                     if (m.isMoE) MoeBadge()
-                    if (recommendedFor.isNotEmpty()) IconButton(onClick = onRecs, modifier = Modifier.size(36.dp)) {
+                    if (recommendedFor.isNotEmpty()) IconButton(onClick = onRecs, modifier = Modifier.hint("Recommended for").then(Modifier.size(36.dp))) {
                         // The same 👍 as at the top of the page (a line pictogram with line icons on).
                         SignText("👍", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { contentDescription = "Recommended: for what" })
                     }
-                    IconButton(onClick = onInfo, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = onInfo, modifier = Modifier.hint("About this model").then(Modifier.size(36.dp))) {
                         Icon(Icons.Filled.Info, contentDescription = "About this model", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                     }
-                    IconButton(onClick = onRename, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onRename, modifier = Modifier.hint("Rename in this app").then(Modifier.size(32.dp))) {
                         Icon(Icons.Filled.Edit, contentDescription = "Rename in this app", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }
-                    IconButton(onClick = onStats, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onStats, modifier = Modifier.hint("Statistics").then(Modifier.size(32.dp))) {
                         SignText("📊", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { contentDescription = "Statistics of this model" })
                     }
-                    if (m.status == "stopped" && !m.protected) IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                    if (m.status == "stopped" && !m.protected) IconButton(onClick = onDelete, modifier = Modifier.hint("Delete from the Tiiny").then(Modifier.size(32.dp))) {
                         Icon(Icons.Filled.Delete, contentDescription = "Delete from the Tiiny", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
                     }
                 }
@@ -561,7 +555,7 @@ internal fun ModelCard(
                     ) { BtnLabel("Update available", symbol = "⟳") }
                 }
                 val meta = listOfNotNull(
-                    m.type.takeIf { it.isNotBlank() },
+                    m.typeShown.takeIf { it.isNotBlank() },
                     m.npuUsage?.let { "${pct(it)} NPU" },
                     m.loadTimeSec?.let { "loads in ~${fmtSec(it)}" },
                     m.sizeBytes.takeIf { it > 0 }?.let { gbSize(it) },
@@ -600,7 +594,7 @@ internal fun ModelCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                IconButton(onClick = onFavourite) {
+                IconButton(onClick = onFavourite, modifier = Modifier.hint("Favourite")) {
                     Text(
                         if (favourite) "★" else "☆",
                         style = MaterialTheme.typography.titleLarge,

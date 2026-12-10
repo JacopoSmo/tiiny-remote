@@ -13,6 +13,10 @@ CHECK_F = os.path.join(DATA, "check.json")  # each app's newest night check
 CHECK_TIME = "03:40"  # when the app doesn't say: after most night jobs, before the morning automations
 WATCH_EVERY_S = 60
 SEARX_OLD_DAYS = 120  # a SearXNG older than this is marked outdated (its engines change often)
+# Nothing new starts after this (2.9.6): what runs then may take its own 30 s, so the app's 120 s wait for
+# /check?now=1 is kept.
+CHECK_DEADLINE_S = 75
+LOCKED_TEXT = "locked after a restart (it answers 502 until it's unlocked): Tiiny Remote unlocks it when it's next open at home"
 
 
 # ---------- unclean restart ----------
@@ -144,22 +148,35 @@ def night_check(app):
     CTX.app = app
     cfg = config()
     items = []
+    # One overall limit (2.9.6): nothing new starts after CHECK_DEADLINE_S, so slow mailboxes or calendars can't keep
+    # the app's System test waiting for minutes; what's left is marked as not tested in time.
+    deadline = time.monotonic() + CHECK_DEADLINE_S
 
     def item(name, ok, detail=""):
         items.append({"name": name, "ok": bool(ok), "detail": str(detail)[:200]})
 
+    def late(name):
+        if time.monotonic() < deadline:
+            return False
+        item(name, False, f"not tested in time (nothing new starts after {CHECK_DEADLINE_S} s)")
+        return True
+
+    locked = False
     try:
         tiiny("/v1/models", timeout=15, retries=False)
         item("Tiiny", True, "answers (unlocked)")
     except Exception as e:
-        item("Tiiny", False, e)
-    try:
-        n = tiiny("/api/v1/npu/status", timeout=10, retries=False).get("npu") or {}
-        reason = n.get("reason") or n.get("failure")
-        item("NPU", not isinstance(reason, dict),
-             f"fault: {reason.get('code', '')} {reason.get('message', '')}".strip() if isinstance(reason, dict) else "no fault reported")
-    except Exception as e:
-        item("NPU", False, e)
+        # 502 from the Tiiny's front: locked after a restart (2.9.7); said as that, and the NPU isn't asked then.
+        locked = "HTTP 502" in str(e)
+        item("Tiiny", False, LOCKED_TEXT if locked else e)
+    if not locked:
+        try:
+            n = tiiny("/api/v1/npu/status", timeout=10, retries=False).get("npu") or {}
+            reason = n.get("reason") or n.get("failure")
+            item("NPU", not isinstance(reason, dict),
+                 f"fault: {reason.get('code', '')} {reason.get('message', '')}".strip() if isinstance(reason, dict) else "no fault reported")
+        except Exception as e:
+            item("NPU", False, e)
     if tiiny_host():
         t = hottest()
         if TEMPS["state"] == "needs-key":
@@ -168,20 +185,23 @@ def night_check(app):
             item("Temperatures", False, TEMPS.get("why") or "no fresh reading")
         else:
             item("Temperatures", t < HOT_C, f"hottest {t:.0f} °C")
-    for i, c in enumerate(mailboxes(), 1):
-        name = "Email" if len(mailboxes()) == 1 else f"Email {i}"
+    boxes = mailboxes()
+    for i, c in enumerate(boxes, 1):
+        name = "Email" if len(boxes) == 1 else f"Email {i}"
+        if late(name):
+            continue
         try:
             mail_check(c)
             item(name, True, f"logs in ({c.get('host', '')})")
         except Exception as e:
             item(name, False, f"{c.get('host', '')}: {str(e) or e.__class__.__name__}")
-    if [u for u in (cfg.get("ics_urls") or [cfg.get("ics_url", "")]) if isinstance(u, str) and u.strip()]:
+    if [u for u in (cfg.get("ics_urls") or [cfg.get("ics_url", "")]) if isinstance(u, str) and u.strip()] and not late("Calendar"):
         try:
             r = read_calendar("today")
             item("Calendar", "Couldn't read" not in r, "answers" if "Couldn't read" not in r else "a calendar didn't answer")
         except Exception as e:
             item("Calendar", False, e)
-    if cfg.get("searx_url"):
+    if cfg.get("searx_url") and not late("SearXNG"):
         days, version = searx_age_days(cfg["searx_url"])
         if days is None:
             item("SearXNG", False, "doesn't answer, or doesn't say its version")
@@ -215,14 +235,21 @@ def check_tick():
         if RUN_LOCK.locked() or CURRENT_JOB["id"] is not None:
             continue  # a job or automation is working: the check comes when it's done, within the hour
         CHECK_DONE[app] = day
+        # The app's nightly System test asked for one within the last 2 hours (2.9.6): it has the result and says what
+        # failed itself, so no second check and no second notice.
+        last = NIGHTLY_ASKED.get(app)
+        if last and time.time() - last < 2 * 3600:
+            log(f"Night check ({app}): the app's nightly test ran one at {dt.datetime.fromtimestamp(last, zone()):%H:%M}, not again")
+            continue
         run_check(app, push=True)
 
 
 CHECK_LOCK = threading.Lock()
 CHECK_LAST = {}  # app -> (when, result) of the last check asked by the app
+NIGHTLY_ASKED = {}  # app -> when the app's nightly System test last asked for one (2.9.6)
 
 
-def check_now(app):
+def check_now(app, nightly=False):
     """/check?now=1: one at a time, and at most once a minute per app (each run logs into every mailbox)."""
     with CHECK_LOCK:
         last = CHECK_LAST.get(app)
@@ -230,6 +257,8 @@ def check_now(app):
             return last[1]
         r = run_check(app)
         CHECK_LAST[app] = (time.time(), r)
+        if nightly:
+            NIGHTLY_ASKED[app] = time.time()
         return r
 
 
@@ -242,7 +271,10 @@ def run_check(app, push=False):
     bump("check", app)
     bad = [i for i in r["items"] if not i["ok"]]
     log(f"Night check ({app}): " + (f"{len(bad)} problem(s): " + ", ".join(i["name"] for i in bad) if bad else "all fine"))
-    if push and bad:
+    if push and len(bad) == 1 and bad[0]["name"] == "Tiiny" and bad[0]["detail"] == LOCKED_TEXT:
+        CTX.app = app
+        notify("Tiiny locked after a restart", "The Tiiny is locked after a restart. Tiiny Remote unlocks it when it's next open at home.")
+    elif push and bad:
         CTX.app = app
         # Only the names go out: a server's error text can carry a login name, and a public ntfy topic can be read by
         # anyone who guesses it. The details are in the app (Test → System test).

@@ -22,13 +22,23 @@ internal fun MainViewModel.canUnlock(st: AppSettings) = st.directConfigured || s
  * otherwise, or if that fails, through the NAS over SSH. Then waits until the Tiiny answers again.
  */
 fun MainViewModel.unlock(automatic: Boolean = false) {
-    if (_state.value.unlocking) return
+    if (_state.value.unlocking) {
+        // A tap by hand while the automatic one is still proving home: the tap wins (5.8.22: it was dropped silently).
+        if (automatic || !unlockAuto) return
+        unlockJob?.cancel()
+    }
     val st = settings
     if (!canUnlock(st)) {
         toast("Enter the Tiiny's password (or the NAS login) in Settings first.")
         return
     }
-    viewModelScope.launch {
+    // Marked at once (5.8.22): a tap while the automatic one proves home can't start a second unlock beside it.
+    _state.update { it.copy(unlocking = true) }
+    unlockAuto = automatic
+    val previous = unlockJob
+    unlockJob = viewModelScope.launch {
+        // A cancelled automatic one ends first; its finally cleared "Unlocking…", so it's set again.
+        if (previous?.isActive == true) { previous.join(); _state.update { it.copy(unlocking = true) } }
         try {
             unlockSteps(st, automatic)
         } catch (e: Exception) {
@@ -41,7 +51,47 @@ fun MainViewModel.unlock(automatic: Boolean = false) {
     }
 }
 
+/**
+ * Is this the home network, proved (5.8.22)? With the NAS agent's certificate pinned, the agent must complete the
+ * encrypted handshake with exactly that certificate (a stranger's device on a hotel Wi-Fi with the same addresses
+ * can't; the handshake fails before the agent's token is sent). A refused token or an error answer still proves it:
+ * the handshake was done. Null: nothing to prove it with (no agent pinned).
+ */
+internal suspend fun MainViewModel.homeProved(): Boolean? {
+    val c = withContext(Dispatchers.IO) { AutoStore(getApplication<Application>()).connectors() }
+    if (!c.nasReady || NasAgent.pinOf(c) == null) return null
+    return withContext(Dispatchers.IO) {
+        runCatching { NasAgent.status(c); true }.getOrElse { e ->
+            val m = e.message.orEmpty()
+            // Only an answer over the pinned link proves it (a refused token, the agent's own error answer). Anything
+            // else (not reached, another certificate, no token set, a bad address) doesn't (5.8.22: only two cases
+            // were ruled out, so other failures counted as proof).
+            m.startsWith("The NAS agent refused the token") || m.startsWith("The NAS agent: ") ||
+                (m.startsWith("The NAS agent answered HTTP ") && "426" !in m)
+        }
+    }
+}
+
 internal suspend fun MainViewModel.unlockSteps(st: AppSettings, automatic: Boolean) {
+    // One rule for every automatic unlock (the background one, the nightly test, Stay connected), 5.8.22: on the home
+    // network or through WireGuard, and, with the NAS agent pinned, home proved by it (through the tunnel too: another
+    // VPN at WireGuard's address can't show the NAS's certificate either). Said once per hold.
+    var proved = false
+    if (automatic) {
+        val held = when {
+            !unlockPlace().first -> "not on the home network and not through WireGuard"
+            else -> when (homeProved()) {
+                false -> "the NAS agent wasn't reached over its pinned encrypted link, so this may not be your home network (or the NAS is off)"
+                true -> { proved = true; null }
+                null -> null
+            }
+        }
+        if (held != null) {
+            ApiLog.once("unlock-held", "Unlocking automatically: held, $held. It tries again; unlock by hand if this is your Tiiny.", "Unlock")
+            return
+        }
+        ApiLog.cleared("unlock-held")
+    }
     _state.update { it.copy(unlocking = true) }
     if (automatic) log("Tiiny is locked: unlocking automatically…")
     var ok = false
@@ -49,7 +99,9 @@ internal suspend fun MainViewModel.unlockSteps(st: AppSettings, automatic: Boole
     if (st.directConfigured) {
         log("Unlocking directly with the Tiiny's password…")
         val r = withContext(Dispatchers.IO) {
-            runCatching { DirectUnlock(st.tiinyUrl, store, st.tiinyPassword).unlock { line -> log("  $line") } }
+            // Automatic: the password itself goes only where home is proved, or through WireGuard (5.8.22); the saved key
+            // goes as before. By hand it's your call.
+            runCatching { DirectUnlock(st.tiinyUrl, store, st.tiinyPassword, passwordAllowed = !automatic || proved || unlockTunnel()).unlock { line -> log("  $line") } }
         }
         r.onSuccess { ok = true }
         r.onFailure { e ->
@@ -78,7 +130,7 @@ internal suspend fun MainViewModel.unlockSteps(st: AppSettings, automatic: Boole
         if (automatic) {
             autoUnlockFails++
             if (autoUnlockFails == 3) log("Automatic unlocking keeps failing: it now tries less often (up to every 15 min). Check the password in Settings.")
-        } else toast("Unlock failed: see the Activity tab")
+        } else if (Background.visible) toast("Unlock failed: see the Activity tab")
         return
     }
     log("Login done. Waiting for the Tiiny's services (usually up to 2 minutes)…")
@@ -95,7 +147,7 @@ internal suspend fun MainViewModel.unlockSteps(st: AppSettings, automatic: Boole
     if (back) autoUnlockFails = 0 else if (automatic) autoUnlockFails++
     log(if (back) "Tiiny is unlocked. Load a model to start chatting." else "The Tiiny still doesn't answer after 4 minutes. Try again, or open TiinyOS on a computer.")
     _state.update { it.copy(unlocking = false) }
-    toast(if (back) "Tiiny unlocked" else "Tiiny still locked")
+    if (Background.visible) toast(if (back) "Tiiny unlocked" else "Tiiny still locked")
 }
 
 /** Logs in to the NAS and checks that the Tiiny CLI is there, without unlocking anything. */

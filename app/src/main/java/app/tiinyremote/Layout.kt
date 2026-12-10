@@ -70,9 +70,11 @@ import androidx.compose.ui.window.DialogProperties
 /**
  * A button's content: a sign (icon or symbol) and/or the word, as Settings → Labels says. A button without a sign
  * always shows its word; with pictograms only, the word is still read out by TalkBack.
+ * [note] (5.8.25): what the button does, said on a long press (with pictograms only, after its word); every button
+ * has one (button_notes.py), except the self-evident Cancel, Close and OK.
  */
 @Composable
-fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, symbol: String? = null, tag: String? = null) {
+fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, symbol: String? = null, tag: String? = null, note: String? = null) {
     val style = LocalUi.current.labels
     val hasSign = icon != null || symbol != null
     val showSign = hasSign && style != "words"
@@ -80,15 +82,20 @@ fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector
     val gap = if (showWord) Modifier.padding(end = 6.dp) else Modifier
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        // The word for TalkBack when only the sign shows (when the word shows, it's read already).
-        modifier = if (showWord) Modifier else Modifier.clearAndSetSemantics { contentDescription = text },
+        // The word for TalkBack when only the sign shows (when the word shows, it's read already), and on a long press
+        // (5.8.22: with Labels on "Pictograms only", every such button says what it does, and the long press doesn't do it).
+        modifier = when {
+            !showWord -> Modifier.clearAndSetSemantics { contentDescription = text }.hint(if (note != null) "$text: $note" else text)
+            note != null -> Modifier.hint(note)
+            else -> Modifier
+        },
     ) {
         if (showSign) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = gap.size(18.dp))
             else SignText(symbol!!, modifier = gap) // SignText draws the SIGN_* pictograms; plain Text showed them as a stray glyph
         }
         if (showWord) Text(text, maxLines = 1)
-        // Signs only: a short word still says which one, where several buttons share a sign (📜 IMAP, 📜 iCal…).
+        // Pictograms only: a short word still says which one, where several buttons share a sign (📜 IMAP, 📜 iCal…).
         else if (tag != null) Text(tag, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
     }
 }
@@ -98,7 +105,7 @@ fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector
 fun ClosableTitle(onClose: () -> Unit, content: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.Top) {
         Box(Modifier.weight(1f)) { content() }
-        androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+        androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close").then(Modifier.size(36.dp))) {
             Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close")
         }
     }
@@ -120,6 +127,8 @@ fun DangerButton(
     symbol: String? = null,
     /** With [twice]: what the first tap shows (what will happen), instead of "Really …?". */
     asks: String? = null,
+    /** What it does, on a long press (BtnLabel's note). */
+    note: String? = null,
 ) {
     var asked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     // Not tapped again within 4 s: back to the plain button.
@@ -133,14 +142,14 @@ fun DangerButton(
             contentColor = MaterialTheme.colorScheme.error,
         ),
     ) {
-        if (asked) Text(asks ?: ("Really " + text.replaceFirstChar { it.lowercase() } + "?"))
-        else BtnLabel(text, if (symbol != null) null else icon, symbol)
+        if (asked) BtnLabel(asks ?: ("Really " + text.replaceFirstChar { it.lowercase() } + "?"), symbol = "⚠")
+        else BtnLabel(text, if (symbol != null) null else icon, symbol, note = note)
     }
 }
 
 /** The one red Stop, for everything that makes or fetches something: chat, results, code, tests, downloads. */
 @Composable
-fun StopButton(onClick: () -> Unit, modifier: Modifier = Modifier, text: String = "Stop") {
+fun StopButton(onClick: () -> Unit, modifier: Modifier = Modifier, text: String = "Stop", note: String? = null) {
     androidx.compose.material3.TextButton(
         onClick = onClick,
         modifier = modifier,
@@ -148,7 +157,7 @@ fun StopButton(onClick: () -> Unit, modifier: Modifier = Modifier, text: String 
             containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
             contentColor = MaterialTheme.colorScheme.error,
         ),
-    ) { BtnLabel(text, symbol = "■") }
+    ) { BtnLabel(text, symbol = "■", note = note) }
 }
 
 /**
@@ -171,11 +180,11 @@ fun StopAsk(
         text = { Text(detail) },
         confirmButton = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                extra?.let { (label, act) -> androidx.compose.material3.TextButton(onClick = { act(); onClose() }) { Text(label) } }
+                extra?.let { (label, act) -> androidx.compose.material3.TextButton(onClick = { act(); onClose() }) { BtnLabel(label, symbol = "⏸") } }
                 StopButton(onClick = { onStop(); onClose() }, text = stopText)
             }
         },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text(keepText) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onClose) { BtnLabel(keepText, symbol = SIGN_PLAY) } },
     )
 }
 
@@ -209,7 +218,7 @@ fun ClearX(visible: Boolean, onClear: () -> Unit, modifier: Modifier = Modifier,
     }
     androidx.compose.material3.IconButton(
         onClick = { if (armed) { armed = false; onClear() } else armed = true },
-        modifier = modifier,
+        modifier = modifier.hint(what.replaceFirstChar { it.uppercase() } + " (tap twice)"),
     ) {
         androidx.compose.material3.Icon(
             androidx.compose.material.icons.Icons.Filled.Close,
@@ -357,8 +366,10 @@ fun ConfirmDelete(title: String, text: String, onDelete: () -> Unit, onCancel: (
         onDismissRequest = onCancel,
         title = { Text(title) },
         text = { Text(text) },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onDelete) { Text(deleteText, color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onCancel) { Text(cancelText) } },
+        // Signs as every button (5.8.22): 🗑 for the deed, ✕ for keeping things as they are.
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDelete,
+            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { BtnLabel(deleteText, androidx.compose.material.icons.Icons.Filled.Delete) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onCancel) { BtnLabel(cancelText, symbol = "✕") } },
     )
 }
 
@@ -368,7 +379,7 @@ internal fun UndoBar(what: String, onUndo: () -> Unit, onClose: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
         .background(MaterialTheme.colorScheme.secondaryContainer, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(horizontal = 8.dp)) {
         Text(what, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        androidx.compose.material3.TextButton(onClick = onUndo) { BtnLabel("Undo", symbol = "↶") }
-        androidx.compose.material3.TextButton(onClick = onClose) { Text("✕") }
+        androidx.compose.material3.TextButton(onClick = onUndo) { BtnLabel("Undo", symbol = "↶", note = "Take back what was just done") }
+        androidx.compose.material3.TextButton(onClick = onClose, modifier = Modifier.hint("Hide")) { Text("✕") }
     }
 }
