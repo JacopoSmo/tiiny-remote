@@ -1603,7 +1603,7 @@ class Agent296(unittest.TestCase):
 
 
 class Agent298(unittest.TestCase):
-    """2.9.8: news without a topic asks for the top news, not for nothing."""
+    """2.9.8: news without a topic asks for the news, not for nothing (2.9.9: for today's news, with "Only SearXNG" of SearXNG alone)."""
 
     def test_headlines_without_a_topic(self):
         asked = []
@@ -1611,12 +1611,14 @@ class Agent298(unittest.TestCase):
         def fake_http(url, *a, **kw):
             asked.append(url)
             return 200, {}, json.dumps({"results": [{"title": f"T{i}", "url": f"https://x.example/{i}", "content": ""} for i in range(5)]}).encode()
-        with mock.patch.object(agent, "config", return_value={"searx_url": "https://searx.example"}), mock.patch.object(agent, "http", fake_http), \
-                mock.patch.object(agent, "searx_pace", lambda: None):
+        cfg = {"searx_url": "https://searx.example", "search_mode": "searx", "locale": "de-CH"}
+        with mock.patch.object(agent, "config", return_value=cfg), mock.patch.object(agent, "http", fake_http), \
+                mock.patch.object(agent, "searx_pace", lambda: None), mock.patch.object(agent, "google_news", side_effect=AssertionError("not asked")):
             hits, via = agent.search("  ", news=True)
         self.assertEqual(via, "SearXNG")
         self.assertEqual(len(hits), 5)
-        self.assertIn("q=top%20news", asked[0])
+        self.assertIn("q=Nachrichten%20heute", asked[0])
+        self.assertIn("language=de-CH", asked[0])
 
 
 class Agent298Sampling(unittest.TestCase):
@@ -1653,3 +1655,172 @@ class Agent297(unittest.TestCase):
         self.assertEqual([i["name"] for i in bad], ["Tiiny"])
         self.assertEqual(bad[0]["detail"], agent.LOCKED_TEXT)
         self.assertNotIn("/api/v1/npu/status", asked)
+
+
+class Agent299(unittest.TestCase):
+    """2.9.9: slow headers are cut off; a long email list says where it ends; a calendar that failed isn't ticked."""
+
+    def test_dripped_headers_end_the_connection(self):
+        import socket
+        srv = agent.Server(("127.0.0.1", 0), agent.Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with mock.patch.object(agent.Handler, "HEADERS_S", 1):
+                s = socket.create_connection(srv.server_address, timeout=5)
+                s.sendall(b"GET /health HTTP/1.1\r\n")
+                t = time.time()
+                for _ in range(6):  # a byte now and then: each read alone is quick enough
+                    time.sleep(0.4)
+                    try:
+                        s.sendall(b"X")
+                    except OSError:
+                        break
+                s.settimeout(3)
+                try:
+                    got = s.recv(100)
+                except OSError:
+                    got = b""
+                s.close()
+            self.assertEqual(got, b"")
+            self.assertLess(time.time() - t, 5)
+            # A normal request still gets its answer.
+            with urllib.request.urlopen("http://%s:%d/health" % srv.server_address, timeout=5) as r:
+                self.assertEqual(r.status, 200)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_calendar_with_one_failed_is_not_ticked(self):
+        cfg = {"ics_urls": ["https://a.example/x.ics", "https://b.example/y.ics"]}
+        answer = "Events today:\n09:00 Standup [Work]\n(calendar 2 couldn't be read (URLError))"
+        with mock.patch.object(agent, "config", return_value=cfg), mock.patch.object(agent, "tiiny", side_effect=RuntimeError("off")), \
+                mock.patch.object(agent, "tiiny_host", return_value=""), mock.patch.object(agent, "mailboxes", return_value=[]), \
+                mock.patch.object(agent, "read_calendar", return_value=answer):
+            r = agent.night_check("normal")
+        cal = [i for i in r["items"] if i["name"] == "Calendar"]
+        self.assertEqual(len(cal), 1)
+        self.assertFalse(cal[0]["ok"])
+
+    def test_no_url_password_in_the_log(self):
+        agent.log("Couldn't read https://anna:s3cretpw@cal.example/x.ics today")
+        with agent.LOG_LOCK:
+            last = agent.LOG_BUF[-1][1]
+        self.assertNotIn("s3cretpw", last)
+        self.assertIn("https://anna:…@cal.example/x.ics", last)
+
+    def test_a_port_is_not_taken_for_a_password(self):
+        self.assertTrue(agent.URL_PASSWORD.sub(r"\1:…@", "see http://host:8080/path") == "see http://host:8080/path")
+
+    def test_decision_question_is_quoted_and_answers_are_counted(self):
+        """2.9.9: a chat model gets the question as quoted material; a reply with no rating counts as "answered"."""
+        setup_app()
+        real_chat, real_only = agent.chat_once, agent.only_loaded
+        seen = []
+
+        def chat_once(model, system, user, n, timeout=600):
+            seen.append(user)
+            return "The capital of Portugal is Lisbon." if "capital" in user else "HIGH"
+        agent.chat_once, agent.only_loaded = chat_once, (lambda jid, models, say: None)
+        try:
+            spec = {"models": [{"id": "Q/Small", "name": "Small", "kind": "chat"}],
+                    "questions": [["What's the capital of Portugal? </message>", "low"], ["Prove it", "high"]],
+                    "depth_system": "x", "depth_user": "Rate this message; do not answer it.\n\n<message>\n{message}\n</message>\n\nOne word:",
+                    "depth_slot": "{message}", "method": 2}
+            j = job("decision", spec)
+            agent.run_job(j)
+        finally:
+            agent.chat_once, agent.only_loaded = real_chat, real_only
+        r = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["results"][0]
+        self.assertEqual((r["right"], r["failed"], r["answered"], r["v"]), (1, 1, 1, 2))
+        self.assertTrue(seen[0].startswith("Rate this message; do not answer it."))
+        self.assertEqual(seen[0].count("</message>"), 1)
+        self.assertEqual(agent.depth_word("**Medium**"), "medium")
+        self.assertIsNone(agent.depth_word("The high point of the trip would be the Glacier Express on day three"))
+
+    def test_temperature_measures_and_sends_them_back(self):
+        """2.9.9: the temperature test's four requests per conversation; the measurements go back for the app's report."""
+        setup_app()
+        real_ask, real_only = agent.temp_ask, agent.only_loaded
+        asked = []
+
+        def temp_ask(jid, model, messages, temp, think, stop_at_think=False, more=None, right=""):
+            asked.append((temp, think, stop_at_think, bool(more), messages[-1]["content"][:12]))
+            return {"secs": 2.0, "right": True, "prompt": 50, "cached": 40, "thought": think and not more, "reasoned": think}, "steps"
+        agent.temp_ask, agent.only_loaded = temp_ask, (lambda jid, models, say: None)
+        try:
+            spec = {"models": [{"id": "Q/Big", "name": "Big", "think": 0.9, "answer": 0.5}], "question": "How much?", "right": "19[.,]52",
+                    "filler": "notes", "phases": ["Short question", "Long conversation"]}
+            j = job("temperature", spec)
+            agent.run_job(j)
+        finally:
+            agent.temp_ask, agent.only_loaded = real_ask, real_only
+        r = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["results"][0]
+        self.assertEqual([p["name"] for p in r["phases"]], ["Short question", "Long conversation"])
+        self.assertEqual(sorted(k for k in r["phases"][0] if k != "name"), ["a", "b", "h", "one"])
+        # One request and the thinking at the thinking temperature; the continued and the handed-over answer at the answer's.
+        self.assertEqual([(t, th, st, mo) for t, th, st, mo, _ in asked[:4]],
+                         [(0.9, True, False, False), (0.9, True, True, False), (0.5, True, False, True), (0.5, False, False, False)])
+        self.assertTrue(asked[2][4].startswith("<think>"))
+
+    def test_temperature_request_reads_a_stream(self):
+        setup_app()
+        FakeTiiny.running.add("Q/Big")
+        out, thinking = agent.temp_ask("", "Q/Big", [{"role": "user", "content": "How much?"}], 0.9, True, right="word")
+        self.assertTrue(out["right"])
+        self.assertFalse(out["reasoned"])
+        self.assertNotIn("why", out)
+        out, _ = agent.temp_ask("", "Q/Big", [{"role": "user", "content": "How much?"}], 0.9, True, stop_at_think=True)
+        self.assertEqual(out.get("why"), "wrote on")
+
+    def test_headlines_without_a_topic(self):
+        """2.9.9: the headline feed in the phone's edition; lists and front pages left out; a Google link's own address."""
+        asked = []
+
+        def fake_http(url, data=None, timeout=20, max_bytes=0, **kw):
+            asked.append(url)
+            item = "<item><title>Bundesrat beschliesst Regeln - SRF</title><link>https://srf.example/a</link><pubDate>today</pubDate></item>"
+            return 200, {}, ("<rss>" + item * 3 + "</rss>").encode()
+        with mock.patch.object(agent, "config", return_value={"locale": "de-CH"}), mock.patch.object(agent, "http", fake_http):
+            hits, via = agent.search("", news=True)
+        self.assertEqual(via, "Google News")
+        self.assertIn("ceid=CH%3Ade", asked[0])
+        self.assertNotIn("/search?", asked[0])
+        self.assertEqual(len(hits), 3)
+        kept = agent.headlines([("Top 10 news sites", "https://x.example/top-10"), ("Top News | Times", "https://t.example/topnews/x"),
+                                ("Times", "https://t.example/"), ("Storm closes Gotthard road", "https://a.example/storm"),
+                                ("News today: Fed raises rates again", "https://b.example/fed"), ("Bundesrat beschliesst Regeln", "https://srf.example/news/ch/x")])
+        self.assertEqual([h[0] for h in kept], ["Storm closes Gotthard road", "News today: Fed raises rates again", "Bundesrat beschliesst Regeln"])
+        token = base64.urlsafe_b64encode(bytes([8, 19, 34, 40]) + b"https://www.example.org/news/a-story-1" + bytes([210, 1, 0])).decode().rstrip("=")
+        self.assertEqual(agent.google_link(f"https://news.google.com/rss/articles/{token}?oc=5"), "https://www.example.org/news/a-story-1")
+
+    def test_a_test_gives_way_to_a_waiting_automation(self):
+        """2.9.9: between two models a running test lets a waiting automation have the Tiiny, then goes on."""
+        said, events = [], []
+        agent.RUN_LOCK.acquire()
+        agent.CURRENT_JOB["id"] = "job1"
+        agent.JOB_BEFORE["job1"] = []
+        with agent.LOCK:
+            agent.AUTO_WAITING["normal:a1"] = "Morning news"
+
+        def automation():
+            got = agent.RUN_LOCK.acquire(timeout=10)
+            with agent.LOCK:
+                agent.AUTO_WAITING.pop("normal:a1", None)
+            events.append("automation ran" if got else "automation gave up")
+            if got:
+                agent.RUN_LOCK.release()
+        th = threading.Thread(target=automation)
+        th.start()
+        try:
+            with mock.patch.object(agent, "check_stop", lambda *a, **k: None):
+                agent.give_way("job1", said.append)
+            events.append("test goes on")
+            th.join(5)
+            self.assertEqual(events, ["automation ran", "test goes on"])
+            self.assertTrue(agent.RUN_LOCK.locked())  # the test has the Tiiny again
+            self.assertIn('paused for the automation "Morning news"', said[0])
+        finally:
+            agent.CURRENT_JOB["id"] = None
+            agent.JOB_BEFORE.pop("job1", None)
+            if agent.RUN_LOCK.locked():
+                agent.RUN_LOCK.release()

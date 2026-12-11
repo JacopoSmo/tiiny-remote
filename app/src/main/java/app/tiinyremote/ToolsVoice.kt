@@ -63,7 +63,7 @@ internal fun Tools.speechDirect(c: DeviceClient, model: String): Pair<DeviceClie
     val port = (0 until a.length()).mapNotNull { a.optJSONObject(it) }
         .firstOrNull { it.optString("model_id") == model }?.optInt("port", 0)?.takeIf { it > 0 }
     val host = android.net.Uri.parse(c.base).host
-    if (port == null || host == null) null
+    if (port == null || host == null || !Net.plainOk(java.net.URL("http", host, port, "/"))) null
     else {
         java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, port), 2000) }
         val d = DeviceClient("http://$host:$port", "") // the model's own port takes no key
@@ -94,7 +94,7 @@ internal fun Tools.ownPort(c: DeviceClient, model: String): DeviceClient? = try 
     val port = (0 until a.length()).mapNotNull { a.optJSONObject(it) }
         .firstOrNull { it.optString("model_id") == model }?.optInt("port", 0)?.takeIf { it > 0 }
     val host = android.net.Uri.parse(c.base).host
-    if (port == null || host == null) null
+    if (port == null || host == null || !Net.plainOk(java.net.URL("http", host, port, "/"))) null
     else {
         java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, port), 2000) }
         DeviceClient("http://$host:$port", "")

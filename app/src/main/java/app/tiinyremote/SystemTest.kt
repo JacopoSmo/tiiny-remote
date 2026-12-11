@@ -4,12 +4,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -63,7 +66,12 @@ fun Tests.systemTest(vm: MainViewModel, nightly: Boolean = false) {
     scope.launch {
         val out = ArrayList<SysCheck>()
         try {
-            systemChecks(app, vm.settings, vm, nightly) { c -> out += c; _system.value = _system.value.copy(checks = out.toList()) }
+            systemChecks(app, vm.settings, vm, nightly) { c ->
+                // A check reported again (the Tiiny after its unlock) takes its earlier line's place.
+                val i = out.indexOfFirst { it.name == c.name }
+                if (i >= 0) out[i] = c else out += c
+                _system.value = _system.value.copy(checks = out.toList())
+            }
         } finally {
             val done = SystemReport(out.toList(), _system.value.at, running = false)
             _system.value = done
@@ -146,6 +154,13 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                     var waited = 0
                     // Until it answers unlocked (its services restart after the login), or the unlock stopped; 5 minutes at most.
                     while (waited < 300 && vm.state.value.device != DeviceState.ONLINE && (waited < 6 || vm.state.value.unlocking)) { kotlinx.coroutines.delay(2_000); waited += 2 }
+                    // Unlocked by the test itself: the lines above no longer say "locked", and what follows isn't
+                    // skipped for it (5.8.28).
+                    if (vm.state.value.device == DeviceState.ONLINE && locked502) {
+                        locked502 = false
+                        add(SysCheck("Tiiny (address, API key)", "ok", "accepted, once unlocked"))
+                        add(SysCheck("TiinyOS", "skip", "was locked when asked; read at the next test"))
+                    }
                     add(
                         when {
                             vm.state.value.device == DeviceState.ONLINE -> SysCheck("Unlock Tiiny", "ok", "was locked; unlocked now")
@@ -220,7 +235,11 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                     else SysCheck("Night shift", "ok", "on, %02d:00 to %02d:00".format(s.nightFrom, s.nightTo)),
                 )
                 // The agent's own night check (agent 2.9.5), run now: what the NAS reaches.
-                if (NasAgent.features(conn)?.contains("check") == true) check("NAS: night check") {
+                // The line is always there (5.8.28: with no answer to "what can you do" it was missing without a word).
+                val feats = runCatching { NasAgent.features(conn) }.getOrNull()
+                if (feats == null) add(SysCheck("NAS: night check", "skip", "the agent didn't say what it can do"))
+                else if ("check" !in feats) add(SysCheck("NAS: night check", "skip", "needs NAS agent 2.9.5 or newer"))
+                else check("NAS: night check") {
                     val r = NasAgent.check(conn, now = true, nightly = nightly)
                     val items = r.optJSONArray("items")
                     // The NAS's Tiiny and NPU checks fail for the same lock: not counted again.
@@ -289,6 +308,7 @@ private const val NEWEST_TEXT = "the newest is"
 private fun fetchStart(url: String): Pair<Int, String> {
     val u = java.net.URL(url)
     if (u.protocol != "https" && u.protocol != "http") throw MediaException("not a web address")
+    Net.check(u, "The calendar link") // the link is a secret: plain http only at home (5.8.28)
     val c = u.openConnection() as java.net.HttpURLConnection
     c.connectTimeout = 10_000
     c.readTimeout = 20_000
@@ -342,9 +362,16 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
     Explain("One tap runs every Test button of the app: the Tiiny, unlocking, token count, Store, live channels, email, " +
             "calendars, NAS agent, web search, SearXNG, app updates and VPN. It only reads (it unlocks only a locked " +
             "Tiiny). ✗ says why and what to do; the list also goes to the log, and the last check is kept here.")
-    OutlinedButton(onClick = { st.tests.systemTest(vm) }, enabled = !report.running, modifier = Modifier.whyOff(off(report.running to "Checking already…")).fillMaxWidth()) {
-        BtnLabel(if (report.running) "Checking…" else "Run the system test", symbol = "🩺", note = "Checks every connection the app uses, one after the other")
+    var info by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(onClick = { st.tests.systemTest(vm) }, enabled = !report.running, modifier = Modifier.whyOff(off(report.running to "Checking already…")).weight(1f)) {
+            BtnLabel(if (report.running) "Checking…" else "Run the system test", symbol = "🩺", note = "Checks every connection the app uses, one after the other")
+        }
+        androidx.compose.material3.IconButton(onClick = { info = true }, modifier = Modifier.hint("What the system test checks")) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the system test checks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
+    if (info) SystemTestInfo { info = false }
     if (report.checks.isNotEmpty()) Column(Modifier.padding(top = 4.dp)) {
         // The last check stays (also after a restart) until the next one replaces it.
         if (!report.running && report.at > 0) Text(
@@ -394,4 +421,44 @@ internal fun fixRoute(hint: String): String? = when {
     "Settings" in hint || "App updates" in hint -> "settings"
     "System test" in hint -> "systemtest"
     else -> null
+}
+
+/** ⓘ What the system test checks, line by line (5.8.28). */
+@Composable
+internal fun SystemTestInfo(onClose: () -> Unit) {
+    ScaledAlertDialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.92f),
+        title = { ClosableTitle(onClose) { Text("What the system test checks") } },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                Text("It only reads: nothing is downloaded, loaded, deleted or changed. The one exception: a Tiiny that is locked is " +
+                    "unlocked, if unlocking by itself is on and the app is open. What isn't set up is skipped (–), not failed.", style = MaterialTheme.typography.bodyMedium)
+                for ((name, what) in listOf(
+                    "Tiiny (address, API key)" to "The Tiiny answers at its address and takes your key. HTTP 502 means locked after a restart.",
+                    "TiinyOS" to "Its version, as the Tiiny reports it.",
+                    "Unlock Tiiny" to "Locked or not; a locked one is unlocked here (see above), and the lines before it are set right afterwards.",
+                    "Unlocking after a restart" to "Which way is set up: directly with the Tiiny's password, or through the NAS's login.",
+                    "NAS login (unlocking)" to "The SSH login to the NAS works (only when it's the way used).",
+                    "Token count" to "The Tiiny counts tokens for a short text (the chats' room is worked out with it).",
+                    "Model Store" to "The Store's list can be read.",
+                    "Live NPU status, Live models" to "The Tiiny's live channels (TiinyOS 0.1.61) open and send.",
+                    "Email" to "Each mailbox logs in (read-only).",
+                    "Calendars (iCal)" to "Each calendar link answers with a calendar.",
+                    "NAS agent" to "It answers over its pinned encrypted link, reaches the Tiiny, and is the version this app expects.",
+                    "Night shift" to "On or off, and its hours.",
+                    "NAS: night check" to "The agent's own check, run now: what the NAS reaches (the Tiiny, the NPU, temperatures, email, calendar, SearXNG's age, its disk).",
+                    "Temperatures" to "The NAS reads the Tiiny's sensors.",
+                    "Web search" to "A search comes back, and by which way.",
+                    "SearXNG" to "Your SearXNG answers, and how old its version is.",
+                    "App updates" to "GitHub answers, and whether a newer version is out (that shows as ✗ but is no fault).",
+                    "VPN (WireGuard)" to "Installed, allowed, on or off, and whether the phone is at home.",
+                )) Text("• $name: $what", style = MaterialTheme.typography.bodySmall)
+                Text("✗ says why and what to do; where there's a page for the fix, the hint is a button to it. The list also goes " +
+                    "to the log. The nightly run (Settings → In the background) is the same test without the unlock in the background.", style = MaterialTheme.typography.bodyMedium)
+            }
+        },
+        confirmButton = {},
+    )
 }

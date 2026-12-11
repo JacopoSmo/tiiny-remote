@@ -129,15 +129,17 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
      * The repeated-start check: a ~12,000-character text read fresh (a random mark at its very start, so nothing
      * read before can match), the same request again, and the same text with a new question.
      */
-    fun prefix(model: String, name: String): PrefixCheck {
+    fun prefix(model: String, name: String, lead: String = "Testing"): PrefixCheck {
+        // Every message of a running test starts with "Testing": the page shows ■ Stop by that (5.8.28: these three
+        // didn't, so Stop was gone for the length of the check).
         val system = "Reference ${java.util.UUID.randomUUID()}\n\n" + SpeedTexts.PREFIX_TEXT
-        show("the repeated-start check, $name (reading ${system.length / 1000}k characters fresh)…")
+        show("$lead: the repeated-start check, $name (reading ${system.length / 1000}k characters fresh)…")
         val cold = firstWord(model, system, SpeedTexts.PREFIX_Q1)
         Thread.sleep(PAUSE_MS)
-        show("the repeated-start check, $name (the same again)…")
+        show("$lead: the repeated-start check, $name (the same again)…")
         val same = firstWord(model, system, SpeedTexts.PREFIX_Q1)
         Thread.sleep(PAUSE_MS)
-        show("the repeated-start check, $name (a new question)…")
+        show("$lead: the repeated-start check, $name (a new question)…")
         val newEnd = firstWord(model, system, SpeedTexts.PREFIX_Q2)
         return PrefixCheck(name, system.length, cold, same, newEnd)
     }
@@ -199,12 +201,12 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
                 if (e.message?.startsWith("Lost the connection") == true && (++lostInRow >= 2 || onLost?.invoke() != true)) throw e
             }
             // The repeated-start check once per pair, after a run (so both models are warm), for each model.
-            if (i == 1 || (checks.isEmpty() && runs.isNotEmpty())) {
+            if (i == 1 || (checks.size < 2 && runs.isNotEmpty())) { // tried again for a model whose check failed before
                 for (m in listOf(big, small)) {
                     if (checks.any { it.model == m.testKey }) continue
                     try {
                         pause()
-                        checks += prefix(m.id, m.testKey)
+                        checks += prefix(m.id, m.testKey, "Testing$tag")
                     } catch (e: Exception) {
                         if (stopped() || e is kotlinx.coroutines.CancellationException) throw e
                         ApiLog.add("Speed test$tag: repeated-start check of ${m.name} left out (${e.message})", "Test", isProblem = true)

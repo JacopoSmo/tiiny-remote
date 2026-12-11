@@ -456,6 +456,8 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
     # with less, long tasks (summary, code, the letter) came back without a grade.
     room = grade_room(len(shown), t, len(prompt))
     body = {"model": judge["id"], "temperature": 0.0, "max_tokens": room, "messages": [{"role": "user", "content": prompt}]}
+    if isinstance(s.get("seed"), int):
+        body["seed"] = s["seed"]  # the fixed seed for the grader too (2.9.9): the same answers get the same grades
     if "qwen" in judge["id"].lower():
         # Thinking at temperature 0 is what Qwen warns makes it repeat (grading that wrote nothing after 14 min).
         del body["temperature"]
@@ -472,7 +474,8 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
         if not verdict and info.get("finish") == "length" and room < MAX_GRADE_ROOM:
             # Thought to the cap and wrote nothing: once more with the most room (2.7.9), before grading without thinking.
             log(f"Quality test: grading {t['title']}: the thinking used up its room; again with {MAX_GRADE_ROOM // 1000}k")
-            verdict, _ = chat_streamed_retry(jid, judge["id"], dict(body, max_tokens=MAX_GRADE_ROOM), lambda _m: None)
+            # Not just the same thinking for longer (2.9.9): a penalty against repeating, the way out of a loop.
+            verdict, _ = chat_streamed_retry(jid, judge["id"], dict(body, max_tokens=MAX_GRADE_ROOM, presence_penalty=0.5), lambda _m: None)
         if not verdict:
             check_stop(jid)
             # Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): graded again

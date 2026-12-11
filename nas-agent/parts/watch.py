@@ -198,7 +198,10 @@ def night_check(app):
     if [u for u in (cfg.get("ics_urls") or [cfg.get("ics_url", "")]) if isinstance(u, str) and u.strip()] and not late("Calendar"):
         try:
             r = read_calendar("today")
-            item("Calendar", "Couldn't read" not in r, "answers" if "Couldn't read" not in r else "a calendar didn't answer")
+            # One of several that failed is named in the answer's note ("calendar 2 couldn't be read"): not a tick
+            # then (2.9.9: the words looked for never matched, so it was always ticked).
+            part = bool(re.search(r"\n\(calendar \d+ couldn't be read", r))
+            item("Calendar", not part, "one of the calendars didn't answer" if part else "answers")
         except Exception as e:
             item("Calendar", False, e)
     if cfg.get("searx_url") and not late("SearXNG"):

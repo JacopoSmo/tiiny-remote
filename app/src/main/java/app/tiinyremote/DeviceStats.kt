@@ -148,6 +148,7 @@ object Stats {
             if (r != null && !r.ok && LogKeep.changed("npu_status_err", r.code, "GET /api/v1/npu/status -> HTTP "))
                 ApiLog.add("GET /api/v1/npu/status -> HTTP ${r.code}: ${r.text.take(300)}", "Device")
             if (live != null || r!!.ok) {
+                LogKeep.forget("npu_status_err") // a later outage with the same code is a new one (5.8.28)
                 val o = live ?: r!!.json()
                 if (!logged) {
                     logged = true
@@ -189,7 +190,8 @@ object Stats {
                         isProblem = !old,
                     )
                 }
-                if (issue == null) newFault = null
+                // Gone from the status: the same words coming back are a new fault (5.8.28: said only once ever).
+                if (issue == null) { newFault = null; lastIssue = null }
                 s = s.copy(
                     npuIssue = issue,
                     npuFaultNew = newFault,
@@ -250,7 +252,8 @@ object Stats {
             ""
         }
         val now = System.currentTimeMillis()
-        if (host.isNotEmpty() && (dashboardSeen || now - dashboardMissingAt > 60_000)) try {
+        // Plain http: only to a private address, as every other plain request (5.8.28: this one wasn't checked).
+        if (host.isNotEmpty() && (dashboardSeen || now - dashboardMissingAt > 60_000) && Net.plainOk(URL("http://$host:9109/"))) try {
             val conn = URL("http://$host:9109/api/stats").openConnection() as HttpURLConnection
             conn.connectTimeout = 1500
             conn.readTimeout = 2000

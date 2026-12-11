@@ -77,8 +77,16 @@ internal fun MainViewModel.startOrQueue(q: QueuedDownload) {
 internal fun MainViewModel.start(q: QueuedDownload) {
     justStarted[q.id] = System.currentTimeMillis()
     // Refused (no room, the Tiiny away): its place is free again at once, not after a minute.
-    val failed = { justStarted.remove(q.id); Unit }
-    if (q.update) modelAction("Update", q.id, "Updating ${q.name} on the Tiiny…", failed) { this.update(q.id); setUpdates { it + q.id } }
+    // A request that only timed out may well have been taken (5.8.28): then it keeps its place for the minute a new
+    // one gets, and an update stays marked as one, so nothing else starts on top of it.
+    val failed = { e: Exception ->
+        if (!Regex("(?i)timed? ?out").containsMatchIn(e.message ?: "")) {
+            justStarted.remove(q.id)
+            if (q.update) setUpdates { it - q.id }
+        }
+    }
+    if (q.update) setUpdates { it + q.id }
+    if (q.update) modelAction("Update", q.id, "Updating ${q.name} on the Tiiny…", failed) { this.update(q.id) }
     else modelAction("Download", q.id, "Downloading ${q.name} on the Tiiny…", failed) { this.download(q.id) }
 }
 
@@ -114,6 +122,9 @@ internal suspend fun MainViewModel.readDownloads() {
     val gone = before - now.map { it.id }.toSet()
     if (_updates.value.isEmpty()) _updates.value = updatePrefs.getStringSet("ids", null)?.toSet() ?: emptySet()
     if (gone.isNotEmpty() && _updates.value.any { it in gone }) setUpdates { it - gone }
+    // A mark for one the Tiiny never listed (its request was lost) goes once the minute for a new one is over.
+    val listed = now.map { it.id }.toSet()
+    if (_updates.value.any { it !in listed && !justStarted.containsKey(it) }) setUpdates { ids -> ids.filter { it in listed || justStarted.containsKey(it) }.toSet() }
     if (gone.isNotEmpty()) {
         refresh()
         // Gone from the list means finished only if it's now installed: a cancelled download is gone too.
@@ -129,7 +140,7 @@ internal suspend fun MainViewModel.readDownloads() {
     }
 }
 
-internal fun MainViewModel.modelAction(what: String, id: String, done: String, failed: () -> Unit = {}, block: TiinyApi.() -> Unit) {
+internal fun MainViewModel.modelAction(what: String, id: String, done: String, failed: (Exception) -> Unit = {}, block: TiinyApi.() -> Unit) {
     viewModelScope.launch {
         try {
             withContext(Dispatchers.IO) { api().block() }
@@ -141,7 +152,7 @@ internal fun MainViewModel.modelAction(what: String, id: String, done: String, f
         } catch (e: Exception) {
             ApiLog.add("$what $id failed: ${e.message}", "Models")
             toast("$what failed: ${e.message}")
-            failed()
+            failed(e)
         }
     }
 }

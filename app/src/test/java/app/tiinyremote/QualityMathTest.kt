@@ -111,7 +111,7 @@ class QualityMathTest {
             QualityRecord(3, "A", "B", 7.0, 40.0, emptyMap(), set = "fresh-1"),
             QualityRecord(4, "A", CHECKED_BY, 10.0, 5.0, emptyMap(), set = QualityMath.QUICK),
         ))
-        assertTrue(two, two.contains("A: Reference quality 9.0/10 (graded by itself, read with care), harder Quality set quality 7.0/10 (graded by B)"))
+        assertTrue(two, two.contains("A: Reference quality 9.0/10 (graded by itself, read with care), current harder Quality set quality 7.0/10 (graded by B)"))
         assertTrue(two, !two.contains("10.0"))
         assertTrue(s, s.contains("gpt-oss-20b: writes 21.0 tok/s alone"))
     }

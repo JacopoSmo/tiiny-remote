@@ -81,12 +81,17 @@ data class QualityRecord(
     val noThink: Set<String> = emptySet(),
     /** The tasks it answered only with twice the room to think (it ran out with the usual room). */
     val doubleRoom: Set<String> = emptySet(),
+    /** The tasks whose answer is word for word the one it gave the last time ([same]) or another one ([differ]); 5.8.28. */
+    val same: Set<String> = emptySet(),
+    val differ: Set<String> = emptySet(),
 ) {
-    fun json(): JSONObject = JSONObject().put("at", at).put("model", model).put("judge", judge).put("average", average)
-        .put("secs", secs).put("by", by).put("set", set).apply { if (note.isNotBlank()) put("note", note) }
+    fun json(): JSONObject = JSONObject().put("at", at).put("model", model).put("judge", judge).putNum("average", average)
+        .putNum("secs", secs).put("by", by).put("set", set).apply { if (note.isNotBlank()) put("note", note) }
         .put("tasks", JSONObject().apply { perTask.forEach { (k, v) -> if (!v.isNaN()) put(k, v) } })
         .apply { if (noThink.isNotEmpty()) put("no_think", JSONArray(noThink.toList())) }
         .apply { if (doubleRoom.isNotEmpty()) put("double_room", JSONArray(doubleRoom.toList())) }
+        .apply { if (same.isNotEmpty()) put("same", JSONArray(same.toList())) }
+        .apply { if (differ.isNotEmpty()) put("differ", JSONArray(differ.toList())) }
 
     companion object {
         fun from(o: JSONObject): QualityRecord {
@@ -97,6 +102,8 @@ data class QualityRecord(
                 o.optString("set", QualityMath.REFERENCE_1).ifBlank { QualityMath.REFERENCE_1 }, // kept before sets were named: the first Reference
                 o.optJSONArray("no_think")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 o.optJSONArray("double_room")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
+                o.optJSONArray("same")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
+                o.optJSONArray("differ")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
             )
         }
     }
@@ -351,8 +358,10 @@ object QualityMath {
             for ((i, m) in shown.withIndex()) {
                 val answered = raw.answers.firstOrNull { it.task == task.id && it.model == m }?.text?.isNotBlank() == true
                 val g = got[labels[i]]
-                // No answer (an error) counts as 1; an answer the grader skipped stays ungraded.
-                per[m]?.set(task.id, if (!answered) 1.0 else g?.first ?: Double.NaN)
+                // No answer (an error) counts as 1 where a grader marks the answers; an answer the grader skipped stays
+                // ungraded. In a task the app checks, no answer is "not answered" (5.8.28: it scored 1, as if the model had
+                // got it wrong, though it was the request that failed): it's offered again with the test's missing answers.
+                per[m]?.set(task.id, if (!answered) (if (task.check.isNotBlank()) Double.NaN else 1.0) else g?.first ?: Double.NaN)
                 if (g != null && g.second.isNotBlank()) notes[m]?.set(task.id, g.second)
             }
         }
@@ -416,7 +425,7 @@ object QualityMath {
     // How the NAS agent hands back what it got.
     fun rawJson(r: QualityRaw): JSONObject = JSONObject().put("judge", r.judgeName).put("set", r.set)
         .put("answers", JSONArray(r.answers.map {
-            JSONObject().put("task", it.task).put("model", it.model).put("text", it.text).put("secs", it.secs).apply { if (it.noThink) put("no_think", true); if (it.doubleRoom) put("double_room", true) }
+            JSONObject().put("task", it.task).put("model", it.model).put("text", it.text).putNum("secs", it.secs).apply { if (it.noThink) put("no_think", true); if (it.doubleRoom) put("double_room", true) }
         }))
         .put("order", JSONObject().apply { r.order.forEach { (k, v) -> put(k, JSONArray(v)) } })
         .put("verdicts", JSONObject().apply { r.verdicts.forEach { (k, v) -> put(k, v) } })
@@ -596,6 +605,10 @@ object Measured {
         // pass) says little and is left out, and a grade a model gave itself is marked.
         val grade = quality.filter { it.set != QualityMath.QUICK && it.set != QualityMath.QUICK_1 && !it.average.isNaN() }.groupBy { it.model }
             .mapValues { (_, l) -> l.groupBy { it.set }.values.map { g -> g.maxBy { it.at } } }
+        // The Quality set in use: the one tested last. Grades from earlier sets were for easier tasks and don't compare
+        // (5.8.28: a model tested only on an old set stood there with "harder Quality set 10.0").
+        val fixed = setOf(QualityMath.REFERENCE, QualityMath.REFERENCE_1, QualityMath.QUICK, QualityMath.QUICK_1)
+        val currentSet = quality.filter { it.set !in fixed }.maxByOrNull { it.at }?.set
         val models = (rates.keys + jobs.keys + grade.keys).sorted()
         if (models.isEmpty()) return ""
         val lines = models.take(40).map { m ->
@@ -604,7 +617,12 @@ object Measured {
                 code[m]?.let { "code ${SpeedMath.f(SpeedMath.median(it))} tok/s (speculative decoding: use this speed for coding tasks)" },
                 jobs[m]?.let { "helper job ${SpeedMath.f(it.average())} s" },
                 grade[m]?.joinToString(", ") { r ->
-                    (when (r.set) { QualityMath.REFERENCE -> "Reference"; QualityMath.REFERENCE_1 -> "Reference until 5.8.26"; else -> "harder Quality set" }) + " quality ${SpeedMath.f(r.average)}/10 (" +
+                    (when (r.set) {
+                        QualityMath.REFERENCE -> "Reference"
+                        QualityMath.REFERENCE_1 -> "Reference until 5.8.26"
+                        currentSet -> "current harder Quality set"
+                        else -> "an earlier, easier Quality set (not comparable with the current one)"
+                    }) + " quality ${SpeedMath.f(r.average)}/10 (" +
                         (if (r.judge == m) "graded by itself, read with care" else "graded by ${r.judge}") + ")"
                 }?.ifBlank { null },
             ).joinToString(", ").let { "$m: $it" }

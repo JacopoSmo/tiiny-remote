@@ -24,7 +24,7 @@ class RecTask(
 
 /**
  * Recommended models: which Store model is best for each task, shown as 👍 in the model menus and as a table
- * (Models → 👍). The built-in set comes from Claude's analysis of public leaderboards (3 Dec 2026); "Update with the Tiiny's AI"
+ * (Models → 👍). The built-in set comes from Claude's analysis of public leaderboards (10 Dec 2026); "Update with the Tiiny's AI"
  * has the most capable chat model on the Tiiny read the Store list and decide anew, nothing from outside needed.
  */
 object Recs {
@@ -72,23 +72,24 @@ object Recs {
     }
 
     /**
-     * Claude's analysis of 5 Dec 2026 (leaderboards and papers per task, families, the Tiiny's NPU budget, and this
+     * Claude's analysis of 5 Dec 2026, images and the helper looked at again on 10 Dec (Artificial Analysis' open-weights
+     * board of that day: Qwen-Image-2.1 1046, FLUX 3 Image Klein 1038, Z-Image Turbo 935, HiDream-O1-Image-Dev 807; the
+     * 979 belongs to HiDream-O1-Image, which the Store doesn't have) (leaderboards and papers per task, families, the Tiiny's NPU budget, and this
      * Tiiny's own speed and quality tests): replaces a
      * set reviewed before it once (see [load]); later reviews start from it.
      */
     private val BUILT_IN = RecSet(
-        "5 Dec 2026, two picks", "Claude's analysis",
+        "10 Dec 2026, two picks", "Claude's analysis",
         listOf(
             Rec("chat", "RadixArk/DaisyRose-27B-Turbo", "Qwen3.8 + RL on agent tasks; best here: 9.6 / 8.8; 56%, fits at 99%"),
             Rec("chat", "Qwen/Qwen3.8-27B", "GPQA 89.2, LiveCodeBench 90.3; 52%: most room beside 43% kept"),
             Rec("chatfast", "ornith-ai/Ornith-1.5-35B-A3B-Turbo", "MoE, 2.3× faster here; 8.6 / 8.0, SWE-bench V. 79"),
             Rec("chatfast", "Qwen/Qwen3.6-35B-A3B-Turbo", "MoE, as fast; 8.0 / 8.0 here"),
-            Rec("helper", "Qwen/Qwen3.5-9B-Turbo", "GPQA 81.7, best under 10B; 24% NPU"),
-            Rec("helper", "Qwen/Qwen3-4B-Instruct-2507", "no thinking: replies at once; 25% NPU"),
-            Rec("image", "Qwen/Qwen-Image-2.1", "#1 open model, Artificial Analysis image arena"),
-            Rec("image", "HiDream-ai/HiDream-O1-Image-Dev", "near the top of open models, 16% NPU"),
-            Rec("edit", "Qwen/Qwen-Image-2.1", "#1 open model for image editing"),
-            Rec("edit", "HiDream-ai/HiDream-O1-Image-Dev", "edits too, 16% NPU"),
+            Rec("helper", "Qwen/Qwen3.5-9B-Turbo", "helper job 11.4 s here (4B: 18 s), 9.0 quality; 24% NPU"),
+            Rec("image", "Qwen/Qwen-Image-2.1", "AA open-weights Elo 1046, the best the Store has"),
+            Rec("image", "black-forest-labs/flux-3-image-klein", "AA open-weights Elo 1038 (Qwen-Image-2.1 1046), 22% NPU"),
+            Rec("edit", "Qwen/Qwen-Image-2.1", "AA editing Elo 1074, first of the open models"),
+            Rec("edit", "black-forest-labs/flux-3-image-klein", "edits with up to 10 references; maker's tests only, 22% NPU"),
             Rec("pe_t2i", "Qwen/Qwen-Image-2.1-PE-T2I", "made for Qwen-Image's prompts"),
             Rec("pe_i2i", "Qwen/Qwen-Image-2.1-PE-I2I", "made for Qwen-Image's edits"),
             Rec("q_extend", "fal/FLUX.2-klein-4B-Outpaint", "trained for exactly this"),
@@ -570,8 +571,9 @@ object Recs {
                 Work.labelled("Reviewing the recommended models (${n + 1} of ${rs.size}: ${r.label})") {
                     round(c, model, mode, prompt, "${n + 1} of ${rs.size}", p, settings, r.research.map { shortName(it.id) })
                 }
-            } catch (e: MediaException) {
-                if (p.cancelled()) throw e
+            } catch (e: Exception) {
+                // Any failure of one round (a broken connection too, 5.8.28) costs that round, not the whole review.
+                if (p.cancelled() || e is kotlinx.coroutines.CancellationException) throw e
                 ApiLog.add("Recommendation review, round ${n + 1} (${r.label}): ${e.message}; those picks stay", "Models", isProblem = true)
                 null
             }

@@ -17,7 +17,7 @@ JOBS_F = os.path.join(DATA, "jobs.json")
 JOBS_DIR = os.path.join(DATA, "jobs")
 NIGHT_F = os.path.join(DATA, "night.json")
 JOB_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
-JOB_KINDS = ("decision", "speed", "quality", "image", "video", "music", "speech", "chat")
+JOB_KINDS = ("temperature", "decision", "speed", "quality", "image", "video", "music", "speech", "chat")
 JOB_WAKE = threading.Event()
 JOB_STOP = {}            # job id → "step" (after the current step) or "now"
 JOB_CONNS = set()        # the running job's open connections to the Tiiny (Stop now closes them)
@@ -328,8 +328,51 @@ def wait_loaded(jid, model, limit=12 * 60):
     raise RuntimeError(f"{model.split('/')[-1]} didn't finish loading.")
 
 
+AUTO_WAITING = {}  # automation id -> its name, while it waits for the Tiiny (RUN_LOCK)
+JOB_BEFORE = {}    # job id -> the models loaded before it began (what a pause for an automation puts back)
+GIVE_WAY_S = 30 * 60
+
+
+def give_way(jid, say):
+    """Between a test's models (2.9.9): an automation that waits for the Tiiny runs now, with the models that were
+    loaded before the test; then the test goes on (its next model is loaded onto a clean slate anyway). Before, the
+    automation waited 15 minutes behind a long test and then gave up."""
+    with LOCK:
+        waiting = list(AUTO_WAITING.values())
+    if not waiting or CURRENT_JOB["id"] != jid or not RUN_LOCK.locked():
+        return
+    names = ", ".join(f'"{n}"' for n in waiting[:2]) + (" and more" if len(waiting) > 2 else "")
+    say(f"paused for the automation {names}")
+    log(f"Job {jid}: paused between two models for the automation {names}")
+    before = JOB_BEFORE.get(jid)
+    if before:
+        load_back(before)
+        for m in before:
+            try:
+                wait_loaded(jid, m, limit=6 * 60)
+            except (Stopped, NightOver):
+                raise
+            except Exception as e:  # noqa: BLE001 - the automation says what it lacks
+                log(f"Job {jid}: {m.split('/')[-1]} didn't come back for the automation ({e})")
+    RUN_LOCK.release()
+    try:
+        until = time.time() + GIVE_WAY_S
+        time.sleep(2)  # the automation takes the Tiiny
+        while time.time() < until:
+            with LOCK:
+                if not AUTO_WAITING and not RUNNING:
+                    break
+            time.sleep(3)
+    finally:
+        RUN_LOCK.acquire()
+    check_stop(jid)
+    say("going on after the automation")
+    log(f"Job {jid}: going on")
+
+
 def only_loaded(jid, models, say):
     """Only these models on the Tiiny: the others unloaded, the missing ones loaded (and waited for)."""
+    give_way(jid, say)
     for m in running_ids() - set(models):
         say(f"unloading {m.split('/')[-1]}")
         call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)

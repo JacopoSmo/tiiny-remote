@@ -21,7 +21,6 @@ class TiinyApp : Application(), androidx.lifecycle.ViewModelStoreOwner {
         // (the weekly backup, say) that could otherwise send them on still unsealed.
         Backup.applySecrets(this)
         Sampling.init(this) // each model's own sampling values (5.8.27)
-        TempTest.init(this)
         CodeSeal.init(this) // Code and project files sealed while the app lock is on (5.8.21)
         Pace.init(this)
         // Stay connected (5.8.22): the checks start with the app, not with its screen, so they go on also when Android
@@ -47,6 +46,9 @@ class TiinyApp : Application(), androidx.lifecycle.ViewModelStoreOwner {
         val p = getSharedPreferences("crash", MODE_PRIVATE)
         if (p.getBoolean("tls_loading", false)) {
             p.edit().putBoolean("tls_loading", false).putBoolean("tls_skipped", true).commit()
+            // Not for the NAS agent's and the email's connections either (5.8.28: only the default was left out, so the
+            // first contact with the NAS loaded the library after all).
+            Tls.skip = true
         } else {
             p.edit().putBoolean("tls_loading", true).commit()
             Tls.install()

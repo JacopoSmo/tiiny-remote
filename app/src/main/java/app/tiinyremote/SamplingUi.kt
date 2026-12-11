@@ -47,7 +47,8 @@ internal fun SamplingBlock(m: ModelInfo) {
         keep(when (it) {
             "card" -> null
             "long" -> Sampling.LONG
-            else -> own ?: Sampling.LONG.copy(longOnly = false) // starts from what's set now
+            // The values you typed before (kept in their own slot); none yet: starts from what's set now.
+            else -> Sampling.slot(m.id) ?: own ?: Sampling.LONG.copy(longOnly = false)
         })
     }
     val o = own
@@ -61,19 +62,32 @@ internal fun SamplingBlock(m: ModelInfo) {
                 val t = think.toDoubleOrNull() ?: return
                 val a = answer.toDoubleOrNull() ?: return
                 val p = penalty.toDoubleOrNull() ?: return
-                keep(Sampling.Own(Sampling.temp(t), Sampling.temp(a), p.coerceIn(0.0, 2.0), o.longOnly))
+                Sampling.Own(Sampling.temp(t), Sampling.temp(a), p.coerceIn(0.0, 2.0), o.longOnly).let { keep(it); Sampling.keepSlot(m.id, it) }
             }
-            Field(think, { think = number(it); save() }, "Temperature while thinking (0.05 to 2)")
-            Field(answer, { answer = number(it); save() }, "Temperature for the answer (0.05 to 2)")
-            Field(penalty, { penalty = number(it); save() }, "Penalty for the one try after a loop (0 to 2)")
+            // ↺ at the left of each box: that value back to the long-task profile's (0.93, 0.7, 0.5).
+            @Composable
+            fun box(value: String, label: String, standard: Double, set: (String) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.IconButton(
+                    onClick = { set(Sampling.num(standard)); save() }, enabled = value != Sampling.num(standard),
+                    modifier = Modifier.hint("Back to ${Sampling.num(standard)}, the long-task value"),
+                ) { SignText("↺", color = if (value != Sampling.num(standard)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)) }
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Field(value, { set(number(it)); save() }, label) }
+            }
+            box(think, "Temperature while thinking (0.05 to 2)", Sampling.LONG.think) { think = it }
+            box(answer, "Temperature for the answer (0.05 to 2)", Sampling.LONG.answer) { answer = it }
+            box(penalty, "Penalty for the one try after a loop (0 to 2)", Sampling.LONG.penalty) { penalty = it }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Only for long tasks", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(10.dp))
-            Switch(checked = o.longOnly, onCheckedChange = { keep(o.copy(longOnly = it)) })
+            Switch(checked = o.longOnly, onCheckedChange = { on -> o.copy(longOnly = on).let { keep(it); if (preset == "own") Sampling.keepSlot(m.id, it) } })
         }
     }
-    Explain("Higher is looser, lower is tighter. A round that thinks gets the thinking temperature, a round that only answers the " +
-        "answer one (a request carries one temperature). Long tasks: Automate, Code's Build, jobs on the NAS. " +
-        "Test → Temperature test measures what it does on your Tiiny.")
+    Explain("Temperature is how freely the model picks its next word: higher is looser (more ways tried, more slips), lower is " +
+        "tighter (steadier, but more likely to go round in circles while thinking). A round that thinks gets the thinking " +
+        "temperature, a round that only answers the answer one (a request carries one temperature). The penalty is used for " +
+        "the one try after the app caught the model in a loop: it makes words already used less likely (0: none). \"Only for " +
+        "long tasks\" on: these values count for Automate, Code's Build and jobs on the NAS, and chats keep the model card's; " +
+        "off: they count everywhere. ↺ sets a box back to the long-task value. Test → Temperature test measures what it does " +
+        "on your Tiiny.")
 }

@@ -280,6 +280,16 @@ def agent(a, model, steps, started):
                 result = f"Error: {e}"
             if name in PRIVATE and not result.startswith("Error"):
                 private_read = True
+            if len(result) > PART_CHARS + 200:
+                # Said, not cut without a word (2.9.9: a long email list ended mid-mail, about the 18th).
+                cut = result[:PART_CHARS]
+                if name == "read_email" and "\n\n---\n\n" in cut:
+                    cut = cut[:cut.rfind("\n\n---\n\n")]
+                    shown = cut.count("\n\n---\n\n") + 1
+                    result = cut + (f"\n\n(Only the first {shown} of {len(mails)} emails fit here. email_text number=N reads any of "
+                                    f"the {len(mails)} in full; fewer hours gives a shorter list.)")
+                else:
+                    result = cut + "\n\n(Cut here: the rest didn't fit.)"
             steps.append(f"{name}({json.dumps(args)[:80]}) → {len(result)} characters")
             messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "name": name, "content": result[:PART_CHARS + 200]})
     messages.append({"role": "user", "content": "Stop using tools. Give your final answer now with what you have."})
@@ -345,9 +355,20 @@ def run(a, app="normal"):
         RUNNING.add(aid)
     started, steps, model = time.time(), [], ""
     try:
-        # One at a time: a second automation waits (at most 15 minutes) for the first to finish.
-        if not RUN_LOCK.acquire(timeout=DEADLINE_S):
-            raise RuntimeError("Another automation or a night-shift job kept the Tiiny busy for 15 minutes; this one didn't run.")
+        # One at a time: a second automation waits (at most 15 minutes) for the first to finish. A test running on
+        # the NAS sees who waits and pauses between two of its models (2.9.9, give_way).
+        with LOCK:
+            AUTO_WAITING[aid] = a.get("name", "") or "an automation"
+        try:
+            got = RUN_LOCK.acquire(timeout=DEADLINE_S)
+        finally:
+            with LOCK:
+                AUTO_WAITING.pop(aid, None)
+        if not got:
+            # What it waited behind, by name (2.9.9), so the result says more than "busy".
+            cur = next((j for j in jobs_all() if j.get("id") == CURRENT_JOB["id"]), None)
+            behind = f'the job "{cur.get("title") or cur.get("kind")}"' if cur else "another automation"
+            raise RuntimeError(f"It waited 15 minutes behind {behind}, which kept the Tiiny busy; this run didn't happen.")
         try:
             started = time.time()
             model = pick_model(a, started)

@@ -27,6 +27,7 @@ object StreamSpeech {
         if (u.scheme != "http") return null
         val host = u.host ?: return null
         val port = if (u.port > 0) u.port else 80
+        if (!Net.plainOk(java.net.URL("http", host, port, "/"))) return null // plain http only to a private address (5.8.28)
         var player: android.media.AudioTrack? = null
         val pcm = java.io.ByteArrayOutputStream()
         var rate = 0

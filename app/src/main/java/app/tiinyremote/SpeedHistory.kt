@@ -84,7 +84,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                         StatCol("Main t/s", { n1(it.bigRate) }, { it.bigRate }),
                         StatCol("Main code t/s", { n1(it.bigCode) }, { it.bigCode }),
                         StatCol("Main writes", { n1(it.bigDecode) + if (it.bigCodeDecode.isNaN()) "" else " / " + n1(it.bigCodeDecode) }, { it.bigDecode }),
-                        StatCol("First word", { if (it.firstWait.isNaN()) "—" else n1(it.firstWait) + " s" }, { it.firstWait }),
+                        StatCol("First word", { if (it.firstWait.isNaN()) "—" else n1(it.firstWait) + " s" }, { it.firstWait }, higherBetter = false),
                         StatCol("Draft gain", { if (it.draftGain.isNaN()) "—" else n1(it.draftGain) + "×" }, { it.draftGain }),
                         StatCol("Helper t/s", { n1(it.smallRate) }, { it.smallRate }),
                         StatCol("Together", { pc(it.together) }, { it.together }),

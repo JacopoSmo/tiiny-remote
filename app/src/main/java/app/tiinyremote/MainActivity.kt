@@ -46,8 +46,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         Shared.take(this, intent) // shared from another app (Android's share menu)
     }
 
+    /** The crash screen is up instead of the app: nothing of the app is built behind it (5.8.28: the view model was). */
+    private var crashShown = false
+
     override fun onStart() {
         super.onStart()
+        if (crashShown) return
         Background.visible = true
         AppLock.onStart(vm.state.value.settings)
     }
@@ -68,6 +72,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         CrashNote.install(this)
         // Stopped at its last start: the reason is shown (to share) instead of starting into the same crash again.
         CrashNote.startLoop(this)?.let { why ->
+            crashShown = true
             setContent { CrashScreen(why, onShare = { shareText(why) }, onStart = { CrashNote.report(this); recreate() }) }
             return
         }
@@ -172,6 +177,8 @@ object Nav {
     /** Start dictating in Chat at once (tile, widget, shortcut): when it was asked (0: not). Older than 15 s it lapses,
      *  so the microphone never starts by itself long after (a draft typed meanwhile, no speech model yet). */
     val dictate = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    /** Open Chat's file chooser at once (Start → Ask about a document): when it was asked (0: not); lapses like [dictate]. */
+    val attachFile = kotlinx.coroutines.flow.MutableStateFlow(0L)
     /** Put the copied text into Translate (tile, widget, shortcut). */
     val translateClip = kotlinx.coroutines.flow.MutableStateFlow(false)
     /** Text shared into the app, for Translate. */

@@ -5,7 +5,8 @@ import org.json.JSONObject
 /**
  * Helper or decision model for "how deeply to think" (Auto thinking)? The fast helper writes one word (LOW, MEDIUM,
  * HIGH); a d3 decision model (vllm-sr, via POST /v1/systemone) doesn't write at all: it reads the question once and
- * gives each option a probability. This test asks each chosen model (chat or classification) the same 18 questions,
+ * gives each option a probability. A chat model gets the question as quoted material to rate, not to answer (5.8.28).
+ * This test asks each chosen model (chat or classification) the same 18 questions,
  * with the depth they should get, and ranks them: fitting beside the chat model (at most 9% of the NPU) first, then
  * right answers, time and size.
  */
@@ -84,16 +85,27 @@ object DecisionTest {
     fun d3(c: DeviceClient, model: String, q: String, timeoutSec: Int = 30): Pair<String?, String> =
         decide(c, model, q, timeoutSec).let { it.depth to it.raw }
 
-    fun helper(c: DeviceClient, model: String, q: String, timeoutSec: Int = 30): String? =
+    fun helper(c: DeviceClient, model: String, q: String, timeoutSec: Int = 30): String? = helperRaw(c, model, q, timeoutSec).first
+
+    /** The depth a chat model gave [q] (null: no rating in its reply) and the reply itself. */
+    fun helperRaw(c: DeviceClient, model: String, q: String, timeoutSec: Int = 30): Pair<String?, String> =
         // 16 tokens: room for "**Medium**" or "Low." (5 cut some models off before the word).
-        Tools.chatOnce(c, model, DEPTH_SYSTEM, q.take(2000), 16, timeoutSec = timeoutSec).uppercase().let { a ->
-            when {
-                "HIGH" in a -> "high"
-                "MEDIUM" in a -> "medium"
-                "LOW" in a -> "low"
-                else -> null
-            }
-        }
+        Tools.chatOnce(c, model, DEPTH_SYSTEM, depthUser(q), 16, timeoutSec = timeoutSec).let { depthWord(it) to it }
+
+    /**
+     * The rating in a reply: exactly one of the three words, in a reply that is short or begins with it ("Low.",
+     * "**Medium**", "Depth: HIGH"). The start of an answer to the question itself that happens to hold one of the
+     * words ("The high point of…") is no rating (5.8.28: any reply with the word in it counted).
+     */
+    internal fun depthWord(reply: String): String? {
+        val words = reply.uppercase().replace(Regex("[^A-Z]+"), " ").trim().split(' ').filter { it.isNotEmpty() }
+        val found = words.filter { it == "LOW" || it == "MEDIUM" || it == "HIGH" }.distinct()
+        if (found.size != 1) return null
+        return if (words.size <= 6 || words.first() == found[0]) found[0].lowercase() else null
+    }
+
+    /** How this version asks chat models (in a record: 1 until 5.8.27, the bare question; 2 the quoted message). */
+    const val METHOD = 2
 
     /** At most this share of the NPU (percent) for a decision model: it stays loaded beside the chat model. */
     const val NPU_LIMIT = 9.0
@@ -108,14 +120,16 @@ object DecisionTest {
     fun fits(npu: Double?) = npu != null && npu <= NPU_LIMIT
 
     /** One model on all the questions (it must be loaded). */
-    fun measure(c: DeviceClient, m: ModelInfo, show: (String) -> Unit): DecisionRecord {
+    fun measure(c: DeviceClient, m: ModelInfo, stop: () -> Boolean = { false }, show: (String) -> Unit): DecisionRecord {
         val kind = kindOf(m)
         var right = 0
         var failed = 0
+        var answered = 0
         val secs = ArrayList<Double>()
         val easySent = ArrayList<Boolean>()
         var logged = false
         for ((i, qa) in QUESTIONS.withIndex()) {
+            if (stop()) throw MediaException("Stopped")
             show("${m.name}: question ${i + 1} of ${QUESTIONS.size}")
             val t0 = System.nanoTime()
             val got = try {
@@ -124,8 +138,13 @@ object DecisionTest {
                     if (!logged) { logged = true; ApiLog.add("Decision test, ${m.name}: /v1/systemone answered: ${d.raw}", "Test") }
                     easySent += d.easy >= EASY
                     d.depth
-                } else helper(c, m.id, qa.first)
+                } else helperRaw(c, m.id, qa.first).let { (depth, reply) ->
+                    // No rating in the reply: it began to answer the question itself (the first one is logged).
+                    if (depth == null) { if (answered++ == 0) ApiLog.add("Decision test, ${m.name}: answered instead of rating: \"${reply.take(80)}\"", "Test") }
+                    depth
+                }
             } catch (e: Exception) {
+                if (stop()) throw MediaException("Stopped")
                 if (kind == "classify" && easySent.size <= i) easySent += false
                 ApiLog.add("Decision test, ${m.name}: ${e.message}", "Test", isProblem = true)
                 null
@@ -139,6 +158,7 @@ object DecisionTest {
             m.npuUsage ?: Double.NaN,
             if (kind == "classify") easy.count { easySent.getOrElse(it) { false } } else -1,
             if (kind == "classify") QUESTIONS.indices.count { QUESTIONS[it].second != "low" && easySent.getOrElse(it) { false } } else -1,
+            answered = answered, v = METHOD,
         )
     }
 
@@ -149,6 +169,8 @@ object DecisionTest {
         }))
         .put("questions", org.json.JSONArray(QUESTIONS.map { org.json.JSONArray(listOf(it.first, it.second)) }))
         .put("criteria", CRITERIA).put("depth_system", DEPTH_SYSTEM).put("easy", EASY)
+        // The question as quoted material in the user message (agent 2.9.9), as the app asks from 5.8.28.
+        .put("depth_user", DEPTH_USER).put("depth_slot", DEPTH_SLOT).put("method", METHOD)
         .put("instructions", "How much should a careful assistant think before answering this message?")
         .put("state_prefix", "A user's message to a chat assistant:\n\n")
 
@@ -177,23 +199,31 @@ data class DecisionRecord(
     val at: Long, val id: String, val name: String, val kind: String, val right: Int, val asked: Int,
     val medianSec: Double, val failed: Int, val npu: Double, val easySent: Int = -1, val wrongSent: Int = -1,
     val by: String = "phone",
+    /** Chat models: how often the reply held no rating (the model began to answer the question itself); part of [failed]. */
+    val answered: Int = 0,
+    /** How it was asked ([DecisionTest.METHOD]): results of another way stand apart, they don't compare. */
+    val v: Int = 1,
 ) {
+    val current get() = v >= DecisionTest.METHOD || kind == "classify"
+
     val fits get() = DecisionTest.fits(npu.takeIf { !it.isNaN() })
 
     fun line() = "$name: $right of $asked right, " + (if (medianSec.isNaN()) "" else "${SpeedMath.f(medianSec)} s per question, ") +
         (if (npu.isNaN()) "NPU ?" else "${Math.round(npu)}% of the NPU") +
-        (if (!fits) " (too big to keep loaded)" else "") + (if (failed > 0) ", $failed without an answer" else "") +
+        (if (!fits) " (too big to keep loaded)" else "") +
+        (if (answered > 0) ", answered the question instead of rating it: $answered" else "") +
+        (if (failed - answered > 0) ", ${failed - answered} without an answer" else "") +
         if (easySent >= 0) "; easy ones to the helper: $easySent of ${asked / 3}" + (if (wrongSent > 0) ", $wrongSent harder too" else "") else ""
 
     fun json(): JSONObject = JSONObject().put("at", at).put("id", id).put("name", name).put("kind", kind).put("right", right)
-        .put("asked", asked).put("failed", failed).put("easy", easySent).put("wrong", wrongSent).put("by", by)
+        .put("asked", asked).put("failed", failed).put("easy", easySent).put("wrong", wrongSent).put("by", by).put("answered", answered).put("v", v)
         .apply { if (!medianSec.isNaN()) put("median", medianSec); if (!npu.isNaN()) put("npu", npu) }
 
     companion object {
         fun from(o: JSONObject) = DecisionRecord(
             o.optLong("at"), o.optString("id"), o.optString("name"), o.optString("kind", "chat"), o.optInt("right"),
             o.optInt("asked", DecisionTest.QUESTIONS.size), o.optDouble("median"), o.optInt("failed"), o.optDouble("npu"),
-            o.optInt("easy", -1), o.optInt("wrong", -1), o.optString("by", "phone"),
+            o.optInt("easy", -1), o.optInt("wrong", -1), o.optString("by", "phone"), o.optInt("answered", 0), o.optInt("v", 1),
         )
     }
 }

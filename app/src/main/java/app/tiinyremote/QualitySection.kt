@@ -71,7 +71,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     // Who grades each task (taskGraders) is worked out from the models on the Tiiny.
     androidx.compose.runtime.SideEffect { t.knownModels = chatModels }
     val quality by t.quality.collectAsState()
-    var chosen by remember { mutableStateOf(t.qualitySet().filter { id -> chatModels.any { it.id == id } }) }
+    // Read again once the model list is there (5.8.28: opened before it arrived, the saved selection came up empty).
+    var chosen by remember(chatModels.isEmpty()) { mutableStateOf(t.qualitySet().filter { id -> chatModels.any { it.id == id } }) }
     var results by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     val testing = quality?.startsWith("Testing") == true
@@ -85,8 +86,13 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val freshSets by t.freshSets.collectAsState()
     var setId by remember(freshSets) { mutableStateOf(t.chosenTaskSet().id) }
     val set = t.taskSet(setId)
+    // The Quick check (5.8.28: chosen here to run it again by hand) needs no grader: the app checks every answer.
+    val quick = setId == QualityMath.QUICK
     // The same grader as the tests by themselves: the Reference's kept one, else the best model by quality so far.
-    val judge = remember(s.models, history0, setId, graderTick) { t.graderFor(setId, s.models) }
+    // For the Quick check a model stands in (the request needs one named; it grades nothing).
+    val judge = remember(s.models, history0, setId, graderTick, chosen) {
+        if (quick) chatModels.firstOrNull { it.id in chosen } ?: chatModels.firstOrNull() else t.graderFor(setId, s.models)
+    }
     val history by t.qualityHistory.collectAsState()
     // ✓ / ?: has this model been graded on the chosen set of tasks?
     val gradedHere = remember(history, setId) { history.filter { it.set == setId && !it.average.isNaN() }.map { it.model }.toSet() }
@@ -117,7 +123,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     // Which tasks: the Reference (fixed, comparable over months) or the current Quality set the best model wrote.
     SettingDropdown(
         "Tasks",
-        t.taskSets().map { it.id to (it.title + if (it.id != QualityMath.REFERENCE) " · by ${it.by}" else "") },
+        t.taskSets().map { it.id to (it.title + if (it.id != QualityMath.REFERENCE && it.id != QualityMath.QUICK) " · by ${it.by}" else "") },
         setId,
     ) { setId = it; t.chooseTaskSet(it) }
     // The Reference keeps its grader, so its results compare over months; it can be changed here.
@@ -180,6 +186,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         )
     }
     fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) { NasJobState(st, "fresh"); QueueLink() } }
+    StaleNote(s, t, "quality")
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (testing) StopAsking(
             "the quality test",
@@ -191,13 +198,13 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             onClick = {
                 val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
                 if (judge != null) {
-                    val judge2 = t.secondGrader(s.models, judge, models)
-                    if (nas) t.qualityOnNas(models, judge, night = false, judge2 = judge2) else t.qualityTest(models, judge, judge2 = judge2)
+                    val judge2 = if (quick) null else t.secondGrader(s.models, judge, models)
+                    if (nas) t.qualityOnNas(models, judge, night = false, judge2 = judge2) else t.phoneStart(if (quick) "The quick check" else "The quality test") { t.qualityTest(models, judge, judge2 = judge2) }
                 }
             },
             enabled = chosen.isNotEmpty() && judge != null,
             modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).weight(1f).hint("Each chosen model answers the tasks in turn; a grader marks them"),
-        ) { Text("▶ Quality test: ${chosen.size} model${if (chosen.size != 1) "s" else ""}") }
+        ) { Text("▶ " + (if (quick) "Quick check" else "Quality test") + ": ${chosen.size} model${if (chosen.size != 1) "s" else ""}") }
         TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊", note = "All quality results so far, model by model") }
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the quality test asks")) {
             Icon(Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -205,6 +212,9 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     }
     Text(
         when {
+            quick && chosen.isEmpty() -> "Choose the models to check. Each answers the ${set.tasks.size} tasks with one right answer; the app checks them. No grader."
+            quick -> (if (nas) "On the NAS: " else "") + "Each model answers the ${set.tasks.size} tasks with one right answer; the app checks them (no grader). " +
+                "About ${Tools.fmtDuration(chosen.size * set.tasks.size * 40L + chosen.size * 60L)}; it keeps going in the background, and your models are loaded back at the end."
             judge == null -> "No chat model on the Tiiny to grade the answers."
             chosen.isEmpty() -> "Choose the models to compare. Each answers the same ${set.tasks.size} tasks; then ${judge.name} grades them."
             else -> (if (nas) "On the NAS: " else "") + "Each model answers the same ${set.tasks.size} tasks; then ${judge.name} grades each task's " +
@@ -220,7 +230,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     if (judge != null) TonightButton(
         onClick = {
             val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
-            t.qualityOnNas(models, judge, night = true, judge2 = t.secondGrader(s.models, judge, models))
+            t.qualityOnNas(models, judge, night = true, judge2 = if (quick) null else t.secondGrader(s.models, judge, models))
         },
         enabled = chosen.isNotEmpty(), modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.")),
     )
@@ -301,7 +311,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
     // Only the grader's own answers to grade (nothing missing): by the second grader, nothing asked again.
     if (missing.isEmpty() && selfGraded) {
         if (second != null && grader != null) Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { if (nas) t.qualityOnNas(emptyList(), grader, night = false, again = lq, judge2 = second) else t.qualityTest(emptyList(), grader, lq, second) }) {
+            TextButton(onClick = { if (nas) t.qualityOnNas(emptyList(), grader, night = false, again = lq, judge2 = second) else t.phoneStart("The grading") { t.qualityTest(emptyList(), grader, lq, second) } }) {
                 BtnLabel("Grade them by ${second.name}", symbol = SIGN_REFRESH, note = "The grader's own answers, graded by a second model")
             }
             TonightButton(onClick = { t.qualityOnNas(emptyList(), grader, night = true, again = lq, judge2 = second) })
@@ -312,7 +322,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
         TextButton(onClick = {
             if (grader != null) {
                 val judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)
-                if (nas) t.qualityOnNas(ask, grader, night = false, again = lq, judge2 = judge2) else t.qualityTest(ask, grader, lq, judge2)
+                if (nas) t.qualityOnNas(ask, grader, night = false, again = lq, judge2 = judge2) else t.phoneStart("The quality test") { t.qualityTest(ask, grader, lq, judge2) }
             }
         }, enabled = grader != null && ask.isNotEmpty(), modifier = Modifier.whyOff(off((grader == null) to "No grader: pick one first.", ask.isEmpty() to "Mark answers to ask again first."))) { BtnLabel("Ask only these again", symbol = SIGN_REFRESH, note = "Only the marked models answer what they missed") }
         if (grader != null) TonightButton(onClick = { t.qualityOnNas(ask, grader, night = true, again = lq, judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)) }, enabled = ask.isNotEmpty())
@@ -326,7 +336,11 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boolean, onRefresh: () -> Unit = {}) {
-    var on by remember { mutableStateOf(listOf(QualityMath.QUICK, QualityMath.REFERENCE, "quality", "gaps").associateWith { t.autoOn(it) }) }
+    var on by remember { mutableStateOf(listOf(QualityMath.QUICK, QualityMath.REFERENCE, "quality", "gaps", "decision", "temperature").associateWith { t.autoOn(it) }) }
+    val decisionLog by t.decisionHistory.collectAsState()
+    val tempLog by t.tempHistory.collectAsState()
+    val decisionOpen = remember(s.models, decisionLog) { t.decisionOwed(s.models).size }
+    val tempOpen = remember(s.models, tempLog, StateLine.tiinyOs) { t.temperatureOwed(s.models).size }
     val history by t.qualityHistory.collectAsState()
     val freshSets by t.freshSets.collectAsState()
     val chats = remember(s.models) { t.testable(s.models) }
@@ -339,7 +353,10 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
         Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). Models without results run in a night shift with nothing else queued, up to 4 a night. ${open(q.id)} without results." }
             ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
         Quad("gaps", "Gaps", "Results out of date or incomplete, tested again in a night shift with nothing else queued, one kind a night, the recommended models first: renewed tasks of the Quality set (each model answers only them, graded by their writer), the kept tests' missing answers (or a grader's own answers, by the second), Reference results of models updated since (up to 8) or graded by another grader than the kept one, Quality results of updated models (up to 4), speed pairs with \u201c—\u201d columns or an updated model (up to 8), tasks answered without thinking (asked again with twice the room, up to 4). Each gap is tried once. ${gapCount} open.", true),
-    ).sortedBy { it.second }) { // A–Z: Gaps, Quality, Quick check, Reference
+        // 5.8.28: the decision and the temperature test by themselves too.
+        Quad("decision", "Decision", "The decision test for the models that fit beside the chat model (at most ${DecisionTest.NPU_LIMIT.toInt()}% of the NPU) and have no result asked the current way, or were updated since. In a night shift with nothing else queued, up to 9 a night. $decisionOpen to test.", true),
+        Quad("temperature", "Temperature", "The temperature test for the chat models that think and have no verdict on the TiinyOS there now (again after a TiinyOS update). In a night shift with nothing else queued, up to 4 a night. $tempOpen to test.", true),
+    ).sortedBy { it.second }) { // A–Z: Decision, Gaps, Quality, Quick check, Reference, Temperature
         val can = if (needsNight) tonight else nas
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -439,7 +456,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol<QualityRecord>("Model", { it.model.substringAfterLast('/') }, cap = NAME_CAP),
                             StatCol("Grade", { g(it.average) }, { it.average }),
                         ) + set.tasks.map { t ->
-                            StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + if (t.id in it.noThink) " ✱" else if (t.id in it.doubleRoom) " ◆" else "" }, { it.perTask[t.id] })
+                            StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + (if (t.id in it.noThink) " ✱" else if (t.id in it.doubleRoom) " ◆" else "") + if (t.id in it.same) " =" else if (t.id in it.differ) " ≠" else "" }, { it.perTask[t.id] })
                         } + listOf(
                             StatCol("s per answer", { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
                             StatCol("Graded by", { it.judge.substringAfterLast('/') }, cap = NAME_CAP),
@@ -474,7 +491,10 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         ),
                     )
                 }
-                Explain("Grade: 1–10, the average of the tasks; 🏆 the best of a column. ◆ answered only with twice the room to think; ✱ answered without thinking: the model's " +
+                Explain("Grade: 1–10, the average of the tasks; 🏆 the best of a column. — not answered or not graded (a failed request in a task " +
+                        "the app checks is \"not answered\", not a 1: it's offered again under the test). = the same answer as last time, word " +
+                        "for word; ≠ another one (every answer is asked with the same seed, so a model should repeat itself: ≠ after a " +
+                        "model or TiinyOS update is expected). ◆ answered only with twice the room to think; ✱ answered without thinking: the model's " +
                         "thinking ran out of room twice, so it was asked once more with thinking off. Grades compare only within one set of tasks and " +
                         "with the same grader. The grader sees each task's answers side by side as A, B, C… in a shuffled order, not who " +
                         "wrote them; tasks with one right answer are checked by the app's code instead. One test is a small sample: " +

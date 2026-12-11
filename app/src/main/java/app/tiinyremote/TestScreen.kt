@@ -74,6 +74,9 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         // The parts fold, in alphabetical order, each with a line of where it stands (open or folded is kept).
         // A Start tile opens its part (Nav.focus); every model on the Tiiny is known to the statistics.
         androidx.compose.runtime.SideEffect { t.installedModels = s.models }
+        // A phone test held behind a job on the NAS (5.8.28): starts by itself when that's done, or now.
+        val held by t.held.collectAsState()
+        held?.let { h -> WaitingLine("the NAS's job \"${h.behind.take(40)}\"", what = "${h.what} starts", nowText = "Start now", onNow = { t.heldStart() }, onCancel = { t.heldCancel() }) }
         val focus by Nav.focus.collectAsState()
         LaunchedEffect(focus) { if (focus in TEST_PARTS) { kotlinx.coroutines.delay(400); Nav.focus.value = null } }
         val speedLog by t.speedHistory.collectAsState()
@@ -104,16 +107,17 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             SystemTestSection(s, vm, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        val temp by TempTest.state.collectAsState()
+        val temp by t.temperature.collectAsState()
+        val tempLog by t.tempHistory.collectAsState()
         Fold("temperature", "Temperature test", when {
-            temp.running -> "Running…"
-            temp.at > 0 -> "last ${fmt.format(java.util.Date(temp.at))}"
+            temp?.startsWith("Testing") == true -> "Running…"
+            tempLog.isNotEmpty() -> "last ${fmt.format(java.util.Date(tempLog.maxOf { it.at }))}"
             else -> "Nothing tested yet"
         }, open = false, openNow = focus == "temperature") {
             TempSection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        val autoOn = listOf("gaps" to "Gaps", "quality" to "Quality", QualityMath.QUICK to "Quick check", QualityMath.REFERENCE to "Reference")
+        val autoOn = listOf("decision" to "Decision", "gaps" to "Gaps", "quality" to "Quality", QualityMath.QUICK to "Quick check", QualityMath.REFERENCE to "Reference", "temperature" to "Temperature")
             .filter { t.autoOn(it.first) }.map { it.second }
         Fold("auto", "Test automations", if (autoOn.isEmpty()) "All off" else "On: " + autoOn.joinToString(", "), open = false) {
             AutoTestSwitches(s, t, nas, tonight) { vm.refreshNow() }
@@ -295,4 +299,19 @@ internal fun qualityLines(l: List<QualityRecord>) = l.take(20).map { r ->
 
 internal fun decisionLines(l: List<DecisionRecord>) = l.take(20).map { r ->
     "${COPY_DAY.format(java.util.Date(r.at))} · ${r.name}: ${r.right} of ${r.asked} right, %.1f s each, %.0f%% of the NPU".format(java.util.Locale.ROOT, r.medianSec, r.npu)
+}
+
+/**
+ * At the top of a test (5.8.28): its results that no longer hold, because a model or TiinyOS was updated since. Shown
+ * whatever the Test automations do (Gaps tries each once and then forgets it; this stays until it's measured again).
+ */
+@Composable
+internal fun StaleNote(s: UiState, t: Tests, kind: String) {
+    val speed by t.speedHistory.collectAsState()
+    val quality by t.qualityHistory.collectAsState()
+    val decision by t.decisionHistory.collectAsState()
+    val temp by t.tempHistory.collectAsState()
+    val why = remember(s.models, speed, quality, decision, temp, StateLine.tiinyOs) { t.stale(kind, s.models) }
+    if (why.isEmpty()) return
+    Text("⚠ Out of date: " + why.joinToString(" ") + " Run the test again for them.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
 }

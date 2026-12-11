@@ -28,12 +28,32 @@ def decide_depth(model, kind, q, s):
             pick = max((ranked[0][0], ranked[1][0]), key=DEPTHS.index)
         easy = probs.get("low", 1.0 if raw == "low" else 0.0)
         return pick, easy >= float(s.get("easy", 0.75))
-    # 16 tokens, as the app (5 cut some models off before the word).
-    a = chat_once(model, s.get("depth_system", ""), q[:2000], 16, timeout=30)
-    got = next((d for d in ("high", "medium", "low") if d.upper() in a.upper()), None)
+    # 16 tokens, as the app (5 cut some models off before the word). The question as quoted material in the user
+    # message where the app sends the template (2.9.9, app 5.8.28: bigger models answered the bare question).
+    template, slot = s.get("depth_user"), s.get("depth_slot") or "{message}"
+    if isinstance(template, str) and slot in template:
+        user = template.replace(slot, re.sub(r"(?i)<(\s*/?\s*)message", r"<\1 message", q[:2000]))
+    else:
+        user = q[:2000]
+    a = chat_once(model, s.get("depth_system", ""), user, 16, timeout=30)
+    got = depth_word(a)
     if got is None:
-        raise RuntimeError(f"answered {a[:40]!r}: no Low, Medium or High in it")
+        raise NoRating(f"answered {a[:80]!r}: no rating in it")
     return got, False
+
+
+class NoRating(RuntimeError):
+    """A chat model's reply held no rating: it began to answer the question itself."""
+
+
+def depth_word(reply):
+    """The rating in a reply, as the app reads it (DecisionTest.depthWord): exactly one of the three words, in a reply
+    that is short or begins with it."""
+    words = re.sub(r"[^A-Z]+", " ", str(reply).upper()).split()
+    found = list(dict.fromkeys(w for w in words if w in ("LOW", "MEDIUM", "HIGH")))
+    if len(found) != 1:
+        return None
+    return found[0].lower() if len(words) <= 6 or words[0] == found[0] else None
 
 
 DEPTHS = ["low", "medium", "high"]
@@ -66,7 +86,7 @@ def run_decision(j, say):
                 gone["npu"] = m["npu"]
             out.append(gone)
             continue
-        right = failed = 0
+        right = failed = answered = 0
         logged = False
         secs, sent = [], []
         for k, (q, want) in enumerate(qs):
@@ -78,6 +98,7 @@ def run_decision(j, say):
             except (Stopped, NightOver):
                 raise
             except Exception as e:
+                answered += isinstance(e, NoRating)
                 # Said once a model (12 lines of the same say nothing more).
                 if not logged:
                     logged = True
@@ -91,7 +112,9 @@ def run_decision(j, say):
                 right += 1
         low = [k for k, (_q, w) in enumerate(qs) if w == "low"]
         r = {"id": m["id"], "name": m.get("name", m["id"]), "kind": kind, "right": right, "asked": len(qs),
-             "median": sorted(secs)[len(secs) // 2], "failed": failed,
+             "median": sorted(secs)[len(secs) // 2], "failed": failed, "answered": answered,
+             # How it was asked: the app keeps results asked another way apart (they don't compare).
+             "v": int(s.get("method", 1)) if isinstance(s.get("depth_user"), str) else 1,
              "easy": sum(1 for k in low if sent[k]) if kind == "classify" else -1,
              "wrong": sum(1 for k, (_q, w) in enumerate(qs) if w != "low" and sent[k]) if kind == "classify" else -1}
         if isinstance(m.get("npu"), (int, float)):
@@ -100,7 +123,129 @@ def run_decision(j, say):
     return {"results": out}, f"{len(out)} of {len(models)} models tested"
 
 
-RUNNERS = {"decision": run_decision, "speed": run_speed, "quality": run_quality, "image": run_image, "video": run_video,
+# --- the temperature test, asked as the app asks it (TempTest.kt, app 5.8.28) ---
+
+def temp_ask(jid, model, messages, temp, think, stop_at_think=False, more=None, right=""):
+    """One streamed request, timed by the clock, as the app's TempTest.ask: returns its measurements and (for the
+    requests after it) the thinking's text. [stop_at_think]: asked to end where the thinking ends; cut here if it
+    writes on ("wrote on")."""
+    body = {"model": model, "messages": messages, "stream": True, "max_tokens": 6000}
+    mode = thinking_mode(model)
+    if mode == "always":
+        body["reasoning_effort"] = "medium" if think else "low"
+    else:
+        body["chat_template_kwargs"] = {"enable_thinking": bool(think and mode == "switch")}
+    if "qwen" in model.lower():
+        body.update({"top_p": 0.95 if think else 0.8, "top_k": 20})
+    body["temperature"] = temp
+    if stop_at_think:
+        body["stop"] = ["</think>"]
+    body.update(more or {})
+    out = {"secs": 0.0, "right": False, "prompt": 0, "cached": 0, "thought": False, "reasoned": False}
+    content, reasoning, wrote = [], [], False
+    t0 = time.monotonic()
+    try:
+        code, r = call("POST", "/v1/chat/completions", body, STREAM_IDLE_S, stream=True)
+    except Lost as e:
+        check_stop(jid, step_ok=False)
+        return dict(out, secs=time.monotonic() - t0, why=str(e)), ""
+    try:
+        if code >= 300:
+            return dict(out, secs=time.monotonic() - t0, why=f"HTTP {code}: {r.read(300).decode('utf-8', 'replace')}"), ""
+        for raw in r:
+            check_stop(jid, step_ok=False)
+            line = raw.decode("utf-8", "replace").strip()
+            if not line.startswith("data:"):
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            try:
+                o = json.loads(data)
+                d = ((o.get("choices") or [{}])[0]).get("delta") or {}
+            except (ValueError, AttributeError, IndexError):
+                continue
+            count_tokens(o)
+            u = o.get("usage")
+            if isinstance(u, dict):
+                out["prompt"] = int(u.get("prompt_tokens") or out["prompt"])
+                out["cached"] = int(((u.get("prompt_tokens_details") or {}).get("cached_tokens")) or out["cached"])
+            if isinstance(d.get("content"), str):
+                content.append(d["content"])
+                wrote = wrote or bool(d["content"].strip())
+            piece = d.get("reasoning_content") or d.get("reasoning")
+            if isinstance(piece, str):
+                reasoning.append(piece)
+            if stop_at_think and wrote:
+                out["why"] = "wrote on"
+                break
+    except (OSError, httpclient.HTTPException) as e:
+        check_stop(jid, step_ok=False)
+        out["why"] = f"Lost the connection to the Tiiny ({e})."
+    finally:
+        r.close()
+        r.tr_conn.close()
+        with LOCK:
+            JOB_CONNS.discard(r.tr_conn)
+    thinking = "".join(reasoning)
+    out.update(secs=time.monotonic() - t0, right=bool(right and re.search(right, "".join(content))),
+               thought=len(thinking) > 200, reasoned=bool(thinking.strip()))
+    return out, thinking
+
+
+def temp_model(jid, m, s, say):
+    """The two conversations for one loaded model: the four requests each, as far as they go (as TempTest.measure)."""
+    question, right = str(s.get("question", "")), str(s.get("right", ""))
+    names = [str(x) for x in (s.get("phases") or ["Short question", "Long conversation"])][:2]
+    think, answer = float(m.get("think", 0.93)), float(m.get("answer", 0.7))
+    phases = []
+    for name, before in zip(names, ["", str(s.get("filler", "")) + "\n\n"]):
+        q = before + question
+        say(f"{name}: one request")
+        one, _ = temp_ask(jid, m["id"], [{"role": "user", "content": q}], think, True, right=right)
+        ph = {"name": name, "one": one}
+        phases.append(ph)
+        if one.get("why"):
+            continue
+        say(f"{name}: thinking alone")
+        a, thinking = temp_ask(jid, m["id"], [{"role": "user", "content": q}], think, True, stop_at_think=True, right=right)
+        ph["a"] = a
+        if (a.get("why") and a["why"] != "wrote on") or not a["reasoned"]:
+            continue
+        say(f"{name}: the answer, continued")
+        ph["b"], _ = temp_ask(jid, m["id"], [{"role": "user", "content": q},
+                                           {"role": "assistant", "content": f"<think>\n{thinking.strip()}\n</think>\n\n"}],
+                              answer, True, more={"continue_final_message": True, "add_generation_prompt": False}, right=right)
+        say(f"{name}: the answer, handed over")
+        handed = q + str(s.get("handover_head", "\n\nYour reasoning so far:\n")) + thinking.strip() + str(s.get("handover_tail", "\n\nGive the final answer now."))
+        ph["h"], _ = temp_ask(jid, m["id"], [{"role": "user", "content": handed}], answer, False, right=right)
+    return phases
+
+
+def run_temperature(j, say):
+    """The temperature test (2.9.9): each model loaded alone in turn; the measurements go back, the app writes the report."""
+    s = j["spec"]
+    models = [m for m in (s.get("models") or []) if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"]]
+    out = []
+    for i, m in enumerate(models):
+        check_stop(j["id"])
+
+        def say_m(msg, i=i, m=m):
+            say((f"model {i + 1} of {len(models)}, " if len(models) > 1 else "") + f"{m.get('name', m['id'])}: {msg}")
+        r = {"id": m["id"], "name": m.get("name", m["id"]), "think": m.get("think", 0.93), "answer": m.get("answer", 0.7), "phases": []}
+        out.append(r)
+        try:
+            only_loaded(j["id"], [m["id"]], say_m)
+            r["phases"] = temp_model(j["id"], m, s, say_m)
+        except (Stopped, NightOver):
+            raise
+        except Exception as e:
+            log(f"Temperature test, {m.get('name')}: {e}")
+            r["error"] = str(e)[:300]
+    return {"results": out}, f"{sum(1 for r in out if not r.get('error'))} of {len(models)} models tested"
+
+
+RUNNERS = {"temperature": run_temperature, "decision": run_decision, "speed": run_speed, "quality": run_quality, "image": run_image, "video": run_video,
            "music": run_music, "speech": run_speech, "chat": run_chat}
 
 
@@ -196,6 +341,7 @@ def _run_job(j):
                 before = sorted(running_ids())
             except Exception:
                 before = None
+        JOB_BEFORE[jid] = before if before is not None else (load(NIGHT_F, {}).get(app) or {}).get("before") or []
         log(f"Job {jid} ({j.get('kind')}, {app}): started")
 
         def say(msg):
@@ -237,6 +383,7 @@ def _run_job(j):
             deleting = JOB_STOP.get(jid) == "delete"
             CURRENT_JOB["id"] = None
         NIGHT_JOBS.pop(jid, None)
+        JOB_BEFORE.pop(jid, None)
         try:
             if status == "queued":
                 job_update(jid, status="queued", started=0, progress="", summary=summary)

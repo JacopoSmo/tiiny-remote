@@ -43,17 +43,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Not before this time (the NAS was running a test): the helper's automatic loading waits. */
     @Volatile internal var helperNasWaitUntil = 0L
 
+    /** How often in a row the NAS didn't answer when the helper asked whether it's busy. */
+    @Volatile internal var helperNasSilent = 0
+
     /** Loads [model] by itself (the helper beside [main]): only if it fits; never a swap offer nobody asked for. */
     internal fun autoLoad(model: ModelInfo, main: ModelInfo) {
         viewModelScope.launch {
             // Never while a test runs on the NAS (it measures from a clean slate); unsure: not now either. Checked
             // before anything shows, and asked again in 5 minutes (said once).
             val app = getApplication<Application>()
+            // A NAS that doesn't answer is waited for once (5 minutes), then taken as off (5.8.28: with the NAS switched
+            // off, the helper never loaded by itself again).
             val nasBusy = withContext(Dispatchers.IO) {
-                NightShift.ready(app) && runCatching { NasAgent.jobs(NightShift.connectors(app), log = false).any { it.status == "running" } }.getOrDefault(true)
+                if (!NightShift.ready(app)) false
+                else runCatching { NasAgent.jobs(NightShift.connectors(app), log = false).any { it.status == "running" } }
+                    .onSuccess { helperNasSilent = 0 }
+                    .getOrElse { ++helperNasSilent < 2 }
             }
             if (nasBusy) {
-                if (helperNasWaitUntil == 0L) ApiLog.add("Helper: waits while the NAS runs a test or doesn't answer (asked again every 5 minutes)", "Models")
+                if (helperNasWaitUntil == 0L) ApiLog.add("Helper: waits while the NAS runs a test, or once while it doesn't answer (asked again in 5 minutes)", "Models")
                 helperNasWaitUntil = System.currentTimeMillis() + 5 * 60_000L
                 helperTriedFor = null
                 return@launch
@@ -220,6 +228,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Away from home, the VPN that reaches the Tiiny is WireGuard: learn its address if it isn't known yet.
             // WireGuard's address is learnt only when the app switches it on or off itself (5.8.22): another VPN that
             // happened to reach the Tiiny's address was taken for it before, and a tunnel counts for unlocking.
+            // Home is learnt here (5.8.28): the Tiiny answered with your key accepted and listed its models, with the
+            // app on screen. Unlocking by itself later needs this, the NAS agent's proof, or WireGuard.
+            if (Background.visible && cat.models.isNotEmpty()) withContext(Dispatchers.IO) { runCatching { Vpn.rememberHome(app, st.tiinyUrl) } }
             if (Background.visible) autoVpn(reachable = true) // switching opens WireGuard: only with the app on screen
             connectedNote()
         } catch (e: TiinyException) {
@@ -566,7 +577,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(swap = null) }
     }
 
-    fun unload(model: ModelInfo) {
+    fun unload(model: ModelInfo, sure: Boolean = false) {
+        // A job on the NAS may be using it (5.8.28: a tap on Unload broke a running Quick check without a word).
+        NasNow.running?.takeIf { !sure }?.let { job -> _state.update { it.copy(nasUnload = NasUnload(model, job)) }; return }
         // The helper unloaded by hand: not loaded again by itself beside the same chat models.
         if (model.id == settings.helperModel) helperPausedFor = _state.value.models.filter { it.running && it.isChat && it.id != model.id }.map { it.id }.toSet()
         // Unloading an "Always ready" model yourself means you don't want it kept: that setting goes off.
@@ -611,7 +624,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The NPU panel's "Unload all": every model off in one go; "Always ready" ones come back after you load one, or in 10 minutes. */
-    fun unloadAll() {
+    /** The answer to "the NAS is running a job: unload all the same?". */
+    fun answerNasUnload(yes: Boolean) {
+        val ask = _state.value.nasUnload ?: return
+        _state.update { it.copy(nasUnload = null) }
+        if (yes) { if (ask.model != null) unload(ask.model, sure = true) else unloadAll(sure = true) }
+    }
+
+    fun unloadAll(sure: Boolean = false) {
+        NasNow.running?.takeIf { !sure }?.let { job -> _state.update { it.copy(nasUnload = NasUnload(null, job)) }; return }
         viewModelScope.launch {
             try {
                 // Always ready doesn't load straight back what you just unloaded (it did, 4 s before Unload all, 9 Dec).
@@ -899,6 +920,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Only a new address or key makes the Tiiny's state unknown again; other settings keep "Online" as it is.
         val old = _state.value.settings
         val reconnect = s.tiinyUrl != old.tiinyUrl || s.apiKey != old.apiKey
+        if (TiinyApi.normalize(s.tiinyUrl) != TiinyApi.normalize(old.tiinyUrl)) Vpn.forgetHome(getApplication())
         _state.update { if (reconnect) it.copy(settings = s, device = DeviceState.CHECKING, deviceMessage = "") else it.copy(settings = s) }
         lastAutoUnlock = 0L
         autoUnlockFails = 0

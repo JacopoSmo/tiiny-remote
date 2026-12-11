@@ -109,6 +109,8 @@ internal fun StudioViewModel.loadMessages(id: String) {
     } catch (e: Exception) {
         // An encrypted chat that opened but can't be read: never as an empty chat (a save would delete its file).
         if (id in encrypted) { _unreadable.update { it + id }; return }
+        // A plain chat that can't be read: a copy is kept before the next save writes over it (5.8.28).
+        keepBad(chatFile(id), "A chat")
         emptyList()
     }
     _all.update { it + (id to msgs) }

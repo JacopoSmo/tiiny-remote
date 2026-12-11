@@ -91,7 +91,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
             // One of ours already waiting or running: nothing new until it's done.
             // A test of ours waiting, running, or done with its results not yet in the app: nothing new until
             // they're in (Gaps at 07:39 sent 8 Reference tests again whose new results came in 3 minutes later).
-            jobs.firstOrNull { (it.kind == "quality" || it.kind == "speed") && (it.active || it.status == "done") }?.let { j ->
+            jobs.firstOrNull { it.kind in setOf("quality", "speed", "decision", "temperature") && (it.active || it.status == "done") }?.let { j ->
                 // Said once per waiting job, not every 10 minutes.
                 if (autoWaitSaid != j.id) ApiLog.add(
                     "Tests by themselves: \"${j.title}\" " + (if (j.active) "is queued or running on the NAS" else "is done; its results aren't in the app yet") +
@@ -106,18 +106,45 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     // The version checked: a later update (another version) is checked again.
                     val versions = JSONObject(prefs.getString("quick_versions", "{}") ?: "{}")
                     for (m in todo) versions.put(m.id, m.versionLabel)
-                    prefs.edit().putLong("auto_quick_at", now).putString("quick_versions", versions.toString()).apply()
-                    markSent(QualityMath.QUICK, todo)
-                    NightShift.submit(app, "quality", "now", "Quick check · " + count(todo.size, "model"),
+                    // Asked again in half an hour whatever happens; "checked with this version" only once it's sent
+                    // (5.8.28: a submit that failed left the re-check after a model update undone for good).
+                    prefs.edit().putLong("auto_quick_at", now).apply()
+                    // With the night shift on it waits for the night like the other tests (5.8.28: sent "to run now", it
+                    // ran after the night's end and beside what the phone was doing).
+                    val whenRun = if (nightOn) "night" else "now"
+                    NightShift.submit(app, "quality", whenRun, "Quick check · " + count(todo.size, "model"),
                         qSpec(todo, todo.first(), QualityMath.QUICK_SET))
-                    ApiLog.add("Quick check: ${todo.joinToString(", ") { it.name }} sent to the NAS (runs when the Tiiny is free)", "Test")
+                    prefs.edit().putString("quick_versions", versions.toString()).apply()
+                    markSent(QualityMath.QUICK, todo)
+                    ApiLog.add("Quick check: ${todo.joinToString(", ") { it.name }} sent to the NAS (${if (nightOn) "for tonight" else "runs when the Tiiny is free"})", "Test")
                     return@launch
                 }
             }
             if (!nightOn || jobs.any { it.active && it.whenToRun == "night" }) return@launch
             val today = java.time.LocalDate.now().toString()
             if (prefs.getString("auto_night_day", "") == today) return@launch
-            val judge = bestModel(models) ?: return@launch
+            // The decision and the temperature test by themselves (5.8.28), each model tried once per version (of the
+            // model, or of TiinyOS): one that fails isn't sent again every night. True: something was queued.
+            fun queueOwn(): Boolean {
+                if (autoOn("decision")) decisionOwed(models).filter { !json("auto_tried").has("decision:${it.testKey}:${it.versionLabel}") }.take(9).takeIf { it.isNotEmpty() }?.let { todo ->
+                    prefs.edit().putString("auto_night_day", today)
+                        .putString("auto_tried", json("auto_tried").also { o -> for (m in todo) o.put("decision:${m.testKey}:${m.versionLabel}", now) }.toString()).apply()
+                    NightShift.submit(app, "decision", "night", "Decision test · " + count(todo.size, "model"), DecisionTest.spec(todo))
+                    ApiLog.add("Decision test: ${todo.joinToString(", ") { it.name }} queued for tonight", "Test")
+                    return true
+                }
+                val os = StateLine.tiinyOs.orEmpty()
+                if (autoOn("temperature")) temperatureOwed(models).filter { !json("auto_tried").has("temperature:${it.testKey}:$os") }.take(4).takeIf { it.isNotEmpty() }?.let { todo ->
+                    prefs.edit().putString("auto_night_day", today)
+                        .putString("auto_tried", json("auto_tried").also { o -> for (m in todo) o.put("temperature:${m.testKey}:$os", now) }.toString()).apply()
+                    NightShift.submit(app, "temperature", "night", "Temperature test · " + count(todo.size, "model"), TempTest.spec(todo))
+                    ApiLog.add("Temperature test: ${todo.joinToString(", ") { it.name }} queued for tonight", "Test")
+                    return true
+                }
+                return false
+            }
+            // No model graded yet: Reference and Quality can't be graded tonight, but those two need no grader.
+            val judge = bestModel(models) ?: run { queueOwn(); return@launch }
             // About 5 h: the Reference takes some 5 minutes a model plus grading, a Quality set about 25 minutes.
             for ((level, set, most) in listOf(
                 Triple(QualityMath.REFERENCE, QualityMath.REFERENCE_SET, 8),
@@ -134,6 +161,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                 ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${grader.name})", "Test")
                 return@launch
             }
+            if (queueOwn()) return@launch
             // Gaps: nothing new to test tonight, so the results out of date or incomplete (one kind a night).
             if (autoOn("gaps")) {
                 // First renewed tasks of the Quality set: every model with a result answers them alone, each task
@@ -201,8 +229,29 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
             // Said once, not every 10 minutes (15 lines in one night); "reachable again" when it answers.
             if (!autoNasLost) ApiLog.add("Tests by themselves: couldn't ask the NAS (${e.message}). Said once; the next rounds try quietly.", "Test", isProblem = true)
             autoNasLost = true
+        } finally {
+            // The 🌙 count follows what was just sent (5.8.28: it showed up to half an hour late). Only the job list.
+            if (!autoNasLost) onQueued()
         }
     }
+}
+
+/**
+ * The models the decision test is owed by (for Test automations): those that fit beside the chat model and have no
+ * result asked the current way, or were updated since their result.
+ */
+fun Tests.decisionOwed(models: List<ModelInfo>): List<ModelInfo> {
+    val seen = json("result_versions")
+    return DecisionTest.candidates(models).filter { DecisionTest.fits(it.npuUsage) }.filter { m ->
+        _decisionHistory.value.none { it.id == m.id && it.current } ||
+            (seen.has("decision:${m.testKey}") && seen.optString("decision:${m.testKey}") != m.versionLabel)
+    }
+}
+
+/** The chat models that think and have no temperature verdict on the TiinyOS there now (unknown version: none owed). */
+fun Tests.temperatureOwed(models: List<ModelInfo>): List<ModelInfo> {
+    val os = StateLine.tiinyOs?.takeIf { it.isNotBlank() } ?: return emptyList()
+    return testable(models).filter { it.thinks }.filter { m -> _tempHistory.value.none { it.id == m.id && it.os == os && it.verdict in setOf("works", "no") } }
 }
 
 /** The models chosen for the quality test (ids, in order). */
@@ -237,8 +286,22 @@ fun Tests.keepQuality(
     val raw = QualityCheck.apply(raw1, tasks).let { if (QualityMath.allChecked(tasks)) it.copy(judgeName = CHECKED_BY) else it }
     // When the test ran (a NAS job's end), not when it was brought in: "latest" follows the tests' order.
     val at = ranAt.takeIf { it > 0 } ?: System.currentTimeMillis()
+    // The same answer as last time? The seed is fixed (5.8.27), so a model should repeat itself word for word; where
+    // it doesn't, the model, the Tiiny or its thinking changed (5.8.28). Only a mark of each answer is kept, not its text.
+    val marks = json("quality_answer_marks")
+    val sameAs = HashMap<String, MutableSet<String>>()
+    val differs = HashMap<String, MutableSet<String>>()
+    for (a in raw.answers) {
+        if (a.text.isBlank()) continue
+        val key = "${raw.set}:${a.model}:${a.task}"
+        val mark = java.security.MessageDigest.getInstance("SHA-256").digest(a.text.trim().toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+        if (marks.has(key)) (if (marks.optString(key) == mark) sameAs else differs).getOrPut(a.model) { HashSet() }.add(a.task)
+        marks.put(key, mark)
+    }
+    prefs.edit().putString("quality_answer_marks", marks.toString()).apply()
     var recs = QualityMath.records(raw, at, by, tasks).map {
-        it.copy(note = note, noThink = QualityMath.noThinkTasks(raw, it.model), doubleRoom = QualityMath.doubleRoomTasks(raw, it.model))
+        it.copy(note = note, noThink = QualityMath.noThinkTasks(raw, it.model), doubleRoom = QualityMath.doubleRoomTasks(raw, it.model),
+            same = sameAs[it.model].orEmpty(), differ = differs[it.model].orEmpty())
     }
     val graded = recs.associate { it.model to it.perTask }
     if (gapTest) {
@@ -252,6 +315,7 @@ fun Tests.keepQuality(
                 judge = if (last.judge == r.judge) r.judge else QualityMath.PER_TASK,
                 noThink = (last.noThink - gaps) + r.noThink,
                 doubleRoom = (last.doubleRoom - gaps) + r.doubleRoom,
+                same = (last.same - gaps) + r.same, differ = (last.differ - gaps) + r.differ,
                 note = listOf(last.note, note, if (redo.isNotEmpty() && open.isEmpty()) "asked again with more room to think" else "renewed tasks answered anew").filter { it.isNotBlank() }.distinct().joinToString(" · "),
             )
         }
@@ -280,6 +344,7 @@ fun Tests.keepQuality(
     if (replaces > 0 && json("gaps_tried").has("inc:$replaces")) prefs.edit().putString("gaps_tried", json("gaps_tried").put("inc:$at", at).toString()).apply()
     prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
     _qualityHistory.value = list
+    noteOs("quality")
     noteVersions(recs.mapNotNull { r -> versionOf(r.model)?.let { "${r.set}:${r.model}" to it } }.toMap())
     val summary = QualityMath.summary(raw, tasks)
     val regradedOwn = before != null && before.verdicts2.isEmpty() && raw.verdicts2.isNotEmpty()
@@ -361,7 +426,8 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thi
  */
 internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: String = "", answers: Int = 1): String {
     val room = gradeRoom(answers, reasoning = title.contains("reason", ignoreCase = true), long = prompt.length >= LONG_GRADE_CHARS)
-    val body = JSONObject().put("model", judge).put("stream", true).put("max_tokens", room)
+    // The fixed seed for the grader too (5.8.28): the same answers get the same grades next month.
+    val body = JSONObject().put("model", judge).put("stream", true).put("max_tokens", room).put("seed", QUALITY_SEED)
         .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
     // Steady grades at temperature 0, except Qwen models: thinking at 0 is what Qwen warns makes them repeat (a
     // grading that wrote nothing after 14 minutes); they get Qwen's own sampling.
@@ -382,12 +448,15 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
     if (done.finish == "length" && room < MAX_GRADE_ROOM) {
         ApiLog.add("Quality test: grading $title: the thinking used up its room; again with ${MAX_GRADE_ROOM / 1000}k", "Test")
         body.put("max_tokens", MAX_GRADE_ROOM)
+        // Not just the same thinking for longer (5.8.28): a penalty against repeating, the way out of a loop.
+        body.put("presence_penalty", 0.5)
         val more = Work.labelled("Quality test: grading $title (more room)") { c.streamChat(body, { _, _ -> }, { qualityStop }) }.content
         if (more.withoutThinking().isNotBlank() || qualityStop) return more
     }
     // Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): again without thinking.
     ApiLog.add("Quality test: the grader wrote nothing; grading again without thinking", "Test")
     Tools.thinking(body, Tools.thinkingMode(c, judge), on = false)
+    body.remove("presence_penalty")
     return Work.labelled("Quality test: grading $title (no thinking)") { c.streamChat(body, { _, _ -> }, { qualityStop }) }.content
 }
 
@@ -426,7 +495,15 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                         if (qualityStop) break
                         val todo = tasks.filter { t -> given.none { it.task == t.id && it.model == m.testKey } }
                         if (todo.isEmpty()) continue
-                        onlyLoaded(c, listOf(m), ::show, p)
+                        // A model that won't load costs its own answers, not everybody's (5.8.28).
+                        try {
+                            onlyLoaded(c, listOf(m), ::show, p)
+                        } catch (e: Exception) {
+                            if (qualityStop) throw e
+                            ApiLog.add("Quality test: ${m.name} couldn't be loaded (${e.message}): its tasks stay unanswered", "Test", isProblem = true)
+                            for (t in todo) { asked += t.id; answers += QualityAnswer(t.id, m.testKey, "", 0.0) }
+                            continue
+                        }
                         for ((k, task) in tasks.withIndex()) {
                             if (task !in todo) continue
                             asked += task.id
@@ -468,7 +545,18 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                     val toGrade = tasks.filter { it !in keep && it !in checked }
                     for ((g, its) in toGrade.groupBy { graderOf(it).id }.map { (_, l) -> graderOf(l.first()) to l }) {
                         if (qualityStop) break
-                        onlyLoaded(c, listOf(g), ::show, p)
+                        // A grader that won't load leaves its tasks ungraded (asked again as a gap), the answers kept.
+                        try {
+                            onlyLoaded(c, listOf(g), ::show, p)
+                        } catch (e: Exception) {
+                            if (qualityStop) throw e
+                            ApiLog.add("Quality test: the grader ${g.name} couldn't be loaded (${e.message}): its tasks stay ungraded", "Test", isProblem = true)
+                            for (task in its) {
+                                order[task.id] = again?.raw?.order?.get(task.id) ?: QualityMath.order(names, task.id, seed)
+                                verdicts[task.id] = ""
+                            }
+                            continue
+                        }
                         for (task in its) {
                             if (qualityStop) break
                             show("${g.name} grades task ${tasks.indexOf(task) + 1} of ${tasks.size}: ${task.title}")
@@ -504,7 +592,13 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                     }
                     for ((s2, its) in todo2.groupBy { secondOf(it)!!.id }.map { (_, l) -> secondOf(l.first())!! to l }) {
                         if (qualityStop) break
-                        onlyLoaded(c, listOf(s2), ::show, p)
+                        try {
+                            onlyLoaded(c, listOf(s2), ::show, p)
+                        } catch (e: Exception) {
+                            if (qualityStop) throw e
+                            ApiLog.add("Quality test: the second grader ${s2.name} couldn't be loaded (${e.message})", "Test", isProblem = true)
+                            continue
+                        }
                         for (task in its) {
                             if (qualityStop) break
                             show("${s2.name} grades task ${tasks.indexOf(task) + 1} of ${tasks.size}: ${task.title} (${graderOf(task).name}'s own answers)")

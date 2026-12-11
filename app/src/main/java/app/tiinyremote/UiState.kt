@@ -19,6 +19,16 @@ enum class DeviceState { NOT_CONFIGURED, CHECKING, ONLINE, LOCKED, UNAUTHORIZED,
 /** A load that needs room: [victims] are the models to unload (chosen by the app; empty: the Tiiny's own suggestion). */
 data class PendingSwap(val targetId: String, val targetName: String, val plan: Plan, val victims: List<ModelInfo> = emptyList())
 
+/** Unload [model] (null: all of them) while the NAS runs [job], which may be using it: asked first (5.8.28). */
+data class NasUnload(val model: ModelInfo?, val job: String)
+
+/** What the NAS is running now (its job's title), as the app last saw its queue; null: nothing, or not known. */
+object NasNow {
+    /** Asked each time (set by the studio view model, which reads the queue and knows how old its reading is). */
+    @Volatile var ask: () -> String? = { null }
+    val running: String? get() = ask()
+}
+
 /** [model] would join [other], with which the NPU faulted [count] times (the last at [last]). */
 data class FaultWarn(val model: ModelInfo, val other: ModelInfo, val count: Int, val last: Long)
 
@@ -33,6 +43,7 @@ data class UiState(
     val swap: PendingSwap? = null,
     /** Loading this model beside one it faulted the NPU with before: asked first (FaultLog). */
     val faultWarn: FaultWarn? = null,
+    val nasUnload: NasUnload? = null,
     /** Models the Tiiny lists but refuses to load ("not found"), remembered across app starts. */
     val unavailable: Set<String> = emptySet(),
     val unlocking: Boolean = false,

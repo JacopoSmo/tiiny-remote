@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 /**
@@ -22,6 +23,9 @@ object NightCheck {
     fun set(ctx: Context, on: Boolean) {
         prefs(ctx).edit().putBoolean("on", on).apply()
         schedule(ctx)
+        // The NAS's own 03:40 check follows the switch at once (5.8.28: only with the next other change to its settings).
+        val app = ctx.applicationContext
+        AppScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { NasAgent.push(app) } }
     }
 
     /** Now's the time: on, from 3:00 until noon (a phone offline at night catches up in the morning), not run today. */
@@ -33,6 +37,34 @@ object NightCheck {
     }
 
     fun ran(ctx: Context) = prefs(ctx).edit().putString("day", java.time.LocalDate.now().toString()).apply()
+
+    /**
+     * Can the phone reach home at all right now: the Tiiny or the NAS agent takes a connection (5.8.28)? With neither
+     * (asleep without network, away without the VPN) the test isn't run: it listed 13 ✗ that all meant "no connection".
+     * Nothing set up to reach: true (the test then says what's missing). Blocking.
+     */
+    fun reachesHome(ctx: Context, s: AppSettings): Boolean {
+        fun takes(address: String, standard: Int): Boolean? {
+            val u = runCatching { java.net.URL(TiinyApi.normalize(address)) }.getOrNull() ?: return null
+            if (u.host.isNullOrBlank()) return null
+            return runCatching { java.net.Socket().use { it.connect(java.net.InetSocketAddress(u.host, if (u.port > 0) u.port else standard), 4_000) }; true }.getOrDefault(false)
+        }
+        val tiiny = if (s.tiinyConfigured) takes(s.tiinyUrl, 80) else null
+        if (tiiny == true) return true
+        val nas = AutoStore(ctx).connectors().takeIf { it.nasReady }?.let { takes(it.nasUrl, 8765) }
+        return nas ?: tiiny ?: true
+    }
+
+    /**
+     * No connection now: not counted as the day's run (it's tried again until noon), and written down once a day as
+     * one line, "not run", instead of a list of failures.
+     */
+    fun notRun(ctx: Context): SystemReport? {
+        val today = java.time.LocalDate.now().toString()
+        if (prefs(ctx).getString("no_connection_day", "") == today) return null
+        prefs(ctx).edit().putString("no_connection_day", today).apply()
+        return SystemReport(listOf(SysCheck("Nightly System test", "skip", "not run: no connection to the Tiiny or the NAS (the phone asleep without network, or away without the VPN); tried again until noon")), System.currentTimeMillis())
+    }
 
     fun report(ctx: Context, r: SystemReport) {
         // A newer app version shows as ✗ in the test, but isn't a fault: no notification every night for it.
@@ -60,11 +92,15 @@ class NightCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         val app = applicationContext as android.app.Application
         if (!NightCheck.due(app)) return Result.success()
+        if (!kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { NightCheck.reachesHome(app, Store(app).load()) }) {
+            NightCheck.notRun(app)?.let { r -> ApiLog.add(r.text(), "Test", isProblem = false) }
+            return Result.success()
+        }
         NightCheck.ran(app)
         val at = System.currentTimeMillis()
         val out = ArrayList<SysCheck>()
         try {
-            systemChecks(app, Store(app).load(), null, nightly = true) { out += it }
+            systemChecks(app, Store(app).load(), null, nightly = true) { c -> out.removeAll { it.name == c.name }; out += c }
         } catch (e: Exception) {
             out += SysCheck("Morning check", "fail", (e.message ?: e.javaClass.simpleName).take(160))
         }

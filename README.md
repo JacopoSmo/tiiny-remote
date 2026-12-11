@@ -25,15 +25,16 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   prose), the model's own timings (writing speed alone, the wait for the first word, the draft gain for code), a real
   helper job in seconds (its summary must keep the chat's facts), the repeated start, up to 3 helpers × 9 main models in one go; the helper can load by itself
   beside a chat model it's at least 25% faster than (only if it fits). The **decision test**: chat and classification
-  models (like d3) answer the same 18 questions on how deeply to think (follow-ups are rated with the question before), ranked with those at most 9% of the NPU first
+  models (like d3) answer the same 18 questions on how deeply to think (a chat model gets the question quoted, to rate and not to answer; replies that answer instead are counted; follow-ups are rated with the question before), ranked with those at most 9% of the NPU first
   (a decision model stays loaded); the decision model is chosen there, with "Easy questions to the helper". The
   **system test** checks every connection and setting at once, read-only, with why and what to do for each ✗. The
   **temperature test** measures whether thinking and answering as two requests (so each can have its own temperature)
-  costs time on your Tiiny. The **quality test**: up to 9 models answer the same tasks, graded blind by the best
-  model by quality so far (its own answers by the second best, also afterwards for an older test); tasks with one right answer are checked by the app's code; every answer is asked with a fixed seed, so results repeat; a model whose thinking runs out of room gets twice the room, then answers without thinking. Three levels: Quick check (the
+  costs time on your Tiiny, for up to 9 models in turn, on the phone or the NAS, with statistics per model and TiinyOS version.
+  Every test says at its top when its results are out of date (a model or TiinyOS updated since). The **quality test**: up to 9 models answer the same tasks, graded blind by the best
+  model by quality so far (its own answers by the second best, also afterwards for an older test); tasks with one right answer are checked by the app's code; every answer and every grading is asked with a fixed seed, so results repeat (the statistics mark an answer that is word for word the one from last time); a model whose thinking runs out of room gets twice the room, then answers without thinking. Three levels: Quick check (the
   floor: 9 checked tasks, no grader), Reference (those 9 and 4 graded; fixed, comparable over months; renewed once in
   5.8.27) and Quality (harder: 4 written by the best model plus 6 the app makes; renewed once a month with the night shift, or when too easy; one of the top 3 can be chosen to write the whole next set or break ties). Switches let the NAS run them by itself:
-  the quick check whenever the Tiiny is free, the Reference and Quality in an empty night shift, and **Gaps** (results
+  the quick check (in the night with the night shift on, else whenever the Tiiny is free), the Reference, Quality, the decision and the temperature test in an empty night shift, and **Gaps** (results
   out of date or incomplete: updated models, another grader, speed pairs with "—" columns, the kept tests' missing
   answers, renewed Quality-set tasks, tasks answered without thinking, asked again with twice the room) when nothing is new. The Reference keeps its grader, so its results compare over months. The Test page's
   parts fold (Settings' too), each with a line of where it stands.
@@ -55,7 +56,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and a jump-to-newest button.
   🔍 Search (Chat options) and History; 🔁 Another model under an answer; an error offers its next step as a button.
-  Share to the app from others (text, images, documents); a message sent while the Tiiny can't be reached waits (⏳ Queued).
+  Share to the app from others (text, images, documents); a message sent while the Tiiny can't be reached waits (⏳ Queued), and one sent while a test, a NAS job or another answer has the Tiiny waits for that (⏳ Waiting for: …; ⏩ Send now sends it anyway), in Chat, Code and Translate.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; images and
   files attached as in Chat; the same Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room
   to think (Ask, Learn 8k–64k; Build 16k–128k) is learnt per model and depth from its own answers (shown in the thinking
@@ -98,7 +99,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Help:** a welcome tour at the first start and a ? beside every page's title. A greyed-out control says why when
   tapped; a long press on any button says what it does, without doing it.
 - **Updates:** Settings → App updates; with Beta on, each version a day before everyone (same app). Problems go to
-  the developer as a GitHub issue (Activity → 🐞 Bug reporter).
+  the developer as a GitHub issue (Activity → 🐞 Bug reporter; issues are public, so only the log's issues go, without search entries).
 - **From outside the app:** the icon's long-press menu, two widgets (quick ways in, with a
   line below: a green or red dot, the models loaded and the NPU; the Tiiny's status) and two Quick
   Settings tiles (Ask Tiiny, Translate copied).
@@ -138,11 +139,15 @@ and the NAS login for the SSH unlock fallback.
 - Plain http (the Tiiny, SearXNG, ntfy, in the app and the NAS agent) only goes to private addresses: your home
   network, the VPN (or the network you're on); anything else needs https. Names are looked up (kept 30 s). Pages the
   chat reads from the web, and the System test's plain checks, send nothing of yours and are the exception.
+- Unlocking the Tiiny by itself happens only through WireGuard or at home, where home is proved by the NAS agent's
+  pinned certificate or is a network the app remembers (5.8.28: the address range alone counted, and another Wi-Fi can
+  have the same). The remembered mark tells networks apart that share a range by chance; someone who copies your
+  network on purpose is what the NAS agent's certificate is for.
 - With the app lock on, Code projects and the chat projects' documents are sealed on the phone the same way
-  (5.8.21), and 👁 Show on a key or password asks for the lock first. Backups carry encrypted chats and sealed files
+  (5.8.21), and 👁 Show on a key or password asks for the lock first; switching the app lock off asks the phone's unlock too (5.8.28). Backups carry encrypted chats and sealed files
   opened, inside the backup's own encryption, and seal them again with the new phone's key, so they open there.
 - Screenshots and screen recordings are blocked only while a key or password shows, in an open encrypted chat and in
-  Code while a file that looks secret is open (5.8.22). The sites you allowed for chats and Code previews are listed
+  Code while a file that looks secret is open (5.8.22). A site a chat wants to read outside its results is allowed for that chat (until the app closes) or always; the sites allowed always, and those for Code previews, are listed
   in Settings → Privacy and backup, each with ⊘ Revoke. A copied key or token is marked sensitive (the keyboard and Android's preview don't show it) and cleared from
   the clipboard after 60 seconds.
 - A new backup password needs 12 characters or more; the weekly backup keeps it on the phone, sealed with its key.

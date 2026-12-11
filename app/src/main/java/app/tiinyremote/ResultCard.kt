@@ -86,7 +86,8 @@ import java.util.Locale
 import kotlin.random.Random
 
 // A result's card in the Gallery and under a tool.
-internal val TEXT_KINDS = setOf("ocr", "description", "transcript", "embedding", "rerank", "classification")
+// "answer": a chat answered on the NAS (5.8.28: its card showed the title only).
+internal val TEXT_KINDS = setOf("ocr", "description", "transcript", "embedding", "rerank", "classification", "answer")
 
 /** Made per call so a language change while the app runs is followed. */
 internal val dateFmt get() = SimpleDateFormat("d MMM, HH:mm", Locale.getDefault())
@@ -195,7 +196,7 @@ fun ResultCard(
             if (e.kind in TEXT_KINDS && e.text.isNotBlank()) {
                 SelectionContainer {
                     // A model's description or read text comes in Markdown (bold, lists, code): shown formatted.
-                    if (e.kind == "description" || e.kind == "ocr") MarkdownText(e.text) else Text(e.text)
+                    if (e.kind == "description" || e.kind == "ocr" || e.kind == "answer") MarkdownText(e.text) else Text(e.text)
                 }
             }
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

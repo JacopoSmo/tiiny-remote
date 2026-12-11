@@ -393,9 +393,9 @@ class DeviceClient(url: String, private val key: String) {
                     val fr = choice.optString("finish_reason")
                     if (fr.isNotBlank() && fr != "null") finish = fr
                     val delta = choice.optJSONObject("delta") ?: continue
-                    val c = delta.optString("content").takeIf { it != "null" } ?: ""
-                    val r = delta.optString("reasoning_content").takeIf { it != "null" }
-                        ?: delta.optString("reasoning").takeIf { it != "null" } ?: ""
+                    // JSON's null is "nothing"; the word "null" as a piece of the answer is text and stays (5.8.28).
+                    val c = delta.text("content") ?: ""
+                    val r = delta.text("reasoning_content") ?: delta.text("reasoning") ?: ""
                     delta.optJSONArray("tool_calls")?.let { tcs ->
                         for (i in 0 until tcs.length()) {
                             val tc = tcs.optJSONObject(i) ?: continue
@@ -407,8 +407,7 @@ class DeviceClient(url: String, private val key: String) {
                                 val n = f.optString("name")
                                 // Some servers repeat the whole name in every piece: add only what's new.
                                 if (n.isNotEmpty() && n != "null" && slot.name != n) slot.name += n
-                                val a = f.optString("arguments")
-                                if (a != "null") slot.args.append(a)
+                                f.text("arguments")?.let { slot.args.append(it) }
                             }
                         }
                     }
@@ -470,3 +469,6 @@ class DeviceClient(url: String, private val key: String) {
         )
     }
 }
+
+/** The text under [key]; null when it's missing or JSON's null (optString turns that into the word "null"). */
+internal fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key)

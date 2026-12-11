@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -47,12 +48,15 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     val decision by t.decision.collectAsState()
     val testing = decision?.startsWith("Testing") == true
     val candidates = DecisionTest.candidates(s.models)
-    val latest = remember(history) { history.groupBy { it.id }.mapValues { (_, l) -> l.maxBy { it.at } } }
+    // Each model's newest result asked the current way; one asked the old way only when there's nothing newer.
+    val latest = remember(history) { history.groupBy { it.id }.mapValues { (_, l) -> l.filter { it.current }.maxByOrNull { it.at } ?: l.maxBy { it.at } } }
 
     Explain("With Thinking on Auto, the decision model picks how deeply to think (Low, Medium, High) and which easy " +
             "questions the helper answers. The test asks each model 18 questions with known answers. Classification " +
             "models (like d3) only pick an option, so they're quick. Ranked first: those at most " +
             "${DecisionTest.NPU_LIMIT.toInt()}% of the NPU, as the decision model stays loaded.")
+
+    StaleNote(s, t, "decision")
 
     // The decision model: chosen here (a classification model), kept ready in Settings → Always ready.
     val deciders = s.models.filter { it.isClassifier }.sortedBy { it.name.lowercase() }
@@ -159,23 +163,35 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         }
     }
     var stats by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(
-            onClick = { if (nas) t.decisionOnNas(chosenList, night = false) else t.decisionBatch(chosenList) },
+    var info by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.FlowRow() {
+        // ■ Stop while it runs (5.8.28), on the phone and when followed on the NAS.
+        if (testing) StopAsking(
+            "the decision test",
+            "Models already through stay in 📊 Statistics; the one it is on isn't kept. Models loaded before are loaded back.",
+            onStop = { t.stopDecisionTest() },
+            modifier = Modifier.weight(1f),
+            text = "Stop the decision test",
+        ) else OutlinedButton(
+            onClick = { if (nas) t.decisionOnNas(chosenList, night = false) else t.phoneStart("The decision test") { t.decisionBatch(chosenList) } },
             enabled = chosenList.isNotEmpty() && !testing,
             modifier = Modifier.whyOff(off(chosenList.isEmpty() to "Pick models first.", testing to WhyOff.TESTING)).weight(1f).hint("Each model says, for 18 questions, how deeply to think about them"),
         ) {
             Text("▶ Decision test: ${chosenList.size} model${if (chosenList.size != 1) "s" else ""}", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All decision results so far, model by model") }
+        IconButton(onClick = { info = true }, modifier = Modifier.hint("What the decision test asks")) {
+            Icon(Icons.Filled.Info, contentDescription = "What the decision test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
+    if (info) DecisionInfo { info = false }
     TonightButton(onClick = { t.decisionOnNas(chosenList, night = true) }, enabled = chosenList.isNotEmpty())
     Explain((if (nas) "On the NAS: " else "") + "each model loads in turn and answers 18 questions; your models come back " +
             "at the end. About a minute a model.")
     decision?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "decision"); QueueLink() }
         // A failed test: its likely fix as a button (5.8.21).
-        if (Regex("(?i)failed|couldn't|can't|error|stopped").containsMatchIn(it)) NextStepButtons(it, analyse = true)
+        if (Regex("(?i)failed|couldn't|can't|error").containsMatchIn(it)) NextStepButtons(it, analyse = true)
     }
     if (stats) DecisionStatsDialog(st) { stats = false }
 }
@@ -188,7 +204,9 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val on = st.tests.installedMatcher(installedOnly.value)
     val ids = st.tests.knownIds()
     val all = all0.filter { !installedOnly.value || it.id in ids || on(it.name) }
-    val latest = all.groupBy { it.id }.values.map { l -> l.maxBy { it.at } }.sortedWith(DecisionTest.RANK)
+    // Asked as now (the question quoted, to rate); results from until 5.8.27 stand apart below: they don't compare.
+    val latest = all.filter { it.current }.groupBy { it.id }.values.map { l -> l.maxBy { it.at } }.sortedWith(DecisionTest.RANK)
+    val earlier = all.filter { !it.current }.groupBy { it.id }.values.map { l -> l.maxBy { it.at } }.sortedWith(DecisionTest.RANK)
     ScaledAlertDialog(
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
@@ -198,11 +216,13 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (all.isEmpty()) Text("No decision test yet: tick the models above and tap Test.", style = MaterialTheme.typography.bodyMedium)
                 else {
-                    StatsTable(
+                    if (latest.isEmpty()) Text("No result asked the current way yet: run the test again.", style = MaterialTheme.typography.bodyMedium)
+                    else StatsTable(
                         "Ranking", latest,
                         listOf(
                             StatCol<DecisionRecord>("Model", { it.name }, cap = NAME_CAP),
-                            StatCol("Right", { "${it.right}/${it.asked}" }, { it.right.toDouble() }),
+                            StatCol("Right", { "${it.right}/${it.asked}" }, { it.right.toDouble() / maxOf(1, it.asked) }),
+                            StatCol("Answered instead", { if (it.kind == "classify") "—" else it.answered.toString() }, { if (it.kind == "classify") null else it.answered.toDouble() }, higherBetter = false),
                             StatCol("s per question", { if (it.medianSec.isNaN()) "—" else SpeedMath.f(it.medianSec) }, { it.medianSec }, higherBetter = false),
                             StatCol("NPU", { if (it.npu.isNaN()) "—" else "${Math.round(it.npu)}%" }, { it.npu }, higherBetter = false),
                             StatCol("Fits", { if (it.fits) "✓" else "too big" }),
@@ -213,6 +233,16 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatSort("Fastest", compareBy<DecisionRecord> { if (it.medianSec.isNaN()) Double.MAX_VALUE else it.medianSec }),
                             StatSort("Smallest", compareBy<DecisionRecord> { if (it.npu.isNaN()) Double.MAX_VALUE else it.npu }),
                         ), centre = true,
+                    )
+                    if (earlier.isNotEmpty()) StatsTable(
+                        "Until 5.8.27 (asked differently: not comparable)", earlier,
+                        listOf(
+                            StatCol<DecisionRecord>("Model", { it.name }, cap = NAME_CAP),
+                            StatCol("Right", { "${it.right}/${it.asked}" }, { it.right.toDouble() / maxOf(1, it.asked) }),
+                            StatCol("s per question", { if (it.medianSec.isNaN()) "—" else SpeedMath.f(it.medianSec) }, { it.medianSec }, higherBetter = false),
+                            StatCol("NPU", { if (it.npu.isNaN()) "—" else "${Math.round(it.npu)}%" }, { it.npu }, higherBetter = false),
+                        ),
+                        listOf(StatSort("Best", DecisionTest.RANK)), centre = true,
                     )
                     val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
                     val keep = all.map { it.at }.distinct().sortedDescending().take(3).toSet()
@@ -228,7 +258,10 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         listOf(StatSort("Newest", compareByDescending<DecisionRecord> { it.at })),
                     )
                 }
-                Explain("Right: of 18 questions with a known depth (6 Low, 6 Medium, 6 High; 12 before 5.8.27). s per question: the median. NPU: its " +
+                Explain("Right: of 18 questions with a known depth (6 Low, 6 Medium, 6 High; 12 before 5.8.27). Answered instead (chat " +
+                        "models): how often the model began to answer the question instead of rating it; those count as wrong. Until " +
+                        "5.8.27 chat models got the bare question, and bigger ones answered it; now it is quoted for them to rate, so " +
+                        "those earlier results stand apart. s per question: the median. NPU: its " +
                         "share when loaded; fits = at most ${DecisionTest.NPU_LIMIT.toInt()}%, as a decision model stays loaded beside " +
                         "the chat model. Easy to helper (classification models): how many of the easy questions (a third of them) it would send to " +
                         "the helper; (+n) harder ones it would send too, the mistake that counts. Ranked: fitting first, then right " +
@@ -236,7 +269,41 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            StatsActions("Decision statistics", { DecisionTest.summary(latest) }, all.isNotEmpty(), { st.tests.clearDecisionHistory() }, onClose)
+            StatsActions("Decision statistics", { DecisionTest.summary(latest) + if (earlier.isEmpty()) "" else "\n\nUntil 5.8.27 (asked differently: not comparable):\n" + earlier.joinToString("\n") { it.line() } }, all.isNotEmpty(), { st.tests.clearDecisionHistory() }, onClose)
         },
+    )
+}
+
+/** ⓘ What the decision test asks: the 18 questions with the depth each should get, how they are asked, the ranking. */
+@Composable
+internal fun DecisionInfo(onClose: () -> Unit) {
+    ScaledAlertDialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
+        title = { ClosableTitle(onClose) { Text("What the decision test asks") } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("What it is for", style = MaterialTheme.typography.titleMedium)
+                Text("With Thinking on Auto, a small model reads each message first and says how deeply the chat model should " +
+                    "think about it: Low, Medium or High. The test finds the model that says it best and fastest.", style = MaterialTheme.typography.bodyMedium)
+                Text("How a model is asked", style = MaterialTheme.typography.titleMedium)
+                Text("A classification model (d3) gets the message and the three options, and gives each a share; unsure (its first " +
+                    "choice under 60%), the deeper of its first two counts. A chat model gets the message as quoted material with " +
+                    "\"Rate this message; do not answer it\" and must reply with one word. A reply without Low, Medium or High in it " +
+                    "counts as \"answered instead of rating\": wrong. Thinking on Auto asks in exactly the same way.", style = MaterialTheme.typography.bodyMedium)
+                Text("The ${DecisionTest.QUESTIONS.size} questions and the depth each should get", style = MaterialTheme.typography.titleMedium)
+                for (level in DecisionTest.LEVELS) {
+                    Text(level.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge)
+                    for ((q, want) in DecisionTest.QUESTIONS) if (want == level) Text("• " + q.replace("\n", " "), style = MaterialTheme.typography.bodySmall)
+                }
+                Text("The ranking", style = MaterialTheme.typography.titleMedium)
+                Text("First the models that fit beside the chat model (at most ${DecisionTest.NPU_LIMIT.toInt()}% of the NPU: the decision " +
+                    "model stays loaded). Then the share of right answers, then the median time per question, then the smaller " +
+                    "share of the NPU. For a classification model the statistics also show how many of the easy questions it would " +
+                    "hand to the helper, and how many harder ones too: the mistake that counts.", style = MaterialTheme.typography.bodyMedium)
+            }
+        },
+        confirmButton = {},
     )
 }

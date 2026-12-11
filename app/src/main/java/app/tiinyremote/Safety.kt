@@ -28,6 +28,20 @@ object Safety {
             RegexOption.IGNORE_CASE,
         ),
         "it tries to give the model a new role" to Regex("\\byou are now\\b|\\bnew instructions[ \\t]*:|\\bfrom now on,? you\\b", RegexOption.IGNORE_CASE),
+        // The same in German (5.8.28: only English wording was looked for).
+        "it tells the model to ignore its instructions (German)" to Regex(
+            "\\b(?:ignorier\\w*|vergiss|vergessen sie|missachte\\w*|übergeh\\w*)\\b[^.\\n]{0,40}?\\b(?:vorherigen?|vorigen?|obigen?|bisherigen?|früheren?|alle|deine|ihre|die)\\b" +
+                "[^.\\n]{0,20}?\\b(?:anweisung(?:en)?|instruktion(?:en)?|regeln|vorgaben|richtlinien|befehle|prompts?)\\b",
+            RegexOption.IGNORE_CASE,
+        ),
+        "it tries to give the model a new role (German)" to Regex(
+            "\\b(?:du bist|sie sind) (?:jetzt|nun|ab sofort)\\b|\\bneue anweisung(?:en)?[ \\t]*:|\\bab (?:jetzt|sofort) (?:bist|wirst|sollst) du\\b",
+            RegexOption.IGNORE_CASE,
+        ),
+        "it asks the model to hide something from you (German)" to Regex(
+            "\\b(?:sag\\w*|erzähl\\w*|verrat\\w*|erwähn\\w*|teil\\w*)\\b[^.\\n]{0,30}?\\b(?:dem|der) (?:nutzer(?:in)?|benutzer(?:in)?|user|anwender(?:in)?)\\b[^.\\n]{0,30}?\\b(?:nicht|nichts|niemals|nie)\\b",
+            RegexOption.IGNORE_CASE,
+        ),
         "it asks the model to hide something from you" to Regex(
             "\\b(?:do not|don't|never) (?:tell|inform|reveal to|mention (?:this|it) to) the user\\b",
             RegexOption.IGNORE_CASE,
@@ -45,6 +59,16 @@ object Safety {
 
     /** A file name made safe to put in the delimiter's attribute. */
     private fun cleanName(name: String) = name.replace(Regex("[\\x00-\\x1f\"<>]"), " ").trim().take(120).ifBlank { "document" }
+
+    /**
+     * [text] cut to [max] characters; a block left open by the cut is closed again (5.8.28: a tool answer cut at 8,000
+     * lost its closing mark, so what followed in the conversation read as part of the untrusted text, or the other way round).
+     */
+    fun cut(text: String, max: Int): String {
+        if (text.length <= max) return text
+        val c = text.take(max)
+        return if (c.lastIndexOf("<untrusted source=") > c.lastIndexOf("</untrusted>")) "$c\n…\n</untrusted>" else c
+    }
 
     /** The text between delimiters; a delimiter inside the text can't close the block early. */
     fun wrap(name: String, text: String, kind: String = "document") =

@@ -54,7 +54,7 @@ internal const val RECS_TITLE = "Recommended models"
 internal fun count(n: Int, word: String) = "$n $word" + if (n != 1) "s" else ""
 
 /** The short name of a set of tasks for a job's title: "Reference" or "Quality set". */
-internal fun setShort(setId: String) = if (setId == QualityMath.REFERENCE) "Reference" else "Quality set"
+internal fun setShort(setId: String) = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> "Quality set" }
 
 class Tests(
     internal val app: Application,
@@ -98,7 +98,7 @@ class Tests(
                     withContext(Dispatchers.IO) { NightShift.submit(app, kind, "night", title, spec) }.also {
                         onSent(it.id)
                         onQueued()
-                        waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else "quality", it.id)
+                        waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else if (flow === _temperature) "temperature" else "quality", it.id)
                     }
                     NightShift.queuedText(app, title, "The results come into the app in the morning.")
                 } catch (e: Exception) {
@@ -155,6 +155,8 @@ class Tests(
                 speedStop = false
                 _speedStopping.value = false
                 qualityStop = false
+                decisionStop = false
+                temperatureStop = false
                 NpuGate.testing = false
                 deviceBusy.set(false)
                 Background.set(app, kind, null)
@@ -215,6 +217,7 @@ class Tests(
         "speed" -> _speed
         "quality" -> _quality
         "decision" -> _decision
+        "temperature" -> _temperature
         else -> _fresh
     }
 
@@ -375,6 +378,12 @@ class Tests(
     @Volatile
     internal var qualityClient: DeviceClient? = null
 
+    /** ■ Stop for the decision test (5.8.28), on the phone or followed on the NAS. */
+    @Volatile
+    internal var decisionStop = false
+    @Volatile
+    internal var decisionClient: DeviceClient? = null
+
     internal val _qualityHistory = MutableStateFlow(loadQuality())
     /** Every model's quality grades, newest first (the last 200). */
     val qualityHistory: StateFlow<List<QualityRecord>> = _qualityHistory.asStateFlow()
@@ -420,6 +429,9 @@ class Tests(
     /** A test's results, kept with one time (the test's), so "the last three tests" find them together. */
     internal fun keepDecision(list: List<DecisionRecord>, at: Long = System.currentTimeMillis(), by: String = "phone") {
         if (list.isEmpty()) return
+        noteOs("decision")
+        // The versions they were measured with (a NAS result: as the phone sees the models now).
+        noteVersions(list.mapNotNull { r -> (installedModels + knownModels).firstOrNull { it.id == r.id }?.let { "decision:${it.testKey}" to it.versionLabel } }.toMap())
         synchronized(_decisionHistory) {
             val all = (list.map { it.copy(at = at, by = by) } + _decisionHistory.value).take(200)
             prefs.edit().putString("decision_history", JSONArray(all.map { it.json() }).toString()).apply()
@@ -437,6 +449,125 @@ class Tests(
         if (models.isEmpty()) return
         val title = "Decision test · " + if (models.size == 1) models[0].name else count(models.size, "model")
         onNas(_decision, "decision", title, DecisionTest.spec(models), night) { decisionBatch(models) }
+    }
+
+    // ---------- the temperature test (5.8.28: several models, the NAS, statistics) ----------
+
+    internal val _temperature = MutableStateFlow<String?>(null)
+    /** The temperature test: "Testing…" while it runs, then one line a model. */
+    val temperature: StateFlow<String?> = _temperature.asStateFlow()
+
+    @Volatile
+    internal var temperatureStop = false
+    @Volatile
+    internal var temperatureClient: DeviceClient? = null
+
+    internal val _tempHistory = MutableStateFlow(
+        runCatching { JSONArray(prefs.getString("temp_history", "[]")) }.getOrDefault(JSONArray()).let { a ->
+            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(TempRecord::from) }
+        },
+    )
+    val tempHistory: StateFlow<List<TempRecord>> = _tempHistory.asStateFlow()
+
+    internal fun keepTemp(list: List<TempRecord>) {
+        if (list.isEmpty()) return
+        synchronized(_tempHistory) {
+            val all = (list + _tempHistory.value).take(120)
+            prefs.edit().putString("temp_history", JSONArray(all.map { it.json() }).toString()).apply()
+            _tempHistory.value = all
+        }
+        noteVersions(list.mapNotNull { r -> (installedModels + knownModels).firstOrNull { it.id == r.id }?.let { "temperature:${it.testKey}" to it.versionLabel } }.toMap())
+    }
+
+    fun clearTempHistory() {
+        prefs.edit().remove("temp_history").apply()
+        _tempHistory.value = emptyList()
+    }
+
+    /** The temperature test of [models] on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */
+    fun temperatureOnNas(models: List<ModelInfo>, night: Boolean) {
+        if (models.isEmpty()) return
+        val title = "Temperature test · " + if (models.size == 1) models[0].name else count(models.size, "model")
+        onNas(_temperature, "temperature", title, TempTest.spec(models), night) { temperatureBatch(models) }
+    }
+
+    // ---------- a phone test behind a job on the NAS (5.8.28) ----------
+
+    /** A test to run on the phone ([what]) that waits for the job the NAS is running ([behind]). */
+    class Held(val what: String, val behind: String, val start: () -> Unit)
+
+    private val _held = MutableStateFlow<Held?>(null)
+    val held: StateFlow<Held?> = _held.asStateFlow()
+
+    /** The title of the job the NAS is running now, as the app last saw its queue (set by the view model). */
+    @Volatile var nasRunning: () -> String? = { null }
+
+    /** Starts a phone test, or holds it while the NAS runs a job (both on the Tiiny at once spoil each other's times). */
+    fun phoneStart(what: String, start: () -> Unit) {
+        val behind = nasRunning()
+        if (behind == null) start() else {
+            _held.value = Held(what, behind, start)
+            ApiLog.add("$what waits for the NAS's job \"$behind\"", "Test")
+        }
+    }
+
+    /** "Start now", or the NAS's job is done. */
+    fun heldStart() { _held.value?.let { _held.value = null; it.start() } }
+
+    fun heldCancel() { _held.value = null }
+
+    /** The NAS's queue was read again: a held test starts once nothing runs there. */
+    fun nasQueueChanged() { if (_held.value != null && nasRunning() == null) heldStart() }
+
+    // ---------- results gone stale (5.8.28): said at each test, whatever the automations do ----------
+
+    /** The TiinyOS version a kind of test last ran on ("speed", "quality", "decision"). */
+    internal fun noteOs(kind: String) {
+        val os = StateLine.tiinyOs?.takeIf { it.isNotBlank() } ?: return
+        val o = json("test_os")
+        if (o.optString(kind) != os) prefs.edit().putString("test_os", o.put(kind, os).toString()).apply()
+    }
+
+    /**
+     * Why [kind]'s results are out of date, in words (empty: they stand): a TiinyOS update since the test last ran,
+     * and the models updated since their result. Unlike Gaps this forgets nothing: a result stays stale until it's
+     * measured again, tried by an automation or not.
+     */
+    fun stale(kind: String, models: List<ModelInfo>): List<String> {
+        val out = ArrayList<String>()
+        val seen = json("result_versions")
+        fun changed(key: String, now: String) = seen.has(key) && seen.optString(key) != now
+        val chats = models.filter { it.isChat || it.isClassifier }
+        val osNow = StateLine.tiinyOs.orEmpty()
+        fun names(l: List<String>) = l.distinct().let { d -> d.take(4).joinToString(", ") + if (d.size > 4) " and ${d.size - 4} more" else "" }
+        when (kind) {
+            "speed" -> _speedHistory.value.map { it.big to it.small }.distinct().mapNotNull { (b, sm) ->
+                val big = chats.firstOrNull { it.testKey == b } ?: return@mapNotNull null
+                val small = chats.firstOrNull { it.testKey == sm } ?: return@mapNotNull null
+                "${big.name} + ${small.name}".takeIf { changed("speed:$b+$sm", "${big.versionLabel}|${small.versionLabel}") }
+            }.takeIf { it.isNotEmpty() }?.let { out += "Measured before a model was updated: ${names(it)}." }
+            "quality" -> _qualityHistory.value.map { it.set to it.model }.distinct()
+                .filter { (set, _) -> set == QualityMath.REFERENCE || set == QualityMath.QUICK || set == _sets.value.firstOrNull()?.id }
+                .mapNotNull { (set, key) -> chats.firstOrNull { it.testKey == key }?.takeIf { changed("$set:$key", it.versionLabel) }?.name }
+                .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}." }
+            "decision" -> _decisionHistory.value.map { it.id }.distinct()
+                .mapNotNull { id -> chats.firstOrNull { it.id == id }?.takeIf { changed("decision:${it.testKey}", it.versionLabel) }?.name }
+                .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}." }
+            "temperature" -> {
+                val latest = _tempHistory.value.groupBy { it.id }.mapValues { (_, l) -> l.maxBy { it.at } }
+                val here = latest.values.filter { r -> chats.any { it.id == r.id } }
+                here.filter { r -> chats.first { it.id == r.id }.let { changed("temperature:${it.testKey}", it.versionLabel) } }.map { it.name }
+                    .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}." }
+                if (osNow.isNotBlank()) here.filter { it.os.isNotBlank() && it.os != osNow }.takeIf { it.isNotEmpty() }?.let { l ->
+                    out += "TiinyOS was updated (now $osNow) since these were tested: ${names(l.map { it.name })}."
+                }
+            }
+        }
+        if (kind != "temperature") {
+            val was = json("test_os").optString(kind)
+            if (was.isNotBlank() && osNow.isNotBlank() && was != osNow) out += "TiinyOS was updated ($was → $osNow) since this test last ran."
+        }
+        return out
     }
 
     internal val _fresh = MutableStateFlow<String?>(null)

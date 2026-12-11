@@ -48,7 +48,7 @@ class Projects(filesDir: File) {
         runCatching {
             val a = JSONArray(CodeSeal.readText(listFile))
             (0 until a.length()).map { a.getJSONObject(it) }.map { Project(it.getString("id"), it.getString("name"), it.optLong("created")) }
-        }.getOrDefault(emptyList()).sortedBy { it.name.lowercase() }
+        }.getOrElse { keepBad(listFile, "The list of projects"); emptyList() }.sortedBy { it.name.lowercase() }
     }
 
     private fun saveList(l: List<Project>) = synchronized(lock) {
@@ -83,7 +83,7 @@ class Projects(filesDir: File) {
             (0 until a.length()).map { a.getJSONObject(it) }.map {
                 ProjectDoc(it.getString("id"), it.getString("name"), it.optInt("chars"), it.optBoolean("cut"), it.optLong("added"), it.optString("flag"))
             }
-        }.getOrDefault(emptyList())
+        }.getOrElse { keepBad(docsFile(pid), "A project's list of files"); emptyList() }
     }
 
     private fun saveDocs(pid: String, l: List<ProjectDoc>) = synchronized(lock) {

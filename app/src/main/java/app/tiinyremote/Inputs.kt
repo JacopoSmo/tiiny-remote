@@ -120,14 +120,16 @@ object Inputs {
         // notes); Ogg/Opus isn't on its list either. Those are decoded here into a WAV it reads.
         val lower = name.lowercase()
         if ("flac" in mime || "ogg" in mime || "opus" in mime || lower.endsWith(".flac") || lower.endsWith(".ogg") || lower.endsWith(".opus")) {
-            val wav = decodeToWav(ctx, uri) ?: throw MediaException("Couldn't read $name: please convert it to WAV or MP3 first.")
+            val (wav, cut) = decodeToWav(ctx, uri) ?: throw MediaException("Couldn't read $name: please convert it to WAV or MP3 first.")
+            // Said, not cut without a word (5.8.28): a transcript of a 20-minute file ended at minute 5 as if that were all.
+            if (cut) throw MediaException("$name is longer than 5 minutes: as FLAC or Ogg the phone can only pass on the first 5. Convert it to MP3 or WAV to use all of it.")
             return PickedAudio(wav, "audio/wav", name.substringBeforeLast('.') + ".wav", secs)
         }
         return PickedAudio(bytes, mime, name, secs)
     }
 
     /** An audio file decoded by the phone into a 16-bit WAV (at most ~5 minutes), or null if it can't be. */
-    private fun decodeToWav(ctx: Context, uri: Uri): ByteArray? = try {
+    private fun decodeToWav(ctx: Context, uri: Uri): Pair<ByteArray, Boolean>? = try {
         decodeOrNull(ctx, uri)
     } catch (e: Exception) {
         null
@@ -135,7 +137,8 @@ object Inputs {
         null
     }
 
-    private fun decodeOrNull(ctx: Context, uri: Uri): ByteArray? {
+    /** The WAV, and whether it ends at the limit with more of the file left. */
+    private fun decodeOrNull(ctx: Context, uri: Uri): Pair<ByteArray, Boolean>? {
         val ex = android.media.MediaExtractor()
         try {
             ex.setDataSource(ctx, uri, null)
@@ -147,13 +150,15 @@ object Inputs {
             var rate = fmt.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE)
             var channels = fmt.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT)
             val pcm = java.io.ByteArrayOutputStream()
+            var cut = false
             val limit = 300L * 48_000 * 2 * 2 // ~5 minutes of 48 kHz stereo (three copies of it fit in memory)
             try {
                 codec.configure(fmt, null, null, 0)
                 codec.start()
                 val info = android.media.MediaCodec.BufferInfo()
                 var inputDone = false
-                while (pcm.size() < limit) {
+                while (true) {
+                    if (pcm.size() >= limit) { cut = true; break }
                     if (!inputDone) {
                         val i = codec.dequeueInputBuffer(10_000)
                         if (i >= 0) {
@@ -187,7 +192,7 @@ object Inputs {
                 codec.stop()
                 codec.release()
             }
-            return if (pcm.size() == 0) null else Wav.build(pcm.toByteArray(), rate, channels)
+            return if (pcm.size() == 0) null else Wav.build(pcm.toByteArray(), rate, channels) to cut
         } finally {
             ex.release()
         }

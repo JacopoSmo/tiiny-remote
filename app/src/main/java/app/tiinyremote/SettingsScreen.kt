@@ -149,7 +149,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "📝" to "Summarise (Chat options)",
         "💭" to "Thinking: a model that thinks first (Show thinking shows it)",
         "⇄" to "Swap the languages (Translate); Unload & load (Models); pull request (Code → GitHub): a branch's changes into the main branch, on github.com",
-        "⏳" to "Queued: the message goes once the Tiiny answers again",
+        "⏳" to "Waiting: the message goes once the Tiiny answers again, or once the test, job or answer that's running is done; Send after (Chat, Code)",
         "🔑" to "New key for the NAS agent (Automate → Connectors): a new token and certificate",
         "🔋" to "Battery saver: the app checks less often",
         "👆" to "Greyed out? Tap it: it says why",
@@ -179,7 +179,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "▫" to "A model of a kind without its own sign",
         "🙈" to "Hide in recent apps (Settings → Privacy and backup)",
         "🔁" to "Another model: an answer's question asked of a model you pick (its answer comes at the end, named)",
-        "↺" to "Settings: A–Z order again (after you dragged sections; long-press a title to drag it); Restart the Tiiny; Restore a backup",
+        "↺" to "Settings: A–Z order again (after you dragged sections; long-press a title to drag it); Restart the Tiiny; Restore a backup; a Sampling value back to the long-task one (Models → ⓘ)",
         "◎" to "Full size: a chat image kept as it is (the others shrink to ${ChatImages.SMALL} px once you send the next message)",
         "🖼" to "Photos: images from the phone; a message's images (tap one to attach it again)",
         "✨" to "Start: what you can do, as tasks",
@@ -190,6 +190,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔐" to "Settings → Privacy and backup: a new backup password, for the weekly backup",
         "📜" to "A set-up guide, with what it sets up beside it (Automate → Connectors: IMAP, Proton, iCal, NAS, ntfy, temperatures; Settings: SearXNG)",
         "⊘" to "Revoke or forget: the calendar access, a pinned certificate (Automate → Connectors); a site allowed for chats or previews (Settings → Privacy and backup); what Start learnt from use (Start settings); unload the other model first (fault warning)",
+        "∞" to "Always: allow a site for every chat (the 🌐 question; ✓ This chat allows it for that chat only)",
         "🌐" to "Code → Preview: open the page in Chrome; a chat asks before reading a site outside its results (Settings → Privacy and backup: the sites allowed)",
         "🌡" to "The Tiiny's hottest sensor (status bar; read by the NAS agent, Connectors → Set up temperatures); heat alert above your limit (Settings → In the background)",
         "🗃" to "Copies the Tiiny keeps of texts and chats (Chat's history, Create, Gallery)",
@@ -233,7 +234,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "▤" to "Tour: the status bar",
         "↑" to "Move up; sort direction; the previous search match",
         "↓" to "Move down; the next search match; jump to the newest message",
-        "⏩" to "Answer now, beside the thinking: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS)",
+        "⏩" to "Answer now, beside the thinking: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS); Send now, Start now: don't wait for what's running",
         "↻" to "Again with more room: a cut-off or early answer once more, with twice the room (Chat, Code)",
         "⤒" to "Up: to the start of this message, then message by message to the top (Chat)",
         "↶" to "Undo: a delete (the bar at the bottom), a Code round (Build or ⤓ Pull), a changed or deleted automation, a removed project file, an edited question",
@@ -995,7 +996,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                 AboutLink("Licence: MIT (free to use, change and share; no warranty)") { open("$REPO/blob/main/LICENSE") }
                 AboutHead("Your data")
                 AboutBody("• Talks to your Tiiny and, if you set them up, your NAS (the NAS agent; SSH for unlocking), your email servers (IMAP, read-only) and GitHub (Code), over your Wi-Fi or your WireGuard tunnel. Push messages go from the NAS agent to your ntfy. No account, no ads, no tracking, no analytics.\n" +
-                    "• Web search, when you turn it on, goes from the phone to the search service you chose (SearXNG, Tavily, Bing, DuckDuckGo or Wikipedia), and the pages the model opens are fetched by the phone.\n" +
+                    "• Web search, when you turn it on, goes from the phone to the search service you chose (SearXNG, Tavily, Bing, DuckDuckGo or Wikipedia); news comes from Google News and Bing News unless you chose Only SearXNG. The pages the model opens are fetched by the phone.\n" +
                     "• The update check asks GitHub for the newest version; nothing about you is sent.\n" +
                     "• Passwords and keys are stored encrypted on this phone. Chats and results stay on the phone; the log hides keys, email addresses and device IDs.\n" +
                     "• Encrypted links offer the quantum-safe key exchange (ML-KEM) where the other side does; the NAS agent's Test lists each link.")

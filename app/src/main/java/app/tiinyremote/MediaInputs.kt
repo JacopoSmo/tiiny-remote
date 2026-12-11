@@ -169,7 +169,10 @@ internal fun ImagePickerRow(
 internal fun rememberCamera(onError: (String) -> Unit, onPhoto: (PickedImage) -> Unit): () -> Unit {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val shot = remember { java.io.File(ctx.cacheDir, "camera").apply { mkdirs() }.let { java.io.File(it, "photo-" + System.nanoTime() + ".jpg") } }
+    // The name is kept when Android builds the screen anew while the camera is open (a turn of the phone, low
+    // memory): with a new name each time, the photo just taken was looked for under the wrong one and lost (5.8.28).
+    val shotName = rememberSaveable { "photo-" + System.nanoTime() + ".jpg" }
+    val shot = remember(shotName) { java.io.File(ctx.cacheDir, "camera").apply { mkdirs() }.let { java.io.File(it, shotName) } }
     // Made only when a photo is taken: nothing to look up while the screen is drawn.
     fun shotUri() = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", shot)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->

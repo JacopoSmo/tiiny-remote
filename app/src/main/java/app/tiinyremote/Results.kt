@@ -54,6 +54,7 @@ class ResultStore(private val ctx: Context) {
         val a = JSONArray(index.readText())
         (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(ResultEntry::fromJson) }
     } catch (e: Exception) {
+        keepBad(index, "The Gallery's list")
         emptyList()
     }
 
@@ -244,4 +245,18 @@ class ResultStore(private val ctx: Context) {
             null
         }
     }
+}
+
+private val badSaid = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+/**
+ * A file of the app's own that is there but can't be read (cut short, damaged): a copy is kept beside it as ".bad" and
+ * it is said once, before anything is saved over it. Without this, the next save made the loss final without a word
+ * (5.8.28: the Gallery's list, a project's list and files, a chat). A file that just isn't there yet says nothing.
+ */
+internal fun keepBad(f: java.io.File, what: String) {
+    if (!f.isFile || f.length() == 0L) return
+    val bad = java.io.File(f.parentFile, f.name + ".bad")
+    if (!bad.exists()) runCatching { f.copyTo(bad) }
+    if (badSaid.add(f.path)) ApiLog.add("$what couldn't be read (the file is damaged): a copy is kept as ${bad.name}", "Device", isProblem = true)
 }

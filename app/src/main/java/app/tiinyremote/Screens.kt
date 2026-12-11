@@ -192,6 +192,12 @@ fun AppRoot(vm: MainViewModel) {
         while (true) {
             kotlinx.coroutines.delay(10 * 60_000L)
             if (NightCheck.due(nightCtx) && !st.tests.system.value.running) {
+                // Only with a way home (5.8.28): asleep without network it listed 13 ✗ for one cause. Not counted as
+                // run then; asked again at the next round, until noon.
+                if (!kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { NightCheck.reachesHome(nightCtx, vm.settings) }) {
+                    NightCheck.notRun(nightCtx)?.let { r -> ApiLog.add(r.text(), "Test", isProblem = false) }
+                    continue
+                }
                 NightCheck.ran(nightCtx)
                 st.tests.systemTest(vm, nightly = true)
                 kotlinx.coroutines.delay(2_000)
@@ -583,6 +589,21 @@ fun AppRoot(vm: MainViewModel) {
                 }
             },
             dismissButton = { TextButton(onClick = { vm.answerFaultWarn("cancel") }) { BtnLabel("Cancel", symbol = "✕") } },
+        )
+    }
+
+    SiteAskDialog(st)
+
+    s.nasUnload?.let { ask ->
+        ScaledAlertDialog(
+            onDismissRequest = { vm.answerNasUnload(false) },
+            title = { Text("The NAS is running a job") },
+            text = {
+                Text("\"${ask.job.take(80)}\" is running on the NAS now. " + (if (ask.model != null) "If it is using ${ask.model.name}, unloading it" else "Unloading the models it uses") +
+                    " breaks that job (a test is then incomplete). Wait for it, or stop it in the queue (🌙) first.")
+            },
+            confirmButton = { DangerButton(if (ask.model != null) "Unload anyway" else "Unload all anyway", onClick = { vm.answerNasUnload(true) }, symbol = "■", note = "Unload now; the NAS's job may fail") },
+            dismissButton = { TextButton(onClick = { vm.answerNasUnload(false) }) { BtnLabel("Keep loaded", symbol = "✕", note = "Nothing is unloaded") } },
         )
     }
 

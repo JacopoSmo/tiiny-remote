@@ -146,8 +146,9 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var history by remember { mutableStateOf(false) }
     // Several pairs at once: up to 3 helpers × up to 9 main models, each pair loaded and tested in turn.
     val byName = chatModels.sortedBy { it.name.lowercase() }
-    var testHelpers by remember { mutableStateOf(st.tests.speedSet("helpers").filter { id -> chatModels.any { it.id == id } }) }
-    var testMains by remember { mutableStateOf(st.tests.speedSet("mains").filter { id -> chatModels.any { it.id == id } }) }
+    // Read again once the model list is there (5.8.28: opened before it arrived, the saved selection came up empty).
+    var testHelpers by remember(chatModels.isEmpty()) { mutableStateOf(st.tests.speedSet("helpers").filter { id -> chatModels.any { it.id == id } }) }
+    var testMains by remember(chatModels.isEmpty()) { mutableStateOf(st.tests.speedSet("mains").filter { id -> chatModels.any { it.id == id } }) }
     val pairs = testMains.sumOf { m -> testHelpers.count { it != m } }
     val batch = testHelpers.isNotEmpty() && testMains.isNotEmpty()
     val testing = speed?.startsWith("Testing") == true
@@ -212,6 +213,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         cur.speedRuns.toString(),
     ) { vm.setDisplay(cur.copy(speedRuns = it.toInt())) }
     if (history) SpeedHistoryDialog(st) { history = false }
+    StaleNote(s, st.tests, "speed")
     androidx.compose.foundation.layout.FlowRow() {
         // The red Stop asks: after this step, or now.
         if (testing) {
@@ -228,14 +230,14 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             )
         }
         else if (batch) OutlinedButton(
-            onClick = { if (nas) st.tests.speedOnNas(pairList(), cur.speedRuns, night = false) else st.tests.speedTestAll(mainList(), helperList(), cur.speedRuns) },
+            onClick = { if (nas) st.tests.speedOnNas(pairList(), cur.speedRuns, night = false) else st.tests.phoneStart("The speed test") { st.tests.speedTestAll(mainList(), helperList(), cur.speedRuns) } },
             enabled = pairs > 0 && !testing,
             modifier = Modifier.whyOff(off((pairs == 0) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).weight(1f).hint("Each pair is measured alone and both at once"),
         ) { Text("▶ Speed tests: $pairs pair${if (pairs != 1) "s" else ""}, one after the other") }
         else OutlinedButton(
             onClick = {
                 if (big != null && small != null) {
-                    if (nas) st.tests.speedOnNas(listOf(big to small), cur.speedRuns, night = false) else st.tests.speedTest(big, small, cur.speedRuns)
+                    if (nas) st.tests.speedOnNas(listOf(big to small), cur.speedRuns, night = false) else st.tests.phoneStart("The speed test") { st.tests.speedTest(big, small, cur.speedRuns) }
                 }
             },
             enabled = big != null && small != null && !testing,

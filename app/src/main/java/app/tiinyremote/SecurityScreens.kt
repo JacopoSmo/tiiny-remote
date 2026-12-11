@@ -45,8 +45,15 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         Text("App lock: fingerprint, face or the phone's screen lock to open Tiiny Remote. Code projects and the projects' documents are then sealed on the phone too, like encrypted chats.", modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
         Switch(checked = cur.appLock, onCheckedChange = { on ->
-            if (!on) { vm.setDisplay(cur.copy(appLock = false)); CodeSeal.setOn(ctx, false) }
-            else {
+            // Switching it off asks for the phone's unlock first (5.8.28: anyone holding the open app could switch it
+            // off, and 👁 Show then showed every key without asking).
+            if (!on) {
+                var c: android.content.Context? = ctx
+                while (c is android.content.ContextWrapper && c !is androidx.fragment.app.FragmentActivity) c = c.baseContext
+                val act = c as? androidx.fragment.app.FragmentActivity
+                val off = { vm.setDisplay(cur.copy(appLock = false)); CodeSeal.setOn(ctx, false) }
+                if (act != null && AppLock.cannot(ctx) == null) AppLock.confirm(act, "Switch the App lock off") { off() } else off()
+            } else {
                 val why = AppLock.cannot(ctx)
                 if (why != null) lockWhy = why else { vm.setDisplay(cur.copy(appLock = true)); CodeSeal.setOn(ctx, true) }
             }
@@ -279,12 +286,19 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
                 TextButton(onClick = {
                     note = "Restoring…"
                     restored = null
-                    // Off the screen's thread: it deletes and moves the Gallery and the chats, which can take a while.
+                    busy = "Restoring" // the backup buttons stay off while the app's files are swapped (5.8.28)
+                    // Off the screen's thread: it moves the Gallery and the chats, which can take a while.
                     kotlin.concurrent.thread(name = "restore") {
-                        Backup.swap(ctx, stage)
+                        val failed = runCatching { Backup.swap(ctx, stage) }.exceptionOrNull()
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            (ctx as? Activity)?.finishAffinity()
-                            kotlin.system.exitProcess(0)
+                            if (failed != null) {
+                                busy = null
+                                note = "Couldn't restore: ${failed.message ?: failed.javaClass.simpleName}. Your data is as it was."
+                                ApiLog.add("Restore failed while putting the backup in place: ${failed.javaClass.simpleName} ${failed.message.orEmpty().take(200)}", "Automate", isProblem = true)
+                            } else {
+                                (ctx as? Activity)?.finishAffinity()
+                                kotlin.system.exitProcess(0)
+                            }
                         }
                     }
                 }) { BtnLabel("Restore and close", symbol = "↺") }

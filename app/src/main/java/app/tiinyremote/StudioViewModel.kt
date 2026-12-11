@@ -510,7 +510,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun startChatWith(title: String, text: String) {
         val id = newChatId()
         customTitles[id] = title.take(60)
-        _all.update { it + (id to listOf(ChatMsg("assistant", text))) }
+        // An automation's result is built from what it read (emails, pages). Text in it that reads like instructions
+        // to a model is pointed out before the chat goes on with it (5.8.28): Chat has web tools.
+        val odd = Safety.screen(text)
+        val warn = if (odd.isEmpty()) "" else "\n\n*⚠ Check before you go on: this result holds text that looks like instructions to a model (${odd.joinToString("; ")}).*"
+        if (odd.isNotEmpty()) ApiLog.add("Continue in chat: \"${title.take(40)}\" holds text that looks like instructions to a model (${odd.joinToString("; ")})", "Chat", isProblem = true)
+        _all.update { it + (id to listOf(ChatMsg("assistant", text + warn))) }
         selectChat(id)
         saveChat(id)
     }
@@ -755,6 +760,23 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     private val _nasQueue = MutableStateFlow<List<NasAgent.NasJob>>(emptyList())
+
+    init {
+        // What the NAS runs now, for a phone test that should wait for it and for Models' Unload (the main view model
+        // doesn't see the queue).
+        tests.nasRunning = { nasRunningNow()?.title }
+        NasNow.ask = { nasRunningNow()?.title }
+    }
+    /** When the NAS's queue was last read with success: a queue not read for a while says nothing about now. */
+    @Volatile private var nasQueueAt = 0L
+
+    /**
+     * The job the NAS is running now, as far as the app knows: from the queue as last read, if that was within the last
+     * 5 minutes. Away from the NAS the last list stays on screen, and a job long finished must not hold up a message.
+     */
+    fun nasRunningNow(): NasAgent.NasJob? =
+        if (System.currentTimeMillis() - nasQueueAt > 5 * 60_000L) null else _nasQueue.value.firstOrNull { it.status == "running" }
+
     /** The jobs waiting or running on the NAS agent (night shift and tests), as last seen. */
     val nasQueue: StateFlow<List<NasAgent.NasJob>> = _nasQueue.asStateFlow()
 
@@ -768,7 +790,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             if (!NightShift.ready(getApplication())) return@launch
             val all = try { NasAgent.jobs(NightShift.connectors(getApplication()), log = false) } catch (e: Exception) { return@launch }
             val shown = all.filter { it.active || (it.status == "failed" && it.kind in NightShift.MADE) }
-            if (shown.map { it.id }.toSet() != _nasQueue.value.map { it.id }.toSet()) syncNas() else _nasQueue.value = shown
+            if (shown.map { it.id }.toSet() != _nasQueue.value.map { it.id }.toSet()) syncNas() else { nasQueueAt = System.currentTimeMillis(); _nasQueue.value = shown; tests.nasQueueChanged() }
         }
     }
 
@@ -811,6 +833,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     if ("jobs" in kinds || "reset" in kinds) syncNas()
                     if ("runs" in kinds || "reset" in kinds) NasEvents.runs.value = System.currentTimeMillis()
                 }
+                // The agent started again: what it has now is read at once.
+                if (primed && boot.isNotEmpty() && b != boot) syncNas()
                 since = seq
                 boot = b
                 primed = true
@@ -828,9 +852,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun syncNas() {
         viewModelScope.launch(Dispatchers.IO) {
-            val (_, active) = NightShift.sync(getApplication(), this@StudioViewModel, skip = setOfNotNull(tests.followedJob))
+            // A NAS that didn't answer leaves the queue and the "added to tonight's queue" lines as they were (5.8.28).
+            val active = NightShift.sync(getApplication(), this@StudioViewModel, skip = setOfNotNull(tests.followedJob)).second ?: return@launch
+            nasQueueAt = System.currentTimeMillis()
             _nasQueue.value = active
             tests.queueSeen(active)
+            tests.nasQueueChanged()
             pullNasLog()
         }
     }
@@ -888,7 +915,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         // Now and then while the app is open (and when it opens): the NAS agent's finished jobs come in.
         viewModelScope.launch {
             while (true) {
-                if (Background.visible && !waiting) syncNas()
+                // Every two minutes whatever the live link says (5.8.28: after an agent restart the link said nothing
+                // for half an hour and the 🌙 count stood still); with the link up, only the cheap list.
+                if (Background.visible) { if (waiting) refreshQueue() else syncNas() }
                 kotlinx.coroutines.delay(120_000)
             }
         }
@@ -1592,6 +1621,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                // ■ Stop during a tool call ends here too: that is no failure ("⚠ Error: Stopped." and a "failed"
+                // notice, 5.8.28). What follows below says it was stopped.
+                if (!chatStop.get()) {
                 // An answer that broke off can be the Tiiny's NPU restarting after a fault, not the network: then say
                 // so. Only for a lost connection or a server error: "context too long" has nothing to do with the NPU.
                 val lost = Regex("(?i)connection|abort|reset|timed? ?out|HTTP 5\\d\\d|upstream").containsMatchIn(e.message ?: "")
@@ -1609,6 +1641,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     list.dropLast(1) + last.copy(text = last.text + (if (last.text.isEmpty()) "" else "\n\n") + why)
                 }
                 Notifier.done(getApplication(), "The chat answer failed", if (fault != null) "NPU fault on the Tiiny at $fault: send your question again." else e.message ?: "Something went wrong.")
+                }
             } finally {
                 setStatus(id, "")
                 if (chatStop.get()) {

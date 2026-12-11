@@ -39,7 +39,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.9.8"
+VERSION = "2.9.9"
 DATA = os.environ.get("DATA_DIR", "/data")
 # The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
 # AGENT_TOKEN from docker-compose.yml (2.9.0).
@@ -168,9 +168,14 @@ def log_file():
     return os.path.join(DATA, "log.jsonl")
 
 
+URL_PASSWORD = re.compile(r"(://[^/\s:@]+):[^@\s/]+@")
+
+
 def log(msg):
     """To the console and the app's log; kept on disk too (agent 2.5.7), so an update or restart doesn't lose the lines
     the app hasn't fetched yet (what happened in the night)."""
+    # A password inside an address (https://user:password@host/…, a calendar link, say) never reaches the log (2.9.9).
+    msg = URL_PASSWORD.sub(r"\1:…@", str(msg))
     print(dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"), msg, flush=True)
     line = (time.time(), str(msg))
     with LOG_LOCK:
@@ -211,13 +216,29 @@ for _part in PARTS:
         exec(compile(_fh.read(), _path, "exec"), globals())
 del _part, _path, _fh
 
+def tighten(top):
+    """Files under [top] to 0600 and folders to 0700 (best effort: a file that can't be changed is left)."""
+    for root, dirs, files in os.walk(top):
+        for name, mode in [(d, 0o700) for d in dirs] + [(f, 0o600) for f in files]:
+            p = os.path.join(root, name)
+            try:
+                if not os.path.islink(p) and (os.stat(p).st_mode & 0o077):
+                    os.chmod(p, mode)
+            except OSError:
+                pass
+
+
 def main():
     if len(TOKEN) < 16:
         raise SystemExit("Set AGENT_TOKEN to a random secret of at least 16 characters (e.g. openssl rand -hex 24).")
     # The example in docker-compose.yml is public: anyone who read it could use it (2.7.1).
     if "change-me" in TOKEN.lower() or len(set(TOKEN)) < 8:
         raise SystemExit("AGENT_TOKEN is the example or too simple: set a random secret (e.g. openssl rand -hex 24).")
+    # What the agent keeps (log, results, backups) is for its own user only (2.9.9: some files were readable by
+    # every user of the NAS). New files by the mask; those already there are set once at the start.
+    os.umask(0o077)
     os.makedirs(DATA, exist_ok=True)
+    tighten(DATA)
     load_log()
     unclean = start_mark()
     move_specs()

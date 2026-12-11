@@ -140,6 +140,16 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     color = if (fault != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
+                // 🛡 and 🌙 as in the standard bar (5.8.28: the quiet one lacked both, though the legend names them).
+                if (s.vpn.active) Text("🛡", style = MaterialTheme.typography.labelMedium, modifier = Modifier.clickable(onClickLabel = "Switch the VPN off") { vm.toggleVpn() })
+                val quietQueue by studio.nasQueue.collectAsState()
+                var quietNas by remember { mutableStateOf(false) }
+                if (quietQueue.isNotEmpty()) Text(
+                    "🌙 ${quietQueue.size}", style = MaterialTheme.typography.labelMedium,
+                    color = if (quietQueue.any { it.status == "failed" }) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable(onClickLabel = "The NAS's queue") { quietNas = true },
+                )
+                if (quietNas) NasDialog(s, studio) { quietNas = false }
                 if (online) {
                     val npu = (st?.npuUtil ?: 0.0).coerceIn(0.0, 100.0)
                     Text("NPU ${Math.round(npu)}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -257,6 +267,8 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
             if (nasOpen) NasDialog(s, studio) { nasOpen = false }
             Text(if (open) "▴" else "▾", style = MaterialTheme.typography.labelMedium)
         }
+        // Opened: the NAS's queue is read again at once (5.8.28), so the 🌙 count in it is the one of this moment.
+        LaunchedEffect(open) { if (open) studio.refreshQueue() }
         // The overlay under the status bar, as before, a bit wider (60% of the screen, 330–560 dp). Its own layout, not a
         // drop-down menu: the header stays in place and only the body scrolls, so nothing gets cut at the top.
         if (open) {
