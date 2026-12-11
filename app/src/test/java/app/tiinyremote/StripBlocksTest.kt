@@ -13,7 +13,7 @@ class StripBlocksTest {
 
     @Test
     fun openTagsWithoutEndAreFast() {
-        val page = "<form>".repeat(200_000) + "<p>end</p>"
+        val page = "<nav>".repeat(200_000) + "<p>end</p>"
         val t = System.currentTimeMillis()
         val out = WebSearch.stripBlocks(page)
         assertTrue("took ${System.currentTimeMillis() - t} ms", System.currentTimeMillis() - t < 3000)

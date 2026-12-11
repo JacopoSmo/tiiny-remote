@@ -63,7 +63,12 @@ fun Tests.systemTest(vm: MainViewModel, nightly: Boolean = false) {
     scope.launch {
         val out = ArrayList<SysCheck>()
         try {
-            systemChecks(app, vm.settings, vm, nightly) { c -> out += c; _system.value = _system.value.copy(checks = out.toList()) }
+            systemChecks(app, vm.settings, vm, nightly) { c ->
+                // A check reported again (the Tiiny after its unlock) takes its earlier line's place.
+                val i = out.indexOfFirst { it.name == c.name }
+                if (i >= 0) out[i] = c else out += c
+                _system.value = _system.value.copy(checks = out.toList())
+            }
         } finally {
             val done = SystemReport(out.toList(), _system.value.at, running = false)
             _system.value = done
@@ -146,6 +151,13 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                     var waited = 0
                     // Until it answers unlocked (its services restart after the login), or the unlock stopped; 5 minutes at most.
                     while (waited < 300 && vm.state.value.device != DeviceState.ONLINE && (waited < 6 || vm.state.value.unlocking)) { kotlinx.coroutines.delay(2_000); waited += 2 }
+                    // Unlocked by the test itself: the lines above no longer say "locked", and what follows isn't
+                    // skipped for it (5.8.28).
+                    if (vm.state.value.device == DeviceState.ONLINE && locked502) {
+                        locked502 = false
+                        add(SysCheck("Tiiny (address, API key)", "ok", "accepted, once unlocked"))
+                        add(SysCheck("TiinyOS", "skip", "was locked when asked; read at the next test"))
+                    }
                     add(
                         when {
                             vm.state.value.device == DeviceState.ONLINE -> SysCheck("Unlock Tiiny", "ok", "was locked; unlocked now")
@@ -220,7 +232,11 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                     else SysCheck("Night shift", "ok", "on, %02d:00 to %02d:00".format(s.nightFrom, s.nightTo)),
                 )
                 // The agent's own night check (agent 2.9.5), run now: what the NAS reaches.
-                if (NasAgent.features(conn)?.contains("check") == true) check("NAS: night check") {
+                // The line is always there (5.8.28: with no answer to "what can you do" it was missing without a word).
+                val feats = runCatching { NasAgent.features(conn) }.getOrNull()
+                if (feats == null) add(SysCheck("NAS: night check", "skip", "the agent didn't say what it can do"))
+                else if ("check" !in feats) add(SysCheck("NAS: night check", "skip", "needs NAS agent 2.9.5 or newer"))
+                else check("NAS: night check") {
                     val r = NasAgent.check(conn, now = true, nightly = nightly)
                     val items = r.optJSONArray("items")
                     // The NAS's Tiiny and NPU checks fail for the same lock: not counted again.

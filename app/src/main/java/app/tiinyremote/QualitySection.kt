@@ -71,7 +71,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     // Who grades each task (taskGraders) is worked out from the models on the Tiiny.
     androidx.compose.runtime.SideEffect { t.knownModels = chatModels }
     val quality by t.quality.collectAsState()
-    var chosen by remember { mutableStateOf(t.qualitySet().filter { id -> chatModels.any { it.id == id } }) }
+    // Read again once the model list is there (5.8.28: opened before it arrived, the saved selection came up empty).
+    var chosen by remember(chatModels.isEmpty()) { mutableStateOf(t.qualitySet().filter { id -> chatModels.any { it.id == id } }) }
     var results by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     val testing = quality?.startsWith("Testing") == true

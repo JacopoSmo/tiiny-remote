@@ -176,7 +176,10 @@ object WebSearch {
         if (s.searchMode == "searx") throw MediaException("Set your SearXNG address in Settings → Web search first.")
         if (s.tavilyKey.isNotBlank()) {
             try {
-                return Found(tavily(s.tavilyKey, query, count, false), "Tavily")
+                // Nothing found isn't the end: the engines without a key are asked next (5.8.28).
+                val hits = tavily(s.tavilyKey, query, count, false)
+                if (hits.isNotEmpty()) return Found(hits, "Tavily")
+                errors.add("Tavily: no results")
             } catch (e: Exception) {
                 errors.add("Tavily: ${e.message}")
             }
@@ -505,7 +508,9 @@ object WebSearch {
         return String(res.second, Charsets.UTF_8)
     }
 
-    private val BLOCK_OPEN = Regex("(?i)<(script|style|noscript|svg|head|nav|footer|header|form)\\b[^>]{0,4000}>")
+    // Not <form> or <header>: some sites wrap the whole page in one form, and an article's title and date sit in its
+    // header, so such pages came back empty or without their headline (5.8.28).
+    private val BLOCK_OPEN = Regex("(?i)<(script|style|noscript|svg|head|nav|footer)\\b[^>]{0,4000}>")
 
     /**
      * Script, style, navigation and the like left out, in one pass (time in step with the page's size). The regex it

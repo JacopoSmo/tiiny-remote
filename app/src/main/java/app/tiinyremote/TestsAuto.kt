@@ -106,11 +106,17 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     // The version checked: a later update (another version) is checked again.
                     val versions = JSONObject(prefs.getString("quick_versions", "{}") ?: "{}")
                     for (m in todo) versions.put(m.id, m.versionLabel)
-                    prefs.edit().putLong("auto_quick_at", now).putString("quick_versions", versions.toString()).apply()
-                    markSent(QualityMath.QUICK, todo)
-                    NightShift.submit(app, "quality", "now", "Quick check · " + count(todo.size, "model"),
+                    // Asked again in half an hour whatever happens; "checked with this version" only once it's sent
+                    // (5.8.28: a submit that failed left the re-check after a model update undone for good).
+                    prefs.edit().putLong("auto_quick_at", now).apply()
+                    // With the night shift on it waits for the night like the other tests (5.8.28: sent "to run now", it
+                    // ran after the night's end and beside what the phone was doing).
+                    val whenRun = if (nightOn) "night" else "now"
+                    NightShift.submit(app, "quality", whenRun, "Quick check · " + count(todo.size, "model"),
                         qSpec(todo, todo.first(), QualityMath.QUICK_SET))
-                    ApiLog.add("Quick check: ${todo.joinToString(", ") { it.name }} sent to the NAS (runs when the Tiiny is free)", "Test")
+                    prefs.edit().putString("quick_versions", versions.toString()).apply()
+                    markSent(QualityMath.QUICK, todo)
+                    ApiLog.add("Quick check: ${todo.joinToString(", ") { it.name }} sent to the NAS (${if (nightOn) "for tonight" else "runs when the Tiiny is free"})", "Test")
                     return@launch
                 }
             }
@@ -201,6 +207,9 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
             // Said once, not every 10 minutes (15 lines in one night); "reachable again" when it answers.
             if (!autoNasLost) ApiLog.add("Tests by themselves: couldn't ask the NAS (${e.message}). Said once; the next rounds try quietly.", "Test", isProblem = true)
             autoNasLost = true
+        } finally {
+            // The 🌙 count follows what was just sent (5.8.28: it showed up to half an hour late). Only the job list.
+            if (!autoNasLost) onQueued()
         }
     }
 }
@@ -426,7 +435,15 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                         if (qualityStop) break
                         val todo = tasks.filter { t -> given.none { it.task == t.id && it.model == m.testKey } }
                         if (todo.isEmpty()) continue
-                        onlyLoaded(c, listOf(m), ::show, p)
+                        // A model that won't load costs its own answers, not everybody's (5.8.28).
+                        try {
+                            onlyLoaded(c, listOf(m), ::show, p)
+                        } catch (e: Exception) {
+                            if (qualityStop) throw e
+                            ApiLog.add("Quality test: ${m.name} couldn't be loaded (${e.message}): its tasks stay unanswered", "Test", isProblem = true)
+                            for (t in todo) { asked += t.id; answers += QualityAnswer(t.id, m.testKey, "", 0.0) }
+                            continue
+                        }
                         for ((k, task) in tasks.withIndex()) {
                             if (task !in todo) continue
                             asked += task.id
@@ -468,7 +485,18 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                     val toGrade = tasks.filter { it !in keep && it !in checked }
                     for ((g, its) in toGrade.groupBy { graderOf(it).id }.map { (_, l) -> graderOf(l.first()) to l }) {
                         if (qualityStop) break
-                        onlyLoaded(c, listOf(g), ::show, p)
+                        // A grader that won't load leaves its tasks ungraded (asked again as a gap), the answers kept.
+                        try {
+                            onlyLoaded(c, listOf(g), ::show, p)
+                        } catch (e: Exception) {
+                            if (qualityStop) throw e
+                            ApiLog.add("Quality test: the grader ${g.name} couldn't be loaded (${e.message}): its tasks stay ungraded", "Test", isProblem = true)
+                            for (task in its) {
+                                order[task.id] = again?.raw?.order?.get(task.id) ?: QualityMath.order(names, task.id, seed)
+                                verdicts[task.id] = ""
+                            }
+                            continue
+                        }
                         for (task in its) {
                             if (qualityStop) break
                             show("${g.name} grades task ${tasks.indexOf(task) + 1} of ${tasks.size}: ${task.title}")
@@ -504,7 +532,13 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                     }
                     for ((s2, its) in todo2.groupBy { secondOf(it)!!.id }.map { (_, l) -> secondOf(l.first())!! to l }) {
                         if (qualityStop) break
-                        onlyLoaded(c, listOf(s2), ::show, p)
+                        try {
+                            onlyLoaded(c, listOf(s2), ::show, p)
+                        } catch (e: Exception) {
+                            if (qualityStop) throw e
+                            ApiLog.add("Quality test: the second grader ${s2.name} couldn't be loaded (${e.message})", "Test", isProblem = true)
+                            continue
+                        }
                         for (task in its) {
                             if (qualityStop) break
                             show("${s2.name} grades task ${tasks.indexOf(task) + 1} of ${tasks.size}: ${task.title} (${graderOf(task).name}'s own answers)")

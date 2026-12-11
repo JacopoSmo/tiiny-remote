@@ -67,6 +67,8 @@ fun Tests.speedTest(big: ModelInfo, small: ModelInfo, runs: Int = 1) {
     speedStop = false
     NpuGate.testing = true
     _speed.value = "Testing…"
+    // Kept running with the screen off, like the test of several pairs (5.8.28: Android could end it there).
+    Background.set(app, "speed", "Speed test · ${big.name} + ${small.name}")
     scope.launch {
         try {
             val out = withContext(Dispatchers.IO) { measurePair(client().also { speedClient = it }, big, small, n, "") }
@@ -79,6 +81,7 @@ fun Tests.speedTest(big: ModelInfo, small: ModelInfo, runs: Int = 1) {
             ApiLog.add(if (speedStop) "Speed test stopped" else "Speed test failed: ${e.message}", "Test")
             if (!speedStop) setSpeedFailed(failedOf(listOf(big to small)))
         } finally {
+            Background.set(app, "speed", null)
             speedStop = false
             _speedStopping.value = false
             speedClient = null

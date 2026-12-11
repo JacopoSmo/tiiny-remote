@@ -811,6 +811,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     if ("jobs" in kinds || "reset" in kinds) syncNas()
                     if ("runs" in kinds || "reset" in kinds) NasEvents.runs.value = System.currentTimeMillis()
                 }
+                // The agent started again: what it has now is read at once.
+                if (primed && boot.isNotEmpty() && b != boot) syncNas()
                 since = seq
                 boot = b
                 primed = true
@@ -828,7 +830,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun syncNas() {
         viewModelScope.launch(Dispatchers.IO) {
-            val (_, active) = NightShift.sync(getApplication(), this@StudioViewModel, skip = setOfNotNull(tests.followedJob))
+            // A NAS that didn't answer leaves the queue and the "added to tonight's queue" lines as they were (5.8.28).
+            val active = NightShift.sync(getApplication(), this@StudioViewModel, skip = setOfNotNull(tests.followedJob)).second ?: return@launch
             _nasQueue.value = active
             tests.queueSeen(active)
             pullNasLog()
@@ -888,7 +891,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         // Now and then while the app is open (and when it opens): the NAS agent's finished jobs come in.
         viewModelScope.launch {
             while (true) {
-                if (Background.visible && !waiting) syncNas()
+                // Every two minutes whatever the live link says (5.8.28: after an agent restart the link said nothing
+                // for half an hour and the 🌙 count stood still); with the link up, only the cheap list.
+                if (Background.visible) { if (waiting) refreshQueue() else syncNas() }
                 kotlinx.coroutines.delay(120_000)
             }
         }
@@ -1592,6 +1597,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                // ■ Stop during a tool call ends here too: that is no failure ("⚠ Error: Stopped." and a "failed"
+                // notice, 5.8.28). What follows below says it was stopped.
+                if (!chatStop.get()) {
                 // An answer that broke off can be the Tiiny's NPU restarting after a fault, not the network: then say
                 // so. Only for a lost connection or a server error: "context too long" has nothing to do with the NPU.
                 val lost = Regex("(?i)connection|abort|reset|timed? ?out|HTTP 5\\d\\d|upstream").containsMatchIn(e.message ?: "")
@@ -1609,6 +1617,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     list.dropLast(1) + last.copy(text = last.text + (if (last.text.isEmpty()) "" else "\n\n") + why)
                 }
                 Notifier.done(getApplication(), "The chat answer failed", if (fault != null) "NPU fault on the Tiiny at $fault: send your question again." else e.message ?: "Something went wrong.")
+                }
             } finally {
                 setStatus(id, "")
                 if (chatStop.get()) {

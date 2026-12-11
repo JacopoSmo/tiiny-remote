@@ -56,6 +56,13 @@ object LogKeep {
         return true
     }
 
+    /** It's over (the Tiiny answers again): the same thing happening once more is new, and logged again. */
+    fun forget(name: String) {
+        if (!::app.isInitialized) return
+        val p = app.getSharedPreferences("log_once", Context.MODE_PRIVATE)
+        if (p.contains(name)) p.edit().remove(name).apply()
+    }
+
     /** Something was added or cleared: written within 5 s. */
     fun changed() {
         if (!::app.isInitialized || !on(app)) return

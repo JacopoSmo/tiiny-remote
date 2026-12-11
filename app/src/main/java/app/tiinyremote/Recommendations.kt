@@ -571,8 +571,9 @@ object Recs {
                 Work.labelled("Reviewing the recommended models (${n + 1} of ${rs.size}: ${r.label})") {
                     round(c, model, mode, prompt, "${n + 1} of ${rs.size}", p, settings, r.research.map { shortName(it.id) })
                 }
-            } catch (e: MediaException) {
-                if (p.cancelled()) throw e
+            } catch (e: Exception) {
+                // Any failure of one round (a broken connection too, 5.8.28) costs that round, not the whole review.
+                if (p.cancelled() || e is kotlinx.coroutines.CancellationException) throw e
                 ApiLog.add("Recommendation review, round ${n + 1} (${r.label}): ${e.message}; those picks stay", "Models", isProblem = true)
                 null
             }

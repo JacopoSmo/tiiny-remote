@@ -464,11 +464,13 @@ internal fun RunPanel(
             var sent by remember { mutableStateOf<String?>(null) }
             var sentId by remember { mutableStateOf<String?>(null) }
             var seenQueued by remember { mutableStateOf(false) }
+            var sending by remember { mutableStateOf(false) } // a second tap while the first is on its way (5.8.28: queued twice)
             if (night && tonightReady && !ready && mine?.running != true) Explain("Or plan it for tonight: the NAS loads the model then.")
             TonightButton(
                 outlined = true,
                 onClick = {
-                    scope.launch {
+                    if (!sending) scope.launch {
+                        sending = true
                         sent = try {
                             val title = withContext(Dispatchers.IO) {
                                 val j = tonight(st.client())
@@ -480,6 +482,8 @@ internal fun RunPanel(
                             NightShift.queuedText(ctx, "\"$title\"", "It's in the Gallery in the morning.")
                         } catch (e: Exception) {
                             "Couldn't send it to the NAS: ${e.message}"
+                        } finally {
+                            sending = false
                         }
                     }
                 },

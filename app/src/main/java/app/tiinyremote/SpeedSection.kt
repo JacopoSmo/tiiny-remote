@@ -146,8 +146,9 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var history by remember { mutableStateOf(false) }
     // Several pairs at once: up to 3 helpers × up to 9 main models, each pair loaded and tested in turn.
     val byName = chatModels.sortedBy { it.name.lowercase() }
-    var testHelpers by remember { mutableStateOf(st.tests.speedSet("helpers").filter { id -> chatModels.any { it.id == id } }) }
-    var testMains by remember { mutableStateOf(st.tests.speedSet("mains").filter { id -> chatModels.any { it.id == id } }) }
+    // Read again once the model list is there (5.8.28: opened before it arrived, the saved selection came up empty).
+    var testHelpers by remember(chatModels.isEmpty()) { mutableStateOf(st.tests.speedSet("helpers").filter { id -> chatModels.any { it.id == id } }) }
+    var testMains by remember(chatModels.isEmpty()) { mutableStateOf(st.tests.speedSet("mains").filter { id -> chatModels.any { it.id == id } }) }
     val pairs = testMains.sumOf { m -> testHelpers.count { it != m } }
     val batch = testHelpers.isNotEmpty() && testMains.isNotEmpty()
     val testing = speed?.startsWith("Testing") == true

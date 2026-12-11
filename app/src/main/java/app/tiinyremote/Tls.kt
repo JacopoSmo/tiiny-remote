@@ -21,8 +21,11 @@ object Tls {
     /** An address written out (IPv4 or IPv6), which isn't sent as the server's name. */
     private val LITERAL = Regex("^[0-9.]+$|:")
 
+    /** Set at the start when the last one ended while the library loaded: this start does without it everywhere. */
+    @Volatile var skip = false
+
     private val provider: java.security.Provider? by lazy {
-        runCatching { org.conscrypt.Conscrypt.newProvider() }
+        if (skip) null else runCatching { org.conscrypt.Conscrypt.newProvider() }
             .onFailure { ApiLog.add("Encryption: the quantum-safe TLS library didn't load (${it.message}); Android's own TLS is used", "Automate", isProblem = true) }
             .getOrNull()
     }

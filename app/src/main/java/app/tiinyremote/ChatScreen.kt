@@ -398,28 +398,6 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             confirmButton = { TextButton(onClick = { encryptWhy = null }) { BtnLabel("OK", symbol = "✓") } }) }
         // An open encrypted chat: no screenshots meanwhile (5.8.21).
         SecureWhile(st.isEncrypted(current) && current !in locked && current !in unreadable)
-        // The model wants to read a page outside its search results (5.8.21): asked once per site, the whole address shown.
-        val siteAsk by SiteConsent.ask.collectAsState()
-        val askCtx = LocalContext.current
-        siteAsk?.let { a ->
-            ScaledAlertDialog(
-                onDismissRequest = { SiteConsent.answer(askCtx, a, false) },
-                title = { Text("🌐 Read ${a.host}?") },
-                text = {
-                    // The whole address, scrolling when long (5.8.22: cut at 300 characters, what followed was hidden),
-                    // and which chat asks (another chat's answer may be the one waiting).
-                    val chatName = st.chatList.value.firstOrNull { it.id == a.chat }?.title?.takeIf { it.isNotBlank() }
-                    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                        Text((if (a.chat != current && chatName != null) "In the chat \"$chatName\", the" else "The") +
-                            " model wants to read a page that isn't from this chat's search results:\n\n${a.url}\n\n" +
-                            "Allow ${a.host} for chats? It's asked once per site. A page could have asked the model to open an " +
-                            "address carrying parts of this chat, so allow only what you expect.", style = MaterialTheme.typography.bodySmall)
-                    }
-                },
-                confirmButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, true) }) { BtnLabel("Allow", symbol = "✓", note = "Allow this site for chats; it isn't asked again") } },
-                dismissButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, false) }) { BtnLabel("No", symbol = "✕", note = "The page isn't read") } },
-            )
-        }
         // 🔁 Another model: pick one; one that isn't loaded is loaded first, then asked.
         anotherFor?.let { q ->
             val others = s.models.filter { it.isChat && it.id != model?.id && (q.image == null || it.seesImages) }
@@ -748,13 +726,16 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             )
             TextButton(onClick = { queued = false }) { BtnLabel("Cancel", symbol = "✕") }
         }
-        LaunchedEffect(sendWhenLoaded, chosen?.id, chosen?.running, loadingIt) {
+        // While the "unload to make room?" question for it is open, the message keeps waiting (5.8.28: it was dropped
+        // after 3 s, so answering the question loaded the model and sent nothing).
+        val swapAsked = sendWhenLoaded != null && s.swap?.targetId == sendWhenLoaded
+        LaunchedEffect(sendWhenLoaded, chosen?.id, chosen?.running, loadingIt, swapAsked) {
             when {
                 sendWhenLoaded == null -> {}
                 chosen == null || chosen.id != sendWhenLoaded -> sendWhenLoaded = null // another model chosen meanwhile
                 chosen.running -> { sendWhenLoaded = null; if (hasMessage) sendText(input, typed = true) }
                 // Not loading after a moment (no room and the swap declined, say): Send is back.
-                !loadingIt -> { kotlinx.coroutines.delay(3000); sendWhenLoaded = null }
+                !loadingIt && !swapAsked -> { kotlinx.coroutines.delay(3000); sendWhenLoaded = null }
             }
         }
         helperBusy?.let { what ->

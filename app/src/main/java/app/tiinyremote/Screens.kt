@@ -586,6 +586,8 @@ fun AppRoot(vm: MainViewModel) {
         )
     }
 
+    SiteAskDialog(st)
+
     s.swap?.let { sw ->
         val victimText = if (sw.victims.isNotEmpty()) sw.victims.joinToString(" and ") { "${it.name} (${pct(it.npuUsage)})" }
         else (sw.plan.candidateName ?: "another model") + (sw.plan.candidateNpu?.let { " (${pct(it)})" } ?: "")

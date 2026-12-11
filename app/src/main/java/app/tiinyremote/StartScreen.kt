@@ -88,7 +88,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
     val tasks = listOf(
         Task("chat", "💬", "Ask anything", "Chat with a model on your Tiiny") { goTab(2) },
         Task("dictate", SIGN_MIC, "Dictate a question", "Speak; the answer comes as text") { goTab(2); Nav.dictate.value = System.currentTimeMillis() },
-        Task("document", "📄", "Ask about a document", "Attach a PDF or text in Chat") { goTab(2) },
+        Task("document", "📄", "Ask about a document", "Attach a PDF or text in Chat") { goTab(2); Nav.attachFile.value = System.currentTimeMillis() },
         Task("image", "🖼", "Make an image", "From a description") { tool("image") },
         Task("choose", "🧭", "Help me choose a model", "Say what you want to do") { st.askInChat(HELP_CHOOSE_DRAFT) },
         Task("translate", SIGN_TRANSLATE, "Translate", "A text, a photo or speech") { goTab(7) },

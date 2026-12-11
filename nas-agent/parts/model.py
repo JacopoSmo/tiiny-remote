@@ -280,6 +280,16 @@ def agent(a, model, steps, started):
                 result = f"Error: {e}"
             if name in PRIVATE and not result.startswith("Error"):
                 private_read = True
+            if len(result) > PART_CHARS + 200:
+                # Said, not cut without a word (2.9.9: a long email list ended mid-mail, about the 18th).
+                cut = result[:PART_CHARS]
+                if name == "read_email" and "\n\n---\n\n" in cut:
+                    cut = cut[:cut.rfind("\n\n---\n\n")]
+                    shown = cut.count("\n\n---\n\n") + 1
+                    result = cut + (f"\n\n(Only the first {shown} of {len(mails)} emails fit here. email_text number=N reads any of "
+                                    f"the {len(mails)} in full; fewer hours gives a shorter list.)")
+                else:
+                    result = cut + "\n\n(Cut here: the rest didn't fit.)"
             steps.append(f"{name}({json.dumps(args)[:80]}) → {len(result)} characters")
             messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "name": name, "content": result[:PART_CHARS + 200]})
     messages.append({"role": "user", "content": "Stop using tools. Give your final answer now with what you have."})

@@ -310,13 +310,14 @@ object NightShift {
      * Fetches every finished job not yet brought in (and deletes it on the NAS). Quietly does nothing without a NAS
      * agent, or with one older than 2.0. Returns the texts of what came in, and the jobs still waiting or running.
      */
-    fun sync(ctx: Context, st: StudioViewModel, skip: Set<String> = emptySet()): Pair<List<String>, List<NasAgent.NasJob>> = synchronized(lock) {
+    fun sync(ctx: Context, st: StudioViewModel, skip: Set<String> = emptySet()): Pair<List<String>, List<NasAgent.NasJob>?> = synchronized(lock) {
         if (!ready(ctx)) return emptyList<String>() to emptyList()
         val c = connectors(ctx)
         val all = try {
             NasAgent.jobs(c, log = false)
         } catch (e: Exception) {
-            return emptyList<String>() to emptyList()
+            // Not reached: the queue isn't known (null), which is not the same as empty (5.8.28).
+            return emptyList<String>() to null
         }
         val texts = ArrayList<String>()
         // Something made at night that failed stays on the NAS, listed in the queue with ↻ Again (and ✕): told once.

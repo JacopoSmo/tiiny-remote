@@ -140,6 +140,16 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     color = if (fault != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
+                // 🛡 and 🌙 as in the standard bar (5.8.28: the quiet one lacked both, though the legend names them).
+                if (s.vpn.active) Text("🛡", style = MaterialTheme.typography.labelMedium, modifier = Modifier.clickable(onClickLabel = "Switch the VPN off") { vm.toggleVpn() })
+                val quietQueue by studio.nasQueue.collectAsState()
+                var quietNas by remember { mutableStateOf(false) }
+                if (quietQueue.isNotEmpty()) Text(
+                    "🌙 ${quietQueue.size}", style = MaterialTheme.typography.labelMedium,
+                    color = if (quietQueue.any { it.status == "failed" }) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable(onClickLabel = "The NAS's queue") { quietNas = true },
+                )
+                if (quietNas) NasDialog(s, studio) { quietNas = false }
                 if (online) {
                     val npu = (st?.npuUtil ?: 0.0).coerceIn(0.0, 100.0)
                     Text("NPU ${Math.round(npu)}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

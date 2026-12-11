@@ -63,16 +63,21 @@ object PhoneCalendar {
                 val allDay = c.getInt(4) == 1
                 // All-day events are stored in UTC midnight-to-midnight: one that starts before the range's first day
                 // (yesterday's, which the local window still touches east of UTC) is left out.
+                // One over several days that began earlier and still runs is kept (5.8.28: a holiday begun on Monday was
+                // missing from Tuesday on); its end is the first day after it.
+                var since = ""
                 if (allDay) {
                     val d = Instant.ofEpochMilli(c.getLong(0)).atZone(ZoneId.of("UTC")).toLocalDate()
-                    if (d < from || !d.isBefore(to)) continue
+                    val end = Instant.ofEpochMilli(c.getLong(1)).atZone(ZoneId.of("UTC")).toLocalDate()
+                    if (!d.isBefore(to) || !end.isAfter(from)) continue
+                    if (d < from) since = " (since ${day.format(d)}, until ${day.format(end.minusDays(1))})"
                 }
                 val z = if (allDay) ZoneId.of("UTC") else zone
                 val b = Instant.ofEpochMilli(c.getLong(0)).atZone(z)
                 val e = Instant.ofEpochMilli(c.getLong(1)).atZone(z)
-                val time = if (allDay) "all day" else "${hm.format(b)}–${hm.format(e)}"
+                val time = if (allDay) "all day$since" else "${hm.format(b)}–${hm.format(e)}"
                 val where = c.getString(3)?.takeIf { it.isNotBlank() }?.let { " @ $it" } ?: ""
-                lines += "${day.format(b)} $time: ${c.getString(2) ?: "(no title)"}$where [${c.getString(5) ?: ""}]"
+                lines += "${if (since.isNotEmpty()) day.format(from) else day.format(b)} $time: ${c.getString(2) ?: "(no title)"}$where [${c.getString(5) ?: ""}]"
             }
         }
         val label = mapOf("today" to "today", "tomorrow" to "tomorrow", "week" to "the next 7 days")[range] ?: "today"

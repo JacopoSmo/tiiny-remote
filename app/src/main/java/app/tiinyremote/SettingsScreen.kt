@@ -995,7 +995,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                 AboutLink("Licence: MIT (free to use, change and share; no warranty)") { open("$REPO/blob/main/LICENSE") }
                 AboutHead("Your data")
                 AboutBody("• Talks to your Tiiny and, if you set them up, your NAS (the NAS agent; SSH for unlocking), your email servers (IMAP, read-only) and GitHub (Code), over your Wi-Fi or your WireGuard tunnel. Push messages go from the NAS agent to your ntfy. No account, no ads, no tracking, no analytics.\n" +
-                    "• Web search, when you turn it on, goes from the phone to the search service you chose (SearXNG, Tavily, Bing, DuckDuckGo or Wikipedia), and the pages the model opens are fetched by the phone.\n" +
+                    "• Web search, when you turn it on, goes from the phone to the search service you chose (SearXNG, Tavily, Bing, DuckDuckGo or Wikipedia); news comes from Google News and Bing News unless you chose Only SearXNG. The pages the model opens are fetched by the phone.\n" +
                     "• The update check asks GitHub for the newest version; nothing about you is sent.\n" +
                     "• Passwords and keys are stored encrypted on this phone. Chats and results stay on the phone; the log hides keys, email addresses and device IDs.\n" +
                     "• Encrypted links offer the quantum-safe key exchange (ML-KEM) where the other side does; the NAS agent's Test lists each link.")

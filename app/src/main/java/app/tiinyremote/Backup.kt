@@ -410,9 +410,11 @@ class AutoBackupWorker(ctx: Context, params: androidx.work.WorkerParameters) : a
         }
         return try {
             Background.set(app, "backup", "Backing up to the NAS")
-            val size = AutoBackup.run(app, c, pw.toCharArray())
+            // Android stops background work after 10 minutes: a backup that takes longer is finished all the same, not
+            // broken off with half a file sent (5.8.28). A weekly one started again before 6 days are over ends at the top.
+            val size = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.NonCancellable) { AutoBackup.run(app, c, pw.toCharArray()) }
             AutoBackup.done(app, null)
-            ApiLog.add("Weekly backup: sent to the NAS (${Backup.mb(size)}, encrypted)", "Automate")
+            ApiLog.add("Weekly backup: sent to the NAS (${Backup.mb(size)}, encrypted)" + if (isStopped) "; it took longer than Android's 10 minutes for background work" else "", "Automate")
             Result.success()
         } catch (e: Exception) {
             val why = e.message ?: e.javaClass.simpleName

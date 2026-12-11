@@ -145,8 +145,11 @@ fun StudioViewModel.summariseChat(models: List<ModelInfo>, onDone: (String) -> U
 /** An answer translated by the helper (or the chat model). */
 fun StudioViewModel.translateText(text: String, language: String, models: List<ModelInfo>, onDone: (String) -> Unit) =
     helperRun("Translating into $language…", "chat", models, { it.isChat && it.running }, { c, m ->
-        Tools.chatOnce(c, m, translateSystem(language), text.take(16_000), 6000)
+        Tools.chatOnce(c, m, translateSystem(language), text.take(TRANSLATE_QUICK), 6000) +
+            if (text.length > TRANSLATE_QUICK) "\n\n(Only the first ${"%,d".format(java.util.Locale.UK, TRANSLATE_QUICK)} characters were translated here. For the whole text: Translate.)" else ""
     }, onDone)
+
+private const val TRANSLATE_QUICK = 16_000
 
 /**
  * Translate tab: [text] into [to], from [from] or, blank, detected. onDone gets (the source language as the model

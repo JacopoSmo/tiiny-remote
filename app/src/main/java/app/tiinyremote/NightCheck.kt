@@ -22,6 +22,9 @@ object NightCheck {
     fun set(ctx: Context, on: Boolean) {
         prefs(ctx).edit().putBoolean("on", on).apply()
         schedule(ctx)
+        // The NAS's own 03:40 check follows the switch at once (5.8.28: only with the next other change to its settings).
+        val app = ctx.applicationContext
+        AppScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { NasAgent.push(app) } }
     }
 
     /** Now's the time: on, from 3:00 until noon (a phone offline at night catches up in the morning), not run today. */
@@ -64,7 +67,7 @@ class NightCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         val at = System.currentTimeMillis()
         val out = ArrayList<SysCheck>()
         try {
-            systemChecks(app, Store(app).load(), null, nightly = true) { out += it }
+            systemChecks(app, Store(app).load(), null, nightly = true) { c -> out.removeAll { it.name == c.name }; out += c }
         } catch (e: Exception) {
             out += SysCheck("Morning check", "fail", (e.message ?: e.javaClass.simpleName).take(160))
         }

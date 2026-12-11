@@ -45,7 +45,10 @@ object DocText {
                 throw MediaException("TIFF can't be opened on Android: save the page as PNG, JPG or PDF instead.")
             mime.startsWith("image/") || ext in setOf("png", "jpg", "jpeg", "webp", "heic", "heif", "gif", "bmp") ->
                 TextSource.Picture(name, Inputs.image(ctx, uri))
-            else -> {
+            // Word, PowerPoint and Excel by the reader Chat uses (5.8.28: this one read only an .xlsx's texts, not its
+            // numbers, and left out footnotes).
+            ext in setOf("docx", "pptx", "xlsx") -> Docs.read(ctx, uri).let { f -> TextSource.Document(name, f.full ?: f.text) }
+            else -> try {
                 val bytes = ctx.contentResolver.openInputStream(uri)?.use { Inputs.readCapped(it, 60L * 1024 * 1024, "That document") }
                     ?: throw MediaException("Couldn't read that file.")
                 val text = when {
@@ -58,6 +61,9 @@ object DocText {
                 }.trim()
                 if (text.isBlank()) throw MediaException("There's no text in that document.")
                 TextSource.Document(name, text)
+            } catch (e: OutOfMemoryError) {
+                // Said, not the app ended (5.8.28).
+                throw MediaException("$name is too big to read on the phone.")
             }
         }
     }

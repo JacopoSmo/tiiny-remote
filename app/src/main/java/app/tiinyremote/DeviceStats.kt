@@ -148,6 +148,7 @@ object Stats {
             if (r != null && !r.ok && LogKeep.changed("npu_status_err", r.code, "GET /api/v1/npu/status -> HTTP "))
                 ApiLog.add("GET /api/v1/npu/status -> HTTP ${r.code}: ${r.text.take(300)}", "Device")
             if (live != null || r!!.ok) {
+                LogKeep.forget("npu_status_err") // a later outage with the same code is a new one (5.8.28)
                 val o = live ?: r!!.json()
                 if (!logged) {
                     logged = true
@@ -189,7 +190,8 @@ object Stats {
                         isProblem = !old,
                     )
                 }
-                if (issue == null) newFault = null
+                // Gone from the status: the same words coming back are a new fault (5.8.28: said only once ever).
+                if (issue == null) { newFault = null; lastIssue = null }
                 s = s.copy(
                     npuIssue = issue,
                     npuFaultNew = newFault,

@@ -45,6 +45,12 @@ fun Tests.taskSet(id: String): QualitySet = statSets().firstOrNull { it.id == id
 fun Tests.chosenTaskSet(): QualitySet = (prefs.getString("quality_set", QualityMath.REFERENCE) ?: QualityMath.REFERENCE)
     .let { id -> taskSets().firstOrNull { it.id == id } ?: QualityMath.REFERENCE_SET }
 
+/**
+ * The Quality set a renewal starts from: the one in the picker when that is a Quality set, else the newest one
+ * (5.8.28: with Reference or Quick check in the picker, "New Quality set" took their tasks as the base, or none).
+ */
+internal fun Tests.freshBase(): QualitySet? = chosenTaskSet().id.let { id -> _sets.value.firstOrNull { it.id == id } } ?: _sets.value.firstOrNull()
+
 fun Tests.chooseTaskSet(id: String) = prefs.edit().putString("quality_set", id).apply()
 
 /**
@@ -75,6 +81,7 @@ fun Tests.decisionBatch(models: List<ModelInfo>) {
     }
     NpuGate.testing = true
     _decision.value = "Testing…"
+    Background.set(app, "decision", "Decision test · " + count(models.size, "model")) // kept running with the screen off (5.8.28)
     scope.launch {
         try {
             _decision.value = withContext(Dispatchers.IO) {
@@ -111,6 +118,7 @@ fun Tests.decisionBatch(models: List<ModelInfo>) {
             _decision.value = "Decision test failed: ${e.message}"
             ApiLog.add("Decision test failed: ${e.message}", "Test", isProblem = true)
         } finally {
+            Background.set(app, "decision", null)
             NpuGate.testing = false
             deviceBusy.set(false)
         }
@@ -128,7 +136,7 @@ fun Tests.setDecisionSet(ids: List<String>) = prefs.edit().putString("set_decisi
  * for it); then it stays. Empty: every task stays. [tie]: the chosen writer, who writes a task where it's tied for the best.
  */
 fun Tests.freshPlan(models: List<ModelInfo>, tie: ModelInfo? = null): List<FreshPart>? {
-    val base = _sets.value.firstOrNull { it.id == chosenTaskSet().id } ?: return null
+    val base = freshBase() ?: return null
     if (_qualityHistory.value.none { it.set == base.id && !it.average.isNaN() }) return null
     val rewrite = LinkedHashMap<String, Pair<ModelInfo, MutableList<QualityTask>>>()
     for (t in base.tasks.filter { it.check.isBlank() }) {
@@ -157,10 +165,10 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
         return
     }
     val parts = plan ?: listOf(FreshPart(pick ?: judge, emptyList()))
-    fun promptOf(p: FreshPart) = QualityMath.freshPrompt(p.tasks.ifEmpty { chosenTaskSet().tasks })
+    fun promptOf(p: FreshPart) = QualityMath.freshPrompt(p.tasks.ifEmpty { (freshBase() ?: chosenTaskSet()).tasks })
     // A part names the set it renews ("for"), so a reply that comes after the set changed is dropped, and its
     // writer by test name, which per-task grading matches.
-    val baseId = chosenTaskSet().id
+    val baseId = (freshBase() ?: chosenTaskSet()).id
     fun titleOf(p: FreshPart) = FRESH_TITLE + (if (p.tasks.isEmpty()) "" else " · tasks ${p.tasks.joinToString(",") { it.id }} · for $baseId") +
         " · by ${p.writer.testKey}"
     if (night) {
@@ -192,6 +200,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
         return
     }
     _fresh.value = "Writing: ${parts.first().writer.name} is loading…"
+    Background.set(app, "fresh", "Writing a new Quality set") // kept running with the screen off (5.8.28)
     scope.launch {
         try {
             val c = withContext(Dispatchers.IO) { client() }
@@ -219,6 +228,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
             ApiLog.add("New Quality set: none (${e.message})", "Test", isProblem = true)
             _fresh.value = "No new Quality set: ${e.message}"
         } finally {
+            Background.set(app, "fresh", null)
             deviceBusy.set(false)
         }
     }
@@ -337,7 +347,7 @@ internal fun Tests.writeTasks(c: DeviceClient, writer: ModelInfo, prompt: String
 fun Tests.keepFresh(reply: String, by: String, ids: List<String>? = null, base: String? = null): String {
     val key = knownModels.firstOrNull { it.name == by || it.testKey == by }?.testKey ?: by
     if (ids != null) {
-        val now = chosenTaskSet().id
+        val now = (freshBase() ?: chosenTaskSet()).id
         if (base != null && base != now && prefs.getString("fresh_parent_$now", null) != base) {
             ApiLog.add("Quality test: $by's tasks were written for a set that has since been replaced: not used", "Test")
             return "$by's renewed tasks came for an earlier Quality set: not used."
@@ -362,7 +372,7 @@ fun Tests.keepFresh(reply: String, by: String, ids: List<String>? = null, base: 
  * other writers of the same update come in a little later), else as a new set with the rest of its tasks kept.
  */
 internal fun Tests.addFreshPart(tasks: List<QualityTask>, by: String, ids: List<String>): Pair<QualitySet, Int> {
-    val base = _sets.value.firstOrNull { it.id == chosenTaskSet().id } ?: return addFreshSet(tasks, by) to tasks.size
+    val base = freshBase() ?: return addFreshSet(tasks, by) to tasks.size
     val byId = tasks.associateBy { it.id }
     val spare = ArrayDeque(tasks.filter { it.id !in ids })
     var n = 0

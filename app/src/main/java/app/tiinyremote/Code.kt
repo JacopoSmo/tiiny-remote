@@ -359,12 +359,13 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
             else { sendWhenLoaded = m.id; if (!loadingIt) vm.load(m) }
         }
-        LaunchedEffect(sendWhenLoaded, model?.id, model?.running, loadingIt) {
+        val swapAsked = sendWhenLoaded != null && s.swap?.targetId == sendWhenLoaded // as in Chat: the question is open
+        LaunchedEffect(sendWhenLoaded, model?.id, model?.running, loadingIt, swapAsked) {
             when {
                 sendWhenLoaded == null -> {}
                 model == null || model.id != sendWhenLoaded -> sendWhenLoaded = null
                 model.running -> { sendWhenLoaded = null; if (canSend) doSend() }
-                !loadingIt -> { kotlinx.coroutines.delay(3000); sendWhenLoaded = null }
+                !loadingIt && !swapAsked -> { kotlinx.coroutines.delay(3000); sendWhenLoaded = null }
             }
         }
         AttachedLine(image, attached, model?.seesImages == false,

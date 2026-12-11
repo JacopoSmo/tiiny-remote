@@ -346,7 +346,16 @@ class AutoWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         val app = applicationContext
         val id = inputData.getString("id") ?: return Result.success()
         val a = AutoStore(app).automations().firstOrNull { it.id == id } ?: return Result.success()
-        if (a.enabled && a.where == "phone") AutoRunner.run(app, a)
+        // Android stops background work after 10 minutes and starts it again later. The run isn't broken off half-way
+        // (it ends by itself after 9 minutes), and a second start after one that finished doesn't run and notify
+        // again (5.8.28).
+        val ran = app.getSharedPreferences("auto_worker", Context.MODE_PRIVATE)
+        val again = runAttemptCount > 0 && System.currentTimeMillis() - ran.getLong(id, 0L) < 30 * 60_000L
+        if (again) ApiLog.add("Automation \"${a.name}\": Android started its background work a second time; it already ran, so not again", "Automate")
+        else if (a.enabled && a.where == "phone") {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { AutoRunner.run(app, a) }
+            ran.edit().putLong(id, System.currentTimeMillis()).apply()
+        }
         // The next time is queued after this one ran (or was skipped); the latest version, in case it was edited meanwhile.
         AutoScheduler.schedule(app, AutoStore(app).automations().firstOrNull { it.id == id } ?: return Result.success(), fromWorker = true)
         return Result.success()

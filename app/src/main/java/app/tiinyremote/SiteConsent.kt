@@ -5,6 +5,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 
 /**
  * Asked once per website (5.8.21): Code's preview loads nothing from a site you haven't allowed (a page a model wrote
@@ -96,4 +106,33 @@ object SiteConsent {
             answer?.complete(allow); answer = null; _ask.value = null
         }
     }
+}
+
+/**
+ * The model wants to read a page outside its search results (5.8.21): asked once per site, the whole address shown.
+ * Drawn over every page (5.8.28: only Chat drew it, so on any other page the answer waited two minutes for nothing).
+ */
+@androidx.compose.runtime.Composable
+internal fun SiteAskDialog(st: StudioViewModel) {
+    val siteAsk by SiteConsent.ask.collectAsState()
+    val askCtx = androidx.compose.ui.platform.LocalContext.current
+    siteAsk?.let { a ->
+            ScaledAlertDialog(
+                onDismissRequest = { SiteConsent.answer(askCtx, a, false) },
+                title = { Text("🌐 Read ${a.host}?") },
+                text = {
+                    // The whole address, scrolling when long (5.8.22: cut at 300 characters, what followed was hidden),
+                    // and which chat asks (another chat's answer may be the one waiting).
+                    val chatName = st.chatList.value.firstOrNull { it.id == a.chat }?.title?.takeIf { it.isNotBlank() }
+                    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                        Text((if (chatName != null) "In the chat \"$chatName\", the" else "The") +
+                            " model wants to read a page that isn't from that chat's search results:\n\n${a.url}\n\n" +
+                            "Allow ${a.host} for chats? It's asked once per site. A page could have asked the model to open an " +
+                            "address carrying parts of this chat, so allow only what you expect.", style = MaterialTheme.typography.bodySmall)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, true) }) { BtnLabel("Allow", symbol = "✓", note = "Allow this site for chats; it isn't asked again") } },
+                dismissButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, false) }) { BtnLabel("No", symbol = "✕", note = "The page isn't read") } },
+            )
+        }
 }

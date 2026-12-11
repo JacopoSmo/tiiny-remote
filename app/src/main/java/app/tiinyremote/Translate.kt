@@ -76,14 +76,14 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
     // Asked from outside (Quick Settings tile, widget, shortcut): the copied text goes in, ready to translate.
     // Text shared from another app (Shared): in the box.
     val sharedText by Nav.translateText.collectAsState()
-    LaunchedEffect(sharedText) { sharedText?.let { t -> Nav.translateText.value = null; mode = "text"; input = t; result = null; error = null } }
+    LaunchedEffect(sharedText) { sharedText?.let { t -> Nav.translateText.value = null; mode = "text"; input = t; doc = null; result = null; error = null } }
     val clip by Nav.translateClip.collectAsState()
     LaunchedEffect(clip) {
         if (clip) {
             Nav.translateClip.value = false
             val t = clipboard.getText()?.text.orEmpty()
             mode = "text"
-            if (t.isNotBlank()) { input = t; result = null; error = null } else error = "Nothing copied yet: copy a text, then try again."
+            if (t.isNotBlank()) { input = t; doc = null; result = null; error = null } else error = "Nothing copied yet: copy a text, then try again."
         }
     }
 

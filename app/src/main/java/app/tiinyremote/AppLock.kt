@@ -51,8 +51,13 @@ object AppLock {
 
     /** The phone's own unlock for one thing (an encrypted chat with App lock off); [onOk] once it's passed. */
     fun confirm(activity: FragmentActivity, title: String, onOk: () -> Unit) {
+        // Counts as the app's own prompt (5.8.28): the phone's PIN screen puts the app in the background for a
+        // moment, and with App lock on "At once" the app locked itself under the answer.
+        prompting = true
+        promptOwner = System.identityHashCode(activity)
         BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { unlockedAt = System.currentTimeMillis(); onOk() }
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { unlockedAt = System.currentTimeMillis(); prompting = false; onOk() }
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { prompting = false }
         }).authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(title).setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL).build())
     }
 

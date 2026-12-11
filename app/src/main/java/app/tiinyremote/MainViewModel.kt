@@ -43,17 +43,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Not before this time (the NAS was running a test): the helper's automatic loading waits. */
     @Volatile internal var helperNasWaitUntil = 0L
 
+    /** How often in a row the NAS didn't answer when the helper asked whether it's busy. */
+    @Volatile internal var helperNasSilent = 0
+
     /** Loads [model] by itself (the helper beside [main]): only if it fits; never a swap offer nobody asked for. */
     internal fun autoLoad(model: ModelInfo, main: ModelInfo) {
         viewModelScope.launch {
             // Never while a test runs on the NAS (it measures from a clean slate); unsure: not now either. Checked
             // before anything shows, and asked again in 5 minutes (said once).
             val app = getApplication<Application>()
+            // A NAS that doesn't answer is waited for once (5 minutes), then taken as off (5.8.28: with the NAS switched
+            // off, the helper never loaded by itself again).
             val nasBusy = withContext(Dispatchers.IO) {
-                NightShift.ready(app) && runCatching { NasAgent.jobs(NightShift.connectors(app), log = false).any { it.status == "running" } }.getOrDefault(true)
+                if (!NightShift.ready(app)) false
+                else runCatching { NasAgent.jobs(NightShift.connectors(app), log = false).any { it.status == "running" } }
+                    .onSuccess { helperNasSilent = 0 }
+                    .getOrElse { ++helperNasSilent < 2 }
             }
             if (nasBusy) {
-                if (helperNasWaitUntil == 0L) ApiLog.add("Helper: waits while the NAS runs a test or doesn't answer (asked again every 5 minutes)", "Models")
+                if (helperNasWaitUntil == 0L) ApiLog.add("Helper: waits while the NAS runs a test, or once while it doesn't answer (asked again in 5 minutes)", "Models")
                 helperNasWaitUntil = System.currentTimeMillis() + 5 * 60_000L
                 helperTriedFor = null
                 return@launch

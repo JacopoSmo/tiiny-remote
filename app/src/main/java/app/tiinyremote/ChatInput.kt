@@ -184,6 +184,18 @@ internal fun AttachButton(seesImages: Boolean, st: StudioViewModel, fileKey: Str
             }
         }
     }
+    // Start → "Ask about a document": the file chooser opens right away (5.8.28: the tile only opened Chat).
+    val attachAsked by Nav.attachFile.collectAsState()
+    LaunchedEffect(attachAsked) {
+        if (attachAsked > 0) {
+            val fresh = System.currentTimeMillis() - attachAsked < 15_000
+            Nav.attachFile.value = 0L
+            if (fresh) {
+                chooser.start = FileStart.at(ctx, fileKey)
+                runCatching { pickFile.launch(Docs.MIMES) }.onFailure { otherAppFailed(it); onError("No file picker found.") }
+            }
+        }
+    }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.hint("Attach an image or a file")) { Icon(androidx.compose.material.icons.Icons.Filled.Add, contentDescription = "Attach an image or a file") }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
