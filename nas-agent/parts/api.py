@@ -50,6 +50,7 @@ class Handler(BaseHTTPRequestHandler):
             super().handle_one_request()
         finally:
             self._headers_timer.cancel()
+            self._headers_timer = None  # and let go of: the timer holds this handler, and with it the connection
             # An answer that took long is written down (2.9.10): the app gives up after 15 s and says "timeout", and
             # the log here said nothing about it. Not the long wait for news (/wait), an upload or a download.
             if self._parsed_at is not None:
@@ -62,7 +63,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             return super().parse_request()
         finally:
-            self._headers_timer.cancel()  # the headers are in: the request itself (an upload, a long wait) takes what it takes
+            if self._headers_timer is not None:
+                self._headers_timer.cancel()  # the headers are in: the request itself (an upload, a long wait) takes what it takes
             self._parsed_at = time.monotonic()
 
     def reply(self, code, obj, retry_after=None):

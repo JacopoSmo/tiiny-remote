@@ -12,14 +12,17 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 ## What's new in 5.8.29 (NAS agent 2.9.10)
 
-Update the NAS agent to **2.9.10** with this version (Automate → Connectors → Set up NAS, step 5): it ends the agent's
-"timeout"s.
+Update the NAS agent to **2.9.10** with this version (Automate → Connectors → Set up NAS, step 5): 2.9.9 left
+connections open, which made the app's requests time out.
 
 **NAS agent**
-- **"Timeout" from the NAS agent:** the agent kept only 5 connections waiting. When the app asked a dozen things at
-  once, the rest were dropped by the network without a word and sent again after 1, 3, 7 and 15 seconds, and the app
-  gave up after 15. The agent now keeps 128 waiting. It also writes down an answer that takes more than 5 seconds and
-  a connection it turns away; the app's log says after how many seconds a request failed.
+- **"Timeout" from the NAS agent (since agent 2.9.9):** the agent answered and then left the encrypted connection
+  open, often for minutes. The app took it for one it could use again, sent its next request into it and waited 15
+  seconds for an answer that never came, most of all when removing a job right after reading its result. The agent
+  now closes the connection with its answer, and the app asks for a fresh one each time, which also ends the timeouts
+  with an agent still on 2.9.9. Besides: 128 connections may wait at once instead of 5, the agent writes down an
+  answer that takes more than 5 seconds and a connection it turns away, and the app's log says after how many seconds
+  a request failed.
 - **One sync at a time:** the app could start the same sync ten times at once (the agent's log came in ten times). A
   job that is brought in but couldn't be removed on the NAS is removed quietly later, not reported as "Couldn't bring
   in … brought in already".

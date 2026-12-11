@@ -23,7 +23,7 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.29" to listOf(
-            Item("🔌", "NAS agent 2.9.10", "Fixes the agent's \"timeout\"s: it now takes many requests at once. Update: Connectors → Set up NAS, step 5.", "automations", "Automate"),
+            Item("🔌", "NAS agent 2.9.10", "Ends the \"timeout\"s: 2.9.9 left connections open after its answers. Update: Connectors → Set up NAS, step 5.", "automations", "Automate"),
             Item("⚡", "Helper, said aloud", "The chat says when the helper loads or waits for the NAS; a silent NAS is asked after 3, 5 and 8 minutes, then taken as off.", "chat", "Chat"),
             Item("📊", "Speed test", "A test that falls back from the NAS to the phone loads its pair itself. Statistics show each pair's last test; sort by Newest.", "systemtest", "Test"),
             Item("🩺", "System test", "The day's first test writes the models installed and the Store to the log.", "systemtest", "Test"),

@@ -1850,6 +1850,39 @@ class Agent2910(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
 
+    def test_the_encrypted_connection_is_closed_after_the_answer(self):
+        """2.9.9 left it open (its timer for slow headers held on to it): the app sent its next request into it and
+        waited 15 s for nothing."""
+        import socket
+        import ssl
+        srv = agent.Server(("127.0.0.1", 0), agent.Handler)
+        srv.tls = agent.tls_context()
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        c = ssl.create_default_context()
+        c.check_hostname, c.verify_mode = False, ssl.CERT_NONE
+        try:
+            for _ in range(3):
+                s = c.wrap_socket(socket.create_connection(srv.server_address, timeout=5))
+                s.sendall(b"GET /health HTTP/1.1\r\nHost: x\r\nConnection: keep-alive\r\n\r\n")
+                s.settimeout(3)
+                got = b""
+                try:
+                    while True:
+                        part = s.recv(4096)
+                        if not part:
+                            break
+                        got += part
+                except ssl.SSLError:
+                    pass  # closed without a goodbye: closed all the same
+                except (socket.timeout, TimeoutError):
+                    self.fail("the agent left the connection open after its answer")
+                finally:
+                    s.close()
+                self.assertIn(b'"ok": true', got)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
     def test_no_model_chosen_never_picks_a_speech_model(self):
         listed = {"data": [{"id": "nvidia/parakeet-tdt", "type": "ASR"}, {"id": "Q/Chat-9B", "type": "Text Generation"},
                            {"id": "Odd/Name-voice-chat", "type": "Text Generation"}, {"id": "vllm-sr/d3-lite", "type": "Text Generation"}]}

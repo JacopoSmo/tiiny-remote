@@ -124,6 +124,10 @@ object NasAgent {
         conn.requestMethod = method
         conn.setRequestProperty("Authorization", "Bearer ${tokenOrWhy(c.nasToken)}")
         conn.setRequestProperty("Accept", "application/json")
+        // One request, one connection (5.8.29). Agent 2.9.9 answered and then left the connection open; the phone
+        // kept it to use again, sent the next request into it, and waited 15 s for an answer that never came
+        // ("timeout", most of all for a request right after another: removing a job after reading its result).
+        conn.setRequestProperty("Connection", "close")
         // Which app asks, in a header: agents before 1.5 ignore it (a ?app= in the address made them answer 404).
         conn.setRequestProperty("X-Tiiny-App", app)
         return conn

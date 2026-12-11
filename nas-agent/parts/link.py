@@ -445,9 +445,9 @@ class Server(ThreadingHTTPServer):
     apps, /health). Worked out in the connection's own thread, so a silent client never holds up the others."""
     daemon_threads = True
     tls = None
-    # Connections waiting to be taken (2.9.10). Python's default is 5: when the app opened a dozen at once (a sync, the
-    # queue's poll, a result, the log), the ones beyond it were dropped by the NAS's network stack without a word and
-    # sent again after 1, 3, 7 and 15 seconds. The app gave up after 15 s with "timeout", and nothing showed here.
+    # Connections waiting to be taken (2.9.10). Python's default is 5: with a dozen opened at once, the ones beyond it
+    # are dropped by the network stack without a word and sent again after 1, 3, 7… seconds (measured: a second's
+    # stall with 12 at once). Not what caused the app's "timeout"s (see finish_request), but the same kind of trap.
     request_queue_size = 128
     # At most 64 connections at once (2.9.4): a device on the network opening thousands couldn't use up the NAS's
     # threads and memory any more; beyond that, a new one is closed at once.
@@ -502,9 +502,23 @@ class Server(ThreadingHTTPServer):
         request.settimeout(30)
         if first == b"\x16" and self.tls is not None:
             try:
-                request = self.tls.wrap_socket(request, server_side=True)
+                wrapped = self.tls.wrap_socket(request, server_side=True)
             except Exception:
                 return  # not a real TLS greeting, or the client gave up
+            # The encrypted connection is closed here, when the answer is out (2.9.10). The server only closes the
+            # plain socket it was handed, which the wrapping has emptied; the encrypted one stayed open until Python
+            # tidied up, which since 2.9.9 (the timer for slow headers held on to it) could take minutes. The app took
+            # the open connection for one it could use again, sent its next request into it, and waited 15 s for an
+            # answer nobody was going to give: "timeout", most of all for a request right after another.
+            try:
+                super().finish_request(wrapped, client_address)
+            finally:
+                try:
+                    wrapped.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                wrapped.close()
+            return
         super().finish_request(request, client_address)
 
     def handle_error(self, request, client_address):

@@ -73,9 +73,10 @@ The setup file names a fixed version of the image (since 2.9.5), so an update is
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.10 adds (with app 5.8.29): the agent takes up to 128 connections waiting at once instead of 5 (a burst from the
-app, a sync beside the queue's poll and a result, was partly dropped by the network and sent again after 1, 3, 7 and
-15 seconds: the app said "timeout" and the agent's log showed nothing); an answer that takes more than 5 seconds and a
+What 2.9.10 adds (with app 5.8.29): the encrypted connection is closed as soon as the answer is out (2.9.9 left it
+open, often for minutes; the app sent its next request into the old connection and gave up after 15 seconds with
+"timeout", most of all when removing a job right after reading its result); up to 128 connections may wait at once
+instead of 5; an answer that takes more than 5 seconds and a
 connection turned away (more than 16 at once from one address) are written to the log; an automation without a chosen
 model takes only a loaded chat model by the Tiiny's own list of types (it once took Parakeet, a speech model, and
 failed with "does not support chat").
