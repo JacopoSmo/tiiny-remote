@@ -152,6 +152,22 @@ object Tools {
                 unloaded.add(v)
             }
         }
+        try {
+            loadWithRetry(c, target, p, unloaded)
+        } catch (e: Exception) {
+            // The load failed or was stopped after models made room: they come back, best effort, before the failure is
+            // passed on (5.8.28: the caller never learnt which they were, so they stayed unloaded).
+            if (unloaded.isNotEmpty()) {
+                runCatching { stop(c, target) }
+                for (m in unloaded) runCatching { launch(c, m, Progress({ _, _ -> }, { false }), wait = false) }
+                ApiLog.add("${short(target)} didn't load; loading back what made room for it: ${unloaded.joinToString(", ") { short(it) }}", "Models", isProblem = true)
+            }
+            throw e
+        }
+        return unloaded
+    }
+
+    private fun loadWithRetry(c: DeviceClient, target: String, p: Progress, unloaded: MutableList<String>) {
         p.update("Loading ${short(target)}", null)
         launch(c, target, p, wait = false)
         try {
@@ -177,7 +193,6 @@ object Tools {
             launch(c, target, p, wait = false)
             waitLoaded(c, target, p)
         }
-        return unloaded
     }
 
     /** How long a load may take before it counts as hung (the biggest take about 2 minutes); as the agent's LOAD_PATIENCE_S. */
@@ -186,13 +201,16 @@ object Tools {
     /** After a job: if models had to make room, unload `target` and load them back. */
     fun putBack(c: DeviceClient, target: String, unloaded: List<String>, p: Progress) {
         if (unloaded.isEmpty()) return
+        var failed: String? = null
         p.update("Unloading ${short(target)}", null)
         stop(c, target)
         for (m in unloaded) {
             p.update("Loading ${short(m)} back", null)
-            try { launch(c, m, p, wait = false) } catch (e: MediaException) { throw MediaException("Couldn't load back ${e.message}") }
+            // One that fails doesn't keep the others from coming back; the first failure is said at the end.
+            try { launch(c, m, p, wait = false) } catch (e: MediaException) { failed = failed ?: "Couldn't load back ${e.message}" }
         }
-        for (m in unloaded) waitLoaded(c, m, p)
+        for (m in unloaded) runCatching { waitLoaded(c, m, p) }.onFailure { failed = failed ?: it.message }
+        failed?.let { throw MediaException(it) }
     }
 
     /**

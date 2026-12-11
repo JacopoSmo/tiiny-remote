@@ -364,11 +364,18 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                         ". You can download it again from the Store.",
                 )
             },
-            confirmButton = { DangerButton("Delete", onClick = { vm.deleteModel(m); deleteM = null }, note = "Delete the model from the Tiiny; it can be downloaded again") },
+            // The model as it is now, not as it was when the bin was tapped: one loaded meanwhile (by the helper, Always
+            // ready, the NAS) isn't deleted from under its work (5.8.28).
+            confirmButton = {
+                val now = s.models.firstOrNull { it.id == m.id }
+                val busyNow = now != null && now.status != "stopped"
+                DangerButton("Delete", enabled = !busyNow, onClick = { vm.deleteModel(now ?: m); deleteM = null },
+                    modifier = Modifier.whyOff(off(busyNow to "It was loaded meanwhile: unload it first.")), note = "Delete the model from the Tiiny; it can be downloaded again")
+            },
             dismissButton = { TextButton(onClick = { deleteM = null }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }
-    info?.let { m -> ModelInfoDialog(m, onReinstall = { vm.reinstall(m) }) { info = null } }
+    info?.let { m -> ModelInfoDialog(s.models.firstOrNull { it.id == m.id } ?: m, onReinstall = { vm.reinstall(s.models.firstOrNull { it.id == m.id } ?: m) }) { info = null } }
     recsFocus?.let { f -> RecsDialog(st, s.models, f) { recsFocus = null } }
     recWhy?.let { m ->
         RecWhyDialog(st, m.id, s.models, onClose = { recWhy = null }, onAll = {

@@ -279,12 +279,19 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
                 TextButton(onClick = {
                     note = "Restoring…"
                     restored = null
-                    // Off the screen's thread: it deletes and moves the Gallery and the chats, which can take a while.
+                    busy = "Restoring" // the backup buttons stay off while the app's files are swapped (5.8.28)
+                    // Off the screen's thread: it moves the Gallery and the chats, which can take a while.
                     kotlin.concurrent.thread(name = "restore") {
-                        Backup.swap(ctx, stage)
+                        val failed = runCatching { Backup.swap(ctx, stage) }.exceptionOrNull()
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            (ctx as? Activity)?.finishAffinity()
-                            kotlin.system.exitProcess(0)
+                            if (failed != null) {
+                                busy = null
+                                note = "Couldn't restore: ${failed.message ?: failed.javaClass.simpleName}. Your data is as it was."
+                                ApiLog.add("Restore failed while putting the backup in place: ${failed.javaClass.simpleName} ${failed.message.orEmpty().take(200)}", "Automate", isProblem = true)
+                            } else {
+                                (ctx as? Activity)?.finishAffinity()
+                                kotlin.system.exitProcess(0)
+                            }
                         }
                     }
                 }) { BtnLabel("Restore and close", symbol = "↺") }

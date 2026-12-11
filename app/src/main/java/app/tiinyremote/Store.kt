@@ -215,25 +215,40 @@ class Store(context: Context) {
         navOrder = prefs.getString("nav_order", "") ?: "",
     )
 
+    /**
+     * A secret as it's stored. One that is kept but couldn't be opened just now (the phone's key store failed for a
+     * moment) reads as empty; saving that "empty" would wipe it, and with it the API key and every password at the next
+     * change of any setting (5.8.28). So an empty value never replaces a stored one that can't be opened; a new value does.
+     */
+    private fun sealed(key: String, value: String): String {
+        if (value.isNotEmpty()) return Crypto.encrypt(value)
+        val stored = prefs.getString(key, null)
+        if (!stored.isNullOrEmpty() && Crypto.decrypt(stored) == null) {
+            ApiLog.add("Settings: the stored $key couldn't be opened just now (the phone's key store); it is kept as it is.", "Device", isProblem = true)
+            return stored
+        }
+        return ""
+    }
+
     fun save(s: AppSettings) {
         changed()
         Decider.chosen = s.decisionModel
         prefs.edit()
             .putString("tiiny_url", s.tiinyUrl.trim())
-            .putString("api_key", Crypto.encrypt(s.apiKey.trim()))
+            .putString("api_key", sealed("api_key", s.apiKey.trim()))
             .putString("nas_host", s.nasHost.trim())
             .putInt("nas_port", s.nasPort)
             .putString("nas_user", s.nasUser.trim())
-            .putString("nas_password", Crypto.encrypt(s.nasPassword))
+            .putString("nas_password", sealed("nas_password", s.nasPassword))
             .putString("unlock_command", s.unlockCommand)
             .putBoolean("auto_unlock", s.autoUnlock)
-            .putString("tiiny_password", Crypto.encrypt(s.tiinyPassword))
+            .putString("tiiny_password", sealed("tiiny_password", s.tiinyPassword))
             .putString("wg_tunnel", s.wgTunnel.trim())
             .putBoolean("auto_vpn", s.autoVpn)
             .putBoolean("vpn_off_at_home", s.vpnOffAtHome)
             .putString("searx_url", s.searxUrl.trim())
             .putString("search_mode", s.searchMode)
-            .putString("tavily_key", Crypto.encrypt(s.tavilyKey.trim()))
+            .putString("tavily_key", sealed("tavily_key", s.tavilyKey.trim()))
             .putString("layout", s.layout)
             .putString("theme", s.theme)
             .putString("style", s.style)

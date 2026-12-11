@@ -228,8 +228,19 @@ object Backup {
             val from = File(stage, top)
             if (!from.exists()) continue
             val to = File(root, top)
-            to.deleteRecursively()
-            if (!from.renameTo(to)) { from.copyRecursively(to, overwrite = true) }
+            // The old one aside, the new one in, and only then the old one gone: interrupted in between, one of the two
+            // is still whole (5.8.28; deleting first could lose both).
+            val aside = File(root, "$top.before_restore").apply { deleteRecursively() }
+            val moved = !to.exists() || to.renameTo(aside)
+            if (!moved) to.deleteRecursively()
+            try {
+                if (!from.renameTo(to)) from.copyRecursively(to, overwrite = true)
+            } catch (e: Exception) {
+                to.deleteRecursively()
+                if (aside.exists()) aside.renameTo(to)   // back as it was
+                throw e
+            }
+            aside.deleteRecursively()
         }
         if (secrets != null) File(root, "files/.restore_secrets").writeText(Crypto.encrypt(secrets))
         // The opened chats, still sealed with this phone's key for the moment; sealed for good at the next start.
@@ -242,6 +253,11 @@ object Backup {
 
     /** At the start after a restore: the backup's passwords and keys, sealed again with this phone's key. */
     fun applySecrets(ctx: Context) {
+        // A restore that ended between "old aside" and "new in": the old data comes back.
+        for (top in listOf("files", "shared_prefs")) {
+            val aside = File(data(ctx), "$top.before_restore")
+            if (aside.exists()) { val to = File(data(ctx), top); if (!to.exists()) aside.renameTo(to) else aside.deleteRecursively() }
+        }
         // A restore left waiting (the app closed while "Ready to restore" showed): its unpacked copy goes.
         File(data(ctx), "restore_stage").takeIf { it.exists() }?.deleteRecursively()
         // Encrypted chats from the backup: sealed with this phone's own key, in their place.

@@ -478,17 +478,35 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         // Off the screen's thread: up to 50 MB is copied back; nothing else starts meanwhile.
         _busy.value = "Undoing…"
         viewModelScope.launch(Dispatchers.IO) {
-            try { undoNow(p, name) } finally { withContext(Dispatchers.Main) { _busy.value = null } }
+            try {
+                if (!undoNow(p, name)) _note.value = "That round's copy isn't there any more: nothing was changed."
+            } catch (e: Exception) {
+                // Said and logged (5.8.28: uncaught, it ended the app with the project half put back).
+                _note.value = "Couldn't undo the round: ${e.message ?: e.javaClass.simpleName}. The project is as it was."
+                ApiLog.add("Code: undoing a round failed: ${e.javaClass.simpleName} ${e.message.orEmpty().take(200)}", "Code", isProblem = true)
+            } finally {
+                withContext(Dispatchers.Main) { _busy.value = null; refreshFiles() }
+            }
         }
     }
 
     private fun undoNow(p: String, name: String): Boolean {
         val from = File(undoDir(p), name).takeIf { it.isDirectory && roundRequest(it) != null } ?: return false
-        dir(p).listFiles()?.filter { it.name != ".tiiny" && it.name != ".git" }?.forEach { it.deleteRecursively() }
-        // The project's files only: not the round's own notes (5.8.21 kept them as .request/.github.json at the top).
-        from.walkTopDown().onEnter { it == from || it.name != ROUND_META || it.parentFile != from }
-            .filter { it.isFile && !(it.parentFile == from && (it.name == ".request" || it.name == ".github.json")) }
-            .forEach { f -> f.copyTo(File(dir(p), f.relativeTo(from).path), overwrite = true) }
+        // Copied beside the project first, and only then swapped in: a copy that fails half-way (no room left) leaves
+        // the project untouched (5.8.28; it used to delete first).
+        val fresh = File(meta(p), "undo_tmp").apply { deleteRecursively(); mkdirs() }
+        try {
+            // The project's files only: not the round's own notes (5.8.21 kept them as .request/.github.json at the
+            // top; a round in today's form has its notes in a folder, so such names are the project's own files there).
+            val oldForm = !roundMeta(from).isDirectory
+            from.walkTopDown().onEnter { it == from || it.name != ROUND_META || it.parentFile != from }
+                .filter { it.isFile && !(oldForm && it.parentFile == from && (it.name == ".request" || it.name == ".github.json")) }
+                .forEach { f -> f.copyTo(File(fresh, f.relativeTo(from).path), overwrite = true) }
+            dir(p).listFiles()?.filter { it.name != ".tiiny" && it.name != ".git" }?.forEach { it.deleteRecursively() }
+            fresh.listFiles()?.forEach { f -> val to = File(dir(p), f.name); if (!f.renameTo(to)) f.copyRecursively(to, overwrite = true) }
+        } finally {
+            fresh.deleteRecursively()
+        }
         // Where the project stood with GitHub comes back when a Pull is among the rounds undone (they all go, from
         // this one on): as it was at this round. Undoing only Build rounds keeps it, so they can still be pushed.
         val undone = undoDir(p).listFiles()?.filter { it.isDirectory && (it.name.toLongOrNull() ?: 0) >= name.toLong() }.orEmpty()
