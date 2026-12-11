@@ -27,8 +27,8 @@ internal fun Tests.loadSets(): List<QualitySet> = try {
     emptyList()
 }
 
-/** The sets to choose for a test: the Reference and the current Quality set. */
-fun Tests.taskSets(): List<QualitySet> = listOf(QualityMath.REFERENCE_SET) + _sets.value
+/** The sets to choose for a test: the Reference, the current Quality set, and the Quick check (5.8.28: to run it again by hand). */
+fun Tests.taskSets(): List<QualitySet> = listOf(QualityMath.REFERENCE_SET) + _sets.value + QualityMath.QUICK_SET
 
 /** The sets in the statistics, as the three levels: Quick check, Reference, Quality. */
 fun Tests.statSets(): List<QualitySet> = listOf(QualityMath.QUICK_SET, QualityMath.REFERENCE_SET) + _sets.value +

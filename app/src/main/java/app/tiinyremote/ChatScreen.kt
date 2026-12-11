@@ -706,10 +706,15 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         var sendWhenLoaded by remember(current) { mutableStateOf<String?>(null) }
         val chosen = model
         val loadingIt = chosen != null && (chosen.id in s.working || chosen.status == "loading")
-        fun doSend() {
+        // Something else has the Tiiny (a test, a job on the NAS, Create, another chat's answer): the message waits for
+        // it by default (5.8.28: it went straight into a running speed test). "Send now" sends it anyway.
+        val waitWhy = waitReason(st, chat = current)
+        var waitQueued by remember(current) { mutableStateOf(false) }
+        fun doSend(now: Boolean = false) {
             val m = chosen ?: return
             // The Tiiny can't be reached (the VPN dozing, say): the message waits and goes once it answers again.
             if (s.device == DeviceState.UNREACHABLE && hasMessage) { queued = true; return }
+            if (!now && waitWhy != null && hasMessage) { waitQueued = true; return }
             if (m.running) sendText(input, typed = true)
             else if (hasMessage) {
                 sendWhenLoaded = m.id
@@ -719,6 +724,16 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         LaunchedEffect(queued, s.device) {
             if (queued && s.device == DeviceState.ONLINE) { queued = false; if (hasMessage) doSend() }
         }
+        val typedNow = input.isNotBlank() || image.isNotEmpty() || files.isNotEmpty()
+        LaunchedEffect(waitQueued, waitWhy, busy) {
+            if (waitQueued && waitWhy == null && !busy) {
+                kotlinx.coroutines.delay(1_500) // what ran is tidying up (a test loading the models back)
+                waitQueued = false
+                if (hasMessage) doSend()
+            }
+        }
+        LaunchedEffect(typedNow) { if (!typedNow) waitQueued = false } // the text was cleared: nothing left to wait with
+        if (waitQueued) WaitingLine(waitWhy ?: "the answer under way", canNow = !busy, onNow = { waitQueued = false; doSend(now = true) }, onCancel = { waitQueued = false })
         if (queued) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             Text(
                 "⏳ Queued: goes out once the Tiiny answers again (while Chat is open).",
@@ -771,7 +786,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     // a line break, so the key never reaches the app: a single line break typed at the end then sends
                     // too, unless Shift was held (that's a new line).
                     if (ui.enterSends && !shiftEnter && v.length == input.length + 1 && v.endsWith("\n") && v.dropLast(1) == input) {
-                        if (hasMessage && sendWhenLoaded == null) doSend()
+                        if (hasMessage && sendWhenLoaded == null && !waitQueued) doSend()
                     } else input = v
                     shiftEnter = false
                 },
@@ -782,7 +797,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         // Hardware keyboard (e.g. the Titan 2's): Enter sends, Shift+Enter makes a new line.
                         if ((k.key == Key.Enter || k.key == Key.NumPadEnter) && k.isShiftPressed) shiftEnter = true
                         if (ui.enterSends && (k.key == Key.Enter || k.key == Key.NumPadEnter) && !k.isShiftPressed) {
-                            if (k.type == KeyEventType.KeyDown && hasMessage && sendWhenLoaded == null) doSend()
+                            if (k.type == KeyEventType.KeyDown && hasMessage && sendWhenLoaded == null && !waitQueued) doSend()
                             true
                         } else false
                     },
@@ -818,6 +833,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         "this answer", "What's written so far stays in the chat. Say \"go on\" later to continue it.",
                         onStop = { st.stopChat() },
                     )
+                    // Typed while the answer is still being written: it can wait and go out after it (5.8.28).
+                    if (typedNow && !waitQueued) TextButton(onClick = { waitQueued = true }) { BtnLabel("Send after", symbol = "⏳", note = "Send this once the answer under way is done") }
                 }
                 // Nothing typed or attached yet: the microphone, to dictate the message instead.
                 input.isBlank() && image.isEmpty() && files.isEmpty() ->
@@ -827,6 +844,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     Spacer(Modifier.width(6.dp))
                     Text("Loading, then sending", style = MaterialTheme.typography.bodySmall)
                 }
+                waitQueued -> Text("Waiting", style = MaterialTheme.typography.bodySmall)
                 else -> Button(onClick = { doSend() }, enabled = hasMessage && chosen != null, modifier = Modifier.whyOff(off((chosen == null) to "Pick a model first.", busy to "Wait for the answer first.", (current in locked) to "Open this chat first (🔓 Open).", (current in unreadable) to "This chat can't be read any more.", (image.isNotEmpty() && chosen?.seesImages == false) to "This model doesn't see images.", (input.isBlank() && image.isEmpty() && files.isEmpty()) to "Type something first."))) { BtnLabel("Send", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send, note = "Send the message; the model is loaded first if needed") }
             }
         }

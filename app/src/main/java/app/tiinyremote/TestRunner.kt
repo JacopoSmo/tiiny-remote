@@ -54,7 +54,7 @@ internal const val RECS_TITLE = "Recommended models"
 internal fun count(n: Int, word: String) = "$n $word" + if (n != 1) "s" else ""
 
 /** The short name of a set of tasks for a job's title: "Reference" or "Quality set". */
-internal fun setShort(setId: String) = if (setId == QualityMath.REFERENCE) "Reference" else "Quality set"
+internal fun setShort(setId: String) = when (setId) { QualityMath.REFERENCE -> "Reference"; QualityMath.QUICK -> "Quick check"; else -> "Quality set" }
 
 class Tests(
     internal val app: Application,

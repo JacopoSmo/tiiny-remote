@@ -246,8 +246,22 @@ fun Tests.keepQuality(
     val raw = QualityCheck.apply(raw1, tasks).let { if (QualityMath.allChecked(tasks)) it.copy(judgeName = CHECKED_BY) else it }
     // When the test ran (a NAS job's end), not when it was brought in: "latest" follows the tests' order.
     val at = ranAt.takeIf { it > 0 } ?: System.currentTimeMillis()
+    // The same answer as last time? The seed is fixed (5.8.27), so a model should repeat itself word for word; where
+    // it doesn't, the model, the Tiiny or its thinking changed (5.8.28). Only a mark of each answer is kept, not its text.
+    val marks = json("quality_answer_marks")
+    val sameAs = HashMap<String, MutableSet<String>>()
+    val differs = HashMap<String, MutableSet<String>>()
+    for (a in raw.answers) {
+        if (a.text.isBlank()) continue
+        val key = "${raw.set}:${a.model}:${a.task}"
+        val mark = java.security.MessageDigest.getInstance("SHA-256").digest(a.text.trim().toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+        if (marks.has(key)) (if (marks.optString(key) == mark) sameAs else differs).getOrPut(a.model) { HashSet() }.add(a.task)
+        marks.put(key, mark)
+    }
+    prefs.edit().putString("quality_answer_marks", marks.toString()).apply()
     var recs = QualityMath.records(raw, at, by, tasks).map {
-        it.copy(note = note, noThink = QualityMath.noThinkTasks(raw, it.model), doubleRoom = QualityMath.doubleRoomTasks(raw, it.model))
+        it.copy(note = note, noThink = QualityMath.noThinkTasks(raw, it.model), doubleRoom = QualityMath.doubleRoomTasks(raw, it.model),
+            same = sameAs[it.model].orEmpty(), differ = differs[it.model].orEmpty())
     }
     val graded = recs.associate { it.model to it.perTask }
     if (gapTest) {
@@ -261,6 +275,7 @@ fun Tests.keepQuality(
                 judge = if (last.judge == r.judge) r.judge else QualityMath.PER_TASK,
                 noThink = (last.noThink - gaps) + r.noThink,
                 doubleRoom = (last.doubleRoom - gaps) + r.doubleRoom,
+                same = (last.same - gaps) + r.same, differ = (last.differ - gaps) + r.differ,
                 note = listOf(last.note, note, if (redo.isNotEmpty() && open.isEmpty()) "asked again with more room to think" else "renewed tasks answered anew").filter { it.isNotBlank() }.distinct().joinToString(" · "),
             )
         }
@@ -371,7 +386,8 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thi
  */
 internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: String = "", answers: Int = 1): String {
     val room = gradeRoom(answers, reasoning = title.contains("reason", ignoreCase = true), long = prompt.length >= LONG_GRADE_CHARS)
-    val body = JSONObject().put("model", judge).put("stream", true).put("max_tokens", room)
+    // The fixed seed for the grader too (5.8.28): the same answers get the same grades next month.
+    val body = JSONObject().put("model", judge).put("stream", true).put("max_tokens", room).put("seed", QUALITY_SEED)
         .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
     // Steady grades at temperature 0, except Qwen models: thinking at 0 is what Qwen warns makes them repeat (a
     // grading that wrote nothing after 14 minutes); they get Qwen's own sampling.
@@ -392,12 +408,15 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
     if (done.finish == "length" && room < MAX_GRADE_ROOM) {
         ApiLog.add("Quality test: grading $title: the thinking used up its room; again with ${MAX_GRADE_ROOM / 1000}k", "Test")
         body.put("max_tokens", MAX_GRADE_ROOM)
+        // Not just the same thinking for longer (5.8.28): a penalty against repeating, the way out of a loop.
+        body.put("presence_penalty", 0.5)
         val more = Work.labelled("Quality test: grading $title (more room)") { c.streamChat(body, { _, _ -> }, { qualityStop }) }.content
         if (more.withoutThinking().isNotBlank() || qualityStop) return more
     }
     // Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): again without thinking.
     ApiLog.add("Quality test: the grader wrote nothing; grading again without thinking", "Test")
     Tools.thinking(body, Tools.thinkingMode(c, judge), on = false)
+    body.remove("presence_penalty")
     return Work.labelled("Quality test: grading $title (no thinking)") { c.streamChat(body, { _, _ -> }, { qualityStop }) }.content
 }
 

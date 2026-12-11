@@ -347,8 +347,12 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         // As in Chat: with the model not loaded yet, Send loads it first and sends once it is.
         var sendWhenLoaded by remember { mutableStateOf<String?>(null) }
         val loadingIt = model != null && (model.id in s.working || model.status == "loading")
-        fun doSend() {
+        // As in Chat (5.8.28): while a test, a job or an answer has the Tiiny, the request waits by default.
+        val waitWhy = waitReason(st, code = true)
+        var waitQueued by remember(current) { mutableStateOf(false) }
+        fun doSend(now: Boolean = false) {
             val m = model ?: return
+            if (!now && waitWhy != null && canSend) { waitQueued = true; return }
             if (m.running) {
                 val decider = s.models.firstOrNull { it.isDecider && it.running }?.id
                 // The helper picks the depth on Auto when allowed (Speed test → Auto thinking asks the helper) and loaded.
@@ -359,6 +363,16 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
             else { sendWhenLoaded = m.id; if (!loadingIt) vm.load(m) }
         }
+        val typedNow = input.isNotBlank() || image.isNotEmpty() || attached.isNotEmpty()
+        LaunchedEffect(waitQueued, waitWhy, busy) {
+            if (waitQueued && waitWhy == null && busy == null) {
+                kotlinx.coroutines.delay(1_500)
+                waitQueued = false
+                if (canSend) doSend()
+            }
+        }
+        LaunchedEffect(typedNow) { if (!typedNow) waitQueued = false }
+        if (waitQueued) WaitingLine(waitWhy ?: "the work under way", canNow = busy == null, onNow = { waitQueued = false; doSend(now = true) }, onCancel = { waitQueued = false })
         val swapAsked = sendWhenLoaded != null && s.swap?.targetId == sendWhenLoaded // as in Chat: the question is open
         LaunchedEffect(sendWhenLoaded, model?.id, model?.running, loadingIt, swapAsked) {
             when {
@@ -393,14 +407,14 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 // apps that turn a hardware Enter into a typed line break.
                 onValueChange = { v ->
                     if (ui.enterSends && !shiftEnter && v.length == input.length + 1 && v.endsWith("\n") && v.dropLast(1) == input) {
-                        if (canSend && sendWhenLoaded == null) doSend()
+                        if (canSend && sendWhenLoaded == null && !waitQueued) doSend()
                     } else input = v
                     shiftEnter = false
                 },
                 modifier = Modifier.weight(1f).heightIn(max = 160.dp).onPreviewKeyEvent { k ->
                     if ((k.key == Key.Enter || k.key == Key.NumPadEnter) && k.isShiftPressed) shiftEnter = true
                     if (ui.enterSends && (k.key == Key.Enter || k.key == Key.NumPadEnter) && !k.isShiftPressed) {
-                        if (k.type == KeyEventType.KeyDown && canSend && sendWhenLoaded == null) doSend()
+                        if (k.type == KeyEventType.KeyDown && canSend && sendWhenLoaded == null && !waitQueued) doSend()
                         true
                     } else false
                 },
@@ -423,6 +437,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     "the coding work", "Files already changed stay as they are; the step under way is left unfinished.",
                     onStop = { cv.stopNow() },
                 )
+                if (typedNow && !waitQueued && model != null && current != null) TextButton(onClick = { waitQueued = true }) { BtnLabel("Send after", symbol = "⏳", note = "Send this once the work under way is done") }
+            } else if (waitQueued) {
+                Text("Waiting", style = MaterialTheme.typography.bodySmall)
             } else if (sendWhenLoaded != null) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(6.dp))

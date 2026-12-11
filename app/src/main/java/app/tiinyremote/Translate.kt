@@ -180,18 +180,31 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
             "voice" -> audio != null
             else -> doc != null || input.isNotBlank()
         }
+        // As in Chat (5.8.28): while a test, a job or an answer has the Tiiny, the translation waits by default.
+        val waitWhy = waitReason(st)
+        var waitQueued by remember { mutableStateOf(false) }
+        fun go() {
+            result = null
+            error = null
+            when (mode) {
+                "photo" -> photo?.let { st.translatePhoto(it.dataUri, to, s.models, done) }
+                "voice" -> audio?.let { st.translateSpeech(it, to, s.models, done) }
+                else -> st.translateFull(doc?.second ?: input, from, to, s.models, done)
+            }
+        }
+        LaunchedEffect(waitQueued, waitWhy, busy) {
+            if (waitQueued && waitWhy == null && busy == null) {
+                kotlinx.coroutines.delay(1_500)
+                waitQueued = false
+                if (ready) go()
+            }
+        }
+        LaunchedEffect(ready, busy) { if (!ready && busy == null) waitQueued = false }
+        if (waitQueued) WaitingLine(waitWhy ?: "the work under way", what = "It's translated", nowText = "Translate now", onNow = { waitQueued = false; go() }, onCancel = { waitQueued = false })
         Button(
-            onClick = {
-                result = null
-                error = null
-                when (mode) {
-                    "photo" -> photo?.let { st.translatePhoto(it.dataUri, to, s.models, done) }
-                    "voice" -> audio?.let { st.translateSpeech(it, to, s.models, done) }
-                    else -> st.translateFull(doc?.second ?: input, from, to, s.models, done)
-                }
-            },
-            enabled = ready,
-            modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, (needs != null) to (needs ?: ""), !ready to "Type or pick something to translate first.")).fillMaxWidth().hint("Translate it with a chat model on the Tiiny"),
+            onClick = { if (waitWhy != null) waitQueued = true else go() },
+            enabled = ready && !waitQueued,
+            modifier = Modifier.whyOff(off(waitQueued to "It's waiting already.", (busy != null) to WhyOff.WORKING, (needs != null) to (needs ?: ""), !ready to "Type or pick something to translate first.")).fillMaxWidth().hint("Translate it with a chat model on the Tiiny"),
         ) { SignText(choiceLabel(SIGN_TRANSLATE, "Translate into $to")) }
         busy?.let {
             Row(verticalAlignment = Alignment.CenterVertically) {
