@@ -1126,7 +1126,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             ref = gh("GET", "$repo/git/ref/heads/${seg(t.branch)}")
         } else if (ref.code == 404 || ref.code == 409) {
             // An empty repository has no branch yet: the first file through the simple API makes one.
-            val first = _files.value.firstOrNull() ?: return@github "The project has no files to push."
+            // Never a file that looks secret (5.8.28: the list starts with dot-files, so .env went first).
+            val first = _files.value.firstOrNull { !SecretFiles.secretName(it.path) } ?: return@github "The project has no files to push."
             val bytes = CodeSeal.read(File(dir(p), first.path))
             val r = gh("PUT", "$repo/contents/${seg(first.path)}", JSONObject().put("message", message.ifBlank { "First files from Tiiny Remote" })
                 .put("content", Base64.encodeToString(bytes, Base64.NO_WRAP)).put("branch", t.branch))
@@ -1151,14 +1152,18 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         }
         val entries = JSONArray()
         val held = ArrayList<String>()
+        val unread = ArrayList<String>()   // couldn't be opened here: not pushed, said below
+        val pushed = HashSet<String>()
         var changed = 0
         for (f in _files.value) {
             // A file GitHub has in a form the app can't take: never overwritten from here (5.8.22).
             if (f.path in t.skip && f.path in remote) continue
             // A file named for secrets (.env, a key) isn't pushed: said below, so it can be added on github.com on purpose.
             if (SecretFiles.secretName(f.path)) { held.add(f.path); continue }
-            val bytes = CodeSeal.read(File(dir(p), f.path))
+            val bytes = runCatching { CodeSeal.read(File(dir(p), f.path)) }.getOrNull()
+            if (bytes == null) { unread.add(f.path); continue }
             if (remote[f.path] == blobSha(bytes)) continue
+            pushed.add(f.path)
             val b = gh("POST", "$repo/git/blobs", JSONObject().put("content", Base64.encodeToString(bytes, Base64.NO_WRAP)).put("encoding", "base64"))
             if (!b.ok) return@github "Couldn't push ${f.path}: ${why(b)}"
             entries.put(JSONObject().put("path", f.path).put("mode", modes[f.path]?.takeIf { it == "100755" } ?: "100644").put("type", "blob").put("sha", b.json().optString("sha")))
@@ -1168,8 +1173,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val gone = t.known.filter { it !in here && it in remote && it !in t.skip }
         for (g in gone) entries.put(JSONObject().put("path", g).put("mode", "100644").put("type", "blob").put("sha", JSONObject.NULL))
         if (entries.length() == 0) {
-            saveTarget(p, t.copy(known = here, default = def ?: t.default, base = localShas(p) + t.skip.mapNotNull { k -> remote[k]?.let { k to it } }, head = head))
-            return@github "Nothing to push: GitHub already has these files." + if (held.isNotEmpty()) " Not pushed, as they look secret: ${held.joinToString(", ").take(200)}." else ""
+            saveTarget(p, t.copy(known = here, default = def ?: t.default, base = syncedBase(p, t, remote, pushed), head = head))
+            return@github "Nothing to push: GitHub already has these files." + leftNote(held, unread)
         }
         val tree = gh("POST", "$repo/git/trees", JSONObject().put("base_tree", baseTree).put("tree", entries))
         if (!tree.ok) return@github "Couldn't push: ${why(tree)}"
@@ -1178,17 +1183,31 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         if (!commit.ok) return@github "Couldn't push: ${why(commit)}"
         val moved = gh("PATCH", "$repo/git/refs/heads/${seg(t.branch)}", JSONObject().put("sha", commit.json().optString("sha")))
         if (!moved.ok) return@github "Couldn't push: ${why(moved)}"
-        saveTarget(p, t.copy(known = here, default = def ?: t.default, base = localShas(p) + t.skip.mapNotNull { k -> remote[k]?.let { k to it } }, head = commit.json().optString("sha")))
+        saveTarget(p, t.copy(known = here, default = def ?: t.default, base = syncedBase(p, t, remote, pushed), head = commit.json().optString("sha")))
         ApiLog.add("Pushed $p to ${t.owner}/${t.repo} (${t.branch}): $changed changed, ${gone.size} deleted", "Code")
         "Pushed to ${t.owner}/${t.repo}: $changed file${if (changed == 1) "" else "s"} changed" + (if (gone.isNotEmpty()) ", ${gone.size} deleted." else ".") +
-            if (held.isNotEmpty()) " Not pushed, as they look secret: ${held.joinToString(", ").take(200)}." else ""
+            leftNote(held, unread)
     }
+
+    private fun leftNote(held: List<String>, unread: List<String>): String =
+        (if (held.isNotEmpty()) " Not pushed, as they look secret: ${held.joinToString(", ").take(200)}." else "") +
+            (if (unread.isNotEmpty()) " Not pushed, as the app couldn't open them: ${unread.joinToString(", ").take(200)}." else "")
 
     /** The project's files as git names their content (path → id), to compare with GitHub. */
     private fun localShas(p: String): Map<String, String> {
         refreshFiles()
-        return _files.value.associate { f -> f.path to blobSha(CodeSeal.read(File(dir(p), f.path))) }
+        // A file that can't be read (sealed with another phone's key, say) is left out: it stopped every Push and Pull (5.8.28).
+        return _files.value.mapNotNull { f -> runCatching { f.path to blobSha(CodeSeal.read(File(dir(p), f.path))) }.getOrNull() }.toMap()
     }
+
+    /**
+     * What counts as "the same as on GitHub" after a push: the files here that GitHub really has in this form. A file
+     * held back (it looks secret) is not on GitHub, so it must not be recorded: recorded, the next Pull after any
+     * commit elsewhere took it for "deleted there" and removed it here (5.8.28).
+     */
+    private fun syncedBase(p: String, t: GitTarget, remote: Map<String, String>, pushed: Set<String>): Map<String, String> =
+        localShas(p).filter { (path, sha) -> !SecretFiles.secretName(path) && (path in pushed || remote[path] == sha) } +
+            t.skip.mapNotNull { k -> remote[k]?.let { k to it } }
 
     private val _conflicts = MutableStateFlow<List<PullConflict>>(emptyList())
     /** ⤓ Pull's files changed on both sides: shown, and you choose for each (mine or GitHub's). */
@@ -1231,6 +1250,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             if (r == b && t.base.isNotEmpty()) continue   // not changed on GitHub
             if (r == m) continue                           // the same on both sides
             if (r == null && b == null) continue           // only here: left alone
+            // A file that looks secret is never on GitHub through this app, so "not there" never means "deleted there"
+            // (5.8.28: also for projects whose record still lists it from an earlier push).
+            if (r == null && SecretFiles.secretName(path)) continue
             val mineChanged = if (t.base.isEmpty()) m != null else m != b
             if (!mineChanged) take.add(path to r) else clash.add(PullConflict(path, r, m == null, r == null))
         }

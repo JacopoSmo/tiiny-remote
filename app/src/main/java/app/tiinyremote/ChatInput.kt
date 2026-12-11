@@ -305,8 +305,13 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
     DisposableEffect(Unit) { onDispose { if (rec.recording) rec.stop() } }
     fun start() {
         seconds = 0
-        rec.start()
-        recording = true
+        // The microphone can be busy (a call, another app): said, not thrown (5.8.28: it ended the app).
+        try {
+            rec.start()
+            recording = true
+        } catch (e: Exception) {
+            WhyOff.say(ctx, "Couldn't start recording: ${e.message ?: "the microphone isn't free"}")
+        }
     }
     val ask = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok -> if (ok) start() }
     val hasAsr = models.any { it.isAsr }

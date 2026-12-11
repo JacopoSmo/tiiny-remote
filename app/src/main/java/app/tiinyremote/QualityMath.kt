@@ -82,8 +82,8 @@ data class QualityRecord(
     /** The tasks it answered only with twice the room to think (it ran out with the usual room). */
     val doubleRoom: Set<String> = emptySet(),
 ) {
-    fun json(): JSONObject = JSONObject().put("at", at).put("model", model).put("judge", judge).put("average", average)
-        .put("secs", secs).put("by", by).put("set", set).apply { if (note.isNotBlank()) put("note", note) }
+    fun json(): JSONObject = JSONObject().put("at", at).put("model", model).put("judge", judge).putNum("average", average)
+        .putNum("secs", secs).put("by", by).put("set", set).apply { if (note.isNotBlank()) put("note", note) }
         .put("tasks", JSONObject().apply { perTask.forEach { (k, v) -> if (!v.isNaN()) put(k, v) } })
         .apply { if (noThink.isNotEmpty()) put("no_think", JSONArray(noThink.toList())) }
         .apply { if (doubleRoom.isNotEmpty()) put("double_room", JSONArray(doubleRoom.toList())) }
@@ -416,7 +416,7 @@ object QualityMath {
     // How the NAS agent hands back what it got.
     fun rawJson(r: QualityRaw): JSONObject = JSONObject().put("judge", r.judgeName).put("set", r.set)
         .put("answers", JSONArray(r.answers.map {
-            JSONObject().put("task", it.task).put("model", it.model).put("text", it.text).put("secs", it.secs).apply { if (it.noThink) put("no_think", true); if (it.doubleRoom) put("double_room", true) }
+            JSONObject().put("task", it.task).put("model", it.model).put("text", it.text).putNum("secs", it.secs).apply { if (it.noThink) put("no_think", true); if (it.doubleRoom) put("double_room", true) }
         }))
         .put("order", JSONObject().apply { r.order.forEach { (k, v) -> put(k, JSONArray(v)) } })
         .put("verdicts", JSONObject().apply { r.verdicts.forEach { (k, v) -> put(k, v) } })

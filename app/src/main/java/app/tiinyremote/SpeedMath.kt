@@ -59,7 +59,7 @@ data class SpeedRecord(
     val note: String = "",
 ) {
     fun json(): JSONObject = JSONObject().put("at", at).put("big", big).put("small", small).put("runs", runs)
-        .put("big_rate", bigRate).put("small_rate", smallRate).put("both", bothGain).put("helper", helperGain).put("outliers", outliers)
+        .putNum("big_rate", bigRate).putNum("small_rate", smallRate).putNum("both", bothGain).putNum("helper", helperGain).put("outliers", outliers)
         .put("by", by)
         .apply {
             if (note.isNotBlank()) put("note", note)
@@ -97,6 +97,13 @@ data class SpeedRecord(
 
 /** A pair's analysed result: the record for History, the text shown, and each model's average speed alone. */
 data class SpeedResult(val record: SpeedRecord, val text: String, val bigRate: Double, val smallRate: Double)
+
+/**
+ * A number into JSON only when it is one: Android's JSONObject refuses NaN and infinity with an exception, and one
+ * such figure (a model whose answers all failed has no seconds) lost a whole test's results on saving (5.8.28). Every
+ * reader takes a missing figure as NaN again.
+ */
+internal fun JSONObject.putNum(key: String, v: Double): JSONObject = apply { if (v.isFinite()) put(key, v) }
 
 object SpeedMath {
     /** The helper condenses web pages only when it writes at least this much faster than the chat model. */
@@ -233,7 +240,7 @@ object SpeedMath {
 
     // How the NAS agent hands back what it measured (the same fields the phone measures).
     fun took(o: JSONObject) = Took(o.optInt("tokens"), o.optDouble("secs"), o.optDouble("decode"))
-    fun tookJson(t: Took): JSONObject = JSONObject().put("tokens", t.tokens).put("secs", t.secs)
+    fun tookJson(t: Took): JSONObject = JSONObject().put("tokens", t.tokens).putNum("secs", t.secs)
         .apply { if (!t.decode.isNaN()) put("decode", t.decode) }
 
     fun rawJson(r: SpeedRaw): JSONObject = JSONObject()
