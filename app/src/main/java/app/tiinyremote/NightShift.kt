@@ -36,7 +36,7 @@ object NightShift {
     /** The agent version a job needs: what an older one doesn't know fails there (the review failed with KeyError: 'prompt' on 2.5.10). */
     private fun needs(kind: String, spec: JSONObject): String? = when {
         kind == "chat" && spec.has("rounds") -> "2.6.4" // looks things up mid-round
-        kind == "decision" -> "2.7.9"
+        kind == "decision" -> "2.9.9" // asks with the question quoted (5.8.28); an older agent would ask the old way
         kind == "quality" && spec.has("think_room") -> "2.7.9" // twice the room from the start (Gaps' "more room")
         kind == "quality" && spec.optJSONArray("models")?.length() == 0 -> "2.5.9" // grade-only: the grader's own answers
         else -> null

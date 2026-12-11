@@ -285,8 +285,12 @@ object Tools {
     }
 
     /**
-     * Watches the thinking stream for a loop: once past 6,000 characters, every 1,500 more, the last 300 characters
-     * are looked up in all of it; found three times or more, the model is going round in circles ([looped]).
+     * Watches the thinking stream for a loop: once past 6,000 characters, every 1,500 more. A loop is thinking that
+     * truly goes round: the end of it is the same passage again, back to back, with nothing new between (two
+     * identical cycles, and at least [REPEATED] characters of it), or its last 300 characters stand in it six times.
+     *
+     * Until 5.8.27 three times anywhere was enough. Thinking about code quotes the same lines again and again while
+     * it moves on, so Code broke off models that weren't looping (the same model on the same task ran through elsewhere).
      */
     class LoopWatch {
         private val text = StringBuilder()
@@ -299,14 +303,27 @@ object Tools {
             text.append(piece)
             if (text.length < next) return
             next = text.length + 1_500
-            val tail = text.substring(text.length - 300)
-            var n = 0
+            val n = text.length
+            val tail = text.substring(n - 300)
+            // Where the same 300 characters stood last before: the length of one round, if it is one.
+            val before = text.lastIndexOf(tail, n - 301)
+            if (before < 0) return
+            val period = (n - 300) - before
+            val rounds = maxOf(2, (REPEATED + period - 1) / period)
+            val from = n - (rounds - 1) * period
+            if (from - period >= 0 && (from until n).all { text[it] == text[it - period] }) { looped = true; return }
+            var count = 0
             var at = text.indexOf(tail)
-            while (at >= 0 && n < 3) { n++; at = text.indexOf(tail, at + tail.length) }
-            if (n >= 3) looped = true
+            while (at >= 0 && count < 6) { count++; at = text.indexOf(tail, at + tail.length) }
+            if (count >= 6) looped = true
         }
 
         val length get() = text.length
+
+        private companion object {
+            /** How much must repeat back to back: a short phrase said twice in a row is no loop. */
+            const val REPEATED = 1_200
+        }
 
         /** A model that thinks inside <think>…</think> in its answer (not as reasoning): that part is watched too. */
         private var inThink = false

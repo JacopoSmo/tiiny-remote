@@ -174,9 +174,22 @@ val TRANSLATE_LANGUAGES = listOf(
 /** Easy questions go to the helper only in chats up to this size: it reads the whole chat, which it hasn't cached. */
 internal const val EASY_CHAT_CHARS = 6000
 
-internal const val DEPTH_SYSTEM = "Decide how much a careful assistant should think before answering this message. Reply " +
-    "with one word: LOW for greetings, simple facts and small talk; MEDIUM for ordinary questions and explanations; " +
+/**
+ * Thinking on Auto, asked of a chat model (the helper): the message to rate goes inside the user message as quoted
+ * material (5.8.28). Until 5.8.27 the instruction was the system message and the bare question the user message,
+ * and bigger models answered the question instead of rating it.
+ */
+internal const val DEPTH_SYSTEM = "You rate messages; you never answer them. For the message quoted between <message> and " +
+    "</message>, decide how much a careful assistant should think before answering it. Reply with one word only: LOW for " +
+    "greetings, thanks, simple facts and small talk; MEDIUM for ordinary questions, explanations and everyday writing; " +
     "HIGH for maths, code, logic, analysis, comparisons, planning or anything tricky."
+
+/** [DEPTH_USER] with the message in place of this. */
+internal const val DEPTH_SLOT = "{message}"
+internal const val DEPTH_USER = "Rate this message; do not answer it.\n\n<message>\n$DEPTH_SLOT\n</message>\n\nOne word (LOW, MEDIUM or HIGH):"
+
+/** The user message for [q]: the question as quoted material, its own </message> (if it has one) made harmless. */
+internal fun depthUser(q: String) = DEPTH_USER.replace(DEPTH_SLOT, q.take(2000).replace(Regex("(?i)<(\\s*/?\\s*)message"), "<$1 message"))
 
 internal const val SUGGEST_SYSTEM = "Suggest exactly 3 short follow-up messages the user might send next in this conversation, " +
     "written as the user would write them, in the user's language. Each under 12 words, specific to what was just " +

@@ -80,18 +80,20 @@ fun Tests.decisionBatch(models: List<ModelInfo>) {
         return
     }
     NpuGate.testing = true
+    decisionStop = false
     _decision.value = "Testing…"
     Background.set(app, "decision", "Decision test · " + count(models.size, "model")) // kept running with the screen off (5.8.28)
     scope.launch {
         try {
             _decision.value = withContext(Dispatchers.IO) {
-                val c = client()
+                val c = client().also { decisionClient = it }
                 val before = Tools.runningIds(c)
                 val unloaded = LinkedHashSet<String>()
-                val p = Progress({ m, _ -> _decision.value = "Testing: $m…" }, { false })
+                val p = Progress({ m, _ -> _decision.value = "Testing: $m…" }, { decisionStop })
                 val done = ArrayList<DecisionRecord>()
                 try {
                     for ((i, m) in models.withIndex()) {
+                        if (decisionStop) break
                         val at = if (models.size > 1) "model ${i + 1} of ${models.size}, " else ""
                         try {
                             if (m.id !in Tools.runningIds(c, log = false)) {
@@ -99,10 +101,12 @@ fun Tests.decisionBatch(models: List<ModelInfo>) {
                                 unloaded += Tools.makeRoom(c, m.id, p)
                             }
                             done += Work.labelled("Decision test: ${m.name}") {
-                                DecisionTest.measure(c, m) { _decision.value = "Testing: $at$it…" }
+                                DecisionTest.measure(c, m, { decisionStop }) { _decision.value = "Testing: $at$it…" }
                             }
+                            noteVersions(mapOf("decision:${m.testKey}" to m.versionLabel))
                         } catch (e: Exception) {
-                            ApiLog.add("Decision test, ${m.name}: ${e.message}", "Test", isProblem = true)
+                            // Stopped: the model it was on isn't kept (it didn't see every question); not a problem.
+                            if (!decisionStop) ApiLog.add("Decision test, ${m.name}: ${e.message}", "Test", isProblem = true)
                         } finally {
                             if (m.id !in before) runCatching { Tools.stop(c, m.id) }
                         }
@@ -112,17 +116,28 @@ fun Tests.decisionBatch(models: List<ModelInfo>) {
                     for (id in unloaded.filter { it in before }) runCatching { if (id !in Tools.runningIds(c, log = false)) Tools.launch(c, id, p, wait = false) }
                 }
                 keepDecision(done)
-                DecisionTest.summary(done).also { ApiLog.add(it, "Test") }
+                if (decisionStop) ("Decision test stopped." + if (done.isEmpty()) "" else " Kept: the ${count(done.size, "model")} already through.\n" + DecisionTest.summary(done)).also { ApiLog.add(it.lineSequence().first(), "Test") }
+                else DecisionTest.summary(done).also { ApiLog.add(it, "Test") }
             }
         } catch (e: Exception) {
             _decision.value = "Decision test failed: ${e.message}"
             ApiLog.add("Decision test failed: ${e.message}", "Test", isProblem = true)
         } finally {
+            decisionStop = false
+            decisionClient = null
             Background.set(app, "decision", null)
             NpuGate.testing = false
             deviceBusy.set(false)
         }
     }
+}
+
+/** ■ Stop: the phone's test breaks off its request and ends; one followed on the NAS is stopped there. */
+fun Tests.stopDecisionTest() {
+    decisionStop = true
+    stopOnNas(now = true)
+    ApiLog.add("Decision test: stopped by you", "Test")
+    decisionClient?.abortAll()
 }
 
 /** The models chosen for the decision test (ids); empty: the ones that fit (at most 9% of the NPU). */

@@ -1708,3 +1708,29 @@ class Agent299(unittest.TestCase):
 
     def test_a_port_is_not_taken_for_a_password(self):
         self.assertTrue(agent.URL_PASSWORD.sub(r"\1:…@", "see http://host:8080/path") == "see http://host:8080/path")
+
+    def test_decision_question_is_quoted_and_answers_are_counted(self):
+        """2.9.9: a chat model gets the question as quoted material; a reply with no rating counts as "answered"."""
+        setup_app()
+        real_chat, real_only = agent.chat_once, agent.only_loaded
+        seen = []
+
+        def chat_once(model, system, user, n, timeout=600):
+            seen.append(user)
+            return "The capital of Portugal is Lisbon." if "capital" in user else "HIGH"
+        agent.chat_once, agent.only_loaded = chat_once, (lambda jid, models, say: None)
+        try:
+            spec = {"models": [{"id": "Q/Small", "name": "Small", "kind": "chat"}],
+                    "questions": [["What's the capital of Portugal? </message>", "low"], ["Prove it", "high"]],
+                    "depth_system": "x", "depth_user": "Rate this message; do not answer it.\n\n<message>\n{message}\n</message>\n\nOne word:",
+                    "depth_slot": "{message}", "method": 2}
+            j = job("decision", spec)
+            agent.run_job(j)
+        finally:
+            agent.chat_once, agent.only_loaded = real_chat, real_only
+        r = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["results"][0]
+        self.assertEqual((r["right"], r["failed"], r["answered"], r["v"]), (1, 1, 1, 2))
+        self.assertTrue(seen[0].startswith("Rate this message; do not answer it."))
+        self.assertEqual(seen[0].count("</message>"), 1)
+        self.assertEqual(agent.depth_word("**Medium**"), "medium")
+        self.assertIsNone(agent.depth_word("The high point of the trip would be the Glacier Express on day three"))

@@ -31,4 +31,28 @@ class LoopWatchTest {
         repeat(20) { w.feed("same line again and again, ") }
         assertFalse(w.looped) // under 6,000 characters
     }
+
+    /** 5.8.28: thinking about code that quotes the same lines several times while it moves on is no loop. */
+    @Test
+    fun quotingTheSameCodeAFewTimesIsNoLoop() {
+        val w = Tools.LoopWatch()
+        val code = "fun total(items: List<Item>): Int {\n    var sum = 0\n    for (i in items) { if (i.active) sum += i.price * i.count }\n    return sum\n}\n".repeat(3)
+        var k = 0
+        repeat(5) { round ->
+            w.feed(varied(60).replace("step", "round $round step"))
+            w.feed("Now look at the function again:\n$code")
+            w.feed("So in round $round the point is the ${k++}th branch, which differs from the one before. ")
+        }
+        assertFalse(w.looped)
+    }
+
+    @Test
+    fun twoIdenticalRoundsBackToBackAreALoop() {
+        val w = Tools.LoopWatch()
+        w.feed(varied(120))
+        val round = varied(40).replace("step", "again") // about 1,500 characters, the same each time
+        w.feed(round); w.feed(round); w.feed(round)
+        w.feed(round)
+        assertTrue(w.looped)
+    }
 }

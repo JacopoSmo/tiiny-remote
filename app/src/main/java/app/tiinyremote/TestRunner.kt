@@ -155,6 +155,7 @@ class Tests(
                 speedStop = false
                 _speedStopping.value = false
                 qualityStop = false
+                decisionStop = false
                 NpuGate.testing = false
                 deviceBusy.set(false)
                 Background.set(app, kind, null)
@@ -374,6 +375,12 @@ class Tests(
     internal var qualityStop = false
     @Volatile
     internal var qualityClient: DeviceClient? = null
+
+    /** ■ Stop for the decision test (5.8.28), on the phone or followed on the NAS. */
+    @Volatile
+    internal var decisionStop = false
+    @Volatile
+    internal var decisionClient: DeviceClient? = null
 
     internal val _qualityHistory = MutableStateFlow(loadQuality())
     /** Every model's quality grades, newest first (the last 200). */
