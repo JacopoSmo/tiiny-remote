@@ -117,7 +117,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             TempSection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        val autoOn = listOf("gaps" to "Gaps", "quality" to "Quality", QualityMath.QUICK to "Quick check", QualityMath.REFERENCE to "Reference")
+        val autoOn = listOf("decision" to "Decision", "gaps" to "Gaps", "quality" to "Quality", QualityMath.QUICK to "Quick check", QualityMath.REFERENCE to "Reference", "temperature" to "Temperature")
             .filter { t.autoOn(it.first) }.map { it.second }
         Fold("auto", "Test automations", if (autoOn.isEmpty()) "All off" else "On: " + autoOn.joinToString(", "), open = false) {
             AutoTestSwitches(s, t, nas, tonight) { vm.refreshNow() }

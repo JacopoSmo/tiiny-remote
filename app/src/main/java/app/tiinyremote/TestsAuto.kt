@@ -91,7 +91,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
             // One of ours already waiting or running: nothing new until it's done.
             // A test of ours waiting, running, or done with its results not yet in the app: nothing new until
             // they're in (Gaps at 07:39 sent 8 Reference tests again whose new results came in 3 minutes later).
-            jobs.firstOrNull { (it.kind == "quality" || it.kind == "speed") && (it.active || it.status == "done") }?.let { j ->
+            jobs.firstOrNull { it.kind in setOf("quality", "speed", "decision", "temperature") && (it.active || it.status == "done") }?.let { j ->
                 // Said once per waiting job, not every 10 minutes.
                 if (autoWaitSaid != j.id) ApiLog.add(
                     "Tests by themselves: \"${j.title}\" " + (if (j.active) "is queued or running on the NAS" else "is done; its results aren't in the app yet") +
@@ -123,7 +123,28 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
             if (!nightOn || jobs.any { it.active && it.whenToRun == "night" }) return@launch
             val today = java.time.LocalDate.now().toString()
             if (prefs.getString("auto_night_day", "") == today) return@launch
-            val judge = bestModel(models) ?: return@launch
+            // The decision and the temperature test by themselves (5.8.28), each model tried once per version (of the
+            // model, or of TiinyOS): one that fails isn't sent again every night. True: something was queued.
+            fun queueOwn(): Boolean {
+                if (autoOn("decision")) decisionOwed(models).filter { !json("auto_tried").has("decision:${it.testKey}:${it.versionLabel}") }.take(9).takeIf { it.isNotEmpty() }?.let { todo ->
+                    prefs.edit().putString("auto_night_day", today)
+                        .putString("auto_tried", json("auto_tried").also { o -> for (m in todo) o.put("decision:${m.testKey}:${m.versionLabel}", now) }.toString()).apply()
+                    NightShift.submit(app, "decision", "night", "Decision test · " + count(todo.size, "model"), DecisionTest.spec(todo))
+                    ApiLog.add("Decision test: ${todo.joinToString(", ") { it.name }} queued for tonight", "Test")
+                    return true
+                }
+                val os = StateLine.tiinyOs.orEmpty()
+                if (autoOn("temperature")) temperatureOwed(models).filter { !json("auto_tried").has("temperature:${it.testKey}:$os") }.take(4).takeIf { it.isNotEmpty() }?.let { todo ->
+                    prefs.edit().putString("auto_night_day", today)
+                        .putString("auto_tried", json("auto_tried").also { o -> for (m in todo) o.put("temperature:${m.testKey}:$os", now) }.toString()).apply()
+                    NightShift.submit(app, "temperature", "night", "Temperature test · " + count(todo.size, "model"), TempTest.spec(todo))
+                    ApiLog.add("Temperature test: ${todo.joinToString(", ") { it.name }} queued for tonight", "Test")
+                    return true
+                }
+                return false
+            }
+            // No model graded yet: Reference and Quality can't be graded tonight, but those two need no grader.
+            val judge = bestModel(models) ?: run { queueOwn(); return@launch }
             // About 5 h: the Reference takes some 5 minutes a model plus grading, a Quality set about 25 minutes.
             for ((level, set, most) in listOf(
                 Triple(QualityMath.REFERENCE, QualityMath.REFERENCE_SET, 8),
@@ -140,6 +161,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                 ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${grader.name})", "Test")
                 return@launch
             }
+            if (queueOwn()) return@launch
             // Gaps: nothing new to test tonight, so the results out of date or incomplete (one kind a night).
             if (autoOn("gaps")) {
                 // First renewed tasks of the Quality set: every model with a result answers them alone, each task
@@ -212,6 +234,24 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
             if (!autoNasLost) onQueued()
         }
     }
+}
+
+/**
+ * The models the decision test is owed by (for Test automations): those that fit beside the chat model and have no
+ * result asked the current way, or were updated since their result.
+ */
+fun Tests.decisionOwed(models: List<ModelInfo>): List<ModelInfo> {
+    val seen = json("result_versions")
+    return DecisionTest.candidates(models).filter { DecisionTest.fits(it.npuUsage) }.filter { m ->
+        _decisionHistory.value.none { it.id == m.id && it.current } ||
+            (seen.has("decision:${m.testKey}") && seen.optString("decision:${m.testKey}") != m.versionLabel)
+    }
+}
+
+/** The chat models that think and have no temperature verdict on the TiinyOS there now (unknown version: none owed). */
+fun Tests.temperatureOwed(models: List<ModelInfo>): List<ModelInfo> {
+    val os = StateLine.tiinyOs?.takeIf { it.isNotBlank() } ?: return emptyList()
+    return testable(models).filter { it.thinks }.filter { m -> _tempHistory.value.none { it.id == m.id && it.os == os && it.verdict in setOf("works", "no") } }
 }
 
 /** The models chosen for the quality test (ids, in order). */

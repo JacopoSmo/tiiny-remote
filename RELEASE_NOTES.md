@@ -10,15 +10,97 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
-## What's new in 5.8.28
+## What's new in 5.8.28 (NAS agent 2.9.9)
 
-- **Recommendations, a new built-in set (10 Dec 2026):** second image pick FLUX 3 Image Klein (Artificial Analysis'
-  open-weights board: 1038, beside Qwen-Image-2.1 at 1046) instead of HiDream-O1-Image-Dev (807 there; the high
-  figure belonged to HiDream-O1-Image, which the Store doesn't have); the helper has one pick, Qwen3.5-9B-Turbo
-  (your tests: its helper job takes 11 s, Qwen3-4B's 18 s). It replaces a reviewed set once.
-- **What the review is told about your tests:** grades from an earlier Quality set are named as that ("earlier,
-  easier: not comparable") instead of standing beside the current set's as "harder Quality set" (a model tested only
-  on an old set showed 10.0).
+Update the NAS agent to **2.9.9** with this version (Automate → Connectors → Set up NAS, step 5): the decision and the
+temperature test on the NAS need it.
+
+**Tests**
+- **Decision test, asked the right way:** a chat model now gets the question quoted, to rate and not to answer
+  ("Rate this message; do not answer it"), in the test, on the NAS and in Thinking on Auto itself. Until now bigger
+  models answered the question instead. A reply with no rating counts as "answered instead of rating" (its own column);
+  results from until 5.8.27 stand apart in the statistics, as they don't compare. New: ■ Stop (also for a test followed
+  on the NAS), and ⓘ with the 18 questions, the depth each should get and how the ranking works.
+- **Temperature test:** Models ▾ picks up to 9 models, each loaded in turn; it runs on the NAS or 🌙 Tonight too. 📊
+  Statistics keeps the results per model and TiinyOS version, with Share and Clear history; after a TiinyOS update a
+  result is marked "to test again". ⓘ says what the test does and asks.
+- **Quality test:** Tasks ▾ offers the Quick check as a third choice (no grader; the button says "Quick check: N
+  models"). The grader is asked with the fixed seed too. The statistics mark an answer that is word for word the same
+  as last time (=) or another one (≠). A request that failed in a task the app checks is "not answered", not a 1, and
+  is offered again under the test. A grader that used up its room is asked again with more room and a penalty against
+  repeating, not just the same again for longer. A model or grader that won't load costs its own part, not the whole test.
+- **Out of date, said at each test:** Speed, Quality, Decision and Temperature show ⚠ at their top when a model or
+  TiinyOS was updated since the results, whatever the Test automations do.
+- **Test automations:** two more switches, Decision and Temperature. The automatic Quick check goes into the night
+  when the night shift is on (it ran in the day, beside what you were doing).
+- **System test:** after it unlocked the Tiiny itself it no longer says "locked"; the NAS's night-check line is
+  always there. The nightly one isn't run without a way home (it listed 13 ✗ for one cause): it says "not run: no
+  connection" once and tries again until noon.
+
+**Waiting instead of colliding**
+- **The waiting line:** Send in Chat, Code and Translate while a test, a job on the NAS, Create or another answer
+  has the Tiiny puts the message in a line above the box ("⏳ Waiting for: …"). It goes out by itself when that's
+  done; ⏩ Send now sends it anyway; ✕ takes it back. While a chat's own answer is being written: ⏳ Send after.
+- **Phone and NAS:** a test started on the phone waits for a job the NAS is running ("Start now" starts it anyway);
+  Unload asks first while the NAS runs a job; a test on the NAS pauses between two of its models for an automation
+  that's due, and an automation that still has to give up says behind which job.
+- **🌙 count:** read again right after an automatic test is queued, when the status panel opens, every two minutes
+  whatever the live link says, and at once when the agent has restarted (it stood still for half an hour).
+- **Load, then send:** the message is no longer dropped while the "unload to make room?" question is open.
+
+**Chat, Code and models**
+- **Thinking loops:** a loop is now thinking that truly repeats, back to back (or its last lines six times). Quoting
+  the same code a few times while moving on no longer breaks the thinking off, in Code and Chat.
+- **Sampling:** your own values stay in their own slot per model while Model card or Long tasks is set; ↺ at the left
+  of each box sets it back to the long-task value (0.93 / 0.7 / 0.5); the explanation says what the temperatures, the
+  penalty and "Only for long tasks" do.
+- **Headlines without a topic:** from the top stories of your phone's language and country (Google News' own
+  edition; with Only SearXNG, its news of the day in your language), not a search for the words "top news". Lists
+  ("Top 10 …") and news sites' front pages are left out; Google News links are shortened to the article's own
+  address where the link carries it. On the NAS too.
+- **Search stays in sight:** in Activity the search field stays open while it holds text; Activity, Models, the Store
+  and the Gallery say "search: …" in their count line, with ✕.
+- **Recommendations, a new built-in set (10 Dec 2026)** and what the review is told about your tests:
+  - second image pick FLUX 3 Image Klein (Artificial Analysis'
+    open-weights board: 1038, beside Qwen-Image-2.1 at 1046) instead of HiDream-O1-Image-Dev (807 there; the high
+    figure belonged to HiDream-O1-Image, which the Store doesn't have); the helper has one pick, Qwen3.5-9B-Turbo
+    (your tests: its helper job takes 11 s, Qwen3-4B's 18 s). It replaces a reviewed set once.
+  - grades from an earlier Quality set are named as that ("earlier,
+    easier: not comparable") instead of standing beside the current set's as "harder Quality set" (a model tested only
+    on an old set showed 10.0).
+
+**Fixed (from the full read of the code)**
+- A Pull from GitHub could delete files held back as secret. Dictation could end the app when the microphone was
+  taken. A result with a not-a-number in it could empty a kept list. Speed's ■ Stop vanished during the repeated-start check.
+- Undo of a round, and Restore, copy first and swap after: a failure half-way leaves what was there. A key that can't
+  be decrypted is never overwritten with an empty one. A damaged chat, project list or Gallery list keeps a ".bad"
+  copy before anything is saved over it. A camera photo survives the screen being rebuilt. A model loaded meanwhile
+  isn't deleted from under its work. Models that made room come back when the load fails.
+- A streamed piece that is the word "null" stays in the answer; Tavily with no hits goes on to the next engine; pages
+  wrapped in one form (or with their headline in a header) are read; Translate takes shared text while a document is
+  attached, and says when a long text was only partly translated; ■ Stop during a tool call isn't an error; the "Read
+  this site?" question shows on every page; all-day events over several days appear on each day; FLAC/Ogg over 5
+  minutes is refused with a reason instead of cut silently; the helper loads by itself again with the NAS off; test
+  selections survive opening Test before the model list is there; "tonight's queue" lines survive an unreachable NAS;
+  an NPU fault with the same words is reported again; Read text (OCR page) reads Office files as Chat does; 🌙 Tonight
+  can't queue twice; one failed round no longer discards a recommendation review; an automation Android restarts
+  doesn't run and notify twice; App lock "At once" no longer locks the app under its own prompt; the quiet status bar
+  shows 🛡 and 🌙; "Ask about a document" opens the file chooser.
+
+**Security**
+- **Unlocking by itself needs more than the address range:** through WireGuard, with the NAS agent's proof, or on a
+  network the app remembers as home (learnt where the Tiiny answered with your key while the app was open, or where
+  you unlocked by hand). On a new router the first unlock is by hand. The mark tells apart networks that share a
+  range by chance; it isn't proof against someone copying your network on purpose (the NAS agent's certificate is).
+- **App lock:** switching it off asks the phone's unlock.
+- **Bug reporter:** issues are public, so only the log's issues are copied, without search entries or model names in
+  the state line.
+- **A site's OK is per chat** (✓ This chat, until the app closes) unless you choose ∞ Always.
+- Code's preview rule is on every project file, not only .html; five more plain-http connections check for a private
+  address; German wording that tries to instruct the model is recognised; a tool answer cut for length keeps its
+  closing mark; "Continue in chat" warns when a result holds text that looks like instructions to a model.
+- **NAS agent 2.9.9:** slow-header connections are cut off after 30 seconds; its files are readable by its own user
+  only; a password inside an address never reaches its log.
 
 ## What's new in 5.8.27
 - **Sampling per model (Models → ⓘ → Sampling):** the temperature while a model thinks and the one for its answer.

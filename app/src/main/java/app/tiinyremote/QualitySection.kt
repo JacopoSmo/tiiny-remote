@@ -336,7 +336,11 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boolean, onRefresh: () -> Unit = {}) {
-    var on by remember { mutableStateOf(listOf(QualityMath.QUICK, QualityMath.REFERENCE, "quality", "gaps").associateWith { t.autoOn(it) }) }
+    var on by remember { mutableStateOf(listOf(QualityMath.QUICK, QualityMath.REFERENCE, "quality", "gaps", "decision", "temperature").associateWith { t.autoOn(it) }) }
+    val decisionLog by t.decisionHistory.collectAsState()
+    val tempLog by t.tempHistory.collectAsState()
+    val decisionOpen = remember(s.models, decisionLog) { t.decisionOwed(s.models).size }
+    val tempOpen = remember(s.models, tempLog, StateLine.tiinyOs) { t.temperatureOwed(s.models).size }
     val history by t.qualityHistory.collectAsState()
     val freshSets by t.freshSets.collectAsState()
     val chats = remember(s.models) { t.testable(s.models) }
@@ -349,7 +353,10 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
         Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). Models without results run in a night shift with nothing else queued, up to 4 a night. ${open(q.id)} without results." }
             ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
         Quad("gaps", "Gaps", "Results out of date or incomplete, tested again in a night shift with nothing else queued, one kind a night, the recommended models first: renewed tasks of the Quality set (each model answers only them, graded by their writer), the kept tests' missing answers (or a grader's own answers, by the second), Reference results of models updated since (up to 8) or graded by another grader than the kept one, Quality results of updated models (up to 4), speed pairs with \u201c—\u201d columns or an updated model (up to 8), tasks answered without thinking (asked again with twice the room, up to 4). Each gap is tried once. ${gapCount} open.", true),
-    ).sortedBy { it.second }) { // A–Z: Gaps, Quality, Quick check, Reference
+        // 5.8.28: the decision and the temperature test by themselves too.
+        Quad("decision", "Decision", "The decision test for the models that fit beside the chat model (at most ${DecisionTest.NPU_LIMIT.toInt()}% of the NPU) and have no result asked the current way, or were updated since. In a night shift with nothing else queued, up to 9 a night. $decisionOpen to test.", true),
+        Quad("temperature", "Temperature", "The temperature test for the chat models that think and have no verdict on the TiinyOS there now (again after a TiinyOS update). In a night shift with nothing else queued, up to 4 a night. $tempOpen to test.", true),
+    ).sortedBy { it.second }) { // A–Z: Decision, Gaps, Quality, Quick check, Reference, Temperature
         val can = if (needsNight) tonight else nas
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

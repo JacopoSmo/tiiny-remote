@@ -22,6 +22,18 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.28" to listOf(
+            Item("⏳", "The waiting line", "Send while a test, a NAS job or another answer has the Tiiny: the message waits above the box and goes out after. ⏩ Send now sends it anyway.", "chat", "Chat"),
+            Item("🔀", "Decision test, asked anew", "Chat models rate the quoted question instead of answering it; ■ Stop and ⓘ are new. Run it again: earlier results stand apart.", "systemtest", "Test"),
+            Item("💭", "Temperature test, grown", "Up to 9 models, on the NAS or tonight, with statistics per model and TiinyOS version.", "systemtest", "Test"),
+            Item("🎓", "Quality test", "Quick check in Tasks ▾; = marks the same answer as last time; a failed request is \"not answered\", not a 1.", "systemtest", "Test"),
+            Item("⚠", "Out of date", "Each test says at its top when a model or TiinyOS was updated since its results.", "systemtest", "Test"),
+            Item("💭", "Thinking loops", "Only thinking that truly repeats is stopped: quoting the same code a few times is no loop.", "code", "Code"),
+            Item("↺", "Sampling", "Your own values keep their slot; ↺ sets a box back to the long-task value.", "models", "Models"),
+            Item("📰", "Headlines", "News without a topic: the top stories of your language and country, without lists and front pages.", "chat", "Chat"),
+            Item(SIGN_LOCK, "Unlocking by itself", "Needs WireGuard, the NAS agent's proof or a network remembered as home. On a new router, unlock by hand once."),
+            Item("🔌", "NAS agent 2.9.9", "Needed for the decision and temperature test on the NAS. Update: Connectors → Set up NAS, step 5.", "automations", "Automate"),
+        ),
         "5.8.27" to listOf(
             Item("💭", "Sampling per model", "Models → ⓘ → Sampling: a temperature for thinking and one for the answer; a profile for long tasks.", "models", "Models"),
             Item("💭", "Temperature test", "Test: can your Tiiny split thinking and answer, and what does it cost?", "systemtest", "Test"),
