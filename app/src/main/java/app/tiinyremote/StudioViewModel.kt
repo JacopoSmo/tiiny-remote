@@ -759,11 +759,24 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         onQueued = { refreshQueue() },
     )
 
-    private val _nasQueue = MutableStateFlow<List<NasAgent.NasJob>>(emptyList()).also { q ->
-        tests.nasRunning = { q.value.firstOrNull { it.status == "running" }?.title }
-        // For Models' Unload (the main view model doesn't see the queue).
-        viewModelScope.launch { q.collect { l -> NasNow.running = l.firstOrNull { it.status == "running" }?.title } }
+    private val _nasQueue = MutableStateFlow<List<NasAgent.NasJob>>(emptyList())
+
+    init {
+        // What the NAS runs now, for a phone test that should wait for it and for Models' Unload (the main view model
+        // doesn't see the queue).
+        tests.nasRunning = { nasRunningNow()?.title }
+        NasNow.ask = { nasRunningNow()?.title }
     }
+    /** When the NAS's queue was last read with success: a queue not read for a while says nothing about now. */
+    @Volatile private var nasQueueAt = 0L
+
+    /**
+     * The job the NAS is running now, as far as the app knows: from the queue as last read, if that was within the last
+     * 5 minutes. Away from the NAS the last list stays on screen, and a job long finished must not hold up a message.
+     */
+    fun nasRunningNow(): NasAgent.NasJob? =
+        if (System.currentTimeMillis() - nasQueueAt > 5 * 60_000L) null else _nasQueue.value.firstOrNull { it.status == "running" }
+
     /** The jobs waiting or running on the NAS agent (night shift and tests), as last seen. */
     val nasQueue: StateFlow<List<NasAgent.NasJob>> = _nasQueue.asStateFlow()
 
@@ -777,7 +790,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             if (!NightShift.ready(getApplication())) return@launch
             val all = try { NasAgent.jobs(NightShift.connectors(getApplication()), log = false) } catch (e: Exception) { return@launch }
             val shown = all.filter { it.active || (it.status == "failed" && it.kind in NightShift.MADE) }
-            if (shown.map { it.id }.toSet() != _nasQueue.value.map { it.id }.toSet()) syncNas() else { _nasQueue.value = shown; tests.nasQueueChanged() }
+            if (shown.map { it.id }.toSet() != _nasQueue.value.map { it.id }.toSet()) syncNas() else { nasQueueAt = System.currentTimeMillis(); _nasQueue.value = shown; tests.nasQueueChanged() }
         }
     }
 
@@ -841,6 +854,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             // A NAS that didn't answer leaves the queue and the "added to tonight's queue" lines as they were (5.8.28).
             val active = NightShift.sync(getApplication(), this@StudioViewModel, skip = setOfNotNull(tests.followedJob)).second ?: return@launch
+            nasQueueAt = System.currentTimeMillis()
             _nasQueue.value = active
             tests.queueSeen(active)
             tests.nasQueueChanged()

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
@@ -359,9 +360,16 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
     Explain("One tap runs every Test button of the app: the Tiiny, unlocking, token count, Store, live channels, email, " +
             "calendars, NAS agent, web search, SearXNG, app updates and VPN. It only reads (it unlocks only a locked " +
             "Tiiny). ✗ says why and what to do; the list also goes to the log, and the last check is kept here.")
-    OutlinedButton(onClick = { st.tests.systemTest(vm) }, enabled = !report.running, modifier = Modifier.whyOff(off(report.running to "Checking already…")).fillMaxWidth()) {
-        BtnLabel(if (report.running) "Checking…" else "Run the system test", symbol = "🩺", note = "Checks every connection the app uses, one after the other")
+    var info by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(onClick = { st.tests.systemTest(vm) }, enabled = !report.running, modifier = Modifier.whyOff(off(report.running to "Checking already…")).weight(1f)) {
+            BtnLabel(if (report.running) "Checking…" else "Run the system test", symbol = "🩺", note = "Checks every connection the app uses, one after the other")
+        }
+        androidx.compose.material3.IconButton(onClick = { info = true }, modifier = Modifier.hint("What the system test checks")) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the system test checks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
+    if (info) SystemTestInfo { info = false }
     if (report.checks.isNotEmpty()) Column(Modifier.padding(top = 4.dp)) {
         // The last check stays (also after a restart) until the next one replaces it.
         if (!report.running && report.at > 0) Text(
@@ -411,4 +419,44 @@ internal fun fixRoute(hint: String): String? = when {
     "Settings" in hint || "App updates" in hint -> "settings"
     "System test" in hint -> "systemtest"
     else -> null
+}
+
+/** ⓘ What the system test checks, line by line (5.8.28). */
+@Composable
+internal fun SystemTestInfo(onClose: () -> Unit) {
+    ScaledAlertDialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.92f),
+        title = { ClosableTitle(onClose) { Text("What the system test checks") } },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                Text("It only reads: nothing is downloaded, loaded, deleted or changed. The one exception: a Tiiny that is locked is " +
+                    "unlocked, if unlocking by itself is on and the app is open. What isn't set up is skipped (–), not failed.", style = MaterialTheme.typography.bodyMedium)
+                for ((name, what) in listOf(
+                    "Tiiny (address, API key)" to "The Tiiny answers at its address and takes your key. HTTP 502 means locked after a restart.",
+                    "TiinyOS" to "Its version, as the Tiiny reports it.",
+                    "Unlock Tiiny" to "Locked or not; a locked one is unlocked here (see above), and the lines before it are set right afterwards.",
+                    "Unlocking after a restart" to "Which way is set up: directly with the Tiiny's password, or through the NAS's login.",
+                    "NAS login (unlocking)" to "The SSH login to the NAS works (only when it's the way used).",
+                    "Token count" to "The Tiiny counts tokens for a short text (the chats' room is worked out with it).",
+                    "Model Store" to "The Store's list can be read.",
+                    "Live NPU status, Live models" to "The Tiiny's live channels (TiinyOS 0.1.61) open and send.",
+                    "Email" to "Each mailbox logs in (read-only).",
+                    "Calendars (iCal)" to "Each calendar link answers with a calendar.",
+                    "NAS agent" to "It answers over its pinned encrypted link, reaches the Tiiny, and is the version this app expects.",
+                    "Night shift" to "On or off, and its hours.",
+                    "NAS: night check" to "The agent's own check, run now: what the NAS reaches (the Tiiny, the NPU, temperatures, email, calendar, SearXNG's age, its disk).",
+                    "Temperatures" to "The NAS reads the Tiiny's sensors.",
+                    "Web search" to "A search comes back, and by which way.",
+                    "SearXNG" to "Your SearXNG answers, and how old its version is.",
+                    "App updates" to "GitHub answers, and whether a newer version is out (that shows as ✗ but is no fault).",
+                    "VPN (WireGuard)" to "Installed, allowed, on or off, and whether the phone is at home.",
+                )) Text("• $name: $what", style = MaterialTheme.typography.bodySmall)
+                Text("✗ says why and what to do; where there's a page for the fix, the hint is a button to it. The list also goes " +
+                    "to the log. The nightly run (Settings → In the background) is the same test without the unlock in the background.", style = MaterialTheme.typography.bodyMedium)
+            }
+        },
+        confirmButton = {},
+    )
 }

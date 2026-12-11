@@ -39,6 +39,13 @@ internal fun waitReason(st: StudioViewModel, chat: String? = null, code: Boolean
             kotlinx.coroutines.delay(1_000)
         }
     }
+    // The NAS's job from a queue read in the last 5 minutes only (asked again as the queue or the seconds change).
+    val nasJob by produceState<String?>(null, queue) {
+        while (true) {
+            value = st.nasRunningNow()?.title
+            kotlinx.coroutines.delay(5_000)
+        }
+    }
     fun on(v: String?) = v?.startsWith("Testing") == true
     return when {
         on(speed) -> "the speed test"
@@ -48,7 +55,7 @@ internal fun waitReason(st: StudioViewModel, chat: String? = null, code: Boolean
         job?.running == true -> "what Create is making"
         chats.any { it != chat } -> if (chat == null) "the answer under way in Chat" else "the answer under way in another chat"
         coding -> "the work under way in Code"
-        else -> queue.firstOrNull { it.status == "running" }?.let { "the NAS's job \"${it.title.take(40)}\"" }
+        else -> nasJob?.let { "the NAS's job \"${it.take(40)}\"" }
     }
 }
 

@@ -33,7 +33,7 @@ temperature test on the NAS need it.
   TiinyOS was updated since the results, whatever the Test automations do.
 - **Test automations:** two more switches, Decision and Temperature. The automatic Quick check goes into the night
   when the night shift is on (it ran in the day, beside what you were doing).
-- **System test:** after it unlocked the Tiiny itself it no longer says "locked"; the NAS's night-check line is
+- **System test:** ⓘ lists every line and what it checks; after it unlocked the Tiiny itself it no longer says "locked"; the NAS's night-check line is
   always there. The nightly one isn't run without a way home (it listed 13 ✗ for one cause): it says "not run: no
   connection" once and tries again until noon.
 

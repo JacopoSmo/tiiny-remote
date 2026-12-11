@@ -23,7 +23,11 @@ data class PendingSwap(val targetId: String, val targetName: String, val plan: P
 data class NasUnload(val model: ModelInfo?, val job: String)
 
 /** What the NAS is running now (its job's title), as the app last saw its queue; null: nothing, or not known. */
-object NasNow { @Volatile var running: String? = null }
+object NasNow {
+    /** Asked each time (set by the studio view model, which reads the queue and knows how old its reading is). */
+    @Volatile var ask: () -> String? = { null }
+    val running: String? get() = ask()
+}
 
 /** [model] would join [other], with which the NPU faulted [count] times (the last at [last]). */
 data class FaultWarn(val model: ModelInfo, val other: ModelInfo, val count: Int, val last: Long)
