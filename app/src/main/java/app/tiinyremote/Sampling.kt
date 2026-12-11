@@ -27,10 +27,12 @@ object Sampling {
 
     @Volatile private var all: Map<String, Own> = emptyMap()
     private var prefs: android.content.SharedPreferences? = null
+    private var slots: android.content.SharedPreferences? = null
 
     fun init(ctx: Context) {
         val p = ctx.applicationContext.getSharedPreferences("sampling", Context.MODE_PRIVATE)
         prefs = p
+        slots = ctx.applicationContext.getSharedPreferences("sampling_own", Context.MODE_PRIVATE)
         all = p.all.mapNotNull { (id, v) -> parse(v as? String)?.let { id to it } }.toMap()
     }
 
@@ -54,6 +56,16 @@ object Sampling {
     fun set(model: String, own: Own?) {
         all = if (own == null) all - model else all + (model to own)
         prefs?.edit()?.apply { if (own == null) remove(model) else putString(model, own.json().toString()) }?.apply()
+    }
+
+    /**
+     * The values you typed for a model, in a slot of their own (5.8.28): they stay while the model is set to "Model
+     * card" or "Long tasks" and come back with "Own values" (they were lost when you looked at another choice).
+     */
+    fun slot(model: String): Own? = parse(slots?.getString(model, null))
+
+    fun keepSlot(model: String, own: Own) {
+        slots?.edit()?.putString(model, own.json().toString())?.apply()
     }
 
     /** Every model with its own values, for the NAS agent (its jobs are all long tasks). */

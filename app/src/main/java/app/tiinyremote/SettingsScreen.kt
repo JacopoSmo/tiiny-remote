@@ -179,7 +179,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "▫" to "A model of a kind without its own sign",
         "🙈" to "Hide in recent apps (Settings → Privacy and backup)",
         "🔁" to "Another model: an answer's question asked of a model you pick (its answer comes at the end, named)",
-        "↺" to "Settings: A–Z order again (after you dragged sections; long-press a title to drag it); Restart the Tiiny; Restore a backup",
+        "↺" to "Settings: A–Z order again (after you dragged sections; long-press a title to drag it); Restart the Tiiny; Restore a backup; a Sampling value back to the long-task one (Models → ⓘ)",
         "◎" to "Full size: a chat image kept as it is (the others shrink to ${ChatImages.SMALL} px once you send the next message)",
         "🖼" to "Photos: images from the phone; a message's images (tap one to attach it again)",
         "✨" to "Start: what you can do, as tasks",

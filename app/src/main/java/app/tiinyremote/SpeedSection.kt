@@ -230,14 +230,14 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             )
         }
         else if (batch) OutlinedButton(
-            onClick = { if (nas) st.tests.speedOnNas(pairList(), cur.speedRuns, night = false) else st.tests.speedTestAll(mainList(), helperList(), cur.speedRuns) },
+            onClick = { if (nas) st.tests.speedOnNas(pairList(), cur.speedRuns, night = false) else st.tests.phoneStart("The speed test") { st.tests.speedTestAll(mainList(), helperList(), cur.speedRuns) } },
             enabled = pairs > 0 && !testing,
             modifier = Modifier.whyOff(off((pairs == 0) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).weight(1f).hint("Each pair is measured alone and both at once"),
         ) { Text("▶ Speed tests: $pairs pair${if (pairs != 1) "s" else ""}, one after the other") }
         else OutlinedButton(
             onClick = {
                 if (big != null && small != null) {
-                    if (nas) st.tests.speedOnNas(listOf(big to small), cur.speedRuns, night = false) else st.tests.speedTest(big, small, cur.speedRuns)
+                    if (nas) st.tests.speedOnNas(listOf(big to small), cur.speedRuns, night = false) else st.tests.phoneStart("The speed test") { st.tests.speedTest(big, small, cur.speedRuns) }
                 }
             },
             enabled = big != null && small != null && !testing,

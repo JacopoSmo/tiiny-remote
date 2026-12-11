@@ -491,6 +491,34 @@ class Tests(
         onNas(_temperature, "temperature", title, TempTest.spec(models), night) { temperatureBatch(models) }
     }
 
+    // ---------- a phone test behind a job on the NAS (5.8.28) ----------
+
+    /** A test to run on the phone ([what]) that waits for the job the NAS is running ([behind]). */
+    class Held(val what: String, val behind: String, val start: () -> Unit)
+
+    private val _held = MutableStateFlow<Held?>(null)
+    val held: StateFlow<Held?> = _held.asStateFlow()
+
+    /** The title of the job the NAS is running now, as the app last saw its queue (set by the view model). */
+    @Volatile var nasRunning: () -> String? = { null }
+
+    /** Starts a phone test, or holds it while the NAS runs a job (both on the Tiiny at once spoil each other's times). */
+    fun phoneStart(what: String, start: () -> Unit) {
+        val behind = nasRunning()
+        if (behind == null) start() else {
+            _held.value = Held(what, behind, start)
+            ApiLog.add("$what waits for the NAS's job \"$behind\"", "Test")
+        }
+    }
+
+    /** "Start now", or the NAS's job is done. */
+    fun heldStart() { _held.value?.let { _held.value = null; it.start() } }
+
+    fun heldCancel() { _held.value = null }
+
+    /** The NAS's queue was read again: a held test starts once nothing runs there. */
+    fun nasQueueChanged() { if (_held.value != null && nasRunning() == null) heldStart() }
+
     // ---------- results gone stale (5.8.28): said at each test, whatever the automations do ----------
 
     /** The TiinyOS version a kind of test last ran on ("speed", "quality", "decision"). */

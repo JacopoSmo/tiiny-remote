@@ -173,7 +173,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             modifier = Modifier.weight(1f),
             text = "Stop the decision test",
         ) else OutlinedButton(
-            onClick = { if (nas) t.decisionOnNas(chosenList, night = false) else t.decisionBatch(chosenList) },
+            onClick = { if (nas) t.decisionOnNas(chosenList, night = false) else t.phoneStart("The decision test") { t.decisionBatch(chosenList) } },
             enabled = chosenList.isNotEmpty() && !testing,
             modifier = Modifier.whyOff(off(chosenList.isEmpty() to "Pick models first.", testing to WhyOff.TESTING)).weight(1f).hint("Each model says, for 18 questions, how deeply to think about them"),
         ) {

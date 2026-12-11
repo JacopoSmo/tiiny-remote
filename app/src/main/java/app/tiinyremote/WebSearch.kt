@@ -214,14 +214,18 @@ object WebSearch {
         val q = topic.trim()
         // SearXNG's news of the day, else of the week; only a handful (2 stray items, say) goes on to the other sources.
         var few: List<Hit> = emptyList()
-        // Headlines without a topic (5.8.26): with "Only SearXNG" nothing was asked at all, and the news failed with
-        // no reason. SearXNG is asked for "top news" then; with the phone's sources allowed, their own headline feeds
-        // are better and stay first.
-        val sq = q.ifEmpty { if (s.searchMode == "searx") "top news" else "" }
+        // Where and in which language: the region asked for; for headlines without a topic, the phone's own (5.8.28).
+        val (hl, gl, world) = edition(region, headlines = q.isEmpty())
+        // Headlines without a topic: with "Only SearXNG" its news category is asked for today's news in that language
+        // (5.8.28: it was asked for the words "top news", which found pages with those words in them, lists of "Top
+        // 10 news sites" among them). With the phone's sources allowed, their own headline feeds are better and stay first.
+        val sq = q.ifEmpty { if (s.searchMode == "searx") TODAY[hl] ?: TODAY.getValue("en") else "" }
         if (s.searchMode != "phone" && s.searxUrl.isNotBlank() && sq.isNotEmpty()) {
             try {
                 for (range in listOf("day", "week")) {
-                    val hits = searx(s.searxUrl, sq, count, if (s.searchMode == "searx") 10 else 4, "&categories=news&time_range=$range")
+                    val lang = if (q.isEmpty()) "&language=$hl-$gl" else ""
+                    val hits = searx(s.searxUrl, sq, count + 6, if (s.searchMode == "searx") 10 else 4, "&categories=news&time_range=$range$lang")
+                        .let { if (q.isEmpty()) headlines(it) else it }.take(count)
                     if (hits.size >= 4) return Found(hits, "SearXNG news", errors)
                     if (hits.size > few.size) few = hits
                 }
@@ -236,25 +240,13 @@ object WebSearch {
         }
         if (s.tavilyKey.isNotBlank()) {
             try {
-                val hits = tavily(s.tavilyKey, q.ifEmpty { "top news today" }, count, true)
+                val hits = tavily(s.tavilyKey, q.ifEmpty { TODAY[hl] ?: TODAY.getValue("en") }, count, true)
                 if (hits.isNotEmpty()) return Found(hits, "Tavily news", errors)
             } catch (e: Exception) {
                 errors.add("Tavily: ${e.message}")
             }
         }
-        val r = region.trim().lowercase()
-        val (hl, gl) = when (r) {
-            "ch", "switzerland", "schweiz" -> "de" to "CH"
-            "de", "germany" -> "de" to "DE"
-            "at", "austria" -> "de" to "AT"
-            "uk", "gb" -> "en" to "GB"
-            "us", "usa" -> "en" to "US"
-            "fr", "france" -> "fr" to "FR"
-            "it", "italy" -> "it" to "IT"
-            else -> "en" to "US"
-        }
-        val world = r.isEmpty() || r == "world"
-        for ((name, fn) in listOf<Pair<String, () -> List<Hit>>>(
+        for ((name, fn) in listOfNotNull<Pair<String, () -> List<Hit>>>(
             "Google News" to {
                 val base = if (q.isEmpty()) "https://news.google.com/rss" + (if (world) "/headlines/section/topic/WORLD" else "")
                 else "https://news.google.com/rss/search"
@@ -262,8 +254,12 @@ object WebSearch {
                 rss("$base?$qs", count, google = true)
             },
             "Bing News" to {
-                bingRss("https://www.bing.com/news/search?format=rss&cc=$gl&setlang=$hl&q=${enc(q.ifEmpty { if (world) "world news" else "top stories" })}", count)
+                bingRss("https://www.bing.com/news/search?format=rss&cc=$gl&setlang=$hl&q=${enc(q.ifEmpty { TODAY[hl] ?: TODAY.getValue("en") })}", count + 6)
+                    .let { if (q.isEmpty()) headlines(it) else it }.take(count)
             },
+            // The phone's own edition gave nothing (a language and country Google has no edition for): the world's, in English.
+            ("Google News (world)" to { rss("https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-US&gl=US&ceid=US:en", count, google = true) })
+                .takeIf { q.isEmpty() && !world },
         )) {
             try {
                 val hits = fn()
@@ -275,6 +271,66 @@ object WebSearch {
         }
         if (few.isNotEmpty()) return Found(few, "SearXNG news", errors)
         throw MediaException("Couldn't get news (${errors.joinToString("; ")}). Is the phone online?")
+    }
+
+    /** "Today's news" as one would search for it, by language: for a news search without a topic. */
+    internal val TODAY = mapOf("en" to "news today", "de" to "Nachrichten heute", "fr" to "actualités du jour", "it" to "notizie di oggi",
+        "es" to "noticias de hoy", "pt" to "notícias de hoje", "nl" to "nieuws vandaag")
+
+    /** Google News' editions by country: the languages each has (the first is the usual one). */
+    private val EDITIONS = mapOf("CH" to listOf("de", "fr", "it"), "DE" to listOf("de"), "AT" to listOf("de"), "FR" to listOf("fr"), "IT" to listOf("it"),
+        "GB" to listOf("en"), "US" to listOf("en"), "ES" to listOf("es"), "PT" to listOf("pt"), "NL" to listOf("nl"), "BE" to listOf("nl", "fr"),
+        "IE" to listOf("en"), "CA" to listOf("en", "fr"), "AU" to listOf("en"), "NZ" to listOf("en"), "IN" to listOf("en"), "SG" to listOf("en"))
+
+    /**
+     * Language, country and "the world's news" for a news request: the [region] asked for ("ch", "de", "uk"…); with
+     * none and [headlines] (no topic), the phone's own language and country, where Google News has that edition
+     * (a phone set to English in Switzerland gets the Swiss edition in German: there's no English one).
+     */
+    internal fun edition(region: String, headlines: Boolean, locale: java.util.Locale = java.util.Locale.getDefault()): Triple<String, String, Boolean> {
+        val named = when (region.trim().lowercase()) {
+            "ch", "switzerland", "schweiz" -> "CH"
+            "de", "germany" -> "DE"
+            "at", "austria" -> "AT"
+            "uk", "gb" -> "GB"
+            "us", "usa" -> "US"
+            "fr", "france" -> "FR"
+            "it", "italy" -> "IT"
+            else -> null
+        }
+        val country = named ?: locale.country.uppercase().takeIf { headlines && region.isBlank() && it in EDITIONS }
+            ?: return Triple("en", "US", true)
+        val langs = EDITIONS.getValue(country)
+        return Triple(locale.language.lowercase().takeIf { named == null && it in langs } ?: langs[0], country, false)
+    }
+
+    private val LISTICLE = Regex("(?i)\\b(?:top|best|die besten|les meilleurs)\\s+\\d+\\b|^\\s*\\d+\\s+(?:best|top)\\b")
+    private val HUB = Regex("(?i)^\\s*(?:top[- ]?news|latest news|breaking news|news today|today'?s news|aktuelle nachrichten|nachrichten(?: heute)?|schlagzeilen|news|actualités|notizie)\\b\\s*(?:[-–|:]\\s*(?:\\S+\\s*){1,2})?$")
+
+    /**
+     * Headlines only: no lists ("Top 10 news sites"), no front pages and news portals (a site's start page, a title
+     * that is only "Top News | Site"). When that leaves fewer than three, the list as it came.
+     */
+    internal fun headlines(hits: List<Hit>): List<Hit> {
+        val kept = hits.filter { h ->
+            val path = runCatching { URL(h.url).path.trimEnd('/') }.getOrDefault("x")
+            path.isNotEmpty() && !Regex("(?i)/(?:news|nachrichten|aktuell|top-?news|schlagzeilen)$").containsMatchIn(path) &&
+                !LISTICLE.containsMatchIn(h.title) && !HUB.matches(h.title)
+        }
+        return if (kept.size >= 3) kept else hits
+    }
+
+    /**
+     * A Google News link ("…/rss/articles/CBMi…", some hundreds of characters) as the article's own address where
+     * the link carries it (the older form does, base64 inside); else as it came. Nothing is looked up.
+     */
+    internal fun googleLink(link: String): String {
+        val token = Regex("news\\.google\\.com/(?:rss/)?articles/([A-Za-z0-9_-]{20,})").find(link)?.groupValues?.get(1) ?: return link
+        val bytes = runCatching { java.util.Base64.getUrlDecoder().decode(token.trimEnd('=')) }.getOrNull() ?: return link
+        val text = String(bytes, Charsets.ISO_8859_1)
+        val url = Regex("https?://[\\x21-\\x7e]+").find(text)?.value ?: return link
+        // The address ends where the next field begins (a control byte); a second copy (the AMP one) may follow.
+        return url.takeIf { web(it) && runCatching { URL(it).host.contains('.') }.getOrDefault(false) } ?: link
     }
 
     private fun tag(item: String, name: String): String {
@@ -292,6 +348,7 @@ object WebSearch {
             val it = m.groupValues[1]
             var link = htmlText(tag(it, "link"))
             Regex("[?&]url=([^&]+)").find(link)?.let { u -> link = java.net.URLDecoder.decode(u.groupValues[1], "UTF-8") }
+            if (google) link = googleLink(link)
             val date = tag(it, "pubDate")
             val src = htmlText(tag(it, "source")).ifEmpty { htmlText(tag(it, "News:Source")) }
             val desc = if (google) "" else htmlText(tag(it, "description"))

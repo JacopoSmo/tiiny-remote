@@ -74,6 +74,9 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         // The parts fold, in alphabetical order, each with a line of where it stands (open or folded is kept).
         // A Start tile opens its part (Nav.focus); every model on the Tiiny is known to the statistics.
         androidx.compose.runtime.SideEffect { t.installedModels = s.models }
+        // A phone test held behind a job on the NAS (5.8.28): starts by itself when that's done, or now.
+        val held by t.held.collectAsState()
+        held?.let { h -> WaitingLine("the NAS's job \"${h.behind.take(40)}\"", what = "${h.what} starts", nowText = "Start now", onNow = { t.heldStart() }, onCancel = { t.heldCancel() }) }
         val focus by Nav.focus.collectAsState()
         LaunchedEffect(focus) { if (focus in TEST_PARTS) { kotlinx.coroutines.delay(400); Nav.focus.value = null } }
         val speedLog by t.speedHistory.collectAsState()

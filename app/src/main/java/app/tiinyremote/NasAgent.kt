@@ -327,6 +327,8 @@ object NasAgent {
             // The address as the app itself uses it (http:// added, a trailing /v1 taken off), else the NAS can't use it.
             .put("tiiny", JSONObject().put("url", TiinyApi.normalize(s.tiinyUrl)).put("api_key", s.apiKey))
             .put("searx_url", s.searxUrl)
+            // "Only SearXNG" holds on the NAS too (agent 2.9.9): its headlines then come from SearXNG alone.
+            .put("search_mode", s.searchMode)
             // Every account; "imap" (the first) is for agents older than 2.6, which read only one.
             .put("imaps", JSONArray(c.mailboxes.map { it.json().apply { remove("ok") } }))
             .put("imap", c.mailboxes.firstOrNull()?.json()?.apply { remove("ok") } ?: JSONObject())
@@ -340,6 +342,8 @@ object NasAgent {
             .put("sampling", Sampling.forNas())
             // The phone's time zone: "every day at 07:00" means 07:00 where you are, wherever the NAS's clock is set.
             .put("time_zone", java.time.ZoneId.systemDefault().id)
+            // The phone's language and country (agent 2.9.9): headlines without a topic come in them.
+            .put("locale", java.util.Locale.getDefault().let { WebSearch.edition("", headlines = true, locale = it) }.let { (hl, gl, world) -> if (world) "" else "$hl-$gl" })
             .put("automations", JSONArray(store.automations().filter { it.where == "nas" }.map { it.json() }))
             // An empty list replaces the NAS's only when it was emptied here on purpose (agent 2.9.5 keeps it otherwise).
             .put("allow_empty", store.nasEmptiedOnPurpose())

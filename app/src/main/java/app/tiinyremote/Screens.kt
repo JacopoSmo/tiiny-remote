@@ -588,6 +588,19 @@ fun AppRoot(vm: MainViewModel) {
 
     SiteAskDialog(st)
 
+    s.nasUnload?.let { ask ->
+        ScaledAlertDialog(
+            onDismissRequest = { vm.answerNasUnload(false) },
+            title = { Text("The NAS is running a job") },
+            text = {
+                Text("\"${ask.job.take(80)}\" is running on the NAS now. " + (if (ask.model != null) "If it is using ${ask.model.name}, unloading it" else "Unloading the models it uses") +
+                    " breaks that job (a test is then incomplete). Wait for it, or stop it in the queue (🌙) first.")
+            },
+            confirmButton = { DangerButton(if (ask.model != null) "Unload anyway" else "Unload all anyway", onClick = { vm.answerNasUnload(true) }, symbol = "■", note = "Unload now; the NAS's job may fail") },
+            dismissButton = { TextButton(onClick = { vm.answerNasUnload(false) }) { BtnLabel("Keep loaded", symbol = "✕", note = "Nothing is unloaded") } },
+        )
+    }
+
     s.swap?.let { sw ->
         val victimText = if (sw.victims.isNotEmpty()) sw.victims.joinToString(" and ") { "${it.name} (${pct(it.npuUsage)})" }
         else (sw.plan.candidateName ?: "another model") + (sw.plan.candidateNpu?.let { " (${pct(it)})" } ?: "")

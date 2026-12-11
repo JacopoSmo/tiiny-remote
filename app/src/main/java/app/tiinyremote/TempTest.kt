@@ -395,7 +395,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             modifier = Modifier.weight(1f),
             text = "Stop the temperature test",
         ) else OutlinedButton(
-            onClick = { if (nas) t.temperatureOnNas(chosen, night = false) else t.temperatureBatch(chosen) },
+            onClick = { if (nas) t.temperatureOnNas(chosen, night = false) else t.phoneStart("The temperature test") { t.temperatureBatch(chosen) } },
             enabled = chosen.isNotEmpty() && s.device == DeviceState.ONLINE,
             modifier = Modifier.whyOff(off((s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first.")).weight(1f)
                 .hint("Asks one sum three ways, twice, and times them; a few minutes a model"),

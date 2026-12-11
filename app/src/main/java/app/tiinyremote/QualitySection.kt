@@ -199,7 +199,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                 val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
                 if (judge != null) {
                     val judge2 = if (quick) null else t.secondGrader(s.models, judge, models)
-                    if (nas) t.qualityOnNas(models, judge, night = false, judge2 = judge2) else t.qualityTest(models, judge, judge2 = judge2)
+                    if (nas) t.qualityOnNas(models, judge, night = false, judge2 = judge2) else t.phoneStart(if (quick) "The quick check" else "The quality test") { t.qualityTest(models, judge, judge2 = judge2) }
                 }
             },
             enabled = chosen.isNotEmpty() && judge != null,
@@ -311,7 +311,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
     // Only the grader's own answers to grade (nothing missing): by the second grader, nothing asked again.
     if (missing.isEmpty() && selfGraded) {
         if (second != null && grader != null) Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { if (nas) t.qualityOnNas(emptyList(), grader, night = false, again = lq, judge2 = second) else t.qualityTest(emptyList(), grader, lq, second) }) {
+            TextButton(onClick = { if (nas) t.qualityOnNas(emptyList(), grader, night = false, again = lq, judge2 = second) else t.phoneStart("The grading") { t.qualityTest(emptyList(), grader, lq, second) } }) {
                 BtnLabel("Grade them by ${second.name}", symbol = SIGN_REFRESH, note = "The grader's own answers, graded by a second model")
             }
             TonightButton(onClick = { t.qualityOnNas(emptyList(), grader, night = true, again = lq, judge2 = second) })
@@ -322,7 +322,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
         TextButton(onClick = {
             if (grader != null) {
                 val judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)
-                if (nas) t.qualityOnNas(ask, grader, night = false, again = lq, judge2 = judge2) else t.qualityTest(ask, grader, lq, judge2)
+                if (nas) t.qualityOnNas(ask, grader, night = false, again = lq, judge2 = judge2) else t.phoneStart("The quality test") { t.qualityTest(ask, grader, lq, judge2) }
             }
         }, enabled = grader != null && ask.isNotEmpty(), modifier = Modifier.whyOff(off((grader == null) to "No grader: pick one first.", ask.isEmpty() to "Mark answers to ask again first."))) { BtnLabel("Ask only these again", symbol = SIGN_REFRESH, note = "Only the marked models answer what they missed") }
         if (grader != null) TonightButton(onClick = { t.qualityOnNas(ask, grader, night = true, again = lq, judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)) }, enabled = ask.isNotEmpty())

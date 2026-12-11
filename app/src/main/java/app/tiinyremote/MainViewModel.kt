@@ -577,7 +577,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(swap = null) }
     }
 
-    fun unload(model: ModelInfo) {
+    fun unload(model: ModelInfo, sure: Boolean = false) {
+        // A job on the NAS may be using it (5.8.28: a tap on Unload broke a running Quick check without a word).
+        NasNow.running?.takeIf { !sure }?.let { job -> _state.update { it.copy(nasUnload = NasUnload(model, job)) }; return }
         // The helper unloaded by hand: not loaded again by itself beside the same chat models.
         if (model.id == settings.helperModel) helperPausedFor = _state.value.models.filter { it.running && it.isChat && it.id != model.id }.map { it.id }.toSet()
         // Unloading an "Always ready" model yourself means you don't want it kept: that setting goes off.
@@ -622,7 +624,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The NPU panel's "Unload all": every model off in one go; "Always ready" ones come back after you load one, or in 10 minutes. */
-    fun unloadAll() {
+    /** The answer to "the NAS is running a job: unload all the same?". */
+    fun answerNasUnload(yes: Boolean) {
+        val ask = _state.value.nasUnload ?: return
+        _state.update { it.copy(nasUnload = null) }
+        if (yes) { if (ask.model != null) unload(ask.model, sure = true) else unloadAll(sure = true) }
+    }
+
+    fun unloadAll(sure: Boolean = false) {
+        NasNow.running?.takeIf { !sure }?.let { job -> _state.update { it.copy(nasUnload = NasUnload(null, job)) }; return }
         viewModelScope.launch {
             try {
                 // Always ready doesn't load straight back what you just unloaded (it did, 4 s before Unload all, 9 Dec).

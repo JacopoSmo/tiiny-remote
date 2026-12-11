@@ -1603,7 +1603,7 @@ class Agent296(unittest.TestCase):
 
 
 class Agent298(unittest.TestCase):
-    """2.9.8: news without a topic asks for the top news, not for nothing."""
+    """2.9.8: news without a topic asks for the news, not for nothing (2.9.9: for today's news, with "Only SearXNG" of SearXNG alone)."""
 
     def test_headlines_without_a_topic(self):
         asked = []
@@ -1611,12 +1611,14 @@ class Agent298(unittest.TestCase):
         def fake_http(url, *a, **kw):
             asked.append(url)
             return 200, {}, json.dumps({"results": [{"title": f"T{i}", "url": f"https://x.example/{i}", "content": ""} for i in range(5)]}).encode()
-        with mock.patch.object(agent, "config", return_value={"searx_url": "https://searx.example"}), mock.patch.object(agent, "http", fake_http), \
-                mock.patch.object(agent, "searx_pace", lambda: None):
+        cfg = {"searx_url": "https://searx.example", "search_mode": "searx", "locale": "de-CH"}
+        with mock.patch.object(agent, "config", return_value=cfg), mock.patch.object(agent, "http", fake_http), \
+                mock.patch.object(agent, "searx_pace", lambda: None), mock.patch.object(agent, "google_news", side_effect=AssertionError("not asked")):
             hits, via = agent.search("  ", news=True)
         self.assertEqual(via, "SearXNG")
         self.assertEqual(len(hits), 5)
-        self.assertIn("q=top%20news", asked[0])
+        self.assertIn("q=Nachrichten%20heute", asked[0])
+        self.assertIn("language=de-CH", asked[0])
 
 
 class Agent298Sampling(unittest.TestCase):
@@ -1769,3 +1771,24 @@ class Agent299(unittest.TestCase):
         self.assertNotIn("why", out)
         out, _ = agent.temp_ask("", "Q/Big", [{"role": "user", "content": "How much?"}], 0.9, True, stop_at_think=True)
         self.assertEqual(out.get("why"), "wrote on")
+
+    def test_headlines_without_a_topic(self):
+        """2.9.9: the headline feed in the phone's edition; lists and front pages left out; a Google link's own address."""
+        asked = []
+
+        def fake_http(url, data=None, timeout=20, max_bytes=0, **kw):
+            asked.append(url)
+            item = "<item><title>Bundesrat beschliesst Regeln - SRF</title><link>https://srf.example/a</link><pubDate>today</pubDate></item>"
+            return 200, {}, ("<rss>" + item * 3 + "</rss>").encode()
+        with mock.patch.object(agent, "config", return_value={"locale": "de-CH"}), mock.patch.object(agent, "http", fake_http):
+            hits, via = agent.search("", news=True)
+        self.assertEqual(via, "Google News")
+        self.assertIn("ceid=CH%3Ade", asked[0])
+        self.assertNotIn("/search?", asked[0])
+        self.assertEqual(len(hits), 3)
+        kept = agent.headlines([("Top 10 news sites", "https://x.example/top-10"), ("Top News | Times", "https://t.example/topnews/x"),
+                                ("Times", "https://t.example/"), ("Storm closes Gotthard road", "https://a.example/storm"),
+                                ("News today: Fed raises rates again", "https://b.example/fed"), ("Bundesrat beschliesst Regeln", "https://srf.example/news/ch/x")])
+        self.assertEqual([h[0] for h in kept], ["Storm closes Gotthard road", "News today: Fed raises rates again", "Bundesrat beschliesst Regeln"])
+        token = base64.urlsafe_b64encode(bytes([8, 19, 34, 40]) + b"https://www.example.org/news/a-story-1" + bytes([210, 1, 0])).decode().rstrip("=")
+        self.assertEqual(agent.google_link(f"https://news.google.com/rss/articles/{token}?oc=5"), "https://www.example.org/news/a-story-1")

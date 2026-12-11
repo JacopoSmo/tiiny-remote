@@ -759,7 +759,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         onQueued = { refreshQueue() },
     )
 
-    private val _nasQueue = MutableStateFlow<List<NasAgent.NasJob>>(emptyList())
+    private val _nasQueue = MutableStateFlow<List<NasAgent.NasJob>>(emptyList()).also { q ->
+        tests.nasRunning = { q.value.firstOrNull { it.status == "running" }?.title }
+        // For Models' Unload (the main view model doesn't see the queue).
+        viewModelScope.launch { q.collect { l -> NasNow.running = l.firstOrNull { it.status == "running" }?.title } }
+    }
     /** The jobs waiting or running on the NAS agent (night shift and tests), as last seen. */
     val nasQueue: StateFlow<List<NasAgent.NasJob>> = _nasQueue.asStateFlow()
 
@@ -773,7 +777,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             if (!NightShift.ready(getApplication())) return@launch
             val all = try { NasAgent.jobs(NightShift.connectors(getApplication()), log = false) } catch (e: Exception) { return@launch }
             val shown = all.filter { it.active || (it.status == "failed" && it.kind in NightShift.MADE) }
-            if (shown.map { it.id }.toSet() != _nasQueue.value.map { it.id }.toSet()) syncNas() else _nasQueue.value = shown
+            if (shown.map { it.id }.toSet() != _nasQueue.value.map { it.id }.toSet()) syncNas() else { _nasQueue.value = shown; tests.nasQueueChanged() }
         }
     }
 
@@ -839,6 +843,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             val active = NightShift.sync(getApplication(), this@StudioViewModel, skip = setOfNotNull(tests.followedJob)).second ?: return@launch
             _nasQueue.value = active
             tests.queueSeen(active)
+            tests.nasQueueChanged()
             pullNasLog()
         }
     }

@@ -55,10 +55,62 @@ def searx_answered():
             log("SearXNG answers again.")
 
 
+TODAY = {"en": "news today", "de": "Nachrichten heute", "fr": "actualités du jour", "it": "notizie di oggi",
+         "es": "noticias de hoy", "pt": "notícias de hoje", "nl": "nieuws vandaag"}
+LISTICLE = re.compile(r"(?i)\b(?:top|best|die besten|les meilleurs)\s+\d+\b|^\s*\d+\s+(?:best|top)\b")
+HUB = re.compile(r"(?i)^\s*(?:top[- ]?news|latest news|breaking news|news today|today'?s news|aktuelle nachrichten|nachrichten(?: heute)?|"
+                 r"schlagzeilen|news|actualités|notizie)\b\s*(?:[-–|:]\s*(?:\S+\s*){1,2})?$")
+HUB_PATH = re.compile(r"(?i)/(?:news|nachrichten|aktuell|top-?news|schlagzeilen)$")
+
+
+def edition():
+    """The phone's language and country for headlines ("de", "CH"), as the app sends them (app 5.8.28); none: English, the world."""
+    m = re.fullmatch(r"([a-z]{2})-([A-Z]{2})", str(config().get("locale") or ""))
+    return (m.group(1), m.group(2)) if m else ("en", "")
+
+
+def headlines(hits):
+    """Headlines only, as the app's WebSearch.headlines: no lists ("Top 10 news sites"), no front pages and portals.
+    When that leaves fewer than three, the list as it came."""
+    kept = []
+    for h in hits:
+        path = urllib.parse.urlparse(h[1]).path.rstrip("/")
+        if path and not HUB_PATH.search(path) and not LISTICLE.search(h[0]) and not HUB.fullmatch(h[0]):
+            kept.append(h)
+    return kept if len(kept) >= 3 else hits
+
+
+def google_link(link):
+    """A Google News link as the article's own address where the link carries it (the older form: base64 inside);
+    else as it came. Nothing is looked up."""
+    m = re.search(r"news\.google\.com/(?:rss/)?articles/([A-Za-z0-9_-]{20,})", link)
+    if not m:
+        return link
+    try:
+        raw = base64.urlsafe_b64decode(m.group(1) + "=" * (-len(m.group(1)) % 4)).decode("latin-1")
+    except (ValueError, TypeError):
+        return link
+    u = re.search(r"https?://[\x21-\x7e]+", raw)
+    return u.group(0) if u and "." in (urllib.parse.urlparse(u.group(0)).hostname or "") else link
+
+
 def search(query, news=False, count=8):
-    if news and not query.strip():
-        query = "top news"  # headlines without a topic (2.9.8): an empty search got an error from SearXNG and nothing useful after it
+    # Headlines without a topic (2.9.9): today's news in the phone's language, from a headline feed where there is one,
+    # with lists and front pages left out. (2.9.8 searched for the words "top news", which found pages with those words.)
+    top = news and not query.strip()
+    hl, gl = edition()
+    if top:
+        query = TODAY.get(hl, TODAY["en"])
+        want, count = count, count + 6
     cfg = config()
+    # The headline feed first, unless the phone is set to "Only SearXNG" (the app sends its choice from 5.8.28).
+    if top and cfg.get("search_mode") != "searx":
+        try:
+            hits = google_news("", want, hl, gl) or (google_news("", want) if gl else [])
+            if hits:
+                return hits, "Google News"
+        except Exception as e:
+            log(f"Google News failed ({e})")
     searx = (cfg.get("searx_url") or "").rstrip("/")
     few = []
     with SEARX_DOWN_LOCK:
@@ -79,7 +131,8 @@ def search(query, news=False, count=8):
             # News: of the day, else of the week; a handful only (2 stray items, say) goes on to Google News.
             for extra in (["&categories=news&time_range=day", "&categories=news&time_range=week"] if news else [""]):
                 searx_pace()
-                _, _, raw = http(f"{searx}/search?q={urllib.parse.quote(query)}&format=json{extra}", timeout=15)
+                lang = f"&language={hl}-{gl}" if top and gl else ""
+                _, _, raw = http(f"{searx}/search?q={urllib.parse.quote(query)}&format=json{extra}{lang}", timeout=15)
                 got = json.loads(raw)
                 hits = [(r.get("title", ""), r.get("url", ""), r.get("content", "")) for r in got.get("results", [])]
                 if not hits and isinstance(got.get("unresponsive_engines"), list) and got["unresponsive_engines"]:
@@ -90,21 +143,24 @@ def search(query, news=False, count=8):
                 elif hits:
                     searx_answered()
                 hits = [h for h in hits if h[1].startswith(("http://", "https://"))][:count]
+                if top:
+                    hits = headlines(hits)[:want]
                 if hits and (not news or len(hits) >= 4):
                     return hits, "SearXNG"
                 if len(hits) > len(few):
                     few = hits
         except Exception as e:
             log(f"SearXNG failed ({e}); using another search")
-    if news:
+    # A topic's news: Google News next. Headlines were asked of it first above (or not at all: "Only SearXNG").
+    if news and not top:
         try:
             hits = google_news(query, count)
             if hits:
                 return hits, "Google News"
         except Exception as e:
             log(f"Google News failed ({e})")
-        if few:
-            return few, "SearXNG"
+    if news and (few or (top and cfg.get("search_mode") == "searx")):
+        return few, "SearXNG"  # the handful it had; with "Only SearXNG", headlines go nowhere else (even when it had none)
     q = query + (" news" if news else "")
     _, _, raw = http("https://lite.duckduckgo.com/lite/", urllib.parse.urlencode({"q": q}).encode(), timeout=20)
     page = raw.decode("utf-8", "replace")
@@ -118,13 +174,18 @@ def search(query, news=False, count=8):
             hits.append((strip_html(m.group(2)), href, ""))
         if len(hits) >= count:
             break
-    return hits, "DuckDuckGo"
+    return (headlines(hits)[:want] if top else hits), "DuckDuckGo"
 
 
-def google_news(query, count=8):
-    """Google News' feed for a search, last day; the links are Google's redirects, the source is in the title."""
-    url = "https://news.google.com/rss/search?" + urllib.parse.urlencode(
-        {"q": f"{query} when:1d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
+def google_news(query, count=8, hl="en", gl=""):
+    """Google News' feed for a search, last day; without a query its top stories, in the phone's edition ([hl], [gl])
+    or the world's in English. The links are Google's redirects (the article's own address where the link carries it),
+    the source is in the title."""
+    ed = {"hl": f"{hl}-{gl}", "gl": gl, "ceid": f"{gl}:{hl}"} if gl else {"hl": "en-US", "gl": "US", "ceid": "US:en"}
+    if query:
+        url = "https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": f"{query} when:1d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
+    else:
+        url = "https://news.google.com/rss" + ("" if gl else "/headlines/section/topic/WORLD") + "?" + urllib.parse.urlencode(ed)
     _, _, raw = http(url, timeout=20, max_bytes=2_000_000)
     xml = raw.decode("utf-8", "replace")
     hits = []
@@ -132,7 +193,7 @@ def google_news(query, count=8):
         def tag(name):
             m = re.search(rf"<{name}(?:\s[^>]*)?>(.*?)</{name}>", item, re.S)
             return html.unescape(re.sub(r"^\s*<!\[CDATA\[|]]>\s*$", "", m.group(1)).strip()) if m else ""
-        title, link = strip_html(tag("title")), tag("link")
+        title, link = strip_html(tag("title")), google_link(tag("link"))
         if title and link.startswith(("http://", "https://")):
             hits.append((title, link, tag("pubDate")))
     return hits
