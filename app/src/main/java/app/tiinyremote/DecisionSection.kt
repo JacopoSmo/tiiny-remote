@@ -56,6 +56,8 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             "models (like d3) only pick an option, so they're quick. Ranked first: those at most " +
             "${DecisionTest.NPU_LIMIT.toInt()}% of the NPU, as the decision model stays loaded.")
 
+    StaleNote(s, t, "decision")
+
     // The decision model: chosen here (a classification model), kept ready in Settings → Always ready.
     val deciders = s.models.filter { it.isClassifier }.sortedBy { it.name.lowercase() }
     var chosen by remember(cur.decisionModel) { mutableStateOf(cur.decisionModel) }

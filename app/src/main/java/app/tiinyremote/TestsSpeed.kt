@@ -41,6 +41,7 @@ internal fun Tests.loadSpeedHistory(): List<SpeedRecord> = try {
 }
 
 internal fun Tests.addSpeedHistory(r: SpeedRecord) {
+    noteOs("speed")
     val list = (listOf(r) + _speedHistory.value).take(100)
     prefs.edit().putString("speed_history", JSONArray(list.map { it.json() }).toString()).apply()
     _speedHistory.value = list

@@ -1734,3 +1734,38 @@ class Agent299(unittest.TestCase):
         self.assertEqual(seen[0].count("</message>"), 1)
         self.assertEqual(agent.depth_word("**Medium**"), "medium")
         self.assertIsNone(agent.depth_word("The high point of the trip would be the Glacier Express on day three"))
+
+    def test_temperature_measures_and_sends_them_back(self):
+        """2.9.9: the temperature test's four requests per conversation; the measurements go back for the app's report."""
+        setup_app()
+        real_ask, real_only = agent.temp_ask, agent.only_loaded
+        asked = []
+
+        def temp_ask(jid, model, messages, temp, think, stop_at_think=False, more=None, right=""):
+            asked.append((temp, think, stop_at_think, bool(more), messages[-1]["content"][:12]))
+            return {"secs": 2.0, "right": True, "prompt": 50, "cached": 40, "thought": think and not more, "reasoned": think}, "steps"
+        agent.temp_ask, agent.only_loaded = temp_ask, (lambda jid, models, say: None)
+        try:
+            spec = {"models": [{"id": "Q/Big", "name": "Big", "think": 0.9, "answer": 0.5}], "question": "How much?", "right": "19[.,]52",
+                    "filler": "notes", "phases": ["Short question", "Long conversation"]}
+            j = job("temperature", spec)
+            agent.run_job(j)
+        finally:
+            agent.temp_ask, agent.only_loaded = real_ask, real_only
+        r = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["results"][0]
+        self.assertEqual([p["name"] for p in r["phases"]], ["Short question", "Long conversation"])
+        self.assertEqual(sorted(k for k in r["phases"][0] if k != "name"), ["a", "b", "h", "one"])
+        # One request and the thinking at the thinking temperature; the continued and the handed-over answer at the answer's.
+        self.assertEqual([(t, th, st, mo) for t, th, st, mo, _ in asked[:4]],
+                         [(0.9, True, False, False), (0.9, True, True, False), (0.5, True, False, True), (0.5, False, False, False)])
+        self.assertTrue(asked[2][4].startswith("<think>"))
+
+    def test_temperature_request_reads_a_stream(self):
+        setup_app()
+        FakeTiiny.running.add("Q/Big")
+        out, thinking = agent.temp_ask("", "Q/Big", [{"role": "user", "content": "How much?"}], 0.9, True, right="word")
+        self.assertTrue(out["right"])
+        self.assertFalse(out["reasoned"])
+        self.assertNotIn("why", out)
+        out, _ = agent.temp_ask("", "Q/Big", [{"role": "user", "content": "How much?"}], 0.9, True, stop_at_think=True)
+        self.assertEqual(out.get("why"), "wrote on")

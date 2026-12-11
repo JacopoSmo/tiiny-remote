@@ -36,6 +36,7 @@ object NightShift {
     /** The agent version a job needs: what an older one doesn't know fails there (the review failed with KeyError: 'prompt' on 2.5.10). */
     private fun needs(kind: String, spec: JSONObject): String? = when {
         kind == "chat" && spec.has("rounds") -> "2.6.4" // looks things up mid-round
+        kind == "temperature" -> "2.9.9"
         kind == "decision" -> "2.9.9" // asks with the question quoted (5.8.28); an older agent would ask the old way
         kind == "quality" && spec.has("think_room") -> "2.7.9" // twice the room from the start (Gaps' "more room")
         kind == "quality" && spec.optJSONArray("models")?.length() == 0 -> "2.5.9" // grade-only: the grader's own answers
@@ -67,6 +68,11 @@ object NightShift {
         fun names(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { name(a!!.optJSONObject(it)) }
         fun prompt(p: String) = if (p.length > 1500) p.take(1500) + "…" else p
         return when (kind) {
+            "temperature" -> "Temperature test: one small sum asked four ways, after a short and a long conversation, to see whether " +
+                "the Tiiny can think at one temperature and answer at another, and what that costs in time. Each model loaded in turn " +
+                "(the others come back afterwards):\n" + names(spec.optJSONArray("models")).joinToString("\n") { "• $it" }
+            "decision" -> "Decision test: ${spec.optJSONArray("questions")?.length() ?: 0} questions with a known depth (Low, Medium, High), " +
+                "each model loaded in turn:\n" + names(spec.optJSONArray("models")).joinToString("\n") { "• $it" }
             "speed" -> {
                 val pairs = spec.optJSONArray("pairs") ?: JSONArray()
                 "Speed test, ${spec.optInt("runs", 1)} run${if (spec.optInt("runs", 1) != 1) "s" else ""} per pair " +
@@ -270,6 +276,12 @@ object NightShift {
                 val list = (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(DecisionRecord::from) }
                 tests.keepDecision(list, at = j.finished.takeIf { it > 0 } ?: System.currentTimeMillis(), by = "nas")
                 DecisionTest.summary(list)
+            }
+            "temperature" -> {
+                val list = TempTest.fromNas(res, j.finished.takeIf { it > 0 } ?: System.currentTimeMillis())
+                tests.keepTemp(list)
+                for (r in list) ApiLog.add(r.report, "Test", isProblem = false)
+                TempTest.summary(list)
             }
             "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id), ranAt = j.finished, started = j.started.takeIf { it > 0 } ?: j.created, redo = tests.redoOf(j.id))
             "chat" -> if (isFresh(j.title)) tests.keepFresh(res.optString("text"), byOf(j.title, "the strongest model"),

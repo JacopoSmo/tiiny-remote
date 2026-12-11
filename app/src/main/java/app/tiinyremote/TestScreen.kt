@@ -104,10 +104,11 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             SystemTestSection(s, vm, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        val temp by TempTest.state.collectAsState()
+        val temp by t.temperature.collectAsState()
+        val tempLog by t.tempHistory.collectAsState()
         Fold("temperature", "Temperature test", when {
-            temp.running -> "Running…"
-            temp.at > 0 -> "last ${fmt.format(java.util.Date(temp.at))}"
+            temp?.startsWith("Testing") == true -> "Running…"
+            tempLog.isNotEmpty() -> "last ${fmt.format(java.util.Date(tempLog.maxOf { it.at }))}"
             else -> "Nothing tested yet"
         }, open = false, openNow = focus == "temperature") {
             TempSection(s, st)
@@ -295,4 +296,19 @@ internal fun qualityLines(l: List<QualityRecord>) = l.take(20).map { r ->
 
 internal fun decisionLines(l: List<DecisionRecord>) = l.take(20).map { r ->
     "${COPY_DAY.format(java.util.Date(r.at))} · ${r.name}: ${r.right} of ${r.asked} right, %.1f s each, %.0f%% of the NPU".format(java.util.Locale.ROOT, r.medianSec, r.npu)
+}
+
+/**
+ * At the top of a test (5.8.28): its results that no longer hold, because a model or TiinyOS was updated since. Shown
+ * whatever the Test automations do (Gaps tries each once and then forgets it; this stays until it's measured again).
+ */
+@Composable
+internal fun StaleNote(s: UiState, t: Tests, kind: String) {
+    val speed by t.speedHistory.collectAsState()
+    val quality by t.qualityHistory.collectAsState()
+    val decision by t.decisionHistory.collectAsState()
+    val temp by t.tempHistory.collectAsState()
+    val why = remember(s.models, speed, quality, decision, temp, StateLine.tiinyOs) { t.stale(kind, s.models) }
+    if (why.isEmpty()) return
+    Text("⚠ Out of date: " + why.joinToString(" ") + " Run the test again for them.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
 }

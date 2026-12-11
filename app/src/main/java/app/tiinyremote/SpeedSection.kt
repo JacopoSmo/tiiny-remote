@@ -213,6 +213,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         cur.speedRuns.toString(),
     ) { vm.setDisplay(cur.copy(speedRuns = it.toInt())) }
     if (history) SpeedHistoryDialog(st) { history = false }
+    StaleNote(s, st.tests, "speed")
     androidx.compose.foundation.layout.FlowRow() {
         // The red Stop asks: after this step, or now.
         if (testing) {

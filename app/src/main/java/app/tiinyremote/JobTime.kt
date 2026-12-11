@@ -24,6 +24,7 @@ object JobTime {
             val checked = tasks != null && (0 until n).all { tasks.optJSONObject(it)?.has("check") == true }
             (if (checked) "quality-checked" else "quality") to ((spec.optJSONArray("models")?.length() ?: 1) * n).toDouble()
         }
+        "temperature", "decision" -> kind to (spec.optJSONArray("models")?.length() ?: 1).toDouble()
         "image" -> "image" to spec.optInt("count", 1).toDouble()
         "video" -> "video" to (spec.optJSONObject("body")?.optString("seconds")?.toDoubleOrNull() ?: 5.0)
         "music" -> "music" to spec.optInt("seconds", 60).toDouble()

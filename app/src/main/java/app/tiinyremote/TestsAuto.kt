@@ -289,6 +289,7 @@ fun Tests.keepQuality(
     if (replaces > 0 && json("gaps_tried").has("inc:$replaces")) prefs.edit().putString("gaps_tried", json("gaps_tried").put("inc:$at", at).toString()).apply()
     prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
     _qualityHistory.value = list
+    noteOs("quality")
     noteVersions(recs.mapNotNull { r -> versionOf(r.model)?.let { "${r.set}:${r.model}" to it } }.toMap())
     val summary = QualityMath.summary(raw, tasks)
     val regradedOwn = before != null && before.verdicts2.isEmpty() && raw.verdicts2.isNotEmpty()

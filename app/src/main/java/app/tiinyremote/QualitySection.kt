@@ -181,6 +181,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         )
     }
     fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) { NasJobState(st, "fresh"); QueueLink() } }
+    StaleNote(s, t, "quality")
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (testing) StopAsking(
             "the quality test",
