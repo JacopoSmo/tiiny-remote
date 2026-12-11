@@ -35,7 +35,8 @@ Update the NAS agent to **2.9.10** with this version (Automate → Connectors �
   not loaded"); so does "Again" for pairs that didn't finish. 📊 Statistics show when each pair was last tested, and
   sort by Newest: a new test of a pair only moves its averages, which looked as if the test were missing.
 - **System test:** the first test of a day (by hand or at night) writes the models installed and the Store to the
-  log, so a shared log always has current lists.
+  log, so a shared log always has current lists. Two email accounts at one provider each get their line ("Email
+  gmail.com (1)", "(2)"): the second one took the first one's place, and one account was missing.
 
 **Chat and helper**
 - **Helper:** the chat says "Helper: loading …" while it loads by itself, and it is looked at the moment a model has

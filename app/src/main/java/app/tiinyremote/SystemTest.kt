@@ -242,8 +242,13 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
             }
             // Connectors: each email account, each calendar link, the NAS agent.
             if (conn.mailboxes.isEmpty()) add(SysCheck("Email", "skip", "not set up", "Automate → Connectors"))
-            for (b in conn.mailboxes) check("Email ${b.user.substringAfter('@').ifBlank { b.host }}") {
-                SysCheck("Email ${b.user.substringAfter('@').ifBlank { b.host }}", "ok", Mail.test(b).removePrefix("Works: "))
+            // Named by the provider, not the address (the report is shared). Two accounts at one provider are numbered
+            // (5.8.29): with the same name, the second took the first one's line, and one account was missing.
+            val providers = conn.mailboxes.map { b -> b.user.substringAfter('@').ifBlank { b.host } }
+            for ((i, b) in conn.mailboxes.withIndex()) {
+                val nth = if (providers.count { it == providers[i] } > 1) " (${providers.take(i + 1).count { it == providers[i] }})" else ""
+                val name = "Email ${providers[i]}$nth"
+                check(name) { SysCheck(name, "ok", Mail.test(b).removePrefix("Works: ")) }
             }
             val links = conn.icsLinks.filter { it.isNotBlank() }
             if (links.isEmpty()) add(SysCheck("Calendars (iCal)", "skip", "not set up"))
