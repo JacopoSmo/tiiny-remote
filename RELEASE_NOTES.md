@@ -10,6 +10,48 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.29 (NAS agent 2.9.10)
+
+Update the NAS agent to **2.9.10** with this version (Automate → Connectors → Set up NAS, step 5): 2.9.9 left
+connections open, which made the app's requests time out.
+
+**NAS agent**
+- **"Timeout" from the NAS agent (since agent 2.9.9):** the agent answered and then left the encrypted connection
+  open, often for minutes. The app took it for one it could use again, sent its next request into it and waited 15
+  seconds for an answer that never came, most of all when removing a job right after reading its result. The agent
+  now closes the connection with its answer, and the app asks for a fresh one each time, which also ends the timeouts
+  with an agent still on 2.9.9. Besides: 128 connections may wait at once instead of 5, the agent writes down an
+  answer that takes more than 5 seconds and a connection it turns away, and the app's log says after how many seconds
+  a request failed.
+- **One sync at a time:** the app could start the same sync ten times at once (the agent's log came in ten times). A
+  job that is brought in but couldn't be removed on the NAS is removed quietly later, not reported as "Couldn't bring
+  in … brought in already".
+- **A test the NAS didn't confirm:** when the NAS doesn't answer the sending of a test, the app asks whether it
+  arrived and follows it there. Before, the phone ran the test too, beside the NAS's own run, and each unloaded the
+  other's models. If the NAS can't say either, the test isn't run on the phone as well, and the app says so. A result
+  that is in but couldn't be removed on the NAS no longer shows as a failed test.
+- **Automations without a chosen model** take only a loaded chat model, by the Tiiny's own list of types (one took
+  Parakeet, a speech model, and failed with "does not support chat").
+
+**Tests**
+- **Speed test:** a test that falls back from the NAS to the phone loads its pair itself (every run failed with "is
+  not loaded"); so does "Again" for pairs that didn't finish. 📊 Statistics show when each pair was last tested, and
+  sort by Newest: a new test of a pair only moves its averages, which looked as if the test were missing.
+- **System test:** the first test of a day (by hand or at night) writes the models installed and the Store to the
+  log, so a shared log always has current lists. Two email accounts at one provider each get their line ("Email
+  gmail.com (1)", "(2)"): the second one took the first one's place, and one account was missing.
+
+**Chat and helper**
+- **Helper:** the chat says "Helper: loading …" while it loads by itself, and it is looked at the moment a model has
+  loaded, not up to a minute later. While the NAS runs a test it waits; a NAS that doesn't answer is asked again after
+  3, 5 and 8 minutes and then taken as off (before: the helper only loaded after the first answer, without a word).
+- **Long FLAC and Ogg files** are no longer refused: the first minutes the phone can pass on go to the Tiiny, with a
+  note under the file and in front of the transcript saying how much it covers.
+
+**Everywhere**
+- **The tour** keeps its card above the system's bars: on phones with the three-button bar (OnePlus, Android 16) the
+  card lay under it and Next couldn't be tapped.
+
 ## What's new in 5.8.28 (NAS agent 2.9.9)
 
 Update the NAS agent to **2.9.9** with this version (Automate → Connectors → Set up NAS, step 5): the decision and the

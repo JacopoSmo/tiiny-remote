@@ -36,14 +36,86 @@ internal fun MainViewModel.autoHelper() {
     val loaded = s.models.filter { it.running && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.testKey }
     if (FaultMath.warn(FaultLog.all(app), helper.testKey, loaded, FaultLog.silenced(app)) != null) return
     // Tried once beside these chat models: a load that fails (or would need a swap) isn't tried every poll. While
-    // the NAS runs a test, asked again every 5 minutes (not every poll).
+    // the NAS runs a test or doesn't answer, asked again after a few minutes (not every poll).
     if (helperTriedFor == chats.map { it.id }.toSet()) return
-    if (System.currentTimeMillis() < helperNasWaitUntil) return
+    if (System.currentTimeMillis() < HelperNas.waitUntil) return
     helperTriedFor = chats.map { it.id }.toSet()
     helperNoRoomFor = null
     autoLoad(helper, main)
 }
 
+
+/**
+ * Whether the NAS has the Tiiny for a test right now, asked before the helper loads by itself (a load would spoil the
+ * test's times). A NAS that doesn't answer is asked again after 3, 5 and 8 minutes and then taken as off (5.8.29;
+ * before: once after 5 minutes by itself, and never before an answer, so with the NAS not answering the helper only
+ * loaded after the first answer). While waiting, and while taken as off, it isn't asked at every answer: each ask
+ * that isn't answered costs up to 15 seconds.
+ */
+internal object HelperNas {
+    /** Minutes waited after the first, second and third time in a row the NAS didn't answer. */
+    val STEPS = listOf(3, 5, 8)
+    @Volatile private var silent = 0
+    /** Not asked again before this time. */
+    @Volatile var waitUntil = 0L
+        private set
+    /** Taken as off (it didn't answer four times in a row): asked again at this time at the earliest. */
+    @Volatile private var offUntil = 0L
+    @Volatile private var off = false
+    /** The line about a test on the NAS is in the log for this test. */
+    @Volatile private var testSaid = false
+    /** What the chat shows while the helper waits; null: nothing to wait for. */
+    val note = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /** The minutes to wait after the NAS didn't answer [silentInRow] times in a row; null: taken as off. */
+    fun minutesFor(silentInRow: Int): Int? = STEPS.getOrNull(silentInRow - 1)
+
+    /** True: the helper doesn't load now (a test runs on the NAS, or the NAS is being waited for). */
+    @Synchronized
+    fun holds(app: android.app.Application, now: Long = System.currentTimeMillis()): Boolean {
+        if (!NightShift.ready(app)) { clear(); return false }
+        if (now < waitUntil) return true
+        if (now < offUntil) return false
+        val running = runCatching { NasAgent.jobs(NightShift.connectors(app), log = false).any { it.status == "running" } }
+        val at = System.currentTimeMillis()
+        running.onSuccess {
+            val was = silent > 0 || off
+            val said = testSaid
+            clear()
+            if (was) ApiLog.add("Helper: the NAS answers again", "Models")
+            if (it) {
+                waitUntil = at + 5 * 60_000L
+                note.value = "Helper: waiting for the test on the NAS (asked again in 5 minutes)"
+                // Said once for a test, not every 5 minutes of it.
+                if (!said) ApiLog.add("Helper: waits while the NAS runs a test (asked again every 5 minutes)", "Models")
+                testSaid = true
+            }
+            return it
+        }
+        // Taken as off and still silent: it stays off, asked again now and then, without a word.
+        if (off) {
+            offUntil = at + STEPS.last() * 60_000L
+            return false
+        }
+        silent++
+        val minutes = minutesFor(silent)
+        if (minutes == null) {
+            silent = 0
+            waitUntil = 0L
+            off = true
+            offUntil = at + STEPS.last() * 60_000L
+            note.value = null
+            ApiLog.add("Helper: the NAS didn't answer four times in a row (over ${STEPS.sum()} minutes): taken as off, the helper loads without asking it. Asked again every ${STEPS.last()} minutes.", "Models")
+            return false
+        }
+        waitUntil = at + minutes * 60_000L
+        note.value = "Helper: waiting for the NAS, which doesn't answer (asked again in $minutes minutes)"
+        ApiLog.add("Helper: the NAS doesn't answer, so it isn't known whether it runs a test: the helper waits (asked again in $minutes minutes; after ${STEPS.joinToString(", ")} minutes it's taken as off)", "Models")
+        return true
+    }
+
+    private fun clear() { silent = 0; waitUntil = 0L; offUntil = 0L; off = false; testSaid = false; note.value = null }
+}
 
 /** The chat models loaded when the helper was unloaded by hand: shared by the Models screen and the chat. */
 internal object HelperPause {
@@ -74,10 +146,11 @@ internal fun helperFirst(app: android.app.Application, c: DeviceClient, st: AppS
     if (used + need > 100 - NPU_MARGIN) return null
     val loaded = models.filter { it.running && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.testKey }
     if (FaultMath.warn(FaultLog.all(app), helper.testKey, loaded, FaultLog.silenced(app)) != null) return null
-    // Never while a test runs on the NAS; not sure: not now either (as when it loads by itself).
-    val nasBusy = NightShift.ready(app) &&
-        runCatching { NasAgent.jobs(NightShift.connectors(app), log = false).any { it.status == "running" } }.getOrDefault(true)
-    if (nasBusy) return null
+    // Never while a test runs on the NAS; a NAS that doesn't answer is waited for (3, 5, 8 minutes), then taken as off.
+    if (HelperNas.holds(app)) {
+        HelperNas.note.value?.let { status("$it; the answer starts without it…") }
+        return null
+    }
     status("Loading the helper ${helper.name} first, then the answer…")
     ApiLog.add("Helper: loading ${helper.name} before the answer starts (beside ${main.name}: a load while it writes may upset the NPU)", "Models")
     return try {

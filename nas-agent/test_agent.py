@@ -1824,3 +1824,101 @@ class Agent299(unittest.TestCase):
             agent.JOB_BEFORE.pop("job1", None)
             if agent.RUN_LOCK.locked():
                 agent.RUN_LOCK.release()
+
+
+class Agent2910(unittest.TestCase):
+    """2.9.10: a burst of connections is taken; an automation without a model never picks a speech model; slow answers are logged."""
+
+    def test_a_burst_of_connections_is_answered_quickly(self):
+        srv = agent.Server(("127.0.0.1", 0), agent.Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        took = []
+
+        def one():
+            t = time.time()
+            urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/health", timeout=20).read()
+            took.append(time.time() - t)
+        try:
+            self.assertGreaterEqual(agent.Server.request_queue_size, 64)
+            for _ in range(5):
+                ths = [threading.Thread(target=one) for _ in range(14)]  # under the 16 an address may have at once
+                [t.start() for t in ths]
+                [t.join() for t in ths]
+            self.assertEqual(len(took), 70)
+            self.assertLess(max(took), 0.9)  # with a queue of 5, some waited a second (and 3, 7, 15 on a network)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_the_encrypted_connection_is_closed_after_the_answer(self):
+        """2.9.9 left it open (its timer for slow headers held on to it): the app sent its next request into it and
+        waited 15 s for nothing."""
+        import socket
+        import ssl
+        srv = agent.Server(("127.0.0.1", 0), agent.Handler)
+        srv.tls = agent.tls_context()
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        c = ssl.create_default_context()
+        c.check_hostname, c.verify_mode = False, ssl.CERT_NONE
+        try:
+            for _ in range(3):
+                s = c.wrap_socket(socket.create_connection(srv.server_address, timeout=5))
+                s.sendall(b"GET /health HTTP/1.1\r\nHost: x\r\nConnection: keep-alive\r\n\r\n")
+                s.settimeout(3)
+                got = b""
+                try:
+                    while True:
+                        part = s.recv(4096)
+                        if not part:
+                            break
+                        got += part
+                except ssl.SSLError:
+                    pass  # closed without a goodbye: closed all the same
+                except (socket.timeout, TimeoutError):
+                    self.fail("the agent left the connection open after its answer")
+                finally:
+                    s.close()
+                self.assertIn(b'"ok": true', got)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_no_model_chosen_never_picks_a_speech_model(self):
+        listed = {"data": [{"id": "nvidia/parakeet-tdt", "type": "ASR"}, {"id": "Q/Chat-9B", "type": "Text Generation"},
+                           {"id": "Odd/Name-voice-chat", "type": "Text Generation"}, {"id": "vllm-sr/d3-lite", "type": "Text Generation"}]}
+        chat = {"data": [{"id": "nvidia/parakeet-tdt"}, {"id": "vllm-sr/d3-lite"}, {"id": "Odd/Name-voice-chat"}, {"id": "Q/Chat-9B"}]}
+        tiiny = lambda path, **k: listed if path == "/api/v1/models" else chat  # noqa: E731
+        with mock.patch.object(agent, "tiiny", tiiny), mock.patch.object(agent, "running_ids", return_value={"nvidia/parakeet-tdt", "Q/Chat-9B"}):
+            self.assertEqual(agent.pick_model({}, time.time()), "Q/Chat-9B")
+        # A chat model by the Tiiny's list is one, whatever its name; the decision model never is.
+        with mock.patch.object(agent, "tiiny", tiiny), mock.patch.object(agent, "running_ids", return_value={"vllm-sr/d3-lite", "Odd/Name-voice-chat"}):
+            self.assertEqual(agent.pick_model({}, time.time()), "Odd/Name-voice-chat")
+        # Only the speech model is loaded: said, not tried.
+        with mock.patch.object(agent, "tiiny", tiiny), mock.patch.object(agent, "running_ids", return_value={"nvidia/parakeet-tdt"}):
+            with self.assertRaises(RuntimeError):
+                agent.pick_model({}, time.time())
+        # The Tiiny's list can't be read: by the name, as before.
+        def no_list(path, **k):
+            if path == "/api/v1/models":
+                raise OSError("down")
+            return chat
+        with mock.patch.object(agent, "tiiny", no_list), mock.patch.object(agent, "running_ids", return_value={"nvidia/parakeet-tdt", "Q/Chat-9B"}):
+            self.assertEqual(agent.pick_model({}, time.time()), "Q/Chat-9B")
+
+    def test_a_slow_answer_is_logged(self):
+        srv = agent.Server(("127.0.0.1", 0), agent.Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        said = []
+        try:
+            with mock.patch.object(agent, "SLOW_S", 0.2), mock.patch.object(agent, "log", said.append), \
+                    mock.patch.object(agent, "public_temps", lambda: time.sleep(0.5) or {}):
+                rq = urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}/temps", headers={"Authorization": "Bearer " + agent.TOKEN})
+                urllib.request.urlopen(rq, timeout=10).read()
+                urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/health", timeout=10).read()
+                time.sleep(0.2)
+            slow = [s for s in said if s.startswith("Slow answer")]
+            self.assertEqual(len(slow), 1)  # /temps, not the quick /health
+            self.assertIn("GET /temps", slow[0])
+        finally:
+            srv.shutdown()
+            srv.server_close()

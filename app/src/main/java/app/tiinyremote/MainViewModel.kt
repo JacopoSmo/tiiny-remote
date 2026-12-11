@@ -40,33 +40,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The chat models the helper was last loaded beside by itself: tried once for them. */
     @Volatile internal var helperTriedFor: Set<String>? = null
 
-    /** Not before this time (the NAS was running a test): the helper's automatic loading waits. */
-    @Volatile internal var helperNasWaitUntil = 0L
-
-    /** How often in a row the NAS didn't answer when the helper asked whether it's busy. */
-    @Volatile internal var helperNasSilent = 0
-
     /** Loads [model] by itself (the helper beside [main]): only if it fits; never a swap offer nobody asked for. */
     internal fun autoLoad(model: ModelInfo, main: ModelInfo) {
         viewModelScope.launch {
-            // Never while a test runs on the NAS (it measures from a clean slate); unsure: not now either. Checked
-            // before anything shows, and asked again in 5 minutes (said once).
+            // Never while a test runs on the NAS (it measures from a clean slate). A NAS that doesn't answer is asked
+            // again after 3, 5 and 8 minutes, then taken as off (HelperNas). Checked before anything shows.
             val app = getApplication<Application>()
-            // A NAS that doesn't answer is waited for once (5 minutes), then taken as off (5.8.28: with the NAS switched
-            // off, the helper never loaded by itself again).
-            val nasBusy = withContext(Dispatchers.IO) {
-                if (!NightShift.ready(app)) false
-                else runCatching { NasAgent.jobs(NightShift.connectors(app), log = false).any { it.status == "running" } }
-                    .onSuccess { helperNasSilent = 0 }
-                    .getOrElse { ++helperNasSilent < 2 }
-            }
-            if (nasBusy) {
-                if (helperNasWaitUntil == 0L) ApiLog.add("Helper: waits while the NAS runs a test, or once while it doesn't answer (asked again in 5 minutes)", "Models")
-                helperNasWaitUntil = System.currentTimeMillis() + 5 * 60_000L
+            if (withContext(Dispatchers.IO) { HelperNas.holds(app) }) {
                 helperTriedFor = null
                 return@launch
             }
-            helperNasWaitUntil = 0L
             ApiLog.add("Helper: loading ${model.name} beside ${main.name} (the speed test found it at least 25% faster)", "Models")
             setWorking(model.id, true)
             try {
@@ -142,7 +125,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     modelsKick.set(false)
                     modelsCheckedAt = System.currentTimeMillis()
                     // A slow Tiiny doesn't hold up the live channels; and kicks don't pile up behind a check under way.
-                    if (!refreshing.isLocked) viewModelScope.launch { refresh() }
+                    // The helper is looked at right then too (5.8.29), not at the next routine check up to a minute later.
+                    if (!refreshing.isLocked) viewModelScope.launch { refresh(); autoHelper() }
                 }
                 // The live numbers: every 3 s with the details open, 5 s otherwise, 15 s on battery saver.
                 val every = if (statsOpen) 3_000L else if (Pace.saver(app)) 15_000L else 5_000L

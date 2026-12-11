@@ -124,6 +124,10 @@ object NasAgent {
         conn.requestMethod = method
         conn.setRequestProperty("Authorization", "Bearer ${tokenOrWhy(c.nasToken)}")
         conn.setRequestProperty("Accept", "application/json")
+        // One request, one connection (5.8.29). Agent 2.9.9 answered and then left the connection open; the phone
+        // kept it to use again, sent the next request into it, and waited 15 s for an answer that never came
+        // ("timeout", most of all for a request right after another: removing a job after reading its result).
+        conn.setRequestProperty("Connection", "close")
         // Which app asks, in a header: agents before 1.5 ignore it (a ?app= in the address made them answer 404).
         conn.setRequestProperty("X-Tiiny-App", app)
         return conn
@@ -145,6 +149,7 @@ object NasAgent {
     private fun call(c: Connectors, method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 15, log: Boolean = true): Pair<Int, String> {
         val base = c.nasUrl.trim().trimEnd('/')
         val conn = open(c, method, path, timeoutSec)
+        val began = System.currentTimeMillis()
         try {
             if (body != null) {
                 conn.doOutput = true
@@ -177,7 +182,9 @@ object NasAgent {
                 throw MediaException(REFUSED)
             }
             // Quiet checks (the background sync, away from home say) don't fill the log with "not reachable".
-            if (log) ApiLog.add("NAS agent: $method $path -> ${e.javaClass.simpleName}: ${e.message}", "Automate", isProblem = true)
+            // With how long it took (5.8.29): about 8 s is the connection not coming about, the request's own limit
+            // ($timeoutSec s here) is the agent taking the request and not answering in time.
+            if (log) ApiLog.add("NAS agent: $method $path -> ${e.javaClass.simpleName}: ${e.message} (after ${(System.currentTimeMillis() - began) / 1000} s; limit $timeoutSec s)", "Automate", isProblem = true)
             throw MediaException("The NAS agent can't be reached at $base (${e.message ?: e.javaClass.simpleName}). Is the address right, and the container running?")
         } finally {
             conn.disconnect()
@@ -446,7 +453,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.9"
+    const val NEWEST = "2.9.10"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)
@@ -563,8 +570,8 @@ object NasAgent {
     fun check(c: Connectors, now: Boolean = false, nightly: Boolean = false): JSONObject =
         JSONObject(call(c, "GET", if (now) "/check?now=1" + (if (nightly) "&nightly=1" else "") else "/check", timeoutSec = if (now) 120 else 15, log = false).second)
 
-    fun deleteJob(c: Connectors, id: String) {
-        call(c, "DELETE", "/jobs/$id")
+    fun deleteJob(c: Connectors, id: String, log: Boolean = true) {
+        call(c, "DELETE", "/jobs/$id", log = log)
     }
 
     /** Fetches a made file of a finished job into [to]. */

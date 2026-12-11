@@ -445,6 +445,10 @@ class Server(ThreadingHTTPServer):
     apps, /health). Worked out in the connection's own thread, so a silent client never holds up the others."""
     daemon_threads = True
     tls = None
+    # Connections waiting to be taken (2.9.10). Python's default is 5: with a dozen opened at once, the ones beyond it
+    # are dropped by the network stack without a word and sent again after 1, 3, 7… seconds (measured: a second's
+    # stall with 12 at once). Not what caused the app's "timeout"s (see finish_request), but the same kind of trap.
+    request_queue_size = 128
     # At most 64 connections at once (2.9.4): a device on the network opening thousands couldn't use up the NAS's
     # threads and memory any more; beyond that, a new one is closed at once.
     # And at most 16 from one address, so one device can't take all 64 (the app and the health check keep theirs).
@@ -471,6 +475,10 @@ class Server(ThreadingHTTPServer):
 
     def process_request(self, request, client_address):
         if not self._take(client_address[0]):
+            # Said, at most once a minute (2.9.10): a connection turned away looked like a fault of the network.
+            if time.time() - getattr(Server, "_refused_said", 0) > 60:
+                Server._refused_said = time.time()
+                log(f"Too many connections at once ({self.per_ip.get(client_address[0], 0)} from {client_address[0]}): a new one was turned away")
             self.shutdown_request(request)
             return
         try:
@@ -494,9 +502,23 @@ class Server(ThreadingHTTPServer):
         request.settimeout(30)
         if first == b"\x16" and self.tls is not None:
             try:
-                request = self.tls.wrap_socket(request, server_side=True)
+                wrapped = self.tls.wrap_socket(request, server_side=True)
             except Exception:
                 return  # not a real TLS greeting, or the client gave up
+            # The encrypted connection is closed here, when the answer is out (2.9.10). The server only closes the
+            # plain socket it was handed, which the wrapping has emptied; the encrypted one stayed open until Python
+            # tidied up, which since 2.9.9 (the timer for slow headers held on to it) could take minutes. The app took
+            # the open connection for one it could use again, sent its next request into it, and waited 15 s for an
+            # answer nobody was going to give: "timeout", most of all for a request right after another.
+            try:
+                super().finish_request(wrapped, client_address)
+            finally:
+                try:
+                    wrapped.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                wrapped.close()
+            return
         super().finish_request(request, client_address)
 
     def handle_error(self, request, client_address):

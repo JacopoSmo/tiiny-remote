@@ -27,7 +27,11 @@ class PickedImage(val bytes: ByteArray, val mime: String, val preview: Bitmap) {
 }
 
 /** An audio clip picked or recorded on the phone. */
-class PickedAudio(val bytes: ByteArray, val mime: String, val name: String, val seconds: Double? = null)
+/** [note]: something to know about this audio that isn't in it (only its first 5 minutes are here, say): shown under it and put before its transcript. */
+class PickedAudio(val bytes: ByteArray, val mime: String, val name: String, val seconds: Double? = null, val note: String? = null) {
+    /** [text] (a transcript of this audio) with the note in front, so nobody takes a part for the whole. */
+    fun noted(text: String) = if (note.isNullOrBlank() || text.isBlank()) text else "[$note]\n\n$text"
+}
 
 object Inputs {
     /** Larger files would run the phone out of memory (they're sent to the Tiiny in one piece). */
@@ -121,9 +125,15 @@ object Inputs {
         val lower = name.lowercase()
         if ("flac" in mime || "ogg" in mime || "opus" in mime || lower.endsWith(".flac") || lower.endsWith(".ogg") || lower.endsWith(".opus")) {
             val (wav, cut) = decodeToWav(ctx, uri) ?: throw MediaException("Couldn't read $name: please convert it to WAV or MP3 first.")
-            // Said, not cut without a word (5.8.28): a transcript of a 20-minute file ended at minute 5 as if that were all.
-            if (cut) throw MediaException("$name is longer than 5 minutes: as FLAC or Ogg the phone can only pass on the first 5. Convert it to MP3 or WAV to use all of it.")
-            return PickedAudio(wav, "audio/wav", name.substringBeforeLast('.') + ".wav", secs)
+            // Cut, and said (5.8.29; 5.8.28 refused the file): the first 5 minutes go on, with a note under the file
+            // and in front of the transcript. Never cut without a word: a transcript of a 20-minute file ended at
+            // minute 5 as if that were all.
+            // The limit is in memory, not time: about 5 minutes of 48 kHz stereo, more of a smaller format; said as measured.
+            val kept = if (cut) wavSeconds(wav) else null
+            val first = kept?.let { "${maxOf(1L, Math.round(it / 60))} minute${if (Math.round(it / 60) > 1) "s" else ""}" } ?: "5 minutes or so"
+            val note = if (cut) "Only the first $first of $name" + (secs?.let { " (of about ${Math.round(it / 60)})" } ?: "") +
+                ": as FLAC or Ogg the phone can pass on no more. Convert it to MP3 or WAV to use all of it." else null
+            return PickedAudio(wav, "audio/wav", name.substringBeforeLast('.') + ".wav", kept ?: secs, note)
         }
         return PickedAudio(bytes, mime, name, secs)
     }

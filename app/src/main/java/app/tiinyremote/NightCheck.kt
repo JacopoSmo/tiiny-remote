@@ -107,6 +107,7 @@ class NightCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         val r = SystemReport(out.toList(), at)
         app.getSharedPreferences("tiiny_remote_studio", Context.MODE_PRIVATE).edit().putString("system_last", r.json()).apply()
         ApiLog.add(r.text(), "Test", isProblem = out.any { it.state == "fail" })
+        logListsOnceADay(app, Store(app).load())
         NightCheck.report(app, r)
         return Result.success()
     }

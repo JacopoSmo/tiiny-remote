@@ -41,5 +41,13 @@ class DerivedPerTestTest {
         )
         val p = PairStats.of(listOf(rec(1, 30.0, null), rec(2, 10.0, 12.0))).single()
         assertEquals(300 / 10.0 - 300 / 12.0, p.firstWait, 1e-9)
+        // 5.8.29: the pair says when it was last tested (a new test only moved the averages).
+        assertEquals(2L, p.last)
+        assertEquals(2, p.tests)
+    }
+
+    @Test
+    fun aSilentNasIsAskedAfter3And5And8MinutesThenTakenAsOff() {
+        assertEquals(listOf(3, 5, 8, null), (1..4).map { HelperNas.minutesFor(it) })
     }
 }

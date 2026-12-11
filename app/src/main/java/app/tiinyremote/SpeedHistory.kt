@@ -93,15 +93,17 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                         StatCol("Main job", { secs(it.bigJob) }, { it.bigJob }, higherBetter = false),
                         StatCol("Condenses pages", { if (it.condenses) "yes" else "no" }),
                         StatCol("Tests", { it.tests.toString() + (if (it.outliers) "*" else "") + if (it.note.isNotBlank()) " ⚠" else "" }),
+                        StatCol("Last test", { if (it.last > 0) java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(it.last)) else "—" }),
                     ),
                     listOf(
                         StatSort("Best together", compareByDescending<PairStats> { it.together.real() ?: -1e9 }),
                         StatSort("Fastest main", compareByDescending<PairStats> { it.bigRate.real() ?: -1.0 }),
                         StatSort("Fastest at code", compareByDescending<PairStats> { it.bigCode.real() ?: -1.0 }),
+                        StatSort("Newest", compareByDescending<PairStats> { it.last }),
                         StatSort("Quickest helper", compareBy<PairStats> { it.smallJob.real() ?: Double.MAX_VALUE }.thenByDescending { it.smallRate.real() ?: -1.0 }),
                     ), centre = true
                 )
-                Explain("Each pair over all its tests (averages). Main t/s / Helper t/s: tokens per second, each alone, writing a story. " +
+                Explain("Each pair over all its tests (averages): a new test of a pair moves its numbers and adds one to Tests, with its time under Last test (a test on the NAS: when it finished there); sort by Newest to see the latest on top. Main t/s / Helper t/s: tokens per second, each alone, writing a story. " +
                         "Main code t/s: the main model writing code; with the Tiiny's speculative decoding it can be much faster than prose " +
                         "(the draft's guesses are accepted far more often), so it's the speed for Code. Main writes: the main model's own figure " +
                         "for writing alone (prose / code), without the wait for the first word, where the Tiiny reports it. " +

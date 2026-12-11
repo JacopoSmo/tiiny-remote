@@ -23,11 +23,11 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; ⚡ in the chat's
   options switches it): alone vs. at once, the main model writing code (speculative decoding makes code faster than
   prose), the model's own timings (writing speed alone, the wait for the first word, the draft gain for code), a real
-  helper job in seconds (its summary must keep the chat's facts), the repeated start, up to 3 helpers × 9 main models in one go; the helper can load by itself
+  helper job in seconds (its summary must keep the chat's facts), the repeated start, up to 3 helpers × 9 main models in one go; the helper can load by itself (the chat says so, and it waits for a test on the NAS; a NAS that doesn't answer is asked again after 3, 5 and 8 minutes, then taken as off)
   beside a chat model it's at least 25% faster than (only if it fits). The **decision test**: chat and classification
   models (like d3) answer the same 18 questions on how deeply to think (a chat model gets the question quoted, to rate and not to answer; replies that answer instead are counted; follow-ups are rated with the question before), ranked with those at most 9% of the NPU first
   (a decision model stays loaded); the decision model is chosen there, with "Easy questions to the helper". The
-  **system test** checks every connection and setting at once, read-only, with why and what to do for each ✗. The
+  **system test** checks every connection and setting at once, read-only, with why and what to do for each ✗ (the day's first one also writes the models installed and the Store to the log). The
   **temperature test** measures whether thinking and answering as two requests (so each can have its own temperature)
   costs time on your Tiiny, for up to 9 models in turn, on the phone or the NAS, with statistics per model and TiinyOS version.
   Every test says at its top when its results are out of date (a model or TiinyOS updated since). The **quality test**: up to 9 models answer the same tasks, graded blind by the best

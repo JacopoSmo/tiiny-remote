@@ -77,8 +77,45 @@ fun Tests.systemTest(vm: MainViewModel, nightly: Boolean = false) {
             _system.value = done
             keepSystem(done)
             ApiLog.add(done.text(), "Test", isProblem = out.any { it.state == "fail" })
+            // Once a day, with the day's first system test (by hand or at night, 5.8.29): the models installed and the
+            // Store as they are now, so a shared log always carries current lists (they're otherwise only written
+            // when they change, and may have left the log long ago).
+            withContext(Dispatchers.IO) { logListsOnceADay(app, vm.settings) }
         }
     }
+}
+
+/** Writes [systemLists] to the log if no system test did today (tried again with the next one if the Tiiny listed nothing). */
+internal fun logListsOnceADay(app: android.content.Context, s: AppSettings) {
+    val p = app.getSharedPreferences("log_once", android.content.Context.MODE_PRIVATE)
+    val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
+    if (p.getString("system_lists_day", "") == today) return
+    val lists = runCatching { systemLists(s) }.getOrNull() ?: return
+    p.edit().putString("system_lists_day", today).apply()
+    ApiLog.add(lists, "Test")
+}
+
+/** The models installed and the Store, one line a model, as the Tiiny lists them now; null unless it lists both. */
+internal fun systemLists(s: AppSettings): String? {
+    if (!s.tiinyConfigured) return null
+    val api = TiinyApi(s.tiinyUrl, s.apiKey)
+    val inst = runCatching { api.catalog().models }.getOrNull()
+    val store = runCatching { api.store() }.getOrNull()
+    // Both or nothing: half a list isn't "the current lists", and the next system test of the day tries again.
+    if (inst == null || store == null) return null
+    fun share(v: Double?) = v?.let { "${Math.round(it)}% NPU" }
+    val a = inst.sortedBy { it.id.lowercase() }.map { m ->
+        listOfNotNull(m.id, m.type.ifBlank { null }, if (m.running) "loaded" else m.status.ifBlank { null }, share(m.npuUsage)).joinToString(" · ")
+    }
+    val b = store.sortedBy { it.id.lowercase() }.map { m ->
+        listOfNotNull(
+            m.id, m.type.ifBlank { null }, m.params.ifBlank { null }, share(m.npuUsage),
+            if (m.sizeBytes > 0) "%.1f GB".format(java.util.Locale.ROOT, m.sizeBytes / 1e9) else null,
+            m.versionLabel.ifBlank { null },
+        ).joinToString(" · ")
+    }
+    return "Lists with the day's first system test.\n" +
+        "Models installed (${a.size}):\n" + a.joinToString("\n") + "\n" + "Store (${b.size}):\n" + b.joinToString("\n")
 }
 
 /**
@@ -205,8 +242,13 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
             }
             // Connectors: each email account, each calendar link, the NAS agent.
             if (conn.mailboxes.isEmpty()) add(SysCheck("Email", "skip", "not set up", "Automate → Connectors"))
-            for (b in conn.mailboxes) check("Email ${b.user.substringAfter('@').ifBlank { b.host }}") {
-                SysCheck("Email ${b.user.substringAfter('@').ifBlank { b.host }}", "ok", Mail.test(b).removePrefix("Works: "))
+            // Named by the provider, not the address (the report is shared). Two accounts at one provider are numbered
+            // (5.8.29): with the same name, the second took the first one's line, and one account was missing.
+            val providers = conn.mailboxes.map { b -> b.user.substringAfter('@').ifBlank { b.host } }
+            for ((i, b) in conn.mailboxes.withIndex()) {
+                val nth = if (providers.count { it == providers[i] } > 1) " (${providers.take(i + 1).count { it == providers[i] }})" else ""
+                val name = "Email ${providers[i]}$nth"
+                check(name) { SysCheck(name, "ok", Mail.test(b).removePrefix("Works: ")) }
             }
             val links = conn.icsLinks.filter { it.isNotBlank() }
             if (links.isEmpty()) add(SysCheck("Calendars (iCal)", "skip", "not set up"))

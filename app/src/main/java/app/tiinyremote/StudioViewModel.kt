@@ -850,15 +850,36 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
 
+    private val syncing = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var syncAgain = false
+
+    /**
+     * One reading of the NAS at a time (5.8.29): asked for while one is under way, one more follows it, however often
+     * it was asked. Before, each ask queued its own; behind a NAS slow to answer ten piled up, and each brought the
+     * agent's log in again.
+     */
     fun syncNas() {
+        if (!syncing.compareAndSet(false, true)) { syncAgain = true; return }
         viewModelScope.launch(Dispatchers.IO) {
-            // A NAS that didn't answer leaves the queue and the "added to tonight's queue" lines as they were (5.8.28).
-            val active = NightShift.sync(getApplication(), this@StudioViewModel, skip = setOfNotNull(tests.followedJob)).second ?: return@launch
-            nasQueueAt = System.currentTimeMillis()
-            _nasQueue.value = active
-            tests.queueSeen(active)
-            tests.nasQueueChanged()
-            pullNasLog()
+            var answered = false
+            try {
+                do {
+                    syncAgain = false
+                    answered = false
+                    // A NAS that didn't answer leaves the queue and the "added to tonight's queue" lines as they were (5.8.28).
+                    val active = NightShift.sync(getApplication(), this@StudioViewModel, skip = setOfNotNull(tests.followedJob)).second ?: break
+                    nasQueueAt = System.currentTimeMillis()
+                    _nasQueue.value = active
+                    tests.queueSeen(active)
+                    tests.nasQueueChanged()
+                    pullNasLog()
+                    answered = true
+                } while (syncAgain)
+            } finally {
+                syncing.set(false)
+            }
+            // Asked for in the moment between the last look and the end: not lost (unless the NAS didn't answer just now).
+            if (answered && syncAgain) syncNas()
         }
     }
 
