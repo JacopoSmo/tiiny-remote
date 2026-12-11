@@ -72,3 +72,16 @@ fun MatchStepper(count: Int, at: Int, onStep: (Int) -> Unit) {
     Text("${at + 1} of $count", style = MaterialTheme.typography.labelMedium)
     TextButton(onClick = { onStep((at + 1) % count) }, modifier = Modifier.hint("Next match").then(Modifier.semantics { contentDescription = "Next match" })) { Text("↓") }
 }
+
+/**
+ * For a list's count line while a search narrows it (5.8.28): " · search: "X"". A search left in a field that's out
+ * of sight (scrolled away, or closed with its text kept) hid most of the list without a word.
+ */
+fun searchNote(query: String) = if (query.isBlank()) "" else " · search: \"${query.trim().take(24)}\""
+
+/** ✕ beside the count line: ends the search from there. Nothing while there is none. */
+@Composable
+fun ClearSearch(query: String, onClear: () -> Unit) {
+    if (query.isBlank()) return
+    TextButton(onClick = onClear, modifier = Modifier.hint("Clear the search").then(Modifier.semantics { contentDescription = "Clear the search" })) { Text("✕") }
+}

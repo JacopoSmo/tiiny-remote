@@ -192,6 +192,12 @@ fun AppRoot(vm: MainViewModel) {
         while (true) {
             kotlinx.coroutines.delay(10 * 60_000L)
             if (NightCheck.due(nightCtx) && !st.tests.system.value.running) {
+                // Only with a way home (5.8.28): asleep without network it listed 13 ✗ for one cause. Not counted as
+                // run then; asked again at the next round, until noon.
+                if (!kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { NightCheck.reachesHome(nightCtx, vm.settings) }) {
+                    NightCheck.notRun(nightCtx)?.let { r -> ApiLog.add(r.text(), "Test", isProblem = false) }
+                    continue
+                }
                 NightCheck.ran(nightCtx)
                 st.tests.systemTest(vm, nightly = true)
                 kotlinx.coroutines.delay(2_000)

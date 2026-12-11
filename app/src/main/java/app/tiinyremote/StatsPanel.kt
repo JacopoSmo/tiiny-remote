@@ -267,6 +267,8 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
             if (nasOpen) NasDialog(s, studio) { nasOpen = false }
             Text(if (open) "▴" else "▾", style = MaterialTheme.typography.labelMedium)
         }
+        // Opened: the NAS's queue is read again at once (5.8.28), so the 🌙 count in it is the one of this moment.
+        LaunchedEffect(open) { if (open) studio.refreshQueue() }
         // The overlay under the status bar, as before, a bit wider (60% of the screen, 330–560 dp). Its own layout, not a
         // drop-down menu: the header stays in place and only the body scrolls, so nothing gets cut at the top.
         if (open) {

@@ -341,6 +341,7 @@ def _run_job(j):
                 before = sorted(running_ids())
             except Exception:
                 before = None
+        JOB_BEFORE[jid] = before if before is not None else (load(NIGHT_F, {}).get(app) or {}).get("before") or []
         log(f"Job {jid} ({j.get('kind')}, {app}): started")
 
         def say(msg):
@@ -382,6 +383,7 @@ def _run_job(j):
             deleting = JOB_STOP.get(jid) == "delete"
             CURRENT_JOB["id"] = None
         NIGHT_JOBS.pop(jid, None)
+        JOB_BEFORE.pop(jid, None)
         try:
             if status == "queued":
                 job_update(jid, status="queued", started=0, progress="", summary=summary)

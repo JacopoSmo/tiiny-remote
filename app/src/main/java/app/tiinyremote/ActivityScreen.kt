@@ -147,7 +147,9 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
         }
         if (s.unlocking) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (searching) SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Search the log")
+        // Open while it holds text too (5.8.28: the text is kept when you leave the page, the open field wasn't, so the
+        // log came back narrowed with nothing saying why).
+        if (searching || query.isNotBlank()) SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Search the log")
         // Filter buttons, each in its kind's colour.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(
@@ -193,11 +195,14 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 TextButton(onClick = { shareLog(ctx, s, picked = pickedEntries) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the chosen entries to another app") }
             }
         } else {
-            Text(
-                "${list.size} entr${if (list.size == 1) "y" else "ies"}" + if (shown.isNotEmpty() || problems || query.isNotBlank()) " shown" else "",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${list.size} entr${if (list.size == 1) "y" else "ies"}" + (if (shown.isNotEmpty() || problems || query.isNotBlank()) " shown" else "") + searchNote(query),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ClearSearch(query) { searching = false; query = "" }
+            }
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.Center) {
                 TextButton(
                     onClick = { st.analyseLog(buildReport(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() })) },
@@ -205,7 +210,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     modifier = Modifier.whyOff(off(list.isEmpty() to "Nothing shown to analyse.")),
                 ) { BtnLabel("Analyse", symbol = "🔬", note = "A model looks into the shown entries (project Log analysis)") }
                 DangerButton("Clear", onClick = { vm.clearLog() }, icon = androidx.compose.material.icons.Icons.Filled.Clear, twice = true, note = "Empty the whole log; tap twice")
-                if (!searching) SearchButton("Find words in the log") { searching = true }
+                if (!searching && query.isBlank()) SearchButton("Find words in the log") { searching = true }
                 TextButton(onClick = { shareLog(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() }) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the shown entries to another app") }
                 // The Tiiny's own request statistics, added to the log as one entry.
                 TextButton(onClick = { vm.logTiinyStats() }, enabled = s.device == DeviceState.ONLINE, modifier = Modifier.whyOff(off((s.device != DeviceState.ONLINE) to WhyOff.TIINY))) { BtnLabel("Tiiny stats", symbol = "📊", note = "Add the Tiiny's own request counts to the log") }

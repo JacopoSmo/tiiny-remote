@@ -1792,3 +1792,35 @@ class Agent299(unittest.TestCase):
         self.assertEqual([h[0] for h in kept], ["Storm closes Gotthard road", "News today: Fed raises rates again", "Bundesrat beschliesst Regeln"])
         token = base64.urlsafe_b64encode(bytes([8, 19, 34, 40]) + b"https://www.example.org/news/a-story-1" + bytes([210, 1, 0])).decode().rstrip("=")
         self.assertEqual(agent.google_link(f"https://news.google.com/rss/articles/{token}?oc=5"), "https://www.example.org/news/a-story-1")
+
+    def test_a_test_gives_way_to_a_waiting_automation(self):
+        """2.9.9: between two models a running test lets a waiting automation have the Tiiny, then goes on."""
+        said, events = [], []
+        agent.RUN_LOCK.acquire()
+        agent.CURRENT_JOB["id"] = "job1"
+        agent.JOB_BEFORE["job1"] = []
+        with agent.LOCK:
+            agent.AUTO_WAITING["normal:a1"] = "Morning news"
+
+        def automation():
+            got = agent.RUN_LOCK.acquire(timeout=10)
+            with agent.LOCK:
+                agent.AUTO_WAITING.pop("normal:a1", None)
+            events.append("automation ran" if got else "automation gave up")
+            if got:
+                agent.RUN_LOCK.release()
+        th = threading.Thread(target=automation)
+        th.start()
+        try:
+            with mock.patch.object(agent, "check_stop", lambda *a, **k: None):
+                agent.give_way("job1", said.append)
+            events.append("test goes on")
+            th.join(5)
+            self.assertEqual(events, ["automation ran", "test goes on"])
+            self.assertTrue(agent.RUN_LOCK.locked())  # the test has the Tiiny again
+            self.assertIn('paused for the automation "Morning news"', said[0])
+        finally:
+            agent.CURRENT_JOB["id"] = None
+            agent.JOB_BEFORE.pop("job1", None)
+            if agent.RUN_LOCK.locked():
+                agent.RUN_LOCK.release()

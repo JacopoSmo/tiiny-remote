@@ -213,11 +213,12 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "${shown.size} shown",
+                        "${shown.size} shown" + searchNote(query),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
+                    ClearSearch(query) { query = "" }
                     // Back to Create, at the place that makes this kind of thing.
                     val target = sub ?: c?.tools?.first()
                     if (target != null) TextButton(onClick = { openTool(target) }, modifier = Modifier.hint("Back to Create, at the tool that makes this kind")) { SignText(choiceLabel("✦", "Create more")) }

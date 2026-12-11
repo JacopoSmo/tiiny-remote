@@ -273,11 +273,12 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             "${list.size} of ${s.models.size} models" + listOfNotNull(
                                 if (loadedFirst) "loaded first" else null,
                                 if (favs.isNotEmpty()) "★ first" else null,
-                            ).joinToString("") { " · $it" },
+                            ).joinToString("") { " · $it" } + searchNote(query),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
+                        ClearSearch(query) { query = "" }
                         // Shares the list as it's shown: the filters, types and sort chosen, then each model.
                         ShareListButton {
                             val how = listOfNotNull(

@@ -355,9 +355,20 @@ def run(a, app="normal"):
         RUNNING.add(aid)
     started, steps, model = time.time(), [], ""
     try:
-        # One at a time: a second automation waits (at most 15 minutes) for the first to finish.
-        if not RUN_LOCK.acquire(timeout=DEADLINE_S):
-            raise RuntimeError("Another automation or a night-shift job kept the Tiiny busy for 15 minutes; this one didn't run.")
+        # One at a time: a second automation waits (at most 15 minutes) for the first to finish. A test running on
+        # the NAS sees who waits and pauses between two of its models (2.9.9, give_way).
+        with LOCK:
+            AUTO_WAITING[aid] = a.get("name", "") or "an automation"
+        try:
+            got = RUN_LOCK.acquire(timeout=DEADLINE_S)
+        finally:
+            with LOCK:
+                AUTO_WAITING.pop(aid, None)
+        if not got:
+            # What it waited behind, by name (2.9.9), so the result says more than "busy".
+            cur = next((j for j in jobs_all() if j.get("id") == CURRENT_JOB["id"]), None)
+            behind = f'the job "{cur.get("title") or cur.get("kind")}"' if cur else "another automation"
+            raise RuntimeError(f"It waited 15 minutes behind {behind}, which kept the Tiiny busy; this run didn't happen.")
         try:
             started = time.time()
             model = pick_model(a, started)

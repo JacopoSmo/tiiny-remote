@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.8
+# Tiiny Remote NAS agent 2.9.9
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -68,10 +68,23 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.8#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.9#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.9 adds (with app 5.8.28): the temperature test runs on the NAS (up to nine models in turn; the measurements
+go back and the app writes the report); the decision test asks chat models with the question quoted, to rate and not
+to answer, and counts the replies that answered instead; a test that is running pauses between two of its models for
+an automation that waits (the models loaded before come back for it), and an automation that still waits 15 minutes
+says behind which job; headlines without a topic come from Google News' top stories in the phone's language and
+country (with "Only SearXNG" on the phone, from SearXNG alone), lists and front pages left out, and Google News links
+are shortened to the article's own address where the link carries it; the quality test's grader gets the fixed seed
+too, and its second try after running out of room carries a penalty against repeating; a long email list in an
+automation says where it ends instead of being cut mid-mail; the night check no longer ticks the calendar when one of
+several didn't answer. Security: the request line and headers must arrive within 30 seconds in all (a device sending
+a byte now and then could hold a connection open for good); everything the agent keeps is readable by its own user
+only (0600; set once at the start for files already there); a password inside an address never reaches the log.
 
 What 2.9.8 adds: an agent automation asking for news without a topic gets the top news (an empty search went to
 SearXNG and failed); a model's own sampling values from the app (Models → ⓘ → Sampling: a temperature for thinking,
