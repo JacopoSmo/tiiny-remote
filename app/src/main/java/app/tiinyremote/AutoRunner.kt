@@ -217,7 +217,7 @@ object AutoRunner {
                 }
                 if (name in PRIVATE && !result.startsWith("Error")) privateRead = true
                 steps += "$name(${args.toString().take(80)}) → ${result.length} characters"
-                messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.optString("id")).put("name", name).put("content", result.take(8000)))
+                messages.put(JSONObject().put("role", "tool").put("tool_call_id", call.optString("id")).put("name", name).put("content", Safety.cut(result, 8000)))
             }
         }
         // Out of steps or time: one last answer from what was found.

@@ -190,6 +190,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔐" to "Settings → Privacy and backup: a new backup password, for the weekly backup",
         "📜" to "A set-up guide, with what it sets up beside it (Automate → Connectors: IMAP, Proton, iCal, NAS, ntfy, temperatures; Settings: SearXNG)",
         "⊘" to "Revoke or forget: the calendar access, a pinned certificate (Automate → Connectors); a site allowed for chats or previews (Settings → Privacy and backup); what Start learnt from use (Start settings); unload the other model first (fault warning)",
+        "∞" to "Always: allow a site for every chat (the 🌐 question; ✓ This chat allows it for that chat only)",
         "🌐" to "Code → Preview: open the page in Chrome; a chat asks before reading a site outside its results (Settings → Privacy and backup: the sites allowed)",
         "🌡" to "The Tiiny's hottest sensor (status bar; read by the NAS agent, Connectors → Set up temperatures); heat alert above your limit (Settings → In the background)",
         "🗃" to "Copies the Tiiny keeps of texts and chats (Chat's history, Create, Gallery)",

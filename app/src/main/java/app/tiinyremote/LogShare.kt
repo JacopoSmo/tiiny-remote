@@ -163,13 +163,18 @@ object StateLine {
     }
 }
 
-internal fun buildReport(ctx: Context, s: UiState, types: Set<String>? = null, errorsOnly: Boolean = false, picked: List<LogEntry>? = null): String {
+/**
+ * [public]: for a place anyone can read (the 🐞 Bug reporter's GitHub issue, 5.8.28): the state without the models'
+ * names, and only the log's issues, without the Search entries (they can name what was searched for or opened).
+ */
+internal fun buildReport(ctx: Context, s: UiState, types: Set<String>? = null, errorsOnly: Boolean = false, picked: List<LogEntry>? = null, public: Boolean = false): String {
     return buildString {
-        append(StateLine.build(ctx, s)).append('\n')
+        append(StateLine.build(ctx, s, public)).append('\n')
         append("Status: ").append(s.device).append(ApiLog.redact(s.deviceMessage).takeIf { it.isNotBlank() }?.let { " $it" } ?: "").append("\n\n")
         // The same choice as the Activity screen, so Share sends exactly what's shown.
-        val shown = picked ?: ApiLog.entries.value.filter { (types == null || it.type in types) && (!errorsOnly || it.error) }
+        val shown = picked ?: ApiLog.entries.value.filter { (types == null || it.type in types) && (!(errorsOnly || public) || it.error) && !(public && it.type == "Search") }
         append("== Log (newest first)")
+        if (public) append(": issues only, without Search")
         if (picked != null) append(": ${picked.size} chosen entr${if (picked.size == 1) "y" else "ies"}")
         else {
             if (types != null) append(": ").append(types.joinToString(", "))

@@ -1653,3 +1653,58 @@ class Agent297(unittest.TestCase):
         self.assertEqual([i["name"] for i in bad], ["Tiiny"])
         self.assertEqual(bad[0]["detail"], agent.LOCKED_TEXT)
         self.assertNotIn("/api/v1/npu/status", asked)
+
+
+class Agent299(unittest.TestCase):
+    """2.9.9: slow headers are cut off; a long email list says where it ends; a calendar that failed isn't ticked."""
+
+    def test_dripped_headers_end_the_connection(self):
+        import socket
+        srv = agent.Server(("127.0.0.1", 0), agent.Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with mock.patch.object(agent.Handler, "HEADERS_S", 1):
+                s = socket.create_connection(srv.server_address, timeout=5)
+                s.sendall(b"GET /health HTTP/1.1\r\n")
+                t = time.time()
+                for _ in range(6):  # a byte now and then: each read alone is quick enough
+                    time.sleep(0.4)
+                    try:
+                        s.sendall(b"X")
+                    except OSError:
+                        break
+                s.settimeout(3)
+                try:
+                    got = s.recv(100)
+                except OSError:
+                    got = b""
+                s.close()
+            self.assertEqual(got, b"")
+            self.assertLess(time.time() - t, 5)
+            # A normal request still gets its answer.
+            with urllib.request.urlopen("http://%s:%d/health" % srv.server_address, timeout=5) as r:
+                self.assertEqual(r.status, 200)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_calendar_with_one_failed_is_not_ticked(self):
+        cfg = {"ics_urls": ["https://a.example/x.ics", "https://b.example/y.ics"]}
+        answer = "Events today:\n09:00 Standup [Work]\n(calendar 2 couldn't be read (URLError))"
+        with mock.patch.object(agent, "config", return_value=cfg), mock.patch.object(agent, "tiiny", side_effect=RuntimeError("off")), \
+                mock.patch.object(agent, "tiiny_host", return_value=""), mock.patch.object(agent, "mailboxes", return_value=[]), \
+                mock.patch.object(agent, "read_calendar", return_value=answer):
+            r = agent.night_check("normal")
+        cal = [i for i in r["items"] if i["name"] == "Calendar"]
+        self.assertEqual(len(cal), 1)
+        self.assertFalse(cal[0]["ok"])
+
+    def test_no_url_password_in_the_log(self):
+        agent.log("Couldn't read https://anna:s3cretpw@cal.example/x.ics today")
+        with agent.LOG_LOCK:
+            last = agent.LOG_BUF[-1][1]
+        self.assertNotIn("s3cretpw", last)
+        self.assertIn("https://anna:…@cal.example/x.ics", last)
+
+    def test_a_port_is_not_taken_for_a_password(self):
+        self.assertTrue(agent.URL_PASSWORD.sub(r"\1:…@", "see http://host:8080/path") == "see http://host:8080/path")

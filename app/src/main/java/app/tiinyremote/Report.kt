@@ -25,8 +25,8 @@ import androidx.compose.ui.unit.dp
 /**
  * 🐞 Bug reporter (Activity): a GitHub issue for the developer, opened pre-filled in the browser. The user signs in
  * with their own GitHub account and taps Submit there; the app holds no GitHub key. The issue carries the description,
- * the app and Android version and the log's issues (cleaned, as all of the log is); the whole cleaned log is copied to
- * paste below it. GitHub only: issues there are public, which the dialog says.
+ * the app and Android version and the log's issues (cleaned, as all of the log is); all of the log's issues (not the
+ * whole log, 5.8.28: the issue is public) are copied to paste below it. GitHub only: issues there are public, which the dialog says.
  */
 object Report {
     const val REPO = "JacopoSmo/tiiny-remote"
@@ -38,7 +38,7 @@ object Report {
         // Four backticks around the log: a line with ``` in it can't end the block (and turn the rest into links or @mentions).
         fun clean(t: String) = t.replace("````", "` ` ` `")
         var room = URL_ROOM - Uri.encode(title).length
-        val tail = "````\n\nThe whole cleaned log was copied by the app: paste it below if it helps."
+        val tail = "````\n\nAll of the log's issues were copied by the app: paste them below if they help."
         // What happened: cut so the address stays short (text in other scripts takes more room encoded).
         var w = what.trim()
         while (w.isNotEmpty() && Uri.encode(w).length > room / 2) w = w.dropLast(maxOf(1, w.length / 10))
@@ -77,7 +77,8 @@ fun ReportDialog(s: UiState, onClose: () -> Unit) {
     val ctx = LocalContext.current
     var title by remember { mutableStateOf("") }
     var what by remember { mutableStateOf("") }
-    val issues = remember { ApiLog.entries.value.filter { it.error }.take(40) }
+    // Not the Search entries: they can name what was searched for or opened, and the issue is public.
+    val issues = remember { ApiLog.entries.value.filter { it.error && it.type != "Search" }.take(40) }
     val body = remember(title, what) { Report.body(ctx, title, what, issues, StateLine.build(ctx, s, public = true)) }
     ScaledAlertDialog(
         onDismissRequest = onClose,
@@ -85,7 +86,7 @@ fun ReportDialog(s: UiState, onClose: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Opens a GitHub issue for the developer in your browser: sign in there and tap Submit. Issues on GitHub are public: anyone can read them (keys, passwords, email addresses and your phone's address are removed; the home addresses of the Tiiny and NAS stay).",
+                    "Opens a GitHub issue for the developer in your browser: sign in there and tap Submit. Issues on GitHub are public: anyone can read them (keys, passwords, email addresses and your phone's address are removed; the home addresses of the Tiiny and NAS stay). Only the log's issues go, here and in what's copied for pasting: no search entries, no model names in the state line. Issue lines themselves can still name a model or a chat: read what goes before you submit. For the whole log, use Share log and send it privately.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Field(title, { title = it.take(120) }, "Title", placeholder = "e.g. Chat stops after the first answer")
@@ -100,7 +101,7 @@ fun ReportDialog(s: UiState, onClose: () -> Unit) {
         confirmButton = {
             TextButton(
                 onClick = {
-                    runCatching { Report.open(ctx, title, body, buildReport(ctx, s)) }
+                    runCatching { Report.open(ctx, title, body, buildReport(ctx, s, public = true)) }
                         .onFailure { ApiLog.add("Bug reporter: couldn't open the browser (${it.message})", "Device") }
                     onClose()
                 },

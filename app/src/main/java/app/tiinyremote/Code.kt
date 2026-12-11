@@ -689,7 +689,8 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                                     if (u.scheme.equals("file", true) && f.isFile) {
                                         val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase())
                                             ?: when (f.extension.lowercase()) { "js", "mjs" -> "text/javascript"; "css" -> "text/css"; "json" -> "application/json"; "svg" -> "image/svg+xml"; else -> "application/octet-stream" }
-                                        return runCatching { android.webkit.WebResourceResponse(mime, null, CodeSeal.read(f).inputStream()) }.getOrNull()
+                                        // With the same rule as the pages (5.8.28): an .svg or .xhtml opened as a page runs script too.
+                                        return runCatching { android.webkit.WebResourceResponse(mime, null, 200, "OK", mapOf("Content-Security-Policy" to PREVIEW_CSP), CodeSeal.read(f).inputStream()) }.getOrNull()
                                     }
                                     return null
                                 }

@@ -80,8 +80,11 @@ object Vpn {
      * Tiiny's address in its range (e.g. phone 192.168.3.140/24, Tiiny 192.168.3.143). Works with the VPN on and
      * needs no location permission. Null when it can't tell (the Tiiny address is a name, not an IP).
      */
+    fun onHomeNetwork(ctx: Context, tiinyUrl: String): Boolean? = homeLink(ctx, tiinyUrl)?.let { it.isPresent }
+
+    /** The Wi-Fi or Ethernet network with the Tiiny's address in its range: there, not there, or null (can't tell). */
     @Suppress("DEPRECATION")
-    fun onHomeNetwork(ctx: Context, tiinyUrl: String): Boolean? {
+    private fun homeLink(ctx: Context, tiinyUrl: String): java.util.Optional<android.net.LinkProperties>? {
         val host = try {
             URL(TiinyApi.normalize(tiinyUrl)).host
         } catch (e: Exception) {
@@ -99,11 +102,61 @@ object Vpn {
             val lp = cm.getLinkProperties(n) ?: continue
             for (la in lp.linkAddresses) {
                 val a = la.address as? Inet4Address ?: continue
-                if (sameSubnet(a, target, la.prefixLength)) return true
+                if (sameSubnet(a, target, la.prefixLength)) return java.util.Optional.of(lp)
             }
         }
-        return false
+        return java.util.Optional.empty()
     }
+
+    /**
+     * What tells this network from another with the same address range (5.8.28), as far as Android says it without
+     * the location permission: the router's addresses (its IPv6 one is its own, where the network has IPv6), the
+     * name servers, the network's domain and the home-only IPv6 range. Addresses the provider hands out and changes
+     * are left out. A hash, so nothing about the network is kept in the clear.
+     *
+     * It tells networks apart that share a range by chance (a hotel's 192.168.1.x). It doesn't stop someone who sets
+     * a network up to look like yours on purpose: for that there is the NAS agent's pinned certificate ([MainViewModel.homeProved]).
+     */
+    private fun markOf(lp: android.net.LinkProperties): String {
+        fun local(a: InetAddress) = a is Inet4Address || a.isLinkLocalAddress || (a.address.size == 16 && (a.address[0].toInt() and 0xFE) == 0xFC)
+        val gateways = lp.routes.filter { it.isDefaultRoute }.mapNotNull { it.gateway }.filter { !it.isAnyLocalAddress && local(it) }.map { it.hostAddress.orEmpty().substringBefore('%') }
+        val dns = lp.dnsServers.filter(::local).map { it.hostAddress.orEmpty().substringBefore('%') }
+        val ranges = lp.linkAddresses.filter { it.address is Inet4Address || (it.address.address.size == 16 && (it.address.address[0].toInt() and 0xFE) == 0xFC) }.map { la ->
+            // The range, not the phone's own address in it (that one changes).
+            val b = la.address.address
+            val keep = la.prefixLength
+            b.mapIndexed { i, x -> val bits = (keep - i * 8).coerceIn(0, 8); (x.toInt() and 0xFF) and (0xFF shl (8 - bits) and 0xFF) }.joinToString(".") + "/" + keep
+        }
+        val text = listOf("gw" to gateways, "dns" to dns, "net" to ranges, "dom" to listOf(lp.domains.orEmpty().lowercase()))
+            .joinToString(";") { (k, v) -> k + "=" + v.sorted().distinct().joinToString(",") }
+        return java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }.take(32)
+    }
+
+    private fun marks(ctx: Context) = ctx.getSharedPreferences("home_marks", Context.MODE_PRIVATE)
+
+    /** This network is remembered as home (learnt where the Tiiny answered with your key, or where you unlocked by hand). */
+    fun homeKnown(ctx: Context, tiinyUrl: String): Boolean {
+        val lp = homeLink(ctx, tiinyUrl)?.orElse(null) ?: return false
+        return marks(ctx).getStringSet("marks", emptySet())!!.contains(markOf(lp))
+    }
+
+    /** Remembers the network the phone is on now as home; the last four are kept (a new router, a second home). */
+    fun rememberHome(ctx: Context, tiinyUrl: String) {
+        // Never with a VPN on: the Tiiny may have answered through the tunnel, and the Wi-Fi the phone is on (a hotel's
+        // with the same range) would be remembered as home.
+        if (active(ctx)) return
+        val lp = runCatching { homeLink(ctx, tiinyUrl)?.orElse(null) }.getOrNull() ?: return
+        val mark = markOf(lp)
+        val p = marks(ctx)
+        val order = p.getString("order", "").orEmpty().split(',').filter { it.isNotBlank() }
+        if (order.lastOrNull() == mark) return
+        val next = (order - mark + mark).takeLast(4)
+        p.edit().putString("order", next.joinToString(",")).putStringSet("marks", next.toSet()).apply()
+        if (mark !in order) ApiLog.add("Unlocking by itself: this network is now remembered as home", "Unlock")
+    }
+
+    /** Settings changed to another Tiiny address: what was learnt for the old one goes. */
+    fun forgetHome(ctx: Context) = marks(ctx).edit().clear().apply()
 
     private fun sameSubnet(a: Inet4Address, b: Inet4Address, prefix: Int): Boolean {
         if (prefix !in 1..32) return false

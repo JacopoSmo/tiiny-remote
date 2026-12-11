@@ -252,7 +252,8 @@ object Stats {
             ""
         }
         val now = System.currentTimeMillis()
-        if (host.isNotEmpty() && (dashboardSeen || now - dashboardMissingAt > 60_000)) try {
+        // Plain http: only to a private address, as every other plain request (5.8.28: this one wasn't checked).
+        if (host.isNotEmpty() && (dashboardSeen || now - dashboardMissingAt > 60_000) && Net.plainOk(URL("http://$host:9109/"))) try {
             val conn = URL("http://$host:9109/api/stats").openConnection() as HttpURLConnection
             conn.connectTimeout = 1500
             conn.readTimeout = 2000

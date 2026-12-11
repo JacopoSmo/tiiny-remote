@@ -60,6 +60,10 @@ object SiteConsent {
     val ask: StateFlow<Ask?> = _ask.asStateFlow()
     private var answer: java.util.concurrent.CompletableFuture<Boolean>? = null
 
+    /** Sites allowed for one chat only (kept while the app runs). */
+    private val perChat = java.util.concurrent.ConcurrentHashMap<String, MutableSet<String>>()
+    private fun inChat(chat: String, host: String) = perChat[chat]?.contains(host) == true
+
     /** Blocks the tool (not the screen) until you answer, at most 2 minutes; true when you allowed the site. */
     /** One question at a time (5.8.22): pages read side by side ask in turn, instead of one answering the other "no". */
     private val asking = java.util.concurrent.Semaphore(1, true)
@@ -67,11 +71,11 @@ object SiteConsent {
     fun askChat(ctx: Context, chat: String, url: String, cancelled: () -> Boolean = { false }): Boolean {
         val h = host(url)
         if (h.isBlank()) return false
-        if (allowed(ctx, "chat", h)) return true
+        if (allowed(ctx, "chat", h) || inChat(chat, h)) return true
         // Waiting for an earlier question in short steps: ■ Stop ends this wait too.
         while (!asking.tryAcquire(500, java.util.concurrent.TimeUnit.MILLISECONDS)) if (cancelled()) return false
         try {
-            if (allowed(ctx, "chat", h)) return true // allowed while this one waited its turn
+            if (allowed(ctx, "chat", h) || inChat(chat, h)) return true // allowed while this one waited its turn
             if (cancelled()) return false
             val f = java.util.concurrent.CompletableFuture<Boolean>()
             synchronized(this) {
@@ -99,10 +103,18 @@ object SiteConsent {
     }
 
     /** The answer to the request that was shown ([a]); a newer request meanwhile isn't answered by it. */
-    fun answer(ctx: Context, a: Ask, allow: Boolean) {
+    /**
+     * [always] false (5.8.28): the site is allowed for the chat that asked, until the app closes. Before, one OK held for
+     * every chat for good, so a page read months later in another chat could send that chat's text to the same site unasked.
+     */
+    fun answer(ctx: Context, a: Ask, allow: Boolean, always: Boolean = false) {
         synchronized(this) {
             if (_ask.value !== a) return
-            if (allow) allow(ctx, "chat", listOf(a.host))
+            if (allow && always) allow(ctx, "chat", listOf(a.host))
+            else if (allow) {
+                perChat.getOrPut(a.chat) { java.util.concurrent.ConcurrentHashMap.newKeySet() }.add(a.host)
+                ApiLog.add("Allowed for this chat only: ${a.host}", "Search")
+            }
             answer?.complete(allow); answer = null; _ask.value = null
         }
     }
@@ -127,12 +139,19 @@ internal fun SiteAskDialog(st: StudioViewModel) {
                     Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                         Text((if (chatName != null) "In the chat \"$chatName\", the" else "The") +
                             " model wants to read a page that isn't from that chat's search results:\n\n${a.url}\n\n" +
-                            "Allow ${a.host} for chats? It's asked once per site. A page could have asked the model to open an " +
-                            "address carrying parts of this chat, so allow only what you expect.", style = MaterialTheme.typography.bodySmall)
+                            "A page could have asked the model to open an address carrying parts of the chat, so allow only what " +
+                            "you expect. \"This chat\": for this chat, until the app closes. \"Always\": for every chat; Settings → " +
+                            "Privacy and backup lists those sites, and ⊘ takes one back.", style = MaterialTheme.typography.bodySmall)
                     }
                 },
-                confirmButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, true) }) { BtnLabel("Allow", symbol = "✓", note = "Allow this site for chats; it isn't asked again") } },
-                dismissButton = { TextButton(onClick = { SiteConsent.answer(askCtx, a, false) }) { BtnLabel("No", symbol = "✕", note = "The page isn't read") } },
+                // A–Z: Always, No, This chat.
+                confirmButton = {
+                    androidx.compose.foundation.layout.FlowRow {
+                        TextButton(onClick = { SiteConsent.answer(askCtx, a, true, always = true) }) { BtnLabel("Always", symbol = "∞", note = "Allow this site for every chat; it isn't asked again") }
+                        TextButton(onClick = { SiteConsent.answer(askCtx, a, false) }) { BtnLabel("No", symbol = "✕", note = "The page isn't read") }
+                        TextButton(onClick = { SiteConsent.answer(askCtx, a, true) }) { BtnLabel("This chat", symbol = "✓", note = "Allow this site for this chat only, until the app closes") }
+                    }
+                },
             )
         }
 }

@@ -510,7 +510,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun startChatWith(title: String, text: String) {
         val id = newChatId()
         customTitles[id] = title.take(60)
-        _all.update { it + (id to listOf(ChatMsg("assistant", text))) }
+        // An automation's result is built from what it read (emails, pages). Text in it that reads like instructions
+        // to a model is pointed out before the chat goes on with it (5.8.28): Chat has web tools.
+        val odd = Safety.screen(text)
+        val warn = if (odd.isEmpty()) "" else "\n\n*⚠ Check before you go on: this result holds text that looks like instructions to a model (${odd.joinToString("; ")}).*"
+        if (odd.isNotEmpty()) ApiLog.add("Continue in chat: \"${title.take(40)}\" holds text that looks like instructions to a model (${odd.joinToString("; ")})", "Chat", isProblem = true)
+        _all.update { it + (id to listOf(ChatMsg("assistant", text + warn))) }
         selectChat(id)
         saveChat(id)
     }

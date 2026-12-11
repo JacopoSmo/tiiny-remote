@@ -28,6 +28,31 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # no request log: it would show paths and addresses only
         pass
 
+    # The request line and headers must be in within HEADERS_S in all (2.9.9). The 30 s above is per read, so a device
+    # sending one byte every 29 s held a connection for as long as it liked, and a handful of them every slot.
+    HEADERS_S = 30
+
+    def _too_slow(self):
+        try:
+            self.connection.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def handle_one_request(self):
+        self._headers_timer = threading.Timer(self.HEADERS_S, self._too_slow)
+        self._headers_timer.daemon = True
+        self._headers_timer.start()
+        try:
+            super().handle_one_request()
+        finally:
+            self._headers_timer.cancel()
+
+    def parse_request(self):
+        try:
+            return super().parse_request()
+        finally:
+            self._headers_timer.cancel()  # the headers are in: the request itself (an upload, a long wait) takes what it takes
+
     def reply(self, code, obj, retry_after=None):
         body = json.dumps(obj).encode()
         self.send_response(code)

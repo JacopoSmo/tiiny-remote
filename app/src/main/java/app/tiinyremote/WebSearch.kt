@@ -466,6 +466,7 @@ object WebSearch {
 
     /** SearXNG's age in days and its version (it's a date, 2025.3.14+…), from its /config; null when it doesn't say. */
     fun searxAgeDays(base: String): Pair<Long, String>? = runCatching {
+        Net.check(URL(base.trimEnd('/') + "/config"), "SearXNG's address")
         val c = URL(base.trimEnd('/') + "/config").openConnection() as java.net.HttpURLConnection
         c.connectTimeout = 8_000; c.readTimeout = 8_000
         val v = try { org.json.JSONObject(c.inputStream.use { String(it.readBytes().take(500_000).toByteArray()) }).optString("version") } finally { c.disconnect() }

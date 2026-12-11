@@ -305,6 +305,7 @@ private const val NEWEST_TEXT = "the newest is"
 private fun fetchStart(url: String): Pair<Int, String> {
     val u = java.net.URL(url)
     if (u.protocol != "https" && u.protocol != "http") throw MediaException("not a web address")
+    Net.check(u, "The calendar link") // the link is a secret: plain http only at home (5.8.28)
     val c = u.openConnection() as java.net.HttpURLConnection
     c.connectTimeout = 10_000
     c.readTimeout = 20_000

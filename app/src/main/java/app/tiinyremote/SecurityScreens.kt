@@ -45,8 +45,15 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         Text("App lock: fingerprint, face or the phone's screen lock to open Tiiny Remote. Code projects and the projects' documents are then sealed on the phone too, like encrypted chats.", modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
         Switch(checked = cur.appLock, onCheckedChange = { on ->
-            if (!on) { vm.setDisplay(cur.copy(appLock = false)); CodeSeal.setOn(ctx, false) }
-            else {
+            // Switching it off asks for the phone's unlock first (5.8.28: anyone holding the open app could switch it
+            // off, and 👁 Show then showed every key without asking).
+            if (!on) {
+                var c: android.content.Context? = ctx
+                while (c is android.content.ContextWrapper && c !is androidx.fragment.app.FragmentActivity) c = c.baseContext
+                val act = c as? androidx.fragment.app.FragmentActivity
+                val off = { vm.setDisplay(cur.copy(appLock = false)); CodeSeal.setOn(ctx, false) }
+                if (act != null && AppLock.cannot(ctx) == null) AppLock.confirm(act, "Switch the App lock off") { off() } else off()
+            } else {
                 val why = AppLock.cannot(ctx)
                 if (why != null) lockWhy = why else { vm.setDisplay(cur.copy(appLock = true)); CodeSeal.setOn(ctx, true) }
             }

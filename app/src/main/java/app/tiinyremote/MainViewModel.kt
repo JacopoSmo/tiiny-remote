@@ -228,6 +228,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Away from home, the VPN that reaches the Tiiny is WireGuard: learn its address if it isn't known yet.
             // WireGuard's address is learnt only when the app switches it on or off itself (5.8.22): another VPN that
             // happened to reach the Tiiny's address was taken for it before, and a tunnel counts for unlocking.
+            // Home is learnt here (5.8.28): the Tiiny answered with your key accepted and listed its models, with the
+            // app on screen. Unlocking by itself later needs this, the NAS agent's proof, or WireGuard.
+            if (Background.visible && cat.models.isNotEmpty()) withContext(Dispatchers.IO) { runCatching { Vpn.rememberHome(app, st.tiinyUrl) } }
             if (Background.visible) autoVpn(reachable = true) // switching opens WireGuard: only with the app on screen
             connectedNote()
         } catch (e: TiinyException) {
@@ -907,6 +910,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Only a new address or key makes the Tiiny's state unknown again; other settings keep "Online" as it is.
         val old = _state.value.settings
         val reconnect = s.tiinyUrl != old.tiinyUrl || s.apiKey != old.apiKey
+        if (TiinyApi.normalize(s.tiinyUrl) != TiinyApi.normalize(old.tiinyUrl)) Vpn.forgetHome(getApplication())
         _state.update { if (reconnect) it.copy(settings = s, device = DeviceState.CHECKING, deviceMessage = "") else it.copy(settings = s) }
         lastAutoUnlock = 0L
         autoUnlockFails = 0
