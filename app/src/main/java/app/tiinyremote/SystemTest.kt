@@ -95,18 +95,19 @@ internal fun logListsOnceADay(app: android.content.Context, s: AppSettings) {
     ApiLog.add(lists, "Test")
 }
 
-/** The models installed and the Store, one line a model, as the Tiiny lists them now; null when it lists neither. */
+/** The models installed and the Store, one line a model, as the Tiiny lists them now; null unless it lists both. */
 internal fun systemLists(s: AppSettings): String? {
     if (!s.tiinyConfigured) return null
     val api = TiinyApi(s.tiinyUrl, s.apiKey)
     val inst = runCatching { api.catalog().models }.getOrNull()
     val store = runCatching { api.store() }.getOrNull()
-    if (inst == null && store == null) return null
+    // Both or nothing: half a list isn't "the current lists", and the next system test of the day tries again.
+    if (inst == null || store == null) return null
     fun share(v: Double?) = v?.let { "${Math.round(it)}% NPU" }
-    val a = inst?.sortedBy { it.id.lowercase() }?.map { m ->
+    val a = inst.sortedBy { it.id.lowercase() }.map { m ->
         listOfNotNull(m.id, m.type.ifBlank { null }, if (m.running) "loaded" else m.status.ifBlank { null }, share(m.npuUsage)).joinToString(" · ")
     }
-    val b = store?.sortedBy { it.id.lowercase() }?.map { m ->
+    val b = store.sortedBy { it.id.lowercase() }.map { m ->
         listOfNotNull(
             m.id, m.type.ifBlank { null }, m.params.ifBlank { null }, share(m.npuUsage),
             if (m.sizeBytes > 0) "%.1f GB".format(java.util.Locale.ROOT, m.sizeBytes / 1e9) else null,
@@ -114,8 +115,7 @@ internal fun systemLists(s: AppSettings): String? {
         ).joinToString(" · ")
     }
     return "Lists with the day's first system test.\n" +
-        (a?.let { "Models installed (${it.size}):\n" + it.joinToString("\n") } ?: "Models installed: the Tiiny didn't list them.") + "\n" +
-        (b?.let { "Store (${it.size}):\n" + it.joinToString("\n") } ?: "Store: the Tiiny didn't list it.")
+        "Models installed (${a.size}):\n" + a.joinToString("\n") + "\n" + "Store (${b.size}):\n" + b.joinToString("\n")
 }
 
 /**

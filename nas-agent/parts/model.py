@@ -115,6 +115,7 @@ def pick_model(a, started):
         # through, and the run failed with "does not support chat"); by the name where it doesn't.
         not_chat = re.compile(r"(?i)asr|ocr|embed|rerank|tts|voice|speech|image|video|trellis|music|song|ace-step|foundation-1|doclayout|"
                               r"parakeet|whisper|transcri|kokoro|supertonic|vibevoice|voxcpm|moss|classif|knowline|clef|d3\b|d3-|-pe-")
+        special = re.compile(r"(?i)\bd3\b|d3-|-pe-|classif|knowline")
         try:
             kinds = {x.get("id") or x.get("model_id"): str(x.get("type") or "") for x in tiiny("/api/v1/models", timeout=30).get("data") or [] if isinstance(x, dict)}
         except Exception:
@@ -123,8 +124,11 @@ def pick_model(a, started):
         for m in chat:
             mid = m.get("id", "")
             kind = kinds.get(mid, "")
-            fits = kind in ("Text Generation", "Image-Text-to-Text") if kind else True
-            if mid in run_ids and fits and not not_chat.search(mid):
+            # The Tiiny's type decides where it gives one (a chat model with "voice" in its name is a chat model); the
+            # decision models and prompt enhancers are listed as text models too, so those go by the name. No type: by
+            # the name alone, as before.
+            fits = (kind in ("Text Generation", "Image-Text-to-Text") and not special.search(mid)) if kind else not not_chat.search(mid)
+            if mid in run_ids and fits:
                 return mid
         raise RuntimeError("No chat model is loaded on the Tiiny. Load one, or choose a model for this automation.")
     if want in run_ids:

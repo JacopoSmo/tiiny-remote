@@ -23,6 +23,10 @@ Update the NAS agent to **2.9.10** with this version (Automate → Connectors �
 - **One sync at a time:** the app could start the same sync ten times at once (the agent's log came in ten times). A
   job that is brought in but couldn't be removed on the NAS is removed quietly later, not reported as "Couldn't bring
   in … brought in already".
+- **A test the NAS didn't confirm:** when the NAS doesn't answer the sending of a test, the app asks whether it
+  arrived and follows it there. Before, the phone ran the test too, beside the NAS's own run, and each unloaded the
+  other's models. If the NAS can't say either, the test isn't run on the phone as well, and the app says so. A result
+  that is in but couldn't be removed on the NAS no longer shows as a failed test.
 - **Automations without a chosen model** take only a loaded chat model, by the Tiiny's own list of types (one took
   Parakeet, a speech model, and failed with "does not support chat").
 

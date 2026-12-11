@@ -55,7 +55,7 @@ class Handler(BaseHTTPRequestHandler):
             if self._parsed_at is not None:
                 took = time.monotonic() - self._parsed_at
                 path = urllib.parse.urlsplit(getattr(self, "path", "")).path
-                if took > SLOW_S and not path.startswith(("/wait", "/backup")):
+                if took > SLOW_S and not path.startswith(("/wait", "/backup")) and "/files/" not in path:
                     log(f"Slow answer: {getattr(self, 'command', '?')} {path} took {took:.0f} s")
 
     def parse_request(self):

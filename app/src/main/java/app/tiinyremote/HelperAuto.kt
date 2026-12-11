@@ -61,6 +61,9 @@ internal object HelperNas {
         private set
     /** Taken as off (it didn't answer four times in a row): asked again at this time at the earliest. */
     @Volatile private var offUntil = 0L
+    @Volatile private var off = false
+    /** The line about a test on the NAS is in the log for this test. */
+    @Volatile private var testSaid = false
     /** What the chat shows while the helper waits; null: nothing to wait for. */
     val note = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
@@ -76,24 +79,33 @@ internal object HelperNas {
         val running = runCatching { NasAgent.jobs(NightShift.connectors(app), log = false).any { it.status == "running" } }
         val at = System.currentTimeMillis()
         running.onSuccess {
-            val was = silent
+            val was = silent > 0 || off
+            val said = testSaid
             clear()
-            if (was > 0) ApiLog.add("Helper: the NAS answers again", "Models")
+            if (was) ApiLog.add("Helper: the NAS answers again", "Models")
             if (it) {
                 waitUntil = at + 5 * 60_000L
                 note.value = "Helper: waiting for the test on the NAS (asked again in 5 minutes)"
-                ApiLog.add("Helper: waits while the NAS runs a test (asked again in 5 minutes)", "Models")
+                // Said once for a test, not every 5 minutes of it.
+                if (!said) ApiLog.add("Helper: waits while the NAS runs a test (asked again every 5 minutes)", "Models")
+                testSaid = true
             }
             return it
+        }
+        // Taken as off and still silent: it stays off, asked again now and then, without a word.
+        if (off) {
+            offUntil = at + STEPS.last() * 60_000L
+            return false
         }
         silent++
         val minutes = minutesFor(silent)
         if (minutes == null) {
             silent = 0
             waitUntil = 0L
+            off = true
             offUntil = at + STEPS.last() * 60_000L
             note.value = null
-            ApiLog.add("Helper: the NAS didn't answer four times in a row (over ${STEPS.sum()} minutes): taken as off, the helper loads without asking it. Asked again in ${STEPS.last()} minutes.", "Models")
+            ApiLog.add("Helper: the NAS didn't answer four times in a row (over ${STEPS.sum()} minutes): taken as off, the helper loads without asking it. Asked again every ${STEPS.last()} minutes.", "Models")
             return false
         }
         waitUntil = at + minutes * 60_000L
@@ -102,7 +114,7 @@ internal object HelperNas {
         return true
     }
 
-    private fun clear() { silent = 0; waitUntil = 0L; offUntil = 0L; note.value = null }
+    private fun clear() { silent = 0; waitUntil = 0L; offUntil = 0L; off = false; testSaid = false; note.value = null }
 }
 
 /** The chat models loaded when the helper was unloaded by hand: shared by the Models screen and the chat. */

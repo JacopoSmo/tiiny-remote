@@ -1852,11 +1852,14 @@ class Agent2910(unittest.TestCase):
 
     def test_no_model_chosen_never_picks_a_speech_model(self):
         listed = {"data": [{"id": "nvidia/parakeet-tdt", "type": "ASR"}, {"id": "Q/Chat-9B", "type": "Text Generation"},
-                           {"id": "Odd/Name-voice-chat", "type": "Text Generation"}]}
-        chat = {"data": [{"id": "nvidia/parakeet-tdt"}, {"id": "Q/Chat-9B"}]}
+                           {"id": "Odd/Name-voice-chat", "type": "Text Generation"}, {"id": "vllm-sr/d3-lite", "type": "Text Generation"}]}
+        chat = {"data": [{"id": "nvidia/parakeet-tdt"}, {"id": "vllm-sr/d3-lite"}, {"id": "Odd/Name-voice-chat"}, {"id": "Q/Chat-9B"}]}
         tiiny = lambda path, **k: listed if path == "/api/v1/models" else chat  # noqa: E731
         with mock.patch.object(agent, "tiiny", tiiny), mock.patch.object(agent, "running_ids", return_value={"nvidia/parakeet-tdt", "Q/Chat-9B"}):
             self.assertEqual(agent.pick_model({}, time.time()), "Q/Chat-9B")
+        # A chat model by the Tiiny's list is one, whatever its name; the decision model never is.
+        with mock.patch.object(agent, "tiiny", tiiny), mock.patch.object(agent, "running_ids", return_value={"vllm-sr/d3-lite", "Odd/Name-voice-chat"}):
+            self.assertEqual(agent.pick_model({}, time.time()), "Odd/Name-voice-chat")
         # Only the speech model is loaded: said, not tried.
         with mock.patch.object(agent, "tiiny", tiiny), mock.patch.object(agent, "running_ids", return_value={"nvidia/parakeet-tdt"}):
             with self.assertRaises(RuntimeError):

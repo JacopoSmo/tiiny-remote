@@ -117,8 +117,24 @@ class Tests(
         Background.set(app, kind, "$title on the NAS")
         scope.launch {
             var sent = false
+            // The NAS didn't answer the sending, and couldn't be asked whether the test arrived: not known.
+            var unsure = false
             try {
-                val job = withContext(Dispatchers.IO) { NightShift.submit(app, kind, "now", title, spec) }
+                val job = try {
+                    withContext(Dispatchers.IO) { NightShift.submit(app, kind, "now", title, spec) }
+                } catch (e: Exception) {
+                    // The answer may be what got lost, not the request (5.8.29): the NAS is asked whether it has the
+                    // test. Before, the phone ran it too, beside the NAS's own run, and each unloaded the other's models.
+                    val there = withContext(Dispatchers.IO) { runCatching { NasAgent.jobs(NightShift.connectors(app), log = false) } }
+                    // The same test, waiting or running there (by its name, not its time: the two clocks may differ).
+                    val mine = there.getOrNull()?.filter { j -> j.kind == kind && j.title == title && j.active && j.whenToRun != "night" }?.maxByOrNull { it.created }
+                    if (mine == null) {
+                        unsure = there.isFailure && (e.message ?: "").contains("time", ignoreCase = true)
+                        throw e
+                    }
+                    ApiLog.add("$title: the NAS didn't answer the sending, but it has the test: following it there", "Test")
+                    mine
+                }
                 onSent(job.id)
                 onQueued()
                 sent = true
@@ -140,7 +156,8 @@ class Tests(
                         continue
                     }
                     val out = withContext(Dispatchers.IO) {
-                        importJob(j).also { NasAgent.deleteJob(NightShift.connectors(app), j.id) }
+                        // Its removal failing isn't the test failing: the result is here, and the next sync removes it.
+                        importJob(j).also { runCatching { NasAgent.deleteJob(NightShift.connectors(app), j.id, log = false) } }
                     }
                     flow.value = out
                     ApiLog.add("$title on the NAS: " + out.replace("\n", " | "), "Test")
@@ -148,8 +165,10 @@ class Tests(
                     break
                 }
             } catch (e: Exception) {
-                flow.value = if (sent) e.message ?: "The NAS test stopped." else "The NAS couldn't take the test (${e.message}): it runs on the phone instead."
-                if (!sent) ApiLog.add("$title: the NAS couldn't take it (${e.message}); running on the phone", "Test", isProblem = true)
+                flow.value = if (sent) e.message ?: "The NAS test stopped."
+                else if (unsure) "The NAS didn't answer, so it isn't known whether it took the test. It isn't run on the phone as well: two tests at once would spoil each other. Look at the queue (🌙) in a moment, or start it again."
+                else "The NAS couldn't take the test (${e.message}): it runs on the phone instead."
+                if (!sent) ApiLog.add(if (unsure) "$title: the NAS didn't answer the sending nor the question whether it arrived (${e.message}); not run on the phone as well" else "$title: the NAS couldn't take it (${e.message}); running on the phone", "Test", isProblem = true)
             } finally {
                 followedJob = null
                 speedStop = false
@@ -161,7 +180,7 @@ class Tests(
                 deviceBusy.set(false)
                 Background.set(app, kind, null)
             }
-            if (!sent) fallback()
+            if (!sent && !unsure) fallback()
         }
     }
 
