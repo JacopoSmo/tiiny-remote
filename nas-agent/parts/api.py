@@ -21,6 +21,9 @@ FAIL_ALL = 200
 FAILS_ALL = collections.deque()  # when each recent wrong token came, from anywhere
 
 
+SLOW_S = 5
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "TiinyRemoteNasAgent/" + VERSION
     timeout = 30  # a connection that sends nothing (or drip-feeds) is dropped instead of holding a thread
@@ -42,16 +45,25 @@ class Handler(BaseHTTPRequestHandler):
         self._headers_timer = threading.Timer(self.HEADERS_S, self._too_slow)
         self._headers_timer.daemon = True
         self._headers_timer.start()
+        self._parsed_at = None
         try:
             super().handle_one_request()
         finally:
             self._headers_timer.cancel()
+            # An answer that took long is written down (2.9.10): the app gives up after 15 s and says "timeout", and
+            # the log here said nothing about it. Not the long wait for news (/wait), an upload or a download.
+            if self._parsed_at is not None:
+                took = time.monotonic() - self._parsed_at
+                path = urllib.parse.urlsplit(getattr(self, "path", "")).path
+                if took > SLOW_S and not path.startswith(("/wait", "/backup")):
+                    log(f"Slow answer: {getattr(self, 'command', '?')} {path} took {took:.0f} s")
 
     def parse_request(self):
         try:
             return super().parse_request()
         finally:
             self._headers_timer.cancel()  # the headers are in: the request itself (an upload, a long wait) takes what it takes
+            self._parsed_at = time.monotonic()
 
     def reply(self, code, obj, retry_after=None):
         body = json.dumps(obj).encode()

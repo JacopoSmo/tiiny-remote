@@ -185,8 +185,9 @@ class Tests(
         if (pairs.isEmpty()) return
         val title = "Speed test · " + if (pairs.size == 1) "${pairs[0].first.name} + ${pairs[0].second.name}" else count(pairs.size, "pair")
         onNas(_speed, "speed", title, NightShift.speedSpec(pairs, runs), night, onSent = { id -> rememberRequested(id, pairs) }) {
-            if (pairs.size == 1) speedTest(pairs[0].first, pairs[0].second, runs)
-            else speedTestPairs(pairs, runs)
+            // Always the way that loads each pair itself (5.8.29): the one-pair test expects both loaded, and a test
+            // that fell back from the NAS failed every run with "is not loaded".
+            speedTestPairs(pairs, runs)
         }
     }
 

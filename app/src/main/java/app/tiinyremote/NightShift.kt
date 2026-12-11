@@ -344,10 +344,18 @@ object NightShift {
                     }
                     continue
                 }
+                // Brought in before, only its removal on the NAS failed (5.8.29): tried again without a word. It was
+                // reported as "couldn't bring in" and "brought in already" at every reading of the queue.
+                if (j.status == "done" && ctx.getSharedPreferences("nas_imported", Context.MODE_PRIVATE).contains(j.id)) {
+                    runCatching { NasAgent.deleteJob(c, j.id, log = false) }
+                    continue
+                }
                 val text = import(ctx, st, j)
                 texts += text
                 st.tests.jobDone(j.id, text)
-                NasAgent.deleteJob(c, j.id)
+                // Its removal failing is not "couldn't bring in": the result is here.
+                runCatching { NasAgent.deleteJob(c, j.id, log = false) }
+                    .onFailure { ApiLog.add("\"${j.title}\" is brought in; the NAS didn't answer when asked to remove it there (tried again later)", "Automate") }
             } catch (e: Exception) {
                 // Gone meanwhile (taken out with ✕ while it stopped): nothing to bring in, nothing to report.
                 if ("HTTP 404" !in (e.message ?: "")) ApiLog.add("Couldn't bring in \"${j.title}\" from the NAS: ${e.message}", "Automate", isProblem = true)

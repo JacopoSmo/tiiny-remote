@@ -107,7 +107,7 @@ fun StudioViewModel.writeLyrics(request: String, models: List<ModelInfo>, onDone
 
 fun StudioViewModel.autoTranscribe(clip: PickedAudio, models: List<ModelInfo>, onDone: (String) -> Unit) =
     helperRun("Transcribing the clip…", "transcribe", models, { it.isAsr }, { c, m ->
-        Tools.transcribe(c, store, m, clip.bytes, clip.mime, clip.name, "", Progress({ _, _ -> }, { false })).text
+        clip.noted(Tools.transcribe(c, store, m, clip.bytes, clip.mime, clip.name, "", Progress({ _, _ -> }, { false })).text)
     }, onDone)
 
 /**
@@ -224,7 +224,7 @@ fun StudioViewModel.translatePhoto(image: String, to: String, models: List<Model
 /** Speech for Translate: transcribed by the ASR model (loaded if needed, your models put back), then translated. */
 fun StudioViewModel.translateSpeech(audio: PickedAudio, to: String, models: List<ModelInfo>, onDone: (Pair<String, String>) -> Unit) {
     helperRun("Listening…", "transcribe", models, { it.isAsr }, { c, m ->
-        Tools.transcribe(c, store, m, audio.bytes, audio.mime, audio.name, "", Progress({ _, _ -> }, { false })).text
+        audio.noted(Tools.transcribe(c, store, m, audio.bytes, audio.mime, audio.name, "", Progress({ _, _ -> }, { false })).text)
     }) { text ->
         viewModelScope.launch {
             if (text.isBlank()) note("No speech found in the recording.") else translateFull(text, "", to, models, onDone)

@@ -296,8 +296,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = {
                 if (nas) st.tests.speedOnNas(again, cur.speedRuns, night = false)
-                else if (again.size == 1) st.tests.speedTest(again[0].first, again[0].second, cur.speedRuns)
-                else st.tests.speedTestPairs(again, cur.speedRuns)
+                else st.tests.phoneStart("The speed test") { st.tests.speedTestPairs(again, cur.speedRuns) }
             }, enabled = again.isNotEmpty(), modifier = Modifier.whyOff(off(again.isEmpty() to "Mark results to test again first."))) { BtnLabel("Test only these again", symbol = SIGN_REFRESH, note = "Only the pairs whose test failed") }
             TonightButton(onClick = { st.tests.speedOnNas(again, cur.speedRuns, night = true) }, enabled = again.isNotEmpty())
             ClearX(true, onClear = { st.tests.forgetSpeedFailed() }, what = "forget them")

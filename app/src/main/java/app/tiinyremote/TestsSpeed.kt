@@ -42,9 +42,13 @@ internal fun Tests.loadSpeedHistory(): List<SpeedRecord> = try {
 
 internal fun Tests.addSpeedHistory(r: SpeedRecord) {
     noteOs("speed")
-    val list = (listOf(r) + _speedHistory.value).take(100)
-    prefs.edit().putString("speed_history", JSONArray(list.map { it.json() }).toString()).apply()
-    _speedHistory.value = list
+    // One at a time (5.8.29): a test on the phone and a result from the NAS kept at the same moment each added to
+    // the list as it was, and the later one wrote the earlier one away.
+    synchronized(_speedHistory) {
+        val list = (listOf(r) + _speedHistory.value).take(100)
+        prefs.edit().putString("speed_history", JSONArray(list.map { it.json() }).toString()).apply()
+        _speedHistory.value = list
+    }
 }
 
 fun Tests.clearSpeedHistory() {

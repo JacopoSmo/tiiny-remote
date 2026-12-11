@@ -325,6 +325,8 @@ data class PairStats(
     val bigCode: Double = Double.NaN,
     /** The main model's own writing speed (its timings), prose and code; NaN: it never sent them. */
     val bigDecode: Double = Double.NaN, val bigCodeDecode: Double = Double.NaN,
+    /** When the pair was last tested (5.8.29: a new test only moved the averages, so it looked as if it were missing). */
+    val last: Long = 0L,
 ) {
     /**
      * The wait for the first word (seconds) in a ~300-token answer: the time measured less the time the model says it
@@ -357,7 +359,7 @@ data class PairStats(
                 avg(l.map { it.smallJob }), avg(l.map { it.bigJob }),
                 !big.isNaN() && !small.isNaN() && small >= big * 1.25, l.size,
                 l.maxByOrNull { it.at }?.note.orEmpty(), l.any { it.outliers > 0 }, avg(l.map { it.bigCodeRate }),
-                avg(l.map { it.bigDecode }), avg(l.map { it.bigCodeDecode }),
+                avg(l.map { it.bigDecode }), avg(l.map { it.bigCodeDecode }), l.maxOf { it.at },
             ).apply {
                 // Each from one test's own figures, then averaged: the measured speed of a test without timings
                 // mustn't be set against the timings of another (it gave "0.0 s" first words).

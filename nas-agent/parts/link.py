@@ -445,6 +445,10 @@ class Server(ThreadingHTTPServer):
     apps, /health). Worked out in the connection's own thread, so a silent client never holds up the others."""
     daemon_threads = True
     tls = None
+    # Connections waiting to be taken (2.9.10). Python's default is 5: when the app opened a dozen at once (a sync, the
+    # queue's poll, a result, the log), the ones beyond it were dropped by the NAS's network stack without a word and
+    # sent again after 1, 3, 7 and 15 seconds. The app gave up after 15 s with "timeout", and nothing showed here.
+    request_queue_size = 128
     # At most 64 connections at once (2.9.4): a device on the network opening thousands couldn't use up the NAS's
     # threads and memory any more; beyond that, a new one is closed at once.
     # And at most 16 from one address, so one device can't take all 64 (the app and the health check keep theirs).
@@ -471,6 +475,10 @@ class Server(ThreadingHTTPServer):
 
     def process_request(self, request, client_address):
         if not self._take(client_address[0]):
+            # Said, at most once a minute (2.9.10): a connection turned away looked like a fault of the network.
+            if time.time() - getattr(Server, "_refused_said", 0) > 60:
+                Server._refused_said = time.time()
+                log(f"Too many connections at once ({self.per_ip.get(client_address[0], 0)} from {client_address[0]}): a new one was turned away")
             self.shutdown_request(request)
             return
         try:

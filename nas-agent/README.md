@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.9
+# Tiiny Remote NAS agent 2.9.10
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -68,12 +68,19 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.9#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.10#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.9 adds (with app 5.8.28): the temperature test runs on the NAS (up to nine models in turn; the measurements
+What 2.9.10 adds (with app 5.8.29): the agent takes up to 128 connections waiting at once instead of 5 (a burst from the
+app, a sync beside the queue's poll and a result, was partly dropped by the network and sent again after 1, 3, 7 and
+15 seconds: the app said "timeout" and the agent's log showed nothing); an answer that takes more than 5 seconds and a
+connection turned away (more than 16 at once from one address) are written to the log; an automation without a chosen
+model takes only a loaded chat model by the Tiiny's own list of types (it once took Parakeet, a speech model, and
+failed with "does not support chat").
+
+What 2.9.9 added (with app 5.8.28): the temperature test runs on the NAS (up to nine models in turn; the measurements
 go back and the app writes the report); the decision test asks chat models with the question quoted, to rate and not
 to answer, and counts the replies that answered instead; a test that is running pauses between two of its models for
 an automation that waits (the models loaded before come back for it), and an automation that still waits 15 minutes

@@ -753,6 +753,24 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 !loadingIt && !swapAsked -> { kotlinx.coroutines.delay(3000); sendWhenLoaded = null }
             }
         }
+        // The helper loading by itself, or waiting for the NAS (5.8.29: it did both without a word in the chat).
+        val helperModel = s.models.firstOrNull { it.id == s.settings.helperModel }
+        val helperLoads = s.settings.helperOn && helperModel != null && !helperModel.running && model?.id != helperModel.id &&
+            (helperModel.id in s.working || helperModel.status == "loading")
+        val nasNote by HelperNas.note.collectAsState()
+        val helperWaits by androidx.compose.runtime.produceState<String?>(null, nasNote, helperModel?.running) {
+            while (true) {
+                value = nasNote?.takeIf { s.settings.helperOn && s.settings.autoHelper && helperModel?.running == false && System.currentTimeMillis() < HelperNas.waitUntil }
+                kotlinx.coroutines.delay(5_000)
+            }
+        }
+        val helperLine = if (helperLoads) "Helper: loading ${helperModel?.name}…" else helperWaits
+        helperLine?.let { what ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                if (helperLoads) { CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+                Text(what, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         helperBusy?.let { what ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)

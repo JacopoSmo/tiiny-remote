@@ -387,7 +387,7 @@ internal fun TranscribeTool(model: ModelInfo?, notReady: String?, st: StudioView
                 if (it.text.isBlank()) throw MediaException(
                     "No speech was recognised in ${a.name}. Is there speech in it (not only music), and is the language right?",
                 )
-            }
+            }.let { it.copy(text = a.noted(it.text)) }
         }
     }
 }
