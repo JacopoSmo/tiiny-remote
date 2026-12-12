@@ -111,12 +111,26 @@ internal object HelperNas {
             return false
         }
         waitUntil = at + minutes * 60_000L
-        note.value = "Helper: waiting for the NAS, which doesn't answer (asked again in $minutes minutes)"
-        ApiLog.add("Helper: the NAS doesn't answer, so it isn't known whether it runs a test: the helper waits (asked again in $minutes minutes; after ${STEPS.joinToString(", ")} minutes it's taken as off)", "Models")
+        val mins = "$minutes minute${if (minutes != 1) "s" else ""}"
+        note.value = "Helper: waiting for the NAS, which doesn't answer (asked again in $mins)"
+        ApiLog.add("Helper: the NAS doesn't answer, so it isn't known whether it runs a test: the helper waits (asked again in $mins; after ${STEPS.joinToString(", ")} minutes it's taken as off)", "Models")
         return true
     }
 
     private fun clear() { silent = 0; waitUntil = 0L; offUntil = 0L; off = false; testSaid = false; note.value = null }
+
+    /**
+     * A job on the NAS was stopped or removed, or its result came in (5.8.31): a wait for "the test on the NAS" ends at
+     * once, and the next answer asks the NAS afresh (another test running there is waited for again). Before, the
+     * helper sat out the rest of its 5 minutes though the test was gone.
+     */
+    @Synchronized
+    fun jobGone() {
+        if (!testSaid) return
+        waitUntil = 0L
+        testSaid = false
+        note.value = null
+    }
 }
 
 /** The chat models loaded when the helper was unloaded by hand: shared by the Models screen and the chat. */

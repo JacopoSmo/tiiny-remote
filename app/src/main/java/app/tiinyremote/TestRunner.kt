@@ -160,15 +160,18 @@ class Tests(
                 var misses = 0
                 while (true) {
                     kotlinx.coroutines.delay(5_000)
-                    val j = try {
-                        withContext(Dispatchers.IO) { NasAgent.jobs(NightShift.connectors(app), log = false) }.firstOrNull { it.id == job.id }
-                            ?: throw MediaException("The NAS no longer has this test.")
+                    val list = try {
+                        withContext(Dispatchers.IO) { NasAgent.jobs(NightShift.connectors(app), log = false) }
                     } catch (e: MediaException) {
                         if (++misses < 12) continue
                         // A minute without the NAS: the test goes on there; its result comes in when the app reaches it.
                         throw MediaException("The NAS doesn't answer: the test goes on there, and its result comes in when the app reaches it again.")
                     }
                     misses = 0
+                    // The NAS answered and the test isn't in its list (5.8.31): taken out of the queue there (✕), which
+                    // is said at once. It was counted as "no answer" for a minute and then said to go on there.
+                    val j = list.firstOrNull { it.id == job.id }
+                        ?: throw MediaException("$title: taken out of the queue on the NAS, so there is no result.")
                     if (j.active) {
                         flow.value = "Testing on the NAS: ${j.progress.ifBlank { "waiting for its turn" }}…"
                         continue
@@ -179,13 +182,16 @@ class Tests(
                     }
                     flow.value = out
                     ApiLog.add("$title on the NAS: " + out.replace("\n", " | "), "Test")
-                    Notifier.done(app, "$title finished", out)
+                    // A test you stopped isn't announced as finished (5.8.31).
+                    if (j.status != "stopped") Notifier.done(app, "$title finished", out)
                     break
                 }
             } catch (e: Exception) {
                 flow.value = if (sent) e.message ?: "The NAS test stopped."
                 else if (unsure) "The NAS didn't answer, so it isn't known whether it took the test. It isn't run on the phone as well: two tests at once would spoil each other. Look at the queue (🌙) in a moment, or start it again."
                 else "The NAS couldn't take the test (${e.message}): it runs on the phone instead."
+                // A test that was sent and then lost sight of is in the log too (5.8.31: only the screen said so).
+                if (sent) ApiLog.add("$title on the NAS: ${e.message ?: "no longer followed"}", "Test")
                 if (!sent) ApiLog.add(if (unsure) "$title: the NAS didn't answer the sending nor the question whether it arrived (${e.message}); not run on the phone as well" else "$title: the NAS couldn't take it (${e.message}); running on the phone", "Test", isProblem = true)
             } finally {
                 followedJob = null

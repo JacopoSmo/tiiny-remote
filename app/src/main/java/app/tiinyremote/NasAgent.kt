@@ -577,6 +577,7 @@ object NasAgent {
 
     fun stopJob(c: Connectors, id: String, now: Boolean) {
         call(c, "POST", "/jobs/$id/stop", JSONObject().put("now", now))
+        HelperNas.jobGone()
     }
 
     /** ⏩ Answer now (agent 2.9.5): a chat job writing right now ends with what it has written. */
@@ -590,6 +591,7 @@ object NasAgent {
 
     fun deleteJob(c: Connectors, id: String, log: Boolean = true) {
         call(c, "DELETE", "/jobs/$id", log = log)
+        HelperNas.jobGone()
     }
 
     /** Fetches a made file of a finished job into [to]. */

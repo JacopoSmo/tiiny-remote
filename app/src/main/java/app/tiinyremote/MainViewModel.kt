@@ -862,15 +862,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (s.settings.loadAhead != "auto" || s.device != DeviceState.ONLINE) return
         if (AutoStore(app).connectors().nasReady) return
         if (NpuGate.busy || NpuGate.testing || s.working.isNotEmpty()) return
-        for (slot in LoadAhead.dueNow(app)) {
+        // One after the other, the smallest first, each waited for (5.8.31): all of an hour's models were started at
+        // once, and a small one started into a nearly full NPU never loaded.
+        val due = LoadAhead.dueNow(app).mapNotNull { slot ->
             LoadAhead.dismiss(app, slot.model)
-            val m = s.models.firstOrNull { it.id == slot.model } ?: continue
-            if (m.onNpu) continue
+            s.models.firstOrNull { it.id == slot.model }
+        }.filter { !it.onNpu }.distinctBy { it.id }.sortedBy { it.npuUsage ?: Double.MAX_VALUE }
+        for (m in due) {
             try {
                 val plan = withContext(Dispatchers.IO) { api().plan(m.id) }
                 if (plan.unloadRequired) continue
                 withContext(Dispatchers.IO) { api().launch(m.id) }
                 ApiLog.add("Load ahead: loading ${m.name}, usually used now", "Models")
+                if (due.size > 1) withContext(Dispatchers.IO) {
+                    Tools.waitLoaded(DeviceClient(s.settings.tiinyUrl, s.settings.apiKey), m.id, Progress({ _, _ -> }, { false }))
+                }
             } catch (e: Exception) {
                 ApiLog.add("Load ahead: ${m.name} not loaded (${e.message})", "Models")
             }

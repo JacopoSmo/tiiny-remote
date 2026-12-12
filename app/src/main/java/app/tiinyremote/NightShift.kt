@@ -255,6 +255,7 @@ object NightShift {
 
     private fun importOnce(ctx: Context, tests: Tests, add: (ResultEntry) -> Unit, store: ResultStore, j: NasAgent.NasJob): String {
         JobTime.finished(ctx, j)
+        HelperNas.jobGone()  // its result is here: the helper no longer waits for "the test on the NAS"
         val c = connectors(ctx)
         val res = NasAgent.jobResult(c, j.id)
         res.optJSONObject("fault")?.let { f ->

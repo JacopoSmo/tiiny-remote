@@ -284,7 +284,8 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     speed?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "speed"); QueueLink() }
         // A failed test: its likely fix as a button (5.8.21).
-        if (Regex("(?i)failed|couldn't|can't|error|stopped").containsMatchIn(it)) NextStepButtons(it, analyse = true)
+        // A test you stopped isn't a failure (5.8.31): no fix is offered for it.
+        if (!it.contains("stopped by you", ignoreCase = true) && Regex("(?i)failed|couldn't|can't|error|stopped").containsMatchIn(it)) NextStepButtons(it, analyse = true)
     }
     // The pairs that didn't finish: again on their own, now or tonight.
     val failedPairs by st.tests.speedFailed.collectAsState()
@@ -304,7 +305,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             TextButton(onClick = {
                 if (nas) st.tests.speedOnNas(again, cur.speedRuns, night = false)
                 else st.tests.phoneStart("The speed test") { st.tests.speedTestPairs(again, cur.speedRuns) }
-            }, enabled = again.isNotEmpty(), modifier = Modifier.whyOff(off(again.isEmpty() to "Mark results to test again first."))) { BtnLabel("Test only these again", symbol = SIGN_REFRESH, note = "Only the pairs whose test failed") }
+            }, enabled = again.isNotEmpty(), modifier = Modifier.whyOff(off(again.isEmpty() to "None of these models is on the Tiiny any more."))) { BtnLabel("Test only these again", symbol = SIGN_REFRESH, note = "Only the pairs whose test failed") }
             TonightButton(onClick = { st.tests.speedOnNas(again, cur.speedRuns, night = true) }, enabled = again.isNotEmpty())
             ClearX(true, onClear = { st.tests.forgetSpeedFailed() }, what = "forget them")
         }

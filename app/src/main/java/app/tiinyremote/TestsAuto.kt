@@ -634,6 +634,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                                 grade(c, s2.id, prompt, task.title, shown.size, s2.contextWindow)
                             } catch (e: Exception) {
                                 if (qualityStop) throw e
+                                ApiLog.add("Quality test: ${s2.name} grading ${task.title} failed (${e.message})", "Test", isProblem = true)
                                 ""
                             }
                             judges2[task.id] = s2.testKey

@@ -273,6 +273,7 @@ fun Tests.temperatureBatch(models: List<ModelInfo>) {
                 val unloaded = LinkedHashSet<String>()
                 val p = Progress({ m, _ -> _temperature.value = "Testing: $m…" }, { temperatureStop })
                 val done = ArrayList<TempRecord>()
+                val missed = ArrayList<String>()  // models that failed (wouldn't load, say): named in the result too (5.8.31)
                 try {
                     for ((i, m) in models.withIndex()) {
                         if (temperatureStop) break
@@ -286,10 +287,13 @@ fun Tests.temperatureBatch(models: List<ModelInfo>) {
                             val phases = Work.labelled("Temperature test: ${m.name}") {
                                 TempTest.measure(c, m, own.think, own.answer, { temperatureStop }) { _temperature.value = "Testing: $at${m.name}: $it" }
                             }
-                            done += TempTest.build(m.id, m.name, own.think, own.answer, phases, temperatureStop)
-                            noteVersions(mapOf("temperature:${m.testKey}" to m.versionLabel))
+                            // The model a stop cut off has no verdict: not kept in the statistics (5.8.31, as on the NAS).
+                            if (!temperatureStop) {
+                                done += TempTest.build(m.id, m.name, own.think, own.answer, phases, false)
+                                noteVersions(mapOf("temperature:${m.testKey}" to m.versionLabel))
+                            }
                         } catch (e: Exception) {
-                            if (!temperatureStop) ApiLog.add("Temperature test, ${m.name}: ${e.message}", "Test", isProblem = true)
+                            if (!temperatureStop) { missed += m.name; ApiLog.add("Temperature test, ${m.name}: ${e.message}", "Test", isProblem = true) }
                         } finally {
                             if (m.id !in before) runCatching { Tools.stop(c, m.id) }
                         }
@@ -300,7 +304,8 @@ fun Tests.temperatureBatch(models: List<ModelInfo>) {
                 }
                 keepTemp(done)
                 for (r in done) ApiLog.add(r.report, "Test", isProblem = false)
-                (if (temperatureStop) "Temperature test stopped.\n" else "") + TempTest.summary(done)
+                (if (temperatureStop) "Temperature test: stopped by you. Kept: the ${done.size} model${if (done.size != 1) "s" else ""} already through.\n" else "") +
+                    (if (missed.isNotEmpty()) "Not tested (see the log): ${missed.joinToString(", ")}.\n" else "") + TempTest.summary(done)
             }
         } catch (e: Exception) {
             _temperature.value = "Temperature test failed: ${e.message}"

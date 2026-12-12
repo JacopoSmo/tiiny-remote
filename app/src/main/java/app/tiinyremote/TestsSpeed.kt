@@ -83,8 +83,8 @@ fun Tests.speedTest(big: ModelInfo, small: ModelInfo, runs: Int = 1) {
             ApiLog.add("Speed test: " + out.replace("\n", " "), "Test")
             Notifier.done(app, "Speed test finished", out)
         } catch (e: Exception) {
-            _speed.value = if (speedStop) "Speed test stopped." else "Speed test failed: ${e.message}"
-            ApiLog.add(if (speedStop) "Speed test stopped" else "Speed test failed: ${e.message}", "Test")
+            _speed.value = if (speedStop) "Speed test: stopped by you." else "Speed test failed: ${e.message}"
+            ApiLog.add(if (speedStop) "Speed test: stopped by you" else "Speed test failed: ${e.message}", "Test", isProblem = !speedStop)
             if (!speedStop) setSpeedFailed(failedOf(listOf(big to small)))
         } finally {
             Background.set(app, "speed", null)
@@ -110,10 +110,8 @@ fun Tests.stopSpeedTest(now: Boolean) {
     speedStop = true
     _speedStopping.value = true
     stopOnNas(now)
-    if (now) {
-        ApiLog.add("Speed test: stopped at once", "Test")
-        speedClient?.abortAll()
-    }
+    // No log line here (5.8.31): the test's own closing line says it was stopped, once.
+    if (now) speedClient?.abortAll()
 }
 
 /**
@@ -220,13 +218,15 @@ fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
                     }
                 }
             }
-            val head = (if (speedStop) "Stopped after $done of ${pairs.size} pairs" else "$done of ${pairs.size} pairs tested") +
+            val stopped = speedStop
+            val head = (if (stopped) "Stopped by you after $done of ${pairs.size} pairs" else "$done of ${pairs.size} pairs tested") +
                 (if (n > 1) ", $n runs each" else "") + ". Results in 📊 Statistics."
             // The pairs that didn't finish can be tested again on their own (a stop isn't a failure).
             setSpeedFailed(failedOf(failed.distinct()))
             _speed.value = head + "\n" + lines.joinToString("\n")
             ApiLog.add("Speed test of several pairs: $head " + lines.joinToString(" | "), "Test")
-            Notifier.done(app, "Speed test finished", head)
+            // A test you stopped isn't announced as finished (5.8.31).
+            if (!stopped) Notifier.done(app, "Speed test finished", head)
         } catch (e: Exception) {
             _speed.value = "Speed test failed: ${e.message}"
             ApiLog.add("Speed test of several pairs failed: ${e.message}", "Test", isProblem = true)
