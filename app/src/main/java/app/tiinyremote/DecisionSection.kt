@@ -254,6 +254,8 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol("Right", { "${it.right}/${it.asked}" }),
                             StatCol("s per question", { if (it.medianSec.isNaN()) "—" else SpeedMath.f(it.medianSec) }),
                             StatCol("Where", { if (it.by == "nas") "NAS" else "Phone" }),
+                            // Old runs said (5.8.30): 5 of 18 beside 18 of 18 looked like a model changing overnight.
+                            StatCol("Asked", { if (it.current) "as now" else "until 5.8.27" }),
                         ),
                         listOf(StatSort("Newest", compareByDescending<DecisionRecord> { it.at })),
                     )

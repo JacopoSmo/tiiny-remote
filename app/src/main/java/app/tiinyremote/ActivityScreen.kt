@@ -112,6 +112,8 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var showFaults by remember { mutableStateOf(false) }
+    var showTelemetry by remember { mutableStateOf(false) }
+    if (showTelemetry) TelemetryDialog { showTelemetry = false }
     if (showFaults) ScaledAlertDialog(
         onDismissRequest = { showFaults = false },
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
@@ -141,6 +143,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             val faultsN = remember(showFaults, entries.firstOrNull()?.id) { FaultLog.all(ctx).size }
             TextButton(onClick = { reporting = true }) { BtnLabel("Bug reporter", symbol = "🐞", note = "Describe a fault; opens a GitHub issue with the cleaned log") }
             TextButton(onClick = { showFaults = true }) { BtnLabel(if (faultsN > 0) "NPU faults $faultsN" else "NPU faults", symbol = "⚠", tag = if (faultsN > 0) "$faultsN" else null, note = "The faults the Tiiny's NPU reported, newest first") }
+            TextButton(onClick = { showTelemetry = true }) { BtnLabel("Telemetry", symbol = "📈", note = "The Tiiny's heat and load over the last hour, day or week, as the NAS agent read them") }
             OutlinedButton(onClick = { vm.unlock() }, enabled = !s.unlocking, modifier = Modifier.whyOff(off(s.unlocking to "Unlocking already…"))) {
                 BtnLabel(if (s.unlocking) "Unlocking…" else "Unlock Tiiny", androidx.compose.material.icons.Icons.Filled.Lock, note = "Unlock the Tiiny after a restart, as set under Settings → Unlocking")
             }

@@ -48,7 +48,7 @@ val LINE_COLOURS: Map<String, Color> by lazy {
     val slate = c(0xFF607D8B); val pink = c(0xFFD81B60); val ice = c(0xFF4FC3F7)
     mapOf(
         "🧊" to ice, "💬" to blue, "🛠" to slate, "👁" to teal, "👂" to orange, "⚠" to amber, "🎬" to slate, "🖼" to teal,
-        "📄" to slate, "📊" to blue, "💭" to purple, "🎓" to purple, "🧭" to red, "🔌" to amber, "📷" to slate, "🧠" to pink,
+        "📄" to slate, "📊" to blue, "📈" to teal, "💭" to purple, "🎓" to purple, "🧭" to red, "🔌" to amber, "📷" to slate, "🧠" to pink,
         "⚡" to amber, "💻" to slate, "🗂" to amber, "📁" to amber, "🎵" to purple, "🏷" to amber, "🔗" to blue, "📅" to red,
         "🧩" to green, "💡" to amber, "🤔" to amber, "🔀" to slate, "🖥" to slate, "🐙" to purple, "🥇" to amber, "🗣" to orange, "🔒" to amber,
         "🔐" to amber, "🔓" to amber, "⊘" to red, "✉" to blue, "⚙" to slate, "⏳" to amber, "👋" to amber, "❓" to red, "🔎" to blue,
@@ -81,6 +81,7 @@ val LINE_ICONS: Map<String, ImageVector> by lazy {
         "🖼" to "M3 4h18v16H3zM8.5 8.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM21 16l-5-5-9 9",
         "📄" to "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 15.5h6",
         "📊" to "M4 20h16M7 20v-6M12 20V6M17 20v-9",
+        "📈" to "M4 20h16M4 4v16M7 15l4-5 3 3 5-7",
         "💭" to "M7 15a4 4 0 0 1 .5-8A5 5 0 0 1 17 7a4 4 0 0 1 0 8zM8 18.5a1 1 0 1 0 0 .1M5 21a.5.5 0 1 0 0 .1",
         "🎓" to "M2.5 9L12 4.5 21.5 9 12 13.5zM6.5 11v5c3 2.5 8 2.5 11 0v-5M21.5 9v5",
         "🧭" to "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z",

@@ -62,18 +62,23 @@ data class SystemReport(val checks: List<SysCheck> = emptyList(), val at: Long =
 /** [nightly]: the nightly run (5.8.22): the NAS skips its own night check after it, so there's one notice, not two. */
 fun Tests.systemTest(vm: MainViewModel, nightly: Boolean = false) {
     if (_system.value.running) return
-    _system.value = SystemReport(running = true, at = System.currentTimeMillis())
+    val run = System.currentTimeMillis()
+    systemRun = run
+    _system.value = SystemReport(running = true, at = run)
     scope.launch {
         val out = ArrayList<SysCheck>()
         try {
-            systemChecks(app, vm.settings, vm, nightly) { c ->
+            systemChecks(app, vm.settings, vm, nightly, { systemRun != run }) { c ->
+                if (systemRun != run) return@systemChecks  // stopped: its report is out already
                 // A check reported again (the Tiiny after its unlock) takes its earlier line's place.
                 val i = out.indexOfFirst { it.name == c.name }
                 if (i >= 0) out[i] = c else out += c
                 _system.value = _system.value.copy(checks = out.toList())
             }
         } finally {
-            val done = SystemReport(out.toList(), _system.value.at, running = false)
+            if (systemRun != run) return@launch
+            systemRun = 0L
+            val done = SystemReport(out.toList(), run, running = false)
             _system.value = done
             keepSystem(done)
             ApiLog.add(done.text(), "Test", isProblem = out.any { it.state == "fail" })
@@ -83,6 +88,21 @@ fun Tests.systemTest(vm: MainViewModel, nightly: Boolean = false) {
             withContext(Dispatchers.IO) { logListsOnceADay(app, vm.settings) }
         }
     }
+}
+
+/**
+ * Stop (5.8.30): the test ends at once with what it has; the checks not run are said in one line. The check under way
+ * can't be broken off (it waits for its own limit, up to two minutes for the NAS's night check), so its answer is
+ * dropped when it comes. Nothing was changed on the Tiiny or the NAS: the test only reads.
+ */
+fun Tests.stopSystemTest() {
+    val now = _system.value
+    if (!now.running || systemRun == 0L) return
+    systemRun = 0L
+    val done = SystemReport(now.checks + SysCheck("Stopped", "skip", "stopped by you: the remaining checks weren't run"), now.at, running = false)
+    _system.value = done
+    keepSystem(done)
+    ApiLog.add(done.text(), "Test", isProblem = done.checks.any { it.state == "fail" })
 }
 
 /** Writes [systemLists] to the log if no system test did today (tried again with the next one if the Tiiny listed nothing). */
@@ -114,22 +134,32 @@ internal fun systemLists(s: AppSettings): String? {
             m.versionLabel.ifBlank { null },
         ).joinToString(" · ")
     }
+    // The Store only once a day in the log (5.8.30): the app writes it itself after a start or when it changes, and
+    // with this list it stood there three times.
+    val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT)
+    val written = ApiLog.entries.value.firstOrNull { it.text.startsWith("Store as the Tiiny offers it") && day.format(java.util.Date(it.ms)) == day.format(java.util.Date()) }
     return "Lists with the day's first system test.\n" +
-        "Models installed (${a.size}):\n" + a.joinToString("\n") + "\n" + "Store (${b.size}):\n" + b.joinToString("\n")
+        "Models installed (${a.size}):\n" + a.joinToString("\n") + "\n" +
+        if (written != null) "Store (${b.size}): as written to the log today at ${written.time}" else "Store (${b.size}):\n" + b.joinToString("\n")
 }
 
 /**
  * Every check of the System test, each handed to [add] as it's done. Without [vm] (the morning check in the
  * background, 5.8.21) nothing is unlocked and the VPN is read directly.
  */
-internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, vm: MainViewModel?, nightly: Boolean = false, add: (SysCheck) -> Unit) {
-        suspend fun check(name: String, block: () -> SysCheck) = add(
-            try {
-                withContext(Dispatchers.IO) { block() }
-            } catch (e: Exception) {
-                SysCheck(name, "fail", (e.message ?: e.javaClass.simpleName).take(160), hintFor(name, e.message.orEmpty()))
-            },
-        )
+internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, vm: MainViewModel?, nightly: Boolean = false, stopped: () -> Boolean = { false }, add: (SysCheck) -> Unit) {
+        suspend fun check(name: String, block: () -> SysCheck) {
+            if (stopped()) return  // Stop: no further check is started
+            add(
+                try {
+                    withContext(Dispatchers.IO) { block() }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    SysCheck(name, "fail", (e.message ?: e.javaClass.simpleName).take(160), hintFor(name, e.message.orEmpty()))
+                },
+            )
+        }
         val conn = withContext(Dispatchers.IO) { AutoStore(app).connectors() }
         // Locked after a restart (5.8.23): the Tiiny's front answers 502 on every route until it's unlocked. Then that
         // is said once, and what only fails because of it isn't counted as a fault of its own (it was 7 ✗ for one cause).
@@ -409,6 +439,7 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
         OutlinedButton(onClick = { st.tests.systemTest(vm) }, enabled = !report.running, modifier = Modifier.whyOff(off(report.running to "Checking already…")).weight(1f)) {
             BtnLabel(if (report.running) "Checking…" else "Run the system test", symbol = "🩺", note = "Checks every connection the app uses, one after the other")
         }
+        if (report.running) DangerButton("Stop", { st.tests.stopSystemTest() }, Modifier.padding(start = 8.dp), symbol = "■", note = "Ends the system test now; the checks done so far stay in the list")
         androidx.compose.material3.IconButton(onClick = { info = true }, modifier = Modifier.hint("What the system test checks")) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the system test checks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

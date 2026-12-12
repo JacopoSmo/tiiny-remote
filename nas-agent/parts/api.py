@@ -212,6 +212,14 @@ class Handler(BaseHTTPRequestHandler):
                 runs = load(RUNS_F, [])
             # Each app sees its own results (results from before 1.5 are the normal app's).
             return self.reply(200, {"runs": [r for r in runs if r.get("app", "normal") == CTX.app]})
+        if path == "/telemetry":
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                hours = int((q.get("hours") or ["24"])[0])
+            except ValueError:
+                hours = 24
+            telemetry_rows()
+            return self.reply(200, public_telemetry(hours))
         if path == "/temps":
             return self.reply(200, public_temps())
         if path == "/check":
@@ -287,6 +295,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(409, {"error": "empty", "had": had})
             apps[app] = cfg  # only this app's setup is replaced; the other app's stays as it is
             save(CONFIG_F, {"apps": apps})
+            ALT_ACTIVE.discard(app)  # the app says which of the Tiiny's addresses it reaches: that one first again
         log(f"Config received from the {app} app: {len(cfg.get('automations', []))} automation(s), "
             f"time zone {cfg.get('time_zone') or 'not sent'}")
         self.reply(200, {"ok": True})

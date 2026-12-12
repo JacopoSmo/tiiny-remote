@@ -61,10 +61,46 @@ def configs():
         if CONFIG_CACHE.get("stamp") != stamp or stamp is None or CONFIG_CACHE.get("path") != CONFIG_F:
             CONFIG_CACHE.update(stamp=stamp, path=CONFIG_F, raw=load(CONFIG_F, {}))
         raw = copy.deepcopy(CONFIG_CACHE["raw"])  # a caller changing what it got can't change the cache
-    return raw["apps"] if isinstance(raw.get("apps"), dict) else ({"normal": raw} if raw else {})
+    apps = raw["apps"] if isinstance(raw.get("apps"), dict) else ({"normal": raw} if raw else {})
+    # The Tiiny answers at its second address (2.9.11, see other_address): everything that reads the setup gets the two
+    # exchanged, until the app sends its setup again.
+    for app in list(ALT_ACTIVE):
+        t = (apps.get(app) or {}).get("tiiny")
+        if isinstance(t, dict) and str(t.get("url_alt") or "").strip():
+            t["url"], t["url_alt"] = t["url_alt"], t.get("url", "")
+    return apps
 
 
 CONFIG_CACHE = {}
+# The apps whose Tiiny is reached at its second address right now (kept in memory: a restart starts with the first).
+ALT_ACTIVE = set()
+
+
+def other_address():
+    """The Tiiny didn't answer at its address: if the app sent a second one (a Tiiny on Wi-Fi and on a cable has two)
+    and something listens there, the two change places. True: try again. The API key only ever goes to an address the
+    app sent, and tiiny() still refuses a public one over plain http."""
+    app = getattr(CTX, "app", "normal")
+    t = config().get("tiiny") or {}
+    alt, now = str(t.get("url_alt") or "").strip(), str(t.get("url") or "").strip()
+    if not alt or alt == now:
+        return False
+    u = urllib.parse.urlsplit(alt if "://" in alt else "http://" + alt)
+    try:
+        socket.create_connection((u.hostname, u.port or (443 if u.scheme == "https" else 80)), timeout=4).close()
+    except (OSError, ValueError, TypeError):
+        return False
+    with LOCK:
+        (ALT_ACTIVE.discard if app in ALT_ACTIVE else ALT_ACTIVE.add)(app)
+    log(f"The Tiiny didn't answer at {host_of(now)}; it answers at {host_of(alt)}, its other address: using that one now")
+    return True
+
+
+def host_of(url):
+    try:
+        return urllib.parse.urlsplit(url if "://" in url else "http://" + url).hostname or url
+    except ValueError:
+        return url
 
 
 def app_of(value):
@@ -176,7 +212,7 @@ def named(path, body):
     return body
 
 
-def tiiny(path, body=None, timeout=60, method=None, retries=True):
+def tiiny(path, body=None, timeout=60, method=None, retries=True, _other=False):
     t = config().get("tiiny", {})
     url = t.get("url", "").strip().rstrip("/")
     if not url:
@@ -213,6 +249,9 @@ def tiiny(path, body=None, timeout=60, method=None, retries=True):
                                    f"starting, or busy with something long." + (f" It said: {said}" if said else ""))
             raise RuntimeError(f"The Tiiny answered HTTP {e.code}: {detail[:300]}")
         except OSError as e:
+            # Not reached (as opposed to slow or busy): once at its other address, if the app gave one.
+            if not _other and not isinstance(e, TimeoutError) and other_address():
+                return tiiny(path, body, timeout, method, retries, _other=True)
             raise RuntimeError(f"The Tiiny can't be reached from the NAS ({e}).")
     o = json.loads(text) if text.startswith(("{", "[")) else {}
     if path.startswith("/v1/chat/completions"):

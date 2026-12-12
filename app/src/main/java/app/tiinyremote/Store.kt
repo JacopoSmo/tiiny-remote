@@ -16,6 +16,9 @@ const val DEFAULT_UNLOCK_COMMAND =
 
 data class AppSettings(
     val tiinyUrl: String = "",
+    /** The Tiiny's second address (it has two with Wi-Fi and a cable both on); blank: none. When the first doesn't
+     *  answer and this one does, with the same API key, the two change places (5.8.30). */
+    val tiinyUrlAlt: String = "",
     val apiKey: String = "",
     val nasHost: String = "",
     val nasPort: Int = 22,
@@ -154,6 +157,7 @@ class Store(context: Context) {
 
     private fun loadAll(): AppSettings = AppSettings(
         tiinyUrl = prefs.getString("tiiny_url", "") ?: "",
+        tiinyUrlAlt = prefs.getString("tiiny_url_alt", "") ?: "",
         apiKey = Crypto.decrypt(prefs.getString("api_key", null)) ?: "",
         nasHost = prefs.getString("nas_host", "") ?: "",
         nasPort = prefs.getInt("nas_port", 22),
@@ -235,6 +239,7 @@ class Store(context: Context) {
         Decider.chosen = s.decisionModel
         prefs.edit()
             .putString("tiiny_url", s.tiinyUrl.trim())
+            .putString("tiiny_url_alt", s.tiinyUrlAlt.trim())
             .putString("api_key", sealed("api_key", s.apiKey.trim()))
             .putString("nas_host", s.nasHost.trim())
             .putInt("nas_port", s.nasPort)

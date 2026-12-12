@@ -39,7 +39,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.9.10"
+VERSION = "2.9.11"
 DATA = os.environ.get("DATA_DIR", "/data")
 # The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
 # AGENT_TOKEN from docker-compose.yml (2.9.0).
@@ -119,7 +119,7 @@ def read_token():
 
 TOKEN = read_token()
 # What this agent can do beyond the basics, for the app to know without guessing from the version (2.9.0).
-FEATURES = ["wait", "rotate", "check", "answer", "parts"]
+FEATURES = ["wait", "rotate", "check", "answer", "parts", "telemetry", "address2"]
 PORT = int(os.environ.get("PORT", "8765"))
 LOCK = threading.Lock()
 RUN_LOCK = threading.Lock()  # one automation at a time on the Tiiny (two at once share its speed; a load during writing can upset the NPU)

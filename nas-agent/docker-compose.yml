@@ -4,7 +4,7 @@ services:
     # The ready-made image from GitHub, at a fixed version (2.9.8): an update is a choice (the app shows the command),
     # never whatever "latest" happens to be. To build it yourself instead, replace this line with:
     #   build: https://github.com/JacopoSmo/tiiny-remote.git#main:nas-agent
-    image: ghcr.io/jacoposmo/tiiny-remote-agent:2.9.10
+    image: ghcr.io/jacoposmo/tiiny-remote-agent:2.9.11
     container_name: tiiny-agent
     restart: unless-stopped
     # A small init process: whatever the agent started is tidied up when it starts again (e.g. after 🔑 New key).
