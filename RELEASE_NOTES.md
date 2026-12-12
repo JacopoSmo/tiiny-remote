@@ -34,6 +34,11 @@ Tiiny's second address need it.
 - **A test "for tonight" the NAS didn't confirm** isn't queued a second time (as for tests run now since 5.8.29).
 - **A NAS job you stop or take out** is said so in the log.
 
+**Behind the scenes**
+- **A layout test** in the checks before each release: on a first start, with the gesture bar, with the three-button
+  bar and on a square screen, the Welcome tour's Next button is tapped where the app says it is and must move the
+  tour on (the fault of 5.8.14 to 5.8.28 on phones with the three-button bar).
+
 **Chat and helper**
 - **The ⤒ button** sits bottom right, above the button down: bottom left it covered the start of the last line.
 - **Helper:** one load at a time. In 5.8.29 the two ways it loads by itself could start in the same second, and the
