@@ -296,7 +296,7 @@ fun Tests.temperatureBatch(models: List<ModelInfo>) {
                     }
                 } finally {
                     // What was loaded before comes back (best effort).
-                    for (id in unloaded.filter { it in before }) runCatching { if (id !in Tools.runningIds(c, log = false)) Tools.launch(c, id, Progress({ _, _ -> }, { false }), wait = false) }
+                    runCatching { Tools.loadBack(c, unloaded.filter { it in before }, "Temperature test") }
                 }
                 keepTemp(done)
                 for (r in done) ApiLog.add(r.report, "Test", isProblem = false)

@@ -44,7 +44,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     internal fun autoLoad(model: ModelInfo, main: ModelInfo) {
         viewModelScope.launch {
             // Never while a test runs on the NAS (it measures from a clean slate). A NAS that doesn't answer is asked
-            // again after 3, 5 and 8 minutes, then taken as off (HelperNas). Checked before anything shows.
+            // again after 1, 3 and 5 minutes, then taken as off (HelperNas). Checked before anything shows.
             val app = getApplication<Application>()
             if (withContext(Dispatchers.IO) { HelperNas.holds(app) }) {
                 helperTriedFor = null

@@ -113,7 +113,7 @@ fun Tests.decisionBatch(models: List<ModelInfo>) {
                     }
                 } finally {
                     // What was loaded before comes back (best effort).
-                    for (id in unloaded.filter { it in before }) runCatching { if (id !in Tools.runningIds(c, log = false)) Tools.launch(c, id, p, wait = false) }
+                    runCatching { Tools.loadBack(c, unloaded.filter { it in before }, "Decision test") }
                 }
                 keepDecision(done)
                 if (decisionStop) ("Decision test stopped." + if (done.isEmpty()) "" else " Kept: the ${count(done.size, "model")} already through.\n" + DecisionTest.summary(done)).also { ApiLog.add(it.lineSequence().first(), "Test") }
@@ -232,7 +232,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
                     try {
                         val now = Tools.runningIds(c, log = false)
                         for (id in now - before) Tools.stop(c, id)
-                        for (id in before - now) Tools.launch(c, id, Progress({ _, _ -> }, { false }), wait = false)
+                        Tools.loadBack(c, before - now, "New Quality set")
                     } catch (e: Exception) {
                         ApiLog.add("New Quality set: couldn't load the earlier models back: ${e.message}", "Test", isProblem = true)
                     }

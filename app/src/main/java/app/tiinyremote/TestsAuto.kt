@@ -127,17 +127,19 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
             // model, or of TiinyOS): one that fails isn't sent again every night. True: something was queued.
             fun queueOwn(): Boolean {
                 if (autoOn("decision")) decisionOwed(models).filter { !json("auto_tried").has("decision:${it.testKey}:${it.versionLabel}") }.take(9).takeIf { it.isNotEmpty() }?.let { todo ->
+                    // Marked only once it is sent (5.8.31): a send that failed used up the night, and left the models
+                    // "tried" for good with no job that would ever test them.
+                    NightShift.submit(app, "decision", "night", "Decision test · " + count(todo.size, "model"), DecisionTest.spec(todo))
                     prefs.edit().putString("auto_night_day", today)
                         .putString("auto_tried", json("auto_tried").also { o -> for (m in todo) o.put("decision:${m.testKey}:${m.versionLabel}", now) }.toString()).apply()
-                    NightShift.submit(app, "decision", "night", "Decision test · " + count(todo.size, "model"), DecisionTest.spec(todo))
                     ApiLog.add("Decision test: ${todo.joinToString(", ") { it.name }} queued for tonight", "Test")
                     return true
                 }
                 val os = StateLine.tiinyOs.orEmpty()
                 if (autoOn("temperature")) temperatureOwed(models).filter { !json("auto_tried").has("temperature:${it.testKey}:$os") }.take(4).takeIf { it.isNotEmpty() }?.let { todo ->
+                    NightShift.submit(app, "temperature", "night", "Temperature test · " + count(todo.size, "model"), TempTest.spec(todo))
                     prefs.edit().putString("auto_night_day", today)
                         .putString("auto_tried", json("auto_tried").also { o -> for (m in todo) o.put("temperature:${m.testKey}:$os", now) }.toString()).apply()
-                    NightShift.submit(app, "temperature", "night", "Temperature test · " + count(todo.size, "model"), TempTest.spec(todo))
                     ApiLog.add("Temperature test: ${todo.joinToString(", ") { it.name }} queued for tonight", "Test")
                     return true
                 }
@@ -153,11 +155,11 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                 if (!autoOn(level) || set == null) continue
                 val todo = untested(models, set.id).take(most)
                 if (todo.isEmpty()) continue
-                prefs.edit().putString("auto_night_day", today).apply()
-                markSent(set.id, todo)
                 val grader = graderFor(set.id, models) ?: judge
                 NightShift.submit(app, "quality", "night", setShort(set.id) + " · " + count(todo.size, "model"),
                     qSpec(todo, grader, set, judge2 = secondGrader(models, grader, todo)))
+                prefs.edit().putString("auto_night_day", today).apply()
+                markSent(set.id, todo)
                 ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${grader.name})", "Test")
                 return@launch
             }
@@ -211,14 +213,16 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     }
                     else -> return@launch
                 }
-                prefs.edit().putString("auto_night_day", today).apply()
                 val sent = when (which) {
                     "reference" -> g.copy(reference = ref, quality = emptyList(), pairs = emptyList())
                     "quality" -> g.copy(reference = emptyList(), quality = g.quality.take(4), pairs = emptyList())
                     else -> g.copy(reference = emptyList(), quality = emptyList(), pairs = g.pairs.take(8))
                 }
-                val keys = gapsTried(models, sent, which)
-                gapsSent(NightShift.submit(app, if (which == "speed") "speed" else "quality", "night", title, spec).id, keys)
+                // The job first, then "tried" (5.8.31, as Send all gaps does): marked before the send, a send that failed
+                // left those gaps tried for good, with no job to give them back.
+                val job = NightShift.submit(app, if (which == "speed") "speed" else "quality", "night", title, spec)
+                prefs.edit().putString("auto_night_day", today).apply()
+                gapsSent(job.id, gapsTried(models, sent, which))
                 ApiLog.add("$title: queued for tonight (" + when (which) {
                     "speed" -> sent.pairs.joinToString(", ") { "${it.first.name} + ${it.second.name}" }
                     "reference" -> sent.reference.joinToString(", ") { it.name }
@@ -648,8 +652,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                     try {
                         val now = Tools.runningIds(c, log = false)
                         for (id in now - before) Tools.stop(c, id)
-                        val quiet = Progress({ _, _ -> }, { false })
-                        for (id in before - now) Tools.launch(c, id, quiet, wait = false)
+                        Tools.loadBack(c, before - now, "Quality test") { _quality.value = "Testing: $it…" }
                     } catch (e: Exception) {
                         ApiLog.add("Quality test: couldn't load the earlier models back: ${e.message}", "Test", isProblem = true)
                     }

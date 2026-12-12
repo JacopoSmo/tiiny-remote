@@ -45,7 +45,8 @@ internal fun Tests.addSpeedHistory(r: SpeedRecord) {
     // One at a time (5.8.29): a test on the phone and a result from the NAS kept at the same moment each added to
     // the list as it was, and the later one wrote the earlier one away.
     synchronized(_speedHistory) {
-        val list = (listOf(r) + _speedHistory.value).take(100)
+        // 400 (5.8.31; 100 before): one run of 3 helpers × 12 main models is 36 records, so 100 held under three runs.
+        val list = (listOf(r) + _speedHistory.value).take(400)
         prefs.edit().putString("speed_history", JSONArray(list.map { it.json() }).toString()).apply()
         _speedHistory.value = list
     }
@@ -213,12 +214,7 @@ fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
                         if (runCatching { Tools.runningIds(c, log = false) }.isFailure) awaitBack()
                         val now = Tools.runningIds(c, log = false)
                         for (id in now - before) { _speed.value = "Testing: unloading ${id.substringAfterLast('/')}…"; Tools.stop(c, id) }
-                        val quiet = Progress({ _, _ -> }, { false })
-                        for (id in before - now) {
-                            _speed.value = "Testing: loading ${id.substringAfterLast('/')} back…"
-                            Tools.launch(c, id, quiet, wait = false)
-                        }
-                        for (id in before - now) Tools.waitLoaded(c, id, quiet)
+                        Tools.loadBack(c, before - now, "Speed test") { _speed.value = "Testing: $it…" }
                     } catch (e: Exception) {
                         ApiLog.add("Speed test: couldn't load the earlier models back: ${e.message}", "Test", isProblem = true)
                     }
