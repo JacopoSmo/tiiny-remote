@@ -33,9 +33,10 @@ class TiinyApp : Application(), androidx.lifecycle.ViewModelStoreOwner {
         android.os.Handler(mainLooper).post { runCatching { StayConnected.schedule(this) } }
         // Files shared last time (a chat as PDF or text, a project as .zip): the other app has them by now. An encrypted
         // chat's export doesn't stay on the phone in plain text.
-        // Only those older than an hour: a share the other app is still reading (Android restarted the app for it) stays.
+        // Only those older than ten minutes (5.8.31; an hour before, so a plain copy of an encrypted chat could lie
+        // there that long): a share the other app is still reading (Android restarted the app for it) stays.
         kotlin.concurrent.thread(name = "share-cleanup") {
-            val old = System.currentTimeMillis() - 3_600_000
+            val old = System.currentTimeMillis() - 600_000
             java.io.File(cacheDir, "share").listFiles()?.filter { it.lastModified() < old }?.forEach { it.deleteRecursively() }
             // A camera photo left behind (5.8.26): Android ended the app while the camera was open, so it was never read and deleted.
             java.io.File(cacheDir, "camera").listFiles()?.filter { it.lastModified() < old }?.forEach { it.delete() }
