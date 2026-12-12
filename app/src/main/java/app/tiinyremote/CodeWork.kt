@@ -43,6 +43,9 @@ internal const val ROUND_META = ".tiiny-round"
 /** The request a ⤓ Pull's copy is kept under (↶ Undo puts GitHub's record back only for these). */
 internal const val PULL_ROUND = "⤓ Pull from GitHub"
 
+/** The round an undo leaves behind: the project as it was just before it, so the undo can be taken back. */
+internal const val BEFORE_UNDO = "The project as it was before ↶ Undo"
+
 /** The Tiiny's answer when a tool call's arguments came broken (HTTP 500). */
 internal val TOOL_PARSE = Regex("(?i)failed to parse tool call|tool call arguments")
 
@@ -193,13 +196,16 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshFiles() {
         val p = _current.value
-        _files.value = if (p == null) emptyList() else dir(p).walkTopDown()
-            .onEnter { it.name != ".tiiny" && it.name != ".git" }
-            .filter { it.isFile && !CodeSeal.TEMP.matches(it.name) }
-            .map { CodeFile(it.relativeTo(dir(p)).path.replace('\\', '/'), it.length()) }
-            .sortedBy { it.path.lowercase() }
-            .toList()
+        _files.value = if (p == null) emptyList() else filesOf(p)
     }
+
+    /** The files of the project [p] itself, whichever project is open. */
+    private fun filesOf(p: String): List<CodeFile> = dir(p).walkTopDown()
+        .onEnter { it.name != ".tiiny" && it.name != ".git" }
+        .filter { it.isFile && !CodeSeal.TEMP.matches(it.name) }
+        .map { CodeFile(it.relativeTo(dir(p)).path.replace('\\', '/'), it.length()) }
+        .sortedBy { it.path.lowercase() }
+        .toList()
 
     /**
      * A path inside the project, or null for anything that would leave it (.., absolute paths) or touch the app's own
@@ -495,6 +501,11 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         // Copied beside the project first, and only then swapped in: a copy that fails half-way (no room left) leaves
         // the project untouched (5.8.28; it used to delete first).
         val fresh = File(meta(p), "undo_tmp").apply { deleteRecursively(); mkdirs() }
+        // Read now: the copy of "before this undo" taken below keeps the newest ten rounds, which can push this one out.
+        val undone = undoDir(p).listFiles()?.filter { it.isDirectory && (it.name.toLongOrNull() ?: 0) >= name.toLong() }.orEmpty()
+        val pullUndone = undone.any { roundRequest(it) == PULL_ROUND }
+        val githubThen = listOf(File(roundMeta(from), "github.json"), File(from, ".github.json")).firstOrNull { it.isFile }?.readBytes()
+        var before: String? = null
         try {
             // The project's files only: not the round's own notes (5.8.21 kept them as .request/.github.json at the
             // top; a round in today's form has its notes in a folder, so such names are the project's own files there).
@@ -502,6 +513,12 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             from.walkTopDown().onEnter { it == from || it.name != ROUND_META || it.parentFile != from }
                 .filter { it.isFile && !(oldForm && it.parentFile == from && (it.name == ".request" || it.name == ".github.json")) }
                 .forEach { f -> f.copyTo(File(fresh, f.relativeTo(from).path), overwrite = true) }
+            // The project as it is right now is kept as a round of its own (5.8.31): an undo can itself be undone. Before,
+            // one tap put the files back and deleted the later rounds' copies, with no way back.
+            val was = roundDir
+            snapshot(p, BEFORE_UNDO)
+            before = roundDir?.takeIf { it != was }?.name
+            roundDir = was
             dir(p).listFiles()?.filter { it.name != ".tiiny" && it.name != ".git" }?.forEach { it.deleteRecursively() }
             fresh.listFiles()?.forEach { f -> val to = File(dir(p), f.name); if (!f.renameTo(to)) f.copyRecursively(to, overwrite = true) }
         } finally {
@@ -509,14 +526,10 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         }
         // Where the project stood with GitHub comes back when a Pull is among the rounds undone (they all go, from
         // this one on): as it was at this round. Undoing only Build rounds keeps it, so they can still be pushed.
-        val undone = undoDir(p).listFiles()?.filter { it.isDirectory && (it.name.toLongOrNull() ?: 0) >= name.toLong() }.orEmpty()
-        if (undone.any { roundRequest(it) == PULL_ROUND }) {
-            listOf(File(roundMeta(from), "github.json"), File(from, ".github.json")).firstOrNull { it.isFile }
-                ?.copyTo(File(meta(p), "github.json"), overwrite = true)
-        }
+        if (pullUndone && githubThen != null) File(meta(p), "github.json").writeBytes(githubThen)
         _conflicts.value = emptyList(); pullHead = null
         // This round and the later ones are undone: their copies go.
-        undoDir(p).listFiles()?.filter { it.isDirectory && it.name >= name }?.forEach { it.deleteRecursively() }
+        undoDir(p).listFiles()?.filter { it.isDirectory && it.name >= name && it.name != before }?.forEach { it.deleteRecursively() }
         refreshFiles()
         ApiLog.add("Code: ↶ undid the round of ${java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(name.toLong()))}", "Code")
         return true
@@ -528,6 +541,21 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var roundDir: File? = null
     /** Files written in parts in this request, with their length before (checked at its end: much shorter is said). */
     private val partsFrom = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /** A file written in parts that ended much shorter than it was (unless that was asked): put back from the round's copy. */
+    private fun partsPutBack(p: String, steps: MutableList<String>) {
+        for ((path, was) in partsFrom) {
+            val f = safe(p, path)?.takeIf { it.isFile } ?: continue
+            val now = textOf(f)?.length ?: continue
+            if (now < was * 0.7 && !SHORTER.containsMatchIn(request)) {
+                val kept = roundDir?.let { File(it, path) }?.takeIf { it.isFile }
+                if (kept != null) kept.copyTo(f, overwrite = true)
+                steps.add(if (kept != null) "⚠ $path ended at $now characters, was $was: put back as it was" else "⚠ $path is now $now characters, was $was: ↶ Undo a Build round brings it back")
+                ApiLog.add("Code: $path written in parts ended much shorter ($was → $now characters)" + if (kept != null) "; put back" else "", "Code", isProblem = true)
+            }
+        }
+        partsFrom.clear()
+    }
     /** This Build round's files are copied aside before its first change (one copy per round). */
     @Volatile private var snapshotted = false
 
@@ -782,18 +810,12 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 // Written in parts: much shorter than before at the end is said (↶ Undo brings it back).
                 // Written in parts but much shorter at the end than before (unless asked): put back as it was, as the
                 // shrink check does for a whole write (5.8.22).
-                withContext(Dispatchers.IO) { for ((path, was) in partsFrom) {
-                    val f = safe(p, path)?.takeIf { it.isFile } ?: continue
-                    val now = textOf(f)?.length ?: continue
-                    if (now < was * 0.7 && !SHORTER.containsMatchIn(request)) {
-                        val kept = roundDir?.let { File(it, path) }?.takeIf { it.isFile }
-                        if (kept != null) kept.copyTo(f, overwrite = true)
-                        steps.add(if (kept != null) "⚠ $path ended at $now characters, was $was: put back as it was" else "⚠ $path is now $now characters, was $was: ↶ Undo a Build round brings it back")
-                        ApiLog.add("Code: $path written in parts ended much shorter ($was → $now characters)" + if (kept != null) "; put back" else "", "Code", isProblem = true)
-                    }
-                } }
+                withContext(Dispatchers.IO) { partsPutBack(p, steps) }
                 if (_msgs.value.last().text.isBlank() && steps.isNotEmpty()) show("Done.")
             } catch (e: Exception) {
+                // A round that broke off while a file was being written in parts (the connection lost, say) checks
+                // the same (5.8.31): the file stayed cut to its first part, without a word.
+                runCatching { withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { partsPutBack(p, steps) } }
                 show((if (_msgs.value.last().text.isEmpty()) "" else "\n\n") + "Error: ${e.message}")
             } finally {
                 record?.invoke()
@@ -1213,9 +1235,13 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The project's files as git names their content (path → id), to compare with GitHub. */
     private fun localShas(p: String): Map<String, String> {
-        refreshFiles()
+        // The files of [p] itself (5.8.31). It listed the OPEN project's files and read those names in [p]: for a
+        // repository just copied from GitHub (still the project open before), the record of "as it was on GitHub" came
+        // out empty or partial, so a later Push could overwrite newer changes on GitHub, the first Pull reported
+        // conflicts that weren't, and files deleted here came back.
+        if (p == _current.value) refreshFiles()
         // A file that can't be read (sealed with another phone's key, say) is left out: it stopped every Push and Pull (5.8.28).
-        return _files.value.mapNotNull { f -> runCatching { f.path to blobSha(CodeSeal.read(File(dir(p), f.path))) }.getOrNull() }.toMap()
+        return filesOf(p).mapNotNull { f -> runCatching { f.path to blobSha(CodeSeal.read(File(dir(p), f.path))) }.getOrNull() }.toMap()
     }
 
     /**

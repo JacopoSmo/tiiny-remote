@@ -43,6 +43,8 @@ object Discover {
 
     /** How one address answered the Tiiny's status question: null (nothing there), its HTTP code and the start of its answer. */
     private fun ask(ip: String, key: String?): Pair<Int, String>? = try {
+        // With the key only where it may go (5.8.31): not on a Wi-Fi that merely has home's addresses.
+        if (key != null && HomeGuard.refusal(URL("http://$ip/")) != null) return null
         val conn = URL("http://$ip/api/v1/npu/status").openConnection() as HttpURLConnection
         conn.connectTimeout = 1200
         conn.readTimeout = 2500

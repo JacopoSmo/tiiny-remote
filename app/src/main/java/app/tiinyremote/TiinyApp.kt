@@ -15,6 +15,7 @@ class TiinyApp : Application(), androidx.lifecycle.ViewModelStoreOwner {
     override fun onCreate() {
         super.onCreate()
         CrashNote.install(this) // first: a crash anywhere after this is written down for the next start
+        HomeGuard.app = this
         // The NAS agent's pinned certificates and the app's name: also for work WorkManager starts with no screen open.
         NasAgent.init(this)
         // After a restore: its passwords and sealed files sealed again with this phone's key, before any work runs

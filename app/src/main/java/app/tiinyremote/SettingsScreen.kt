@@ -646,9 +646,17 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Spacer(Modifier.width(10.dp))
                 Switch(checked = offHome, onCheckedChange = { offHome = it }, enabled = autoVpn, modifier = Modifier.whyOff(off(!autoVpn to "Switch on \"Switch the VPN on automatically\" first.")))
             }
-            Explain("Home is recognised by your Wi-Fi having the Tiiny's address range (e.g. 192.168.3.x); no location " +
-                    "access is needed. Automatic switching runs while this app is open and pauses for 10 minutes after " +
+            Explain("Home is recognised by your Wi-Fi having the Tiiny's address range (e.g. 192.168.3.x) and being the network " +
+                    "the app remembers as home; no location access is needed. Another Wi-Fi with the same addresses (a hotel, a café) " +
+                    "is asked about once (\"Is this home?\"): until you answer, nothing is sent to the Tiiny's address there and the VPN " +
+                    "is left as it is. Automatic switching runs while this app is open and pauses for 10 minutes after " +
                     "you switch the VPN yourself.")
+            // A "No" to "Is this home?" can be taken back here: the question then comes again on that Wi-Fi.
+            val homeCtx = androidx.compose.ui.platform.LocalContext.current
+            var deniedHere by remember { mutableStateOf(runCatching { Vpn.homeSeen(homeCtx, cur.tiinyUrl) == Vpn.HomeSeen.DENIED }.getOrDefault(false)) }
+            if (deniedHere) TextButton(onClick = { Vpn.forgetNotHome(homeCtx); deniedHere = false; vm.refreshNow() }) {
+                BtnLabel("Ask again: is this home?", symbol = SIGN_REFRESH, note = "You said this Wi-Fi isn't home; this takes that back, and the question comes again")
+            }
 
             // A Save in every section with fields (5.8.22: only "Unlocking after a restart" had one; edits elsewhere were lost).
             if (current() != cur) Button(onClick = { vm.saveSettings(current()) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Save", symbol = "✓", note = "Keep what you changed in this section") }

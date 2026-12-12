@@ -119,6 +119,19 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 // The app's saved state (page, tool, the way back) is kept while the lock screen shows.
                 val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
                 if (locked) LockScreen { AppLock.ask(this) } else holder.SaveableStateProvider("app") { AppRoot(vm) }
+                // The look-alike Wi-Fi (5.8.31): asked once per network, on whatever page is open.
+                val askHome by HomeGuard.asking.collectAsState()
+                if (!locked && askHome != null) ScaledAlertDialog(
+                    onDismissRequest = {},
+                    title = { Text("Is this home?") },
+                    text = {
+                        Text("This Wi-Fi uses your home's addresses but isn't known as your home network. Until you answer, nothing is sent to " +
+                            "the Tiiny's address here and the VPN is left as it is.\n\nYes: it's remembered as home (a new router, a second home). " +
+                            "No: it's another network that only has the same addresses (a hotel, a café); the app sends nothing to the Tiiny's address on it. Asked once per network.")
+                    },
+                    confirmButton = { androidx.compose.material3.TextButton(onClick = { HomeGuard.answer(true); vm.refreshNow() }) { BtnLabel("Yes, this is home", symbol = "✓", note = "Remember this Wi-Fi as your home network") } },
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = { HomeGuard.answer(false) }) { BtnLabel("No", symbol = "✕", note = "Another network with the same addresses: nothing is sent to the Tiiny's address here") } },
+                )
             }
         }
     }

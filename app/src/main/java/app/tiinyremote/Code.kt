@@ -140,14 +140,16 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             title = { ClosableTitle({ undoOpen = false }) { Text("↶ Undo a round") } },
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    Text("Puts the project's files back as they were before that round (a Build or a ⤓ Pull). Rounds after it are undone too. The last 10 rounds are kept." +
+                    Text("Puts the project's files back as they were before that round (a Build or a ⤓ Pull). Rounds after it are undone too. What you undo isn't lost: the project as it is now becomes a round of its own. The last 10 rounds are kept." +
                         if (rounds.isEmpty()) "\n\nNo round to undo yet." else "", style = MaterialTheme.typography.bodySmall)
                     for ((name, at, req) in rounds) Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(fmt.format(java.util.Date(at)), style = MaterialTheme.typography.bodyMedium)
                             if (req.isNotBlank()) Text(req, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
-                        TextButton(onClick = { undoOpen = false; cv.undo(name) }) { BtnLabel("Undo", symbol = "↶", note = "Put the files back as they were before this round; later rounds go too") }
+                        // Two taps (5.8.31; one before). The project as it is now is kept as a round, so the undo can be taken back.
+                        DangerButton("Undo", onClick = { undoOpen = false; cv.undo(name) }, twice = true, icon = null, symbol = "↶", asks = "Undo: tap again",
+                            note = "Put the files back as they were before this round; later rounds go too. The project as it is now is kept as a round of its own")
                     }
                 }
             },
