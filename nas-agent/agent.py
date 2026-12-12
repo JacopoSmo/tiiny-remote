@@ -119,7 +119,7 @@ def read_token():
 
 TOKEN = read_token()
 # What this agent can do beyond the basics, for the app to know without guessing from the version (2.9.0).
-FEATURES = ["wait", "rotate", "check", "answer", "parts"]
+FEATURES = ["wait", "rotate", "check", "answer", "parts", "telemetry", "address2"]
 PORT = int(os.environ.get("PORT", "8765"))
 LOCK = threading.Lock()
 RUN_LOCK = threading.Lock()  # one automation at a time on the Tiiny (two at once share its speed; a load during writing can upset the NPU)

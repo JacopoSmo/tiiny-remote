@@ -73,7 +73,10 @@ The setup file names a fixed version of the image (since 2.9.5), so an update is
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.11 adds (with app 5.8.30): the Tiiny's second address. A Tiiny on Wi-Fi and on a network cable has two; when
+What 2.9.11 adds (with app 5.8.30): telemetry. Once a minute the agent asks the Tiiny for its status (one short
+read-only request: NPU and CPU load, memory, models loaded) and adds the hottest sensor from the temperatures it
+reads anyway; 7 days are kept in `/data/telemetry.jsonl` and shown in the app under Activity → 📈 Telemetry. After
+three misses in a row it rests for an hour; the app's switch turns it off. And the Tiiny's second address. A Tiiny on Wi-Fi and on a network cable has two; when
 it can't be reached at the first and something answers at the second (the app sends both), the agent uses the second
 for everything until the app sends its setup again. The API key only goes to an address the app sent.
 

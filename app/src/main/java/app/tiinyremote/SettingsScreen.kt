@@ -85,7 +85,7 @@ private fun legendTopic(sign: Any): String = when (sign) {
     "⏩", "↻", "⤒", "✎", "📄", "↓" -> "Chat"
     "⤴", "🐙", "🧹", "📚", "📁", "🌐" -> "Code"
     "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷" -> "Create and Gallery"
-    "🐞", "✍", "🔬", "⚠" -> "Activity and log"
+    "🐞", "✍", "🔬", "⚠", "📈" -> "Activity and log"
     "▶", "🔌", "🪙", "💬", "📜", "🔑", "⊘", "🌙" -> "Automate"
     "📊", "🎓", "🔀", "🩺", "◆", "✱", "🏆", "⚙" -> "Tests"
     "🙈", "📦", "📅", "🔐", "🔎", "↺", "🧰", "🔋", "👋" -> "Settings and privacy"
@@ -124,6 +124,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "▶" to "Run an automation now; play a sound; start: make it (Create), run a test (Test), Next (the tour); Load anyway (fault warning)",
         "🔌" to "Test a connection (email, NAS agent)",
         Icons.Filled.Delete to "Delete",
+        "📈" to "Telemetry: the Tiiny's heat and load over time, read by the NAS agent (Activity)",
         "📊" to "Statistics: decision, speed and quality tests with chat speeds and waits (Test), load ahead (Settings), the Tiiny's own request counts (Activity), a model's own statistics (Models, beside ✎)",
         "🎓" to "Test: the quality test (and Student mode in Chat)",
         "⚡" to "The fast helper model (Test), switched on or off in the chat's options",

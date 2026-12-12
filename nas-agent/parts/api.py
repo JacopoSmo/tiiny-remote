@@ -212,6 +212,14 @@ class Handler(BaseHTTPRequestHandler):
                 runs = load(RUNS_F, [])
             # Each app sees its own results (results from before 1.5 are the normal app's).
             return self.reply(200, {"runs": [r for r in runs if r.get("app", "normal") == CTX.app]})
+        if path == "/telemetry":
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            try:
+                hours = int((q.get("hours") or ["24"])[0])
+            except ValueError:
+                hours = 24
+            telemetry_rows()
+            return self.reply(200, public_telemetry(hours))
         if path == "/temps":
             return self.reply(200, public_temps())
         if path == "/check":

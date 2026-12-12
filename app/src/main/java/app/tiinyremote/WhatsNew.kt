@@ -25,6 +25,7 @@ object WhatsNew {
         "5.8.30" to listOf(
             Item("📊", "Speed: last three tests", "Speed statistics list the latest tests one by one, as Quality and Decision do.", "systemtest", "Test"),
             Item("🔌", "A second Tiiny address", "On Wi-Fi and a cable the Tiiny has two addresses: set both in Settings → Tiiny, and the one that answers is used. NAS agent 2.9.11.", "settings", "Settings"),
+            Item("📈", "Telemetry", "Activity → 📈 Telemetry: the Tiiny's heat and load over an hour, a day or a week, read by the NAS agent once a minute.", "activity", "Activity"),
             Item("🩺", "System test: Stop", "■ Stop ends the system test at once; the checks done stay."),
             Item("⤒", "Up, out of the way", "The ⤒ button sits bottom right in a chat and no longer covers the last line."),
         ),

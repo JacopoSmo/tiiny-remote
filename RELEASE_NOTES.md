@@ -12,10 +12,14 @@ Download the .apk below on your phone and open it to install or update (or in th
 
 ## What's new in 5.8.30 (NAS agent 2.9.11)
 
-Update the NAS agent to **2.9.11** with this version (Automate → Connectors → Set up NAS, step 5) if you use the
-Tiiny's second address.
+Update the NAS agent to **2.9.11** with this version (Automate → Connectors → Set up NAS, step 5): telemetry and the
+Tiiny's second address need it.
 
 **Tiiny**
+- **📈 Telemetry (Activity):** the Tiiny's hottest sensor, NPU and CPU load and memory over the last hour, 24 hours or
+  7 days, each with its lowest, average and highest. The NAS agent (2.9.11) reads them once a minute: one short
+  read-only status request, and the temperatures it reads anyway. It keeps 7 days on the NAS and rests for an hour
+  after three misses in a row. "Record on the NAS" in the same window switches it off. Power isn't in it yet.
 - **A second address:** a Tiiny on Wi-Fi and on a network cable has two addresses. Settings → Tiiny takes both; when
   the first doesn't answer and the second does, with the same API key, the app uses the second and exchanges the two
   in the settings. The NAS agent (2.9.11) does the same for its own work.

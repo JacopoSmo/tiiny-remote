@@ -47,6 +47,28 @@ class DerivedPerTestTest {
     }
 
     @Test
+    fun telemetryIsReadByColumnNameWithGapsKept() {
+        val d = Telemetry.parse("""{"cols":["t","hot","npu","npu_mem","cpu","ram","models","later"],"every_s":300,"on":false,
+            "rows":[[1000,70.2,37,25,9.3,23.2,2,1],[1060,null,null,null,null,null,0,1]]}""")
+        assertEquals(2, d.rows.size)
+        assertEquals(300, d.everySec)
+        assertEquals(false, d.on)
+        assertEquals(1_000_000L, d.rows[0].at)
+        assertEquals(70.2, d.rows[0].hot, 1e-9)
+        assertEquals(2, d.rows[0].models)
+        assertEquals(true, d.rows[1].hot.isNaN())
+        assertEquals(Triple(70.2, 70.2, 70.2), Telemetry.span(d.rows.map { it.hot }))
+        assertEquals(null, Telemetry.span(listOf(Double.NaN)))
+    }
+
+    @Test
+    fun theLastThreeSpeedTestsAreWholeRounds() {
+        fun r(at: Long, big: String) = SpeedRecord(at, big, "h", 5, 10.0, 20.0, 15.0, 3.0, 0)
+        val all = listOf(r(1, "a"), r(2, "b"), r(2, "c"), r(3, "d"), r(4, "e"))
+        assertEquals(listOf("e", "d", "b", "c"), lastSpeed(all).map { it.big })
+    }
+
+    @Test
     fun aSilentNasIsAskedAfter3And5And8MinutesThenTakenAsOff() {
         assertEquals(listOf(3, 5, 8, null), (1..4).map { HelperNas.minutesFor(it) })
     }

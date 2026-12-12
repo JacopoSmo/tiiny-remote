@@ -1962,3 +1962,40 @@ class Agent2911(unittest.TestCase):
         finally:
             agent.ALT_ACTIVE.clear()
             listener.close()
+
+    def test_telemetry_is_sampled_kept_and_thinned(self):
+        status = {"devices": [{"util_percent": 37, "mem_used_mb": 12256, "mem_total_mb": 49024}], "cpu": {"total_percent": 9.34},
+                  "memory": {"usage_percent": 23.2}, "occupants": [{"activate_model": [{}, {}]}]}
+        agent.save(agent.CONFIG_F, {"apps": {"normal": {"tiiny": {"url": "http://127.0.0.1:9", "api_key": "k"}, "automations": []}}})
+        agent.TELEMETRY.update(rows=[], pruned=time.time(), fails=0, pause=0)
+        agent.TEMPS.update(state="ready", at=int(time.time()), now={"a": 61.5, "b": 70.25})
+        try:
+            with mock.patch.object(agent, "tiiny", lambda *a, **k: status), mock.patch.object(agent, "TELEMETRY_F", os.path.join(agent.DATA, "telemetry-test.jsonl")):
+                agent.telemetry_tick()
+                row = agent.TELEMETRY["rows"][-1]
+                self.assertEqual(row[1:], [70.2, 37.0, 25.0, 9.3, 23.2, 2])
+                with open(agent.TELEMETRY_F, encoding="utf-8") as f:
+                    self.assertEqual(json.loads(f.read().strip()), row)
+                # Switched off in the app's setup: nothing is read.
+                agent.save(agent.CONFIG_F, {"apps": {"normal": {"tiiny": {"url": "http://127.0.0.1:9", "api_key": "k"}, "telemetry": False, "automations": []}}})
+                agent.telemetry_tick()
+                self.assertEqual(len(agent.TELEMETRY["rows"]), 1)
+            # Three misses in a row: an hour's rest.
+            agent.save(agent.CONFIG_F, {"apps": {"normal": {"tiiny": {"url": "http://127.0.0.1:9", "api_key": "k"}, "automations": []}}})
+
+            def down(*a, **k):
+                raise RuntimeError("off")
+            with mock.patch.object(agent, "tiiny", down):
+                for _ in range(3):
+                    agent.telemetry_tick()
+            self.assertGreater(agent.TELEMETRY["pause"], time.time() + 3000)
+            # A week is thinned to about 720 rows, and a stretch keeps its peak.
+            now = int(time.time())
+            agent.TELEMETRY["rows"] = [[now - 60 * (5000 - i), 50.0 + (40 if i == 2500 else 0), 1.0, 1.0, 1.0, 1.0, 1] for i in range(5000)]
+            out = agent.public_telemetry(168)
+            self.assertLessEqual(len(out["rows"]), 720)
+            self.assertEqual(max(r[1] for r in out["rows"]), 90.0)
+            self.assertEqual(len(agent.public_telemetry(1)["rows"]), 59)
+        finally:
+            agent.TELEMETRY.update(rows=None, pruned=0, fails=0, pause=0)
+            agent.TEMPS.update(state="starting", at=0, now={})

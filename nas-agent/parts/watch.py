@@ -296,4 +296,121 @@ def watch_loop():
             check_tick()
         except Exception as e:  # noqa: BLE001
             log(f"Night check: {e}")
+        try:
+            # Once a minute, whatever this loop's own pace.
+            if time.time() - TELEMETRY.get("last", 0) >= 55:
+                TELEMETRY["last"] = time.time()
+                telemetry_tick()
+        except Exception as e:  # noqa: BLE001
+            log(f"Telemetry: {e}")
         time.sleep(WATCH_EVERY_S)
+
+
+# ---------- Telemetry (2.9.11): the Tiiny's load and heat, once a minute, kept 7 days ----------
+
+TELEMETRY_F = os.path.join(DATA, "telemetry.jsonl")
+TELEMETRY_KEEP_S = 7 * 24 * 3600
+TELEMETRY = {"rows": None, "pruned": 0, "fails": 0, "pause": 0}
+TELEMETRY_LOCK = threading.Lock()
+# A row: [time, hottest °C, NPU %, NPU memory %, CPU %, RAM %, models loaded]; None where it wasn't read.
+TELEMETRY_COLS = ("t", "hot", "npu", "npu_mem", "cpu", "ram", "models")
+
+
+def telemetry_rows():
+    """The rows kept, read from the file once (a damaged line is skipped)."""
+    with TELEMETRY_LOCK:
+        if TELEMETRY["rows"] is None:
+            rows, floor = [], time.time() - TELEMETRY_KEEP_S
+            try:
+                with open(TELEMETRY_F, encoding="utf-8") as f:
+                    for line in f:
+                        try:
+                            r = json.loads(line)
+                            if isinstance(r, list) and len(r) == len(TELEMETRY_COLS) and r[0] > floor:
+                                rows.append(r)
+                        except ValueError:
+                            pass
+            except OSError:
+                pass
+            TELEMETRY["rows"] = rows
+        return TELEMETRY["rows"]
+
+
+def telemetry_sample():
+    """One reading of the Tiiny's own status (read-only, one short request) with the temperatures already read."""
+    t = int(time.time())
+    hot = None
+    if TEMPS["state"] == "ready" and t - TEMPS["at"] < 3 * TEMP_EVERY_S and TEMPS["now"]:
+        hot = max(TEMPS["now"].values())
+    s = tiiny("/api/v1/npu/status", timeout=8, retries=False)
+    dev = (s.get("devices") or [{}])[0] if isinstance(s.get("devices"), list) and s.get("devices") else {}
+
+    def num(v):
+        return round(float(v), 1) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    total = dev.get("mem_total_mb")
+    mem = num(100.0 * dev["mem_used_mb"] / total) if isinstance(dev.get("mem_used_mb"), (int, float)) and total else None
+    occ = s.get("occupants") if isinstance(s.get("occupants"), list) else []
+    models = sum(len(o.get("activate_model") or []) for o in occ if isinstance(o, dict))
+    return [t, num(hot), num(dev.get("util_percent")), mem, num((s.get("cpu") or {}).get("total_percent")),
+            num((s.get("memory") or {}).get("usage_percent")), models]
+
+
+def telemetry_tick():
+    """Called once a minute. Off without a Tiiny, or when the app's setup says "telemetry": false. After three misses
+    in a row it rests for an hour (a Tiiny that is off isn't asked every minute)."""
+    cs = configs()
+    app = next((a for a in sorted(cs, key=lambda a: (a != "normal", a)) if ((cs[a] or {}).get("tiiny") or {}).get("url")), None)
+    if app is None:
+        return
+    CTX.app = app  # this thread works for whichever app was last checked: the Tiiny asked is the normal app's first
+    if config().get("telemetry") is False:
+        return
+    now = time.time()
+    if now < TELEMETRY["pause"]:
+        return
+    try:
+        row = telemetry_sample()
+    except Exception:  # noqa: BLE001 (the Tiiny off, locked or busy: no row for this minute)
+        TELEMETRY["fails"] += 1
+        if TELEMETRY["fails"] >= 3:
+            TELEMETRY.update(fails=0, pause=now + 3600)
+        return
+    TELEMETRY["fails"] = 0
+    rows = telemetry_rows()
+    with TELEMETRY_LOCK:
+        rows.append(row)
+        floor = now - TELEMETRY_KEEP_S
+        try:
+            if now - TELEMETRY["pruned"] > 6 * 3600:
+                # Now and then the file is written afresh without what is older than 7 days.
+                rows[:] = [r for r in rows if r[0] > floor]
+                tmp = TELEMETRY_F + ".tmp"
+                with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+                    f.write("".join(json.dumps(r) + "\n" for r in rows))
+                os.replace(tmp, TELEMETRY_F)
+                TELEMETRY["pruned"] = now
+            else:
+                with open(os.open(TELEMETRY_F, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a", encoding="utf-8") as f:
+                    f.write(json.dumps(row) + "\n")
+        except OSError as e:
+            log(f"Telemetry: couldn't be written ({e})")
+
+
+def public_telemetry(hours):
+    """The rows of the last [hours] (at most 7 days), thinned to at most about 720 so a week is as light as an hour:
+    of each stretch the hottest and busiest reading is kept, so a short peak still shows."""
+    hours = max(1, min(int(hours), TELEMETRY_KEEP_S // 3600))
+    floor = time.time() - hours * 3600
+    with TELEMETRY_LOCK:
+        rows = [r for r in (TELEMETRY["rows"] or []) if r[0] > floor]
+    step = max(1, -(-len(rows) // 720))
+    out = []
+    for i in range(0, len(rows), step):
+        chunk = rows[i:i + step]
+        best = [chunk[-1][0]]
+        for c in range(1, len(TELEMETRY_COLS)):
+            vals = [r[c] for r in chunk if r[c] is not None]
+            best.append(max(vals) if vals else None)
+        out.append(best)
+    return {"cols": list(TELEMETRY_COLS), "every_s": TEMP_EVERY_S * step, "hours": hours, "rows": out,
+            "on": config().get("telemetry") is not False}

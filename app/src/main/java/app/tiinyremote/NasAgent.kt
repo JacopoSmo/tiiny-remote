@@ -334,6 +334,8 @@ object NasAgent {
             // The address as the app itself uses it (http:// added, a trailing /v1 taken off), else the NAS can't use it.
             .put("tiiny", JSONObject().put("url", TiinyApi.normalize(s.tiinyUrl)).put("api_key", s.apiKey).apply { if (s.tiinyUrlAlt.isNotBlank()) put("url_alt", TiinyApi.normalize(s.tiinyUrlAlt)) })
             .put("searx_url", s.searxUrl)
+            // 📈 Telemetry on the NAS (2.9.11): off means the agent reads nothing more.
+            .put("telemetry", Telemetry.on(ctx))
             // "Only SearXNG" holds on the NAS too (agent 2.9.9): its headlines then come from SearXNG alone.
             .put("search_mode", s.searchMode)
             // Every account; "imap" (the first) is for agents older than 2.6, which read only one.
@@ -432,6 +434,9 @@ object NasAgent {
     } catch (e: MediaException) {
         if (e.message?.contains("HTTP 404") == true) null else throw e
     }
+
+    /** The Tiiny's heat and load of the last [hours], as the agent kept them (2.9.11). */
+    fun telemetry(c: Connectors, hours: Int): Telemetry.Data = Telemetry.parse(call(c, "GET", "/telemetry?hours=$hours", timeoutSec = 30, log = false).second)
 
     /** Sends a job; [whenToRun] "now" or "night". An agent older than 2.0 has no jobs: said so. */
     fun addJob(c: Connectors, kind: String, whenToRun: String, title: String, spec: JSONObject, about: String = ""): NasJob = try {
