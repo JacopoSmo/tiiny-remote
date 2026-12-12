@@ -45,6 +45,11 @@ data class ModelInfo(
     val sizeBytes: Long = 0,
     /** While loading: how far (%), when the Tiiny says (5.8.21); null otherwise. */
     val loadProgress: Int? = null,
+    /**
+     * The model's context window in tokens, where the Tiiny's list of installed models gives one (5.8.31; the Store's
+     * list does, as "context_window"). null: not said, and nothing is cut to it.
+     */
+    val contextWindow: Int? = null,
 ) {
     /** Can reason before answering ("Thinking"). */
     val thinks get() = isChat && (thinkingSupported || "Reasoning" in supported)
@@ -552,6 +557,7 @@ class TiinyApi(url: String, private val key: String) {
                     needUpdate = m.optBoolean("need_update", false),
                     versionLabel = m.optString("version_label").takeIf { it != "null" } ?: "",
                     sizeBytes = m.optLong("total_size", m.optLong("size", 0)),
+                    contextWindow = m.optInt("context_window", 0).takeIf { it > 0 },
                 )
             )
         }
