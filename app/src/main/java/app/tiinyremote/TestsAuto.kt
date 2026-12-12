@@ -424,8 +424,13 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thi
  * The grader's reply for one task (it may think first: that's where careful grading happens). Room for thinking
  * over nine long answers, streamed: with less, the long tasks (summary, code, the letter) came back ungraded.
  */
-internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: String = "", answers: Int = 1): String {
-    val room = gradeRoom(answers, reasoning = title.contains("reason", ignoreCase = true), long = prompt.length >= LONG_GRADE_CHARS)
+internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: String = "", answers: Int = 1, context: Int? = null): String {
+    val reasoning = title.contains("reason", ignoreCase = true)
+    val long = prompt.length >= LONG_GRADE_CHARS
+    val full = gradeRoom(answers, reasoning, long)
+    val room = gradeRoom(answers, reasoning, long, context, prompt.length)
+    val most = mostGradeRoom(answers, context, prompt.length)
+    if (room < full) ApiLog.add("Quality test: grading $title: $room tokens of room instead of $full, what the grader's context window of $context leaves", "Test")
     // The fixed seed for the grader too (5.8.28): the same answers get the same grades next month.
     val body = JSONObject().put("model", judge).put("stream", true).put("max_tokens", room).put("seed", QUALITY_SEED)
         .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
@@ -445,9 +450,9 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
     )
     if (!empty || qualityStop) return first
     // Thought to the cap and wrote nothing: once more with the most room, before grading without thinking.
-    if (done.finish == "length" && room < MAX_GRADE_ROOM) {
-        ApiLog.add("Quality test: grading $title: the thinking used up its room; again with ${MAX_GRADE_ROOM / 1000}k", "Test")
-        body.put("max_tokens", MAX_GRADE_ROOM)
+    if (done.finish == "length" && room < most) {
+        ApiLog.add("Quality test: grading $title: the thinking used up its room; again with ${most / 1000}k", "Test")
+        body.put("max_tokens", most)
         // Not just the same thinking for longer (5.8.28): a penalty against repeating, the way out of a loop.
         body.put("presence_penalty", 0.5)
         val more = Work.labelled("Quality test: grading $title (more room)") { c.streamChat(body, { _, _ -> }, { qualityStop }) }.content
@@ -478,6 +483,10 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
     _quality.value = "Testing…"
     Background.set(app, "quality", "Quality test · " + if (models.isEmpty()) "${judge.name}'s own answers" else count(models.size, "model"))
     scope.launch {
+        // What the test has so far (5.8.31), kept when it is stopped or fails: every finished answer and grade. Before,
+        // a stop after two hours of answers kept nothing. Only for a fresh test: one asked again adds to an earlier
+        // result, which stays as it was when this run doesn't finish.
+        val part = java.util.concurrent.atomic.AtomicReference<QualityRaw?>(null)
         try {
             val raw = withContext(Dispatchers.IO) {
                 val c = client().also { qualityClient = it }
@@ -516,6 +525,8 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                                 ApiLog.add("Quality test: ${m.name}, ${task.title}: no answer (${e.message})", "Test", isProblem = true)
                                 QualityAnswer(task.id, m.testKey, "", 0.0)
                             }
+                            // Not the answer a stop cut short: that one isn't kept.
+                            if (again == null && !qualityStop) part.set(QualityRaw(judge.testKey, ArrayList(answers), emptyMap(), emptyMap(), set.id))
                         }
                     }
                     if (qualityStop) throw MediaException("Stopped")
@@ -542,6 +553,13 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                     // grader; grouped so each grader loads once.
                     val graders = taskGraders(set, knownModels)
                     val graderOf = { t: QualityTask -> graders[t.id]?.first ?: judge }
+                    fun keepSoFar() {
+                        if (again != null || qualityStop) return
+                        val got = verdicts.filterValues { it.isNotBlank() }
+                        part.set(QualityRaw(judge.testKey, ArrayList(answers), HashMap(order), got, set.id,
+                            judges = got.keys.mapNotNull { id -> graders[id]?.first?.testKey?.let { id to it } }.toMap()))
+                    }
+                    keepSoFar()
                     val toGrade = tasks.filter { it !in keep && it !in checked }
                     for ((g, its) in toGrade.groupBy { graderOf(it).id }.map { (_, l) -> graderOf(l.first()) to l }) {
                         if (qualityStop) break
@@ -567,12 +585,13 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                             })
                             order[task.id] = shown
                             verdicts[task.id] = try {
-                                grade(c, g.id, prompt, task.title, shown.size)
+                                grade(c, g.id, prompt, task.title, shown.size, g.contextWindow)
                             } catch (e: Exception) {
                                 if (qualityStop) throw e
                                 ApiLog.add("Quality test: grading ${task.title} failed (${e.message})", "Test", isProblem = true)
                                 ""
                             }
+                            keepSoFar()
                         }
                     }
                     if (qualityStop) throw MediaException("Stopped")
@@ -608,7 +627,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                                 labels[j] to (answers.firstOrNull { it.task == task.id && it.model == m }?.text ?: "")
                             })
                             verdicts2[task.id] = try {
-                                grade(c, s2.id, prompt, task.title, shown.size)
+                                grade(c, s2.id, prompt, task.title, shown.size, s2.contextWindow)
                             } catch (e: Exception) {
                                 if (qualityStop) throw e
                                 ""
@@ -641,8 +660,24 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
             ApiLog.add("Quality test: " + out.replace("\n", " | "), "Test")
             Notifier.done(app, "Quality test finished", out)
         } catch (e: Exception) {
-            _quality.value = if (qualityStop) "Quality test stopped: nothing was graded." else "Quality test failed: ${e.message}"
-            ApiLog.add(if (qualityStop) "Quality test stopped" else "Quality test failed: ${e.message}", "Test", isProblem = !qualityStop)
+            val stopped = qualityStop
+            val head = if (stopped) "Quality test: stopped by you" else "Quality test failed: ${e.message}"
+            // The finished answers and grades are kept as an incomplete test: "Ask only these again" completes it.
+            val kept = part.get()?.takeIf { r -> r.answers.any { it.text.isNotBlank() } }
+            val out = try {
+                kept?.let { keepQuality(it, "phone", started = startedAt) }
+            } catch (e2: Exception) {
+                ApiLog.add("Quality test: what it had couldn't be kept (${e2.message})", "Test", isProblem = true)
+                null
+            }
+            val n = kept?.answers?.count { it.text.isNotBlank() } ?: 0
+            val g = kept?.verdicts?.size ?: 0
+            _quality.value = when {
+                out != null -> "$head. Kept: $n answer${if (n != 1) "s" else ""} and $g grade${if (g != 1) "s" else ""}; the rest can be asked from the note below.\n$out"
+                again != null -> "$head. The earlier results stay as they were."
+                else -> "$head. Nothing was finished yet, so nothing is kept."
+            }
+            ApiLog.add(head + (if (out != null) "; $n answers and $g grades kept" else ""), "Test", isProblem = !stopped)
         } finally {
             qualityStop = false
             qualityClient = null

@@ -49,7 +49,7 @@ import org.json.JSONObject
  * model and TiinyOS version (📊 Statistics).
  */
 object TempTest {
-    const val MAX_MODELS = 9
+    const val MAX_MODELS = 12  // 5.8.31 (9 before)
 
     const val QUESTION = "Three friends split a bill of 87.60 francs. Anna pays twice as much as Ben, and Cara pays 10 francs " +
         "less than Anna. How much does Ben pay? Give the amount in francs on the last line."

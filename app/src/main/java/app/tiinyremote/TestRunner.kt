@@ -27,11 +27,29 @@ internal const val GRADE_ROOM = 6000
 
 /** Who "graded" a set checked entirely by code (the quick check). */
 internal const val CHECKED_BY = "the app"
-internal fun gradeRoom(answers: Int, reasoning: Boolean = false, long: Boolean = false): Int {
+internal fun gradeRoom(answers: Int, reasoning: Boolean = false, long: Boolean = false, context: Int? = null, chars: Int = 0): Int {
     val base = GRADE_ROOM + 1500 * (answers - 1).coerceAtLeast(0)
-    // Reasoning, or long answers whatever the task is called: twice the room, 16,000 to 32,000 (5.7.12): grading
-    // nine answers to the reasoning task thought past 16,000 and wrote nothing.
-    return if (reasoning || long) (2 * base).coerceIn(16000, MAX_GRADE_ROOM) else minOf(16000, base)
+    val room = when {
+        // Ten to twelve answers side by side (5.8.31, agent 2.9.12: the pickers take twelve): the rule runs on at
+        // 1,500 tokens an answer, to 24,000 for twelve, twice that for a reasoning task or long answers.
+        answers >= 10 -> minOf(WIDE_GRADE_ROOM, GRADE_ROOM + 1500 * answers).let { if (reasoning || long) 2 * it else it }
+        // Reasoning, or long answers whatever the task is called: twice the room, 16,000 to 32,000 (5.7.12): grading
+        // nine answers to the reasoning task thought past 16,000 and wrote nothing.
+        reasoning || long -> (2 * base).coerceIn(16000, MAX_GRADE_ROOM)
+        else -> minOf(16000, base)
+    }
+    // Never more than the grader's context window has left after the prompt (about 3 characters a token), where the
+    // Tiiny says how large it is.
+    return if (context != null && context > 0) minOf(room, context - chars / 3 - 500).coerceAtLeast(2000) else room
+}
+
+/** The room for twelve answers side by side; a reasoning task or long answers get twice this. */
+internal const val WIDE_GRADE_ROOM = 24000
+
+/** The most a grading may be given once more after an empty one at its cap, for this many answers and this grader. */
+internal fun mostGradeRoom(answers: Int, context: Int? = null, chars: Int = 0): Int {
+    val most = if (answers >= 10) 2 * WIDE_GRADE_ROOM else MAX_GRADE_ROOM
+    return if (context != null && context > 0) minOf(most, context - chars / 3 - 500).coerceAtLeast(2000) else most
 }
 
 /** The most room a grading gets: also what an empty grading at its cap is given once more. */

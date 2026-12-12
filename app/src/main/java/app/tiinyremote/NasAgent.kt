@@ -369,6 +369,19 @@ object NasAgent {
                     s.decisionModel.takeIf { s.keepDecide && it.isNotBlank() },
                 )))
                 .put("prefixes", JSONArray(if (s.keepDecide && s.decisionModel.isBlank()) listOf("vllm-sr/d3") else emptyList())))
+            // The helper for automations (agent 2.9.12): beside which main models your helper is worth it, by the app's
+            // own rule for the helper on Auto (measured by the speed test: at least 25% faster than the main model).
+            // For those the agent lets the helper condense long web pages, when it is loaded. Empty: never.
+            .put("helpers", JSONObject().apply {
+                if (s.helperOn && s.helperModel.isNotBlank()) {
+                    val p = ctx.getSharedPreferences("tiiny_remote_studio", Context.MODE_PRIVATE)
+                    val h = p.getFloat("speed_${s.helperModel}", 0f)
+                    if (h > 0f) for ((k, v) in p.all) {
+                        val id = k.removePrefix("speed_")
+                        if (k.startsWith("speed_") && id != s.helperModel && v is Float && v > 0f && h >= v * SpeedMath.PAGE_RULE) put(id, s.helperModel)
+                    }
+                }
+            })
         // The same config again within a minute (Save, then Test) isn't sent twice; a change always is.
         val sum = cfg.toString().hashCode()
         if (sum == lastSent && System.currentTimeMillis() - lastSentAt < 60_000) return
@@ -458,7 +471,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.11"
+    const val NEWEST = "2.9.12"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)
