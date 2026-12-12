@@ -122,6 +122,7 @@ fun ScaledAlertDialog(
 ) {
     // While a dialog is open, "deleted · Undo" shows inside it (the bar below would sit behind its dimmed backdrop).
     val pending by UndoLayer.current.collectAsState()
+    val noted by NoteLayer.current.collectAsState()
     androidx.compose.runtime.DisposableEffect(Unit) {
         UndoLayer.open.value++
         onDispose { UndoLayer.open.value-- }
@@ -133,11 +134,12 @@ fun ScaledAlertDialog(
         dismissButton = dismissButton?.let { b -> { AppScale(b) } },
         icon = icon?.let { i -> { AppScale(i) } },
         title = title?.let { t -> { AppScale(t) } },
-        text = if (text == null && pending == null) null else {
+        text = if (text == null && pending == null && noted == null) null else {
             {
                 AppScale {
                     // Undo first: a text that fills the dialog (a scrolled list) can't push it out of sight.
                     androidx.compose.foundation.layout.Column {
+                        NoteInline()
                         UndoInline()
                         text?.invoke()
                     }

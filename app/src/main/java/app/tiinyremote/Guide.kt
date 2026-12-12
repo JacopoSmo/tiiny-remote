@@ -249,6 +249,7 @@ fun GuideOverlay(title: String, steps: List<GuideStep>, onClose: () -> Unit) {
         // card's padding for it was zero: Next couldn't be reached (5.8.29).
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, decorFitsSystemWindows = false),
     ) { AppScale {
+    NotesAsToasts()
     Box(
         Modifier
             .fillMaxSize()

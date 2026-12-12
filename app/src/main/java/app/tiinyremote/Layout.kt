@@ -319,10 +319,11 @@ fun TonightButton(onClick: () -> Unit, enabled: Boolean = true, outlined: Boolea
         }
     }
     val grey = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    val act = { if (why != null) android.widget.Toast.makeText(ctx, why, android.widget.Toast.LENGTH_LONG).show() else onClick() }
-    val label: @Composable () -> Unit = { if (why != null) Text("🌙 Tonight", color = grey) else BtnLabel("Tonight", symbol = "🌙") }
-    if (outlined) androidx.compose.material3.OutlinedButton(onClick = act, enabled = enabled || why != null, modifier = modifier.hint(TONIGHT_NOTE)) { label() }
-    else androidx.compose.material3.TextButton(onClick = act, enabled = enabled || why != null, modifier = modifier.hint(TONIGHT_NOTE)) { label() }
+    val act = { why?.let { WhyOff.say(ctx, it) } ?: onClick() }
+    // One note (5.8.31): the label's own. The button had a second one around it, and the two came at once.
+    val label: @Composable () -> Unit = { if (why != null) Text("🌙 Tonight", color = grey) else BtnLabel("Tonight", symbol = "🌙", note = TONIGHT_NOTE) }
+    if (outlined) androidx.compose.material3.OutlinedButton(onClick = act, enabled = enabled || why != null, modifier = if (why != null) modifier.hint(TONIGHT_NOTE) else modifier) { label() }
+    else androidx.compose.material3.TextButton(onClick = act, enabled = enabled || why != null, modifier = if (why != null) modifier.hint(TONIGHT_NOTE) else modifier) { label() }
 }
 
 

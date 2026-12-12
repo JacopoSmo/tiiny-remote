@@ -257,6 +257,7 @@ internal fun GalleryImagePicker(
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Card {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                NoteInline()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (chosen.isEmpty()) "Pick an image from the Gallery" else "${chosen.size} of up to $most chosen",
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
