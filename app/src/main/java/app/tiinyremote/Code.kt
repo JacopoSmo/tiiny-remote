@@ -550,11 +550,21 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
     // A file that looks secret (.env, a key, a token or password in it): no screenshots while it's open (5.8.22).
     val secret = remember(name, text) { SecretFiles.looksSecret(name, text) }
     SecureWhile(secret)
+    // Unsaved edits aren't dropped by a tap beside the window, ✕ or Back (5.8.31): asked first.
+    var askLeave by remember { mutableStateOf(false) }
+    val leave = { if (text != (original ?: "")) askLeave = true else onClose() }
+    if (askLeave) ScaledAlertDialog(
+        onDismissRequest = { askLeave = false },
+        title = { Text("Close without saving?") },
+        text = { Text("What you changed in this file isn't saved yet.") },
+        confirmButton = { DangerButton("Discard changes", onClick = { askLeave = false; onClose() }, note = "Close the file; your changes are lost") },
+        dismissButton = { TextButton(onClick = { askLeave = false }) { BtnLabel("Keep editing", symbol = "✎", note = "Back to the file, nothing is lost") } },
+    )
     ScaledAlertDialog(
-        onDismissRequest = onClose,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        onDismissRequest = leave,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
         modifier = Modifier.fillMaxWidth(0.96f),
-        title = { ClosableTitle(onClose) { Text(if (path.isEmpty()) "New file" else path, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        title = { ClosableTitle(leave) { Text(if (path.isEmpty()) "New file" else path, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (path.isEmpty()) OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Path, e.g. index.html or src/app.py") })

@@ -189,6 +189,8 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         try {
             CodeSeal.writeText(File(meta(p), "chat.json"), a.toString())
         } catch (e: Exception) {
+            // Logged (5.8.31; swallowed before): the conversation in Code isn't kept past this start.
+            ApiLog.add("Code: the conversation couldn't be saved (${e.javaClass.simpleName} ${e.message.orEmpty().take(120)})", "Code", isProblem = true)
         }
     }
 
@@ -239,7 +241,14 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val p = _current.value ?: return false
         val f = safe(p, path) ?: run { _note.value = "That path isn't allowed."; return false }
         if (isNew && f.exists()) { _note.value = "There's already a file called ${path.trim()}: open it from Files instead."; return false }
-        CodeSeal.writeText(f, text)
+        try {
+            CodeSeal.writeText(f, text)
+        } catch (e: Exception) {
+            // Said, not thrown on the screen's thread (5.8.31: a full phone ended the app here).
+            _note.value = "Couldn't save ${path.trim()}: ${e.message ?: e.javaClass.simpleName}. Is the phone's storage full?"
+            ApiLog.add("Code: saving ${path.trim()} failed: ${e.javaClass.simpleName} ${e.message.orEmpty().take(200)}", "Code", isProblem = true)
+            return false
+        }
         refreshFiles()
         return true
     }
@@ -818,6 +827,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { partsPutBack(p, steps) } }
                 show((if (_msgs.value.last().text.isEmpty()) "" else "\n\n") + "Error: ${e.message}")
             } finally {
+                if (halt.get()) ApiLog.add("Code: ■ stopped by you", "Code")
                 record?.invoke()
                 _msgs.value = _msgs.value.dropLast(1) + _msgs.value.last().let { it.copy(text = it.text.trim(), steps = steps.toList()) }
                 saveMsgs(p)
@@ -1035,6 +1045,10 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             _note.value = "Owner and repository: letters, digits, - _ and . only."
             return false
         }
+        if (!branchOk(branch.trim())) {
+            _note.value = "Branch: letters, digits, - _ . and / only, without \"..\"."
+            return false
+        }
         val old = gitTarget()
         val same = old != null && old.owner == owner.trim() && old.repo == repo.trim()
         val sameBranch = same && old!!.branch == branch.trim().ifBlank { "main" }
@@ -1044,7 +1058,13 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A branch (or a file path) in a GitHub API path: each part encoded, the slashes kept ("feature/x", "my file.js"). */
-    private fun seg(b: String) = b.split('/').joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+    // A part that is "." or ".." (or empty) is left out (5.8.31): kept, it led the request, with its token, to another
+    // of GitHub's addresses than the one meant.
+    private fun seg(b: String) = b.split('/').filter { it.isNotBlank() && it != "." && it != ".." }
+        .joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+
+    /** A branch name GitHub could have: no "..", no part that is only dots, nothing a web address would read as a sign. */
+    private fun branchOk(b: String) = b.isBlank() || (Regex("[A-Za-z0-9_./-]{1,200}").matches(b) && ".." !in b && b.split('/').none { it.isBlank() || it.all { c -> c == '.' } })
 
     private class Gh(val code: Int, val text: String) {
         val ok get() = code in 200..299
@@ -1178,7 +1198,10 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val head = ref.json().optJSONObject("object")?.optString("sha") ?: return@github "Couldn't push: no branch ${t.branch}."
         val baseTree = gh("GET", "$repo/git/commits/$head").takeIf { it.ok }?.json()?.optJSONObject("tree")?.optString("sha")
             ?: return@github "Couldn't push: couldn't read the branch."
-        val remoteItems = gh("GET", "$repo/git/trees/$baseTree?recursive=1").takeIf { it.ok }?.json()?.optJSONArray("tree")?.let { a ->
+        val treeNow = gh("GET", "$repo/git/trees/$baseTree?recursive=1").takeIf { it.ok }?.json()
+        // A list GitHub cut short would make files look missing there (5.8.31; Pull already checked this).
+        if (treeNow?.optBoolean("truncated", false) == true) return@github "Couldn't push: the repository is too big for GitHub to list in one go."
+        val remoteItems = treeNow?.optJSONArray("tree")?.let { a ->
             (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("type") == "blob" }
         } ?: emptyList()
         val remote = remoteItems.associate { it.optString("path") to it.optString("sha") }
@@ -1444,9 +1467,12 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Copies a repository into a new project (text files up to 300 KB, at most 400; pictures and other binaries are left out). */
     fun importRepo(spec: String, branch: String) = github("Getting the repository…") {
-        val m = Regex("(?:github\\.com/)?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\\.git)?/?$").find(spec.trim())
+        // The owner and repository are the first two parts (5.8.31): of a link to a branch or an issue
+        // (…/owner/repo/tree/main, …/issues/3) the last two were taken ("tree/main", "issues/3").
+        val m = Regex("^(?:https?://)?(?:www\\.)?(?:github\\.com/)?([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\\.git)?(?:/.*)?$").find(spec.trim())
             ?: return@github "Write it as owner/repository (or paste its github.com link)."
         val (owner, name) = m.destructured
+        if (owner.startsWith(".") || name.startsWith(".") || !branchOk(branch.trim())) return@github "That isn't a repository's name (or its branch has signs GitHub doesn't allow)."
         val info = gh("GET", "/repos/$owner/$name")
         if (!info.ok) return@github "Couldn't open $owner/$name: ${why(info)}"
         val br = branch.trim().ifBlank { info.json().optString("default_branch", "main") }

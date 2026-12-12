@@ -260,7 +260,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val now = System.currentTimeMillis()
         if (now - otherTried < 120_000) return false
         otherTried = now
-        val there = withContext(Dispatchers.IO) { runCatching { TiinyApi(alt, st.apiKey).catalog() }.isSuccess }
+        // A Tiiny that answers "locked" there is there too (5.8.31): after a power cut it sat locked at its second
+        // address and wasn't found, so it wasn't unlocked by itself either. Unlocking keeps its own rule (home or VPN).
+        val there = withContext(Dispatchers.IO) {
+            runCatching { TiinyApi(alt, st.apiKey).catalog() }.let { it.isSuccess || (it.exceptionOrNull() as? TiinyException)?.kind == TiinyException.Kind.LOCKED }
+        }
         if (!there || settings.tiinyUrl != st.tiinyUrl) return false
         ApiLog.add("The Tiiny didn't answer at ${TiinyApi.normalize(st.tiinyUrl)}; it answers at ${TiinyApi.normalize(alt)}, its second address: using that one now (the two changed places in Settings → Tiiny)", "Device")
         saveSettings(settings.copy(tiinyUrl = alt, tiinyUrlAlt = st.tiinyUrl), said = "The Tiiny answers at its second address: using that one")
