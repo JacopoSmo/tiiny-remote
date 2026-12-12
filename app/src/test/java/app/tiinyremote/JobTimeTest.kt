@@ -59,6 +59,15 @@ class DerivedPerTestTest {
         assertEquals(true, d.rows[1].hot.isNaN())
         assertEquals(Triple(70.2, 70.2, 70.2), Telemetry.span(d.rows.map { it.hot }))
         assertEquals(null, Telemetry.span(listOf(Double.NaN)))
+        // 5.8.31: no watts from an agent that doesn't send them; the readings to share keep a gap empty.
+        assertEquals(true, d.rows[0].w.isNaN())
+        val w = Telemetry.parse("""{"cols":["t","hot","npu","npu_mem","cpu","ram","models","w"],"rows":[[1000,70.2,37,25,9.3,23.2,2,18.4],[1060,null,null,null,null,null,0,null]]}""")
+        assertEquals(18.4, w.rows[0].w, 1e-9)
+        val lines = Telemetry.readings(w).split("\n")
+        assertEquals("time,hottest_c,npu_w,npu_percent,npu_memory_percent,cpu_percent,ram_percent,models_loaded", lines[0])
+        assertEquals(true, lines[1].endsWith(",70.2,18.4,37.0,25.0,9.3,23.2,2"))
+        assertEquals(true, lines[2].endsWith(",,,,,,,0"))
+        assertEquals(true, Telemetry.summary(w, 1).contains("NPU power: low 18.4, average 18.4, high 18.4 W"))
     }
 
     @Test
