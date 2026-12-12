@@ -50,6 +50,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 helperTriedFor = null
                 return@launch
             }
+            // Not beside the load before an answer (5.8.30), and not for a helper that is loaded or loading by now.
+            if (_state.value.models.any { it.id == model.id && (it.running || it.status == "loading") }) return@launch
+            if (!HelperNas.loading.compareAndSet(false, true)) return@launch
             ApiLog.add("Helper: loading ${model.name} beside ${main.name} (the speed test found it at least 25% faster)", "Models")
             setWorking(model.id, true)
             try {
@@ -64,6 +67,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ApiLog.add("Helper: couldn't load ${model.name} by itself (${e.message})", "Models")
             } finally {
                 setWorking(model.id, false)
+                HelperNas.loading.set(false)
             }
         }
     }
@@ -229,6 +233,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 TiinyException.Kind.UNREACHABLE -> DeviceState.UNREACHABLE
                 TiinyException.Kind.NOT_FOUND, TiinyException.Kind.HTTP -> DeviceState.ERROR
             }
+            if (ds == DeviceState.UNREACHABLE && otherAddress(st)) return
             _state.update { it.copy(device = ds, deviceMessage = e.message ?: "") }
             StatusWidget.push(app, false, "", 0, when (ds) {
                 DeviceState.LOCKED -> "locked"
@@ -240,6 +245,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (ds == DeviceState.LOCKED) maybeAutoUnlock()
             connectedNote()
         }
+    }
+
+    private var otherTried = 0L
+
+    /**
+     * The Tiiny didn't answer at its address (5.8.30): if a second one is set and the Tiiny answers there with the same
+     * API key, the two change places and everything goes on at the one that works. Asked at most every 2 minutes:
+     * away from home without the VPN neither answers, and each try waits its 8 seconds. True: exchanged.
+     */
+    private suspend fun otherAddress(st: AppSettings): Boolean {
+        val alt = st.tiinyUrlAlt.trim()
+        if (alt.isEmpty() || TiinyApi.normalize(alt) == TiinyApi.normalize(st.tiinyUrl)) return false
+        val now = System.currentTimeMillis()
+        if (now - otherTried < 120_000) return false
+        otherTried = now
+        val there = withContext(Dispatchers.IO) { runCatching { TiinyApi(alt, st.apiKey).catalog() }.isSuccess }
+        if (!there || settings.tiinyUrl != st.tiinyUrl) return false
+        ApiLog.add("The Tiiny didn't answer at ${TiinyApi.normalize(st.tiinyUrl)}; it answers at ${TiinyApi.normalize(alt)}, its second address: using that one now (the two changed places in Settings → Tiiny)", "Device")
+        saveSettings(settings.copy(tiinyUrl = alt, tiinyUrlAlt = st.tiinyUrl), said = "The Tiiny answers at its second address: using that one")
+        return true
     }
 
     private var readyTried = 0L
@@ -891,7 +916,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         connectedNote()
     }
 
-    fun saveSettings(s: AppSettings) {
+    fun saveSettings(s: AppSettings, said: String? = "Saved") {
         store.save(s)
         // The NAS agent works with the Tiiny's address and key: it gets the new ones (when it's set up).
         if (AutoStore(app).connectors().nasReady) viewModelScope.launch(Dispatchers.IO) {
@@ -904,12 +929,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Only a new address or key makes the Tiiny's state unknown again; other settings keep "Online" as it is.
         val old = _state.value.settings
         val reconnect = s.tiinyUrl != old.tiinyUrl || s.apiKey != old.apiKey
-        if (TiinyApi.normalize(s.tiinyUrl) != TiinyApi.normalize(old.tiinyUrl)) Vpn.forgetHome(getApplication())
+        // A new address is another place until shown otherwise. The Tiiny's two addresses changing places isn't one.
+        val exchanged = old.tiinyUrlAlt.isNotBlank() && TiinyApi.normalize(s.tiinyUrl) == TiinyApi.normalize(old.tiinyUrlAlt)
+        if (TiinyApi.normalize(s.tiinyUrl) != TiinyApi.normalize(old.tiinyUrl) && !exchanged) Vpn.forgetHome(getApplication())
         _state.update { if (reconnect) it.copy(settings = s, device = DeviceState.CHECKING, deviceMessage = "") else it.copy(settings = s) }
         lastAutoUnlock = 0L
         autoUnlockFails = 0
         vpnPausedUntil = 0L
-        toast("Saved")
+        said?.let { toast(it) }
         refreshNow()
     }
 

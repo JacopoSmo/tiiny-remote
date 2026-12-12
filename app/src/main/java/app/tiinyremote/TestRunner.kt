@@ -432,6 +432,8 @@ class Tests(
     internal fun keepSystem(r: SystemReport) = prefs.edit().putString("system_last", r.json()).apply()
     /** The system test's checklist (Test → System test). */
     val system: StateFlow<SystemReport> = _system.asStateFlow()
+    /** The system test that runs now, by its start time; 0: none, or stopped (what a stopped one still reports is dropped). */
+    @Volatile internal var systemRun = 0L
 
     internal val _decision = MutableStateFlow<String?>(null)
 

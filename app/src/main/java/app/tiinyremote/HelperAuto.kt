@@ -64,6 +64,8 @@ internal object HelperNas {
     @Volatile private var off = false
     /** The line about a test on the NAS is in the log for this test. */
     @Volatile private var testSaid = false
+    /** The helper is being loaded by the app right now (before an answer, or beside the main model). */
+    val loading = java.util.concurrent.atomic.AtomicBoolean(false)
     /** What the chat shows while the helper waits; null: nothing to wait for. */
     val note = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
@@ -151,6 +153,10 @@ internal fun helperFirst(app: android.app.Application, c: DeviceClient, st: AppS
         HelperNas.note.value?.let { status("$it; the answer starts without it…") }
         return null
     }
+    // One load at a time (5.8.30): the other way the helper loads by itself stands back while this one runs. In 5.8.29
+    // both started in the same second, and the second wrote "would need another model unloaded" about a helper that
+    // was loading fine.
+    if (!HelperNas.loading.compareAndSet(false, true)) return null
     status("Loading the helper ${helper.name} first, then the answer…")
     ApiLog.add("Helper: loading ${helper.name} before the answer starts (beside ${main.name}: a load while it writes may upset the NPU)", "Models")
     return try {
@@ -159,6 +165,8 @@ internal fun helperFirst(app: android.app.Application, c: DeviceClient, st: AppS
     } catch (e: Exception) {
         ApiLog.add("Helper: couldn't load ${helper.name} first (${e.message}); the answer starts without it", "Models")
         null
+    } finally {
+        HelperNas.loading.set(false)
     }
 }
 

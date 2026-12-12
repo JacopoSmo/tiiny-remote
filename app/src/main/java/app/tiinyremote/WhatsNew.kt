@@ -22,6 +22,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.30" to listOf(
+            Item("📊", "Speed: last three tests", "Speed statistics list the latest tests one by one, as Quality and Decision do.", "systemtest", "Test"),
+            Item("🔌", "A second Tiiny address", "On Wi-Fi and a cable the Tiiny has two addresses: set both in Settings → Tiiny, and the one that answers is used. NAS agent 2.9.11.", "settings", "Settings"),
+            Item("🩺", "System test: Stop", "■ Stop ends the system test at once; the checks done stay."),
+            Item("⤒", "Up, out of the way", "The ⤒ button sits bottom right in a chat and no longer covers the last line."),
+        ),
         "5.8.29" to listOf(
             Item("🔌", "NAS agent 2.9.10", "Ends the \"timeout\"s: 2.9.9 left connections open after its answers. Update: Connectors → Set up NAS, step 5.", "automations", "Automate"),
             Item("⚡", "Helper, said aloud", "The chat says when the helper loads or waits for the NAS; a silent NAS is asked after 3, 5 and 8 minutes, then taken as off.", "chat", "Chat"),

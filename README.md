@@ -27,7 +27,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   beside a chat model it's at least 25% faster than (only if it fits). The **decision test**: chat and classification
   models (like d3) answer the same 18 questions on how deeply to think (a chat model gets the question quoted, to rate and not to answer; replies that answer instead are counted; follow-ups are rated with the question before), ranked with those at most 9% of the NPU first
   (a decision model stays loaded); the decision model is chosen there, with "Easy questions to the helper". The
-  **system test** checks every connection and setting at once, read-only, with why and what to do for each ✗ (the day's first one also writes the models installed and the Store to the log). The
+  **system test** checks every connection and setting at once, read-only, with why and what to do for each ✗ (the day's first one also writes the models installed and the Store to the log; ■ Stop ends it at once). The
   **temperature test** measures whether thinking and answering as two requests (so each can have its own temperature)
   costs time on your Tiiny, for up to 9 models in turn, on the phone or the NAS, with statistics per model and TiinyOS version.
   Every test says at its top when its results are out of date (a model or TiinyOS updated since). The **quality test**: up to 9 models answer the same tasks, graded blind by the best

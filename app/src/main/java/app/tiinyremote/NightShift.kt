@@ -51,7 +51,17 @@ object NightShift {
             val v = NasAgent.version(c)
             if (v.isNotBlank() && NasAgent.older(v, min)) throw MediaException("This needs NAS agent $min or newer; it's $v. " + NasAgent.updateHow)
         }
-        return NasAgent.addJob(c, kind, whenToRun, title, spec, about(kind, spec)).also {
+        val sent = try {
+            NasAgent.addJob(c, kind, whenToRun, title, spec, about(kind, spec))
+        } catch (e: Exception) {
+            // The answer may be what got lost, not the request (5.8.30, for tests run now since 5.8.29): if the NAS
+            // has this very job waiting or running, that's the one; sending again would queue it twice.
+            runCatching { NasAgent.jobs(c, log = false) }.getOrNull()
+                ?.filter { it.kind == kind && it.title == title && it.active && it.whenToRun == whenToRun }?.maxByOrNull { it.created }
+                ?.also { ApiLog.add("NAS agent: the NAS didn't answer the sending of \"$title\", but it has it: not sent again", "Automate") }
+                ?: throw e
+        }
+        return sent.also {
             val (key, units) = JobTime.units(kind, spec)
             JobTime.sent(ctx, it.id, key, units)
             ApiLog.add("NAS agent: \"$title\" sent (${if (whenToRun == "night") "for tonight" else "to run now"})", "Automate")

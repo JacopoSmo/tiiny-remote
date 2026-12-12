@@ -317,6 +317,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
     // Display changes save at once; they shouldn't reset what is being typed in the other fields.
     val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, easyToHelper = false, helperOn = true, autoHelper = false, decisionModel = "", keepPicks = emptyMap(), nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, explanations = true, showRecs = true, appLock = false, lockAfter = 0, hideRecents = false)
     var url by rememberDraft(formKey, "settings.url") { cur.tiinyUrl }
+    var urlAlt by rememberDraft(formKey, "settings.urlAlt") { cur.tiinyUrlAlt }
     var key by rememberDraft(formKey, "settings.key") { cur.apiKey }
     var host by rememberDraft(formKey, "settings.host") { cur.nasHost }
     var port by rememberDraft(formKey, "settings.port") { cur.nasPort.toString() }
@@ -337,6 +338,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
     // From the saved settings: fields this form doesn't show (speed test runs, helper options…) are kept as they are.
     fun current() = cur.copy(
         tiinyUrl = url.trim(),
+        tiinyUrlAlt = urlAlt.trim(),
         apiKey = key.trim(),
         nasHost = host.trim(),
         nasPort = port.toIntOrNull()?.takeIf { it in 1..65535 } ?: 22,
@@ -498,6 +500,16 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             finding?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) }
             findNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             found?.takeIf { it.size > 1 }?.let { hits -> Row { for (h in hits) TextButton(onClick = { url = h }, modifier = Modifier.hint("Use this address for the Tiiny")) { Text(h.removePrefix("http://")) } } }
+            OutlinedTextField(
+                value = urlAlt,
+                onValueChange = { urlAlt = it },
+                label = { Text("Second address (optional)") },
+                placeholder = { Text("http://192.168.x.x") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+            Explain("Second address: a Tiiny on Wi-Fi and on a network cable has two addresses. When the first doesn't answer and the second does, with the same API key, the app (and the NAS agent) uses the second and exchanges the two here.")
             SecretField(key, { key = it }, "API key (TiinyOS → Settings → API Key)")
             // Restart and power off: in the Tiiny's own section, beside its address and key.
             var powerAsk by remember { mutableStateOf<Boolean?>(null) } // true: restart, false: power off

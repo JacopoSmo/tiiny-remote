@@ -664,7 +664,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                             list.animateScrollToItem(to)
                         }
                     },
-                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).hint("Up: to the start of this message, then the ones before"),
+                    // Bottom right (5.8.30), above the button down when that shows: bottom left it lay over the start
+                    // of the last line (the status of an answer starting, a short message).
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = if (farUp) 56.dp else 8.dp).hint("Up: to the start of this message, then the ones before"),
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 ) { Text("⤒", style = MaterialTheme.typography.titleMedium) }
             }

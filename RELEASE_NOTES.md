@@ -10,6 +10,31 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.30 (NAS agent 2.9.11)
+
+Update the NAS agent to **2.9.11** with this version (Automate → Connectors → Set up NAS, step 5) if you use the
+Tiiny's second address.
+
+**Tiiny**
+- **A second address:** a Tiiny on Wi-Fi and on a network cable has two addresses. Settings → Tiiny takes both; when
+  the first doesn't answer and the second does, with the same API key, the app uses the second and exchanges the two
+  in the settings. The NAS agent (2.9.11) does the same for its own work.
+
+**Tests**
+- **Speed statistics: last three tests.** The latest tests one by one (when, pair, speeds, where), as in Quality and
+  Decision; the same list is in Share. It replaces 5.8.29's "Last test" column.
+- **Decision statistics** say for each of the last tests whether it was asked as now or as until 5.8.27 (5 of 18
+  beside 18 of 18 was the old way of asking beside the new).
+- **System test: ■ Stop.** Ends it at once with the checks done; the rest is one line, "stopped by you".
+- **The day's lists** leave the Store out when the app wrote it to the log that day already.
+- **A test "for tonight" the NAS didn't confirm** isn't queued a second time (as for tests run now since 5.8.29).
+- **A NAS job you stop or take out** is said so in the log.
+
+**Chat and helper**
+- **The ⤒ button** sits bottom right, above the button down: bottom left it covered the start of the last line.
+- **Helper:** one load at a time. In 5.8.29 the two ways it loads by itself could start in the same second, and the
+  log said "would need another model unloaded" about a helper that was loading fine.
+
 ## What's new in 5.8.29 (NAS agent 2.9.10)
 
 Update the NAS agent to **2.9.10** with this version (Automate → Connectors → Set up NAS, step 5): 2.9.9 left

@@ -287,6 +287,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(409, {"error": "empty", "had": had})
             apps[app] = cfg  # only this app's setup is replaced; the other app's stays as it is
             save(CONFIG_F, {"apps": apps})
+            ALT_ACTIVE.discard(app)  # the app says which of the Tiiny's addresses it reaches: that one first again
         log(f"Config received from the {app} app: {len(cfg.get('automations', []))} automation(s), "
             f"time zone {cfg.get('time_zone') or 'not sent'}")
         self.reply(200, {"ok": True})

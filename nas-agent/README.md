@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.10
+# Tiiny Remote NAS agent 2.9.11
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -68,12 +68,16 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.10#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.11#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.10 adds (with app 5.8.29): the encrypted connection is closed as soon as the answer is out (2.9.9 left it
+What 2.9.11 adds (with app 5.8.30): the Tiiny's second address. A Tiiny on Wi-Fi and on a network cable has two; when
+it can't be reached at the first and something answers at the second (the app sends both), the agent uses the second
+for everything until the app sends its setup again. The API key only goes to an address the app sent.
+
+What 2.9.10 added (with app 5.8.29): the encrypted connection is closed as soon as the answer is out (2.9.9 left it
 open, often for minutes; the app sent its next request into the old connection and gave up after 15 seconds with
 "timeout", most of all when removing a job right after reading its result); up to 128 connections may wait at once
 instead of 5; an answer that takes more than 5 seconds and a

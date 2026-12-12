@@ -332,7 +332,7 @@ object NasAgent {
         val cfg = JSONObject()
             .put("app", app)
             // The address as the app itself uses it (http:// added, a trailing /v1 taken off), else the NAS can't use it.
-            .put("tiiny", JSONObject().put("url", TiinyApi.normalize(s.tiinyUrl)).put("api_key", s.apiKey))
+            .put("tiiny", JSONObject().put("url", TiinyApi.normalize(s.tiinyUrl)).put("api_key", s.apiKey).apply { if (s.tiinyUrlAlt.isNotBlank()) put("url_alt", TiinyApi.normalize(s.tiinyUrlAlt)) })
             .put("searx_url", s.searxUrl)
             // "Only SearXNG" holds on the NAS too (agent 2.9.9): its headlines then come from SearXNG alone.
             .put("search_mode", s.searchMode)
@@ -453,7 +453,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.10"
+    const val NEWEST = "2.9.11"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)

@@ -1922,3 +1922,43 @@ class Agent2910(unittest.TestCase):
         finally:
             srv.shutdown()
             srv.server_close()
+
+
+class Agent2911(unittest.TestCase):
+    """2.9.11: the Tiiny's second address."""
+
+    def test_the_tiiny_is_found_at_its_other_address(self):
+        import socket
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(5)
+        port = listener.getsockname()[1]
+        dead, alive = "http://127.0.0.1:9", f"http://127.0.0.1:{port}"
+        asked = []
+
+        def http(url, data, headers, timeout, method=None):
+            asked.append(url)
+            if url.startswith(dead):
+                raise urllib.error.URLError(ConnectionRefusedError("refused"))
+            return 200, {}, b'{"data": []}'
+        cfg = {"apps": {"normal": {"tiiny": {"url": dead, "url_alt": alive, "api_key": "k"}, "automations": []}}}
+        agent.save(agent.CONFIG_F, cfg)
+        agent.ALT_ACTIVE.clear()
+        try:
+            with mock.patch.object(agent, "http", http), mock.patch.object(agent, "log", lambda *_: None):
+                self.assertEqual(agent.tiiny("/v1/models"), {"data": []})
+                self.assertEqual(asked, [dead + "/v1/models", alive + "/v1/models"])
+                # Everything that reads the setup now gets the address that answers.
+                self.assertEqual(agent.config()["tiiny"]["url"], alive)
+                asked.clear()
+                agent.tiiny("/v1/models")
+                self.assertEqual(asked, [alive + "/v1/models"])
+            # No second address: said as before, nothing exchanged.
+            agent.ALT_ACTIVE.clear()
+            agent.save(agent.CONFIG_F, {"apps": {"normal": {"tiiny": {"url": dead, "api_key": "k"}, "automations": []}}})
+            with mock.patch.object(agent, "http", http), self.assertRaises(RuntimeError):
+                agent.tiiny("/v1/models")
+            self.assertEqual(agent.ALT_ACTIVE, set())
+        finally:
+            agent.ALT_ACTIVE.clear()
+            listener.close()
