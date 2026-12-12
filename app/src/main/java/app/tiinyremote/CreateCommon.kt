@@ -53,7 +53,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -359,6 +358,7 @@ internal fun Field(value: String, onChange: (String) -> Unit, label: String, lin
             singleLine = lines == 1,
             minLines = lines,
             modifier = Modifier.fillMaxWidth(),
+            clear = lines == 1,  // the longer fields have their ✕ at the foot, below
         )
         // ✕ for the longer fields (prompts, texts): tap twice to clear.
         ClearX(lines > 1 && value.isNotEmpty(), { onChange("") }, Modifier.align(Alignment.BottomEnd))

@@ -20,7 +20,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -511,7 +510,7 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         if (custom != null) TextButton(onClick = { custom = null }) { BtnLabel("Reset", symbol = SIGN_REFRESH, note = "Back to the prompt built from the tags") }
     }
     Box {
-        OutlinedTextField(value = prompt, onValueChange = { custom = it }, minLines = 3, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = prompt, onValueChange = { custom = it }, minLines = 3, modifier = Modifier.fillMaxWidth(), clear = false)
         ClearX(prompt.isNotEmpty(), { custom = "" }, Modifier.align(Alignment.BottomEnd))
     }
     Hint("Foundation-1 works best with tag-style prompts at these exact tempos. No drums in this release.")
