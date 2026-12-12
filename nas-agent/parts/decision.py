@@ -357,9 +357,14 @@ def _run_job(j):
             nights[app]["jobs"].append(jid)
             with LOCK:
                 save(NIGHT_F, nights)
+        elif isinstance(cur.get("before"), list):
+            # Begun before and cut off by a restart of the agent (2.9.12): the models loaded before its FIRST start come
+            # back, not whatever the test had loaded when it was cut off.
+            before = [m for m in cur["before"] if isinstance(m, str)]
         else:
             try:
                 before = sorted(running_ids())
+                job_update(jid, before=before)
             except Exception:
                 before = None
         JOB_BEFORE[jid] = before if before is not None else (load(NIGHT_F, {}).get(app) or {}).get("before") or []
@@ -428,7 +433,7 @@ def _run_job(j):
                 job_update(jid, status="queued", started=0, progress="", summary=summary)
             else:
                 job_update(jid, status=status, finished=int(time.time() * 1000), progress="", summary=summary,
-                           files=result.get("files", []), fault=bool(fault))
+                           files=result.get("files", []), fault=bool(fault), before=None)
             if deleting:
                 with LOCK:
                     lst = load(JOBS_F, [])
@@ -454,24 +459,32 @@ def morning(app):
     if pending and night_open(config()):
         return
     load_back(n.get("before") or [])
-    done = [j for j in jobs_all() if j.get("id") in set(n.get("jobs") or [])]
-    lines = [f"{'✓' if j.get('status') == 'done' else '✗'} {j.get('title') or j.get('kind')}: {j.get('summary', '')}" for j in done]
-    if pending:
-        lines.append(f"{len(pending)} job(s) didn't fit in the night: they wait for the next one.")
-    text = "\n".join(lines) or "Nothing was done."
-    add_run({"id": uuid.uuid4().hex[:12], "automation_id": "night-shift", "app": app, "name": "Night shift",
-             "at": int(time.time() * 1000), "ok": all(j.get("status") == "done" for j in done), "text": text,
-             "where": "nas", "model": "", "steps": []})
-    # The push says how many (2.9.6): a job's title and summary can tell what you asked or read, and a public ntfy
-    # topic can be read by anyone who guesses it. The whole report is in Automate → Results.
-    ok_n = sum(1 for j in done if j.get("status") == "done")
-    notify("Night shift", f"{ok_n} of {len(done)} job(s) done" + (f", {len(pending)} wait for the next night" if pending else "") +
-           ". Tiiny Remote → Automate → Results has the report.")
+    listed = [j for j in jobs_all() if j.get("id") in set(n.get("jobs") or [])]
+    # Finished this night: a job cut off by the night's end waits again and is counted with those that wait (2.9.12).
+    done = [j for j in listed if j.get("status") not in ("queued", "running")]
+    if done:
+        def sign(j):
+            # A stop is a stop, not a failure.
+            return {"done": "✓", "stopped": "■"}.get(j.get("status"), "✗")
+        lines = [f"{sign(j)} {j.get('title') or j.get('kind')}: {j.get('summary', '')}" for j in done]
+        if pending:
+            lines.append(f"{len(pending)} job(s) didn't fit in the night: they wait for the next one.")
+        add_run({"id": uuid.uuid4().hex[:12], "automation_id": "night-shift", "app": app, "name": "Night shift",
+                 "at": int(time.time() * 1000), "ok": all(j.get("status") in ("done", "stopped") for j in done), "text": "\n".join(lines),
+                 "where": "nas", "model": "", "steps": []})
+        # The push says how many (2.9.6): a job's title and summary can tell what you asked or read, and a public ntfy
+        # topic can be read by anyone who guesses it. The whole report is in Automate → Results.
+        ok_n = sum(1 for j in done if j.get("status") == "done")
+        notify("Night shift", f"{ok_n} of {len(done)} job(s) done" + (f", {len(pending)} wait for the next night" if pending else "") +
+               ". Tiiny Remote → Automate → Results has the report.")
+    # Nothing finished (the only job removed, or all of them still waiting): no push and no "Nothing was done" result
+    # in Automate (2.9.12); the log line below says it.
     with LOCK:
         nights = load(NIGHT_F, {})
         nights.pop(app, None)
         save(NIGHT_F, nights)
-    log(f"Night shift of the {app} app ended: {len(done)} job(s)")
+    log(f"Night shift of the {app} app ended: {len(done)} job(s) finished" + (f", {len(pending)} wait for the next night" if pending else "")
+        + ("" if done else "; nothing to report, so no notice"))
 
 
 def tidy_jobs():

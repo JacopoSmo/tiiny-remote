@@ -274,8 +274,12 @@ def lookup(name, args, names=(), allowed=None):
         url = str(args.get("url", "")).strip()
         if not url.startswith(("http://", "https://")):
             return "Give a full address from web_search."
-        if allowed is not None and url not in allowed and not on_site(url, COMPARE_SITES):
-            return "Only addresses from this round's web_search results (or the benchmark sites) can be read."
+        if allowed is not None and url not in allowed:
+            # Not from this round's results: only a benchmark site's own page, over https and without anything after
+            # a "?" (2.9.12), so an address made up from a result's text can't carry words of the round along.
+            u = urllib.parse.urlsplit(url)
+            if not on_site(url, COMPARE_SITES) or u.scheme != "https" or u.query:
+                return "Only addresses from this round's web_search results (or a benchmark site's page, https, without a ?…) can be read."
         text = read_page(url, 300_000)
         want = [name_pattern(x) for x in names]
         keep = []

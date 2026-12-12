@@ -298,7 +298,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(409, {"error": "empty", "had": had})
             apps[app] = cfg  # only this app's setup is replaced; the other app's stays as it is
             save(CONFIG_F, {"apps": apps})
-            ALT_ACTIVE.discard(app)  # the app says which of the Tiiny's addresses it reaches: that one first again
+            # The app says which of the Tiiny's addresses it reaches: that one first again. Only when the addresses
+            # it sends have changed (2.9.12): every upload reset it, and where phone and NAS reach the Tiiny at
+            # different addresses each upload cost a failed call, a 4 s probe and a log line.
+            def pair(c):
+                t = c.get("tiiny") if isinstance(c.get("tiiny"), dict) else {}
+                return str(t.get("url") or "").strip(), str(t.get("url_alt") or "").strip()
+            if pair(cfg) != pair(before):
+                ALT_ACTIVE.discard(app)
         log(f"Config received from the {app} app: {len(cfg.get('automations', []))} automation(s), "
             f"time zone {cfg.get('time_zone') or 'not sent'}")
         self.reply(200, {"ok": True})
@@ -433,6 +440,29 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(409, {"error": "this automation is running already"})
         threading.Thread(target=run, args=(a, CTX.app), daemon=True).start()
         self.reply(202, {"started": True})
+
+
+def _safely(fn):
+    """A safety net for every request (2.9.12): an error nobody expected is answered with a 500 and its reason, and
+    logged; before, the connection just dropped and the app saw a timeout."""
+    def run(self):
+        try:
+            return fn(self)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            pass  # the app went away mid-answer
+        except Exception as e:  # noqa: BLE001
+            where = f"{self.command} {urllib.parse.urlsplit(self.path).path}"
+            log(f"{where}: {e.__class__.__name__}: {str(e)[:300]}")
+            log(traceback.format_exc(limit=4))
+            try:
+                self.reply(500, {"error": f"The NAS agent ran into an error ({e.__class__.__name__}: {str(e)[:200]}). Its log has the details."})
+            except Exception:  # noqa: BLE001 - an answer already begun can't be replaced
+                pass
+    return run
+
+
+for _m in ("do_GET", "do_PUT", "do_DELETE", "do_POST"):
+    setattr(Handler, _m, _safely(getattr(Handler, _m)))
 
 
 ROTATE = {"at": 0.0}

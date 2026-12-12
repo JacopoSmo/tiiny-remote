@@ -211,7 +211,11 @@ def read_temps():
         raise RuntimeError("The Tiiny can't be reached for this (port %d): %s" % (SSH_PORT, err[:200] or "no answer"))
     temps = parse_temps(r.stdout)
     if not temps:
-        raise RuntimeError("The Tiiny answered but listed no temperatures.")
+        # Said with its likely cause (2.9.12): the limited key line runs the sensor command whatever is asked; a key
+        # added without that limit logs in to a plain shell, which lists nothing, and could do anything on the Tiiny.
+        raise RuntimeError("The Tiiny let the agent's key in but listed no temperatures. Check the key's line on the Tiiny: it must "
+                           "begin with command=\"…\",restrict (the line the app shares). If it was added without that, remove it "
+                           "and add the app's line: without the limit this key isn't confined to reading temperatures.")
     return temps
 
 
@@ -369,13 +373,18 @@ def tls_report():
             links.append((name, "not encrypted (http): stays on your home network or in the VPN"))
         else:
             links.append((name, pool.submit(pq_probe, u.hostname, u.port or 443)))
+    # Two accounts on one server are one link (2.9.12): it was tested and listed twice under the same name.
+    servers = {}
     for b in mailboxes():
         try:
             port = int(b.get("port", 993))
         except (TypeError, ValueError):
             links.append((f"Email {b.get('host')}", "not tested: the port isn't a number"))
             continue
-        links.append((f"Email {b.get('host')}:{port}", pool.submit(pq_probe, b["host"], port, "imaps" if b.get("ssl", True) else "imap")))
+        key = (b["host"], port, "imaps" if b.get("ssl", True) else "imap")
+        servers[key] = servers.get(key, 0) + 1
+    for (host, port, how), n in servers.items():
+        links.append((f"Email {host}:{port}" + (f" ({n} accounts)" if n > 1 else ""), pool.submit(pq_probe, host, port, how)))
     links.append(("Web (DuckDuckGo, as the web search uses)", pool.submit(pq_probe, "lite.duckduckgo.com", 443)))
     links.append(("Tiiny over SSH (temperatures)", SSH_KEX.get("kex") and (
         ("quantum-safe (%s)" if "mlkem" in SSH_KEX["kex"] or "sntrup" in SSH_KEX["kex"] else

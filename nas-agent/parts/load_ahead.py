@@ -101,8 +101,8 @@ def new_job(spec_in):
     if when not in ("now", "night"):
         raise ValueError("when must be now or night")
     jid = spec_in.get("id") or uuid.uuid4().hex[:12]
-    if not JOB_ID.fullmatch(str(jid)):
-        raise ValueError("bad job id")
+    if not isinstance(jid, str) or not JOB_ID.fullmatch(jid):
+        raise ValueError("bad job id")  # a number passed the pattern and then broke the job's folder (2.9.12)
     spec = spec_in.get("spec")
     if not isinstance(spec, dict):
         raise ValueError("spec must be an object")

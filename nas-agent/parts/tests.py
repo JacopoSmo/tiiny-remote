@@ -346,13 +346,15 @@ def quality_job(j, say):
         for a in prev.get("answers") or []:
             if isinstance(a, dict) and a.get("text") and not any(g["task"] == a.get("task") and g["model"] == a.get("model") for g in given):
                 given.append(a)
-        given_verdicts.update({k: v for k, v in (prev.get("verdicts") or {}).items() if v})
-        given_verdicts2.update({k: v for k, v in (prev.get("verdicts2") or {}).items() if v})
-        given_judges2.update({k: v for k, v in (prev.get("judges2") or {}).items() if isinstance(v, str)})
+        # The grades kept then are the whole truth, not an addition: a grade the app gave along that an answer asked
+        # anew in that start made stale was dropped there, and must stay dropped here.
+        given_verdicts = {k: v for k, v in (prev.get("verdicts") or {}).items() if v}
+        given_verdicts2 = {k: v for k, v in (prev.get("verdicts2") or {}).items() if v}
+        given_judges2 = {k: v for k, v in (prev.get("judges2") or {}).items() if isinstance(v, str)}
         log(f"Quality test: going on with {len(given)} answers and {len(given_verdicts)} grades from before")
     answers = list(given)
     asked = set()
-    verdicts, verdicts2 = {}, dict(given_verdicts2)
+    verdicts, verdicts2, judges2 = {}, dict(given_verdicts2), dict(given_judges2)
 
     def keep():
         """What the test has so far, kept as it comes: a stop, a failure or the night's end loses nothing."""
@@ -364,6 +366,7 @@ def quality_job(j, say):
         v2 = {k: v for k, v in verdicts2.items() if v and (k not in asked or k in fresh2)}
         if v2:
             raw["verdicts2"] = v2
+            raw["judges2"] = {k: judges2[k] for k in v2 if k in judges2}
         partial_keep(jid, {"raw": raw})
     fresh2 = set()  # second grades made in this start
     for i, m in enumerate(models):
@@ -484,7 +487,8 @@ def quality_job(j, say):
     tested = {m["name"] for m in models} | {a["model"] for a in given}
     again2 = [t for t in tasks if not t.get("check") and grader_of(t)["name"] in tested and second_of(t)
               and second_of(t)["id"] != grader_of(t)["id"] and (t["id"] in asked or t["id"] not in verdicts2)]
-    judges2 = {k: v for k, v in given_judges2.items() if k in verdicts2}
+    for k in [k for k in judges2 if k not in verdicts2]:
+        judges2.pop(k)
     for gid in dict.fromkeys(second_of(t)["id"] for t in again2):
         g2 = next(second_of(t) for t in again2 if second_of(t)["id"] == gid)
         try:
@@ -587,9 +591,15 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
         return ""
 
 
+GRADE_CUT = "\n[The answer goes on: only its first 6,000 characters are shown here. Don't mark it down for stopping.]"
+
+
 def grade_prompt(g, task, answers):
     """The grader's prompt, built exactly as QualityMath.gradePrompt builds it (the app sends the fixed parts)."""
     out = g["intro"] + "TASK:\n" + task["prompt"] + "\n\n" + "WHAT A GOOD ANSWER DOES:\n" + task["rubric"] + "\n\n"
     for label, text in answers:
-        out += f"=== ANSWER {label} ===\n" + ((text or "").strip() and text or "(no answer)")[:6000] + "\n\n"
+        shown = (text or "").strip() and text or "(no answer)"
+        # A long answer is shown to 6,000 characters, and the grader is told so (2.9.12; the app the same from 5.8.31):
+        # an answer that seemed to stop mid-sentence was graded as unfinished.
+        out += f"=== ANSWER {label} ===\n" + shown[:6000] + (GRADE_CUT if len(shown) > 6000 else "") + "\n\n"
     return out + g["outro"]

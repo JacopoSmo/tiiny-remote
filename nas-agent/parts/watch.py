@@ -46,7 +46,12 @@ def stop_mark():
 
 def _on_term(signum, frame):
     stop_mark()
-    log("Stopping (asked by Docker).")
+    # Logged from a thread of its own and waited for a second at most (2.9.12): the signal can arrive while this very
+    # thread is writing a log line, and logging here then waited for itself for good; Docker killed the agent, and the
+    # next start said "NAS agent restarted" as if it had crashed.
+    t = threading.Thread(target=log, args=("Stopping (asked by Docker).",), daemon=True)
+    t.start()
+    t.join(1.0)
     raise SystemExit(0)
 
 
@@ -355,8 +360,14 @@ def telemetry_sample():
         hot = dev["temp_c"]
     total = dev.get("mem_total_mb")
     mem = num(100.0 * dev["mem_used_mb"] / total) if isinstance(dev.get("mem_used_mb"), (int, float)) and total else None
-    occ = s.get("occupants") if isinstance(s.get("occupants"), list) else []
-    models = sum(len(o.get("activate_model") or []) for o in occ if isinstance(o, dict))
+    # The models loaded (2.9.12), as the column says: it counted the models answering a request at that moment (the
+    # status's "occupants"), so an idle Tiiny with six models loaded read 0. The watchers' answer of the last two
+    # minutes is taken where there is one; only if the list can't be had, the old count.
+    try:
+        models = len(running_ids(max_age=120))
+    except Exception:  # noqa: BLE001
+        occ = s.get("occupants") if isinstance(s.get("occupants"), list) else []
+        models = sum(len(o.get("activate_model") or []) for o in occ if isinstance(o, dict))
     return [t, num(hot), num(dev.get("util_percent")), mem, num((s.get("cpu") or {}).get("total_percent")),
             num((s.get("memory") or {}).get("usage_percent")), models, num(dev.get("power_w"))]
 

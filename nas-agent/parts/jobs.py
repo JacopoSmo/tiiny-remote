@@ -365,14 +365,31 @@ def ready_ids():
     return out
 
 
+class LoadHung(RuntimeError):
+    """A started load that didn't get ready in time, or that the Tiiny dropped (not a network blip)."""
+
+
 def wait_loaded(jid, model, limit=12 * 60):
-    started = time.time()
+    """Waits for a started load. One the Tiiny has dropped from its list (seen gone three times in a row, 15 s) fails
+    at once with what is known (2.9.12), instead of being waited for all 12 minutes. A question the Tiiny doesn't
+    answer is asked again in 5 s: a blip isn't a failed load."""
+    started, gone = time.time(), 0
     while time.time() - started < limit:
         check_stop(jid, step_ok=False)
-        if model in ready_ids():
-            return
+        try:
+            if model in ready_ids():
+                return
+            gone = 0 if model in running_ids() else gone + 1
+        except (Stopped, NightOver):
+            raise
+        except Exception:
+            gone = 0
+        if gone >= 3 and time.time() - started > 20:
+            mem = npu_memory_words()
+            raise LoadHung(f"{model.split('/')[-1]} didn't load: the Tiiny dropped it from its list" + (f" ({mem})." if mem else "."))
         time.sleep(5)
-    raise RuntimeError(f"{model.split('/')[-1]} didn't finish loading.")
+    words = "; ".join(w for w in (instance_words(model), npu_memory_words()) if w)
+    raise LoadHung(f"{model.split('/')[-1]} didn't finish loading" + (f" ({words})." if words else "."))
 
 
 AUTO_WAITING = {}  # automation id -> its name, while it waits for the Tiiny (RUN_LOCK)
@@ -409,6 +426,9 @@ def give_way(jid, say):
             with LOCK:
                 if not AUTO_WAITING and not RUNNING:
                     break
+                asked = JOB_STOP.get(jid)
+            if asked in ("now", "delete", "step"):
+                break  # stopped meanwhile (2.9.12): not waited out; check_stop below ends the job
             time.sleep(3)
     finally:
         RUN_LOCK.acquire()

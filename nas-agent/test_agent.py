@@ -542,6 +542,24 @@ class KeptAsItComes(unittest.TestCase):
         self.assertEqual([b["model"] for b in FakeTiiny.chat_bodies], ["Q/Judge"])
         self.assertEqual(agent.partial_of(j["id"]), {})            # done: nothing left behind
 
+    def test_a_grade_made_stale_before_the_cut_stays_stale_after_it(self):
+        setup_app()
+        spec = self.spec()
+        spec["given_answers"] = [{"task": t, "model": "Big", "text": "kept", "secs": 1.0} for t in ("t1", "t2")]
+        spec["given_verdicts"] = {"t1": "OLD", "t2": "OLD"}          # graded when only Big had answered
+        j = job("quality", spec)
+
+        def cut(jid, *a, **k):
+            raise agent.NightOver()
+        with mock.patch.object(agent, "grade_task", cut):
+            agent.run_job(j)                                         # Small answers both tasks, then the night ends
+        self.assertEqual(agent.partial_of(j["id"])["raw"]["verdicts"], {})
+        FakeTiiny.chat_bodies = []
+        agent.run_job(dict(j, status="queued"))
+        raw = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]
+        self.assertNotIn("OLD", raw["verdicts"].values())            # both graded anew, with Small's answers beside Big's
+        self.assertEqual([b["model"] for b in FakeTiiny.chat_bodies], ["Q/Judge", "Q/Judge"])
+
     def test_speed_pairs_measured_before_arent_measured_again(self):
         setup_app()
         measured = []
@@ -733,6 +751,137 @@ class NightShift(unittest.TestCase):
         self.assertIn("chat", runs[0]["text"])
         # The model loaded before the night is back, the night's own unloaded.
         self.assertEqual(FakeTiiny.running, {"Q/Embed"})
+
+
+    def test_nothing_finished_means_no_notice(self):
+        import datetime as dt
+        h = dt.datetime.now(agent.zone()).hour
+        setup_app(night={"on": True, "from": h, "to": (h + 1) % 24})
+        j = job("chat", {"model": "Q/Big", "prompt": "hi"}, when="night")
+        with agent.LOCK:
+            agent.save(agent.NIGHT_F, {"normal": {"before": [], "jobs": [j["id"]]}})
+        agent.delete_job(j["id"])                                   # the night's only job removed
+        with mock.patch.object(agent, "notify") as pushed:
+            agent.morning("normal")
+        pushed.assert_not_called()
+        self.assertEqual(agent.load(agent.RUNS_F, []), [])          # no "Nothing was done" in Automate → Results
+        self.assertEqual(agent.load(agent.NIGHT_F, {}), {})         # and the night is closed
+
+
+class HelperForAutomations(unittest.TestCase):
+    """2.9.12: a long page part is condensed by the helper the app's speed test recommends for this main model."""
+    PART = ("A long page. " * 400) + "\n\n(Characters 0–8000 of 20000. Read on with start=8000 if you need more.)"
+
+    def run_it(self, helpers, ready, reply="The gist: 42."):
+        setup_app()
+        cfg = dict(agent.configs()["normal"], **({"helpers": helpers} if helpers is not None else {}))
+        asked, steps = [], []
+
+        def chat(model, messages, tools=None, max_tokens=3000):
+            asked.append(model)
+            return {"content": reply}
+        with mock.patch.object(agent, "config", return_value=cfg), mock.patch.object(agent, "ready_ids", return_value=set(ready)), \
+                mock.patch.object(agent, "chat", chat):
+            return agent.condensed_page("Q/Big", "find the number", self.PART, steps), asked, steps
+
+    def test_condensed_when_recommended_and_loaded(self):
+        out, asked, steps = self.run_it({"Q/Big": "Q/Small"}, {"Q/Big", "Q/Small"})
+        self.assertEqual(asked, ["Q/Small"])
+        self.assertIn("The gist: 42.", out)
+        self.assertTrue(out.endswith("Read on with start=8000 if you need more.)"))   # where to read on is kept
+        self.assertIn("helper Small", steps[0])
+
+    def test_left_alone_otherwise(self):
+        for helpers, ready in ((None, {"Q/Small"}), ({"Q/Other": "Q/Small"}, {"Q/Small"}), ({"Q/Big": "Q/Small"}, {"Q/Big"})):
+            out, asked, _ = self.run_it(helpers, ready)
+            self.assertEqual((out, asked), (self.PART, []))
+        out, _, _ = self.run_it({"Q/Big": "Q/Small"}, {"Q/Small"}, reply="")          # an empty answer: as it came
+        self.assertEqual(out, self.PART)
+
+
+class Hardening2912(unittest.TestCase):
+    def test_a_moved_meeting_shows_once_and_tab_folds_join(self):
+        import datetime as dt
+        z = agent.ZoneInfo("Europe/Zurich") if hasattr(agent, "ZoneInfo") else __import__("zoneinfo").ZoneInfo("Europe/Zurich")
+        ics = ("BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:a\nDTSTART;TZID=Europe/Zurich:20261207T100000\n"
+               "DTEND;TZID=Europe/Zurich:20261207T110000\nRRULE:FREQ=WEEKLY;BYDAY=MO\nSUMMARY:Weekly\nEND:VEVENT\n"
+               "BEGIN:VEVENT\nUID:a\nRECURRENCE-ID;TZID=Europe/Zurich:20261214T100000\nDTSTART;TZID=Europe/Zurich:20261214T150000\n"
+               "DTEND;TZID=Europe/Zurich:20261214T160000\nSUMMARY:Weekly (moved)\nEND:VEVENT\n"
+               "BEGIN:VEVENT\nDTSTART;TZID=Europe/Zurich:20261214T180000\nSUMMARY:Long tit\n\tle\\; with a sign\\, and more\nEND:VEVENT\n"
+               "END:VCALENDAR\n").replace("\n", "\r\n").encode()
+        s = dt.datetime(2026, 12, 14, tzinfo=z)
+        _, ev = agent.parse_ics(ics, s, s + dt.timedelta(days=1), z)
+        self.assertEqual(sorted((f"{b:%H:%M}", t) for b, _, _, t, _ in ev),
+                         [("15:00", "Weekly (moved)"), ("18:00", "Long title; with a sign, and more")])
+        # The week after, the series is back at its usual time.
+        s2 = dt.datetime(2026, 12, 21, tzinfo=z)
+        self.assertEqual([(f"{b:%H:%M}", t) for b, _, _, t, _ in agent.parse_ics(ics, s2, s2 + dt.timedelta(days=1), z)[1]], [("10:00", "Weekly")])
+
+    def test_a_topics_news_comes_from_the_phones_edition(self):
+        setup_app()
+        cfg = dict(agent.configs()["normal"], locale="de-CH", search_mode="auto")
+        asked = []
+
+        def fake_http(url, *a, **k):
+            asked.append(url)
+            n = 1 if "ceid=CH" in url else 4
+            items = "".join(f"<item><title>T{i} {'CH' if n == 1 else 'World'}</title><link>https://example.org/{n}/{i}</link><pubDate>x</pubDate></item>" for i in range(n))
+            return 200, "application/xml", f"<rss>{items}</rss>".encode()
+        with mock.patch.object(agent, "config", return_value=cfg), mock.patch.object(agent, "http", fake_http):
+            hits, where = agent.search("Bundesrat", news=True)
+        self.assertEqual(where, "Google News")
+        self.assertIn("ceid=CH%3Ade", asked[0])                     # the Swiss edition first
+        self.assertEqual(hits[0][0], "T0 CH")                       # its item first,
+        self.assertEqual(len(hits), 5)                              # and with fewer than three, the world's as well
+
+    def test_the_grader_is_told_when_an_answer_is_cut(self):
+        p = agent.grade_prompt({"intro": "", "outro": ""}, {"prompt": "p", "rubric": "r"}, [("A", "x" * 7000), ("B", "short")])
+        self.assertEqual(p.count("only its first 6,000 characters"), 1)
+
+    def test_a_made_up_address_cant_carry_words_along(self):
+        self.assertIn("Only addresses", agent.lookup("read_page", {"url": "https://huggingface.co/x/y?note=secret"}, allowed=set()))
+        self.assertIn("Only addresses", agent.lookup("read_page", {"url": "http://arxiv.org/abs/1"}, allowed=set()))
+
+    def test_a_numeric_job_id_is_refused(self):
+        setup_app()
+        with self.assertRaises(ValueError):
+            agent.new_job({"kind": "chat", "when": "now", "spec": {}, "title": "x", "id": 12345})
+
+    def test_the_key_isnt_sent_down_to_plain_http(self):
+        h = agent.KeyStaysHome()
+        req = urllib.request.Request("https://nas.example/x", headers={"Authorization": "Bearer k"})
+        down = h.redirect_request(req, None, 302, "Found", {}, "http://nas.example/x")
+        self.assertNotIn("Authorization", {k.title() for k in down.headers})
+        same = h.redirect_request(req, None, 302, "Found", {}, "https://nas.example/y")
+        self.assertIn("Authorization", {k.title() for k in same.headers})
+
+    def test_two_threads_change_the_address_once(self):
+        setup_app()
+        cfg = agent.configs()["normal"]
+        cfg["tiiny"]["url_alt"] = cfg["tiiny"]["url"].replace("127.0.0.1", "localhost")
+        agent.save(agent.CONFIG_F, {"apps": {"normal": cfg}})
+        agent.CONFIG_CACHE.clear()
+        agent.ALT_ACTIVE.discard("normal")
+        first = agent.config()["tiiny"]["url"]
+        try:
+            self.assertTrue(agent.other_address(first))             # the first thread changes over
+            self.assertIn("normal", agent.ALT_ACTIVE)
+            self.assertTrue(agent.other_address(first))             # the second failed at the same address: tries again,
+            self.assertIn("normal", agent.ALT_ACTIVE)               # and doesn't change back
+        finally:
+            agent.ALT_ACTIVE.discard("normal")
+            agent.CONFIG_CACHE.clear()
+
+    def test_a_job_cut_off_by_a_restart_keeps_the_models_it_began_with(self):
+        setup_app()
+        FakeTiiny.running = {"Q/Judge"}
+        agent.RUNNING_SEEN.clear()
+        j = job("chat", {"model": "Q/Big", "prompt": "hi"})
+        agent.job_update(j["id"], before=["Q/Small"])               # as its first start left it
+        agent.run_job(j)
+        self.assertEqual(finished(j["id"])["status"], "done")
+        self.assertEqual(FakeTiiny.running, {"Q/Small"})            # not Q/Judge, which was loaded when it was cut off
+        self.assertIsNone(finished(j["id"]).get("before"))
 
 
 class MakeRoom(unittest.TestCase):
@@ -2156,12 +2305,13 @@ class Agent2911(unittest.TestCase):
 
     def test_telemetry_is_sampled_kept_and_thinned(self):
         status = {"devices": [{"util_percent": 37, "mem_used_mb": 12256, "mem_total_mb": 49024}], "cpu": {"total_percent": 9.34},
-                  "memory": {"usage_percent": 23.2}, "occupants": [{"activate_model": [{}, {}]}]}
+                  "memory": {"usage_percent": 23.2}, "occupants": []}
         agent.save(agent.CONFIG_F, {"apps": {"normal": {"tiiny": {"url": "http://127.0.0.1:9", "api_key": "k"}, "automations": []}}})
         agent.TELEMETRY.update(rows=[], pruned=time.time(), fails=0, pause=0)
         agent.TEMPS.update(state="ready", at=int(time.time()), now={"a": 61.5, "b": 70.25})
         try:
-            with mock.patch.object(agent, "tiiny", lambda *a, **k: status), mock.patch.object(agent, "TELEMETRY_F", os.path.join(agent.DATA, "telemetry-test.jsonl")):
+            with mock.patch.object(agent, "tiiny", lambda *a, **k: status), mock.patch.object(agent, "TELEMETRY_F", os.path.join(agent.DATA, "telemetry-test.jsonl")), \
+                    mock.patch.object(agent, "running_ids", lambda max_age=0: {"a", "b"}):   # two loaded, none at work
                 agent.telemetry_tick()
                 row = agent.TELEMETRY["rows"][-1]
                 self.assertEqual(row[1:], [70.2, 37.0, 25.0, 9.3, 23.2, 2, None])   # no watts on today's TiinyOS

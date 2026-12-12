@@ -76,22 +76,29 @@ CONFIG_CACHE = {}
 ALT_ACTIVE = set()
 
 
-def other_address():
+def other_address(failed=""):
     """The Tiiny didn't answer at its address: if the app sent a second one (a Tiiny on Wi-Fi and on a cable has two)
     and something listens there, the two change places. True: try again. The API key only ever goes to an address the
     app sent, and tiiny() still refuses a public one over plain http."""
     app = getattr(CTX, "app", "normal")
+    was = app in ALT_ACTIVE
     t = config().get("tiiny") or {}
     alt, now = str(t.get("url_alt") or "").strip(), str(t.get("url") or "").strip()
     if not alt or alt == now:
         return False
+    # [failed], the address the caller was at: another thread has changed over meanwhile (2.9.12), so this one only
+    # tries again. Two that failed together used to change twice, back to the address that doesn't answer.
+    if failed and failed.strip() != now:
+        return True
     u = urllib.parse.urlsplit(alt if "://" in alt else "http://" + alt)
     try:
         socket.create_connection((u.hostname, u.port or (443 if u.scheme == "https" else 80)), timeout=4).close()
     except (OSError, ValueError, TypeError):
         return False
     with LOCK:
-        (ALT_ACTIVE.discard if app in ALT_ACTIVE else ALT_ACTIVE.add)(app)
+        if (app in ALT_ACTIVE) != was:
+            return True  # changed over while this thread was probing
+        (ALT_ACTIVE.discard if was else ALT_ACTIVE.add)(app)
     log(f"The Tiiny didn't answer at {host_of(now)}; it answers at {host_of(alt)}, its other address: using that one now")
     return True
 
@@ -162,7 +169,9 @@ class KeyStaysHome(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         new = super().redirect_request(req, fp, code, msg, headers, newurl)
-        if new is not None and urllib.parse.urlsplit(newurl).netloc.lower() != urllib.parse.urlsplit(req.full_url).netloc.lower():
+        to, was = urllib.parse.urlsplit(newurl), urllib.parse.urlsplit(req.full_url)
+        # Another host, or the same host from https down to plain http (2.9.12): the key isn't sent along.
+        if new is not None and (to.netloc.lower() != was.netloc.lower() or (was.scheme == "https" and to.scheme != "https")):
             for k in [k for k in new.headers if k.lower() == "authorization"]:
                 del new.headers[k]
             new.unredirected_hdrs.pop("Authorization", None)
@@ -250,7 +259,7 @@ def tiiny(path, body=None, timeout=60, method=None, retries=True, _other=False):
             raise RuntimeError(f"The Tiiny answered HTTP {e.code}: {detail[:300]}")
         except OSError as e:
             # Not reached (as opposed to slow or busy): once at its other address, if the app gave one.
-            if not _other and not isinstance(e, TimeoutError) and other_address():
+            if not _other and not isinstance(e, TimeoutError) and other_address(t.get("url", "")):
                 return tiiny(path, body, timeout, method, retries, _other=True)
             raise RuntimeError(f"The Tiiny can't be reached from the NAS ({e}).")
     o = json.loads(text) if text.startswith(("{", "[")) else {}
