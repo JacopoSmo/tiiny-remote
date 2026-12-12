@@ -214,8 +214,10 @@ object WebSearch {
         val q = topic.trim()
         // SearXNG's news of the day, else of the week; only a handful (2 stray items, say) goes on to the other sources.
         var few: List<Hit> = emptyList()
-        // Where and in which language: the region asked for; for headlines without a topic, the phone's own (5.8.28).
-        val (hl, gl, world) = edition(region, headlines = q.isEmpty())
+        // Where and in which language: the region asked for, else the phone's own country and language, for a topic too
+        // (5.8.31; only for headlines without a topic since 5.8.28: a topic's news always came from the US edition).
+        // No location is read for it: it is the phone's region setting.
+        val (hl, gl, world) = edition(region, headlines = true)
         // Headlines without a topic: with "Only SearXNG" its news category is asked for today's news in that language
         // (5.8.28: it was asked for the words "top news", which found pages with those words in them, lists of "Top
         // 10 news sites" among them). With the phone's sources allowed, their own headline feeds are better and stay first.
@@ -251,7 +253,17 @@ object WebSearch {
                 val base = if (q.isEmpty()) "https://news.google.com/rss" + (if (world) "/headlines/section/topic/WORLD" else "")
                 else "https://news.google.com/rss/search"
                 val qs = (if (q.isEmpty()) "" else "q=${enc("$q when:1d")}&") + "hl=$hl-$gl&gl=$gl&ceid=$gl:$hl"
-                rss("$base?$qs", count, google = true)
+                val own = rss("$base?$qs", count, google = true)
+                // A topic with fewer than three items in the phone's edition: the world's (English) is asked as well,
+                // the region's own items first.
+                if (q.isEmpty() || world || own.size >= 3) own else {
+                    val more = try {
+                        rss("https://news.google.com/rss/search?q=${enc("$q when:1d")}&hl=en-US&gl=US&ceid=US:en", count, google = true)
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    (own + more.filter { m -> own.none { it.url == m.url || it.title.trim().equals(m.title.trim(), ignoreCase = true) } }).take(count)
+                }
             },
             "Bing News" to {
                 bingRss("https://www.bing.com/news/search?format=rss&cc=$gl&setlang=$hl&q=${enc(q.ifEmpty { TODAY[hl] ?: TODAY.getValue("en") })}", count + 6)

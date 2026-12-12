@@ -69,7 +69,8 @@ class DerivedPerTestTest {
     }
 
     @Test
-    fun aSilentNasIsAskedAfter3And5And8MinutesThenTakenAsOff() {
-        assertEquals(listOf(3, 5, 8, null), (1..4).map { HelperNas.minutesFor(it) })
+    fun aSilentNasIsAskedAfter1And3And5MinutesThenTakenAsOff() {
+        // 5.8.31: 1, 3 and 5 minutes (3, 5 and 8 before).
+        assertEquals(listOf(1, 3, 5, null), (1..4).map { HelperNas.minutesFor(it) })
     }
 }
