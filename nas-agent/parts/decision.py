@@ -64,12 +64,15 @@ def run_decision(j, say):
     s = j["spec"]
     qs = [(str(x[0]), str(x[1])) for x in (s.get("questions") or []) if isinstance(x, list) and len(x) == 2]
     models = [m for m in (s.get("models") or []) if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"]]
-    out = []
+    # Models through in an earlier start of this job aren't asked twice (2.9.12).
+    out = [r for r in partial_of(j["id"]).get("results") or [] if isinstance(r, dict) and r.get("id") and not r.get("error")]
     if not qs:
         return {"results": out}, "no questions"
     for i, m in enumerate(models):
         check_stop(j["id"])
         kind = m.get("kind", "chat")
+        if any(r["id"] == m["id"] for r in out):
+            continue
 
         def say_m(msg, i=i):
             say(f"model {i + 1} of {len(models)}, {msg}" if len(models) > 1 else msg)
@@ -78,10 +81,12 @@ def run_decision(j, say):
         except (Stopped, NightOver):
             raise
         except Exception as e:
+            check_stop(j["id"], False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
             log(f"Decision test, {m.get('name')}: couldn't load ({e})")
-            # Shown as not answered, so the app lists it rather than leaving it out.
+            # Shown as not answered, so the app lists it rather than leaving it out; "error" says it never ran
+            # (2.9.12: an app from 5.8.31 on doesn't rank it as 0 right).
             gone = {"id": m["id"], "name": m.get("name", m["id"]), "kind": kind, "right": 0, "asked": len(qs),
-                    "failed": len(qs), "easy": -1, "wrong": -1}
+                    "failed": len(qs), "easy": -1, "wrong": -1, "error": f"couldn't load ({e})"[:300]}
             if isinstance(m.get("npu"), (int, float)) and not isinstance(m.get("npu"), bool):
                 gone["npu"] = m["npu"]
             out.append(gone)
@@ -98,6 +103,7 @@ def run_decision(j, say):
             except (Stopped, NightOver):
                 raise
             except Exception as e:
+                check_stop(j["id"], False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
                 answered += isinstance(e, NoRating)
                 # Said once a model (12 lines of the same say nothing more).
                 if not logged:
@@ -120,7 +126,8 @@ def run_decision(j, say):
         if isinstance(m.get("npu"), (int, float)):
             r["npu"] = m["npu"]
         out.append(r)
-    return {"results": out}, f"{len(out)} of {len(models)} models tested"
+        partial_keep(j["id"], {"results": list(out)})
+    return {"results": out}, f"{sum(1 for r in out if not r.get('error'))} of {len(models)} models tested"
 
 
 # --- the temperature test, asked as the app asks it (TempTest.kt, app 5.8.28) ---
@@ -226,22 +233,29 @@ def run_temperature(j, say):
     """The temperature test (2.9.9): each model loaded alone in turn; the measurements go back, the app writes the report."""
     s = j["spec"]
     models = [m for m in (s.get("models") or []) if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"]]
-    out = []
+    # Models through in an earlier start of this job aren't tested twice (2.9.12).
+    out = [r for r in partial_of(j["id"]).get("results") or [] if isinstance(r, dict) and r.get("id") and not r.get("error")]
+    done = {r["id"] for r in out}
     for i, m in enumerate(models):
         check_stop(j["id"])
+        if m["id"] in done:
+            continue
 
         def say_m(msg, i=i, m=m):
             say((f"model {i + 1} of {len(models)}, " if len(models) > 1 else "") + f"{m.get('name', m['id'])}: {msg}")
         r = {"id": m["id"], "name": m.get("name", m["id"]), "think": m.get("think", 0.93), "answer": m.get("answer", 0.7), "phases": []}
-        out.append(r)
         try:
             only_loaded(j["id"], [m["id"]], say_m)
             r["phases"] = temp_model(j["id"], m, s, say_m)
         except (Stopped, NightOver):
+            # The model it was on has no verdict: not kept (it is tested from its start when the job goes on).
             raise
         except Exception as e:
+            check_stop(j["id"], False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
             log(f"Temperature test, {m.get('name')}: {e}")
             r["error"] = str(e)[:300]
+        out.append(r)
+        partial_keep(j["id"], {"results": list(out)})
     return {"results": out}, f"{sum(1 for r in out if not r.get('error'))} of {len(models)} models tested"
 
 
@@ -286,6 +300,13 @@ def requeue_interrupted():
     for j in hit:
         log(f"Job {j['id']} ({j.get('kind')}): interrupted by the agent's restart; "
             + ("failed (three times)" if j["status"] == "failed" else "queued again"))
+
+
+def stopped_result(jid, j):
+    """A stop isn't a failure, and what the test has so far isn't thrown away (2.9.12)."""
+    result = dict(partial_of(jid))
+    kept = kept_words(j.get("kind"), result)
+    return result, "Stopped by you" + (f": {kept}." if kept else "."), "stopped"
 
 
 def run_job(j):
@@ -353,14 +374,26 @@ def _run_job(j):
             j = dict(j, spec=load_spec(j))
             result, summary = RUNNERS[j["kind"]](j, say)
             status = "done"
+            partial_drop(jid)
         except Stopped:
-            result, summary, status = {}, "Stopped.", "stopped"
+            result, summary, status = stopped_result(jid, j)
         except NightOver:
-            result, summary, status = {}, "The night ended before it finished: it starts again the next night.", "queued"
+            kept = kept_words(j.get("kind"), partial_of(jid))
+            result, status = {}, "queued"
+            summary = "The night ended before it finished: it goes on the next night" + (f" ({kept})." if kept else ".")
         except Exception as e:
-            result, summary, status = {}, str(e) if isinstance(e, RuntimeError) else f"{e.__class__.__name__}: {e}", "failed"
-            if not isinstance(e, RuntimeError):
-                log(traceback.format_exc(limit=3))
+            if JOB_STOP.get(jid) in ("now", "delete"):
+                # "Stop now" cuts the running request, which then fails wherever it happens to be: every kind of job
+                # comes by here, so a stop is a stop in all of them (2.9.12).
+                result, summary, status = stopped_result(jid, j)
+            else:
+                result = dict(partial_of(jid))
+                kept = kept_words(j.get("kind"), result)
+                summary, status = str(e) if isinstance(e, RuntimeError) else f"{e.__class__.__name__}: {e}", "failed"
+                if kept:
+                    summary += f" ({kept})"
+                if not isinstance(e, RuntimeError):
+                    log(traceback.format_exc(limit=3))
         fault = npu_fault(started)
         if fault:
             result["fault"] = fault
@@ -373,9 +406,15 @@ def _run_job(j):
             save(os.path.join(job_dir(jid), "result.json"), result)
         except OSError as e:
             status, summary = "failed", f"The result couldn't be saved on the NAS: {e}"
-        log(f"Job {jid}: {status} ({int(time.time() - started)} s): {summary[:200]}")
+        # One line, with the job's name; a stop reads as a stop, not as a failure.
+        took = int(time.time() - started)
+        name = j.get("title") or j.get("kind") or jid
+        if status == "stopped":
+            log(f"\"{name}\": stopped by you after {took} s" + (f"; {kept_words(j.get('kind'), result)}" if kept_words(j.get("kind"), result) else ""))
+        else:
+            log(f"Job {jid} (\"{name}\"): {status} ({took} s): {summary[:200]}")
         if before is not None:
-            load_back(before)
+            load_back(before, lambda m: job_update(jid, progress=m))
     finally:
         # Always the final state, even when something above failed (a full disk): never "running" for good.
         # Read and let go in one step with delete_job: a ✕ now is either seen here or removes the job itself.

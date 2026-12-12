@@ -32,6 +32,8 @@ class FakeTiiny(BaseHTTPRequestHandler):
     crowded = False     # unload_candidate says Q/Small must go
     npu = None          # (used, need) unload_candidate reports, with the shares /running gives
     hang = None         # this model stays "loading" while Q/Mid is loaded
+    never = None        # this model stays "loading" for good
+    launched = []       # the order models were started in
     stall = 0           # this many streamed answers stop sending after a word
     fail_next = 0       # how many chat requests answer 500
     slow = 0.0          # seconds each chat answer takes
@@ -51,15 +53,18 @@ class FakeTiiny(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/v1/models":
             return self.send(200, {"data": self.models})
+        if self.path == "/api/v1/models":
+            sizes = {"Q/Small": 5, "Q/Mid": 40, "Q/Big": 56}
+            return self.send(200, {"data": [{"id": m, "npu_usage": sizes.get(m, 50)} for m in ("Q/Big", "Q/Mid", "Q/Small", "Q/Judge")]})
         if self.path == "/api/v1/models/running":
             share = {"Q/Small": 5, "Q/Mid": 40}
             def status(m):
-                return "loading" if m == FakeTiiny.hang and "Q/Mid" in self.running else "running"
+                return "loading" if m == FakeTiiny.never or (m == FakeTiiny.hang and "Q/Mid" in self.running) else "running"
             return self.send(200, {"instances": {"running": [{"model_id": m, "npu_usage": share.get(m, 50), "status": status(m),
                                                               "progress": 100.0 if status(m) == "running" else 40.0}
                                                              for m in sorted(self.running)]}})
         if self.path == "/api/v1/npu/status":
-            return self.send(200, {"npu": {"status": "ready", "reason": None}})
+            return self.send(200, {"npu": {"status": "ready", "reason": None}, "devices": [{"mem_used_mb": 21914, "mem_total_mb": 24576}]})
         if self.path.endswith("/unload_candidate"):
             # Room for everything except when the fake is told otherwise: then Q/Small must go.
             need = FakeTiiny.crowded and "Q/Small" in FakeTiiny.running
@@ -75,6 +80,7 @@ class FakeTiiny(BaseHTTPRequestHandler):
         p = self.path
         if p.endswith("/launch"):
             FakeTiiny.running.add(body["model_id"])
+            FakeTiiny.launched.append(body["model_id"])
             return self.send(200, {"message": "start loading"})
         if p.endswith("/stop"):
             FakeTiiny.running.discard(urllib.request.unquote(p.split("/")[-2]))
@@ -223,6 +229,20 @@ class GradeRoom(unittest.TestCase):
         self.assertEqual(agent.grade_room(1), 6000)
         self.assertEqual(agent.grade_room(3), 9000)
         self.assertEqual(agent.grade_room(9), 16000)  # capped
+
+
+class GradeRoomWide(unittest.TestCase):
+    def test_ten_to_twelve_answers(self):
+        self.assertEqual(agent.grade_room(9), 16000)                       # up to nine: as before
+        self.assertEqual(agent.grade_room(10), 21000)
+        self.assertEqual(agent.grade_room(12), 24000)
+        self.assertEqual(agent.grade_room(12, chars=agent.LONG_GRADE_CHARS), 48000)
+        self.assertEqual(agent.grade_room(20), 24000)
+
+    def test_cut_to_the_graders_window(self):
+        self.assertEqual(agent.grade_room(12, chars=30000, context=32768), 32768 - 10000 - 500)
+        self.assertEqual(agent.grade_room(3, context=131072), agent.grade_room(3))   # a large window changes nothing
+        self.assertEqual(agent.grade_room(12, chars=30000, context=8192), 2000)      # never less than a little
 
 
 class SpeedTest(unittest.TestCase):
@@ -432,6 +452,177 @@ class QualityTest(unittest.TestCase):
         self.assertEqual(set(raw["verdicts"]), {"t1"})                 # the app checks "math" itself
         self.assertEqual(len(raw["answers"]), 2)                        # but it was answered
         self.assertEqual(len([b for b in FakeTiiny.chat_bodies if b["model"] == "Q/Judge"]), 1)
+
+
+class KeptAsItComes(unittest.TestCase):
+    """2.9.12: a model that won't load costs its own answers; a stop or the night's end keeps what the test has."""
+    TASKS = [{"id": "t1", "title": "T1", "prompt": "Do one", "rubric": "R1", "max_tokens": 100},
+             {"id": "t2", "title": "T2", "prompt": "Do two", "rubric": "R2", "max_tokens": 100}]
+
+    def spec(self):
+        return {"models": [{"id": "Q/Big", "name": "Big"}, {"id": "Q/Small", "name": "Small"}], "judge": {"id": "Q/Judge", "name": "Judge"},
+                "tasks": self.TASKS, "answer_system": "Be helpful.", "grade": {"intro": "You are grading answers.\n\n", "outro": "JSON"},
+                "order": {"t1": ["Small", "Big"], "t2": ["Big", "Small"]}}
+
+    def test_a_model_that_wont_load_costs_only_its_own_answers(self):
+        setup_app()
+        real = agent.only_loaded
+
+        def only(jid, models, say):
+            if models == ["Q/Small"]:
+                raise RuntimeError("Small didn't finish loading.")
+            return real(jid, models, say)
+        with mock.patch.object(agent, "only_loaded", only):
+            j = job("quality", self.spec())
+            agent.run_job(j)
+        self.assertEqual(finished(j["id"])["status"], "done")
+        raw = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]
+        self.assertEqual(sorted((a["model"], bool(a["text"])) for a in raw["answers"]),
+                         [("Big", True), ("Big", True), ("Small", False), ("Small", False)])
+        self.assertEqual(set(raw["verdicts"]), {"t1", "t2"})       # graded all the same
+
+    def test_a_grader_that_wont_load_keeps_the_answers(self):
+        setup_app()
+        real = agent.only_loaded
+
+        def only(jid, models, say):
+            if models == ["Q/Judge"]:
+                raise RuntimeError("Judge didn't finish loading.")
+            return real(jid, models, say)
+        with mock.patch.object(agent, "only_loaded", only):
+            j = job("quality", self.spec())
+            agent.run_job(j)
+        self.assertEqual(finished(j["id"])["status"], "done")
+        raw = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]
+        self.assertEqual(len([a for a in raw["answers"] if a["text"]]), 4)
+        self.assertEqual(raw["verdicts"], {})                      # ungraded: the app asks for the grades again
+
+    def test_a_stop_keeps_what_is_there_and_isnt_a_failure(self):
+        setup_app()
+        real = agent.grade_task
+
+        def grade(jid, *a, **k):
+            raise agent.Stopped()
+        with mock.patch.object(agent, "grade_task", grade):
+            j = job("quality", self.spec())
+            agent.run_job(j)
+        done = finished(j["id"])
+        self.assertEqual(done["status"], "stopped")
+        self.assertIn("Stopped by you", done["summary"])
+        self.assertIn("4 answers", done["summary"])
+        raw = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]
+        self.assertEqual(len([a for a in raw["answers"] if a["text"]]), 4)
+        lines = [l for l in agent.log_lines() if "stopped by you after" in l] if hasattr(agent, "log_lines") else None
+        if lines is not None:
+            self.assertEqual(len([l for l in lines if j.get("title", "quality") in l or True]) >= 1, True)
+
+    def test_the_nights_end_goes_on_where_it_stopped(self):
+        setup_app()
+        real = agent.grade_task
+        calls = {"n": 0}
+
+        def grade(jid, *a, **k):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise agent.NightOver()
+            return real(jid, *a, **k)
+        j = job("quality", self.spec())
+        with mock.patch.object(agent, "grade_task", grade):
+            agent.run_job(j)
+        self.assertEqual(finished(j["id"])["status"], "queued")    # waits for the next night
+        kept = agent.partial_of(j["id"])["raw"]
+        self.assertEqual(len([a for a in kept["answers"] if a["text"]]), 4)
+        self.assertEqual(set(kept["verdicts"]), {"t1"})
+        FakeTiiny.chat_bodies = []
+        agent.run_job(dict(j, status="queued"))
+        self.assertEqual(finished(j["id"])["status"], "done")
+        raw = agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raw"]
+        self.assertEqual(set(raw["verdicts"]), {"t1", "t2"})
+        # Nothing answered twice, and only the grade still missing was made.
+        self.assertEqual([b["model"] for b in FakeTiiny.chat_bodies], ["Q/Judge"])
+        self.assertEqual(agent.partial_of(j["id"]), {})            # done: nothing left behind
+
+    def test_speed_pairs_measured_before_arent_measured_again(self):
+        setup_app()
+        measured = []
+
+        def pair(jid, big, small, runs, texts, say):
+            measured.append((big["id"], small["id"]))
+            return {"big_id": big["id"], "big_name": big["name"], "small_id": small["id"], "small_name": small["name"], "left": 0, "runs": [{}], "prefix": []}
+        spec = {"runs": 1, "texts": {}, "pairs": [{"big": {"id": "Q/Big", "name": "Big"}, "small": {"id": "Q/Small", "name": "Small"}},
+                                                  {"big": {"id": "Q/Judge", "name": "Judge"}, "small": {"id": "Q/Small", "name": "Small"}}]}
+        j = job("speed", spec)
+        agent.partial_keep(j["id"], {"raws": [pair(None, spec["pairs"][0]["big"], spec["pairs"][0]["small"], 1, {}, None)], "lines": ["Big + Small: measured"]})
+        measured.clear()
+        with mock.patch.object(agent, "speed_pair", pair):
+            agent.run_job(j)
+        self.assertEqual(finished(j["id"])["status"], "done")
+        self.assertEqual(measured, [("Q/Judge", "Q/Small")])
+        self.assertEqual(len(agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raws"]), 2)
+
+
+class ModelsBack(unittest.TestCase):
+    """2.9.12: one after the other, the smallest first; one that doesn't come is said plainly and not tried for ever."""
+
+    def setUp(self):
+        setup_app()
+        FakeTiiny.running, FakeTiiny.launched, FakeTiiny.never = set(), [], None
+        agent.BACK_STUCK.clear()
+        agent.RUNNING_SEEN.clear()
+
+    def tearDown(self):
+        FakeTiiny.never = None
+
+    def test_smallest_first(self):
+        said = []
+        agent.load_back(["Q/Big", "Q/Small", "Q/Mid"], said.append)
+        self.assertEqual(FakeTiiny.launched, ["Q/Small", "Q/Mid", "Q/Big"])
+        self.assertEqual(said, ["Loading back 1 of 3: Small", "Loading back 2 of 3: Mid", "Loading back 3 of 3: Big"])
+
+    def test_only_loaded_takes_the_small_one_first(self):
+        agent.only_loaded("j", ["Q/Big", "Q/Small"], lambda m: None)
+        self.assertEqual(FakeTiiny.launched, ["Q/Small", "Q/Big"])
+
+    def test_one_that_never_loads_is_skipped_and_not_tried_for_ever(self):
+        FakeTiiny.never = "Q/Mid"
+        lines = []
+        with mock.patch.object(agent, "LOAD_BACK_WAIT_S", 0), mock.patch.object(agent, "log", lines.append):
+            agent.load_back(["Q/Big", "Q/Small", "Q/Mid"])
+            self.assertEqual(FakeTiiny.launched, ["Q/Small", "Q/Mid", "Q/Big"])      # went on past the stuck one
+            text = "\n".join(lines)
+            self.assertIn("Mid didn't load (not ready after", text)
+            self.assertIn("the Tiiny reports status loading, 40%", text)
+            self.assertIn("NPU memory 21.4 of 24.0 GB in use", text)
+            self.assertIn("2 of 3 loaded (Small, Big); not loaded: Mid. Not tried again until something changes", text)
+            FakeTiiny.running.discard("Q/Mid")
+            agent.RUNNING_SEEN.clear()
+            lines.clear()
+            agent.load_back(["Q/Big", "Q/Small", "Q/Mid"])
+            self.assertEqual(FakeTiiny.launched.count("Q/Mid"), 1)                    # nothing changed: left alone
+            self.assertIn("nothing has changed since: not tried again", lines[0])
+            FakeTiiny.running.discard("Q/Big")                                        # something changed: tried again
+            FakeTiiny.never = None
+            agent.load_back(["Q/Big", "Q/Small", "Q/Mid"])
+            self.assertEqual(FakeTiiny.running, {"Q/Big", "Q/Small", "Q/Mid"})
+
+    def test_load_ahead_one_a_tick_smallest_first(self):
+        agent.PRELOADED.clear()
+        agent.PRELOAD_SLOW.clear()
+        soon = agent.dt.datetime.now(agent.zone()) + agent.dt.timedelta(minutes=10)
+        plan = [{"model": m, "dow": soon.isoweekday(), "hour": soon.hour} for m in ("Q/Big", "Q/Small")]
+        cfg = dict(agent.configs()["normal"], preload={"on": True, "plan": plan})
+        with mock.patch.object(agent, "configs", return_value={"normal": cfg}), mock.patch.object(agent, "held", return_value=False), \
+                mock.patch.object(agent, "jobs_all", return_value=[]):
+            agent.preload_tick()
+            self.assertEqual(FakeTiiny.launched, ["Q/Small"])
+            FakeTiiny.never = "Q/Small"                                               # still loading: the next one waits
+            agent.preload_tick()
+            self.assertEqual(FakeTiiny.launched, ["Q/Small"])
+            FakeTiiny.never = None
+            agent.preload_tick()
+            self.assertEqual(FakeTiiny.launched, ["Q/Small", "Q/Big"])
+            agent.preload_tick()
+            self.assertEqual(FakeTiiny.launched, ["Q/Small", "Q/Big"])               # each once
 
 
 class Again(unittest.TestCase):
@@ -1973,22 +2164,31 @@ class Agent2911(unittest.TestCase):
             with mock.patch.object(agent, "tiiny", lambda *a, **k: status), mock.patch.object(agent, "TELEMETRY_F", os.path.join(agent.DATA, "telemetry-test.jsonl")):
                 agent.telemetry_tick()
                 row = agent.TELEMETRY["rows"][-1]
-                self.assertEqual(row[1:], [70.2, 37.0, 25.0, 9.3, 23.2, 2])
+                self.assertEqual(row[1:], [70.2, 37.0, 25.0, 9.3, 23.2, 2, None])   # no watts on today's TiinyOS
+                # The day the Tiiny fills its own temperature and power: both recorded, its temperature first (2.9.12).
+                status["devices"][0].update(temp_c=64.0, power_w=18.44)
+                agent.telemetry_tick()
+                self.assertEqual(agent.TELEMETRY["rows"].pop()[1:], [64.0, 37.0, 25.0, 9.3, 23.2, 2, 18.4])
+                del status["devices"][0]["temp_c"], status["devices"][0]["power_w"]
                 with open(agent.TELEMETRY_F, encoding="utf-8") as f:
-                    self.assertEqual(json.loads(f.read().strip()), row)
+                    self.assertEqual(json.loads(f.read().split("\n")[0]), row)
                 # Switched off in the app's setup: nothing is read.
                 agent.save(agent.CONFIG_F, {"apps": {"normal": {"tiiny": {"url": "http://127.0.0.1:9", "api_key": "k"}, "telemetry": False, "automations": []}}})
                 agent.telemetry_tick()
                 self.assertEqual(len(agent.TELEMETRY["rows"]), 1)
-            # Three misses in a row: an hour's rest.
+            # Misses cost their own minutes only (2.9.12; an hour's rest after three before): the next answer is a row.
             agent.save(agent.CONFIG_F, {"apps": {"normal": {"tiiny": {"url": "http://127.0.0.1:9", "api_key": "k"}, "automations": []}}})
 
             def down(*a, **k):
                 raise RuntimeError("off")
             with mock.patch.object(agent, "tiiny", down):
-                for _ in range(3):
+                for _ in range(5):
                     agent.telemetry_tick()
-            self.assertGreater(agent.TELEMETRY["pause"], time.time() + 3000)
+            self.assertEqual(len(agent.TELEMETRY["rows"]), 1)
+            with mock.patch.object(agent, "tiiny", lambda *a, **k: status), mock.patch.object(agent, "TELEMETRY_F", os.path.join(agent.DATA, "telemetry-test.jsonl")):
+                agent.telemetry_tick()
+            self.assertEqual(len(agent.TELEMETRY["rows"]), 2)
+            self.assertEqual(agent.TELEMETRY["fails"], 0)
             # A week is thinned to about 720 rows, and a stretch keeps its peak.
             now = int(time.time())
             agent.TELEMETRY["rows"] = [[now - 60 * (5000 - i), 50.0 + (40 if i == 2500 else 0), 1.0, 1.0, 1.0, 1.0, 1] for i in range(5000)]

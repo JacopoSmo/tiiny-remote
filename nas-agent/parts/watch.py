@@ -312,8 +312,10 @@ TELEMETRY_F = os.path.join(DATA, "telemetry.jsonl")
 TELEMETRY_KEEP_S = 7 * 24 * 3600
 TELEMETRY = {"rows": None, "pruned": 0, "fails": 0, "pause": 0}
 TELEMETRY_LOCK = threading.Lock()
-# A row: [time, hottest °C, NPU %, NPU memory %, CPU %, RAM %, models loaded]; None where it wasn't read.
-TELEMETRY_COLS = ("t", "hot", "npu", "npu_mem", "cpu", "ram", "models")
+# A row: [time, hottest °C, NPU %, NPU memory %, CPU %, RAM %, models loaded, NPU watts]; None where it wasn't read.
+# "w" (2.9.12) is the Tiiny's own power_w: empty on today's TiinyOS, recorded from the day it is filled. The app reads
+# the columns by name, so an older app isn't troubled by it.
+TELEMETRY_COLS = ("t", "hot", "npu", "npu_mem", "cpu", "ram", "models", "w")
 
 
 def telemetry_rows():
@@ -326,8 +328,9 @@ def telemetry_rows():
                     for line in f:
                         try:
                             r = json.loads(line)
-                            if isinstance(r, list) and len(r) == len(TELEMETRY_COLS) and r[0] > floor:
-                                rows.append(r)
+                            # Rows written before a column was added are filled up with "not read".
+                            if isinstance(r, list) and 7 <= len(r) <= len(TELEMETRY_COLS) and r[0] > floor:
+                                rows.append(r + [None] * (len(TELEMETRY_COLS) - len(r)))
                         except ValueError:
                             pass
             except OSError:
@@ -347,17 +350,22 @@ def telemetry_sample():
 
     def num(v):
         return round(float(v), 1) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    # The Tiiny's own temperature wins over the one read over SSH, once its status carries one (2.9.12).
+    if num(dev.get("temp_c")) is not None:
+        hot = dev["temp_c"]
     total = dev.get("mem_total_mb")
     mem = num(100.0 * dev["mem_used_mb"] / total) if isinstance(dev.get("mem_used_mb"), (int, float)) and total else None
     occ = s.get("occupants") if isinstance(s.get("occupants"), list) else []
     models = sum(len(o.get("activate_model") or []) for o in occ if isinstance(o, dict))
     return [t, num(hot), num(dev.get("util_percent")), mem, num((s.get("cpu") or {}).get("total_percent")),
-            num((s.get("memory") or {}).get("usage_percent")), models]
+            num((s.get("memory") or {}).get("usage_percent")), models, num(dev.get("power_w"))]
 
 
 def telemetry_tick():
-    """Called once a minute. Off without a Tiiny, or when the app's setup says "telemetry": false. After three misses
-    in a row it rests for an hour (a Tiiny that is off isn't asked every minute)."""
+    """Called once a minute. Off without a Tiiny, or when the app's setup says "telemetry": false. A miss costs that
+    minute's row and nothing more (2.9.12): it rested an hour after three misses, and a Tiiny that restarted or was
+    locked for three minutes left an hour's gap in the graph. One short request a minute to a Tiiny that is off is
+    nothing; the gap is said once in the log, and its end too."""
     cs = configs()
     app = next((a for a in sorted(cs, key=lambda a: (a != "normal", a)) if ((cs[a] or {}).get("tiiny") or {}).get("url")), None)
     if app is None:
@@ -366,15 +374,15 @@ def telemetry_tick():
     if config().get("telemetry") is False:
         return
     now = time.time()
-    if now < TELEMETRY["pause"]:
-        return
     try:
         row = telemetry_sample()
-    except Exception:  # noqa: BLE001 (the Tiiny off, locked or busy: no row for this minute)
+    except Exception as e:  # noqa: BLE001 (the Tiiny off, locked or busy: no row for this minute)
         TELEMETRY["fails"] += 1
-        if TELEMETRY["fails"] >= 3:
-            TELEMETRY.update(fails=0, pause=now + 3600)
+        if TELEMETRY["fails"] == 3:
+            log(f"Telemetry: the Tiiny hasn't answered for 3 minutes ({str(e)[:120]}); no readings until it does, asked again every minute")
         return
+    if TELEMETRY["fails"] >= 3:
+        log(f"Telemetry: the Tiiny answers again after {TELEMETRY['fails']} min without readings")
     TELEMETRY["fails"] = 0
     rows = telemetry_rows()
     with TELEMETRY_LOCK:
@@ -409,7 +417,7 @@ def public_telemetry(hours):
         chunk = rows[i:i + step]
         best = [chunk[-1][0]]
         for c in range(1, len(TELEMETRY_COLS)):
-            vals = [r[c] for r in chunk if r[c] is not None]
+            vals = [r[c] for r in chunk if c < len(r) and r[c] is not None]
             best.append(max(vals) if vals else None)
         out.append(best)
     return {"cols": list(TELEMETRY_COLS), "every_s": TEMP_EVERY_S * step, "hours": hours, "rows": out,

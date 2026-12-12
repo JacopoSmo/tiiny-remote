@@ -249,6 +249,9 @@ class Handler(BaseHTTPRequestHandler):
             if not j:
                 return self.reply(404, {"error": "no such job"})
             if m.group(2) == "result":
+                # A job still running (or cut off by the night) has no result yet: what it has so far (2.9.12).
+                if j.get("status") in ("queued", "running"):
+                    return self.reply(200, dict(partial_of(j["id"]), partial=True))
                 return self.reply(200, load(os.path.join(JOBS_DIR, j["id"], "result.json"), {}))
             name = m.group(3)
             f = os.path.join(JOBS_DIR, j["id"], name)
