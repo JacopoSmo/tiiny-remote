@@ -348,9 +348,11 @@ object QualityGen {
         val people = 4 + r.nextInt(6)
         val words = listOf("four", "five", "six", "seven", "eight", "nine")[people - 4]
         val allergy = listOf("shellfish", "lactose", "sesame", "eggs").let { it[r.nextInt(it.size)] }
+        // "She" was written for every name (5.8.31), Marco, Jonas, Tomás and Pavel too.
+        val pronoun = if (first in setOf("Lena", "Sofia", "Elif", "Anika")) "She" else "He"
         val monthName = java.time.Month.of(month).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
         val prompt = "Extract the booking as JSON with exactly these keys: name, date (YYYY-MM-DD), people (a number), allergies (a list). " +
-            "Only JSON, nothing around it.\n\nText: \"Hello, this is $other calling for my colleague $first $last. She booked a table for " +
+            "Only JSON, nothing around it.\n\nText: \"Hello, this is $other calling for my colleague $first $last. $pronoun booked a table for " +
             "$monthName $day1, 2027, for ${people - 2} people, but please move it to $monthName $day2 and make it $words of us in the end. " +
             "One guest can't eat $allergy, and nobody needs anything else. My own name doesn't matter for the booking.\""
         val want = JSONObject().put("name", "$first $last").put("date", "2027-%02d-%02d".format(month, day2))

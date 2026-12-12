@@ -473,13 +473,13 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
         }
         val ctx = androidx.compose.ui.platform.LocalContext.current
         Row {
-            // ⧉ As text (5.8.21): with the state line on top, so pasted anywhere it explains itself.
-            if (!report.running) TextButton(onClick = { Clip.copy(ctx, StateLine.build(ctx, s) + "\n\n" + report.text(), "System test") }) {
-                BtnLabel("Copy as text", symbol = "⧉", note = "Copy the report, with the app's state on top")
-            }
             // Something failed: the test's lines and what led to them, explained by your Tiiny in a new chat.
             if (!report.running && report.checks.any { it.state == "fail" }) TextButton(onClick = { Nav.request.value = "analyse@${report.at}" }) {
                 BtnLabel("Analyse", symbol = "🔬", note = "A model looks into this report and the log around it, in a new chat")
+            }
+            // ⧉ As text (5.8.21): with the state line on top, so pasted anywhere it explains itself.
+            if (!report.running) TextButton(onClick = { Clip.copy(ctx, StateLine.build(ctx, s) + "\n\n" + report.text(), "System test") }) {
+                BtnLabel("Copy as text", symbol = "⧉", note = "Copy the report, with the app's state on top")
             }
         }
     }

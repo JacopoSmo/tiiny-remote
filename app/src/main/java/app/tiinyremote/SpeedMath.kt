@@ -136,7 +136,7 @@ object SpeedMath {
     /** How much sooner (in %) two answers finished at once ([par] seconds) than one after the other ([seq] seconds). */
     fun gain(seq: Double, par: Double) = (1 - par / seq) * 100
 
-    fun f(v: Double): String = String.format(Locale.ROOT, "%.1f", v)
+    fun f(v: Double): String = if (v.isNaN()) "–" else String.format(Locale.ROOT, "%.1f", v)  // "–" (5.8.31): copied lines printed "NaN"
     fun pct(v: Double) = "${Math.round(v)}%"
 
     /** The text for a gain: worth it, a little, none, or slower. */
