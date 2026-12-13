@@ -1,13 +1,13 @@
-"""Every input window has a ✕ that clears it in two taps: the app's own OutlinedTextField (Inputs.kt) adds it. Fails
+"""Every input window has a ✕ that clears it in two taps: the app's own OutlinedTextField (TextInputs.kt) adds it. Fails
 the build when a file uses Material's input directly (imported or by its full name), or a plain TextField, which
-would come without the ✕. Left out: Inputs.kt, the app's input itself."""
+would come without the ✕. Left out: TextInputs.kt, the app's input itself."""
 import pathlib
 import re
 import sys
 
 bad = []
 for f in sorted(pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "app/src/main").rglob("*.kt")):
-    if f.name == "Inputs.kt":
+    if f.name == "TextInputs.kt":
         continue
     for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
         if re.match(r"\s*import androidx\.compose\.material3\.(OutlinedTextField|TextField|\*)\s*$", line) \
