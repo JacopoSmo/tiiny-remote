@@ -91,6 +91,8 @@ object ChatExport {
             if (t.length > 100_000) {
                 // Too long for text handed to another app: as a .txt file.
                 val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
+                // The copy of the chat shared before goes first, as for a PDF (5.8.31: text copies piled up).
+                dir.listFiles { x -> x.name.startsWith("chat-") }?.forEach { it.delete() }
                 val f = File(dir, "chat-" + safeName(title) + ".txt").apply { writeText(t) }
                 val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
                 send.setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

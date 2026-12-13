@@ -31,7 +31,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
@@ -267,7 +266,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                 Text(if (edit) "e.g. Make it winter: snow on the roofs and trees, keep everything else exactly the same" else "e.g. A red tram crossing an old stone bridge in the rain, evening lights reflecting on the wet street")
             },
             minLines = 3,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth()
         )
         ClearX(prompt.text.isNotEmpty(), { prompt = TextFieldValue(""); before = null }, Modifier.align(Alignment.BottomEnd))
     }
@@ -413,7 +412,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                         onValueChange = { negative = it; st.setSetting("img.$mid.neg", it) },
                         placeholder = { Text("e.g. text, extra fingers, oversaturated colours") },
                         minLines = 2,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(), clear = false
                     )
                     ClearX(negative.isNotEmpty(), { negative = ""; st.setSetting("img.$mid.neg", "") }, Modifier.align(Alignment.BottomEnd))
                 }
@@ -617,7 +616,7 @@ private fun CharacterDialog(ch: PicCharacter, onClose: () -> Unit, onDelete: () 
                 Box {
                     OutlinedTextField(
                         desc, { desc = it.take(600) }, label = { Text("How they look") }, minLines = 3, modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("e.g. a small scruffy wheat-coloured terrier with one folded left ear and a red collar") },
+                        placeholder = { Text("e.g. a small scruffy wheat-coloured terrier with one folded left ear and a red collar") }, clear = false
                     )
                     ClearX(desc.isNotEmpty(), { desc = "" }, Modifier.align(Alignment.BottomEnd))
                 }

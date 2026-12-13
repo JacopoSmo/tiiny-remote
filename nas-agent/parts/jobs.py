@@ -68,6 +68,53 @@ def job_dir(jid):
     return d
 
 
+# What a running test has so far (2.9.12): each finished model, pair or task is kept as it comes, on disk too. A stop
+# or a failure hands back what is there instead of nothing; a job cut off by the night's end, or queued again, goes on
+# from it.
+PARTIAL = {}  # job id -> its result so far
+
+
+def partial_keep(jid, data):
+    """Keeps [data] as the job's result so far. A full disk costs only the copy on disk."""
+    PARTIAL[jid] = data
+    try:
+        save(os.path.join(job_dir(jid), "partial.json"), data)
+    except OSError:
+        pass
+
+
+def partial_of(jid):
+    """The job's result so far (from an earlier start too), or {}."""
+    got = PARTIAL.get(jid)
+    if got is None:
+        got = load(os.path.join(JOBS_DIR, jid, "partial.json"), {})
+    return got if isinstance(got, dict) else {}
+
+
+def partial_drop(jid):
+    PARTIAL.pop(jid, None)
+    try:
+        os.remove(os.path.join(JOBS_DIR, jid, "partial.json"))
+    except OSError:
+        pass
+
+
+def kept_words(kind, partial):
+    """What a stopped or failed test keeps, in words ("" when nothing): for its summary and the log."""
+    if kind == "speed":
+        n, what = len(partial.get("raws") or []), "pair"
+    elif kind in ("decision", "temperature"):
+        n, what = len(partial.get("results") or []), "model"
+    elif kind == "quality":
+        raw = partial.get("raw") or {}
+        a = sum(1 for x in raw.get("answers") or [] if x.get("text"))
+        g = sum(1 for v in (raw.get("verdicts") or {}).values() if v)
+        return f"{a} answer{'s' if a != 1 else ''} and {g} grade{'s' if g != 1 else ''} are kept" if a or g else ""
+    else:
+        return ""
+    return f"{n} finished {what}{'s' if n != 1 else ''} kept" if n else ""
+
+
 def in_window(hour, minute, frm, to):
     """Whether hh:mm lies in the night window [frm, to) o'clock; it can run over midnight (22 → 6). frm == to: never."""
     t = hour + minute / 60
@@ -318,14 +365,31 @@ def ready_ids():
     return out
 
 
+class LoadHung(RuntimeError):
+    """A started load that didn't get ready in time, or that the Tiiny dropped (not a network blip)."""
+
+
 def wait_loaded(jid, model, limit=12 * 60):
-    started = time.time()
+    """Waits for a started load. One the Tiiny has dropped from its list (seen gone three times in a row, 15 s) fails
+    at once with what is known (2.9.12), instead of being waited for all 12 minutes. A question the Tiiny doesn't
+    answer is asked again in 5 s: a blip isn't a failed load."""
+    started, gone = time.time(), 0
     while time.time() - started < limit:
         check_stop(jid, step_ok=False)
-        if model in ready_ids():
-            return
+        try:
+            if model in ready_ids():
+                return
+            gone = 0 if model in running_ids() else gone + 1
+        except (Stopped, NightOver):
+            raise
+        except Exception:
+            gone = 0
+        if gone >= 3 and time.time() - started > 20:
+            mem = npu_memory_words()
+            raise LoadHung(f"{model.split('/')[-1]} didn't load: the Tiiny dropped it from its list" + (f" ({mem})." if mem else "."))
         time.sleep(5)
-    raise RuntimeError(f"{model.split('/')[-1]} didn't finish loading.")
+    words = "; ".join(w for w in (instance_words(model), npu_memory_words()) if w)
+    raise LoadHung(f"{model.split('/')[-1]} didn't finish loading" + (f" ({words})." if words else "."))
 
 
 AUTO_WAITING = {}  # automation id -> its name, while it waits for the Tiiny (RUN_LOCK)
@@ -346,10 +410,10 @@ def give_way(jid, say):
     log(f"Job {jid}: paused between two models for the automation {names}")
     before = JOB_BEFORE.get(jid)
     if before:
-        load_back(before)
+        load_back(before, say, jid)
         for m in before:
             try:
-                wait_loaded(jid, m, limit=6 * 60)
+                wait_loaded(jid, m, limit=10)  # load_back has waited for each already
             except (Stopped, NightOver):
                 raise
             except Exception as e:  # noqa: BLE001 - the automation says what it lacks
@@ -362,6 +426,9 @@ def give_way(jid, say):
             with LOCK:
                 if not AUTO_WAITING and not RUNNING:
                     break
+                asked = JOB_STOP.get(jid)
+            if asked in ("now", "delete", "step"):
+                break  # stopped meanwhile (2.9.12): not waited out; check_stop below ends the job
             time.sleep(3)
     finally:
         RUN_LOCK.acquire()
@@ -370,13 +437,67 @@ def give_way(jid, say):
     log(f"Job {jid}: going on")
 
 
+def npu_sizes():
+    """Each model's share of the NPU as the Tiiny lists it; {} when it can't be asked."""
+    try:
+        return {x.get("id") or x.get("model_id"): float(x.get("npu_usage") or 0)
+                for x in tiiny("/api/v1/models", timeout=30).get("data") or [] if isinstance(x, dict)}
+    except Exception:
+        return {}
+
+
+def smallest_first(models):
+    """The order every load takes (2.9.12): the smallest model first, the largest last; one of unknown size after those.
+    Why: GLM-OCR failed 14 times started into a 95% full NPU and loaded in 14 s into an empty one, while a 56% model
+    loaded fine into the last 57% (12 Dec)."""
+    models = list(dict.fromkeys(models))
+    if len(models) < 2:
+        return models
+    sizes = npu_sizes()
+    return sorted(models, key=lambda m: (not sizes.get(m), sizes.get(m) or 0, m))
+
+
+def npu_memory_words():
+    """"NPU memory 21.4 of 24.0 GB in use", or "" when the Tiiny doesn't say."""
+    try:
+        s = tiiny("/api/v1/npu/status", timeout=10, retries=False)
+        dev = s["devices"][0] if isinstance(s.get("devices"), list) and s.get("devices") else {}
+        used, total = dev.get("mem_used_mb"), dev.get("mem_total_mb")
+        if isinstance(used, (int, float)) and isinstance(total, (int, float)) and total:
+            return f"NPU memory {used / 1024:.1f} of {total / 1024:.1f} GB in use"
+    except Exception:
+        pass
+    return ""
+
+
+def instance_words(model):
+    """What the Tiiny reports about a model that should be loading: its status, progress and error, as given."""
+    try:
+        r = tiiny("/api/v1/models/running", timeout=30)
+        lists = r.get("instances") or {}
+        for kind in ("running", "pending"):
+            for m in lists.get(kind) or []:
+                if isinstance(m, dict) and m.get("model_id") == model:
+                    words = [f"status {m.get('status') or kind}"]
+                    if isinstance(m.get("progress"), (int, float)):
+                        words.append(f"{m['progress']:.0f}%")
+                    for k in ("error", "message", "reason"):
+                        if m.get(k):
+                            words.append(str(m[k])[:200])
+                    return "the Tiiny reports " + ", ".join(words)
+        return "the Tiiny doesn't list it as loading"
+    except Exception as e:
+        return f"the Tiiny didn't answer ({e})"
+
+
 def only_loaded(jid, models, say):
-    """Only these models on the Tiiny: the others unloaded, the missing ones loaded (and waited for)."""
+    """Only these models on the Tiiny: the others unloaded, the missing ones loaded one after the other, the smallest
+    first (and each waited for)."""
     give_way(jid, say)
     for m in running_ids() - set(models):
         say(f"unloading {m.split('/')[-1]}")
         call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
-    for m in models:
+    for m in smallest_first(models):
         if m not in running_ids():
             say(f"loading {m.split('/')[-1]}")
             code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/launch", {"model_id": m}, timeout=120)
@@ -385,17 +506,80 @@ def only_loaded(jid, models, say):
             wait_loaded(jid, m)
 
 
-def load_back(models):
-    """Loads [models] back (best effort): after a test, or when the night shift ends. While the phone holds the Tiiny
-    (a chat right now), nothing it may be using is stopped: only missing models are loaded."""
+LOAD_BACK_WAIT_S = 8 * 60  # how long one model may take to come back before the next one is tried
+BACK_STUCK = {}            # the Tiiny's address -> (the models that failed twice, what was loaded then)
+
+
+def load_back(models, say=None, jid=None):
+    """Loads [models] back (best effort): after a test, or when the night shift ends. One after the other, the smallest
+    first, each waited for (2.9.12; all at once before, and a small model started into a nearly full NPU never loaded).
+    One that doesn't come is logged with what the Tiiny reports and left for a second round; after that it isn't tried
+    again until something has changed. While the phone holds the Tiiny (a chat right now), nothing it may be using is
+    stopped: only missing models are loaded. [jid]: a job that waits for this and can be stopped meanwhile."""
+    say = say or (lambda _m: None)
     try:
         now = running_ids()
         if held():
             log("Models back: the phone is using the Tiiny, so nothing is unloaded now")
         for m in (set() if held() else now - set(models)):
             call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
-        for m in set(models) - now:
-            call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/launch", {"model_id": m}, timeout=120)
+        missing = smallest_first(set(models) - now)
+        if not missing:
+            return
+        key = (config().get("tiiny") or {}).get("url", "")
+        # The same models missing beside the same loaded ones as when they failed twice: nothing has changed.
+        mark = (frozenset(missing), frozenset(now & set(models)))
+        if BACK_STUCK.get(key) == mark:
+            log(f"Models back: {', '.join(m.split('/')[-1] for m in missing)} failed to load twice and nothing has changed since: not tried again")
+            return
+        BACK_STUCK.pop(key, None)
+
+        def one(m, i, n, again):
+            name = m.split("/")[-1]
+            say(f"Loading back {i} of {n}: {name}" + (" (second try)" if again else ""))
+            if m not in running_ids():
+                code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/launch", {"model_id": m}, timeout=120)
+                if code >= 300:
+                    return error_text(o)
+            wait = LOAD_BACK_WAIT_S // (2 if again else 1)  # the second try gets half the patience
+            until = time.time() + wait
+            while True:
+                if jid:
+                    check_stop(jid, step_ok=False)
+                if m in ready_ids():
+                    return ""
+                if time.time() >= until:
+                    break
+                time.sleep(5)
+            return f"not ready after {max(1, wait // 60)} min"
+
+        def why_words(m, why):
+            return "; ".join(w for w in (why, instance_words(m), npu_memory_words()) if w)
+        failed = []
+        for i, m in enumerate(missing):
+            why = one(m, i + 1, len(missing), False)
+            if why:
+                log(f"Models back: {m.split('/')[-1]} didn't load ({why_words(m, why)}); going on with the next")
+                failed.append(m)
+        still = []
+        for i, m in enumerate(failed):
+            why = one(m, i + 1, len(failed), True)
+            if why:
+                log(f"Models back: {m.split('/')[-1]} didn't load at the second try either ({why_words(m, why)})")
+                still.append(m)
+        back = [m.split("/")[-1] for m in missing if m not in still]
+        if still:
+            try:
+                BACK_STUCK[key] = (frozenset(still), frozenset((running_ids() & set(models)) - set(still)))
+            except Exception:
+                pass
+            log(f"Models back: {len(back)} of {len(missing)} loaded" + (f" ({', '.join(back)})" if back else "") +
+                f"; not loaded: {', '.join(m.split('/')[-1] for m in still)}. Not tried again until something changes "
+                "(a model unloaded, the Tiiny restarted, or loaded by hand).")
+        else:
+            log(f"Models back: {len(back)} of {len(missing)} loaded, the smallest first ({', '.join(back)})")
+    except (Stopped, NightOver):
+        raise
     except Exception as e:
         log(f"Couldn't load the earlier models back: {e}")
 

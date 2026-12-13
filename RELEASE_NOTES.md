@@ -7,8 +7,69 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.12** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.31 (NAS agent 2.9.12)
+
+Update the NAS agent to **2.9.12** with this version (Automate → Connectors → Set up NAS, step 5): kept results,
+the grading room for twelve models and the helper for automations need it. Run tests you want to compare after
+the update: two of the changes below change grades.
+
+**Tests**
+- **Twelve models:** the Quality test, the Speed test's main models (helpers stay at three) and the Temperature
+  test take up to 12 models (9 before). Grading twelve answers side by side gets more room: 24,000 tokens, 48,000
+  for long answers or a reasoning task, and never more than the grader's context window leaves, where the Tiiny
+  says how large it is.
+- **Tests keep what they have.** Each finished model, pair, answer and grade is kept as it comes. A stop keeps
+  them ("Stopped by you: 12 answers and 4 grades are kept"), on the phone and on the NAS; a stopped or failed NAS
+  test brings what it had into the app. A night job the night's end cuts off goes on the next night where it
+  stopped. A model or grader that won't load costs its own part, not the whole test.
+- **A stop is said once and is not a failure:** one line in the log, no "finished" notice, no fix offered for it.
+- **A missing answer is not grade 1.** A model that couldn't be loaded, or whose request failed, has no grade
+  for that task and is offered again; it stood in the statistics with about 1 of 10.
+- **"153 minutes (2 hours and 33 minutes)" is right:** a time said again in hours and minutes was read as 33
+  and got 5 of 10.
+- **The grader is told when an answer is shown only in part** (its first 6,000 characters).
+- **Models come back one after the other, the smallest first,** after every test and job, and for load ahead
+  (GLM-OCR never loaded into a nearly full NPU and loaded in 14 s into an empty one). One that doesn't load is
+  logged with what the Tiiny reports and the NPU memory, tried once more, then left until something changes.
+- Decision and Temperature name a model that failed in their result. The model a stop cut off isn't kept in the
+  Temperature statistics. Nightly test sends are marked only once sent. Speed keeps 400 results (100 before).
+  The helper waits 1, 3 and 5 minutes for a silent NAS (3, 5, 8), and stops waiting when the NAS job is gone.
+
+**Safety**
+- **"Is this home?"** A Wi-Fi with your home's addresses that isn't the network remembered as home (a hotel, a
+  café) is asked about once. Until you answer, nothing is sent to the Tiiny's address there and the VPN is left as
+  it is; before, the app switched WireGuard off there and sent the Tiiny's key to whatever had its address. A "No"
+  can be taken back in Settings → WireGuard VPN. A fresh setup is unchanged.
+- **A repository copied from GitHub** records how it stood there from its own files. It was read from the project
+  open before, so a later Push could overwrite newer changes on GitHub. For projects copied since 5.8.22: Pull once.
+- GitHub names: a branch with ".." is refused; a pasted link to a branch or an issue finds the repository.
+- **Incognito:** a long attachment's text stays in memory. Shared copies of a chat are cleared after 10 minutes.
+
+**Code**
+- **↶ Undo a round** takes two taps and can itself be undone: the project as it was before is kept as a round.
+- Closing a file with unsaved edits asks first. A failed save is said. A file written in parts is checked after
+  a round that broke off, too.
+
+**The app**
+- **Long-press notes in the app's own bubble:** any length, wrapped, long enough to read; a tap closes it.
+  Android's own note cut them to two lines. A button with two notes says one.
+- **✕ in every input window,** two taps: the first turns it red, the second clears.
+- **📈 Telemetry:** one graph over the whole time asked for (°C left, % right), a chip per curve, Share readings
+  (a table) and Share summary; no Close at the foot. It asks every minute again after a miss (it rested an hour),
+  counts the models loaded, and records the NPU's watts from the day the Tiiny's status gives them.
+- **🌙 stays in the status bar** while the NAS agent is set up ("🌙 0" with an empty queue): tap for the queue.
+- A topic's news comes from your phone's region (always the US edition before); with fewer than three items the
+  world's is added. No location is read.
+- A locked Tiiny at its second address is found. The NAS agent's own log comes every ten minutes.
+
+**NAS agent 2.9.12**
+- Everything under Tests above for tests on the NAS. In automations, long web pages are condensed by your helper
+  when the speed test found it worth it beside the main model and it is loaded (emails and the calendar never pass
+  through a second model). Calendars: a moved meeting of a series shows once. No "Night shift" notice when nothing
+  finished. Smaller repairs: the address change-over, the key on a redirect, a reason with every failed request.
 
 ## What's new in 5.8.30 (NAS agent 2.9.11)
 
@@ -290,7 +351,7 @@ From a Slytherin run over the app's text, buttons and code:
   and the night checks now say "locked after a restart" once, instead of 7 ✗ for TiinyOS, Token count, Model Store, the
   NAS agent and the NAS's Tiiny and NPU checks; the notice reads "Tiiny locked after a restart". The NAS agent no
   longer asks the NPU while the Tiiny is locked.
-- Update the NAS agent to **2.9.7** (Automate → Connectors → Set up NAS, step 5).
+- Update the NAS agent to **2.9.12** (Automate → Connectors → Set up NAS, step 5).
 
 ## What's new in 5.8.22
 - **The answer's row, A to Z:** ↻ Again with more room (after a cut-off, an answer with no room left, one the Tiiny

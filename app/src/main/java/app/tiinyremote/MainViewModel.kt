@@ -44,7 +44,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     internal fun autoLoad(model: ModelInfo, main: ModelInfo) {
         viewModelScope.launch {
             // Never while a test runs on the NAS (it measures from a clean slate). A NAS that doesn't answer is asked
-            // again after 3, 5 and 8 minutes, then taken as off (HelperNas). Checked before anything shows.
+            // again after 1, 3 and 5 minutes, then taken as off (HelperNas). Checked before anything shows.
             val app = getApplication<Application>()
             if (withContext(Dispatchers.IO) { HelperNas.holds(app) }) {
                 helperTriedFor = null
@@ -260,7 +260,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val now = System.currentTimeMillis()
         if (now - otherTried < 120_000) return false
         otherTried = now
-        val there = withContext(Dispatchers.IO) { runCatching { TiinyApi(alt, st.apiKey).catalog() }.isSuccess }
+        // A Tiiny that answers "locked" there is there too (5.8.31): after a power cut it sat locked at its second
+        // address and wasn't found, so it wasn't unlocked by itself either. Unlocking keeps its own rule (home or VPN).
+        val there = withContext(Dispatchers.IO) {
+            runCatching { TiinyApi(alt, st.apiKey).catalog() }.let { it.isSuccess || (it.exceptionOrNull() as? TiinyException)?.kind == TiinyException.Kind.LOCKED }
+        }
         if (!there || settings.tiinyUrl != st.tiinyUrl) return false
         ApiLog.add("The Tiiny didn't answer at ${TiinyApi.normalize(st.tiinyUrl)}; it answers at ${TiinyApi.normalize(alt)}, its second address: using that one now (the two changed places in Settings → Tiiny)", "Device")
         saveSettings(settings.copy(tiinyUrl = alt, tiinyUrlAlt = st.tiinyUrl), said = "The Tiiny answers at its second address: using that one")
@@ -862,15 +866,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (s.settings.loadAhead != "auto" || s.device != DeviceState.ONLINE) return
         if (AutoStore(app).connectors().nasReady) return
         if (NpuGate.busy || NpuGate.testing || s.working.isNotEmpty()) return
-        for (slot in LoadAhead.dueNow(app)) {
+        // One after the other, the smallest first, each waited for (5.8.31): all of an hour's models were started at
+        // once, and a small one started into a nearly full NPU never loaded.
+        val due = LoadAhead.dueNow(app).mapNotNull { slot ->
             LoadAhead.dismiss(app, slot.model)
-            val m = s.models.firstOrNull { it.id == slot.model } ?: continue
-            if (m.onNpu) continue
+            s.models.firstOrNull { it.id == slot.model }
+        }.filter { !it.onNpu }.distinctBy { it.id }.sortedBy { it.npuUsage ?: Double.MAX_VALUE }
+        for (m in due) {
             try {
                 val plan = withContext(Dispatchers.IO) { api().plan(m.id) }
                 if (plan.unloadRequired) continue
                 withContext(Dispatchers.IO) { api().launch(m.id) }
                 ApiLog.add("Load ahead: loading ${m.name}, usually used now", "Models")
+                if (due.size > 1) withContext(Dispatchers.IO) {
+                    Tools.waitLoaded(DeviceClient(s.settings.tiinyUrl, s.settings.apiKey), m.id, Progress({ _, _ -> }, { false }))
+                }
             } catch (e: Exception) {
                 ApiLog.add("Load ahead: ${m.name} not loaded (${e.message})", "Models")
             }

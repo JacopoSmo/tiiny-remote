@@ -19,7 +19,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -168,7 +167,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 } else Box {
                     OutlinedTextField(
                         input, { input = it }, minLines = 4, modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Text to translate") },
+                        label = { Text("Text to translate") }, clear = false
                     )
                     ClearX(input.isNotEmpty(), { input = "" }, Modifier.align(Alignment.BottomEnd))
                 }

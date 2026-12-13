@@ -91,6 +91,7 @@ fun Tests.decisionBatch(models: List<ModelInfo>) {
                 val unloaded = LinkedHashSet<String>()
                 val p = Progress({ m, _ -> _decision.value = "Testing: $m…" }, { decisionStop })
                 val done = ArrayList<DecisionRecord>()
+                val missed = ArrayList<String>()  // models that failed (wouldn't load, say): named in the result too (5.8.31)
                 try {
                     for ((i, m) in models.withIndex()) {
                         if (decisionStop) break
@@ -106,18 +107,18 @@ fun Tests.decisionBatch(models: List<ModelInfo>) {
                             noteVersions(mapOf("decision:${m.testKey}" to m.versionLabel))
                         } catch (e: Exception) {
                             // Stopped: the model it was on isn't kept (it didn't see every question); not a problem.
-                            if (!decisionStop) ApiLog.add("Decision test, ${m.name}: ${e.message}", "Test", isProblem = true)
+                            if (!decisionStop) { missed += m.name; ApiLog.add("Decision test, ${m.name}: ${e.message}", "Test", isProblem = true) }
                         } finally {
                             if (m.id !in before) runCatching { Tools.stop(c, m.id) }
                         }
                     }
                 } finally {
                     // What was loaded before comes back (best effort).
-                    for (id in unloaded.filter { it in before }) runCatching { if (id !in Tools.runningIds(c, log = false)) Tools.launch(c, id, p, wait = false) }
+                    runCatching { Tools.loadBack(c, unloaded.filter { it in before }, "Decision test") }
                 }
                 keepDecision(done)
-                if (decisionStop) ("Decision test stopped." + if (done.isEmpty()) "" else " Kept: the ${count(done.size, "model")} already through.\n" + DecisionTest.summary(done)).also { ApiLog.add(it.lineSequence().first(), "Test") }
-                else DecisionTest.summary(done).also { ApiLog.add(it, "Test") }
+                if (decisionStop) ("Decision test: stopped by you." + if (done.isEmpty()) "" else " Kept: the ${count(done.size, "model")} already through.\n" + DecisionTest.summary(done)).also { ApiLog.add(it.lineSequence().first(), "Test") }
+                else ((if (missed.isNotEmpty()) "Not tested (see the log): ${missed.joinToString(", ")}.\n" else "") + DecisionTest.summary(done)).also { ApiLog.add(it, "Test") }
             }
         } catch (e: Exception) {
             _decision.value = "Decision test failed: ${e.message}"
@@ -136,7 +137,7 @@ fun Tests.decisionBatch(models: List<ModelInfo>) {
 fun Tests.stopDecisionTest() {
     decisionStop = true
     stopOnNas(now = true)
-    ApiLog.add("Decision test: stopped by you", "Test")
+    // No log line here (5.8.31): the test's closing line says it was stopped, once.
     decisionClient?.abortAll()
 }
 
@@ -232,7 +233,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
                     try {
                         val now = Tools.runningIds(c, log = false)
                         for (id in now - before) Tools.stop(c, id)
-                        for (id in before - now) Tools.launch(c, id, Progress({ _, _ -> }, { false }), wait = false)
+                        Tools.loadBack(c, before - now, "New Quality set")
                     } catch (e: Exception) {
                         ApiLog.add("New Quality set: couldn't load the earlier models back: ${e.message}", "Test", isProblem = true)
                     }

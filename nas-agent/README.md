@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.11
+# Tiiny Remote NAS agent 2.9.12
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -68,15 +68,30 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.11#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.12#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.11 adds (with app 5.8.30): telemetry. Once a minute the agent asks the Tiiny for its status (one short
+What 2.9.12 adds (with app 5.8.31): tests keep what they have. Each finished model, pair, answer and grade of a
+test is stored with its job as it comes. A stop keeps it ("Stopped by you: 12 answers and 4 grades are kept") and is
+never logged as a failure, in any kind of job. A night job the night's end cuts off goes on the next night where it
+stopped, not from its start. In the quality test a model or grader that won't load costs its own part, not the whole
+test, and ten to twelve answers side by side get more room to grade (24,000 tokens, 48,000 for long ones, never more
+than the grader's context window leaves). Models are loaded one after the other, the smallest first: in tests, when
+the earlier models come back after a job or a night, and for load ahead. A model that doesn't load is logged with what
+the Tiiny reports and its NPU memory, tried once more, and then left until something changes. Telemetry asks every
+minute again after a miss (it rested an hour after three), counts the models loaded, and records the Tiiny's own
+temperature and power (`w`) from the day the Tiiny fills them. A topic's news comes from the phone's edition, with
+the world's added when that has fewer than three items. In automations, long web pages are condensed by the helper
+model the app's speed test recommends for the main model, when that helper is loaded (emails and the calendar never
+pass through a second model). Calendars: a moved meeting of a series shows once. No "Night shift" notice when nothing
+finished. And smaller repairs from the review (see the release notes).
+
+What 2.9.11 added (with app 5.8.30): telemetry. Once a minute the agent asks the Tiiny for its status (one short
 read-only request: NPU and CPU load, memory, models loaded) and adds the hottest sensor from the temperatures it
-reads anyway; 7 days are kept in `/data/telemetry.jsonl` and shown in the app under Activity → 📈 Telemetry. After
-three misses in a row it rests for an hour; the app's switch turns it off. And the Tiiny's second address. A Tiiny on Wi-Fi and on a network cable has two; when
+reads anyway; 7 days are kept in `/data/telemetry.jsonl` and shown in the app under Activity → 📈 Telemetry. The
+app's switch turns it off. And the Tiiny's second address. A Tiiny on Wi-Fi and on a network cable has two; when
 it can't be reached at the first and something answers at the second (the app sends both), the agent uses the second
 for everything until the app sends its setup again. The API key only goes to an address the app sent.
 

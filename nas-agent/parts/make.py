@@ -68,7 +68,9 @@ def make_room(jid, model, say):
         raise RuntimeError(f"{model.split('/')[-1]}: {error_text(o)}")
     try:
         wait_loaded(jid, model, limit=LOAD_PATIENCE_S)
-    except RuntimeError:
+    except LoadHung:
+        # Only a load that truly hung or was dropped (2.9.12): a network blip while asking is waited out in
+        # wait_loaded and no longer costs the biggest other model.
         big = biggest_other(model)
         if not big:
             raise
@@ -165,8 +167,11 @@ def run_speech(j, say):
     make_room(jid, s["model"], say)
     say("speaking")
     code, data = call("POST", "/v1/audio/speech", s["body"], 3600)
-    if code >= 300 or len(data) < 500:
+    if code >= 300:
         raise RuntimeError(data.decode("utf-8", "replace")[:300] or f"HTTP {code}")
+    if len(data) < 500:
+        # Said in words (2.9.12): the few bytes of a broken sound file were shown as garbled text.
+        raise RuntimeError(f"The Tiiny answered without a usable sound file ({len(data)} bytes).")
     return {"files": [save_file(jid, "speech." + audio_ext(data), data)]}, "speech"
 
 
@@ -191,6 +196,9 @@ def run_music(j, say):
             check_stop(jid)
             say("composing the full song")
             code, o = post("/resume", cfg, sid)
+        elif code < 300:
+            # No session to go on from (2.9.12): the 8-second preview isn't saved as if it were the song.
+            raise RuntimeError("The Tiiny made the short preview but gave no session to make the full song from. Nothing was saved; try again.")
     else:
         code, o = post("/preview", {**cfg, "preview_seconds": seconds})
     if code >= 300:
@@ -207,6 +215,9 @@ def run_music(j, say):
 
 
 STREAM_IDLE_S = 240
+# The wait for the first piece (2.9.12): a long prompt is read before anything is sent (twelve answers side by side for
+# the grader), so the start gets as long as the Tiiny's own gateway allows; the 4 minutes apply between pieces.
+FIRST_WORD_S = 600
 
 
 def chat_streamed(jid, model, body, say, info=None):
@@ -218,8 +229,8 @@ def chat_streamed(jid, model, body, say, info=None):
     t0 = time.monotonic()
     # The socket waits at most STREAM_IDLE_S for each piece: a model that thinks keeps sending; silence that long means
     # it's stuck (Qwen3.6 once stopped mid-answer with the NPU idle), so it ends here instead of after half an hour.
-    code, r = call("POST", "/v1/chat/completions", body, STREAM_IDLE_S, stream=True)
-    text, thought, last = [], 0, 0.0
+    code, r = call("POST", "/v1/chat/completions", body, max(FIRST_WORD_S, STREAM_IDLE_S), stream=True)
+    text, thought, last, begun = [], 0, 0.0, False
     try:
         if code >= 300:
             raise RuntimeError(f"{model.split('/')[-1]}: HTTP {code}: {r.read(500).decode('utf-8', 'replace')}")
@@ -244,6 +255,14 @@ def chat_streamed(jid, model, body, say, info=None):
                 d = ch.get("delta") or {}
             except (ValueError, AttributeError, IndexError):
                 continue
+            if not begun:
+                begun = True
+                # The answer's own socket: http.client hands it to the response when the server closes at the end.
+                for sock in (getattr(getattr(r.fp, "raw", None), "_sock", None), r.tr_conn.sock):
+                    try:
+                        sock.settimeout(STREAM_IDLE_S)
+                    except (AttributeError, OSError):
+                        pass
             count_tokens(o)
             if info is not None:
                 if ch.get("finish_reason"):
@@ -273,7 +292,7 @@ def chat_streamed(jid, model, body, say, info=None):
                 last = time.monotonic()
                 say(f"writing ({thought // 1000}k characters)")
     except TimeoutError:
-        raise Lost(f"No word from {model.split('/')[-1]} for {STREAM_IDLE_S // 60} minutes: it seems stuck.")
+        raise Lost(f"No word from {model.split('/')[-1]} for {(STREAM_IDLE_S if begun else max(FIRST_WORD_S, STREAM_IDLE_S)) // 60} minutes: it seems stuck.")
     except OSError as e:
         raise Lost(f"Lost the connection to the Tiiny ({e}).")
     finally:

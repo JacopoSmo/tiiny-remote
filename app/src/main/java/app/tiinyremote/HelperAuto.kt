@@ -47,14 +47,14 @@ internal fun MainViewModel.autoHelper() {
 
 /**
  * Whether the NAS has the Tiiny for a test right now, asked before the helper loads by itself (a load would spoil the
- * test's times). A NAS that doesn't answer is asked again after 3, 5 and 8 minutes and then taken as off (5.8.29;
+ * test's times). A NAS that doesn't answer is asked again after 1, 3 and 5 minutes (5.8.31; 3, 5 and 8 before) and then taken as off (5.8.29;
  * before: once after 5 minutes by itself, and never before an answer, so with the NAS not answering the helper only
  * loaded after the first answer). While waiting, and while taken as off, it isn't asked at every answer: each ask
  * that isn't answered costs up to 15 seconds.
  */
 internal object HelperNas {
     /** Minutes waited after the first, second and third time in a row the NAS didn't answer. */
-    val STEPS = listOf(3, 5, 8)
+    val STEPS = listOf(1, 3, 5)  // 5.8.31 (3, 5, 8 before: 16 minutes without the helper when the NAS was only slow to answer)
     @Volatile private var silent = 0
     /** Not asked again before this time. */
     @Volatile var waitUntil = 0L
@@ -111,12 +111,26 @@ internal object HelperNas {
             return false
         }
         waitUntil = at + minutes * 60_000L
-        note.value = "Helper: waiting for the NAS, which doesn't answer (asked again in $minutes minutes)"
-        ApiLog.add("Helper: the NAS doesn't answer, so it isn't known whether it runs a test: the helper waits (asked again in $minutes minutes; after ${STEPS.joinToString(", ")} minutes it's taken as off)", "Models")
+        val mins = "$minutes minute${if (minutes != 1) "s" else ""}"
+        note.value = "Helper: waiting for the NAS, which doesn't answer (asked again in $mins)"
+        ApiLog.add("Helper: the NAS doesn't answer, so it isn't known whether it runs a test: the helper waits (asked again in $mins; after ${STEPS.joinToString(", ")} minutes it's taken as off)", "Models")
         return true
     }
 
     private fun clear() { silent = 0; waitUntil = 0L; offUntil = 0L; off = false; testSaid = false; note.value = null }
+
+    /**
+     * A job on the NAS was stopped or removed, or its result came in (5.8.31): a wait for "the test on the NAS" ends at
+     * once, and the next answer asks the NAS afresh (another test running there is waited for again). Before, the
+     * helper sat out the rest of its 5 minutes though the test was gone.
+     */
+    @Synchronized
+    fun jobGone() {
+        if (!testSaid) return
+        waitUntil = 0L
+        testSaid = false
+        note.value = null
+    }
 }
 
 /** The chat models loaded when the helper was unloaded by hand: shared by the Models screen and the chat. */
@@ -148,7 +162,7 @@ internal fun helperFirst(app: android.app.Application, c: DeviceClient, st: AppS
     if (used + need > 100 - NPU_MARGIN) return null
     val loaded = models.filter { it.running && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.testKey }
     if (FaultMath.warn(FaultLog.all(app), helper.testKey, loaded, FaultLog.silenced(app)) != null) return null
-    // Never while a test runs on the NAS; a NAS that doesn't answer is waited for (3, 5, 8 minutes), then taken as off.
+    // Never while a test runs on the NAS; a NAS that doesn't answer is waited for (1, 3, 5 minutes), then taken as off.
     if (HelperNas.holds(app)) {
         HelperNas.note.value?.let { status("$it; the answer starts without it…") }
         return null

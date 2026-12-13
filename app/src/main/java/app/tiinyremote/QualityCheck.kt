@@ -31,11 +31,20 @@ object QualityCheck {
     }
 
     /**
+     * A time written in hours and minutes read as its minutes ("2 hours and 33 minutes", "2 h 33 min", "2 Std. 33 Min."
+     * become "153 min"), so the same answer said twice isn't taken for two answers (5.8.31: "153 minutes (2 hours and 33
+     * minutes)" was read as 33 and got 5 of 10, though it is right).
+     */
+    internal fun wholeMinutes(t: String): String =
+        Regex("(\\d{1,3})\\s*(?:hours?|hrs?|h|Stunden?|Std\\.?)\\s*(?:(?:and|und)\\s+|,\\s*)?(\\d{1,2})\\s*(min|Min)")
+            .replace(t) { m -> "${m.groupValues[1].toInt() * 60 + m.groupValues[2].toInt()} ${m.groupValues[3]}" }
+
+    /**
      * The train: 153 minutes. The answer given is the last number in bold, else the last number followed by
      * "min…" (or "Minuten"), else the last number; 153 only along the way is half right.
      */
     private fun math153(t0: String): Pair<Int, String> {
-        val t = t0.replace(Regex("(?<=\\d)['’](?=\\d)"), "")
+        val t = wholeMinutes(t0.replace(Regex("(?<=\\d)['’](?=\\d)"), ""))
         val num = Regex("\\d+(?:[.,]\\d+)?")
         val bold = Regex("\\*\\*([^*]*)\\*\\*").findAll(t).mapNotNull { m -> num.findAll(m.groupValues[1]).lastOrNull()?.value }.lastOrNull()
         val withUnit = Regex("(\\d+(?:[.,]\\d+)?)\\s*(?:min|Min)").findAll(t).lastOrNull()?.groupValues?.get(1)
@@ -50,7 +59,7 @@ object QualityCheck {
 
     /** The answer given (as for the train: bold, else with "min", else the last number) must be [want]. */
     private fun number(t0: String, want: String): Pair<Int, String> {
-        val t = t0.replace(Regex("(?<=\\d)['’,](?=\\d{3})"), "")
+        val t = wholeMinutes(t0.replace(Regex("(?<=\\d)['’,](?=\\d{3})"), ""))
         val num = Regex("\\d+(?:\\.\\d+)?")
         val bold = Regex("\\*\\*([^*]*)\\*\\*").findAll(t).mapNotNull { m -> num.findAll(m.groupValues[1]).lastOrNull()?.value }.lastOrNull()
         val withUnit = Regex("(\\d+(?:\\.\\d+)?)\\s*(?:min|Min)").findAll(t).lastOrNull()?.groupValues?.get(1)
@@ -339,9 +348,11 @@ object QualityGen {
         val people = 4 + r.nextInt(6)
         val words = listOf("four", "five", "six", "seven", "eight", "nine")[people - 4]
         val allergy = listOf("shellfish", "lactose", "sesame", "eggs").let { it[r.nextInt(it.size)] }
+        // "She" was written for every name (5.8.31), Marco, Jonas, Tomás and Pavel too.
+        val pronoun = if (first in setOf("Lena", "Sofia", "Elif", "Anika")) "She" else "He"
         val monthName = java.time.Month.of(month).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
         val prompt = "Extract the booking as JSON with exactly these keys: name, date (YYYY-MM-DD), people (a number), allergies (a list). " +
-            "Only JSON, nothing around it.\n\nText: \"Hello, this is $other calling for my colleague $first $last. She booked a table for " +
+            "Only JSON, nothing around it.\n\nText: \"Hello, this is $other calling for my colleague $first $last. $pronoun booked a table for " +
             "$monthName $day1, 2027, for ${people - 2} people, but please move it to $monthName $day2 and make it $words of us in the end. " +
             "One guest can't eat $allergy, and nobody needs anything else. My own name doesn't matter for the booking.\""
         val want = JSONObject().put("name", "$first $last").put("date", "2027-%02d-%02d".format(month, day2))

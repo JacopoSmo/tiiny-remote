@@ -141,7 +141,9 @@ object NightShift {
     }
 
     /** The models of a test, as the NAS needs them. */
-    private fun m(x: ModelInfo) = JSONObject().put("id", x.id).put("name", x.testKey)
+    // "context" (5.8.31, agent 2.9.12): the model's context window where the Tiiny says it, so a grader's room is
+    // never set beyond what its window leaves after the prompt. Older agents ignore it.
+    private fun m(x: ModelInfo) = JSONObject().put("id", x.id).put("name", x.testKey).apply { x.contextWindow?.let { put("context", it) } }
 
     fun speedSpec(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int): JSONObject = JSONObject()
         .put("runs", runs.coerceIn(1, 5))
@@ -253,6 +255,7 @@ object NightShift {
 
     private fun importOnce(ctx: Context, tests: Tests, add: (ResultEntry) -> Unit, store: ResultStore, j: NasAgent.NasJob): String {
         JobTime.finished(ctx, j)
+        HelperNas.jobGone()  // its result is here: the helper no longer waits for "the test on the NAS"
         val c = connectors(ctx)
         val res = NasAgent.jobResult(c, j.id)
         res.optJSONObject("fault")?.let { f ->
@@ -267,8 +270,20 @@ object NightShift {
             tests.speedImported(j.id, (0 until raws.length()).mapNotNull { raws.optJSONObject(it) }.map { SpeedMath.raw(it) }
                 .filter { it.runs.isNotEmpty() }.map { it.bigId to it.smallId }.toSet())
         }
-        if (j.status != "done") return "${j.title}: ${j.summary.ifBlank { j.status }}"
-        return when (j.kind) {
+        // A stopped or failed test brings what it had (5.8.31, NAS agent 2.9.12, which keeps each finished model, pair,
+        // answer and grade as it comes): kept like any other result, under the job's own line. Before, it was dropped.
+        val unfinished = j.status != "done"
+        val head = "${j.title}: ${j.summary.ifBlank { j.status }}"
+        if (unfinished) {
+            val has = when (j.kind) {
+                "speed" -> (res.optJSONArray("raws")?.length() ?: 0) > 0
+                "decision", "temperature" -> (res.optJSONArray("results")?.length() ?: 0) > 0
+                "quality" -> (res.optJSONObject("raw")?.optJSONArray("answers")?.length() ?: 0) > 0
+                else -> false
+            }
+            if (!has) return head
+        }
+        val out = when (j.kind) {
             "speed" -> {
                 val raws = res.optJSONArray("raws") ?: JSONArray()
                 val texts = (0 until raws.length()).mapNotNull { i ->
@@ -326,6 +341,7 @@ object NightShift {
                 "${j.title}: in the Gallery"
             }
         }
+        return if (unfinished) "$head\nWhat it had finished is kept:\n$out" else out
     }
 
     /**

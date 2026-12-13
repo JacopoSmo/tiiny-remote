@@ -291,6 +291,9 @@ object QualityMath {
         "{\"A\": {\"score\": 7, \"why\": \"one short reason\"}, \"B\": {\"score\": 3, \"why\": \"...\"}}. " +
         "In the reasons, quote with single quotes ('like this'), never double quotes."
 
+    /** Said to the grader after an answer shown only in part; the NAS agent's GRADE_CUT has the same words. */
+    const val GRADE_CUT = "\n[The answer goes on: only its first 6,000 characters are shown here. Don't mark it down for stopping.]"
+
     /**
      * The grader's prompt for one task: the rubric, then each answer under its label. The NAS agent builds the same
      * from [GRADE_INTRO] and [GRADE_OUTRO] (sent with the test): both are checked against one example.
@@ -301,7 +304,10 @@ object QualityMath {
         append("WHAT A GOOD ANSWER DOES:\n").append(task.rubric).append("\n\n")
         for ((label, text) in answers) {
             append("=== ANSWER ").append(label).append(" ===\n")
-            append(text.ifBlank { "(no answer)" }.take(6000)).append("\n\n")
+            // A long answer is shown to 6,000 characters, and the grader is told so (5.8.31; the NAS agent the same
+            // words from 2.9.12): an answer that seemed to stop mid-sentence was graded as unfinished.
+            val shown = text.ifBlank { "(no answer)" }
+            append(shown.take(6000)).append(if (shown.length > 6000) GRADE_CUT else "").append("\n\n")
         }
         append(outro)
     }
@@ -358,10 +364,11 @@ object QualityMath {
             for ((i, m) in shown.withIndex()) {
                 val answered = raw.answers.firstOrNull { it.task == task.id && it.model == m }?.text?.isNotBlank() == true
                 val g = got[labels[i]]
-                // No answer (an error) counts as 1 where a grader marks the answers; an answer the grader skipped stays
-                // ungraded. In a task the app checks, no answer is "not answered" (5.8.28: it scored 1, as if the model had
-                // got it wrong, though it was the request that failed): it's offered again with the test's missing answers.
-                per[m]?.set(task.id, if (!answered) (if (task.check.isNotBlank()) Double.NaN else 1.0) else g?.first ?: Double.NaN)
+                // No answer is "not answered", in every task (5.8.31; in tasks the app checks since 5.8.28): it counted as
+                // grade 1 where a grader marks the answers, so a model that couldn't be loaded, or whose request failed,
+                // stood in the statistics with about 1 of 10 as if it had answered badly. It has no grade for that task and
+                // is offered again with the test's missing answers. An answer the grader skipped stays ungraded as before.
+                per[m]?.set(task.id, if (!answered) Double.NaN else g?.first ?: Double.NaN)
                 if (g != null && g.second.isNotBlank()) notes[m]?.set(task.id, g.second)
             }
         }

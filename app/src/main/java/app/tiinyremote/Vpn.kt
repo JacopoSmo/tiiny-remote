@@ -80,7 +80,54 @@ object Vpn {
      * Tiiny's address in its range (e.g. phone 192.168.3.140/24, Tiiny 192.168.3.143). Works with the VPN on and
      * needs no location permission. Null when it can't tell (the Tiiny address is a name, not an IP).
      */
-    fun onHomeNetwork(ctx: Context, tiinyUrl: String): Boolean? = homeLink(ctx, tiinyUrl)?.let { it.isPresent }
+    fun onHomeNetwork(ctx: Context, tiinyUrl: String): Boolean? = when (homeSeen(ctx, tiinyUrl)) {
+        HomeSeen.KNOWN -> true
+        HomeSeen.NOT_THERE, HomeSeen.DENIED -> false
+        // A Wi-Fi with home's addresses that isn't known (5.8.31): not taken as home until you say so, so the VPN is
+        // left as it is meanwhile.
+        HomeSeen.ASK, HomeSeen.CANT_TELL -> null
+    }
+
+    /** What the Wi-Fi the phone is on is, seen from the Tiiny's address. */
+    enum class HomeSeen { NOT_THERE, KNOWN, ASK, DENIED, CANT_TELL }
+
+    /**
+     * The address range alone doesn't make a Wi-Fi home (5.8.31): a hotel's or a café's can have the same one, and
+     * there the app switched WireGuard off ("VPN off at home") and sent the Tiiny's key to whatever device had the
+     * Tiiny's address. Once a home network is remembered ([rememberHome]), another network with the same range is
+     * asked about once (ASK), and until you answer nothing is sent there. No network remembered yet (a fresh setup):
+     * the range decides, as before, and the first answer from the Tiiny remembers the network.
+     */
+    fun homeSeen(ctx: Context, tiinyUrl: String): HomeSeen {
+        val link = homeLink(ctx, tiinyUrl) ?: return HomeSeen.CANT_TELL
+        val lp = link.orElse(null) ?: return HomeSeen.NOT_THERE
+        val p = marks(ctx)
+        val known = p.getStringSet("marks", emptySet())!!
+        if (known.isEmpty()) return HomeSeen.KNOWN
+        val mark = markOf(lp)
+        return when {
+            mark in known -> HomeSeen.KNOWN
+            mark in p.getStringSet("not_home", emptySet())!! -> HomeSeen.DENIED
+            else -> HomeSeen.ASK
+        }
+    }
+
+    /** Your answer to "Is this home?" for the Wi-Fi the phone is on now: remembered either way, so it's asked once. */
+    fun answerHome(ctx: Context, tiinyUrl: String, home: Boolean) {
+        val lp = runCatching { homeLink(ctx, tiinyUrl)?.orElse(null) }.getOrNull() ?: return
+        val mark = markOf(lp)
+        val p = marks(ctx)
+        if (home) {
+            // Your word, so also with a VPN on (rememberHome, which learns by itself, never does then).
+            val next = (p.getString("order", "").orEmpty().split(',').filter { it.isNotBlank() } - mark + mark).takeLast(4)
+            p.edit().putString("order", next.joinToString(",")).putStringSet("marks", next.toSet())
+                .putStringSet("not_home", p.getStringSet("not_home", emptySet())!! - mark).apply()
+            ApiLog.add("This Wi-Fi is now remembered as home (you said so)", "Connection")
+        } else {
+            p.edit().putStringSet("not_home", (p.getStringSet("not_home", emptySet())!! + mark).toList().takeLast(12).toSet()).apply()
+            ApiLog.add("This Wi-Fi has your home's addresses but isn't home (you said so): nothing is sent to the Tiiny's address here", "Connection")
+        }
+    }
 
     /** The Wi-Fi or Ethernet network with the Tiiny's address in its range: there, not there, or null (can't tell). */
     @Suppress("DEPRECATION")
@@ -154,6 +201,9 @@ object Vpn {
         p.edit().putString("order", next.joinToString(",")).putStringSet("marks", next.toSet()).apply()
         if (mark !in order) ApiLog.add("Unlocking by itself: this network is now remembered as home", "Unlock")
     }
+
+    /** Takes back a "No" to "Is this home?" for every network (Settings changed, or asked again by hand). */
+    fun forgetNotHome(ctx: Context) = marks(ctx).edit().remove("not_home").apply()
 
     /** Settings changed to another Tiiny address: what was learnt for the old one goes. */
     fun forgetHome(ctx: Context) = marks(ctx).edit().clear().apply()

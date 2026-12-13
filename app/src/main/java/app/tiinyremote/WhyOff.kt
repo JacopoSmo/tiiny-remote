@@ -42,9 +42,24 @@ fun off(vararg checks: Pair<Boolean, String>): String? = checks.firstOrNull { it
 
 object WhyOff {
     private var last: Toast? = null
+
+    /**
+     * Says a note: in the app's own bubble (5.8.31), which wraps and shows a note of any length. Android's own note
+     * (a toast) cuts a text to two lines since Android 12, so most longer notes ended mid-sentence. Two notes for the
+     * same press (a button with a note of its own inside a control that has one too) are one: the more telling stays,
+     * where before the first blinked and the second covered it.
+     */
     fun say(ctx: Context, why: String) {
-        last?.cancel()
-        last = Toast.makeText(ctx.applicationContext, why, Toast.LENGTH_LONG).also { it.show() }
+        val now = android.os.SystemClock.uptimeMillis()
+        val cur = NoteLayer.current.value
+        val text = if (cur != null && now - cur.at < 400 && cur.text.length >= why.length) return else why
+        if (NoteLayer.toastOnly.value > 0) {
+            // A window the bubble has no place in (the tour): Android's note, as before.
+            last?.cancel()
+            last = Toast.makeText(ctx.applicationContext, text, Toast.LENGTH_LONG).also { it.show() }
+            return
+        }
+        NoteLayer.current.value = NoteLayer.Note(now, text)
     }
 
     // Reasons that come up in many places, worded once.

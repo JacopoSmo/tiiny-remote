@@ -117,6 +117,48 @@ object Tools {
         if (wait) waitLoaded(c, id, p)
     }
 
+    /** Each installed model's share of the NPU as the Tiiny lists it; empty when it can't be asked. */
+    fun npuShares(c: DeviceClient): Map<String, Double> = try {
+        val arr = c.request("GET", "/api/v1/models/?including_downloading=false", null, 15, log = false).json().optJSONArray("data") ?: JSONArray()
+        (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            .filter { it.optString("id").isNotBlank() && !it.optDouble("npu_usage").isNaN() }.associate { it.optString("id") to it.optDouble("npu_usage") }
+    } catch (_: Exception) {
+        emptyMap()
+    }
+
+    /** The order every load takes (5.8.31): the smallest model first, the largest last; one of unknown size after those. */
+    fun smallestFirst(ids: Collection<String>, shares: Map<String, Double>): List<String> =
+        ids.distinct().sortedWith(compareBy({ shares[it] == null }, { shares[it] ?: 0.0 }, { it }))
+
+    /**
+     * Loads [ids] back one after the other, the smallest first, each waited for (5.8.31, as the NAS agent 2.9.12). They
+     * were all started at once, and a small model started into a nearly full NPU never loaded (GLM-OCR failed 14 times
+     * at 95% full and loaded in 14 s into an empty NPU, 12 Dec). One that doesn't load is logged with the Tiiny's reason
+     * and the next one is tried. [what] names the job for the log ("Speed test"); returns the ones that didn't load.
+     */
+    fun loadBack(c: DeviceClient, ids: Collection<String>, what: String, say: (String) -> Unit = {}): List<String> {
+        if (ids.isEmpty()) return emptyList()
+        val order = smallestFirst(ids, npuShares(c))
+        val quiet = Progress({ _, _ -> }, { false })
+        val failed = ArrayList<String>()
+        for ((i, id) in order.withIndex()) {
+            say("loading ${short(id)} back" + if (order.size > 1) " (${i + 1} of ${order.size})" else "")
+            try {
+                if (id !in runningIds(c, log = false)) launch(c, id, quiet, wait = false)
+                waitLoaded(c, id, quiet)
+            } catch (e: Exception) {
+                failed += id
+                ApiLog.add("$what: ${short(id)} didn't load back (${e.message})" + if (i < order.size - 1) "; going on with the next" else "", "Models", isProblem = true)
+            }
+        }
+        if (order.size > 1) ApiLog.add(
+            "$what: ${order.size - failed.size} of ${order.size} models loaded back, the smallest first" +
+                if (failed.isNotEmpty()) "; not loaded: ${failed.joinToString(", ") { short(it) }}" else "",
+            "Models", isProblem = failed.isNotEmpty(),
+        )
+        return failed
+    }
+
     /** Asks the Tiiny to unload [id]; returns whether it agreed. */
     fun stop(c: DeviceClient, id: String): Boolean = c.request("POST", "/api/v1/models/${c.quote(id)}/stop", null, 120).ok.also { TiinyApi.invalidate() }
 
@@ -159,8 +201,8 @@ object Tools {
             // passed on (5.8.28: the caller never learnt which they were, so they stayed unloaded).
             if (unloaded.isNotEmpty()) {
                 runCatching { stop(c, target) }
-                for (m in unloaded) runCatching { launch(c, m, Progress({ _, _ -> }, { false }), wait = false) }
                 ApiLog.add("${short(target)} didn't load; loading back what made room for it: ${unloaded.joinToString(", ") { short(it) }}", "Models", isProblem = true)
+                runCatching { loadBack(c, unloaded, "After ${short(target)}") }
             }
             throw e
         }
@@ -204,12 +246,10 @@ object Tools {
         var failed: String? = null
         p.update("Unloading ${short(target)}", null)
         stop(c, target)
-        for (m in unloaded) {
-            p.update("Loading ${short(m)} back", null)
-            // One that fails doesn't keep the others from coming back; the first failure is said at the end.
-            try { launch(c, m, p, wait = false) } catch (e: MediaException) { failed = failed ?: "Couldn't load back ${e.message}" }
-        }
-        for (m in unloaded) runCatching { waitLoaded(c, m, p) }.onFailure { failed = failed ?: it.message }
+        // One after the other, the smallest first (5.8.31). One that fails doesn't keep the others from coming back;
+        // the failure is said at the end.
+        val not = loadBack(c, unloaded, "After ${short(target)}") { p.update(it.replaceFirstChar { ch -> ch.uppercase() }, null) }
+        if (not.isNotEmpty()) failed = "Couldn't load back ${not.joinToString(", ") { short(it) }}"
         failed?.let { throw MediaException(it) }
     }
 

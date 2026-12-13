@@ -48,10 +48,10 @@ class QualityMathTest {
         val scores = QualityMath.analyze(raw())
         assertEquals("Big", scores[0].model)
         assertEquals(8.0, scores[0].average, 1e-9)
-        // Small: 6 everywhere but code, where it gave no answer: 1.
+        // Small: 6 everywhere but code, where it gave no answer: not answered, so no grade there (5.8.31; it counted as 1).
         val small = scores.first { it.model == "Small" }
-        assertEquals(1.0, small.perTask.getValue("code"), 0.0)
-        assertEquals((6.0 * (QualityMath.TASKS.size - 1) + 1.0) / QualityMath.TASKS.size, small.average, 1e-9)
+        assertTrue(small.perTask.getValue("code").isNaN())
+        assertEquals(6.0, small.average, 1e-9)
         assertEquals(4.0, small.secs, 1e-9)
     }
 
@@ -172,6 +172,24 @@ class QualityMathTest {
         assertEquals(6000, gradeRoom(1))
         assertEquals(9000, gradeRoom(3))
         assertEquals(16000, gradeRoom(9))
+    }
+
+    /** 5.8.31, as the NAS agent's grade_room (2.9.12): ten to twelve answers, and the cut to the grader's window. */
+    @Test fun gradeRoomForTwelveAndTheWindow() {
+        assertEquals(21000, gradeRoom(10))
+        assertEquals(24000, gradeRoom(12))
+        assertEquals(48000, gradeRoom(12, long = true))
+        assertEquals(24000, gradeRoom(20))
+        assertEquals(32768 - 10000 - 500, gradeRoom(12, long = true, context = 32768, chars = 30000))
+        assertEquals(gradeRoom(3), gradeRoom(3, context = 131072))
+        assertEquals(2000, gradeRoom(12, long = true, context = 8192, chars = 30000))
+        assertEquals(48000, mostGradeRoom(12))
+        assertEquals(32000, mostGradeRoom(9))
+    }
+
+    @Test fun theGraderIsToldWhenAnAnswerIsCut() {
+        val got = QualityMath.gradePrompt(QualityTask("t", "T", "P", "R"), listOf("A" to "x".repeat(7000), "B" to "short"), "", "")
+        assertEquals(1, got.split("only its first 6,000 characters").size - 1)
     }
 
     @Test fun eachTaskByItsOwnGrader() {

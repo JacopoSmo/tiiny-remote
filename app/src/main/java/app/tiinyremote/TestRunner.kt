@@ -27,11 +27,29 @@ internal const val GRADE_ROOM = 6000
 
 /** Who "graded" a set checked entirely by code (the quick check). */
 internal const val CHECKED_BY = "the app"
-internal fun gradeRoom(answers: Int, reasoning: Boolean = false, long: Boolean = false): Int {
+internal fun gradeRoom(answers: Int, reasoning: Boolean = false, long: Boolean = false, context: Int? = null, chars: Int = 0): Int {
     val base = GRADE_ROOM + 1500 * (answers - 1).coerceAtLeast(0)
-    // Reasoning, or long answers whatever the task is called: twice the room, 16,000 to 32,000 (5.7.12): grading
-    // nine answers to the reasoning task thought past 16,000 and wrote nothing.
-    return if (reasoning || long) (2 * base).coerceIn(16000, MAX_GRADE_ROOM) else minOf(16000, base)
+    val room = when {
+        // Ten to twelve answers side by side (5.8.31, agent 2.9.12: the pickers take twelve): the rule runs on at
+        // 1,500 tokens an answer, to 24,000 for twelve, twice that for a reasoning task or long answers.
+        answers >= 10 -> minOf(WIDE_GRADE_ROOM, GRADE_ROOM + 1500 * answers).let { if (reasoning || long) 2 * it else it }
+        // Reasoning, or long answers whatever the task is called: twice the room, 16,000 to 32,000 (5.7.12): grading
+        // nine answers to the reasoning task thought past 16,000 and wrote nothing.
+        reasoning || long -> (2 * base).coerceIn(16000, MAX_GRADE_ROOM)
+        else -> minOf(16000, base)
+    }
+    // Never more than the grader's context window has left after the prompt (about 3 characters a token), where the
+    // Tiiny says how large it is.
+    return if (context != null && context > 0) minOf(room, context - chars / 3 - 500).coerceAtLeast(2000) else room
+}
+
+/** The room for twelve answers side by side; a reasoning task or long answers get twice this. */
+internal const val WIDE_GRADE_ROOM = 24000
+
+/** The most a grading may be given once more after an empty one at its cap, for this many answers and this grader. */
+internal fun mostGradeRoom(answers: Int, context: Int? = null, chars: Int = 0): Int {
+    val most = if (answers >= 10) 2 * WIDE_GRADE_ROOM else MAX_GRADE_ROOM
+    return if (context != null && context > 0) minOf(most, context - chars / 3 - 500).coerceAtLeast(2000) else most
 }
 
 /** The most room a grading gets: also what an empty grading at its cap is given once more. */
@@ -142,15 +160,18 @@ class Tests(
                 var misses = 0
                 while (true) {
                     kotlinx.coroutines.delay(5_000)
-                    val j = try {
-                        withContext(Dispatchers.IO) { NasAgent.jobs(NightShift.connectors(app), log = false) }.firstOrNull { it.id == job.id }
-                            ?: throw MediaException("The NAS no longer has this test.")
+                    val list = try {
+                        withContext(Dispatchers.IO) { NasAgent.jobs(NightShift.connectors(app), log = false) }
                     } catch (e: MediaException) {
                         if (++misses < 12) continue
                         // A minute without the NAS: the test goes on there; its result comes in when the app reaches it.
                         throw MediaException("The NAS doesn't answer: the test goes on there, and its result comes in when the app reaches it again.")
                     }
                     misses = 0
+                    // The NAS answered and the test isn't in its list (5.8.31): taken out of the queue there (✕), which
+                    // is said at once. It was counted as "no answer" for a minute and then said to go on there.
+                    val j = list.firstOrNull { it.id == job.id }
+                        ?: throw MediaException("$title: taken out of the queue on the NAS, so there is no result.")
                     if (j.active) {
                         flow.value = "Testing on the NAS: ${j.progress.ifBlank { "waiting for its turn" }}…"
                         continue
@@ -161,13 +182,16 @@ class Tests(
                     }
                     flow.value = out
                     ApiLog.add("$title on the NAS: " + out.replace("\n", " | "), "Test")
-                    Notifier.done(app, "$title finished", out)
+                    // A test you stopped isn't announced as finished (5.8.31).
+                    if (j.status != "stopped") Notifier.done(app, "$title finished", out)
                     break
                 }
             } catch (e: Exception) {
                 flow.value = if (sent) e.message ?: "The NAS test stopped."
                 else if (unsure) "The NAS didn't answer, so it isn't known whether it took the test. It isn't run on the phone as well: two tests at once would spoil each other. Look at the queue (🌙) in a moment, or start it again."
                 else "The NAS couldn't take the test (${e.message}): it runs on the phone instead."
+                // A test that was sent and then lost sight of is in the log too (5.8.31: only the screen said so).
+                if (sent) ApiLog.add("$title on the NAS: ${e.message ?: "no longer followed"}", "Test")
                 if (!sent) ApiLog.add(if (unsure) "$title: the NAS didn't answer the sending nor the question whether it arrived (${e.message}); not run on the phone as well" else "$title: the NAS couldn't take it (${e.message}); running on the phone", "Test", isProblem = true)
             } finally {
                 followedJob = null

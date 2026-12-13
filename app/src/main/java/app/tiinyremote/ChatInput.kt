@@ -55,7 +55,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -257,6 +256,7 @@ internal fun GalleryImagePicker(
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Card {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                NoteInline()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (chosen.isEmpty()) "Pick an image from the Gallery" else "${chosen.size} of up to $most chosen",
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))

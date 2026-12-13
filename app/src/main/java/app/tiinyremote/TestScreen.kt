@@ -298,7 +298,8 @@ internal fun qualityLines(l: List<QualityRecord>) = l.take(20).map { r ->
 }
 
 internal fun decisionLines(l: List<DecisionRecord>) = l.take(20).map { r ->
-    "${COPY_DAY.format(java.util.Date(r.at))} · ${r.name}: ${r.right} of ${r.asked} right, %.1f s each, %.0f%% of the NPU".format(java.util.Locale.ROOT, r.medianSec, r.npu)
+    "${COPY_DAY.format(java.util.Date(r.at))} · ${r.name}: ${r.right} of ${r.asked} right, ${SpeedMath.f(r.medianSec)} s each, " +
+        (if (r.npu.isNaN()) "NPU share not known" else "${Math.round(r.npu)}% of the NPU")
 }
 
 /**

@@ -23,14 +23,14 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; ⚡ in the chat's
   options switches it): alone vs. at once, the main model writing code (speculative decoding makes code faster than
   prose), the model's own timings (writing speed alone, the wait for the first word, the draft gain for code), a real
-  helper job in seconds (its summary must keep the chat's facts), the repeated start, up to 3 helpers × 9 main models in one go; the helper can load by itself (the chat says so, and it waits for a test on the NAS; a NAS that doesn't answer is asked again after 3, 5 and 8 minutes, then taken as off)
+  helper job in seconds (its summary must keep the chat's facts), the repeated start, up to 3 helpers × 12 main models in one go; the helper can load by itself (the chat says so, and it waits for a test on the NAS; a NAS that doesn't answer is asked again after 1, 3 and 5 minutes, then taken as off)
   beside a chat model it's at least 25% faster than (only if it fits). The **decision test**: chat and classification
   models (like d3) answer the same 18 questions on how deeply to think (a chat model gets the question quoted, to rate and not to answer; replies that answer instead are counted; follow-ups are rated with the question before), ranked with those at most 9% of the NPU first
   (a decision model stays loaded); the decision model is chosen there, with "Easy questions to the helper". The
   **system test** checks every connection and setting at once, read-only, with why and what to do for each ✗ (the day's first one also writes the models installed and the Store to the log; ■ Stop ends it at once). The
   **temperature test** measures whether thinking and answering as two requests (so each can have its own temperature)
-  costs time on your Tiiny, for up to 9 models in turn, on the phone or the NAS, with statistics per model and TiinyOS version.
-  Every test says at its top when its results are out of date (a model or TiinyOS updated since). The **quality test**: up to 9 models answer the same tasks, graded blind by the best
+  costs time on your Tiiny, for up to 12 models in turn, on the phone or the NAS, with statistics per model and TiinyOS version.
+  Every test says at its top when its results are out of date (a model or TiinyOS updated since). The **quality test**: up to 12 models answer the same tasks (a stop keeps the answers and grades finished so far; a missing answer has no grade and is offered again), graded blind by the best
   model by quality so far (its own answers by the second best, also afterwards for an older test); tasks with one right answer are checked by the app's code; every answer and every grading is asked with a fixed seed, so results repeat (the statistics mark an answer that is word for word the one from last time); a model whose thinking runs out of room gets twice the room, then answers without thinking. Three levels: Quick check (the
   floor: 9 checked tasks, no grader), Reference (those 9 and 4 graded; fixed, comparable over months; renewed once in
   5.8.27) and Quality (harder: 4 written by the best model plus 6 the app makes; renewed once a month with the night shift, or when too easy; one of the top 3 can be chosen to write the whole next set or break ties). Switches let the NAS run them by itself:
@@ -84,8 +84,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **Tiiny power:** Restart and Power off from Settings (to switch it on again, press the Tiiny's power button).
   NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel; Activity →
   **NPU faults** keeps them across restarts per pair of models, with the temperature then (loading such a pair asks first).
-  Activity → **Telemetry** draws the Tiiny's heat and load over the last hour, day or week, as the NAS agent read them
-  once a minute (kept 7 days on the NAS).
+  Activity → **Telemetry** draws the Tiiny's heat and load over the last hour, day or week in one graph, as the NAS
+  agent read them once a minute (kept 7 days on the NAS), with a chip per curve and the readings or a summary to share.
 - **App updates:** Check for updates and Update app in Settings (the browser downloads the new version; open it to
   install), plus an optional daily check with a notification.
 - **VPN:** automatic WireGuard switching (on away from home, off at home), 🛡 in the status bar while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.

@@ -423,7 +423,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun setSaving(on: Boolean) {
         _saving.value = on
         prefs.edit().putString("chat.save", if (on) "1" else "0").apply()
-        if (on) saveChat(_currentChat.value)
+        if (on) {
+            // The attachments kept in memory meanwhile go with the chats that are saved again.
+            for ((name, whole) in memAttach) runCatching { java.io.File(attachDir, name).writeBytes(CodeSeal.seal(whole.toByteArray(Charsets.UTF_8))) }
+            memAttach.clear()
+            saveChat(_currentChat.value)
+        }
         note(
             if (on) "Chats are saved again, this one too."
             else "Incognito: nothing of your chats is written to the phone from now on (drafts neither). What's new is gone when the app closes; chats saved before stay. " +
@@ -619,6 +624,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     /** Where long attachments' whole texts are kept, sealed (5.8.21). */
     internal val attachDir = java.io.File(app.filesDir, "attachments").apply { mkdirs() }
 
+    /**
+     * Long attachments' whole texts while incognito (5.8.31): in memory only. They were written to the phone (sealed,
+     * but kept) whatever the incognito switch said, and never cleared, as an incognito chat has no file to clear with.
+     * Written out when saving is switched on again ("this one too").
+     */
+    private val memAttach = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     /** read_attachment: one part of the chat's long file (by number, or from a line), marked as data. */
     internal fun readAttachment(id: String, m: ChatMsg?, fromLine: Int, part: Int = 0): String {
         val key = m?.fileFull ?: return "There's no long file in this chat."
@@ -645,7 +657,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun attachmentText(key: String): String? =
         if (!ATTACHMENT_NAME.matches(key)) null
-        else runCatching { String(CodeSeal.read(java.io.File(attachDir, key)), Charsets.UTF_8) }.getOrNull()
+        else memAttach[key] ?: runCatching { String(CodeSeal.read(java.io.File(attachDir, key)), Charsets.UTF_8) }.getOrNull()
 
     /** A question's file as it was attached: with its whole text when that was kept. */
     private fun fileOf(q: ChatMsg): PickedFile? {
@@ -790,9 +802,16 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             if (!NightShift.ready(getApplication())) return@launch
             val all = try { NasAgent.jobs(NightShift.connectors(getApplication()), log = false) } catch (e: Exception) { return@launch }
             val shown = all.filter { it.active || (it.status == "failed" && it.kind in NightShift.MADE) }
-            if (shown.map { it.id }.toSet() != _nasQueue.value.map { it.id }.toSet()) syncNas() else { nasQueueAt = System.currentTimeMillis(); _nasQueue.value = shown; tests.nasQueueChanged() }
+            if (shown.map { it.id }.toSet() != _nasQueue.value.map { it.id }.toSet()) syncNas() else {
+                nasQueueAt = System.currentTimeMillis(); _nasQueue.value = shown; tests.nasQueueChanged()
+                // The agent's own log, every ten minutes at most (5.8.31): it came only when a job changed, so a problem
+                // the agent wrote down (temperatures out of reach, the address changed over) showed hours late.
+                if (System.currentTimeMillis() - nasLogPulledAt > 10 * 60_000L) { nasLogPulledAt = System.currentTimeMillis(); pullNasLog() }
+            }
         }
     }
+
+    @Volatile private var nasLogPulledAt = 0L
 
     /**
      * While the app is on screen: the NAS agent tells it when a result or a job changes (agent 2.9.0, "wait"), so the
@@ -1238,7 +1257,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val fullKey = file?.full?.let { whole ->
             runCatching {
                 val name = "${id.filter { it.isLetterOrDigit() }}_${System.currentTimeMillis()}.txt"
-                java.io.File(attachDir, name).writeBytes(CodeSeal.seal(whole.toByteArray(Charsets.UTF_8)))
+                if (_saving.value) java.io.File(attachDir, name).writeBytes(CodeSeal.seal(whole.toByteArray(Charsets.UTF_8)))
+                else memAttach[name] = whole
                 name
             }.getOrNull()
         }

@@ -154,7 +154,12 @@ def search(query, news=False, count=8):
     # A topic's news: Google News next. Headlines were asked of it first above (or not at all: "Only SearXNG").
     if news and not top:
         try:
-            hits = google_news(query, count)
+            hits = google_news(query, count, hl, gl)
+            if gl and len(hits) < 3:
+                # Fewer than three in the phone's edition: the world's (English) is asked as well, the region's first.
+                seen = {h[0].strip().lower() for h in hits} | {h[1] for h in hits}
+                hits += [h for h in google_news(query, count) if h[0].strip().lower() not in seen and h[1] not in seen]
+                hits = hits[:count]
             if hits:
                 return hits, "Google News"
         except Exception as e:
@@ -183,7 +188,8 @@ def google_news(query, count=8, hl="en", gl=""):
     the source is in the title."""
     ed = {"hl": f"{hl}-{gl}", "gl": gl, "ceid": f"{gl}:{hl}"} if gl else {"hl": "en-US", "gl": "US", "ceid": "US:en"}
     if query:
-        url = "https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": f"{query} when:1d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
+        # A topic's news in the phone's edition too (2.9.12): it was always asked of the US one.
+        url = "https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": f"{query} when:1d", **ed})
     else:
         url = "https://news.google.com/rss" + ("" if gl else "/headlines/section/topic/WORLD") + "?" + urllib.parse.urlencode(ed)
     _, _, raw = http(url, timeout=20, max_bytes=2_000_000)
@@ -248,21 +254,27 @@ def mailboxes():
 MAIL_PINS = os.path.join(DATA, "mail_pins.json")
 
 
+MAIL_PIN_LOCK = threading.Lock()
+
+
 def check_mail_pin(key, der):
     """A mail server's certificate ([der]) pinned on first contact; afterwards it must stay the same."""
     if not der:
         raise RuntimeError("the server showed no certificate")
     fp = hashlib.sha256(der).hexdigest()
-    try:
-        with open(MAIL_PINS) as f:
-            pins = json.load(f)
-    except (OSError, ValueError):
-        pins = {}
-    if key not in pins:
-        pins[key] = fp
-        save(MAIL_PINS, pins)
-        log(f"Email: certificate of {key} pinned ({fp[:16]}…)")
-    elif pins[key] != fp:
+    # Read, changed and written in one step (2.9.12): two mailboxes pinned at the same moment lost one pin.
+    with MAIL_PIN_LOCK:
+        try:
+            with open(MAIL_PINS) as f:
+                pins = json.load(f)
+        except (OSError, ValueError):
+            pins = {}
+        if key not in pins:
+            pins[key] = fp
+            save(MAIL_PINS, pins)
+            log(f"Email: certificate of {key} pinned ({fp[:16]}…)")
+            return
+    if pins[key] != fp:
         raise RuntimeError(f"the certificate of {key} differs from the pinned one (set up anew? Forget certificate in the app)")
 
 
@@ -505,22 +517,23 @@ def repeats(b, dur, rule, exdates, start, end, ZONE):
     return out
 
 
+def ics_text(value):
+    """A text value as written: \\, \\; \\\\ are the sign itself, \\n a line break (shown as a space)."""
+    return re.sub(r"\\([\\;,nN])", lambda m: " " if m.group(1) in "nN" else m.group(1), value)
+
+
 def parse_ics(raw, start, end, ZONE):
     """The calendar's own name (X-WR-CALNAME, if it has one) and its events between start and end."""
-    lines = raw.decode("utf-8", "replace").replace("\r\n ", "").replace("\n ", "").splitlines()
+    # Long lines are folded with a space or a tab at the start of the next one (2.9.12: the tab wasn't joined).
+    lines = re.sub(r"\r?\n[ \t]", "", raw.decode("utf-8", "replace")).splitlines()
     cal_name = next((l.split(":", 1)[1].strip() for l in lines if l.startswith("X-WR-CALNAME") and ":" in l), "")
-    events, ev = [], None
+    found, ev = [], None
     for line in lines:
         if line == "BEGIN:VEVENT":
             ev = {}
         elif line == "END:VEVENT" and ev is not None:
             if "start" in ev:
-                b, allday = ev["start"]
-                # Without an end: an all-day event lasts its day, another one is a moment (both are shown).
-                e = ev.get("end", (b + dt.timedelta(days=1) if allday else b, allday))[0]
-                dur = e - b
-                for t in repeats(b, dur, ev.get("rrule", ""), ev.get("exdate", []), start, end, ZONE):
-                    events.append((t, t + dur, allday, ev.get("summary", "(no title)"), ev.get("location", "")))
+                found.append(ev)
             ev = None
         elif ev is not None and ":" in line:
             key, value = line.split(":", 1)
@@ -537,15 +550,37 @@ def parse_ics(raw, start, end, ZONE):
                 except ValueError:
                     pass
             elif name == "SUMMARY":
-                ev["summary"] = value.replace("\\,", ",").replace("\\n", " ")
+                ev["summary"] = ics_text(value)
             elif name == "LOCATION":
-                ev["location"] = value.replace("\\,", ",")
+                ev["location"] = ics_text(value)
             elif name == "RRULE":
                 ev["rrule"] = value
+            elif name == "UID":
+                ev["uid"] = value.strip()
+            elif name == "RECURRENCE-ID":
+                try:
+                    ev["moved"] = ics_time(value, params, ZONE)[0]
+                except ValueError:
+                    pass
             elif name == "EXDATE":
                 for v in value.split(","):
                     try:
                         ev.setdefault("exdate", []).append(ics_time(v.strip(), params, ZONE)[0])
                     except ValueError:
                         pass
-    return cal_name.replace("\\,", ","), events
+    # One meeting of a series moved or changed (2.9.12): it comes as an event of its own naming the time it replaces
+    # (RECURRENCE-ID). That time is left out of the series; before, the meeting showed twice, old time and new.
+    moved = {}
+    for ev in found:
+        if "moved" in ev and ev.get("uid"):
+            moved.setdefault(ev["uid"], []).append(ev["moved"])
+    events = []
+    for ev in found:
+        b, allday = ev["start"]
+        # Without an end: an all-day event lasts its day, another one is a moment (both are shown).
+        e = ev.get("end", (b + dt.timedelta(days=1) if allday else b, allday))[0]
+        dur = e - b
+        skip = list(ev.get("exdate", [])) + (moved.get(ev.get("uid"), []) if "moved" not in ev else [])
+        for t in repeats(b, dur, "" if "moved" in ev else ev.get("rrule", ""), skip, start, end, ZONE):
+            events.append((t, t + dur, allday, ev.get("summary", "(no title)"), ev.get("location", "")))
+    return ics_text(cal_name), events

@@ -56,6 +56,10 @@ import android.content.Context
 import java.util.Locale
 
 /** The speed test with its helper model (chosen here), the decision test and "Easy questions to the helper". */
+/** The speed test's batch: helpers × main models, each pair tested in turn (5.8.31: 12 main models, was 9). */
+internal const val SPEED_HELPERS_MOST = 3
+internal const val SPEED_MAINS_MOST = 12
+
 @Composable
 internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val cur = s.settings
@@ -144,7 +148,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         ?: chatModels.firstOrNull { it.running && it.id != helper }
     var speedInfo by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf(false) }
-    // Several pairs at once: up to 3 helpers × up to 9 main models, each pair loaded and tested in turn.
+    // Several pairs at once: up to 3 helpers × up to 12 main models (5.8.31; 9 before), each pair loaded and tested in turn.
     val byName = chatModels.sortedBy { it.name.lowercase() }
     // Read again once the model list is there (5.8.28: opened before it arrived, the saved selection came up empty).
     var testHelpers by remember(chatModels.isEmpty()) { mutableStateOf(st.tests.speedSet("helpers").filter { id -> chatModels.any { it.id == id } }) }
@@ -182,17 +186,20 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             val recHelpers = if (s.settings.showRecs) Recs.forTasks(listOf("helper")).map { it.id }.toSet() + measuredOk else emptySet()
             val recMains = if (s.settings.showRecs) Recs.forTasks(Recs.tasksFor("chat")).map { it.id }.toSet() else emptySet()
             for ((title, lists, most, put) in listOf(
-                Quad("Helpers (up to 3)", testHelpers to recHelpers, 3) { l: List<String> -> testHelpers = l; st.tests.setSpeedSet("helpers", l) },
-                Quad("Main models (up to 9)", testMains to recMains, 9) { l: List<String> -> testMains = l; st.tests.setSpeedSet("mains", l) },
+                Quad("Helpers (up to $SPEED_HELPERS_MOST)", testHelpers to recHelpers, SPEED_HELPERS_MOST) { l: List<String> -> testHelpers = l; st.tests.setSpeedSet("helpers", l) },
+                Quad("Main models (up to $SPEED_MAINS_MOST)", testMains to recMains, SPEED_MAINS_MOST) { l: List<String> -> testMains = l; st.tests.setSpeedSet("mains", l) },
             )) {
                 val (chosen, recd) = lists
-                val tested = if (most == 3) testedHelpers else testedMains
+                // Which of the two lists this is, by its title (5.8.31): it was told apart by its size limit (3 or 9), which a
+                // changed limit would have broken without a word.
+                val helpersList = title.startsWith("Helpers")
+                val tested = if (helpersList) testedHelpers else testedMains
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }, onClick = {}, enabled = false)
                 for (m in byName) {
                     val on = m.id in chosen
                     // A chosen helper stays choosable as a main model, greyed: it's tested with the other helpers only.
-                    val alsoHelper = most == 9 && m.id in testHelpers
+                    val alsoHelper = !helpersList && m.id in testHelpers
                     WideMenuItem(
                         text = {
                             MarkedModel(
@@ -277,7 +284,8 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     speed?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "speed"); QueueLink() }
         // A failed test: its likely fix as a button (5.8.21).
-        if (Regex("(?i)failed|couldn't|can't|error|stopped").containsMatchIn(it)) NextStepButtons(it, analyse = true)
+        // A test you stopped isn't a failure (5.8.31): no fix is offered for it.
+        if (!it.contains("stopped by you", ignoreCase = true) && Regex("(?i)failed|couldn't|can't|error|stopped").containsMatchIn(it)) NextStepButtons(it, analyse = true)
     }
     // The pairs that didn't finish: again on their own, now or tonight.
     val failedPairs by st.tests.speedFailed.collectAsState()
@@ -297,7 +305,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             TextButton(onClick = {
                 if (nas) st.tests.speedOnNas(again, cur.speedRuns, night = false)
                 else st.tests.phoneStart("The speed test") { st.tests.speedTestPairs(again, cur.speedRuns) }
-            }, enabled = again.isNotEmpty(), modifier = Modifier.whyOff(off(again.isEmpty() to "Mark results to test again first."))) { BtnLabel("Test only these again", symbol = SIGN_REFRESH, note = "Only the pairs whose test failed") }
+            }, enabled = again.isNotEmpty(), modifier = Modifier.whyOff(off(again.isEmpty() to "None of these models is on the Tiiny any more."))) { BtnLabel("Test only these again", symbol = SIGN_REFRESH, note = "Only the pairs whose test failed") }
             TonightButton(onClick = { st.tests.speedOnNas(again, cur.speedRuns, night = true) }, enabled = again.isNotEmpty())
             ClearX(true, onClear = { st.tests.forgetSpeedFailed() }, what = "forget them")
         }

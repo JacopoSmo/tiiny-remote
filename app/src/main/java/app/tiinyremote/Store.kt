@@ -349,6 +349,9 @@ internal object Crypto {
             )
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                // 256 bits asked for by name (5.8.31), as the chats' and Code's keys do: left out, the phone's own default
+                // applied. Only a key made from now on: one that exists stays as it is.
+                .setKeySize(256)
                 .build()
         )
         return gen.generateKey()

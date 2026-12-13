@@ -127,17 +127,19 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
             // model, or of TiinyOS): one that fails isn't sent again every night. True: something was queued.
             fun queueOwn(): Boolean {
                 if (autoOn("decision")) decisionOwed(models).filter { !json("auto_tried").has("decision:${it.testKey}:${it.versionLabel}") }.take(9).takeIf { it.isNotEmpty() }?.let { todo ->
+                    // Marked only once it is sent (5.8.31): a send that failed used up the night, and left the models
+                    // "tried" for good with no job that would ever test them.
+                    NightShift.submit(app, "decision", "night", "Decision test · " + count(todo.size, "model"), DecisionTest.spec(todo))
                     prefs.edit().putString("auto_night_day", today)
                         .putString("auto_tried", json("auto_tried").also { o -> for (m in todo) o.put("decision:${m.testKey}:${m.versionLabel}", now) }.toString()).apply()
-                    NightShift.submit(app, "decision", "night", "Decision test · " + count(todo.size, "model"), DecisionTest.spec(todo))
                     ApiLog.add("Decision test: ${todo.joinToString(", ") { it.name }} queued for tonight", "Test")
                     return true
                 }
                 val os = StateLine.tiinyOs.orEmpty()
                 if (autoOn("temperature")) temperatureOwed(models).filter { !json("auto_tried").has("temperature:${it.testKey}:$os") }.take(4).takeIf { it.isNotEmpty() }?.let { todo ->
+                    NightShift.submit(app, "temperature", "night", "Temperature test · " + count(todo.size, "model"), TempTest.spec(todo))
                     prefs.edit().putString("auto_night_day", today)
                         .putString("auto_tried", json("auto_tried").also { o -> for (m in todo) o.put("temperature:${m.testKey}:$os", now) }.toString()).apply()
-                    NightShift.submit(app, "temperature", "night", "Temperature test · " + count(todo.size, "model"), TempTest.spec(todo))
                     ApiLog.add("Temperature test: ${todo.joinToString(", ") { it.name }} queued for tonight", "Test")
                     return true
                 }
@@ -153,11 +155,11 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                 if (!autoOn(level) || set == null) continue
                 val todo = untested(models, set.id).take(most)
                 if (todo.isEmpty()) continue
-                prefs.edit().putString("auto_night_day", today).apply()
-                markSent(set.id, todo)
                 val grader = graderFor(set.id, models) ?: judge
                 NightShift.submit(app, "quality", "night", setShort(set.id) + " · " + count(todo.size, "model"),
                     qSpec(todo, grader, set, judge2 = secondGrader(models, grader, todo)))
+                prefs.edit().putString("auto_night_day", today).apply()
+                markSent(set.id, todo)
                 ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${grader.name})", "Test")
                 return@launch
             }
@@ -211,14 +213,16 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     }
                     else -> return@launch
                 }
-                prefs.edit().putString("auto_night_day", today).apply()
                 val sent = when (which) {
                     "reference" -> g.copy(reference = ref, quality = emptyList(), pairs = emptyList())
                     "quality" -> g.copy(reference = emptyList(), quality = g.quality.take(4), pairs = emptyList())
                     else -> g.copy(reference = emptyList(), quality = emptyList(), pairs = g.pairs.take(8))
                 }
-                val keys = gapsTried(models, sent, which)
-                gapsSent(NightShift.submit(app, if (which == "speed") "speed" else "quality", "night", title, spec).id, keys)
+                // The job first, then "tried" (5.8.31, as Send all gaps does): marked before the send, a send that failed
+                // left those gaps tried for good, with no job to give them back.
+                val job = NightShift.submit(app, if (which == "speed") "speed" else "quality", "night", title, spec)
+                prefs.edit().putString("auto_night_day", today).apply()
+                gapsSent(job.id, gapsTried(models, sent, which))
                 ApiLog.add("$title: queued for tonight (" + when (which) {
                     "speed" -> sent.pairs.joinToString(", ") { "${it.first.name} + ${it.second.name}" }
                     "reference" -> sent.reference.joinToString(", ") { it.name }
@@ -424,8 +428,13 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thi
  * The grader's reply for one task (it may think first: that's where careful grading happens). Room for thinking
  * over nine long answers, streamed: with less, the long tasks (summary, code, the letter) came back ungraded.
  */
-internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: String = "", answers: Int = 1): String {
-    val room = gradeRoom(answers, reasoning = title.contains("reason", ignoreCase = true), long = prompt.length >= LONG_GRADE_CHARS)
+internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: String = "", answers: Int = 1, context: Int? = null): String {
+    val reasoning = title.contains("reason", ignoreCase = true)
+    val long = prompt.length >= LONG_GRADE_CHARS
+    val full = gradeRoom(answers, reasoning, long)
+    val room = gradeRoom(answers, reasoning, long, context, prompt.length)
+    val most = mostGradeRoom(answers, context, prompt.length)
+    if (room < full) ApiLog.add("Quality test: grading $title: $room tokens of room instead of $full, what the grader's context window of $context leaves", "Test")
     // The fixed seed for the grader too (5.8.28): the same answers get the same grades next month.
     val body = JSONObject().put("model", judge).put("stream", true).put("max_tokens", room).put("seed", QUALITY_SEED)
         .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
@@ -445,9 +454,9 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
     )
     if (!empty || qualityStop) return first
     // Thought to the cap and wrote nothing: once more with the most room, before grading without thinking.
-    if (done.finish == "length" && room < MAX_GRADE_ROOM) {
-        ApiLog.add("Quality test: grading $title: the thinking used up its room; again with ${MAX_GRADE_ROOM / 1000}k", "Test")
-        body.put("max_tokens", MAX_GRADE_ROOM)
+    if (done.finish == "length" && room < most) {
+        ApiLog.add("Quality test: grading $title: the thinking used up its room; again with ${most / 1000}k", "Test")
+        body.put("max_tokens", most)
         // Not just the same thinking for longer (5.8.28): a penalty against repeating, the way out of a loop.
         body.put("presence_penalty", 0.5)
         val more = Work.labelled("Quality test: grading $title (more room)") { c.streamChat(body, { _, _ -> }, { qualityStop }) }.content
@@ -478,6 +487,10 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
     _quality.value = "Testing…"
     Background.set(app, "quality", "Quality test · " + if (models.isEmpty()) "${judge.name}'s own answers" else count(models.size, "model"))
     scope.launch {
+        // What the test has so far (5.8.31), kept when it is stopped or fails: every finished answer and grade. Before,
+        // a stop after two hours of answers kept nothing. Only for a fresh test: one asked again adds to an earlier
+        // result, which stays as it was when this run doesn't finish.
+        val part = java.util.concurrent.atomic.AtomicReference<QualityRaw?>(null)
         try {
             val raw = withContext(Dispatchers.IO) {
                 val c = client().also { qualityClient = it }
@@ -516,6 +529,8 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                                 ApiLog.add("Quality test: ${m.name}, ${task.title}: no answer (${e.message})", "Test", isProblem = true)
                                 QualityAnswer(task.id, m.testKey, "", 0.0)
                             }
+                            // Not the answer a stop cut short: that one isn't kept.
+                            if (again == null && !qualityStop) part.set(QualityRaw(judge.testKey, ArrayList(answers), emptyMap(), emptyMap(), set.id))
                         }
                     }
                     if (qualityStop) throw MediaException("Stopped")
@@ -542,6 +557,13 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                     // grader; grouped so each grader loads once.
                     val graders = taskGraders(set, knownModels)
                     val graderOf = { t: QualityTask -> graders[t.id]?.first ?: judge }
+                    fun keepSoFar() {
+                        if (again != null || qualityStop) return
+                        val got = verdicts.filterValues { it.isNotBlank() }
+                        part.set(QualityRaw(judge.testKey, ArrayList(answers), HashMap(order), got, set.id,
+                            judges = got.keys.mapNotNull { id -> graders[id]?.first?.testKey?.let { id to it } }.toMap()))
+                    }
+                    keepSoFar()
                     val toGrade = tasks.filter { it !in keep && it !in checked }
                     for ((g, its) in toGrade.groupBy { graderOf(it).id }.map { (_, l) -> graderOf(l.first()) to l }) {
                         if (qualityStop) break
@@ -567,12 +589,13 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                             })
                             order[task.id] = shown
                             verdicts[task.id] = try {
-                                grade(c, g.id, prompt, task.title, shown.size)
+                                grade(c, g.id, prompt, task.title, shown.size, g.contextWindow)
                             } catch (e: Exception) {
                                 if (qualityStop) throw e
                                 ApiLog.add("Quality test: grading ${task.title} failed (${e.message})", "Test", isProblem = true)
                                 ""
                             }
+                            keepSoFar()
                         }
                     }
                     if (qualityStop) throw MediaException("Stopped")
@@ -608,9 +631,10 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                                 labels[j] to (answers.firstOrNull { it.task == task.id && it.model == m }?.text ?: "")
                             })
                             verdicts2[task.id] = try {
-                                grade(c, s2.id, prompt, task.title, shown.size)
+                                grade(c, s2.id, prompt, task.title, shown.size, s2.contextWindow)
                             } catch (e: Exception) {
                                 if (qualityStop) throw e
+                                ApiLog.add("Quality test: ${s2.name} grading ${task.title} failed (${e.message})", "Test", isProblem = true)
                                 ""
                             }
                             judges2[task.id] = s2.testKey
@@ -629,8 +653,7 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                     try {
                         val now = Tools.runningIds(c, log = false)
                         for (id in now - before) Tools.stop(c, id)
-                        val quiet = Progress({ _, _ -> }, { false })
-                        for (id in before - now) Tools.launch(c, id, quiet, wait = false)
+                        Tools.loadBack(c, before - now, "Quality test") { _quality.value = "Testing: $it…" }
                     } catch (e: Exception) {
                         ApiLog.add("Quality test: couldn't load the earlier models back: ${e.message}", "Test", isProblem = true)
                     }
@@ -641,8 +664,24 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
             ApiLog.add("Quality test: " + out.replace("\n", " | "), "Test")
             Notifier.done(app, "Quality test finished", out)
         } catch (e: Exception) {
-            _quality.value = if (qualityStop) "Quality test stopped: nothing was graded." else "Quality test failed: ${e.message}"
-            ApiLog.add(if (qualityStop) "Quality test stopped" else "Quality test failed: ${e.message}", "Test", isProblem = !qualityStop)
+            val stopped = qualityStop
+            val head = if (stopped) "Quality test: stopped by you" else "Quality test failed: ${e.message}"
+            // The finished answers and grades are kept as an incomplete test: "Ask only these again" completes it.
+            val kept = part.get()?.takeIf { r -> r.answers.any { it.text.isNotBlank() } }
+            val out = try {
+                kept?.let { keepQuality(it, "phone", started = startedAt) }
+            } catch (e2: Exception) {
+                ApiLog.add("Quality test: what it had couldn't be kept (${e2.message})", "Test", isProblem = true)
+                null
+            }
+            val n = kept?.answers?.count { it.text.isNotBlank() } ?: 0
+            val g = kept?.verdicts?.size ?: 0
+            _quality.value = when {
+                out != null -> "$head. Kept: $n answer${if (n != 1) "s" else ""} and $g grade${if (g != 1) "s" else ""}; the rest can be asked from the note below.\n$out"
+                again != null -> "$head. The earlier results stay as they were."
+                else -> "$head. Nothing was finished yet, so nothing is kept."
+            }
+            ApiLog.add(head + (if (out != null) "; $n answers and $g grades kept" else ""), "Test", isProblem = !stopped)
         } finally {
             qualityStop = false
             qualityClient = null

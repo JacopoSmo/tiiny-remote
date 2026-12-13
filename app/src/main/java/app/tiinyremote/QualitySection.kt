@@ -61,6 +61,9 @@ import java.util.Locale
 // The quality test: models, tasks and grader, the tests still to finish, the switches, statistics.
 
 /** Four values in one, for a list of rows. */
+/** How many models one quality test takes (5.8.31: 12, was 9; the grader's room grows with them, see gradeRoom). */
+internal const val QUALITY_MOST = 12
+
 internal data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
 /** The quality test: which models, who grades, start or stop, the latest result and 📊 Quality statistics. */
@@ -99,9 +102,9 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     Box {
         var pick by remember { mutableStateOf(false) }
         // A test on the NAS leaves the phone free: the next one can be chosen meanwhile (for 🌙 Tonight).
-        OutlinedButton(onClick = { pick = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the test, up to 9"), enabled = !testing || nas) {
+        OutlinedButton(onClick = { pick = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the test, up to $QUALITY_MOST"), enabled = !testing || nas) {
             Text(
-                "Models: " + (if (chosen.isEmpty()) "choose up to 9" else "${chosen.size} chosen") + "  ▾",
+                "Models: " + (if (chosen.isEmpty()) "choose up to $QUALITY_MOST" else "${chosen.size} chosen") + "  ▾",
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -114,7 +117,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                     text = {
                         MarkedModel(m.testKey in gradedHere, on, m.name + (if (m.id in recMains) "  👍" else ""))
                     },
-                    enabled = on || chosen.size < 9, modifier = Modifier.whyOff(off((!on && chosen.size >= 9) to "At most 9 models: take one off first.")),
+                    enabled = on || chosen.size < QUALITY_MOST, modifier = Modifier.whyOff(off((!on && chosen.size >= QUALITY_MOST) to "At most $QUALITY_MOST models: take one off first.")),
                     onClick = { chosen = if (on) chosen - m.id else chosen + m.id; t.setQualitySet(chosen) },
                 )
             }
@@ -190,7 +193,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (testing) StopAsking(
             "the quality test",
-            "Nothing is graded yet, so nothing is kept. Models loaded before are loaded back.",
+            "The answers and grades finished so far are kept; the rest can be asked again later. Models loaded before are loaded back.",
             onStop = { t.stopQualityTest(now = true) },
             modifier = Modifier.weight(1f),
             text = "Stop the quality test",
@@ -274,7 +277,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
         Text(
             "The test of ${fmt.format(java.util.Date(lq.at))} (${t.taskSet(lq.raw.set).title}) " + listOfNotNull(
                 missing.ifBlank { null }?.let {
-                    "is missing $it; missing ones count as 1 until asked again" + if (missingBy.isNotEmpty()) ". Mark the models to ask." else "."
+                    "is missing $it; a missing answer has no grade (it isn't counted) until asked again" + if (missingBy.isNotEmpty()) ". Mark the models to ask." else "."
                 },
                 if (selfGraded) "${lq.raw.judgeName} graded its own answers" + (second?.let { "; ${it.name} can grade them, from the answers kept." } ?: ".") else null,
             ).joinToString(" "),
@@ -571,7 +574,7 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                         "writes 4 harder graded tasks, and the app adds 6 harder ones with one right answer it makes itself, so their " +
                         "answers are right by construction (the best among the strong). A new Quality set replaces the one before: when " +
                         "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. Each model answers " +
-                        "as in a chat, with its own thinking; no answer (an error) counts as 1.")
+                        "as in a chat, with its own thinking; no answer (an error) has no grade and is offered again, it doesn't count as a bad one.")
             }
         },
         confirmButton = {},

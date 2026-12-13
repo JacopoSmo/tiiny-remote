@@ -199,6 +199,7 @@ def speed_pair(jid, big, small, n, texts, say):
         except (Stopped, NightOver):
             raise
         except Exception as e:
+            check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
             left += 1
             log(f"Speed test: run {i} of {big['name']} + {small['name']} left out ({e})")
             # A model taken off the NPU meanwhile (unloaded in the app, 4 Dec: all 5 runs lost in 4 s): loaded again
@@ -212,6 +213,8 @@ def speed_pair(jid, big, small, n, texts, say):
                 log(f"Speed test: {', '.join(m['name'] for m in gone)} taken off the NPU meanwhile; loading the pair again")
                 try:
                     only_loaded(jid, [big["id"], small["id"]], say)
+                except (Stopped, NightOver):
+                    raise
                 except Exception as e2:
                     log(f"Speed test: couldn't load the pair again ({e2})")
             if isinstance(e, Lost):
@@ -228,6 +231,7 @@ def speed_pair(jid, big, small, n, texts, say):
                 except (Stopped, NightOver):
                     raise
                 except Exception as e:
+                    check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
                     log(f"Speed test: repeated-start check of {m['name']} left out ({e})")
     if not runs:
         raise RuntimeError("no run finished")
@@ -237,12 +241,20 @@ def speed_pair(jid, big, small, n, texts, say):
 
 def run_speed(j, say):
     s = j["spec"]
-    raws, lines = [], []
     pairs = s.get("pairs") or []
+    # Pairs measured in an earlier start of this job (the night ended, or it was queued again) aren't measured twice.
+    prev = partial_of(j["id"])
+    raws = [r for r in prev.get("raws") or [] if isinstance(r, dict) and r.get("runs")]
+    lines = [x for x in prev.get("lines") or [] if isinstance(x, str) and x.endswith(": measured")]
+    have = {(r.get("big_id"), r.get("small_id")) for r in raws}
+    if have:
+        log(f"Speed test: going on after {len(have)} of {len(pairs)} pairs measured before")
     for i, p in enumerate(pairs):
         check_stop(j["id"])
         big, small = p["big"], p["small"]
         name = f"{big['name']} + {small['name']}"
+        if (big["id"], small["id"]) in have:
+            continue
 
         def say_pair(msg, i=i):
             say(f"pair {i + 1} of {len(pairs)}, {msg}" if len(pairs) > 1 else msg)
@@ -251,10 +263,12 @@ def run_speed(j, say):
                 only_loaded(j["id"], [big["id"], small["id"]], say_pair)
                 raws.append(speed_pair(j["id"], big, small, int(s.get("runs", 1)), s["texts"], say_pair))
                 lines.append(f"{name}: measured")
+                partial_keep(j["id"], {"raws": list(raws), "lines": list(lines)})
                 break
             except (Stopped, NightOver):
                 raise
             except Exception as e:
+                check_stop(j["id"], False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
                 log(f"Speed test, {name} failed: {e}")
                 if isinstance(e, Lost) and attempt == 1 and wait_back(j["id"], say_pair):
                     continue
@@ -277,13 +291,26 @@ MAX_GRADE_ROOM = 32000
 LONG_GRADE_CHARS = 24000
 
 
-def grade_room(answers, task=None, chars=0):
+# Ten to twelve answers side by side (2.9.12: the pickers take twelve): the rule runs on at 1,500 tokens an answer, to
+# 24,000 for twelve, twice that for a reasoning task or long answers. Up to nine answers nothing changes.
+WIDE_GRADE_ROOM = 24000
+
+
+def grade_room(answers, task=None, chars=0, context=0):
     """Room per grading; a reasoning task, or long answers (2.7.9), up to 32,000 (2.7.4): grading nine answers to the
-    reasoning task thought until 16,000 and wrote nothing (6 Dec)."""
+    reasoning task thought until 16,000 and wrote nothing (6 Dec). [context], the grader's context window where the app
+    knows it: the room never asks for more than the window has left after the prompt (about 3 characters a token)."""
     base = GRADE_ROOM + 1500 * max(0, answers - 1)
-    if is_reasoning(task) or chars >= LONG_GRADE_CHARS:
-        return max(16000, min(MAX_GRADE_ROOM, 2 * base))
-    return min(16000, base)
+    if answers >= 10:
+        wide = min(WIDE_GRADE_ROOM, GRADE_ROOM + 1500 * answers)
+        room = 2 * wide if is_reasoning(task) or chars >= LONG_GRADE_CHARS else wide
+    elif is_reasoning(task) or chars >= LONG_GRADE_CHARS:
+        room = max(16000, min(MAX_GRADE_ROOM, 2 * base))
+    else:
+        room = min(16000, base)
+    if context and context > 0:
+        room = max(2000, min(room, context - chars // 3 - 500))
+    return room
 
 
 def is_reasoning(task):
@@ -310,14 +337,57 @@ def quality_job(j, say):
     # missing answers are asked, and only the tasks with a new answer (or no grade) are graded again.
     given = [a for a in s.get("given_answers") or [] if isinstance(a, dict) and a.get("text")]
     given_verdicts = {k: v for k, v in (s.get("given_verdicts") or {}).items() if v}
+    given_verdicts2 = {k: v for k, v in (s.get("given_verdicts2") or {}).items() if v}
+    given_judges2 = {k: v for k, v in (s.get("given_judges2") or {}).items() if isinstance(v, str)}
+    # An earlier start of this very job (2.9.12: the night ended, a stop, queued again): its answers and grades count
+    # as given too, so it goes on where it stopped. A grade made then stands unless one of its answers is asked now.
+    prev = partial_of(jid).get("raw") or {}
+    if prev:
+        for a in prev.get("answers") or []:
+            if isinstance(a, dict) and a.get("text") and not any(g["task"] == a.get("task") and g["model"] == a.get("model") for g in given):
+                given.append(a)
+        # The grades kept then are the whole truth, not an addition: a grade the app gave along that an answer asked
+        # anew in that start made stale was dropped there, and must stay dropped here.
+        given_verdicts = {k: v for k, v in (prev.get("verdicts") or {}).items() if v}
+        given_verdicts2 = {k: v for k, v in (prev.get("verdicts2") or {}).items() if v}
+        given_judges2 = {k: v for k, v in (prev.get("judges2") or {}).items() if isinstance(v, str)}
+        log(f"Quality test: going on with {len(given)} answers and {len(given_verdicts)} grades from before")
     answers = list(given)
     asked = set()
+    verdicts, verdicts2, judges2 = {}, dict(given_verdicts2), dict(given_judges2)
+
+    def keep():
+        """What the test has so far, kept as it comes: a stop, a failure or the night's end loses nothing."""
+        got = dict(given_verdicts)
+        # A grade of before stands only while none of its task's answers was asked anew.
+        got = {k: v for k, v in got.items() if k not in asked}
+        got.update({k: v for k, v in verdicts.items() if v})
+        raw = {"judge": judge["name"], "answers": list(answers), "order": s["order"], "verdicts": got, "set": s.get("set", "reference")}
+        v2 = {k: v for k, v in verdicts2.items() if v and (k not in asked or k in fresh2)}
+        if v2:
+            raw["verdicts2"] = v2
+            raw["judges2"] = {k: judges2[k] for k in v2 if k in judges2}
+        partial_keep(jid, {"raw": raw})
+    fresh2 = set()  # second grades made in this start
     for i, m in enumerate(models):
         todo = [t for t in tasks if not any(a["task"] == t["id"] and a["model"] == m["name"] for a in given)]
         if not todo:
             continue
         check_stop(jid)
-        only_loaded(jid, [m["id"]], say)
+        # A model that won't load costs its own answers, not everybody's (2.9.12; the app's own test since 5.8.28):
+        # the whole job failed here, and every answer of the models before went with it.
+        try:
+            only_loaded(jid, [m["id"]], say)
+        except (Stopped, NightOver):
+            raise
+        except Exception as e:
+            check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
+            log(f"Quality test: {m['name']} couldn't be loaded ({e}): its tasks stay unanswered")
+            for t in todo:
+                asked.add(t["id"])
+                answers.append({"task": t["id"], "model": m["name"], "text": "", "secs": 0.0})
+            keep()
+            continue
         thinks = thinking_mode(m["id"]) != "none"
         # A Gaps job for tasks answered without thinking starts with twice the room (2.7.9).
         try:
@@ -368,8 +438,10 @@ def quality_job(j, say):
             except (Stopped, NightOver):
                 raise
             except Exception as e:
+                check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
                 log(f"Quality test: {m['name']}, {t['title']}: no answer ({e})")
                 answers.append({"task": t["id"], "model": m["name"], "text": "", "secs": 0.0})
+            keep()
         # Done with this model: out of the way, so the next one (and the grader) loads into free room.
         if m["id"] != judge["id"]:
             try:
@@ -377,7 +449,6 @@ def quality_job(j, say):
             except Exception:
                 pass
     check_stop(jid)
-    verdicts = {}
     # Tasks with one right answer ("check") are graded by the app's code when the result arrives: no grader here.
     regrade = [t for t in tasks if not t.get("check") and (t["id"] in asked or t["id"] not in given_verdicts)]
     for t in tasks:
@@ -394,27 +465,46 @@ def quality_job(j, say):
         g = t.get("judge2")
         g = g if isinstance(g, dict) and g.get("id") else default2
         return g if g and g["id"] != grader_of(t)["id"] else None
+    keep()
     for gid in dict.fromkeys(grader_of(t)["id"] for t in regrade):
         g = next(grader_of(t) for t in regrade if grader_of(t)["id"] == gid)
-        only_loaded(jid, [gid], say)
+        # A grader that won't load leaves its tasks ungraded (the app asks for them again), the answers kept (2.9.12).
+        try:
+            only_loaded(jid, [gid], say)
+        except (Stopped, NightOver):
+            raise
+        except Exception as e:
+            check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
+            log(f"Quality test: the grader {g['name']} couldn't be loaded ({e}): its tasks stay ungraded")
+            continue
         for k, t in enumerate(tasks):
             if t in regrade and grader_of(t)["id"] == gid:
                 verdicts[t["id"]] = grade_task(jid, g, s, t, answers, k, len(tasks), say)
+                keep()
     # A grader among the tested models (agent 2.5.9): its own answers are graded by the second grader as well, in
     # the same side-by-side way; the app takes the grader's own grade from that, the others' from the first.
-    verdicts2 = {k: v for k, v in (s.get("given_verdicts2") or {}).items() if v}
     # Its answers may be among the given ones only: grading the grader's own answers afterwards, nothing asked again.
     tested = {m["name"] for m in models} | {a["model"] for a in given}
     again2 = [t for t in tasks if not t.get("check") and grader_of(t)["name"] in tested and second_of(t)
               and second_of(t)["id"] != grader_of(t)["id"] and (t["id"] in asked or t["id"] not in verdicts2)]
-    judges2 = {k: v for k, v in (s.get("given_judges2") or {}).items() if k in verdicts2 and isinstance(v, str)}
+    for k in [k for k in judges2 if k not in verdicts2]:
+        judges2.pop(k)
     for gid in dict.fromkeys(second_of(t)["id"] for t in again2):
         g2 = next(second_of(t) for t in again2 if second_of(t)["id"] == gid)
-        only_loaded(jid, [gid], say)
+        try:
+            only_loaded(jid, [gid], say)
+        except (Stopped, NightOver):
+            raise
+        except Exception as e:
+            check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
+            log(f"Quality test: the second grader {g2['name']} couldn't be loaded ({e})")
+            continue
         for k, t in enumerate(tasks):
             if t in again2 and second_of(t)["id"] == gid:
                 verdicts2[t["id"]] = grade_task(jid, g2, s, t, answers, k, len(tasks), say, own=grader_of(t)["name"])
                 judges2[t["id"]] = g2["name"]
+                fresh2.add(t["id"])
+                keep()
     for t in tasks:
         if not t.get("check") and grader_of(t)["name"] in tested and not second_of(t):
             log(f"Quality test: {grader_of(t)['name']} graded its own answer to {t['title']} (no second grader known)")
@@ -454,7 +544,14 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
                                          for i, name in enumerate(shown)])
     # Room to think over nine long answers, and streamed (the Tiiny cuts a silent request after 10 minutes):
     # with less, long tasks (summary, code, the letter) came back without a grade.
-    room = grade_room(len(shown), t, len(prompt))
+    most = max(MAX_GRADE_ROOM, 2 * WIDE_GRADE_ROOM if len(shown) >= 10 else 0)
+    window = judge.get("context") if isinstance(judge.get("context"), int) else 0
+    full = grade_room(len(shown), t, len(prompt))
+    room = grade_room(len(shown), t, len(prompt), window)
+    if room < full:
+        log(f"Quality test: grading {t['title']}: {room} tokens of room instead of {full}, what {judge['name']}'s context window of {window} leaves")
+    if window:
+        most = max(2000, min(most, window - len(prompt) // 3 - 500))
     body = {"model": judge["id"], "temperature": 0.0, "max_tokens": room, "messages": [{"role": "user", "content": prompt}]}
     if isinstance(s.get("seed"), int):
         body["seed"] = s["seed"]  # the fixed seed for the grader too (2.9.9): the same answers get the same grades
@@ -471,11 +568,11 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
             + (f", {info['tokens']} tokens" if info.get("tokens") else "")
             + (f", stopped at the cap ({room} tokens)" if info.get("finish") == "length" else "")
             + ("" if verdict else ", nothing written"))
-        if not verdict and info.get("finish") == "length" and room < MAX_GRADE_ROOM:
+        if not verdict and info.get("finish") == "length" and room < most:
             # Thought to the cap and wrote nothing: once more with the most room (2.7.9), before grading without thinking.
-            log(f"Quality test: grading {t['title']}: the thinking used up its room; again with {MAX_GRADE_ROOM // 1000}k")
+            log(f"Quality test: grading {t['title']}: the thinking used up its room; again with {most // 1000}k")
             # Not just the same thinking for longer (2.9.9): a penalty against repeating, the way out of a loop.
-            verdict, _ = chat_streamed_retry(jid, judge["id"], dict(body, max_tokens=MAX_GRADE_ROOM, presence_penalty=0.5), lambda _m: None)
+            verdict, _ = chat_streamed_retry(jid, judge["id"], dict(body, max_tokens=most, presence_penalty=0.5), lambda _m: None)
         if not verdict:
             check_stop(jid)
             # Thought it over and then wrote nothing (the German letter, every time with Qwen3.8): graded again
@@ -489,13 +586,20 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
     except (Stopped, NightOver):
         raise
     except Exception as e:
+        check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
         log(f"Quality test: grading {t['title']} failed ({e})")
         return ""
+
+
+GRADE_CUT = "\n[The answer goes on: only its first 6,000 characters are shown here. Don't mark it down for stopping.]"
 
 
 def grade_prompt(g, task, answers):
     """The grader's prompt, built exactly as QualityMath.gradePrompt builds it (the app sends the fixed parts)."""
     out = g["intro"] + "TASK:\n" + task["prompt"] + "\n\n" + "WHAT A GOOD ANSWER DOES:\n" + task["rubric"] + "\n\n"
     for label, text in answers:
-        out += f"=== ANSWER {label} ===\n" + ((text or "").strip() and text or "(no answer)")[:6000] + "\n\n"
+        shown = (text or "").strip() and text or "(no answer)"
+        # A long answer is shown to 6,000 characters, and the grader is told so (2.9.12; the app the same from 5.8.31):
+        # an answer that seemed to stop mid-sentence was graded as unfinished.
+        out += f"=== ANSWER {label} ===\n" + shown[:6000] + (GRADE_CUT if len(shown) > 6000 else "") + "\n\n"
     return out + g["outro"]

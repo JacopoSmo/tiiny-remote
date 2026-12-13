@@ -14,6 +14,12 @@ class QualityCheckTest {
         assertEquals(5, s("math153", "165 - 12 = 153... wait, it's 141 minutes."))
         assertEquals(2, s("math153", "It moves 165 minutes."))
         assertEquals(1, s("math153", ""))
+        // The same answer said twice, in minutes and in hours and minutes, is one answer (5.8.31; read as 33 before).
+        assertEquals(10, s("math153", "The train moves for 153 minutes (2 hours and 33 minutes)."))
+        assertEquals(10, s("math153", "153 minutes, i.e. 2 h 33 min."))
+        assertEquals(10, s("math153", "**2 hours and 33 minutes**"))
+        assertEquals(10, s("math153", "Der Zug fährt 2 Std. 33 Min."))
+        assertEquals(2, s("math153", "It moves 2 hours and 45 minutes."))
     }
 
     @Test fun extract() {

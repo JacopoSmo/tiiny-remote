@@ -45,7 +45,8 @@ internal fun Tests.addSpeedHistory(r: SpeedRecord) {
     // One at a time (5.8.29): a test on the phone and a result from the NAS kept at the same moment each added to
     // the list as it was, and the later one wrote the earlier one away.
     synchronized(_speedHistory) {
-        val list = (listOf(r) + _speedHistory.value).take(100)
+        // 400 (5.8.31; 100 before): one run of 3 helpers × 12 main models is 36 records, so 100 held under three runs.
+        val list = (listOf(r) + _speedHistory.value).take(400)
         prefs.edit().putString("speed_history", JSONArray(list.map { it.json() }).toString()).apply()
         _speedHistory.value = list
     }
@@ -82,8 +83,8 @@ fun Tests.speedTest(big: ModelInfo, small: ModelInfo, runs: Int = 1) {
             ApiLog.add("Speed test: " + out.replace("\n", " "), "Test")
             Notifier.done(app, "Speed test finished", out)
         } catch (e: Exception) {
-            _speed.value = if (speedStop) "Speed test stopped." else "Speed test failed: ${e.message}"
-            ApiLog.add(if (speedStop) "Speed test stopped" else "Speed test failed: ${e.message}", "Test")
+            _speed.value = if (speedStop) "Speed test: stopped by you." else "Speed test failed: ${e.message}"
+            ApiLog.add(if (speedStop) "Speed test: stopped by you" else "Speed test failed: ${e.message}", "Test", isProblem = !speedStop)
             if (!speedStop) setSpeedFailed(failedOf(listOf(big to small)))
         } finally {
             Background.set(app, "speed", null)
@@ -109,10 +110,8 @@ fun Tests.stopSpeedTest(now: Boolean) {
     speedStop = true
     _speedStopping.value = true
     stopOnNas(now)
-    if (now) {
-        ApiLog.add("Speed test: stopped at once", "Test")
-        speedClient?.abortAll()
-    }
+    // No log line here (5.8.31): the test's own closing line says it was stopped, once.
+    if (now) speedClient?.abortAll()
 }
 
 /**
@@ -213,24 +212,21 @@ fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
                         if (runCatching { Tools.runningIds(c, log = false) }.isFailure) awaitBack()
                         val now = Tools.runningIds(c, log = false)
                         for (id in now - before) { _speed.value = "Testing: unloading ${id.substringAfterLast('/')}…"; Tools.stop(c, id) }
-                        val quiet = Progress({ _, _ -> }, { false })
-                        for (id in before - now) {
-                            _speed.value = "Testing: loading ${id.substringAfterLast('/')} back…"
-                            Tools.launch(c, id, quiet, wait = false)
-                        }
-                        for (id in before - now) Tools.waitLoaded(c, id, quiet)
+                        Tools.loadBack(c, before - now, "Speed test") { _speed.value = "Testing: $it…" }
                     } catch (e: Exception) {
                         ApiLog.add("Speed test: couldn't load the earlier models back: ${e.message}", "Test", isProblem = true)
                     }
                 }
             }
-            val head = (if (speedStop) "Stopped after $done of ${pairs.size} pairs" else "$done of ${pairs.size} pairs tested") +
+            val stopped = speedStop
+            val head = (if (stopped) "Stopped by you after $done of ${pairs.size} pairs" else "$done of ${pairs.size} pairs tested") +
                 (if (n > 1) ", $n runs each" else "") + ". Results in 📊 Statistics."
             // The pairs that didn't finish can be tested again on their own (a stop isn't a failure).
             setSpeedFailed(failedOf(failed.distinct()))
             _speed.value = head + "\n" + lines.joinToString("\n")
             ApiLog.add("Speed test of several pairs: $head " + lines.joinToString(" | "), "Test")
-            Notifier.done(app, "Speed test finished", head)
+            // A test you stopped isn't announced as finished (5.8.31).
+            if (!stopped) Notifier.done(app, "Speed test finished", head)
         } catch (e: Exception) {
             _speed.value = "Speed test failed: ${e.message}"
             ApiLog.add("Speed test of several pairs failed: ${e.message}", "Test", isProblem = true)

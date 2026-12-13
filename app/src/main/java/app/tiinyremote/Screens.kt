@@ -79,7 +79,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -700,6 +699,7 @@ internal fun SecretField(value: String, onChange: (String) -> Unit, label: Strin
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                ClearX(value.isNotEmpty(), { onChange("") })
                 // ⧉ Copy: marked sensitive, cleared from the clipboard after 60 s.
                 if (visible && value.isNotEmpty()) TextButton(onClick = { Clip.copy(ctx, value, label, secret = true) }, modifier = Modifier.hint("Copy")) { Text("⧉") }
                 TextButton(onClick = {

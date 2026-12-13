@@ -144,7 +144,11 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                 if (s.vpn.active) Text("🛡", style = MaterialTheme.typography.labelMedium, modifier = Modifier.clickable(onClickLabel = "Switch the VPN off") { vm.toggleVpn() })
                 val quietQueue by studio.nasQueue.collectAsState()
                 var quietNas by remember { mutableStateOf(false) }
-                if (quietQueue.isNotEmpty()) Text(
+                // Shown whenever the NAS agent is set up, "🌙 0" with an empty queue (5.8.31): the way to the queue was
+                // gone whenever nothing waited.
+                val quietCtx = androidx.compose.ui.platform.LocalContext.current
+                val quietSet = remember(s.settings) { NightShift.ready(quietCtx) }
+                if (quietQueue.isNotEmpty() || quietSet) Text(
                     "🌙 ${quietQueue.size}", style = MaterialTheme.typography.labelMedium,
                     color = if (quietQueue.any { it.status == "failed" }) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.clickable(onClickLabel = "The NAS's queue") { quietNas = true },
@@ -258,7 +262,9 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
             // 🌙 and the number of jobs on the NAS: tap for the queue, the agent and the night shift in one place.
             val queue by studio.nasQueue.collectAsState()
             var nasOpen by remember { mutableStateOf(false) }
-            if (queue.isNotEmpty()) Text(
+            val nasCtx = androidx.compose.ui.platform.LocalContext.current
+            val nasSet = remember(s.settings) { NightShift.ready(nasCtx) }
+            if (queue.isNotEmpty() || nasSet) Text(
                 "🌙 ${queue.size}",
                 style = MaterialTheme.typography.labelMedium,
                 color = if (queue.any { it.status == "failed" }) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
