@@ -22,6 +22,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.33" to listOf(
+            Item("🔌", "Has the NAS moved?", "Change the NAS agent's address and the app offers to move SearXNG, ntfy, the NAS login and a mail bridge with it. Ports stay.", "automations", "Automate"),
+            Item("🔎", "Find the NAS", "Connectors → NAS agent: searches your Wi-Fi for the agent's address. Nothing is sent to it.", "automations", "Automate"),
+        ),
         "5.8.32" to listOf(
             Item("🔌", "NAS agent 2.9.13", "Repairs 2.9.12: the first model of a test could be taken for \"dropped\" while it was loading. Update: Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),

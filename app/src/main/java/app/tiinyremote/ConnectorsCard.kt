@@ -301,6 +301,40 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                     "Set it up from nas-agent/ in the Tiiny Remote repository on GitHub, then enter its address and token here. " +
                     "The app sends it the NAS automations, the Tiiny's address and key, and the email details.")
             OutlinedTextField(nasUrl, { nasUrl = it }, label = { Text("Address, e.g. http://192.168.3.10:8765") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            // Find the NAS on my Wi-Fi (5.8.33): which address listens on the agent's port. Nothing is sent to it.
+            val nasFindCtx = androidx.compose.ui.platform.LocalContext.current
+            val nasFindScope = androidx.compose.runtime.rememberCoroutineScope()
+            var nasFinding by remember { mutableStateOf<Float?>(null) }
+            var nasFound by remember { mutableStateOf<List<String>>(emptyList()) }
+            var nasFindNote by remember { mutableStateOf<String?>(null) }
+            fun nasAt(ip: String): String {
+                val port = nasUrl.trim().substringAfter("://").substringBefore('/').substringAfter(':', "").toIntOrNull() ?: 8765
+                return (if (nasUrl.trim().startsWith("https://")) "https://" else "http://") + ip + ":" + port
+            }
+            TextButton(enabled = nasFinding == null, onClick = {
+                nasFindNote = null; nasFound = emptyList(); nasFinding = 0f
+                nasFindScope.launch {
+                    try {
+                        val port = nasUrl.trim().substringAfter("://").substringBefore('/').substringAfter(':', "").toIntOrNull() ?: 8765
+                        val hits = Discover.findPort(nasFindCtx, port) { nasFinding = it }
+                        nasFound = hits
+                        nasFindNote = when (hits.size) {
+                            0 -> "Nothing on this Wi-Fi answers on port $port. Is the NAS on, the agent's container running, and the phone on the same network?"
+                            1 -> { nasUrl = nasAt(hits[0]); "Found at ${hits[0]} (filled in). Test checks that it is your agent." }
+                            else -> "Several addresses answer on port $port: pick one, then Test."
+                        }
+                    } catch (e: Exception) {
+                        nasFindNote = e.message ?: "The search failed."
+                    } finally {
+                        nasFinding = null
+                    }
+                }
+            }, modifier = Modifier.whyOff(off((nasFinding != null) to "The search is running."))) {
+                BtnLabel("Find the NAS", symbol = "🔎", note = "Search this Wi-Fi for the address that answers on the agent's port; nothing is sent to it")
+            }
+            nasFinding?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) }
+            nasFindNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (nasFound.size > 1) Row { for (h in nasFound.take(4)) TextButton(onClick = { nasUrl = nasAt(h) }, modifier = Modifier.hint("Use this address for the NAS agent")) { Text(h) } }
             SecretField(token, { token = it.trim() }, "Token (AGENT_TOKEN on the NAS)")
             if (token.any { it.code !in 0x21..0x7e }) Text(
                 NasAgent.TOKEN_WHY, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
@@ -367,9 +401,48 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                     Switch(checked = ntfyFull, onCheckedChange = { ntfyFull = it })
                 }
             }
+            // "The NAS has moved" (5.8.33): the agent's address changed to another host, and other entries still point
+            // at the old one. Asked once, on Save or Test; each entry can be left out.
+            val movedCtx = androidx.compose.ui.platform.LocalContext.current
+            var movedAsk by remember { mutableStateOf<Pair<List<Moved.Entry>, Boolean>?>(null) }
+            var movedOff by remember { mutableStateOf(setOf<String>()) }
+            fun saveNas(test: Boolean) {
+                val plan = Moved.plan(Moved.hostOf(conn.nasUrl), Moved.hostOf(nasUrl), Store(movedCtx).load(), current())
+                if (plan.isNotEmpty()) { movedOff = emptySet(); movedAsk = plan to test; return }
+                if (test) { av.saveConnectors(current()); av.testNas(current()) } else av.saveConnectors(current(), "nas")
+            }
+            movedAsk?.let { (plan, test) ->
+                fun finish(chosen: List<Moved.Entry>) {
+                    movedAsk = null
+                    val c = Moved.connectors(current(), chosen)
+                    if (chosen.any { it.key == "ntfy" }) ntfy = c.ntfyUrl
+                    if (chosen.any { it.key.startsWith("mail:") }) boxes = c.mail.ifEmpty { listOf(Mailbox()) }
+                    if (chosen.any { it.key == "searx" || it.key == "nasHost" }) Moved.settingsAsk.value = { s -> Moved.settings(s, chosen) }
+                    if (chosen.isNotEmpty()) ApiLog.add("The NAS has moved: " + chosen.joinToString("; ") { "${it.label}: ${Moved.hostOf(it.old)} → ${Moved.hostOf(it.new)}" }, "Automate")
+                    if (test) { av.saveConnectors(c); av.testNas(c) } else av.saveConnectors(c, "nas")
+                    if (chosen.any { it.key.startsWith("mail:") }) av.testEmail(c)
+                }
+                ScaledAlertDialog(
+                    onDismissRequest = { movedAsk = null },
+                    title = { ClosableTitle({ movedAsk = null }) { Text("Has the NAS moved?") } },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("The NAS agent's address changes from ${Moved.hostOf(conn.nasUrl)} to ${Moved.hostOf(nasUrl)}. These still point at the old address. Change them too? Ports stay as they are.")
+                            for (e in plan) Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.Checkbox(checked = e.key !in movedOff, onCheckedChange = { on -> movedOff = if (on) movedOff - e.key else movedOff + e.key })
+                                Text("${e.label}: ${e.old} → ${e.new}", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("Moved email accounts are tested at once; 🩺 System test (Test) then checks everything.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    // A to Z: Change these, Only the agent.
+                    confirmButton = { TextButton(onClick = { finish(plan.filter { it.key !in movedOff }) }) { BtnLabel("Change these", symbol = "✓", note = "Move the ticked entries to the new address and save") } },
+                    dismissButton = { TextButton(onClick = { finish(emptyList()) }) { BtnLabel("Only the agent", symbol = "🔌", note = "Save the NAS agent's new address and leave the others as they are") } },
+                )
+            }
             Row {
-                TextButton(onClick = { av.saveConnectors(current(), "nas") }) { BtnLabel("Save", symbol = "✓", note = "Keep the NAS agent's address and token") }
-                TextButton(onClick = { av.saveConnectors(current()); av.testNas(current()) }, enabled = nasUrl.isNotBlank() && token.isNotBlank() && "nas" !in testing, modifier = Modifier.whyOff(off(nasUrl.isBlank() to "Enter the NAS agent's address first.", token.isBlank() to "Enter the NAS agent's token first.", ("nas" in testing) to WhyOff.TESTING))) {
+                TextButton(onClick = { saveNas(false) }) { BtnLabel("Save", symbol = "✓", note = "Keep the NAS agent's address and token") }
+                TextButton(onClick = { saveNas(true) }, enabled = nasUrl.isNotBlank() && token.isNotBlank() && "nas" !in testing, modifier = Modifier.whyOff(off(nasUrl.isBlank() to "Enter the NAS agent's address first.", token.isBlank() to "Enter the NAS agent's token first.", ("nas" in testing) to WhyOff.TESTING))) {
                     BtnLabel("Test", symbol = "🔌", note = "Save, then reach the agent to check it")
                 }
                 // 🔑 New key: a new token and certificate (agent 2.9.0), e.g. after a phone was lost.

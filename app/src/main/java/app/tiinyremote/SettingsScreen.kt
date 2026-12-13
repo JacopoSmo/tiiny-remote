@@ -509,6 +509,11 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
+            // The Tiiny has moved to another network (5.8.33) and the second address is still in the old one.
+            Moved.altInNewNet(url, urlAlt)?.let { moved ->
+                Text("The second address is in another network than the first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { urlAlt = moved }) { BtnLabel("Move it: ${Moved.hostOf(moved)}", symbol = SIGN_REFRESH, note = "Put the second address into the first one's network, with the same last number; check it against the Tiiny's own before you save") }
+            }
             Explain("Second address: a Tiiny on Wi-Fi and on a network cable has two addresses. When the first doesn't answer and the second does, with the same API key, the app (and the NAS agent) uses the second and exchanges the two here.")
             SecretField(key, { key = it }, "API key (TiinyOS → Settings → API Key)")
             // Restart and power off: in the Tiiny's own section, beside its address and key.

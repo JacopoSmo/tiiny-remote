@@ -119,6 +119,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 // The app's saved state (page, tool, the way back) is kept while the lock screen shows.
                 val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
                 if (locked) LockScreen { AppLock.ask(this) } else holder.SaveableStateProvider("app") { AppRoot(vm) }
+                // "The NAS has moved" (5.8.33): Settings entries changed from the Connectors page are saved here.
+                val movedAsk by Moved.settingsAsk.collectAsState()
+                androidx.compose.runtime.LaunchedEffect(movedAsk) {
+                    movedAsk?.let { change -> Moved.settingsAsk.value = null; vm.saveSettings(change(vm.state.value.settings), said = null) }
+                }
                 // The app's own note bubble (5.8.31), over the page.
                 if (!locked) NoteOnPage()
                 // The look-alike Wi-Fi (5.8.31): asked once per network, on whatever page is open.
