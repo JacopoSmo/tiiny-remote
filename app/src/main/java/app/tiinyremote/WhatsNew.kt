@@ -22,6 +22,15 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.31" to listOf(
+            Item("🔌", "NAS agent 2.9.12", "Update it with this version: kept test results and grading twelve models need it. Connectors → Set up NAS, step 5.", "automations", "Automate"),
+            Item("🎓", "Twelve models, nothing lost", "Quality, Speed and Temperature take 12 models. A stop keeps what is finished; a night job goes on where it stopped.", "systemtest", "Test"),
+            Item("🎓", "Fairer grades", "A missing answer has no grade (it counted as 1), and a time said again in hours and minutes is right. Compare tests run after the update."),
+            Item("🏠", "Is this home?", "A Wi-Fi with your home's addresses that isn't known is asked about once; until then nothing is sent to the Tiiny's address there."),
+            Item("💬", "Notes you can read", "A long press shows its note in the app's own bubble, as long as it needs. Every input has a ✕: two taps clear it."),
+            Item("📈", "Telemetry in one graph", "A chip per curve, the whole time asked for, and two ways to share.", "activity", "Activity"),
+            Item("↶", "Undo that can be undone", "Code: ↶ Undo a round takes two taps and keeps the project as it was before.", "code", "Code"),
+        ),
         "5.8.30" to listOf(
             Item("📊", "Speed: last three tests", "Speed statistics list the latest tests one by one, as Quality and Decision do.", "systemtest", "Test"),
             Item("🔌", "A second Tiiny address", "On Wi-Fi and a cable the Tiiny has two addresses: set both in Settings → Tiiny, and the one that answers is used. NAS agent 2.9.11.", "settings", "Settings"),
