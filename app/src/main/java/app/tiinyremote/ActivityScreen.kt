@@ -89,7 +89,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var noteAsk by remember { mutableStateOf(false) }
     if (noteAsk) {
         var note by remember { mutableStateOf("") }
-        androidx.compose.material3.AlertDialog(
+        ScaledAlertDialog(
             onDismissRequest = { noteAsk = false },
             title = { ClosableTitle({ noteAsk = false }) { Text("Note for Analyse") } },
             text = {

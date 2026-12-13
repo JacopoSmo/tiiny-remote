@@ -147,6 +147,30 @@ def searx_age_days(url):
         return None, ""
 
 
+NPU_FAULT_FRESH_S = 3600  # a fault older than this is an earlier one, still standing in the Tiiny's status
+
+
+def npu_check(n, now=None):
+    """The night check's NPU line from the Tiiny's status: (ok, detail). TiinyOS keeps the last fault in its status
+    until the NPU restarts again, so one from over an hour ago (2.9.14; it was red for good until then) is said with
+    its time and counts as fine: the NPU restarted then and nothing new has happened."""
+    reason = n.get("reason") or n.get("failure")
+    if not isinstance(reason, dict):
+        return True, "no fault reported"
+    what = f"{reason.get('code', '')} {reason.get('message', '')}".strip()
+    try:
+        at = float(n.get("started_at") or 0)
+    except (TypeError, ValueError):
+        at = 0.0
+    now = time.time() if now is None else now
+    if at <= 0:
+        return False, f"fault: {what}"
+    when = time.strftime("%d %b %H:%M", time.localtime(at)).lstrip("0")
+    if now - at > NPU_FAULT_FRESH_S:
+        return True, f"no new fault; the last one ({what}) was on {when}, and the NPU restarted then"
+    return False, f"fault on {when}: {what}"
+
+
 def night_check(app):
     """What the agent can reach for this app, each with ✓ or ✗ and a short reason. Reads nothing private: email only
     logs in, the calendar only has to answer."""
@@ -177,9 +201,8 @@ def night_check(app):
     if not locked:
         try:
             n = tiiny("/api/v1/npu/status", timeout=10, retries=False).get("npu") or {}
-            reason = n.get("reason") or n.get("failure")
-            item("NPU", not isinstance(reason, dict),
-                 f"fault: {reason.get('code', '')} {reason.get('message', '')}".strip() if isinstance(reason, dict) else "no fault reported")
+            ok, detail = npu_check(n)
+            item("NPU", ok, detail)
         except Exception as e:
             item("NPU", False, e)
     if tiiny_host():

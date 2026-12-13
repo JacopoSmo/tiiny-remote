@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.13
+# Tiiny Remote NAS agent 2.9.14
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -68,10 +68,14 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.13#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.14#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.14 repairs (with app 5.8.35): the night check's NPU line. The Tiiny keeps its last NPU fault in its status
+until the NPU restarts again, and the check reported it as a fault every time, also a day later. Now a fault from over
+an hour ago is said with its time and counts as fine; a recent one is reported with its time.
 
 What 2.9.13 repairs (with app 5.8.32): a model that has just been started is waited for. 2.9.12 took the first
 model of a test for "dropped" while it was still loading (it looked only at the Tiiny's running instances for 15 s; a

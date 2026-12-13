@@ -23,6 +23,20 @@ internal fun MainViewModel.learnWireGuard(addrs: Set<String>, how: String) {
     log("WireGuard recognised by its address (${addrs.joinToString(", ")}), $how: another app's VPN isn't taken for it any more.")
 }
 
+/**
+ * Forgets which address is WireGuard's (and which VPNs were taken for another app's): after a new WireGuard profile
+ * the old address made the app call the new tunnel "another VPN" (13 Dec). Learnt again when the app next switches it.
+ */
+fun MainViewModel.forgetWireGuard(why: String) {
+    if (wgAddrs.isEmpty() && otherAddrs.isEmpty()) return
+    wgAddrs = emptySet()
+    otherAddrs = emptySet()
+    stuckOnce = null
+    vpnPrefs.edit().remove("wg_addresses").remove("other_addresses").apply()
+    log("WireGuard's learnt address is forgotten ($why). Until the app has switched the tunnel once, a VPN that's on is taken for WireGuard, but doesn't count for unlocking.")
+    updateVpnStatus()
+}
+
 fun MainViewModel.updateVpnStatus() {
     val ctx = app
     val st = settings

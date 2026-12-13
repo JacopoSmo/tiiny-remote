@@ -69,9 +69,9 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
     val total = ids.sumOf { shop.storeModel(it)?.sizeBytes ?: 0L }
     val free = Stats.freeGb
     val tooBig = free != null && total / 1e9 > free - 2
-    AlertDialog(
+    ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { Text(if (ids.size == 1) "Download ${shop.nameOf(ids[0])}?" else "Download ${ids.size} models?") },
+        title = { ClosableTitle(onClose) { Text(if (ids.size == 1) "Download ${shop.nameOf(ids[0])}?" else "Download ${ids.size} models?") } },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 why?.let { Text(it) }
@@ -117,11 +117,14 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
     val missing = set.recs.map { it.id }.distinct().filter { shop != null && it !in shop.installed && it !in shop.downloading && shop.storeModel(it) != null }
     val reviewer = Recs.reviewer(models)
     // Built by hand rather than AlertDialog: its button area (24 dp + button + 24 dp) is too tall under a long list.
+    // Counted as an open dialog, with the note bubble inside it (a long-press note showed behind it otherwise).
+    androidx.compose.runtime.DisposableEffect(Unit) { UndoLayer.open.value++; onDispose { UndoLayer.open.value-- } }
     BasicAlertDialog(onDismissRequest = onClose) {
       Surface(shape = AlertDialogDefaults.shape, color = AlertDialogDefaults.containerColor, tonalElevation = AlertDialogDefaults.TonalElevation) {
        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 6.dp)) {
         ClosableTitle(onClose) { Text("👍 Recommended models", style = MaterialTheme.typography.headlineSmall, color = AlertDialogDefaults.titleContentColor) }
         Spacer(Modifier.size(12.dp))
+        NoteInline()
             Column(Modifier.weight(1f, fill = false).heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
                 Text(
                     "As of ${set.asOf} · by ${set.by}. ✓ on your Tiiny · ⤓ tap to download · … downloading.",

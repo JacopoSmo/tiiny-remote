@@ -270,7 +270,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     }
     restored?.let { stage ->
         val cancelRestore = { stage.deleteRecursively(); restored = null; note = "Not restored." }
-        AlertDialog(
+        ScaledAlertDialog(
             // ✕ or a tap outside cancels, as Cancel does: the unpacked copy goes.
             onDismissRequest = cancelRestore,
             title = { ClosableTitle(cancelRestore) { Text("Ready to restore") } },
@@ -340,11 +340,11 @@ private fun PasswordDialog(
     val typed = !useRemembered
     val two = typed && (twice || (newOne && remembered != null))
     val okEnabled = !typed || (pw.length >= (if (two) 12 else 8) && (!two || pw == pw2))
-    AlertDialog(
+    ScaledAlertDialog(
         onDismissRequest = onCancel,
         // No screenshots of this window (its own; the screen's block came a frame late).
         properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
-        title = { Text(title) },
+        title = { ClosableTitle(onCancel) { Text(title) } },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text, style = MaterialTheme.typography.bodyMedium)

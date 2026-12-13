@@ -1,6 +1,8 @@
 package app.tiinyremote
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -65,24 +67,25 @@ internal fun SamplingBlock(m: ModelInfo) {
                 Sampling.Own(Sampling.temp(t), Sampling.temp(a), p.coerceIn(0.0, 2.0), o.longOnly).let { keep(it); Sampling.keepSlot(m.id, it) }
             }
             // ↺ at the left of each box: that value back to the long-task profile's (0.93, 0.7, 0.5).
+            // [kept]: what a number outside the range is kept as, said right under its box (5.8.34 said it below all
+            // three, where the keyboard covered it).
             @Composable
-            fun box(value: String, label: String, standard: Double, set: (String) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.IconButton(
-                    onClick = { set(Sampling.num(standard)); save() }, enabled = value != Sampling.num(standard),
-                    modifier = Modifier.hint("Back to ${Sampling.num(standard)}, the long-task value"),
-                ) { SignText("↺", color = if (value != Sampling.num(standard)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)) }
-                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Field(value, { set(number(it)); save() }, label) }
+            fun box(value: String, label: String, standard: Double, kept: (Double) -> Double, set: (String) -> Unit) = Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.IconButton(
+                        onClick = { set(Sampling.num(standard)); save() }, enabled = value != Sampling.num(standard),
+                        modifier = Modifier.hint("Back to ${Sampling.num(standard)}, the long-task value"),
+                    ) { SignText("↺", color = if (value != Sampling.num(standard)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)) }
+                    androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Field(value, { set(number(it)); save() }, label) }
+                }
+                value.toDoubleOrNull()?.takeIf { kept(it) != it }?.let {
+                    Text("Outside the range: kept as ${Sampling.num(kept(it))}.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 48.dp))
+                }
             }
-            box(think, "Temperature while thinking (0.05 to 2)", Sampling.LONG.think) { think = it }
-            box(answer, "Temperature for the answer (0.05 to 2)", Sampling.LONG.answer) { answer = it }
-            box(penalty, "Penalty for the one try after a loop (0 to 2)", Sampling.LONG.penalty) { penalty = it }
-            // A number outside its range is kept as the nearest one inside: said, as the box still shows what was typed.
-            val kept = listOfNotNull(
-                think.toDoubleOrNull()?.takeIf { Sampling.temp(it) != it }?.let { "thinking as ${Sampling.num(Sampling.temp(it))}" },
-                answer.toDoubleOrNull()?.takeIf { Sampling.temp(it) != it }?.let { "the answer as ${Sampling.num(Sampling.temp(it))}" },
-                penalty.toDoubleOrNull()?.takeIf { it.coerceIn(0.0, 2.0) != it }?.let { "the penalty as ${Sampling.num(it.coerceIn(0.0, 2.0))}" },
-            )
-            if (kept.isNotEmpty()) Explain("Outside the range: kept " + kept.joinToString(", ") + ".")
+            box(think, "Temperature while thinking (0.05 to 2)", Sampling.LONG.think, { Sampling.temp(it) }) { think = it }
+            box(answer, "Temperature for the answer (0.05 to 2)", Sampling.LONG.answer, { Sampling.temp(it) }) { answer = it }
+            box(penalty, "Penalty for the one try after a loop (0 to 2)", Sampling.LONG.penalty, { it.coerceIn(0.0, 2.0) }) { penalty = it }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Only for long tasks", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))

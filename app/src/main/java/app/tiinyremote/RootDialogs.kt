@@ -227,7 +227,7 @@ internal fun TiinyCopiesDialog(st: StudioViewModel, onClose: () -> Unit) {
         )
         return
     }
-    AlertDialog(
+    ScaledAlertDialog(
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Copies kept on the Tiiny") } },
         text = {
