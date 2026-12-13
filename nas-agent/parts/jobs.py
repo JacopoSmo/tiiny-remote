@@ -365,26 +365,43 @@ def ready_ids():
     return out
 
 
+def listed_ids():
+    """Every model the Tiiny lists as loaded, loading or about to load: its "running" and "pending" lists, by name and
+    by instance. A model that has just been started sits in "pending" first, not among the running instances."""
+    r = tiiny("/api/v1/models/running", timeout=30)
+    ids = set()
+    inst = r.get("instances") if isinstance(r.get("instances"), dict) else {}
+    for part in (r.get("running"), r.get("pending"), inst.get("running"), inst.get("pending")):
+        for m in part if isinstance(part, list) else []:
+            if isinstance(m, str) and m:
+                ids.add(m)
+            elif isinstance(m, dict) and (m.get("model_id") or m.get("fullname")):
+                ids.add(m.get("model_id") or m.get("fullname"))
+    return ids
+
+
 class LoadHung(RuntimeError):
     """A started load that didn't get ready in time, or that the Tiiny dropped (not a network blip)."""
 
 
 def wait_loaded(jid, model, limit=12 * 60):
-    """Waits for a started load. One the Tiiny has dropped from its list (seen gone three times in a row, 15 s) fails
-    at once with what is known (2.9.12), instead of being waited for all 12 minutes. A question the Tiiny doesn't
-    answer is asked again in 5 s: a blip isn't a failed load."""
+    """Waits for a started load. One the Tiiny has dropped from its lists (gone for a full minute, and not in the first
+    90 s) fails with what is known, instead of being waited for all 12 minutes. 2.9.13: 2.9.12 looked only at the
+    running instances and gave up after 15 s, but a model just started sits in the "pending" list first, so the first
+    model of a test was taken for dropped while it was loading (13 Dec: Qwen3.8-27B-heretic-ara-Turbo, DaisyRose). A
+    question the Tiiny doesn't answer is asked again in 5 s: a blip isn't a failed load."""
     started, gone = time.time(), 0
     while time.time() - started < limit:
         check_stop(jid, step_ok=False)
         try:
             if model in ready_ids():
                 return
-            gone = 0 if model in running_ids() else gone + 1
+            gone = 0 if model in listed_ids() else gone + 1
         except (Stopped, NightOver):
             raise
         except Exception:
             gone = 0
-        if gone >= 3 and time.time() - started > 20:
+        if gone >= 12 and time.time() - started > 90:
             mem = npu_memory_words()
             raise LoadHung(f"{model.split('/')[-1]} didn't load: the Tiiny dropped it from its list" + (f" ({mem})." if mem else "."))
         time.sleep(5)

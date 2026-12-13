@@ -531,7 +531,9 @@ def quality_job(j, say):
         by += f" ({len(tasks) - len(graded)} checked by the app)"
     if not models:
         return {"raw": raw}, (f"{judge['name']}'s own answers graded by {judge2['name']}" if judge2 else "nothing to ask or grade")
-    return {"raw": raw}, f"{len(models)} models answered {len(tasks)} tasks, {by}"
+    # Only the models that gave an answer are counted as having answered (2.9.13: one that couldn't load was counted).
+    did = len({a["model"] for a in answers if a.get("text")} & {m["name"] for m in models})
+    return {"raw": raw}, f"{did} models answered {len(tasks)} tasks, {by}" + (f"; {len(models) - did} of the {len(models)} asked gave no answer" if did < len(models) else "")
 
 
 def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
