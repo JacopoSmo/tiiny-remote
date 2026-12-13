@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.12
+# Tiiny Remote NAS agent 2.9.13
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -68,12 +68,17 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.12#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.13#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.12 adds (with app 5.8.31): tests keep what they have. Each finished model, pair, answer and grade of a
+What 2.9.13 repairs (with app 5.8.32): a model that has just been started is waited for. 2.9.12 took the first
+model of a test for "dropped" while it was still loading (it looked only at the Tiiny's running instances for 15 s; a
+model just started is in the "pending" list first), so its answers were missing. Now both lists count, and a load is
+only called dropped after a full minute.
+
+What 2.9.12 added (with app 5.8.31): tests keep what they have. Each finished model, pair, answer and grade of a
 test is stored with its job as it comes. A stop keeps it ("Stopped by you: 12 answers and 4 grades are kept") and is
 never logged as a failure, in any kind of job. A night job the night's end cuts off goes on the next night where it
 stopped, not from its start. In the quality test a model or grader that won't load costs its own part, not the whole

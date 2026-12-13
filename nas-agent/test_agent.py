@@ -579,6 +579,35 @@ class KeptAsItComes(unittest.TestCase):
         self.assertEqual(len(agent.load(os.path.join(agent.JOBS_DIR, j["id"], "result.json"), {})["raws"]), 2)
 
 
+class LoadsPending(unittest.TestCase):
+    """2.9.13: a model just started sits in the Tiiny's "pending" list; that isn't "dropped"."""
+
+    def test_a_pending_model_is_waited_for(self):
+        setup_app()
+        asked = {"n": 0}
+
+        def tiiny(path, *a, **k):
+            asked["n"] += 1
+            if asked["n"] < 40:   # well past the old 15 s rule: named in "pending" only, no running instance yet
+                return {"running": [], "pending": ["Q/Big"], "instances": {"running": [], "pending": []}}
+            return {"running": ["Q/Big"], "pending": [], "instances": {"running": [{"model_id": "Q/Big", "status": "running", "progress": 100}], "pending": []}}
+        clock = {"t": 1000.0}
+        with mock.patch.object(agent, "tiiny", tiiny), mock.patch.object(agent.time, "sleep", lambda s: clock.__setitem__("t", clock["t"] + s)), \
+                mock.patch.object(agent.time, "time", lambda: clock["t"]):
+            agent.wait_loaded("j", "Q/Big")                      # returns: no "dropped it from its list"
+
+    def test_one_gone_for_a_minute_is_dropped(self):
+        setup_app()
+        clock = {"t": 1000.0}
+        with mock.patch.object(agent, "tiiny", lambda *a, **k: {"running": [], "pending": [], "instances": {"running": [], "pending": []}}), \
+                mock.patch.object(agent.time, "sleep", lambda s: clock.__setitem__("t", clock["t"] + s)), \
+                mock.patch.object(agent.time, "time", lambda: clock["t"]), mock.patch.object(agent, "npu_memory_words", lambda: ""):
+            with self.assertRaises(agent.LoadHung) as e:
+                agent.wait_loaded("j", "Q/Big")
+        self.assertIn("dropped it from its list", str(e.exception))
+        self.assertGreaterEqual(clock["t"] - 1000.0, 90)            # not before a minute and a half
+
+
 class ModelsBack(unittest.TestCase):
     """2.9.12: one after the other, the smallest first; one that doesn't come is said plainly and not tried for ever."""
 
