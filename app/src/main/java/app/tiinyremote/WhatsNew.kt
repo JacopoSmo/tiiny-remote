@@ -22,6 +22,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.34" to listOf(
+            Item("🌡", "Temperatures by Tiiny's own SSH", "Set up temperatures now goes by tiiny ssh enable on your computer; your own key stays there. Already set up: nothing to do.", "automations", "Automate"),
+            Item("🩺", "An update isn't a failure", "System test: a newer app or TiinyOS shows as ⬆, not ✗.", "systemtest", "Test"),
+            Item("🎯", "Always ready gives up quietly", "A model that won't load waits for free room instead of trying every 30 minutes; its row says so."),
+            Item("↶", "Undo copies", "Code → ↶ Undo a round says how much room the rounds take; Forget all rounds frees it."),
+        ),
         "5.8.33" to listOf(
             Item("🔌", "Has the NAS moved?", "Change the NAS agent's address and the app offers to move SearXNG, ntfy, the NAS login and a mail bridge with it. Ports stay.", "automations", "Automate"),
             Item("🔎", "Find the NAS", "Connectors → NAS agent: searches your Wi-Fi for the agent's address. Nothing is sent to it.", "automations", "Automate"),

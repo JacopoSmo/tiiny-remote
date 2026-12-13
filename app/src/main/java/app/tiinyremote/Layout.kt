@@ -235,7 +235,7 @@ fun ClearX(visible: Boolean, onClear: () -> Unit, modifier: Modifier = Modifier,
 @Composable
 fun TerminalGuide(
     title: String, steps: List<Pair<String, String>>, note: String,
-    link: Pair<String, String>? = null, onClose: () -> Unit,
+    link: Pair<String, String>? = null, share: Boolean = false, onClose: () -> Unit,
 ) {
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     ScaledAlertDialog(
@@ -269,11 +269,21 @@ fun TerminalGuide(
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                         )
-                        androidx.compose.material3.TextButton(
-                            // A command with the token in it: marked sensitive and cleared after 60 s (5.8.21).
-                            onClick = { Clip.copy(clipCtx, cmd, "Command", secret = Clip.looksSecret(cmd)) },
-                            modifier = Modifier.align(Alignment.End),
-                        ) { BtnLabel("Copy", symbol = "⧉", note = "Copy this command, to paste it in the terminal") }
+                        Row(Modifier.align(Alignment.End)) {
+                            // [share]: for a guide whose commands are typed on a computer and hold nothing secret
+                            // (a public key), so the phone can send them there (email to yourself, a notes app).
+                            if (share && !Clip.looksSecret(cmd)) androidx.compose.material3.TextButton(onClick = {
+                                runCatching {
+                                    clipCtx.startActivity(android.content.Intent.createChooser(
+                                        android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                            .putExtra(android.content.Intent.EXTRA_TEXT, cmd), "Share"))
+                                }
+                            }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send this command to your computer (an email to yourself, a notes app)") }
+                            androidx.compose.material3.TextButton(
+                                // A command with the token in it: marked sensitive and cleared after 60 s (5.8.21).
+                                onClick = { Clip.copy(clipCtx, cmd, "Command", secret = Clip.looksSecret(cmd)) },
+                            ) { BtnLabel("Copy", symbol = "⧉", note = "Copy this command, to paste it in the terminal") }
+                        }
                     }
                 }
                 Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

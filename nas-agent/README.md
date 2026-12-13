@@ -175,7 +175,9 @@ yourself, replace the `image:` line with `build: https://github.com/JacopoSmo/ti
 
 The Tiiny's web services don't hand out its temperature sensors, but any user on the Tiiny can read them. The agent makes
 its own key on first start (`/data/ssh`; the private part never leaves the NAS) and logs in to the Tiiny on its SSH port
-(3588) once a minute. You add the key to the Tiiny once: in the app, **Automate → Connectors → Set up temperatures**.
+(3588) once a minute. You add the key to the Tiiny once: in the app, **Automate → Connectors → Set up temperatures**. The guide goes by
+Tiiny's own SSH (`tiiny ssh enable` on your computer, with your own key; Tiiny's terms for SSH apply; read them before
+you enable it) and then gives one command that adds the agent's key line.
 
 On the Tiiny the key is limited to one command that prints the sensors (`restrict` plus a forced command): it can't open
 a shell, forward ports or run anything else, so even someone who took the NAS couldn't use it for more. The AI module's

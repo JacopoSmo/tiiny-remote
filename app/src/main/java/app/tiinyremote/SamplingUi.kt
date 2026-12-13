@@ -76,6 +76,13 @@ internal fun SamplingBlock(m: ModelInfo) {
             box(think, "Temperature while thinking (0.05 to 2)", Sampling.LONG.think) { think = it }
             box(answer, "Temperature for the answer (0.05 to 2)", Sampling.LONG.answer) { answer = it }
             box(penalty, "Penalty for the one try after a loop (0 to 2)", Sampling.LONG.penalty) { penalty = it }
+            // A number outside its range is kept as the nearest one inside: said, as the box still shows what was typed.
+            val kept = listOfNotNull(
+                think.toDoubleOrNull()?.takeIf { Sampling.temp(it) != it }?.let { "thinking as ${Sampling.num(Sampling.temp(it))}" },
+                answer.toDoubleOrNull()?.takeIf { Sampling.temp(it) != it }?.let { "the answer as ${Sampling.num(Sampling.temp(it))}" },
+                penalty.toDoubleOrNull()?.takeIf { it.coerceIn(0.0, 2.0) != it }?.let { "the penalty as ${Sampling.num(it.coerceIn(0.0, 2.0))}" },
+            )
+            if (kept.isNotEmpty()) Explain("Outside the range: kept " + kept.joinToString(", ") + ".")
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Only for long tasks", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))

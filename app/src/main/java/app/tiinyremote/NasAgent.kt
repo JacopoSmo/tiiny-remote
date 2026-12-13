@@ -651,24 +651,34 @@ data class NasTemps(
                 o.optString("host"), o.optInt("port", 3588))
         }
 
+        /** A real address and port only: both go into commands you paste into your computer's shell. */
+        private fun okTarget(host: String, port: Int) =
+            Regex("""[A-Za-z0-9.\-]{1,253}|\[?[0-9A-Fa-f:]{2,39}]?""").matches(host) && port in 1..65535
+
+        /** Your own key on the computer, at the place ssh-keygen and `tiiny ssh enable` use unless told otherwise. */
+        private fun ownKey(windows: Boolean) = if (windows) "\"\$HOME\\.ssh\\id_ed25519\"" else "~/.ssh/id_ed25519"
+
+        /** Tiiny's own login command (their SSH page), with your Tiiny's address filled in. */
+        fun loginCommand(host: String, port: Int, windows: Boolean): String =
+            if (!okTarget(host, port)) "# Not shown: the Tiiny's address doesn't look like one. Check it in Settings."
+            else "ssh -p $port -i ${ownKey(windows)} tiiny@$host"
+
         /**
-         * The one command that adds the agent's key to the Tiiny, sent with Tiiny support's log kit (whose certificate the
-         * Tiiny accepts). The key line travels as base64 so no quoting can break it, on a line of its own (also after a last line
-         * without its line break); run twice, it's added once.
-         * [windows]: backslashes in the kit's paths.
+         * The one command that adds the agent's key to the Tiiny, sent with your own key over Tiiny's official SSH
+         * (`tiiny ssh enable`, port 3588). The key line travels as base64 so no quoting can break it, on a line of its own
+         * (also after a last line without its line break); run twice, it's added once.
+         * [windows]: PowerShell's path to your key.
          */
         fun addCommand(line: String, host: String, port: Int, windows: Boolean): String {
             val b64 = android.util.Base64.encodeToString("\n$line\n".toByteArray(), android.util.Base64.NO_WRAP)
             val blob = line.substringAfter("ssh-ed25519 ").substringBefore(' ')
             // Everything here goes into a command you paste into your computer's shell: only a real key and address
             // get through (a hostile or broken answer could otherwise run something on your computer).
-            val okHost = Regex("""[A-Za-z0-9.\-]{1,253}|\[?[0-9A-Fa-f:]{2,39}]?""").matches(host)
-            if (!Regex("""[A-Za-z0-9+/]{40,}={0,2}""").matches(blob) || !okHost || port !in 1..65535)
+            if (!Regex("""[A-Za-z0-9+/]{40,}={0,2}""").matches(blob) || !okTarget(host, port))
                 return "# Not shown: the NAS agent's answer doesn't look like a key and an address. Update the agent and try again."
-            val k = if (windows) "keys\\" else "keys/"
             val remote = "mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && " +
                 "(grep -qF $blob ~/.ssh/authorized_keys || echo $b64 | base64 -d >> ~/.ssh/authorized_keys) && echo Added"
-            return "ssh -p $port -i ${k}tiiny_ed25519 -o CertificateFile=${k}tiiny_ed25519-cert.pub -o IdentitiesOnly=yes tiiny@$host \"$remote\""
+            return "ssh -p $port -i ${ownKey(windows)} tiiny@$host \"$remote\""
         }
     }
 }

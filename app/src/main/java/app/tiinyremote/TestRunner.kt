@@ -399,6 +399,9 @@ class Tests(
     /** Set by Stop: a test of several pairs ends at the next pause. */
     @Volatile
     internal var speedStop = false
+    /** Stop asked while the phone has a model write a new Quality set (5.8.34: it had no stop). */
+    @Volatile internal var freshStop = false
+    fun stopFresh() { freshStop = true }
     /** The speed test's progress, then its result. */
     val speed: StateFlow<String?> = _speed.asStateFlow()
 
@@ -456,6 +459,10 @@ class Tests(
     internal fun keepSystem(r: SystemReport) = prefs.edit().putString("system_last", r.json()).apply()
     /** The system test's checklist (Test → System test). */
     val system: StateFlow<SystemReport> = _system.asStateFlow()
+    init {
+        // The nightly System test (a background worker) finished while the app is open: its list shows here at once.
+        scope.launch { NightCheck.done.collect { r -> if (r != null && !_system.value.running) _system.value = r } }
+    }
     /** The system test that runs now, by its start time; 0: none, or stopped (what a stopped one still reports is dropped). */
     @Volatile internal var systemRun = 0L
 

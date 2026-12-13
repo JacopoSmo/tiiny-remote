@@ -201,6 +201,8 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                         AppScope.launch(Dispatchers.IO) { runCatching { NasAgent.push(ctx) } }
                     }, modifier = Modifier.hint("Have the NAS agent read the Tiiny's status once a minute"))
                 }
+                // What the agent itself says (it may not have got the phone's switch yet, e.g. when it was away).
+                data?.let { d -> if (!loading && d.on != on) Explain("The NAS agent still has it ${if (d.on) "on" else "off"}: your change reaches it when it next answers. Close and open this to check.") }
                 Explain("The NAS agent asks the Tiiny for its status once a minute (one short read-only request) and adds the hottest sensor from the temperatures it reads anyway. It keeps 7 days on the NAS, nowhere else. After three misses in a row (the Tiiny off or locked) it rests for an hour. Off: nothing more is read; what is there stays until it is 7 days old.")
             }
         },
