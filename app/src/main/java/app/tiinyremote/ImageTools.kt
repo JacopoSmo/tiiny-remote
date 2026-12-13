@@ -266,7 +266,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                 Text(if (edit) "e.g. Make it winter: snow on the roofs and trees, keep everything else exactly the same" else "e.g. A red tram crossing an old stone bridge in the rain, evening lights reflecting on the wet street")
             },
             minLines = 3,
-            modifier = Modifier.fillMaxWidth(), clear = false
+            modifier = Modifier.fillMaxWidth()
         )
         ClearX(prompt.text.isNotEmpty(), { prompt = TextFieldValue(""); before = null }, Modifier.align(Alignment.BottomEnd))
     }
