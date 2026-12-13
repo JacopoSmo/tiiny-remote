@@ -133,6 +133,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val rounds by androidx.compose.runtime.produceState(emptyList<Triple<String, Long, String>>()) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.undoRounds() }
         }
+        val roundsBytes by androidx.compose.runtime.produceState(0L) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.undoBytes() }
+        }
         val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()) }
         ScaledAlertDialog(
             onDismissRequest = { undoOpen = false },
@@ -149,6 +152,13 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         // Two taps (5.8.31; one before). The project as it is now is kept as a round, so the undo can be taken back.
                         DangerButton("Undo", onClick = { undoOpen = false; cv.undo(name) }, twice = true, icon = null, symbol = "↶", asks = "Undo: tap again",
                             note = "Put the files back as they were before this round; later rounds go too. The project as it is now is kept as a round of its own")
+                    }
+                    // What the copies cost, and a way to drop them (each round is a copy of the whole project).
+                    if (rounds.isNotEmpty()) {
+                        Text("${rounds.size} round${if (rounds.size == 1) "" else "s"} kept: " + (if (roundsBytes < 1_000_000) "under 1 MB" else "${roundsBytes / 1_000_000} MB") + " on the phone.",
+                            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                        DangerButton("Forget all rounds", onClick = { undoOpen = false; cv.forgetRounds() }, twice = true, asks = "Forget: tap again",
+                            note = "Delete the kept copies to free room; the project's files stay, and ↶ Undo has nothing to go back to until the next Build")
                     }
                 }
             },

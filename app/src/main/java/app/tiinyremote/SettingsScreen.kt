@@ -163,6 +163,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔬" to "Analyse (Activity): your Tiiny explains the log shown, in a new chat of the project Log analysis",
         "✗" to "Fails (System test and other checks)",
         "—" to "Skipped (System test and other checks)",
+        "⬆" to "Works, and an update is out (System test: the app, TiinyOS)",
         "●" to "Loaded (models)",
         "○" to "Not loaded (models)",
         "★" to "A favourite model (tap to switch); ★ first sorts them first",
@@ -816,6 +817,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 val m = keptModel(slot.task, mine, cur.keepPicks)
                 val recIds = Recs.forTasks(listOf(slot.task)).map { it.id }
                 var menu by remember { mutableStateOf(false) }
+                val waiting by ReadyWaiting.ids.collectAsState()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         SignText(slot.label, style = MaterialTheme.typography.bodyLarge)
@@ -823,7 +825,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                             Text(
                                 m?.let {
                                     (if (it.id in recIds) "👍 " else "") + "${it.name} · ${Math.round(it.npuUsage ?: 0.0)}% of the NPU" +
-                                        (if (it.running) " · loaded" else "") + if (mine.size > 1) " ▾" else ""
+                                        (if (it.running) " · loaded" else if (slot.on && it.id in waiting) " · couldn't load; waiting for free room" else "") +
+                                        if (mine.size > 1) " ▾" else ""
                                 } ?: "No such model on the Tiiny (Models → Store).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (m != null && mine.size > 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,

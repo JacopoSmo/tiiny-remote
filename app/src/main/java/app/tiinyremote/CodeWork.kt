@@ -215,7 +215,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun safe(p: String, path: String): File? {
         val rel = path.trim().replace('\\', '/').removePrefix("./").trimStart('/')
-        if (rel.isBlank() || rel.split('/').any { it.isBlank() || it == ".." || it == "." } || rel.startsWith(".tiiny") || rel.startsWith(".git/")) return null
+        // .tiiny and .git at any depth (the file list hides such folders at any depth, so a file written there was
+        // never listed, pushed or zipped); a name that only starts so (.tiinyrc, .gitignore) is an ordinary file.
+        if (rel.isBlank() || rel.split('/').any { it.isBlank() || it == ".." || it == "." || it == ".tiiny" || it == ".git" }) return null
         val f = File(dir(p), rel)
         return f.takeIf { it.canonicalPath.startsWith(dir(p).canonicalPath + File.separator) }
     }
@@ -461,10 +463,28 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         }.sortedByDescending { it.second }
     } ?: emptyList()
 
+    /** How much room the kept rounds take on the phone, in bytes. */
+    fun undoBytes(): Long = _current.value?.let { p -> undoDir(p).walkTopDown().filter { it.isFile }.sumOf { it.length() } } ?: 0L
+
+    /** Forgets every kept round of the open project (the project's files stay as they are). */
+    fun forgetRounds() {
+        val p = _current.value ?: return
+        if (_busy.value != null) { _note.value = "Wait until the answer is finished first."; return }
+        val n = undoRounds().size
+        undoDir(p).listFiles()?.forEach { it.deleteRecursively() }
+        roundDir = null
+        ApiLog.add("Code: $n kept round(s) of $p forgotten by you (↶ Undo has nothing to go back to until the next Build)", "Code")
+        _note.value = "The kept rounds are forgotten; the project's files are as they were."
+    }
+
     /** Before a Build round's first change: every file of the project copied aside (as stored, sealed or not). */
     private fun snapshot(p: String, request: String) {
         val all = dir(p).walkTopDown().onEnter { it.name != ".tiiny" && it.name != ".git" }.filter { it.isFile }.toList()
-        if (all.sumOf { it.length() } > 50L shl 20) { ApiLog.add("Code: the project is over 50 MB, so this round can't be undone", "Code"); return }
+        if (all.sumOf { it.length() } > 50L shl 20) {
+            ApiLog.add("Code: the project is over 50 MB, so this round can't be undone", "Code")
+            _note.value = "This round can't be undone: the project is over 50 MB, so no copy is kept." // said on the page too (it was only in the log)
+            return
+        }
         val name = System.currentTimeMillis().toString()
         // Copied into a half-written folder first, renamed when complete (5.8.22): a full phone or an app ended midway
         // leaves no round that would put back only part of the project.
@@ -480,6 +500,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             tmp.deleteRecursively()
             ApiLog.add("Code: couldn't keep a copy of the project for Undo (${e.message})", "Code", isProblem = true)
+            _note.value = "This round can't be undone: no copy of the project could be kept (${e.message})."
             return
         }
         undoDir(p).listFiles()?.filter { it.isDirectory }?.forEach { d -> if (CodeSeal.TEMP.matches(d.name)) d.deleteRecursively() }
@@ -1169,6 +1190,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
      * Pushes the project to its repository in one commit. Files GitHub has unchanged are skipped; a file is deleted
      * there only if it was in sync with this project before and is gone here now (others in the repository stay).
      */
+    /** The repository and branch the "replaces files there" question was asked for (a second Push goes through). */
+    @Volatile private var pushOverAsked: String? = null
+
     fun push(message: String) = github("Pushing to GitHub…") {
         val p = _current.value ?: return@github "No project open."
         val t = gitTarget() ?: return@github "Choose the repository first."
@@ -1213,6 +1237,19 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             if (theirs > 0) return@github "GitHub has newer changes on ${t.branch} ($theirs file${if (theirs == 1) "" else "s"}) that this project doesn't. " +
                 "⤓ Pull them first (🐙 GitHub → Pull), then push."
         }
+        // A project attached by hand to a repository it never met (no Pull, no push yet): files of the same name there
+        // would be replaced without a word. Asked once; a second Push goes through.
+        if (t.head == null && t.base.isEmpty()) {
+            val mine = localShas(p)
+            val over = mine.filter { (path, sha) -> remote[path] != null && remote[path] != sha && path !in t.skip && !SecretFiles.secretName(path) }.keys.sorted()
+            val key = "${t.owner}/${t.repo}@${t.branch}"
+            if (over.isNotEmpty() && pushOverAsked != key) {
+                pushOverAsked = key
+                return@github "GitHub already has ${over.size} of these files in another form (${over.take(3).joinToString(", ")}${if (over.size > 3) "…" else ""}). " +
+                    "Pushing replaces them there. ⤓ Pull first (🐙 GitHub → Pull) to see GitHub's, or push again to replace them."
+            }
+        }
+        pushOverAsked = null
         val entries = JSONArray()
         val held = ArrayList<String>()
         val unread = ArrayList<String>()   // couldn't be opened here: not pushed, said below

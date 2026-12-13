@@ -357,8 +357,8 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     val chosen = candidates.filter { it.id in picked }
     Box {
         var open by remember { mutableStateOf(false) }
-        OutlinedButton(onClick = { open = true }, enabled = !testing,
-            modifier = Modifier.whyOff(off(testing to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the test (up to ${TempTest.MAX_MODELS})")) {
+        OutlinedButton(onClick = { open = true }, enabled = !testing || nas,
+            modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the test (up to ${TempTest.MAX_MODELS})")) {
             Text("Models: ${chosen.size} of ${candidates.size}  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -399,8 +399,9 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             text = "Stop the temperature test",
         ) else OutlinedButton(
             onClick = { if (nas) t.temperatureOnNas(chosen, night = false) else t.phoneStart("The temperature test") { t.temperatureBatch(chosen) } },
-            enabled = chosen.isNotEmpty() && s.device == DeviceState.ONLINE,
-            modifier = Modifier.whyOff(off((s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first.")).weight(1f)
+            // On the NAS the phone needn't see the Tiiny (as for the other tests): the agent asks it.
+            enabled = chosen.isNotEmpty() && (nas || s.device == DeviceState.ONLINE),
+            modifier = Modifier.whyOff(off((!nas && s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first.")).weight(1f)
                 .hint("Asks one sum three ways, twice, and times them; a few minutes a model"),
         ) { BtnLabel("Temperature test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All temperature results so far, by model and TiinyOS version") }

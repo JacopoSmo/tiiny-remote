@@ -51,7 +51,10 @@ internal fun Tests.untested(models: List<ModelInfo>, set: String): List<ModelInf
 
 internal fun Tests.markSent(set: String, models: List<ModelInfo>) {
     val sent = JSONObject(prefs.getString("auto_sent_$set", "{}") ?: "{}")
-    for (m in models) sent.put(m.testKey, System.currentTimeMillis())
+    val now = System.currentTimeMillis()
+    // A mark older than the 6 hours it counts for does nothing any more: dropped, so the list doesn't grow for good.
+    for (k in sent.keys().asSequence().toList()) if (now - sent.optLong(k) > 6 * 3600_000L) sent.remove(k)
+    for (m in models) sent.put(m.testKey, now)
     prefs.edit().putString("auto_sent_$set", sent.toString()).apply()
 }
 

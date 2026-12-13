@@ -215,16 +215,20 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
         note("The Tiiny is busy with a job: make the set when it's done.")
         return
     }
+    freshStop = false
     _fresh.value = "Writing: ${parts.first().writer.name} is loading…"
     Background.set(app, "fresh", "Writing a new Quality set") // kept running with the screen off (5.8.28)
     scope.launch {
+        val said = ArrayList<String>()
+        fun kept() = if (said.isEmpty()) "nothing changed" else "${said.size} of ${parts.size} parts were done and are kept"
         try {
             val c = withContext(Dispatchers.IO) { client() }
             val before = withContext(Dispatchers.IO) { Tools.runningIds(c) }
-            val said = ArrayList<String>()
             try {
                 for (p in parts) {
+                    if (freshStop) break
                     val text = withContext(Dispatchers.IO) { writeTasks(c, p.writer, promptOf(p), p.tasks.size) }
+                    if (freshStop) break // what it wrote so far isn't a whole set: not kept
                     said += keepFresh(text, p.writer.testKey, p.tasks.map { it.id }.ifEmpty { null }, if (p.tasks.isEmpty()) null else baseId)
                 }
             } finally {
@@ -239,8 +243,17 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
                     }
                 }
             }
-            _fresh.value = said.joinToString("\n")
+            if (freshStop) {
+                // A stop isn't a failure: one line, not marked as a problem.
+                ApiLog.add("New Quality set stopped by you: ${kept()}", "Test")
+                _fresh.value = (said + "Stopped: ${kept()}.").joinToString("\n")
+            } else _fresh.value = said.joinToString("\n")
         } catch (e: Exception) {
+            if (freshStop) {
+                ApiLog.add("New Quality set stopped by you: ${kept()}", "Test")
+                _fresh.value = (said + "Stopped: ${kept()}.").joinToString("\n")
+                return@launch
+            }
             ApiLog.add("New Quality set: none (${e.message})", "Test", isProblem = true)
             _fresh.value = "No new Quality set: ${e.message}"
         } finally {
@@ -332,7 +345,7 @@ fun Tests.renewedSet(setId: String): QualitySet? {
 
 /** [writer] writes tasks for a Quality set ([count] of them; 0: a whole set): its reply. */
 internal fun Tests.writeTasks(c: DeviceClient, writer: ModelInfo, prompt: String, count: Int): String {
-    Tools.makeRoom(c, writer.id, Progress({ m, _ -> _fresh.value = "Writing: $m" }, { false }))
+    Tools.makeRoom(c, writer.id, Progress({ m, _ -> _fresh.value = "Writing: $m" }, { freshStop }))
     _fresh.value = "Writing: ${writer.name} writes ${if (count > 0) count else QualityMath.GRADED.size} new tasks (a few minutes)…"
     // Streamed: thinking it over takes longer than the Tiiny's gateway waits for a silent request
     // (about 10 minutes, then "Upstream model server timed out"); the pieces keep it going.
@@ -351,7 +364,7 @@ internal fun Tests.writeTasks(c: DeviceClient, writer: ModelInfo, prompt: String
             shown = now
             _fresh.value = "Writing: ${writer.name} is writing the tasks (${written / 1000}k characters)…"
         }
-    }, { false }) }
+    }, { freshStop }) }
     if (!done.ended) throw MediaException("the answer stopped before its end; try again")
     return done.content
 }

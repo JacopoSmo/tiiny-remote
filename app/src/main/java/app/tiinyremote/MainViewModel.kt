@@ -283,6 +283,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private val readyFails = HashMap<String, Int>()
     private val readyFailAt = HashMap<String, Long>()
+    /** How often a model went through two failed loads in a row: after the second such round it waits until something changes. */
+    private val readyRounds = HashMap<String, Int>()
     private var readyFailedBeside = emptySet<String>()
     /** The models "no room" was said for: once each, until there's room for it again (not every minute). */
     private val readyNoRoom = HashSet<String>()
@@ -314,12 +316,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 readyFailAt[id] = now
                 readyFailedBeside = loadedNow
                 readyLastId = null
-                if (n == 2) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (the Tiiny's NPU memory may be too full beside the loaded models); " +
-                    "tried again in 30 minutes, or once a model is unloaded", "Models", isProblem = true)
-            } else if (m?.running == true) readyFails.remove(id)
+                if (n == 2) {
+                    val round = (readyRounds[id] ?: 0) + 1
+                    readyRounds[id] = round
+                    // One line a round, and after the second round no more tries by the clock (it was a line every 30 minutes, without end).
+                    if (round == 1) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (the Tiiny's NPU memory may be too full beside the loaded models); " +
+                        "tried again in 30 minutes, or once a model is unloaded", "Models", isProblem = true)
+                    else if (round == 2) ApiLog.add("Always ready: ${m.name} didn't load after the 30 minutes either: waiting until a model is unloaded, " +
+                        "the Tiiny restarts or you load it yourself", "Models", isProblem = true)
+                    ReadyWaiting.ids.value = readyRounds.filterValues { it >= 1 }.keys.toSet()
+                }
+            } else if (m?.running == true) { readyFails.remove(id); if (readyRounds.remove(id) != null) ReadyWaiting.ids.value = readyRounds.keys.toSet() }
         }
         // Something was unloaded since: worth trying again.
-        if (readyFails.isNotEmpty() && readyFailedBeside.any { it !in loadedNow }) readyFails.clear()
+        if (readyFails.isNotEmpty() && readyFailedBeside.any { it !in loadedNow }) { readyFails.clear(); readyRounds.clear(); ReadyWaiting.ids.value = emptySet() }
+        // Loaded by hand meanwhile: no longer waiting.
+        if (readyRounds.keys.any { it in loadedNow }) { readyRounds.keys.removeAll(loadedNow); readyFails.keys.removeAll(loadedNow); ReadyWaiting.ids.value = readyRounds.keys.toSet() }
         if (now - readyTried < (if (lastDone) 3_000 else 60_000) || NpuGate.busy || NpuGate.testing || models.any { it.status == "loading" }) return
         // Not to the last percent: filled to exactly 100%, a load hangs (MOSS was tried every minute beside Arete).
         val free = 100 - NPU_MARGIN - models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
@@ -339,6 +351,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val mine = models.filter { kind(it) && it.id !in _state.value.unavailable }
             val m = keptModel(task, mine, st.keepPicks) ?: continue
             if ((readyFails[m.id] ?: 0) >= 2) {
+                if ((readyRounds[m.id] ?: 0) >= 2) continue // until something changes (above)
                 if (now - (readyFailAt[m.id] ?: 0L) < 30 * 60_000L) continue
                 readyFails[m.id] = 1 // one more try after 30 minutes
             }
@@ -968,4 +981,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(toast = null) }
     }
 
+}
+
+/** The models Always ready couldn't load and is waiting with (Settings → Always ready says so on their row). */
+object ReadyWaiting {
+    val ids = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())
 }

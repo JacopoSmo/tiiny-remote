@@ -189,6 +189,13 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         )
     }
     fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) { NasJobState(st, "fresh"); QueueLink() } }
+    // Written on the phone: a stop of its own (it had none; the model wrote on for minutes).
+    if (fresh?.startsWith("Writing") == true) StopAsking(
+        "writing the new Quality set",
+        "Tasks already written whole are kept; the one being written isn't. Models loaded before are loaded back.",
+        onStop = { t.stopFresh() },
+        text = "Stop writing the set",
+    )
     StaleNote(s, t, "quality")
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (testing) StopAsking(

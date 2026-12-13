@@ -20,10 +20,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** One line of the system test: ✓ works, ✗ doesn't (why, and what to do), — skipped or not set up (why). */
+/** One line of the system test: ✓ works, ✗ doesn't (why, and what to do), — skipped or not set up (why), ⬆ works and an update is out ("new": no fault). */
 data class SysCheck(val name: String, val state: String, val reason: String = "", val hint: String = "") {
-    val mark get() = when (state) { "ok" -> "✓"; "fail" -> "✗"; "skip" -> "—"; else -> "…" }
-    fun line() = "$mark $name" + (if (reason.isNotBlank()) ": $reason" else "") + if (state == "fail" && hint.isNotBlank()) " → $hint" else ""
+    val mark get() = when (state) { "ok" -> "✓"; "fail" -> "✗"; "skip" -> "—"; "new" -> "⬆"; else -> "…" }
+    fun line() = "$mark $name" + (if (reason.isNotBlank()) ": $reason" else "") + if ((state == "fail" || state == "new") && hint.isNotBlank()) " → $hint" else ""
 }
 
 /** The system test's lines as they come in; [running] while it goes on. */
@@ -31,7 +31,8 @@ data class SystemReport(val checks: List<SysCheck> = emptyList(), val at: Long =
     fun summary(): String = when {
         running -> "Running…"
         checks.isEmpty() -> "Not run yet"
-        else -> "${checks.count { it.state == "ok" }} ✓ · ${checks.count { it.state == "fail" }} ✗ · ${checks.count { it.state == "skip" }} —"
+        else -> "${checks.count { it.state == "ok" }} ✓ · ${checks.count { it.state == "fail" }} ✗ · ${checks.count { it.state == "skip" }} —" +
+            checks.count { it.state == "new" }.let { if (it > 0) " · $it ⬆" else "" }
     }
 
     /** Kept as JSON (the last check only, Tests.keepSystem). */
@@ -198,7 +199,7 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                             ?.json()?.optJSONObject("data")?.takeIf { it.optBoolean("update_available") }?.optString("available_version")
                     }.getOrNull()?.takeIf { it.isNotBlank() && it != "null" }
                     when {
-                        r.ok && os != null && newer != null -> SysCheck("TiinyOS", "fail", "$os; $newer is available", "Install it from the TiinyOS app on your computer")
+                        r.ok && os != null && newer != null -> SysCheck("TiinyOS", "new", "$os; $newer is available", "Install it from the TiinyOS app on your computer")
                         r.ok && os != null -> SysCheck("TiinyOS", "ok", os)
                         r.ok -> SysCheck("TiinyOS", "ok", "0.1.60 or newer" + (v?.let { (k, x) -> " (its $k: $x)" } ?: ""))
                         r.code == 404 -> SysCheck("TiinyOS", "ok", "older than 0.1.60 (some live features need an update)")
@@ -357,7 +358,7 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
             check("App updates") {
                 val now = AppUpdate.installed(app)
                 val r = AppUpdate.latest(app) ?: throw MediaException("GitHub didn't answer")
-                if (AppUpdate.newer(r.version, now)) SysCheck("App updates", "fail", "${r.version} is out; this is $now", "Settings → App updates → Install")
+                if (AppUpdate.newer(r.version, now)) SysCheck("App updates", "new", "${r.version} is out; this is $now", "Settings → App updates → Install")
                 else SysCheck("App updates", "ok", "$now is the newest")
             }
             val vpn = vm?.state?.value?.vpn ?: VpnStatus(
@@ -457,13 +458,14 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
                 color = when (c.state) {
                     "ok" -> MaterialTheme.colorScheme.primary
                     "fail" -> MaterialTheme.colorScheme.error
+                    "new" -> MaterialTheme.colorScheme.tertiary
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
             )
             Column {
                 Text(c.name + if (c.reason.isNotBlank()) ": ${c.reason}" else "", style = MaterialTheme.typography.bodySmall)
                 // ✗ opens its fix (5.8.21): the hint is a button to the place it names, where there is one.
-                if (c.state == "fail" && c.hint.isNotBlank()) {
+                if ((c.state == "fail" || c.state == "new") && c.hint.isNotBlank()) {
                     val to = fixRoute(c.hint)
                     if (to != null) TextButton(onClick = { Nav.request.value = to }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.hint("Opens the page where this is set right")) {
                         Text("→ ${c.hint}", style = MaterialTheme.typography.bodySmall)
@@ -525,10 +527,10 @@ internal fun SystemTestInfo(onClose: () -> Unit) {
                     "Temperatures" to "The NAS reads the Tiiny's sensors.",
                     "Web search" to "A search comes back, and by which way.",
                     "SearXNG" to "Your SearXNG answers, and how old its version is.",
-                    "App updates" to "GitHub answers, and whether a newer version is out (that shows as ✗ but is no fault).",
+                    "App updates" to "GitHub answers, and whether a newer version is out (that shows as ⬆: no fault).",
                     "VPN (WireGuard)" to "Installed, allowed, on or off, and whether the phone is at home.",
                 )) Text("• $name: $what", style = MaterialTheme.typography.bodySmall)
-                Text("✗ says why and what to do; where there's a page for the fix, the hint is a button to it. The list also goes " +
+                Text("⬆ means it works and an update is out (the app, TiinyOS). ✗ says why and what to do; where there's a page for the fix, the hint is a button to it. The list also goes " +
                     "to the log. The nightly run (Settings → In the background) is the same test without the unlock in the background.", style = MaterialTheme.typography.bodyMedium)
             }
         },

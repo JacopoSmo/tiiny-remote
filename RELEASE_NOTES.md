@@ -10,6 +10,32 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.13** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.34
+
+No new NAS agent: 2.9.13 stays.
+
+- **Set up temperatures by Tiiny's own SSH:** the guide (Automate → Connectors → 📜 Set up temperatures) now goes by
+  `tiiny ssh enable` on your computer instead of Tiiny support's log kit. Your own key stays on the computer; the
+  phone and the NAS never get it. Step by step: make the key (press Enter, don't type a name; with a check and a
+  fix), connect the Tiiny CLI, switch SSH on, add the NAS agent's key with one command (Share sends it to your
+  computer), and "Logging in again" with your Tiiny's address filled in. Tiiny's terms for SSH apply; read them
+  before you enable it. Already set up? Nothing to do: the agent's key on the Tiiny stays as it is.
+- **System test:** a newer app version or TiinyOS shows as ⬆ (works, an update is out) instead of ✗, isn't counted
+  as a failure and doesn't mark the log entry as a problem. The nightly test still tells you about a newer TiinyOS.
+  With the app open, the nightly test's list shows at once (it showed after the next start).
+- **Always ready:** a model that fails again after the 30 minutes' wait is no longer tried and logged every 30
+  minutes without end: one line, then it waits until a model is unloaded, the Tiiny restarts or you load it
+  yourself. Its row says "couldn't load; waiting for free room".
+- **Tests:** writing a new Quality set on the phone has a Stop (tasks written whole are kept). After a phone speed
+  test of several pairs, 📊 "last three tests" counts it as one test, as for a test on the NAS. The Temperature
+  test's model list can be opened while a test runs on the NAS, and a NAS run starts without the phone seeing the
+  Tiiny. A sampling value outside its range says what it was kept as. Telemetry says when the NAS agent hasn't
+  got the switch yet.
+- **Code:** ↶ Undo a round says how much room the kept rounds take, with Forget all rounds (two taps). A round that
+  can't be undone is said on the page, not only in the log. A first Push to a repository the project never met
+  asks once before it replaces files of the same name there. Files can't be written into a folder named .git or
+  .tiiny at any depth (they were written but never listed or pushed); names like .tiinyrc are allowed.
+
 ## What's new in 5.8.33
 
 No new NAS agent: 2.9.13 stays.

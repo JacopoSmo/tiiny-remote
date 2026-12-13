@@ -109,23 +109,46 @@ internal fun TempsGuide(c: Connectors, onClose: () -> Unit) {
         "The Tiiny doesn't hand out its temperatures over the network, but anyone logged in to it can read them. The NAS " +
             "agent has made its own key for this; you add it to the Tiiny once. There, the key may only print the " +
             "temperatures: no shell, nothing else. The AI module's own sensor isn't read (that could upset a stuck NPU)." to "",
-        "## Once, on your computer" to "",
-        "1. Connect the computer and the Tiiny (same Wi-Fi, or the USB cable). You need Tiiny support's log kit: it works " +
-            "until the date in its folder name." to "",
+        "It goes by Tiiny's own SSH, which you switch on once from your computer. Tiiny's terms for SSH apply; read them " +
+            "before you enable it (the Tiiny CLI shows them in step 3). Your own key stays on your computer: the phone and " +
+            "the NAS never get it." to "",
+        "## You need" to "",
+        "A computer in the same network as the Tiiny, the newest Tiiny CLI on it, and the Tiiny's device password. " +
+            "Windows: type the commands in PowerShell. Mac and Linux: in Terminal." to "",
+        "## 1. Your own key (once per computer)" to "",
+        "Run this. Asked where to save the key: press Enter and type nothing (a name typed there puts the key somewhere " +
+            "else, and the steps below won't find it). Asked for a passphrase: Enter twice leaves it empty." to "ssh-keygen -t ed25519",
+        "Check: this must list id_ed25519 and id_ed25519.pub. Windows:" to "dir \$HOME\\.ssh",
+        "Mac and Linux:" to "ls ~/.ssh",
+        "Not there? Make the key again at the right place. Windows:" to
+            "mkdir -Force \$HOME\\.ssh; ssh-keygen -t ed25519 -f \"\$HOME\\.ssh\\id_ed25519\"",
+        "Mac and Linux:" to "mkdir -p ~/.ssh && ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519",
+        "## 2. Connect the Tiiny CLI" to "",
+        "Find the Tiiny, connect to it and log in:" to "tiiny scan\ntiiny connect $host\ntiiny login",
+        "## 3. Switch SSH on" to "",
+        "Read the SSH access agreement it shows and type y if you accept it; type the device password; then press Enter " +
+            "for the key from step 1. It ends by printing the login command." to "tiiny ssh enable",
+        "## 4. Add the NAS agent's key" to "",
     ) + (if (line.isBlank()) listOf(
-        "2. The command holds the NAS agent's own key, which the app gets from the agent once: open this guide again when the " +
+        "The command holds the NAS agent's own key, which the app gets from the agent once: open this guide again when the " +
             "agent answers (at home, or with WireGuard on)." to "",
     ) else listOf(
-        "2. Windows: open the kit's folder, hold Shift, right-click in it → \"Open PowerShell window here\", paste this, Enter:" to key(true),
-        "   Mac: in Terminal, go into the kit's folder (cd, then drag the folder in), paste this, Enter:" to key(false),
+        "One long line; Share sends it to your computer. Windows (PowerShell):" to key(true),
+        "Mac and Linux:" to key(false),
     )) + listOf(
-        "3. Asked \"Are you sure you want to continue connecting\"? Type yes. It ends with: Added." to "",
-        "4. Within a minute the NAS reads the temperatures. Running it twice adds the key only once." to "",
+        "Asked \"Are you sure you want to continue connecting\"? Type yes. It ends with: Added. Within a minute the NAS " +
+            "reads the temperatures. Running it twice adds the key only once." to "",
+        "## Logging in again" to "",
+        "To look at the Tiiny yourself later. Windows (PowerShell):" to NasTemps.loginCommand(host, port, windows = true),
+        "Mac and Linux:" to NasTemps.loginCommand(host, port, windows = false),
+        "The prompt changes to tiiny@tiinyhost; exit ends it. Whether SSH is on, from your computer:" to "tiiny ssh status",
     )
     TerminalGuide(
         "Set up temperatures", steps,
         "Close and open this guide again to check. To stop it later: on the Tiiny, delete the line ending in " +
-            "tiiny-remote-nas-temperatures from ~/.ssh/authorized_keys.",
+            "tiiny-remote-nas-temperatures from ~/.ssh/authorized_keys. SSH stays on after a Tiiny update as long as " +
+            "the Tiiny keeps that file.",
+        share = true,
         onClose = onClose,
     )
 }

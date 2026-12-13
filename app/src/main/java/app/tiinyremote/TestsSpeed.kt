@@ -136,6 +136,7 @@ fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
     _speed.value = "Testing…"
     val app = app
     Background.set(app, "speed", "Speed test · " + count(pairs.size, "pair"))
+    val started = System.currentTimeMillis()
     scope.launch {
         val lines = ArrayList<String>()
         val failed = ArrayList<Pair<ModelInfo, ModelInfo>>()
@@ -181,7 +182,7 @@ fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
                                 }
                                 launch(big)
                                 launch(small)
-                                val out = measurePair(c, big, small, n, ",$tag") { awaitBack() }
+                                val out = measurePair(c, big, small, n, ",$tag", at = started) { awaitBack() }
                                 lines += "${big.name} + ${small.name}: " + out.replace("\n", " ")
                                 done++
                                 break
@@ -246,10 +247,11 @@ fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
  * 📊 Statistics. [tag] goes into the progress (the pair, in a test of several). Blocks: call on IO.
  */
 internal suspend fun Tests.measurePair(
-    c: DeviceClient, big: ModelInfo, small: ModelInfo, n: Int, tag: String, onLost: (() -> Boolean)? = null,
+    c: DeviceClient, big: ModelInfo, small: ModelInfo, n: Int, tag: String, at: Long = 0L, onLost: (() -> Boolean)? = null,
 ): String {
     val raw = SpeedMeasure(c, { speedStop }, { _speed.value = it }).pair(big, small, n, tag, onLost)
-    return keepSpeed(raw, "phone")
+    // [at]: one time for every pair of a test, so 📊 "last three tests" counts the test once (as for a test on the NAS).
+    return keepSpeed(raw, "phone", at = at)
 }
 
 /** A pair's raw measurements (from the phone or the NAS) analysed, remembered and kept for History; the text. */
