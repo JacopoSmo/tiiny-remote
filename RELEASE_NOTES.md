@@ -10,6 +10,20 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.13** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.33
+
+No new NAS agent: 2.9.13 stays.
+
+- **Has the NAS moved?** When you change the NAS agent's address to another one (a new router or firewall), the app
+  lists what else still points at the old address: SearXNG, ntfy, the NAS login for unlocking, and an email account
+  that runs on the NAS (a mail bridge). One tap changes the ticked ones; ports stay as they are. Only entries at
+  exactly the old address are offered. Moved email accounts are tested at once.
+- **🔎 Find the NAS** (Automate → Connectors → NAS agent): searches your Wi-Fi for the address that answers on the
+  agent's port and fills it in. Only a connection is opened; nothing is sent, so no token leaves the phone. Test
+  then shows whether it is your agent.
+- **The Tiiny's second address** in another network than the first: Settings → Tiiny offers to move it into the
+  new network (the same last number). Check it against the Tiiny's own before you save.
+
 ## What's new in 5.8.32 (NAS agent 2.9.13)
 
 Update the NAS agent to **2.9.13** (Automate → Connectors → Set up NAS, step 5): it repairs 2.9.12.

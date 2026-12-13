@@ -63,6 +63,37 @@ object Discover {
     // The Tiiny's own NPU answer, not just the word "tiiny" (any page or device can say that).
     private fun looksTiiny(body: String) = "hm_smi_available" in body || ("\"npu\"" in body && "status" in body)
 
+    /**
+     * Find the NAS on my Wi-Fi (5.8.33): the addresses on this network where something listens on [port] (the NAS
+     * agent's, 8765). Only a connection is opened and closed: nothing is sent, so no token or key leaves the phone.
+     * Whether it is your agent, Test then shows (its token and pinned certificate).
+     */
+    suspend fun findPort(ctx: Context, port: Int, step: (Float) -> Unit): List<String> = withContext(Dispatchers.IO) {
+        val (b, prefix) = myNet(ctx) ?: throw MediaException("Connect the phone to your home Wi-Fi first.")
+        if (prefix < 22) throw MediaException("This network is too large to search; type the address instead.")
+        val base = "${b[0]}.${b[1]}.${b[2]}."
+        val gate = Semaphore(16)
+        var done = 0
+        val hits = coroutineScope {
+            (1..254).map { n ->
+                async {
+                    gate.withPermit {
+                        val ip = base + n
+                        val open = n != b[3] && try {
+                            java.net.Socket().use { it.connect(java.net.InetSocketAddress(ip, port), 900); true }
+                        } catch (_: Exception) {
+                            false
+                        }
+                        synchronized(this@Discover) { done++; step(done / 254f) }
+                        ip.takeIf { open }
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        ApiLog.add("Find the NAS on my Wi-Fi: searched ${base}1–254 for port $port; " + (if (hits.isEmpty()) "nothing answered" else "answered at " + hits.joinToString()), "Device", isProblem = hits.isEmpty())
+        hits
+    }
+
     /** The Tiinys found, as addresses ("http://192.168.x.y"); [step] gets how far the search is (0–1). */
     suspend fun find(ctx: Context, step: (Float) -> Unit): List<String> = withContext(Dispatchers.IO) {
         val (b, prefix) = myNet(ctx) ?: throw MediaException("Connect the phone to your home Wi-Fi first.")
