@@ -951,6 +951,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         // Only a new address or key makes the Tiiny's state unknown again; other settings keep "Online" as it is.
         val old = _state.value.settings
+        // Another tunnel has another address: the learnt one would make the new tunnel "another VPN".
+        if (s.wgTunnel.trim() != old.wgTunnel.trim()) forgetWireGuard("the tunnel name changed")
         val reconnect = s.tiinyUrl != old.tiinyUrl || s.apiKey != old.apiKey
         // A new address is another place until shown otherwise. The Tiiny's two addresses changing places isn't one.
         val exchanged = old.tiinyUrlAlt.isNotBlank() && TiinyApi.normalize(s.tiinyUrl) == TiinyApi.normalize(old.tiinyUrlAlt)

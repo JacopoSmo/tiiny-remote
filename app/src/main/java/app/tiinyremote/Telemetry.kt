@@ -3,7 +3,10 @@
 package app.tiinyremote
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -168,11 +171,23 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                             for (c in shown) FilterChip(
                                 selected = c.key !in hidden,
                                 onClick = { hidden = if (c.key in hidden) hidden - c.key else hidden + c.key; Telemetry.setHidden(ctx, hidden) },
-                                label = { Text(c.title, color = Color(c.colour)) }, modifier = Modifier.hint("Show or hide this curve"),
+                                label = { Text(c.title, color = Color(c.colour)) }, modifier = Modifier.hint("This curve at full strength, or as a faint line"),
                             )
                         }
-                        TelemetryGraph(d.rows, shown.filter { it.key !in hidden }, hours)
-                        for (c in shown.filter { it.key !in hidden }) Telemetry.span(d.rows.map(c.of))?.let { (lo, avg, hi) ->
+                        // A finger on the graph: the values at that moment show below, in place of low, average and high.
+                        var pick by remember(hours) { mutableStateOf<Pair<Long, Telemetry.Row?>?>(null) }
+                        TelemetryGraph(d.rows, shown, hidden, hours) { pick = it }
+                        Text("Hold a finger on the graph and move it: the values at that moment show below.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val at = pick
+                        if (at != null) {
+                            val stamp = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH)
+                            Text(stamp.format(java.util.Date(at.second?.at ?: at.first)) + if (at.second == null) " · no reading" else "", style = MaterialTheme.typography.bodySmall)
+                            at.second?.let { r ->
+                                for (c in shown.filter { it.key !in hidden }) c.of(r).takeIf { !it.isNaN() }?.let { v ->
+                                    Text("${c.title}: ${SpeedMath.f(v)} ${c.unit}", style = MaterialTheme.typography.bodySmall, color = Color(c.colour))
+                                }
+                            }
+                        } else for (c in shown.filter { it.key !in hidden }) Telemetry.span(d.rows.map(c.of))?.let { (lo, avg, hi) ->
                             Text("${c.title}: low ${SpeedMath.f(lo)} · average ${SpeedMath.f(avg)} · high ${SpeedMath.f(hi)} ${c.unit}",
                                 style = MaterialTheme.typography.bodySmall, color = Color(c.colour))
                         }
@@ -212,29 +227,70 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
 }
 
 /**
- * All shown curves in one graph over the whole time asked for (5.8.31: the time line ran from the first reading to the
+ * All curves in one graph over the whole time asked for (5.8.31: the time line ran from the first reading to the
  * last, so an hour with ten minutes of readings looked like a full hour). Left scale: °C (and W), by their values;
  * right scale: 0 to 100%. A gap (the Tiiny off, or no reading) breaks a line.
+ * 5.8.35: thinner curves, a faint grid with time marks, a curve switched off by its chip stays as a faint line, and a
+ * finger on the graph picks a moment ([onPick]: the time and its reading, null when lifted).
  */
 @Composable
-private fun TelemetryGraph(rows: List<Telemetry.Row>, curves: List<Telemetry.Curve>, hours: Int) {
+private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>, hidden: Set<String>, hours: Int, onPick: (Pair<Long, Telemetry.Row?>?) -> Unit) {
     val grid = MaterialTheme.colorScheme.outlineVariant
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    val t1 = maxOf(System.currentTimeMillis(), rows.lastOrNull()?.at ?: 0L)
+    val line = MaterialTheme.colorScheme.onSurface
+    val curves = all.filter { it.key !in hidden }
+    val t1 = remember(rows, hours) { maxOf(System.currentTimeMillis(), rows.lastOrNull()?.at ?: 0L) }
     val t0 = t1 - hours * 3_600_000L
-    val left = curves.filter { it.unit != "%" }
-    val leftVals = left.flatMap { c -> rows.map(c.of) }.filter { !it.isNaN() }
+    // The left scale by the curves that are on (by all of them when none is).
+    val left = curves.filter { it.unit != "%" }.ifEmpty { all.filter { it.unit != "%" } }
+    val leftVals = left.flatMap { c -> rows.filter { it.at >= t0 }.map(c.of) }.filter { !it.isNaN() }
     val lo = if (leftVals.isEmpty()) 0.0 else Math.floor(leftVals.min() - 1)
     val hi = if (leftVals.isEmpty()) 100.0 else Math.ceil(leftVals.max() + 1)
     val leftUnit = left.joinToString(" / ") { it.unit }
+    val percent = all.any { it.unit == "%" }
+    // More than 15 minutes (or three steps of a thinned week) without a reading: not drawn as measured, not picked.
+    val gap = maxOf(15 * 60_000L, hours * 3_600_000L / 100)
+    var picked by remember(rows, hours) { mutableStateOf<Long?>(null) }
+    val pick by androidx.compose.runtime.rememberUpdatedState(onPick)
     Column {
         Row {
             Text(if (left.isEmpty()) "" else "${SpeedMath.f(hi)} $leftUnit", style = MaterialTheme.typography.labelSmall, color = soft, modifier = Modifier.weight(1f))
-            if (curves.any { it.unit == "%" }) Text("100%", style = MaterialTheme.typography.labelSmall, color = soft)
+            if (percent) Text("100%", style = MaterialTheme.typography.labelSmall, color = soft)
         }
-        Canvas(Modifier.fillMaxWidth().height(190.dp).padding(vertical = 2.dp)) {
-            for (i in 0..4) { val y = size.height * i / 4f; drawLine(grid, Offset(0f, y), Offset(size.width, y), 1f) }
-            for (c in curves) {
+        Canvas(
+            Modifier.fillMaxWidth().height(190.dp).padding(vertical = 2.dp)
+                .pointerInput(rows, hours) {
+                    awaitEachGesture {
+                        fun at(x: Float) {
+                            val t = t0 + ((x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) * (t1 - t0)).toLong()
+                            val near = rows.filter { it.at >= t0 }.minByOrNull { Math.abs(it.at - t) }?.takeIf { Math.abs(it.at - t) <= gap }
+                            picked = near?.at ?: t
+                            pick(t to near)
+                        }
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        at(down.position.x)
+                        while (true) {
+                            val e = awaitPointerEvent()
+                            val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!c.pressed) break
+                            at(c.position.x)
+                            c.consume() // the window's own scrolling doesn't take the finger away
+                        }
+                        picked = null
+                        pick(null)
+                    }
+                },
+        ) {
+            val faint = grid.copy(alpha = 0.6f)
+            for (i in 0..4) {
+                val y = size.height * i / 4f
+                drawLine(faint, Offset(0f, y), Offset(size.width, y), 1.dp.toPx() / 2)
+                val x = size.width * i / 4f
+                drawLine(faint, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx() / 2)
+            }
+            // Switched-off curves first, faint, so the ones that are on lie over them.
+            for (c in all.sortedBy { it.key !in hidden }) {
+                val off = c.key in hidden
                 val (a, b) = if (c.unit == "%") 0.0 to 100.0 else lo to hi
                 val path = Path()
                 var pen = false
@@ -244,18 +300,33 @@ private fun TelemetryGraph(rows: List<Telemetry.Row>, curves: List<Telemetry.Cur
                     if (v.isNaN() || r.at < t0) { pen = false; continue }
                     val x = ((r.at - t0).toFloat() / (t1 - t0).coerceAtLeast(1L)) * size.width
                     val y = size.height - (((v - a) / (b - a)).coerceIn(0.0, 1.0).toFloat() * size.height)
-                    // More than 15 minutes (or three steps of a thinned week) without a reading: not drawn as measured.
-                    if (pen && r.at - last < maxOf(15 * 60_000L, hours * 3_600_000L / 100)) path.lineTo(x, y) else path.moveTo(x, y)
+                    if (pen && r.at - last < gap) path.lineTo(x, y) else path.moveTo(x, y)
                     pen = true
                     last = r.at
                 }
-                drawPath(path, Color(c.colour), style = Stroke(width = 2.dp.toPx()))
+                drawPath(path, Color(c.colour).copy(alpha = if (off) 0.22f else 1f), style = Stroke(width = (if (off) 1f else 1.25f).dp.toPx()))
+            }
+            picked?.let { t ->
+                val x = ((t - t0).toFloat() / (t1 - t0).coerceAtLeast(1L)) * size.width
+                drawLine(line, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
             }
         }
-        val fmt = java.text.SimpleDateFormat(if (hours <= 24) "HH:mm" else "d MMM HH:mm", java.util.Locale.ENGLISH)
         Row {
-            Text((if (left.isEmpty()) "" else "${SpeedMath.f(lo)} $leftUnit · ") + fmt.format(java.util.Date(t0)), style = MaterialTheme.typography.labelSmall, color = soft, modifier = Modifier.weight(1f))
-            Text(fmt.format(java.util.Date(t1)) + if (curves.any { it.unit == "%" }) " · 0%" else "", style = MaterialTheme.typography.labelSmall, color = soft)
+            Text(if (left.isEmpty()) "" else "${SpeedMath.f(lo)} $leftUnit", style = MaterialTheme.typography.labelSmall, color = soft, modifier = Modifier.weight(1f))
+            if (percent) Text("0%", style = MaterialTheme.typography.labelSmall, color = soft)
+        }
+        // The time under each upright grid line. With a day or more shown, both ends carry the date (5.8.34 showed
+        // "19:52" at both ends of 24 hours).
+        val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH)
+        val day = java.text.SimpleDateFormat("d MMM", java.util.Locale.ENGLISH)
+        val both = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            for (i in 0..4) {
+                val d = java.util.Date(t0 + (t1 - t0) * i / 4)
+                val end = i == 0 || i == 4
+                Text(if (hours < 24) clock.format(d) else if (end) both.format(d) else if (hours > 24) day.format(d) else clock.format(d),
+                    style = MaterialTheme.typography.labelSmall, color = soft)
+            }
         }
     }
 }

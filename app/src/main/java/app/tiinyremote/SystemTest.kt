@@ -322,7 +322,9 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                     else if (bad.isEmpty() && locked502) SysCheck("NAS: night check", "ok", "${items.length()} checks from the NAS; the Tiiny's wait for the unlock")
                     else if (bad.isEmpty()) SysCheck("NAS: night check", "ok", "${items.length()} checks from the NAS, all fine")
                     else SysCheck("NAS: night check", "fail", bad.joinToString("; ") { it.optString("name") + ": " + it.optString("detail") }.take(300),
-                        "The NAS sees these: check them on the NAS's side (its connectors, its disk)")
+                        // A hint that fits what failed (5.8.34 sent an NPU fault to "the NAS's connectors, its disk").
+                        if (bad.all { it.optString("name") == "NPU" }) "The Tiiny's own fault report, read by the NAS. If models answer, the NPU is working again; the report stays in the Tiiny's status until its NPU restarts."
+                        else "The NAS sees these: check what is named (an NPU fault is the Tiiny's own report; the rest is on the NAS's side: its connectors, its disk)")
                 }
                 check("Temperatures") {
                     val t = NasAgent.temps(conn)
@@ -369,7 +371,7 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                 when {
                     !vpn.wireguardInstalled -> SysCheck("VPN (WireGuard)", "skip", "WireGuard isn't on this phone")
                     !vpn.permitted -> SysCheck("VPN (WireGuard)", "fail", "the app may not switch WireGuard", "Settings → WireGuard VPN → Allow controlling WireGuard")
-                    else -> SysCheck("VPN (WireGuard)", "ok", (if (vpn.active) "on" else "off") + (vpn.onHome?.let { if (it) ", at home" else ", away from home" } ?: ""))
+                    else -> SysCheck("VPN (WireGuard)", "ok", (if (vpn.active) "on" else if (vpn.other) "off; another VPN is on (or WireGuard with a new profile: Settings → WireGuard VPN → Forget the learnt address)" else "off") + (vpn.onHome?.let { if (it) ", at home" else ", away from home" } ?: ""))
                 },
             )
         }

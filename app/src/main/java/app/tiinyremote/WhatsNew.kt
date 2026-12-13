@@ -22,6 +22,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.35" to listOf(
+            Item("📈", "Telemetry: touch the graph", "Hold a finger on it for the values at that moment. Thinner curves, a grid with times, hidden curves stay faint."),
+            Item("💬", "Notes in front of every window", "Ten windows showed a long-press note behind themselves; they also got a ✕ in the title."),
+            Item("🛡", "WireGuard after a new profile", "Settings → WireGuard VPN → Forget the learnt address, when the app calls your tunnel another VPN.", "settings", "Settings"),
+            Item("🩺", "An old NPU fault isn't a ✗", "The NAS night check says an earlier fault with its time instead of failing on it (NAS agent 2.9.14).", "systemtest", "Test"),
+        ),
         "5.8.34" to listOf(
             Item("🌡", "Temperatures by Tiiny's own SSH", "Set up temperatures now goes by tiiny ssh enable on your computer; your own key stays there. Already set up: nothing to do.", "automations", "Automate"),
             Item("🩺", "An update isn't a failure", "System test: a newer app or TiinyOS shows as ⬆, not ✗.", "systemtest", "Test"),

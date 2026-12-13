@@ -33,7 +33,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Slider
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -286,9 +285,9 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     if (peOffer) {
         val shop = LocalModelShop.current
         val rec = Recs.first(peTask)
-        AlertDialog(
+        ScaledAlertDialog(
             onDismissRequest = { peOffer = false },
-            title = { Text("✦ Improve prompt") },
+            title = { ClosableTitle({ peOffer = false }) { Text("✦ Improve prompt") } },
             text = {
                 Text(
                     "Qwen-Image has its own prompt enhancer, ${shop?.nameOf(rec?.id ?: "") ?: "PE"}" +
@@ -607,9 +606,9 @@ private fun CharacterDialog(ch: PicCharacter, onClose: () -> Unit, onDelete: () 
     var name by remember { mutableStateOf(ch.name) }
     var desc by remember { mutableStateOf(ch.description) }
     var seed by remember { mutableStateOf(ch.seed.toString()) }
-    androidx.compose.material3.AlertDialog(
+    ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { Text(if (ch.name.isBlank()) "New character" else "Character") },
+        title = { ClosableTitle(onClose) { Text(if (ch.name.isBlank()) "New character" else "Character") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())

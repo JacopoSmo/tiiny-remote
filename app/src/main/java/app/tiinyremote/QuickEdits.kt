@@ -193,9 +193,9 @@ private fun MarkDialog(src: Bitmap, title: String, onClose: () -> Unit, onDone: 
 private fun ExtendDialog(onClose: () -> Unit, onDone: (String, Float) -> Unit) {
     var sides by remember { mutableStateOf("all") }
     var extra by remember { mutableStateOf(0.25f) }
-    AlertDialog(
+    ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Extend the image") },
+        title = { ClosableTitle(onClose) { Text("Extend the image") } },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

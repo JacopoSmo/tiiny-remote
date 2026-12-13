@@ -1177,6 +1177,28 @@ class SshKeptOpen(unittest.TestCase):
         _, _, stop = self.run_read("", rc=255)
         stop.assert_called_once()
 
+
+class NpuCheck(unittest.TestCase):
+    """2.9.14: the last fault stays in the Tiiny's status; an old one isn't a failure of tonight's check."""
+
+    def test_no_fault(self):
+        self.assertEqual(agent.npu_check({}), (True, "no fault reported"))
+
+    def test_old_fault_is_fine_and_dated(self):
+        ok, detail = agent.npu_check({"reason": {"code": "backend_failure", "message": "The NPU backend failed."}, "started_at": 1000.0}, now=1000.0 + 5 * 3600)
+        self.assertTrue(ok)
+        self.assertIn("backend_failure", detail)
+        self.assertIn("no new fault", detail)
+
+    def test_fresh_fault_fails(self):
+        ok, detail = agent.npu_check({"failure": {"code": "x", "message": "y"}, "started_at": 1000.0}, now=1000.0 + 600)
+        self.assertFalse(ok)
+        self.assertTrue(detail.startswith("fault on "))
+
+    def test_fault_without_time_fails(self):
+        self.assertEqual(agent.npu_check({"reason": {"code": "x", "message": ""}}), (False, "fault: x"))
+
+
 if __name__ == "__main__":
     unittest.main()
 

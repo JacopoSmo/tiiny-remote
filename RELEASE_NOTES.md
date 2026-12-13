@@ -10,6 +10,27 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.13** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.35
+
+With NAS agent 2.9.14 (Settings → NAS agent → Update, or the command in nas-agent/README.md).
+
+- **Notes in front of every window:** ten windows (Character, ✦ Improve prompt, Extend the image, New project,
+  Download a model, Recommended models, the note for Analyse, Copies kept on the Tiiny, Ready to restore, the
+  password window) showed a long-press note behind themselves. They are now the app's own kind: the note shows
+  inside, they follow the app's size, and each has a ✕ in its title.
+- **Telemetry graph:** thinner curves; a faint grid with the time under each upright line, and the date at both ends
+  from 24 hours on (both ends of 24 hours read "19:52"); a curve switched off by its chip stays as a faint line;
+  hold a finger on the graph and move it, and the values at that moment show below in place of low, average, high.
+- **Sampling:** a number outside its range says what it is kept as right under its box (it was said below all three,
+  where the keyboard covered it).
+- **WireGuard after a new profile:** the app knows WireGuard by its tunnel's address; with a new profile it called
+  the new tunnel "another VPN". Settings → WireGuard VPN → Forget the learnt address (two taps), and a changed
+  tunnel name forgets it by itself. The System test's VPN line says when another VPN is on.
+- **System test, NAS night check (agent 2.9.14):** the Tiiny keeps its last NPU fault in its status until the NPU
+  restarts again; the night check showed it as ✗ every time, also hours later, and pointed at the NAS's connectors
+  and disk. Now a fault from over an hour ago is said with its time and counts as fine; a recent one is reported
+  with its time, and the hint says it is the Tiiny's own report.
+
 ## What's new in 5.8.34
 
 No new NAS agent: 2.9.13 stays.
