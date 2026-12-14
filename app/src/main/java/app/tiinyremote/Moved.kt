@@ -53,12 +53,19 @@ object Moved {
     /** A change to the app's settings asked for from a page that doesn't hold them: the app's root applies it. */
     val settingsAsk = MutableStateFlow<((AppSettings) -> AppSettings)?>(null)
 
-    /** The Tiiny's second address in the first one's network (the same last number), or null when that isn't called for. */
-    fun altInNewNet(url: String, alt: String): String? {
+    /**
+     * The Tiiny's second address in the first one's network (the same last number), or null when that isn't called for.
+     * Only right after a move (5.8.38): the first address is being changed to another network than the saved one
+     * ([was]) and the second still sits in that old network. Two addresses in two networks are otherwise as they
+     * should be (Wi-Fi and cable behind two routers): 5.8.33 offered to "move" such a second address every time.
+     */
+    fun altInNewNet(url: String, alt: String, was: String): String? {
         val a = hostOf(url).split('.')
         val b = hostOf(alt).split('.')
-        if (a.size != 4 || b.size != 4 || (a + b).any { it.toIntOrNull() == null }) return null
+        val w = hostOf(was).split('.')
+        if (a.size != 4 || b.size != 4 || w.size != 4 || (a + b + w).any { it.toIntOrNull() == null }) return null
         if (a.take(3) == b.take(3)) return null
+        if (w.take(3) == a.take(3) || w.take(3) != b.take(3)) return null
         val moved = (a.take(3) + b[3]).joinToString(".")
         return if (moved == hostOf(url)) null else swapHost(alt, hostOf(alt), moved)
     }

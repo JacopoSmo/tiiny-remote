@@ -218,7 +218,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // happened to reach the Tiiny's address was taken for it before, and a tunnel counts for unlocking.
             // Home is learnt here (5.8.28): the Tiiny answered with your key accepted and listed its models, with the
             // app on screen. Unlocking by itself later needs this, the NAS agent's proof, or WireGuard.
-            if (Background.visible && cat.models.isNotEmpty()) withContext(Dispatchers.IO) { runCatching { Vpn.rememberHome(app, st.tiinyUrl) } }
+            if (Background.visible && cat.models.isNotEmpty()) withContext(Dispatchers.IO) { runCatching { Vpn.rememberHome(app, st.tiinyUrl, st.tiinyUrlAlt) } }
             if (Background.visible) autoVpn(reachable = true) // switching opens WireGuard: only with the app on screen
             connectedNote()
         } catch (e: TiinyException) {
@@ -470,7 +470,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     internal fun unlockPlace(): Pair<Boolean, Boolean?> {
         val s = _state.value
-        val home = runCatching { Vpn.onHomeNetwork(getApplication(), s.settings.tiinyUrl) }.getOrNull()
+        val home = runCatching { Vpn.onHomeNetwork(getApplication(), s.settings.tiinyUrl, s.settings.tiinyUrlAlt) }.getOrNull()
         return (home == true || unlockTunnel()) to home
     }
 

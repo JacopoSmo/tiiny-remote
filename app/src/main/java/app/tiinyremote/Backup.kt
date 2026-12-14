@@ -402,7 +402,7 @@ class AutoBackupWorker(ctx: Context, params: androidx.work.WorkerParameters) : a
             AutoBackup.done(app, AutoBackup.NO_PASSWORD_HERE)
             return Result.success()
         }
-        if (!c.nasReady || Vpn.onHomeNetwork(app, s.tiinyUrl) != true) return Result.success()
+        if (!c.nasReady || Vpn.onHomeNetwork(app, s.tiinyUrl, s.tiinyUrlAlt) != true) return Result.success()
         // A password from before 5.8.21 shorter than 12: not used for backups that run by themselves (Settings asks for a new one).
         if (pw.length < 12) {
             AutoBackup.done(app, "the remembered backup password is shorter than 12 characters: set a new one in Settings → Privacy and backup")

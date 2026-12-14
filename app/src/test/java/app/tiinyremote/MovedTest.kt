@@ -41,10 +41,15 @@ class MovedTest {
     }
 
     @Test fun theTiinysSecondAddressInTheNewNetwork() {
-        assertEquals("http://192.168.45.143", Moved.altInNewNet("http://192.168.45.47", "http://192.168.3.143"))
-        assertEquals(null, Moved.altInNewNet("http://192.168.45.47", "http://192.168.45.49"))
-        assertEquals(null, Moved.altInNewNet("http://192.168.45.47", ""))
-        assertEquals(null, Moved.altInNewNet("http://192.168.45.47", "http://192.168.3.47"))   // would be the first address itself
-        assertEquals(null, Moved.altInNewNet("http://tiiny.local", "http://192.168.3.143"))
+        val was = "http://192.168.3.140"
+        assertEquals("http://192.168.45.143", Moved.altInNewNet("http://192.168.45.47", "http://192.168.3.143", was))
+        assertEquals(null, Moved.altInNewNet("http://192.168.45.47", "http://192.168.45.49", was))
+        assertEquals(null, Moved.altInNewNet("http://192.168.45.47", "", was))
+        assertEquals(null, Moved.altInNewNet("http://192.168.45.47", "http://192.168.3.47", was))   // would be the first address itself
+        assertEquals(null, Moved.altInNewNet("http://tiiny.local", "http://192.168.3.143", was))
+        // Wi-Fi and cable in two networks, nothing moved: left alone (5.8.33 offered to move 192.168.0.88).
+        assertEquals(null, Moved.altInNewNet("http://192.168.45.47", "http://192.168.0.88", "http://192.168.45.47"))
+        // The first address changes, but the second was never in its old network: left alone too.
+        assertEquals(null, Moved.altInNewNet("http://192.168.45.47", "http://192.168.0.88", was))
     }
 }

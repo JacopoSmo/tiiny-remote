@@ -10,6 +10,19 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.13** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.38
+
+No new NAS agent: 2.9.16 stays.
+
+- **At home on a Wi-Fi with other numbers:** where Wi-Fi and cable are two networks (a Wi-Fi router of its own
+  behind the firewall), the phone's Wi-Fi doesn't hold the Tiiny's first address, and the app said "Away from your
+  home network" at home, with the automatic VPN wanting WireGuard on. A Wi-Fi that holds the Tiiny's first or second
+  address now counts as home. It is remembered by itself where the Tiiny answers with your key and no VPN is on;
+  a foreign Wi-Fi with the same numbers is still asked about ("Is this home?").
+- **"Move it" only after a move:** Settings → Tiiny offered to put a second address in another network into the
+  first one's, every time. It is offered only while you change the first address to another network and the second
+  still sits in the old one.
+
 ## What's new in 5.8.37
 
 With NAS agent 2.9.16 (Settings → NAS agent → Update, or the command in nas-agent/README.md).
