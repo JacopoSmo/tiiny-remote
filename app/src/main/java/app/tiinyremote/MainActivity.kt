@@ -100,6 +100,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { vm.statsLoop() }
                 launch { vm.downloadLoop() }
+                launch { vm.netLoop() }
                 vm.pollLoop()
             }
         }

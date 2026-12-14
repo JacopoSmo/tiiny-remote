@@ -10,6 +10,17 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.13** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.40
+
+No new NAS agent: 2.9.16 stays.
+
+- **Leaving home is seen within seconds:** Android now tells the app when a Wi-Fi comes or goes (only while the app
+  is open). Before, the app saw it at its next routine check: once a minute, three times slower on battery saver,
+  and with another app's VPN on (a tracker protection) only after that check had failed. On 14 Dec that was nearly
+  three minutes from switching the Wi-Fi off to the VPN coming on. With another app's VPN on, the Tiiny's address is
+  tried for 2.5 seconds first; no connection, and WireGuard is switched on. Coming home is seen as fast. The log says
+  "The network changed: …".
+
 ## What's new in 5.8.39
 
 No new NAS agent: 2.9.16 stays.

@@ -122,6 +122,69 @@ internal fun MainViewModel.autoVpn(reachable: Boolean) {
     }
 }
 
+/**
+ * Android tells the app when a Wi-Fi comes or goes (5.8.40, only while the app is on screen), so leaving or coming
+ * home is seen within seconds. Before, the app saw it at its next routine check: once a minute with the live channel
+ * open, three times slower on battery saver, and with another app's VPN on only after that check had failed (8 s
+ * more). 14 Dec: nearly three minutes from switching the Wi-Fi off to the VPN coming on.
+ *
+ * Away with another app's VPN on, the Tiiny's address is tried for 2.5 s instead (it may be a tunnel home the app
+ * doesn't know, see [autoVpn]): no connection, and the VPN is switched on. Only a change of home / away / can't tell
+ * counts; a Wi-Fi that only renews its addresses does nothing. The VPN's own coming and going isn't listened to.
+ */
+suspend fun MainViewModel.netLoop() {
+    val cm = app.getSystemService(android.net.ConnectivityManager::class.java) ?: return
+    val changes = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: android.net.Network) { changes.trySend(Unit) }
+        override fun onLost(network: android.net.Network) { changes.trySend(Unit) }
+        override fun onLinkPropertiesChanged(network: android.net.Network, lp: android.net.LinkProperties) { changes.trySend(Unit) }
+    }
+    val req = android.net.NetworkRequest.Builder()
+        .addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+        .addTransportType(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)
+        .build()
+    if (runCatching { cm.registerNetworkCallback(req, cb) }.isFailure) return
+    try {
+        var last = settings.let { if (it.tiinyUrl.isBlank()) null else runCatching { Vpn.onHomeNetwork(app, it.tiinyUrl, it.tiinyUrlAlt) }.getOrNull() }
+        for (c in changes) {
+            // The Wi-Fi settles (its addresses arrive a moment after it does), and several messages count as one.
+            delay(1_500)
+            while (changes.tryReceive().isSuccess) Unit
+            val st = settings
+            if (st.tiinyUrl.isBlank()) continue
+            val now = runCatching { Vpn.onHomeNetwork(app, st.tiinyUrl, st.tiinyUrlAlt) }.getOrNull()
+            if (now == last) continue
+            last = now
+            updateVpnStatus()
+            val v = _state.value.vpn
+            log("The network changed: " + when (now) {
+                true -> "on your home network now."
+                false -> "away from your home network now."
+                null -> "the app can't tell whether this is home."
+            })
+            if (!Background.visible) continue
+            when (now) {
+                true -> autoVpn(reachable = true)
+                false -> autoVpn(reachable = v.other && !v.active && reaches())
+                null -> Unit
+            }
+            if (!_state.value.vpn.switching) refreshNow()
+        }
+    } finally {
+        runCatching { cm.unregisterNetworkCallback(cb) }
+    }
+}
+
+/** The Tiiny's address takes a connection (2.5 s at most): a quick look, not the routine check with its 8 s. */
+private suspend fun MainViewModel.reaches(): Boolean = withContext(Dispatchers.IO) {
+    runCatching {
+        val u = java.net.URL(TiinyApi.normalize(settings.tiinyUrl))
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(u.host, if (u.port > 0) u.port else u.defaultPort), 2500) }
+        true
+    }.getOrDefault(false)
+}
+
 internal fun MainViewModel.switchVpn(up: Boolean, reason: String?) {
     val st = settings
     if (!st.vpnConfigured) {

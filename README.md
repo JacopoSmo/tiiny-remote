@@ -88,7 +88,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   agent read them once a minute (kept 7 days on the NAS), with a chip per curve and the readings or a summary to share.
 - **App updates:** Check for updates and Update app in Settings (the browser downloads the new version; open it to
   install), plus an optional daily check with a notification.
-- **VPN:** automatic WireGuard switching (on away from home, off at home), 🛡 in the status bar while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.
+- **VPN:** automatic WireGuard switching (on away from home, off at home, within seconds of the Wi-Fi coming or going), 🛡 in the status bar while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.
   DuckDuckGo's App Tracking Protection) isn't taken for WireGuard. WireGuard's address is learnt only when the
   Tiiny answers through the tunnel away from home. After a new WireGuard profile: Settings → WireGuard VPN → Forget
   the learnt address.
