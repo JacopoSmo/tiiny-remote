@@ -55,6 +55,25 @@ class FieldFocusTest {
                         else -> OutlinedTextField(v, { v = it }) // the app's own: its ✕ comes with the text
                     }
                 }
+                "r1", "r2", "r3", "r4", "r5", "r6" -> {
+                    val body: @androidx.compose.runtime.Composable () -> Unit = {
+                        androidx.compose.foundation.layout.Column {
+                            androidx.compose.material3.IconButton(onClick = {}) { Text("first") }
+                            if (kind == "r2") OutlinedTextField(v, { v = it }, trailingIcon = if (v.isNotEmpty()) { { ClearX(true, { v = "" }) } } else null)
+                            else androidx.compose.foundation.layout.Row {
+                                androidx.compose.material3.IconButton(onClick = {}, modifier = if (kind == "r3") androidx.compose.ui.Modifier else androidx.compose.ui.Modifier.hint("Attach")) { Text("+") }
+                                when (kind) {
+                                    "r5" -> OutlinedTextField(v, { v = it }, modifier = androidx.compose.ui.Modifier.weight(1f))
+                                    "r6" -> OutlinedTextField(v, { v = it }, modifier = androidx.compose.ui.Modifier.weight(1f), trailingIcon = { if (v.isNotEmpty()) ClearX(true, { v = "" }) })
+                                    else -> OutlinedTextField(v, { v = it },
+                                        modifier = if (kind == "r4") androidx.compose.ui.Modifier else androidx.compose.ui.Modifier.weight(1f),
+                                        trailingIcon = if (v.isNotEmpty()) { { ClearX(true, { v = "" }) } } else null)
+                                }
+                            }
+                        }
+                    }
+                    if (kind == "r1") body() else AppTheme { body() }
+                }
                 // The message row, piece by piece (5.8.41): which piece takes the cursor away?
                 else -> AppTheme {
                     androidx.compose.foundation.layout.Column {
@@ -101,6 +120,12 @@ class FieldFocusTest {
     @Test fun afterAButtonButtonSignInAFixedSlot() = type("p5")
     @Test fun afterAButtonFiveLines() = type("p6")
     @Test fun afterAButtonAppsOwn() = type("p7")
+    @Test fun rowWithoutTheTheme() = type("r1")
+    @Test fun themeNoRow() = type("r2")
+    @Test fun rowWithoutTheNoteOnItsNeighbour() = type("r3")
+    @Test fun rowWithoutWeight() = type("r4")
+    @Test fun rowWithTheInputsOwnSign() = type("r5")
+    @Test fun rowWithAFixedSlotForTheSign() = type("r6")
     @Test fun rowPlain() = type("row")
     @Test fun rowWithKeyWatch() = type("row key")
     @Test fun rowWithImproveGreyed() = type("row edit")
