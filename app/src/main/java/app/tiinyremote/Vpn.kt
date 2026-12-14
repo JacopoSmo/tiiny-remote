@@ -80,7 +80,7 @@ object Vpn {
      * Tiiny's address in its range (e.g. phone 192.168.3.140/24, Tiiny 192.168.3.143). Works with the VPN on and
      * needs no location permission. Null when it can't tell (the Tiiny address is a name, not an IP).
      */
-    fun onHomeNetwork(ctx: Context, tiinyUrl: String): Boolean? = when (homeSeen(ctx, tiinyUrl)) {
+    fun onHomeNetwork(ctx: Context, tiinyUrl: String, alt: String = ""): Boolean? = when (homeSeen(ctx, tiinyUrl, alt)) {
         HomeSeen.KNOWN -> true
         HomeSeen.NOT_THERE, HomeSeen.DENIED -> false
         // A Wi-Fi with home's addresses that isn't known (5.8.31): not taken as home until you say so, so the VPN is
@@ -98,8 +98,8 @@ object Vpn {
      * asked about once (ASK), and until you answer nothing is sent there. No network remembered yet (a fresh setup):
      * the range decides, as before, and the first answer from the Tiiny remembers the network.
      */
-    fun homeSeen(ctx: Context, tiinyUrl: String): HomeSeen {
-        val link = homeLink(ctx, tiinyUrl) ?: return HomeSeen.CANT_TELL
+    fun homeSeen(ctx: Context, tiinyUrl: String, alt: String = ""): HomeSeen {
+        val link = homeLink(ctx, tiinyUrl, alt) ?: return HomeSeen.CANT_TELL
         val lp = link.orElse(null) ?: return HomeSeen.NOT_THERE
         val p = marks(ctx)
         val known = p.getStringSet("marks", emptySet())!!
@@ -129,16 +129,24 @@ object Vpn {
         }
     }
 
-    /** The Wi-Fi or Ethernet network with the Tiiny's address in its range: there, not there, or null (can't tell). */
+    /**
+     * The Wi-Fi or Ethernet network with the Tiiny's address in its range: there, not there, or null (can't tell).
+     * [alt]: the Tiiny's second address (5.8.38). A home where Wi-Fi and cable are two networks (a Wi-Fi router of
+     * its own behind the firewall) has the phone on the Wi-Fi's range and the Tiiny's first address on the cable's:
+     * the app said "Away" at home. A network with either address in its range is looked at; whether it is home is
+     * still decided by its mark and your answer, as for the first address.
+     */
     @Suppress("DEPRECATION")
-    private fun homeLink(ctx: Context, tiinyUrl: String): java.util.Optional<android.net.LinkProperties>? {
-        val host = try {
-            URL(TiinyApi.normalize(tiinyUrl)).host
-        } catch (e: Exception) {
-            return null
+    private fun homeLink(ctx: Context, tiinyUrl: String, alt: String = ""): java.util.Optional<android.net.LinkProperties>? {
+        val targets = listOf(tiinyUrl, alt).filter { it.isNotBlank() }.mapNotNull { u ->
+            val host = try {
+                URL(TiinyApi.normalize(u)).host
+            } catch (e: Exception) {
+                return@mapNotNull null
+            }
+            if (!Regex("""\d{1,3}(\.\d{1,3}){3}""").matches(host)) null else InetAddress.getByName(host) as? Inet4Address
         }
-        if (!Regex("""\d{1,3}(\.\d{1,3}){3}""").matches(host)) return null
-        val target = InetAddress.getByName(host) as? Inet4Address ?: return null
+        if (targets.isEmpty()) return null
         val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return null
         for (n in cm.allNetworks) {
             val caps = cm.getNetworkCapabilities(n) ?: continue
@@ -149,7 +157,7 @@ object Vpn {
             val lp = cm.getLinkProperties(n) ?: continue
             for (la in lp.linkAddresses) {
                 val a = la.address as? Inet4Address ?: continue
-                if (sameSubnet(a, target, la.prefixLength)) return java.util.Optional.of(lp)
+                if (targets.any { sameSubnet(a, it, la.prefixLength) }) return java.util.Optional.of(lp)
             }
         }
         return java.util.Optional.empty()
@@ -182,17 +190,17 @@ object Vpn {
     private fun marks(ctx: Context) = ctx.getSharedPreferences("home_marks", Context.MODE_PRIVATE)
 
     /** This network is remembered as home (learnt where the Tiiny answered with your key, or where you unlocked by hand). */
-    fun homeKnown(ctx: Context, tiinyUrl: String): Boolean {
-        val lp = homeLink(ctx, tiinyUrl)?.orElse(null) ?: return false
+    fun homeKnown(ctx: Context, tiinyUrl: String, alt: String = ""): Boolean {
+        val lp = homeLink(ctx, tiinyUrl, alt)?.orElse(null) ?: return false
         return marks(ctx).getStringSet("marks", emptySet())!!.contains(markOf(lp))
     }
 
     /** Remembers the network the phone is on now as home; the last four are kept (a new router, a second home). */
-    fun rememberHome(ctx: Context, tiinyUrl: String) {
+    fun rememberHome(ctx: Context, tiinyUrl: String, alt: String = "") {
         // Never with a VPN on: the Tiiny may have answered through the tunnel, and the Wi-Fi the phone is on (a hotel's
         // with the same range) would be remembered as home.
         if (active(ctx)) return
-        val lp = runCatching { homeLink(ctx, tiinyUrl)?.orElse(null) }.getOrNull() ?: return
+        val lp = runCatching { homeLink(ctx, tiinyUrl, alt)?.orElse(null) }.getOrNull() ?: return
         val mark = markOf(lp)
         val p = marks(ctx)
         val order = p.getString("order", "").orEmpty().split(',').filter { it.isNotBlank() }

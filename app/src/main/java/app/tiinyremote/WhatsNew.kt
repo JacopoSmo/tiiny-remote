@@ -22,6 +22,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.38" to listOf(
+            Item("🏠", "At home on a Wi-Fi with other numbers", "A Wi-Fi that holds the Tiiny's first or second address counts as home (Wi-Fi and cable as two networks).", "settings", "Settings"),
+        ),
         "5.8.37" to listOf(
             Item("🌡", "A livelier temperature", "Read every 20 seconds while the NPU works, once a minute when it idles (NAS agent 2.9.16)."),
         ),

@@ -85,7 +85,7 @@ internal suspend fun MainViewModel.unlockSteps(st: AppSettings, automatic: Boole
                 true -> { proved = true; null }
                 // No NAS agent to prove it: through WireGuard, or on a network remembered as home (5.8.28: the address
                 // range alone counted, and a hotel's Wi-Fi can have the same one; the saved login key went there).
-                null -> if (unlockTunnel() || withContext(Dispatchers.IO) { Vpn.homeKnown(getApplication(), st.tiinyUrl) }) null
+                null -> if (unlockTunnel() || withContext(Dispatchers.IO) { Vpn.homeKnown(getApplication(), st.tiinyUrl, st.tiinyUrlAlt) }) null
                     else "this network has the Tiiny's address range but isn't remembered as home (a new router, or another Wi-Fi with the same addresses)"
             }
         }
@@ -149,7 +149,7 @@ internal suspend fun MainViewModel.unlockSteps(st: AppSettings, automatic: Boole
     }
     if (back) autoUnlockFails = 0 else if (automatic) autoUnlockFails++
     // Unlocked by hand, or with the NAS agent's proof: this network counts as home from now on.
-    if (back && (!automatic || proved)) withContext(Dispatchers.IO) { runCatching { Vpn.rememberHome(getApplication(), st.tiinyUrl) } }
+    if (back && (!automatic || proved)) withContext(Dispatchers.IO) { runCatching { Vpn.rememberHome(getApplication(), st.tiinyUrl, st.tiinyUrlAlt) } }
     log(if (back) "Tiiny is unlocked. Load a model to start chatting." else "The Tiiny still doesn't answer after 4 minutes. Try again, or open TiinyOS on a computer.")
     _state.update { it.copy(unlocking = false) }
     if (Background.visible) toast(if (back) "Tiiny unlocked" else "Tiiny still locked")

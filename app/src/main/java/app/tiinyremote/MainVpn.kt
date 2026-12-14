@@ -47,7 +47,7 @@ fun MainViewModel.updateVpnStatus() {
         active = wg,
         other = !wg && Vpn.active(ctx),
         known = wgAddrs.isNotEmpty(),
-        onHome = if (st.tiinyUrl.isBlank()) null else Vpn.onHomeNetwork(ctx, st.tiinyUrl),
+        onHome = if (st.tiinyUrl.isBlank()) null else Vpn.onHomeNetwork(ctx, st.tiinyUrl, st.tiinyUrlAlt),
         switching = _state.value.vpn.switching,
     )
     _state.update { it.copy(vpn = status) }

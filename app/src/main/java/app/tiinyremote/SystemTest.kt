@@ -365,7 +365,7 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
             }
             val vpn = vm?.state?.value?.vpn ?: VpnStatus(
                 wireguardInstalled = Vpn.installed(app), permitted = Vpn.permitted(app), active = Vpn.active(app),
-                onHome = if (s.tiinyUrl.isBlank()) null else Vpn.onHomeNetwork(app, s.tiinyUrl),
+                onHome = if (s.tiinyUrl.isBlank()) null else Vpn.onHomeNetwork(app, s.tiinyUrl, s.tiinyUrlAlt),
             )
             add(
                 when {
