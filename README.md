@@ -7,7 +7,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   loop, Make a song, Build a web page, Automate, the decision, quality, speed and system tests…), each opening the right
   page and tool. ⚙ beside the title: your own order, A–Z by tile or by type, learning from use, and colours by type (on
   Start and elsewhere).
-- **Models:** installed models and the Store look alike: search, the space free on the Tiiny, the same filters (Chat,
+- **Models:** installed models and the Store look alike: search, the space free on the Tiiny, the same filters (Chat, A load the Tiiny gives up without a reason (it accepts it, then drops the model) is said in the log and in a short note.
   Makes things, Mixture of experts, Sees images, Thinks, Translates, 👍 only the recommended), types, sorting (name, NPU
   load, recommended first, type; the Store also newest) and Share; favourites, your own short names and "About
   this model" (with Reinstall). Mixture-of-experts models (…-A3B, gpt-oss) are tagged "MoE". Load and unload, with a

@@ -10,6 +10,18 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.13** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.41
+
+No new NAS agent: 2.9.16 stays.
+
+- **A load the Tiiny gives up is said:** the Tiiny can accept a load, show the model as loading and then drop it
+  without a word (14 Dec: one model six times, with room to spare). The app only saw the model vanish. Now the log
+  and a short note say "The Tiiny stopped loading … without giving a reason". Not for what you unload yourself, nor
+  while the NAS runs a job or a speed test runs.
+- **Out of the door soon after coming home:** after a change of network that Android reports, the app waits 15
+  seconds, not a minute, before it switches the VPN again by itself (14 Dec: 17 seconds lost to that minute).
+- **"The network changed" stands under VPN** in the log, not under Unlock.
+
 ## What's new in 5.8.40
 
 No new NAS agent: 2.9.16 stays.

@@ -200,6 +200,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val nowRunning = cat.models.filter { it.running }.map { it.id }.toSet()
             if (_state.value.unavailable.any { it in nowRunning }) setUnavailable(_state.value.unavailable - nowRunning)
             logOccupants(cat.models)
+            noteLoads(cat.models)
             keepReady(cat.models)
             // The status widget and the VPN tile: what the app sees now.
             StatusWidget.push(app, true, cat.models.filter { it.running && it.isChat }.joinToString(", ") { it.name },
@@ -426,6 +427,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ApiLog.add(if (on.isEmpty()) "On the NPU now: no model." else "On the NPU now: $text (together ${Math.round(total)}% of the NPU).", "Models")
     }
 
+    private var loadingBefore: Set<String> = emptySet()
+    /** What the app itself unloaded lately (a model's id, or "*" for all): such a load didn't stop by itself. */
+    private val stoppedByApp = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * A load the Tiiny gave up (5.8.41): it accepts the load, shows the model as loading, then drops it without a
+     * word (14 Dec: one model six times, each after about 40 s, with room to spare). The app only saw the model
+     * vanish and said nothing. Not said for what the app unloaded itself, nor while the NAS runs a job or a speed
+     * test runs (they load and unload their own models).
+     */
+    private fun noteLoads(models: List<ModelInfo>) {
+        val loading = models.filter { it.status == "loading" }.map { it.id }.toSet()
+        val now = System.currentTimeMillis()
+        for (id in loadingBefore - loading) {
+            val m = models.firstOrNull { it.id == id } ?: continue // deleted meanwhile
+            if (m.running || m.onNpu) continue
+            if (now - (stoppedByApp[id] ?: 0L) < 60_000 || now - (stoppedByApp["*"] ?: 0L) < 60_000) continue
+            if (NpuGate.testing || NasNow.running != null) continue
+            ApiLog.add("The Tiiny stopped loading ${m.name} without giving a reason: it accepted the load, then dropped the model. " +
+                "If that happens each time, the model may not run on this Tiiny; loading it in TiinyOS may say why.", "Models", isProblem = true)
+            toast("The Tiiny stopped loading ${m.name} without giving a reason")
+        }
+        loadingBefore = loading
+    }
+
     /** The NPU fault the status bar blinks for, once tapped: it stops blinking (the fault stays in the panel). */
     private val _faultSeen = MutableStateFlow<String?>(null)
     val faultSeen: StateFlow<String?> = _faultSeen.asStateFlow()
@@ -635,6 +661,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             setWorking(model.id, true)
             try {
+                stoppedByApp[model.id] = System.currentTimeMillis()
                 withContext(Dispatchers.IO) { api().stop(model.id) }
                 // Said in the log too: a NAS test using it then fails, and the log should say why (4 Dec).
                 ApiLog.add("${model.name} unloaded by you", "Models")
@@ -663,6 +690,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 // Always ready doesn't load straight back what you just unloaded (it did, 4 s before Unload all, 9 Dec).
                 readyPausedUntil = System.currentTimeMillis() + 10 * 60_000L
+                stoppedByApp["*"] = System.currentTimeMillis()
                 withContext(Dispatchers.IO) { api().unloadAll() }
                 ApiLog.add("All models unloaded (asked from the app)", "Models")
                 if (settings.let { it.keepAsr || it.keepOcr || it.keepEmbed || it.keepRerank || it.keepTts || it.keepDecide })
@@ -682,6 +710,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun interruptAll() {
         viewModelScope.launch {
             try {
+                stoppedByApp["*"] = System.currentTimeMillis()
                 withContext(Dispatchers.IO) { api().interruptAll() }
                 ApiLog.add("Everything the Tiiny was working on interrupted (asked from the app)", "Models")
                 toast("Interrupted")

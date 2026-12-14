@@ -22,6 +22,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.41" to listOf(
+            Item("⚠", "A load the Tiiny gives up is said", "The log and a short note say when the Tiiny drops a model it was loading, instead of nothing."),
+            Item("🛡", "A quicker VPN after a change of network", "15 seconds, not a minute, before the next switch by itself."),
+        ),
         "5.8.40" to listOf(
             Item("🛡", "Leaving home is seen within seconds", "The VPN switches as soon as the Wi-Fi comes or goes, not at the next check up to minutes later.", "settings", "Settings"),
         ),
