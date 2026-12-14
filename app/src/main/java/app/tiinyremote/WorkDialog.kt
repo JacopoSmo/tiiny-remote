@@ -71,6 +71,7 @@ object WorkText {
         for (t in others - nasTasks.toSet()) {
             val who = when (t.app) {
                 Work.APP_ID -> "This app"
+                Work.IMAGE_APP_ID -> "This app (images)"
                 "API" -> "A program without a name (an older Tiiny Remote or NAS agent, or another app)"
                 else -> t.app
             }

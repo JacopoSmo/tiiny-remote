@@ -82,7 +82,9 @@ internal fun MainViewModel.autoVpn(reachable: Boolean) {
     if (autoGaveUp) return
     when {
         v.onHome == true && v.active && st.vpnOffAtHome -> switchVpn(false, "you're on your home network")
-        v.onHome == false && !v.active -> switchVpn(true, "you're away from your home network")
+        // Not while another VPN is on and the Tiiny answers through it (13 Dec: nine tries in a day against a
+        // working tunnel the app didn't know, each opening WireGuard and failing).
+        v.onHome == false && !v.active && !(v.other && reachable) -> switchVpn(true, "you're away from your home network")
         v.onHome == null && !v.active && !reachable -> switchVpn(true, "the Tiiny can't be reached directly")
     }
 }

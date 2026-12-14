@@ -18,7 +18,7 @@ import app.tiinyremote.Tools.MeshOptions
 internal fun Tools.imageStreamed(c: DeviceClient, body: JSONObject, steps0: Int?, every: Int, p: Progress, again: Boolean = true): String? {
     val steps = steps0 ?: modelSteps[body.optString("model")]
     val (w, h) = body.optString("size").split("x").mapNotNull { it.trim().toIntOrNull() }.let { if (it.size == 2) it[0] to it[1] else return null }
-    val s = JSONObject(body.toString()).put("width", w).put("height", h).put("app_id", "tiinyremote")
+    val s = JSONObject(body.toString()).put("width", w).put("height", h).put("app_id", Work.IMAGE_APP_ID)
     s.remove("size"); s.remove("n"); s.remove("response_format")
     // Which steps to show: every `every` up to the step count. The model's own isn't known until its first refusal
     // names it; until then up to 30 (a model with fewer steps refuses, and the retry uses its count).

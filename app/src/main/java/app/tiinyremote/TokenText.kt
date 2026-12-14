@@ -14,6 +14,7 @@ object TokenText {
     fun who(app: String): String = when (app) {
         Work.APP_ID -> "This app"
         Work.NAS_APP_ID -> "NAS agent"
+        Work.IMAGE_APP_ID -> "This app (images with live preview)" // it showed as a stranger named "tiinyremote"
         "default" -> "No name given (OpenAI-style API: older versions of this app, other programs)"
         "anthropic" -> "No name given (Anthropic-style API)"
         "ollama" -> "No name given (Ollama-style API)"

@@ -50,7 +50,18 @@ object Telemetry {
         /** The NPU's power in watts (agent 2.9.12): NaN while the Tiiny's status doesn't give it (today's TiinyOS). */
         val w: Double = Double.NaN)
 
-    class Data(val rows: List<Row>, val everySec: Int, val on: Boolean)
+    /** One NPU fault (agent 2.9.15): the Tiiny's name for it ("backend_failure"; blank when only the phone noted it) and the models loaded then. */
+    class Fault(val at: Long, val code: String, val message: String, val models: List<String>)
+
+    class Data(val rows: List<Row>, val everySec: Int, val on: Boolean, val faults: List<Fault> = emptyList())
+
+    /** The agent's faults, with those only the phone noted (no agent one within two minutes) added without a name. */
+    fun withPhone(agent: List<Fault>, phone: List<NpuFault>, from: Long): List<Fault> =
+        (agent + phone.filter { p -> p.at >= from && agent.none { Math.abs(it.at - p.at) < 120_000 } }.map { Fault(it.at, "", "", it.models) }).sortedBy { it.at }
+
+    /** A fault in words: "13 Dec 13:29 · NPU fault [backend_failure] · Sage". */
+    fun faultLine(f: Fault): String = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(f.at)) +
+        " · NPU fault" + (if (f.code.isBlank()) "" else " [${f.code}]") + (if (f.models.isEmpty()) "" else " · " + f.models.joinToString(", "))
 
     /** What the agent sent, as [Data]; columns are found by name, so a later agent may add some. */
     fun parse(json: String): Data {
@@ -67,7 +78,15 @@ object Telemetry {
                 num(r, at("models")).let { if (it.isNaN()) 0 else it.toInt() }, num(r, at("w")),
             )
         }
-        return Data(out, o.optInt("every_s", 60), o.optBoolean("on", true))
+        val faults = o.optJSONArray("faults")?.let { a ->
+            (0 until a.length()).mapNotNull { i ->
+                val f = a.optJSONObject(i) ?: return@mapNotNull null
+                val t = f.optDouble("t", Double.NaN)
+                if (t.isNaN()) null else Fault((t * 1000).toLong(), f.optString("code"), f.optString("message"),
+                    f.optJSONArray("models")?.let { m -> (0 until m.length()).map { m.optString(it) } } ?: emptyList())
+            }
+        } ?: emptyList()
+        return Data(out, o.optInt("every_s", 60), o.optBoolean("on", true), faults)
     }
 
     /** Lowest, average and highest of [values] (NaN left out); null when there's none. */
@@ -98,7 +117,8 @@ object Telemetry {
             span(d.rows.map(c.of))?.let { (lo, avg, hi) -> "${c.title}: low ${SpeedMath.f(lo)}, average ${SpeedMath.f(avg)}, high ${SpeedMath.f(hi)} ${c.unit}" }
         }
         val most = d.rows.maxOfOrNull { it.models } ?: 0
-        return (listOf(head) + lines + "Models loaded: up to $most").joinToString("\n")
+        val faults = if (d.faults.isEmpty()) emptyList() else listOf("NPU faults: ${d.faults.size}") + d.faults.map { "  " + faultLine(it) }
+        return (listOf(head) + lines + "Models loaded: up to $most" + faults).joinToString("\n")
     }
 
     /** The readings to share, one line each, as a table other programs read (CSV); empty where nothing was read. */
@@ -106,7 +126,10 @@ object Telemetry {
         val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT)
         fun n(v: Double) = if (v.isNaN()) "" else SpeedMath.f(v)
         return "time,hottest_c,npu_w,npu_percent,npu_memory_percent,cpu_percent,ram_percent,models_loaded\n" +
-            d.rows.joinToString("\n") { r -> listOf(fmt.format(java.util.Date(r.at)), n(r.hot), n(r.w), n(r.npu), n(r.npuMem), n(r.cpu), n(r.ram), r.models.toString()).joinToString(",") }
+            d.rows.joinToString("\n") { r -> listOf(fmt.format(java.util.Date(r.at)), n(r.hot), n(r.w), n(r.npu), n(r.npuMem), n(r.cpu), n(r.ram), r.models.toString()).joinToString(",") } +
+            // The faults after the readings, as a table of their own (no commas inside a field).
+            (if (d.faults.isEmpty()) "" else "\n\nnpu_fault_time,name,models_loaded\n" + d.faults.joinToString("\n") { f ->
+                listOf(fmt.format(java.util.Date(f.at)), f.code.replace(',', ' '), f.models.joinToString(" + ") { it.replace(',', ' ') }).joinToString(",") })
     }
 
     /** The curves hidden in the graph (your choice is kept). */
@@ -167,22 +190,31 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                     ) else {
                         // One graph (5.8.31; five before): each curve switched on or off by its chip, your choice kept.
                         val shown = Telemetry.CURVES.filter { c -> d.rows.any { !c.of(it).isNaN() } }
+                        val faults = remember(d, hours) { Telemetry.withPhone(d.faults, FaultLog.all(ctx), System.currentTimeMillis() - hours * 3_600_000L) }
                         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             for (c in shown) FilterChip(
                                 selected = c.key !in hidden,
                                 onClick = { hidden = if (c.key in hidden) hidden - c.key else hidden + c.key; Telemetry.setHidden(ctx, hidden) },
                                 label = { Text(c.title, color = Color(c.colour)) }, modifier = Modifier.hint("This curve at full strength, or as a faint line"),
                             )
+                            // NPU faults: ⚠ on the time scale where one happened (only when there is one in the time shown).
+                            if (faults.isNotEmpty()) FilterChip(
+                                selected = "faults" !in hidden,
+                                onClick = { hidden = if ("faults" in hidden) hidden - "faults" else hidden + "faults"; Telemetry.setHidden(ctx, hidden) },
+                                label = { SignText("⚠ NPU faults", color = FAULT_COLOUR) }, modifier = Modifier.hint("Show a ⚠ on the time scale at each NPU fault; tap one for the values then and the fault's name"),
+                            )
                         }
                         // A finger on the graph: the values at that moment show below, in place of low, average and high.
-                        var pick by remember(hours) { mutableStateOf<Pair<Long, Telemetry.Row?>?>(null) }
-                        TelemetryGraph(d.rows, shown, hidden, hours) { pick = it }
-                        Text("Hold a finger on the graph and move it: the values at that moment show below.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        var pick by remember(hours) { mutableStateOf<TelemetryPick?>(null) }
+                        TelemetryGraph(d.rows, shown, hidden, hours, if ("faults" in hidden) emptyList() else faults) { pick = it }
+                        Text("Hold a finger on the graph and move it: the values at that moment show below." + (if (faults.isNotEmpty() && "faults" !in hidden) " Tap a ⚠ for a fault; it stays until you touch the graph elsewhere." else ""),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val at = pick
                         if (at != null) {
                             val stamp = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH)
-                            Text(stamp.format(java.util.Date(at.second?.at ?: at.first)) + if (at.second == null) " · no reading" else "", style = MaterialTheme.typography.bodySmall)
-                            at.second?.let { r ->
+                            if (at.fault != null) SignText(Telemetry.faultLine(at.fault) + if (at.row == null) " · no reading then" else "", style = MaterialTheme.typography.bodySmall, color = FAULT_COLOUR)
+                            else Text(stamp.format(java.util.Date(at.row?.at ?: at.at)) + if (at.row == null) " · no reading" else "", style = MaterialTheme.typography.bodySmall)
+                            at.row?.let { r ->
                                 for (c in shown.filter { it.key !in hidden }) c.of(r).takeIf { !it.isNaN() }?.let { v ->
                                     Text("${c.title}: ${SpeedMath.f(v)} ${c.unit}", style = MaterialTheme.typography.bodySmall, color = Color(c.colour))
                                 }
@@ -234,7 +266,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
  * finger on the graph picks a moment ([onPick]: the time and its reading, null when lifted).
  */
 @Composable
-private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>, hidden: Set<String>, hours: Int, onPick: (Pair<Long, Telemetry.Row?>?) -> Unit) {
+private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>, hidden: Set<String>, hours: Int, faults: List<Telemetry.Fault>, onPick: (TelemetryPick?) -> Unit) {
     val grid = MaterialTheme.colorScheme.outlineVariant
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val line = MaterialTheme.colorScheme.onSurface
@@ -250,7 +282,7 @@ private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>
     val percent = all.any { it.unit == "%" }
     // More than 15 minutes (or three steps of a thinned week) without a reading: not drawn as measured, not picked.
     val gap = maxOf(15 * 60_000L, hours * 3_600_000L / 100)
-    var picked by remember(rows, hours) { mutableStateOf<Long?>(null) }
+    var picked by remember(rows, hours, faults) { mutableStateOf<Long?>(null) }
     val pick by androidx.compose.runtime.rememberUpdatedState(onPick)
     Column {
         Row {
@@ -259,13 +291,20 @@ private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>
         }
         Canvas(
             Modifier.fillMaxWidth().height(190.dp).padding(vertical = 2.dp)
-                .pointerInput(rows, hours) {
+                .pointerInput(rows, hours, faults) {
                     awaitEachGesture {
+                        var onFault = false
                         fun at(x: Float) {
-                            val t = t0 + ((x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) * (t1 - t0)).toLong()
+                            val w = size.width.coerceAtLeast(1)
+                            var t = t0 + ((x / w).coerceIn(0f, 1f) * (t1 - t0)).toLong()
+                            // A finger within a marker's width of a ⚠ means that fault.
+                            val f = faults.filter { it.at in t0..t1 }.minByOrNull { Math.abs(it.at - t) }
+                                ?.takeIf { Math.abs((it.at - t0).toFloat() / (t1 - t0).coerceAtLeast(1L) * w - x) <= 14.dp.toPx() }
+                            if (f != null) t = f.at
+                            onFault = f != null
                             val near = rows.filter { it.at >= t0 }.minByOrNull { Math.abs(it.at - t) }?.takeIf { Math.abs(it.at - t) <= gap }
-                            picked = near?.at ?: t
-                            pick(t to near)
+                            picked = if (f != null) t else near?.at ?: t
+                            pick(TelemetryPick(t, near, f))
                         }
                         val down = awaitFirstDown(requireUnconsumed = false)
                         at(down.position.x)
@@ -276,8 +315,8 @@ private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>
                             at(c.position.x)
                             c.consume() // the window's own scrolling doesn't take the finger away
                         }
-                        picked = null
-                        pick(null)
+                        // Lifted on a ⚠: the fault stays shown until the graph is touched elsewhere.
+                        if (!onFault) { picked = null; pick(null) }
                     }
                 },
         ) {
@@ -306,6 +345,16 @@ private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>
                 }
                 drawPath(path, Color(c.colour).copy(alpha = if (off) 0.22f else 1f), style = Stroke(width = (if (off) 1f else 1.25f).dp.toPx()))
             }
+            // Each NPU fault: a thin orange upright line, and on the time scale a ⚠ (a triangle with its mark).
+            for (f in faults) if (f.at in t0..t1) {
+                val x = ((f.at - t0).toFloat() / (t1 - t0).coerceAtLeast(1L)) * size.width
+                val s = 13.dp.toPx()
+                drawLine(FAULT_COLOUR.copy(alpha = 0.7f), Offset(x, 0f), Offset(x, size.height - s), 1.dp.toPx())
+                val tri = Path().apply { moveTo(x, size.height - s); lineTo(x + s * 0.58f, size.height); lineTo(x - s * 0.58f, size.height); close() }
+                drawPath(tri, FAULT_COLOUR)
+                drawLine(Color.Black, Offset(x, size.height - s * 0.62f), Offset(x, size.height - s * 0.30f), 1.5.dp.toPx())
+                drawCircle(Color.Black, 0.9.dp.toPx(), Offset(x, size.height - s * 0.14f))
+            }
             picked?.let { t ->
                 val x = ((t - t0).toFloat() / (t1 - t0).coerceAtLeast(1L)) * size.width
                 drawLine(line, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
@@ -330,3 +379,9 @@ private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>
         }
     }
 }
+
+/** The moment picked on the graph: its time, the reading there (null: none near it) and the NPU fault tapped (null: none). */
+internal class TelemetryPick(val at: Long, val row: Telemetry.Row?, val fault: Telemetry.Fault?)
+
+/** The orange of ⚠ NPU faults in the graph. */
+private val FAULT_COLOUR = Color(0xFFFB8C00)

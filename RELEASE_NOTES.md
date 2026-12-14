@@ -10,6 +10,25 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.13** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.36
+
+With NAS agent 2.9.15 (Settings → NAS agent → Update, or the command in nas-agent/README.md).
+
+- **NPU faults in the Telemetry graph:** a chip "⚠ NPU faults" (shown when there is one in the time shown) puts an
+  orange ⚠ on the time scale where the Tiiny's NPU reported a fault. Tap one: the values at that moment show below,
+  with the time, the fault's name in brackets and the models loaded then; it stays until you touch the graph
+  elsewhere. The faults go into Share summary and Share readings too. The NAS agent keeps them from 2.9.15 on;
+  earlier ones show only if the phone noted them itself, without a name.
+- **Answers lost to an NPU fault (Quality test on the NAS):** answers that failed in the minute before the Tiiny
+  reported an NPU fault aren't the model's failures any more: they are asked once more when the NPU is up again. A
+  second fault with the same model leaves its open tasks open. The phone's own Quality test doesn't do this yet.
+- **Heat colours, one scale:** orange from 70 °C, red from 80 °C, in the status bar, the panel's Hottest sensor and
+  the list of sensors (the bar turned red at 85, the panel had no orange). The heat alert keeps your own limit.
+- **Automatic VPN:** no more tries to switch WireGuard on while another VPN is on and the Tiiny answers through it.
+- **Night check:** the time of an NPU fault is in your time zone (it was an hour early).
+- **Token count:** requests for images with live preview are listed as "This app (images with live preview)", not
+  as a stranger named "tiinyremote".
+
 ## What's new in 5.8.35
 
 With NAS agent 2.9.14 (Settings → NAS agent → Update, or the command in nas-agent/README.md).

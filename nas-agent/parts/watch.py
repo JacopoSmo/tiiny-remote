@@ -118,6 +118,10 @@ def tiiny_watch_tick():
         fault = at if isinstance(reason, dict) and at else 0.0
         if prev["fault"] is not None and fault > prev["fault"]:
             why = "its NPU reported a fault (" + " ".join(str(x) for x in (reason.get("code"), reason.get("message")) if x) + ")"
+            fault_keep(fault, reason, prev["models"])
+        elif prev["fault"] is None and fault:
+            # The fault standing in the status when the agent starts: kept too (the models then aren't known), once.
+            fault_keep(fault, reason, None)
         # Not reached twice in a row (a minute or more apart), then back with nothing loaded. A restart quicker than the
         # watch's minute isn't seen this way.
         elif prev["up"] is False and prev["models"] and not ids and not RUN_LOCK.locked() and CURRENT_JOB["id"] is None:
@@ -165,7 +169,8 @@ def npu_check(n, now=None):
     now = time.time() if now is None else now
     if at <= 0:
         return False, f"fault: {what}"
-    when = time.strftime("%d %b %H:%M", time.localtime(at)).lstrip("0")
+    # In the phone's time zone, as everywhere else (2.9.14 used the container's clock: an hour early in Zurich).
+    when = dt.datetime.fromtimestamp(at, zone()).strftime("%d %b %H:%M").lstrip("0")
     if now - at > NPU_FAULT_FRESH_S:
         return True, f"no new fault; the last one ({what}) was on {when}, and the NPU restarted then"
     return False, f"fault on {when}: {what}"
@@ -438,6 +443,53 @@ def telemetry_tick():
             log(f"Telemetry: couldn't be written ({e})")
 
 
+FAULTS_F = os.path.join(DATA, "npu_faults.jsonl")
+FAULTS = {"rows": None}
+
+
+def fault_rows():
+    """The NPU faults of the last 7 days, oldest first: {"t", "code", "message", "models"} (models: null when unknown)."""
+    with TELEMETRY_LOCK:
+        if FAULTS["rows"] is None:
+            rows, floor = [], time.time() - TELEMETRY_KEEP_S
+            try:
+                with open(FAULTS_F, encoding="utf-8") as f:
+                    for line in f:
+                        try:
+                            r = json.loads(line)
+                            if isinstance(r, dict) and isinstance(r.get("t"), (int, float)) and r["t"] > floor:
+                                rows.append(r)
+                        except ValueError:
+                            pass
+            except OSError:
+                pass
+            FAULTS["rows"] = rows
+        return FAULTS["rows"]
+
+
+def fault_keep(at, reason, models):
+    """Keeps one NPU fault for the Telemetry graph (2.9.15): its time, the Tiiny's name and words for it, and the models
+    loaded just before (short names). The same fault (same time) is kept once; older than 7 days is dropped."""
+    rows = fault_rows()
+    with TELEMETRY_LOCK:
+        if any(abs(r["t"] - at) < 1 for r in rows):
+            return
+        row = {"t": round(float(at), 1), "code": str(reason.get("code") or "")[:80], "message": str(reason.get("message") or "")[:200],
+               "models": None if models is None else sorted(str(m).split("/")[-1] for m in models)[:20]}
+        rows.append(row)
+        rows.sort(key=lambda r: r["t"])
+        floor = time.time() - TELEMETRY_KEEP_S
+        rows[:] = [r for r in rows if r["t"] > floor]
+        try:
+            tmp = FAULTS_F + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                for r in rows:
+                    f.write(json.dumps(r) + "\n")
+            os.replace(tmp, FAULTS_F)
+        except OSError as e:
+            log(f"Couldn't keep the NPU fault for the graph ({e}).")
+
+
 def public_telemetry(hours):
     """The rows of the last [hours] (at most 7 days), thinned to at most about 720 so a week is as light as an hour:
     of each stretch the hottest and busiest reading is kept, so a short peak still shows."""
@@ -454,5 +506,6 @@ def public_telemetry(hours):
             vals = [r[c] for r in chunk if c < len(r) and r[c] is not None]
             best.append(max(vals) if vals else None)
         out.append(best)
+    faults = [r for r in fault_rows() if r["t"] > floor]
     return {"cols": list(TELEMETRY_COLS), "every_s": TEMP_EVERY_S * step, "hours": hours, "rows": out,
-            "on": config().get("telemetry") is not False}
+            "on": config().get("telemetry") is not False, "faults": faults}

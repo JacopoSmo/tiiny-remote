@@ -14,6 +14,8 @@ import java.util.concurrent.atomic.AtomicLong
 object Work {
     const val APP_ID = "Tiiny Remote"
     const val NAS_APP_ID = "Tiiny Remote NAS"
+    /** The name the live image preview's requests carry (kept as it always was; the token count lists it apart). */
+    const val IMAGE_APP_ID = "tiinyremote"
 
     /** A request of this app the Tiiny is working on: for which model, what for, since when. */
     data class Running(val model: String, val what: String, val since: Long)
