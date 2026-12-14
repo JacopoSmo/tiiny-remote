@@ -1,5 +1,6 @@
 package app.tiinyremote
 
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -49,10 +50,17 @@ class MessageBoxTest {
         box.performClick()
         rule.waitForIdle()
         box.assertIsFocused()
+        val idBefore = box.fetchSemanticsNode().id
+        println("MessageBoxTest: box #$idBefore focused before typing")
         for (ch in listOf("H", "i", " ", "x")) {
             rule.onAllNodes(hasSetTextAction()).onLast().performTextInput(ch)
             rule.waitForIdle()
-            rule.onAllNodes(hasSetTextAction()).onLast().assertIsFocused()
+            val focused = rule.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes()
+            val boxFocused = rule.onAllNodes(hasSetTextAction()).onLast().fetchSemanticsNode().config
+                .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Focused) == true
+            if (!boxFocused) throw AssertionError("After typing '$ch' the message box lost the cursor. Focused now: " +
+                (if (focused.isEmpty()) "nothing" else focused.joinToString(" | ") { n -> "#${n.id} ${n.config}" }) +
+                " ; inputs on the page: " + rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().joinToString(" | ") { n -> "#${n.id} ${n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText)}" })
         }
     }
 
