@@ -41,6 +41,20 @@ class FieldFocusTest {
                 "always" -> androidx.compose.material3.OutlinedTextField(v, { v = it }, trailingIcon = { if (v.isNotEmpty()) Text("x") })
                 "none" -> androidx.compose.material3.OutlinedTextField(v, { v = it })
                 "own" -> OutlinedTextField(v, { v = it }) // the app's own, with its ✕
+                // With another control before the input (alone, an input that loses the cursor gets it straight back).
+                "p1", "p2", "p3", "p4", "p5", "p6", "p7" -> androidx.compose.foundation.layout.Column {
+                    androidx.compose.material3.IconButton(onClick = {}) { Text("first") }
+                    val btn: @androidx.compose.runtime.Composable () -> Unit = { androidx.compose.material3.IconButton(onClick = {}) { Text("x") } }
+                    when (kind) {
+                        "p1" -> androidx.compose.material3.OutlinedTextField(v, { v = it })
+                        "p2" -> androidx.compose.material3.OutlinedTextField(v, { v = it }, placeholder = { Text("Message") })
+                        "p3" -> androidx.compose.material3.OutlinedTextField(v, { v = it }, trailingIcon = if (v.isNotEmpty()) x else null)
+                        "p4" -> androidx.compose.material3.OutlinedTextField(v, { v = it }, trailingIcon = if (v.isNotEmpty()) btn else null)
+                        "p5" -> androidx.compose.material3.OutlinedTextField(v, { v = it }, trailingIcon = { if (v.isNotEmpty()) btn() })
+                        "p6" -> androidx.compose.material3.OutlinedTextField(v, { v = it }, maxLines = 5)
+                        else -> OutlinedTextField(v, { v = it }) // the app's own: its ✕ comes with the text
+                    }
+                }
                 // The message row, piece by piece (5.8.41): which piece takes the cursor away?
                 else -> AppTheme {
                     androidx.compose.foundation.layout.Column {
@@ -80,6 +94,13 @@ class FieldFocusTest {
     @Test fun signAlwaysThere() = type("always")
     @Test fun noSign() = type("none")
     @Test fun appsOwnInput() = type("own")
+    @Test fun afterAButtonBare() = type("p1")
+    @Test fun afterAButtonPlaceholder() = type("p2")
+    @Test fun afterAButtonTextSignComes() = type("p3")
+    @Test fun afterAButtonButtonSignComes() = type("p4")
+    @Test fun afterAButtonButtonSignInAFixedSlot() = type("p5")
+    @Test fun afterAButtonFiveLines() = type("p6")
+    @Test fun afterAButtonAppsOwn() = type("p7")
     @Test fun rowPlain() = type("row")
     @Test fun rowWithKeyWatch() = type("row key")
     @Test fun rowWithImproveGreyed() = type("row edit")
