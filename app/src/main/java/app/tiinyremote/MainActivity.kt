@@ -187,7 +187,7 @@ fun LockScreen(ask: () -> Unit) {
         ) {
             Icon(androidx.compose.material.icons.Icons.Filled.Lock, contentDescription = null, modifier = androidx.compose.ui.Modifier.size(48.dp))
             Text("Tiiny Remote is locked", style = MaterialTheme.typography.titleLarge)
-            androidx.compose.material3.Button(onClick = ask, modifier = androidx.compose.ui.Modifier.hint("Unlock with your fingerprint or the phone's screen lock")) { Text("Unlock") }
+            androidx.compose.material3.Button(onClick = ask, modifier = androidx.compose.ui.Modifier.hint("Unlock with your fingerprint or the phone's screen lock")) { BtnLabel("Unlock", symbol = "🔓") }
         }
     }
 }

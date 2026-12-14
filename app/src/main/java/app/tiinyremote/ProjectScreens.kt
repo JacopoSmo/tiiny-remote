@@ -138,7 +138,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
         },
         confirmButton = {
             Row {
-                TextButton(onClick = { deleting = true }, modifier = Modifier.hint("Delete this project; asks first")) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { deleting = true }, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.hint("Delete this project; asks first")) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) }
                 TextButton(onClick = { renaming = true }) { BtnLabel("Rename", symbol = SIGN_EDIT, note = "Give the project another name") }
             }
         },

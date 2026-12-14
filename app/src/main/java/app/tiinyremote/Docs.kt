@@ -135,7 +135,7 @@ object Docs {
     )
 
     /** Excel: each sheet as tab-separated rows, shared strings filled in. */
-    private fun xlsx(input: java.io.InputStream, name: String): String {
+    internal fun xlsx(input: java.io.InputStream, name: String): String {
         var shared = emptyList<String>()
         val sheets = ArrayList<Pair<Int, String>>()
         val left = longArrayOf(120L * 1024 * 1024)
@@ -157,16 +157,25 @@ object Docs {
         val cell = Regex("(?s)<c ([^>]*?)(?:/>|>(.*?)</c>)")
         return sheets.sortedBy { it.first }.joinToString("\n\n") { (n, xml) ->
             "Sheet $n:\n" + Regex("(?s)<row[^>]*>(.*?)</row>").findAll(xml).map { row ->
-                cell.findAll(row.groupValues[1]).map { c ->
+                // Each value under its own column (5.8.41): an empty cell isn't in the file at all, so values joined in
+                // the order they come slid left under the wrong heading. The cell's own reference (r="C5") places it.
+                val cells = ArrayList<String>()
+                for (c in cell.findAll(row.groupValues[1])) {
                     val attrs = c.groupValues[1]
                     val body = c.groupValues[2]
                     val v = Regex("(?s)<v>(.*?)</v>").find(body)?.groupValues?.get(1)
-                    when {
+                    val text = when {
                         "t=\"s\"" in attrs -> v?.toIntOrNull()?.let { shared.getOrNull(it) } ?: ""
                         "t=\"inlineStr\"" in attrs -> unescape(Regex("(?s)<t[^>]*>(.*?)</t>").find(body)?.groupValues?.get(1) ?: "")
                         else -> unescape(v ?: "")
                     }
-                }.joinToString("\t").trimEnd()
+                    val col = Regex("(?:^|\\s)r=\"([A-Z]{1,3})\\d+\"").find(attrs)?.groupValues?.get(1)
+                        ?.fold(0) { n, ch -> n * 26 + (ch - 'A' + 1) }?.minus(1)
+                    // A stray value far to the right (column 500 and beyond) just follows on, instead of hundreds of tabs.
+                    if (col != null && col >= cells.size && col < 500) while (cells.size < col) cells.add("")
+                    cells.add(text)
+                }
+                cells.joinToString("\t").trimEnd()
             }.filter { it.isNotBlank() }.joinToString("\n")
         }
     }

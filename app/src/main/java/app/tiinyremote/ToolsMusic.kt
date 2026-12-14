@@ -158,7 +158,7 @@ fun Tools.song(
     val audio = res.optString("audio_data")
     val bytes: ByteArray = when {
         r.ok && audio.isNotEmpty() && audio != "null" -> unb64(audio)
-        r.ok && res.optString("session_id").isNotBlank() -> {
+        r.ok && res.optString("session_id").isNotBlank() && res.optString("session_id") != "null" -> {
             val dl = c.request("GET", "/v1/music/sessions/${c.quote(res.optString("session_id"))}/download?format=mp3", null, 120)
             if (!dl.ok || dl.bytes.size < 1000) throw MediaException("The song was made but couldn't be downloaded.")
             dl.bytes

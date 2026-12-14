@@ -7,11 +7,11 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   loop, Make a song, Build a web page, Automate, the decision, quality, speed and system tests…), each opening the right
   page and tool. ⚙ beside the title: your own order, A–Z by tile or by type, learning from use, and colours by type (on
   Start and elsewhere).
-- **Models:** installed models and the Store look alike: search, the space free on the Tiiny, the same filters (Chat, A load the Tiiny gives up without a reason (it accepts it, then drops the model) is said in the log and in a short note.
+- **Models:** installed models and the Store look alike: search, the space free on the Tiiny, the same filters (Chat,
   Makes things, Mixture of experts, Sees images, Thinks, Translates, 👍 only the recommended), types, sorting (name, NPU
   load, recommended first, type; the Store also newest) and Share; favourites, your own short names and "About
   this model" (with Reinstall). Mixture-of-experts models (…-A3B, gpt-oss) are tagged "MoE". Load and unload, with a
-  swap offer when the NPU is full; a load that hangs is tried again once with the biggest other model unloaded.
+  swap offer when the NPU is full; a load that hangs is tried again once with the biggest other model unloaded. A load the Tiiny gives up without a reason (it accepts it, then drops the model) is said in the log and in a short note.
   **Sampling** per chat model (ⓘ): Model card, Long tasks (thinking 0.93, answer 0.7, a gentle penalty after a
   thinking loop) or your own values; used by Chat, Code, Automate and the NAS agent.
 - **Store:** browse TiinyOS's Model Store, download models (at most 3 at a time, the rest wait in line; progress, pause, cancel), update models with a newer
@@ -51,7 +51,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   already loaded first).
 - **Chat:** several chats side by side, saved on the phone; Send loads the model first if needed. Qwen models get Qwen's own sampling settings (thinking: temperature 0.6, top_p 0.95, top_k 20). A Thinking slider (Off, Auto, Low, Medium, High,
   Very high, Max, Manual with a room you type; room 4k · 8k · 16k · 24k · 48k, learnt per model from its answers), "Can make things" (images, voice, music from the chat), up to 3 images (1 for a model that refused more; older ones shrink to 1024 px unless marked ◎ Full size) and files attached with ＋ (PDF, Word, Excel,
-  PowerPoint, text, read on the phone), 🎤 dictation with the Tiiny's speech-to-text, History with each chat's last
+  PowerPoint, text, read on the phone), 🎤 dictation with the Tiiny's Transcribe (ASR) model, History with each chat's last
   model, Save or incognito, web search (your SearXNG, else Tavily, Bing,
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and a jump-to-newest button.
@@ -66,7 +66,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇄ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.8; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.16; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent
@@ -79,7 +79,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift
   without loading the model.
 - **NPU care:** no model is loaded while another one is writing; the log notes which models share the NPU, and a
-  new NPU fault makes the status bar pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, OCR, read aloud, reranker, speech-to-text), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back).
+  new NPU fault makes the status bar pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, Read text (OCR), read aloud, reranker, Transcribe (ASR)), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back).
 - **Unlock:** after a restart the app unlocks the Tiiny with its password (or through the NAS over SSH).
 - **Tiiny power:** Restart and Power off from Settings (to switch it on again, press the Tiiny's power button).
   NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel; Activity →
@@ -157,7 +157,7 @@ and the NAS login for the SSH unlock fallback.
 - A new backup password needs 12 characters or more; the weekly backup keeps it on the phone, sealed with its key.
 - The NAS agent's setup file names a fixed image version (2.9.5 on): an update is a choice, never whatever "latest"
   is. After 10 wrong tokens from one address within 15 minutes, the agent doesn't answer that address for 15 minutes.
-- Images go out without metadata (camera details, location, a generator's prompt).
+- Images go out without metadata (camera details, location, a generator's prompt); shared from the Gallery, the file goes alone, without its prompt as text.
 - 🙈 Hide in recent apps (Settings → Privacy and backup): no preview of the app there (Android 12 and older: no screenshots either).
 - The NAS's SSH key is saved at the first connection; a different key later is refused.
 - Quantum-safe key exchange where the other side offers it: the app's TLS (NAS agent, email, web) uses Conscrypt

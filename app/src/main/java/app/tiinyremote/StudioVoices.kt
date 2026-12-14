@@ -179,6 +179,7 @@ internal fun StudioViewModel.webTool(id: String, name: String, args: JSONObject,
         upd(id) { list ->
             if (list.isEmpty()) list else list.dropLast(1) + list.last().let { m -> m.copy(sources = (m.sources + found.hits.map { Source(it.title, it.url) }).distinctBy { it.url }) }
         }
+        if (found.hits.isEmpty()) return "News (via ${found.via}): nothing found" + (if (topic.isBlank()) "." else " for \"$topic\".")
         return "News (via ${found.via}):\n\n" + Safety.wrap(topic.ifBlank { "headlines" }, found.hits.mapIndexed { i, h -> "${i + 1}. ${h.title}\n${h.url}\n${h.snippet.take(300)}" }.joinToString("\n\n"), "news")
     }
     val url = args.optString("url").trim()

@@ -250,7 +250,12 @@ object Tools {
         // the failure is said at the end.
         val not = loadBack(c, unloaded, "After ${short(target)}") { p.update(it.replaceFirstChar { ch -> ch.uppercase() }, null) }
         if (not.isNotEmpty()) failed = "Couldn't load back ${not.joinToString(", ") { short(it) }}"
-        failed?.let { throw MediaException(it) }
+        // Said, not thrown (5.8.41): this runs in the callers' `finally`, where throwing replaced a finished result
+        // (an edit, a cut-out, a song, the recommendations) with this message and the result was lost.
+        failed?.let {
+            ApiLog.add("$it after ${short(target)}; what was made is kept. Load it in Models when there's room.", "Models", isProblem = true)
+            NoteLayer.current.value = NoteLayer.Note(android.os.SystemClock.uptimeMillis(), "$it. What was made is kept; load it in Models when there's room.")
+        }
     }
 
     /**

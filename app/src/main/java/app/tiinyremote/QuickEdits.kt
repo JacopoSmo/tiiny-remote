@@ -181,7 +181,7 @@ private fun MarkDialog(src: Bitmap, title: String, onClose: () -> Unit, onDone: 
                         for (i in 1 until s.size) c.drawLine(s[i - 1].x, s[i - 1].y, s[i].x, s[i].y, paint)
                     }
                     onDone(out)
-                }) { Text("Apply") }
+                }) { BtnLabel("Apply", symbol = "✓") }
             }
         }
     }
@@ -209,7 +209,7 @@ private fun ExtendDialog(onClose: () -> Unit, onDone: (String, Float) -> Unit) {
                 Explain("The new parts are painted to match the image.")
             }
         },
-        confirmButton = { TextButton(onClick = { onDone(sides, extra) }, modifier = Modifier.hint("Make the image bigger; the new parts are painted to match")) { Text("Extend") } },
+        confirmButton = { TextButton(onClick = { onDone(sides, extra) }, modifier = Modifier.hint("Make the image bigger; the new parts are painted to match")) { BtnLabel("Extend", symbol = "✓") } },
         dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }

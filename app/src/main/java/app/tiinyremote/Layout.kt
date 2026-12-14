@@ -176,7 +176,7 @@ fun StopAsk(
 ) {
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Stop $what?") },
+        title = { ClosableTitle(onClose) { Text("Stop $what?") } },
         text = { Text(detail) },
         confirmButton = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -377,7 +377,7 @@ fun Fold(
 fun ConfirmDelete(title: String, text: String, onDelete: () -> Unit, onCancel: () -> Unit, deleteText: String = "Delete", cancelText: String = "Cancel") {
     ScaledAlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(title) },
+        title = { ClosableTitle(onCancel) { Text(title) } },
         text = { Text(text) },
         // Signs as every button (5.8.22): 🗑 for the deed, ✕ for keeping things as they are.
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDelete,

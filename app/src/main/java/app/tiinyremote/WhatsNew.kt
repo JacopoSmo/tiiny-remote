@@ -25,6 +25,11 @@ object WhatsNew {
         "5.8.41" to listOf(
             Item("⚠", "A load the Tiiny gives up is said", "The log and a short note say when the Tiiny drops a model it was loading, instead of nothing."),
             Item("🛡", "A quicker VPN after a change of network", "15 seconds, not a minute, before the next switch by itself."),
+            Item("🖼", "Share sends the file alone", "An image's prompt no longer goes along as text; ⧉ Copy under a result copies it.", "gallery", "Gallery"),
+            Item("📊", "Excel columns stay in place", "A row with empty cells no longer slides left under the wrong heading.", "chat", "Chat"),
+            Item("🧹", "Results aren't lost", "An edit, cut-out or song is kept when a model can't be loaded back afterwards; the note says which."),
+            Item("⏻", "Shut down looks at the NAS", "With a job running there, Unload and close is greyed and says why."),
+            Item("✕", "✕ in every question", "Delete …? and Stop …? close with ✕ in the title, like the other windows."),
         ),
         "5.8.40" to listOf(
             Item("🛡", "Leaving home is seen within seconds", "The VPN switches as soon as the Wi-Fi comes or goes, not at the next check up to minutes later.", "settings", "Settings"),

@@ -62,27 +62,29 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
     var from by rememberSaveable { mutableStateOf(st.setting("translate.from", "")) }
     val phone = Locale.getDefault().getDisplayLanguage(Locale.ENGLISH)
     var to by rememberSaveable { mutableStateOf(st.setting("translate.to", if (phone in LANGUAGES) phone else "English")) }
-    var input by rememberSaveable { mutableStateOf("") }
+    // Long texts stay out of Android's saved state (longTextSaver): it crashed the app in the background.
+    var inputKept by rememberSaveable(saver = longTextSaver("translate.input")) { mutableStateOf<String?>("") }
+    val input = inputKept.orEmpty()
     var photo by remember { mutableStateOf<PickedImage?>(null) }
     var audio by remember { mutableStateOf<PickedAudio?>(null) }
     // A document for Text (5.8.24): a short one goes into the box; a long one is kept here whole and translated in parts.
     var doc by remember { mutableStateOf<Pair<String, String>?>(null) }
     var reading by remember { mutableStateOf(false) }
-    var result by rememberSaveable { mutableStateOf<String?>(null) }
+    var result by rememberSaveable(saver = longTextSaver("translate.result")) { mutableStateOf<String?>(null) }
     var detected by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val done: (Pair<String, String>) -> Unit = { (src, text) -> detected = src; result = text }
     // Asked from outside (Quick Settings tile, widget, shortcut): the copied text goes in, ready to translate.
     // Text shared from another app (Shared): in the box.
     val sharedText by Nav.translateText.collectAsState()
-    LaunchedEffect(sharedText) { sharedText?.let { t -> Nav.translateText.value = null; mode = "text"; input = t; doc = null; result = null; error = null } }
+    LaunchedEffect(sharedText) { sharedText?.let { t -> Nav.translateText.value = null; mode = "text"; inputKept = t; doc = null; result = null; error = null } }
     val clip by Nav.translateClip.collectAsState()
     LaunchedEffect(clip) {
         if (clip) {
             Nav.translateClip.value = false
             val t = clipboard.getText()?.text.orEmpty()
             mode = "text"
-            if (t.isNotBlank()) { input = t; doc = null; result = null; error = null } else error = "Nothing copied yet: copy a text, then try again."
+            if (t.isNotBlank()) { inputKept = t; doc = null; result = null; error = null } else error = "Nothing copied yet: copy a text, then try again."
         }
     }
 
@@ -97,8 +99,8 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 val whole = (f.full ?: f.text).trim()
                 when {
                     whole.isBlank() -> error = "No text in ${f.name}: a scanned page is an image, so use 📷 Photo (or Create → Read text) for it."
-                    whole.length <= DOC_IN_BOX -> { input = whole; doc = null }
-                    else -> { doc = f.name to whole; input = "" }
+                    whole.length <= DOC_IN_BOX -> { inputKept = whole; doc = null }
+                    else -> { doc = f.name to whole; inputKept = "" }
                 }
                 result = null
             } catch (e: Exception) {
@@ -135,7 +137,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                     val f = from
                     from = to; to = f
                     st.setSetting("translate.from", from); st.setSetting("translate.to", to)
-                    result?.let { r -> input = r; result = null }
+                    result?.let { r -> inputKept = r; result = null }
                 },
                 enabled = from.isNotBlank() && mode == "text", modifier = Modifier.hint("Swap the languages").then(Modifier.whyOff(off(from.isBlank() to "Pick the language to translate from first.", (mode != "text") to "Only for text."))),
             ) { Text("⇄") }
@@ -166,10 +168,10 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                     TextButton(onClick = { doc = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take the document off again") }
                 } else Box {
                     OutlinedTextField(
-                        input, { input = it }, minLines = 4, modifier = Modifier.fillMaxWidth(),
+                        input, { inputKept = it }, minLines = 4, modifier = Modifier.fillMaxWidth(),
                         label = { Text("Text to translate") }, clear = false
                     )
-                    ClearX(input.isNotEmpty(), { input = "" }, Modifier.align(Alignment.BottomEnd))
+                    ClearX(input.isNotEmpty(), { inputKept = "" }, Modifier.align(Alignment.BottomEnd))
                 }
             }
         }

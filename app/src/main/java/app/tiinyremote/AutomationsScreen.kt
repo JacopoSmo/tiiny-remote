@@ -367,7 +367,7 @@ private fun AutomationEditor(
     var confirmDelete by remember(start) { mutableStateOf(false) }
     if (confirmDelete) ConfirmDelete(
         "Delete \"${start.name}\"?",
-        "The automation is removed${if (start.where == "nas") " from this app and the NAS" else ""}. This can't be undone; its results stay under Results.",
+        "The automation is removed${if (start.where == "nas") " from this app and the NAS" else ""}. ↶ Undo at the top brings it back; its results stay under Results.",
         onDelete = { confirmDelete = false; onDelete(start) }, onCancel = { confirmDelete = false },
     )
     // Recommended (👍) first, then alphabetically, as in the other model menus.
@@ -506,7 +506,7 @@ private fun AutomationEditor(
                     ),
                 )) { BtnLabel("Save", symbol = "✓", note = "Keep the changes") }
         },
-        dismissButton = if (start.id.isNotBlank()) ({ TextButton(onClick = { confirmDelete = true }, modifier = Modifier.hint("Delete this automation; its results stay")) { Text("Delete", color = MaterialTheme.colorScheme.error) } }) else null,
+        dismissButton = if (start.id.isNotBlank()) ({ TextButton(onClick = { confirmDelete = true }, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.hint("Delete this automation; its results stay")) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete) } }) else null,
     )
 }
 

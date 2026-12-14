@@ -474,7 +474,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 if (NasAgent.pinOf(current()) != null) TextButton(onClick = { forget = true }) { BtnLabel("Forget certificate", symbol = "⊘", note = "Only after setting it up again: the next Test trusts the new one") }
                 if (forget) ScaledAlertDialog(
                     onDismissRequest = { forget = false },
-                    title = { Text("Forget the agent's certificate?") },
+                    title = { ClosableTitle({ forget = false }) { Text("Forget the agent's certificate?") } },
                     text = {
                         Text(
                             "Only if you set the NAS agent up again (its certificate is new then). The next Test trusts the " +

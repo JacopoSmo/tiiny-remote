@@ -413,7 +413,7 @@ fun AppRoot(vm: MainViewModel) {
                                     onClick = { Guides.request.value = tab },
                                     shape = CircleShape,
                                     color = MaterialTheme.colorScheme.surfaceVariant,
-                                    modifier = Modifier.padding(start = 8.dp).size(24.dp),
+                                    modifier = Modifier.padding(start = 8.dp).size(24.dp).hint("A walk through this page, step by step"),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text("?", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -558,7 +558,7 @@ fun AppRoot(vm: MainViewModel) {
         var name by remember(c.id) { mutableStateOf(c.title) }
         ScaledAlertDialog(
             onDismissRequest = { renaming = null },
-            title = { Text("Rename chat") },
+            title = { ClosableTitle({ renaming = null }) { Text("Rename chat") } },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
             confirmButton = { TextButton(onClick = { st.renameChat(c.id, name); renaming = null }) { BtnLabel("Save", symbol = "✓", note = "Keep the chat's new name") } },
             dismissButton = { TextButton(onClick = { renaming = null }) { BtnLabel("Cancel", symbol = "✕") } },
@@ -571,7 +571,7 @@ fun AppRoot(vm: MainViewModel) {
         val isHelper = s.settings.helperModel == w.other.id
         ScaledAlertDialog(
             onDismissRequest = { vm.answerFaultWarn("cancel") },
-            title = { Text("This pair upset the NPU before") },
+            title = { ClosableTitle({ vm.answerFaultWarn("cancel") }) { Text("This pair upset the NPU before") } },
             text = {
                 Text(
                     "With ${w.model.name} and ${w.other.name} on the NPU together, the Tiiny reported an NPU fault " +
@@ -596,7 +596,7 @@ fun AppRoot(vm: MainViewModel) {
     s.nasUnload?.let { ask ->
         ScaledAlertDialog(
             onDismissRequest = { vm.answerNasUnload(false) },
-            title = { Text("The NAS is running a job") },
+            title = { ClosableTitle({ vm.answerNasUnload(false) }) { Text("The NAS is running a job") } },
             text = {
                 Text("\"${ask.job.take(80)}\" is running on the NAS now. " + (if (ask.model != null) "If it is using ${ask.model.name}, unloading it" else "Unloading the models it uses") +
                     " breaks that job (a test is then incomplete). Wait for it, or stop it in the queue (🌙) first.")
@@ -611,7 +611,7 @@ fun AppRoot(vm: MainViewModel) {
         else (sw.plan.candidateName ?: "another model") + (sw.plan.candidateNpu?.let { " (${pct(it)})" } ?: "")
         ScaledAlertDialog(
             onDismissRequest = { vm.cancelSwap() },
-            title = { Text("Not enough NPU room") },
+            title = { ClosableTitle({ vm.cancelSwap() }) { Text("Not enough NPU room") } },
             text = {
                 Text(
                     "${sw.targetName} needs ${pct(sw.plan.npuRequired)} of the NPU, but only " +

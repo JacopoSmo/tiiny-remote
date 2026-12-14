@@ -368,6 +368,7 @@ internal fun QuitDialog(s: UiState, vm: MainViewModel, working: Boolean, onClose
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     val loaded = s.models.filter { it.running }
     var closing by remember { mutableStateOf(false) }
+    val nasJob = remember { NasNow.running }
     fun quit(unload: Boolean) {
         closing = true
         vm.quitApp(if (unload) loaded else emptyList()) {
@@ -377,7 +378,7 @@ internal fun QuitDialog(s: UiState, vm: MainViewModel, working: Boolean, onClose
     }
     ScaledAlertDialog(
         onDismissRequest = { if (!closing) onClose() },
-        title = { Text("Shut down Tiiny Remote?") },
+        title = { ClosableTitle({ if (!closing) onClose() }) { Text("Shut down Tiiny Remote?") } },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -388,12 +389,15 @@ internal fun QuitDialog(s: UiState, vm: MainViewModel, working: Boolean, onClose
                     "Loaded on the Tiiny: ${loaded.joinToString(", ") { it.name }}. Unload ${if (loaded.size == 1) "it" else "them"} first?",
                     fontWeight = FontWeight.Bold,
                 )
+                // A job on the NAS uses these models (5.8.41): unloading them here broke it without a word, while Unload
+                // and Unload all ask first.
+                if (nasJob != null && loaded.isNotEmpty()) Text("The NAS is running a job ($nasJob): unloading now would break it. Keep the models loaded, or stop the job first.", color = MaterialTheme.colorScheme.error)
                 if (closing) Text("Closing…", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
             if (loaded.isNotEmpty()) {
-                Button(onClick = { quit(true) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Unload and close", symbol = "■", note = "Take the models off the NPU, then close the app") }
+                Button(onClick = { quit(true) }, enabled = !closing && nasJob == null, modifier = Modifier.whyOff(off(closing to "Closing…", (nasJob != null) to "The NAS is running a job with these models. Keep them loaded, or stop the job first."))) { BtnLabel("Unload and close", symbol = "■", note = "Take the models off the NPU, then close the app") }
             } else {
                 Button(onClick = { quit(false) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Close", symbol = "⏻", note = "Close the app") }
             }

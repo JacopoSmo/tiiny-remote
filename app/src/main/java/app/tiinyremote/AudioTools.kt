@@ -576,7 +576,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
 
     // Separate tracks come only from SongGeneration's own port: not for AceStep or YuE2.
     val t = if (sm.yue || (sm.plain && type == "separate")) "mixed" else type
-    val secs = seconds.coerceIn(15, sm.maxSeconds)
+    val secs = seconds.coerceIn(15, maxOf(15, sm.maxSeconds))
     val vocals = t != "bgm"
     val usePreview = preview && !sm.plain && t != "separate"
 
@@ -686,8 +686,8 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         LabelRow("Length", fmtLen(secs) + " · up to ${fmtLen(sm.maxSeconds)}")
         Slider(
             value = secs.toFloat(),
-            onValueChange = { seconds = (Math.round(it / 5f) * 5).coerceIn(15, sm.maxSeconds) },
-            valueRange = 15f..sm.maxSeconds.toFloat(),
+            onValueChange = { seconds = (Math.round(it / 5f) * 5).coerceIn(15, maxOf(15, sm.maxSeconds)) },
+            valueRange = 15f..maxOf(15, sm.maxSeconds).toFloat(),
         )
         if (!sm.plain && secs >= 240) Hint("4 minutes and more: the model composes its full-length arrangement.")
     }
