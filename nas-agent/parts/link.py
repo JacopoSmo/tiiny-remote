@@ -17,6 +17,25 @@ SSH_KEY = os.path.join(SSH_DIR, "id_ed25519")
 SSH_HOSTS = os.path.join(SSH_DIR, "known_hosts")
 SSH_PORT = 3588
 TEMP_EVERY_S = 60
+# While the NPU works, the temperature moves within seconds: read every 20 s then (2.9.16), a minute when idle.
+TEMP_BUSY_S = 20
+TEMP_BUSY = {"until": 0.0}  # the app said the NPU is busy (GET /temps?busy=1): fast until then
+
+
+def temp_pause():
+    """Seconds until the next reading: 20 while the NPU is busy (the app said so in the last 90 s, or the agent's own
+    last status reading of the last two minutes shows 10% or more), else 60."""
+    now = time.time()
+    if now < TEMP_BUSY["until"]:
+        return TEMP_BUSY_S
+    try:
+        rows = TELEMETRY.get("rows") or []
+        last = rows[-1] if rows else None
+        if last and now - last[0] < 120 and isinstance(last[2], (int, float)) and last[2] >= 10:
+            return TEMP_BUSY_S
+    except Exception:  # noqa: BLE001
+        pass
+    return TEMP_EVERY_S
 TEMP_KEEP_S = 24 * 3600
 # What the key may do on the Tiiny: one line per sensor, "chip device label millidegrees".
 TEMP_COMMAND = ("for f in /sys/class/hwmon/hwmon*/temp*_input; do d=${f%/*}; printf '%s %s %s %s\\n' "
@@ -262,7 +281,11 @@ def temps_loop():
                         ssh_master_stop()
         except Exception as e:
             log(f"Temperatures: {e}")
-        time.sleep(TEMP_EVERY_S)
+        # In steps of 5 s, so a Tiiny that starts working is read sooner than the minute just begun.
+        waited = 0
+        while waited < temp_pause():
+            time.sleep(5)
+            waited += 5
 
 
 def public_temps():

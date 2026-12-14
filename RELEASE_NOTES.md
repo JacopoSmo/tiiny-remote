@@ -10,6 +10,17 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.13** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.37
+
+With NAS agent 2.9.16 (Settings → NAS agent → Update, or the command in nas-agent/README.md).
+
+- **A livelier temperature:** while the Tiiny's NPU works, the NAS agent reads the temperatures every 20 seconds and
+  the app fetches them as often; when it idles, once a minute as before. The 🌡 in the status bar could lag by up
+  to two minutes, so a short answer passed without the number moving.
+- **WireGuard with a new profile heals by itself:** asked to switch on, the app now takes a VPN that newly appears
+  (and isn't one it knows as another app's) for WireGuard and learns its new address. Before, it kept waiting for
+  the old address and said "WireGuard didn't switch the VPN on" although it had.
+
 ## What's new in 5.8.36
 
 With NAS agent 2.9.15 (Settings → NAS agent → Update, or the command in nas-agent/README.md).
