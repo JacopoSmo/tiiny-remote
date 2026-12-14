@@ -17,6 +17,9 @@ With NAS agent 2.9.16 (Settings → NAS agent → Update, or the command in nas-
 - **A livelier temperature:** while the Tiiny's NPU works, the NAS agent reads the temperatures every 20 seconds and
   the app fetches them as often; when it idles, once a minute as before. The 🌡 in the status bar could lag by up
   to two minutes, so a short answer passed without the number moving.
+- **WireGuard with a new profile heals by itself:** asked to switch on, the app now takes a VPN that newly appears
+  (and isn't one it knows as another app's) for WireGuard and learns its new address. Before, it kept waiting for
+  the old address and said "WireGuard didn't switch the VPN on" although it had.
 
 ## What's new in 5.8.36
 

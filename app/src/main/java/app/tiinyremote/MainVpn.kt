@@ -178,7 +178,11 @@ internal suspend fun MainViewModel.waitForVpn(up: Boolean, before: Set<String>, 
     for (i in 0 until seconds * 2) {
         delay(500)
         val now = Vpn.addresses(app)
-        val ok = if (wgAddrs.isNotEmpty()) Vpn.wireGuardOn(app, wgAddrs, otherAddrs) == up
+        val ok = if (wgAddrs.isNotEmpty()) Vpn.wireGuardOn(app, wgAddrs, otherAddrs) == up ||
+            // A new WireGuard profile has a new address (5.8.37): asked to come on, and a VPN appeared that wasn't
+            // there before and isn't one known as another app's. That is WireGuard; its address is learnt anew
+            // right after. (It counted as "didn't switch" until Forget the learnt address was tapped.)
+            (up && now.isNotEmpty() && now != before && now.none { it in otherAddrs })
         else if (up) now.isNotEmpty() && now != before else now.isEmpty() || now != before
         if (ok) return true
     }
