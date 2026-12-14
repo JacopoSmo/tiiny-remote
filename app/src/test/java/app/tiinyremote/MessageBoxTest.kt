@@ -1,0 +1,63 @@
+package app.tiinyremote
+
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+
+/**
+ * The message box keeps the cursor while you type (reported on 5.8.36, a tall phone with an on-screen keyboard: in
+ * Chat and Code the keyboard closed at the first character). Typed one character at a time, as a keyboard does.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+@ConscryptMode(ConscryptMode.Mode.OFF)
+class MessageBoxTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    @Before
+    fun setUp() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(ctx)
+    }
+
+    @After
+    fun tearDown() {
+        scenario?.close()
+    }
+
+    private fun typeInto(tab: Int) {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        ctx.getSharedPreferences("nav", android.content.Context.MODE_PRIVATE).edit().putInt("last_tab", tab).commit()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        rule.waitForIdle()
+        // The message box is the last input on the page.
+        val box = rule.onAllNodes(hasSetTextAction()).onLast()
+        box.performClick()
+        rule.waitForIdle()
+        box.assertIsFocused()
+        for (ch in listOf("H", "i", " ", "x")) {
+            rule.onAllNodes(hasSetTextAction()).onLast().performTextInput(ch)
+            rule.waitForIdle()
+            rule.onAllNodes(hasSetTextAction()).onLast().assertIsFocused()
+        }
+    }
+
+    @Test @Config(qualifiers = "w400dp-h900dp") fun chatTall() = typeInto(2)
+    @Test @Config(qualifiers = "w400dp-h900dp") fun codeTall() = typeInto(8)
+    @Test @Config(qualifiers = "w400dp-h420dp") fun chatSquare() = typeInto(2)
+    @Test @Config(qualifiers = "w400dp-h420dp") fun codeSquare() = typeInto(8)
+}
