@@ -10,6 +10,17 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.13** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.39
+
+No new NAS agent: 2.9.16 stays.
+
+- **WireGuard is learnt only with proof (a repair of 5.8.37):** 5.8.37 took any VPN that appeared after asking
+  WireGuard on for WireGuard. With a second VPN app on the phone (a tracker protection) that one could come back on
+  at that moment and be learnt instead; the app then tried in vain to switch it off at home. Now an address is
+  learnt as WireGuard's only when the Tiiny answers through it while you're away from home. A VPN that is on
+  without the app having asked, and isn't the known WireGuard one, is remembered as another app's and never taken
+  for WireGuard. At home, a VPN that isn't told apart yet is no longer switched off by itself.
+
 ## What's new in 5.8.38
 
 No new NAS agent: 2.9.16 stays.

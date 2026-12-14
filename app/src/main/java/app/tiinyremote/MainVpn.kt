@@ -33,13 +33,44 @@ fun MainViewModel.forgetWireGuard(why: String) {
     otherAddrs = emptySet()
     stuckOnce = null
     vpnPrefs.edit().remove("wg_addresses").remove("other_addresses").apply()
-    log("WireGuard's learnt address is forgotten ($why). Until the app has switched the tunnel once, a VPN that's on is taken for WireGuard, but doesn't count for unlocking.")
+    log("WireGuard's learnt address is forgotten ($why). Until the app has switched the tunnel on away from home and the Tiiny answered through it, a VPN that's on is taken for WireGuard, but doesn't count for unlocking and isn't switched off by itself at home.")
     updateVpnStatus()
+}
+
+/**
+ * A VPN that is on, isn't WireGuard's known one, and that the app didn't just ask for: another app's (a tracker
+ * protection, say). Its address is remembered, so it is never taken for WireGuard (5.8.39). 5.8.37 accepted any VPN
+ * that appeared after asking WireGuard on: on 14 Dec the tracker protection came back on at that moment and was
+ * learnt as WireGuard, and the app then tried in vain to switch it off at home.
+ */
+private fun MainViewModel.noteOtherVpn() {
+    if (wgAddrs.isEmpty() || _state.value.vpn.switching) return
+    val now = Vpn.addresses(app)
+    if (now.isEmpty() || now.any { it in wgAddrs } || otherAddrs.containsAll(now)) return
+    otherAddrs = (otherAddrs + now).toList().takeLast(16).toSet()
+    vpnPrefs.edit().putStringSet("other_addresses", otherAddrs).apply()
+    log("A VPN with another address than WireGuard's is on (${now.joinToString(", ")}): remembered as another app's, so it's never taken for WireGuard.")
+}
+
+/**
+ * Proof that the VPN that is on leads home: the phone is on no Wi-Fi with the Tiiny's address range, and the Tiiny's
+ * address still takes a connection. Only WireGuard's tunnel can do that; another app's VPN doesn't reach your home.
+ * At home this can't be told, so nothing is learnt there.
+ */
+internal suspend fun MainViewModel.tunnelProved(): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val st = settings
+    runCatching {
+        if (Vpn.homeSeen(app, st.tiinyUrl, st.tiinyUrlAlt) != Vpn.HomeSeen.NOT_THERE) return@runCatching false
+        val u = java.net.URL(TiinyApi.normalize(st.tiinyUrl))
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(u.host, if (u.port > 0) u.port else u.defaultPort), 2500) }
+        true
+    }.getOrDefault(false)
 }
 
 fun MainViewModel.updateVpnStatus() {
     val ctx = app
     val st = settings
+    noteOtherVpn()
     val wg = Vpn.wireGuardOn(ctx, wgAddrs, otherAddrs)
     val status = VpnStatus(
         wireguardInstalled = Vpn.installed(ctx),
@@ -81,7 +112,9 @@ internal fun MainViewModel.autoVpn(reachable: Boolean) {
     }
     if (autoGaveUp) return
     when {
-        v.onHome == true && v.active && st.vpnOffAtHome -> switchVpn(false, "you're on your home network")
+        // Only a VPN known to be WireGuard's (5.8.39): one not told apart yet may be another app's, which WireGuard
+        // can't switch off (three asks, WireGuard opened, "didn't switch the VPN off").
+        v.onHome == true && v.active && v.known && st.vpnOffAtHome -> switchVpn(false, "you're on your home network")
         // Not while another VPN is on and the Tiiny answers through it (13 Dec: nine tries in a day against a
         // working tunnel the app didn't know, each opening WireGuard and failing).
         v.onHome == false && !v.active && !(v.other && reachable) -> switchVpn(true, "you're away from your home network")
@@ -137,7 +170,14 @@ internal fun MainViewModel.switchVpn(up: Boolean, reason: String?) {
         updateVpnStatus()
         if (done) {
             // Android runs one VPN at a time: what's up now at WireGuard's request is WireGuard (and what went away was).
-            if (up) learnWireGuard(Vpn.addresses(app), "now that it came on")
+            // Learnt only with proof (5.8.39): what came on may be another app's VPN that reconnected just then.
+            if (up) {
+                val now = Vpn.addresses(app)
+                if (now.isNotEmpty() && now != wgAddrs && now.none { it in wgAddrs }) {
+                    if (tunnelProved()) learnWireGuard(now, "now that it came on and the Tiiny answers through it")
+                    else log("  A VPN came on (${now.joinToString(", ")}), but it isn't learnt as WireGuard's: that takes the Tiiny answering through it while you're away from home.")
+                }
+            }
             else if (wgAddrs.isEmpty() && Vpn.addresses(app).isEmpty()) learnWireGuard(before, "now that it went off")
             log("VPN is $what.")
             if (reason == null) toast("VPN $what")
@@ -182,7 +222,8 @@ internal suspend fun MainViewModel.waitForVpn(up: Boolean, before: Set<String>, 
             // A new WireGuard profile has a new address (5.8.37): asked to come on, and a VPN appeared that wasn't
             // there before and isn't one known as another app's. That is WireGuard; its address is learnt anew
             // right after. (It counted as "didn't switch" until Forget the learnt address was tapped.)
-            (up && now.isNotEmpty() && now != before && now.none { it in otherAddrs })
+            // 5.8.39: only with proof that it leads home (see [tunnelProved]); asked at most a few times a wait.
+            (up && now.isNotEmpty() && now != before && now.none { it in wgAddrs } && i % 4 == 3 && tunnelProved())
         else if (up) now.isNotEmpty() && now != before else now.isEmpty() || now != before
         if (ok) return true
     }
