@@ -22,6 +22,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.37" to listOf(
+            Item("🌡", "A livelier temperature", "Read every 20 seconds while the NPU works, once a minute when it idles (NAS agent 2.9.16)."),
+        ),
         "5.8.36" to listOf(
             Item("⚠", "NPU faults in the Telemetry graph", "A ⚠ on the time scale where the NPU faulted; tap it for the values then, the fault's name and the models loaded (NAS agent 2.9.15)."),
             Item("🔬", "A fault isn't the model's failure", "Quality test on the NAS: answers lost to an NPU fault are asked once more.", "tests", "Test"),

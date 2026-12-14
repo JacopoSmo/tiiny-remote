@@ -96,7 +96,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _stats.value = withContext(Dispatchers.IO) {
             val st = Stats.read(s.settings)
             // The Tiiny itself doesn't hand out its temperatures; the NAS agent (2.1+) reads them, once set up.
-            val t = if (st.temps.isEmpty()) NasTempsCache.get { AutoStore(app).connectors() } else null
+            val t = if (st.temps.isEmpty()) NasTempsCache.get(busy = (st.npuUtil ?: 0.0) >= 10) { AutoStore(app).connectors() } else null
             if (t != null && t.state == "ready" && t.temps.isNotEmpty())
                 st.copy(temps = t.temps, npuTempC = st.npuTempC ?: t.temps.first().second)
             else st

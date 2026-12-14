@@ -1526,6 +1526,25 @@ class FaultsKept(unittest.TestCase):
                 self.assertEqual(1, len(agent.public_telemetry(1)["faults"]))
 
 
+class TempPause(unittest.TestCase):
+    """2.9.16: every 20 s while the NPU works, a minute when it idles."""
+
+    def test_idle_is_a_minute(self):
+        with mock.patch.dict(agent.TEMP_BUSY, {"until": 0.0}), mock.patch.dict(agent.TELEMETRY, {"rows": [[agent.time.time(), 55, 0.0]]}):
+            self.assertEqual(60, agent.temp_pause())
+
+    def test_the_app_says_busy(self):
+        with mock.patch.dict(agent.TEMP_BUSY, {"until": agent.time.time() + 50}), mock.patch.dict(agent.TELEMETRY, {"rows": []}):
+            self.assertEqual(20, agent.temp_pause())
+
+    def test_the_agents_own_reading_says_busy_only_while_fresh(self):
+        with mock.patch.dict(agent.TEMP_BUSY, {"until": 0.0}):
+            with mock.patch.dict(agent.TELEMETRY, {"rows": [[agent.time.time() - 30, 60, 85.0]]}):
+                self.assertEqual(20, agent.temp_pause())
+            with mock.patch.dict(agent.TELEMETRY, {"rows": [[agent.time.time() - 600, 60, 85.0]]}):
+                self.assertEqual(60, agent.temp_pause())
+
+
 class MailPin(unittest.TestCase):
     def test_pinned_first_then_must_match(self):
         with mock.patch.object(agent, "MAIL_PINS", os.path.join(tempfile.mkdtemp(), "pins.json")):

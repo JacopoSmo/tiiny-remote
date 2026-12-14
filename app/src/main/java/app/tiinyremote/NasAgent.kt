@@ -442,8 +442,9 @@ object NasAgent {
      * The Tiiny's temperatures as the agent last read them (agent 2.1+), with what's needed to set that up: [NasTemps].
      * An older agent: null.
      */
-    fun temps(c: Connectors, log: Boolean = false): NasTemps? = try {
-        NasTemps.from(JSONObject(call(c, "GET", "/temps", log = log).second))
+    fun temps(c: Connectors, log: Boolean = false, busy: Boolean = false): NasTemps? = try {
+        // busy: the phone sees the NPU working, so the agent reads every 20 s for a while (agent 2.9.16; older ones ignore it).
+        NasTemps.from(JSONObject(call(c, "GET", if (busy) "/temps?busy=1" else "/temps", log = log).second))
     } catch (e: MediaException) {
         if (e.message?.contains("HTTP 404") == true) null else throw e
     }
@@ -471,7 +472,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.15"
+    const val NEWEST = "2.9.16"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)
@@ -683,16 +684,19 @@ data class NasTemps(
     }
 }
 
-/** The agent's temperature reading, fetched at most once a minute while the app watches the Tiiny. */
+/**
+ * The agent's temperature reading, fetched at most once a minute while the app watches the Tiiny, and every 20 s
+ * while the NPU is [busy] (5.8.37: a short answer passed without the number moving).
+ */
 object NasTempsCache {
     @Volatile private var last: NasTemps? = null
     @Volatile private var at = 0L
 
-    fun get(connectors: () -> Connectors): NasTemps? {
+    fun get(busy: Boolean = false, connectors: () -> Connectors): NasTemps? {
         val now = System.currentTimeMillis()
-        if (now - at > 60_000) {
+        if (now - at > if (busy) 20_000 else 60_000) {
             at = now
-            last = runCatching { connectors().takeIf { it.nasReady }?.let { NasAgent.temps(it) } }.getOrNull()
+            last = runCatching { connectors().takeIf { it.nasReady }?.let { NasAgent.temps(it, busy = busy) } }.getOrNull()
         }
         return last
     }
