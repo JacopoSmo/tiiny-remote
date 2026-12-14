@@ -394,54 +394,112 @@ def quality_job(j, say):
             room = min(4 * THINK_ROOM, max(THINK_ROOM, int(s.get("think_room") or THINK_ROOM)))
         except (TypeError, ValueError, OverflowError):
             room = THINK_ROOM
-        for k, t in enumerate(tasks):
-            if t not in todo:
-                continue
-            asked.add(t["id"])
-            check_stop(jid)
-            say(f"{m['name']} ({i + 1} of {len(models)}), task {k + 1} of {len(tasks)}: {t['title']}")
-            base = int(t.get("max_tokens", 1500))
-            # A fixed seed (2.9.8, sent by the app): the same model gives the same answer next month. Qwen models at
-            # their model card's values (0.3 while thinking is near what Qwen warns makes them repeat), as the app.
-            qwen = "qwen" in m["id"].lower()
-            body = {"model": m["id"], "temperature": (0.6 if thinks else 0.7) if qwen else 0.3, "max_tokens": base + (room if thinks else 0),
-                    "messages": [{"role": "system", "content": s["answer_system"]}, {"role": "user", "content": t["prompt"]}]}
-            if qwen:
-                body["top_p"] = 0.95 if thinks else 0.8
-            if isinstance(s.get("seed"), int):
-                body["seed"] = s["seed"]
-            try:
-                # Streamed: a long think outlasts the Tiiny's 10-minute wait for a silent request.
-                info = {}
-                text, secs = chat_streamed_retry(jid, m["id"], body, lambda _m: None, info=info)
-                no_think = double = False
-                # Ran out of room (no answer, or one cut off at the cap; 2.7.9): twice the room first, then without
-                # thinking (2.5.8), each marked, as the app does.
-                if thinks and (not text or info.get("finish") == "length") and room < 2 * THINK_ROOM:
-                    log(f"Quality test: {m['name']}, {t['title']}: the thinking used up its room; asked again with twice the room")
-                    info = {}
-                    text2, secs2 = chat_streamed_retry(jid, m["id"], dict(body, max_tokens=base + 2 * THINK_ROOM), lambda _m: None, info=info)
-                    secs += secs2
-                    text, double = text2, True
-                if thinks and (not text or info.get("finish") == "length"):
-                    check_stop(jid)
-                    log(f"Quality test: {m['name']}, {t['title']}: the thinking used up all its room; asked again without thinking")
-                    again = dict(body, max_tokens=base)
-                    thinking_off(again, m["id"])
-                    text, secs2 = chat_streamed_retry(jid, m["id"], again, lambda _m: None)
-                    secs += secs2
-                    no_think, double = True, False
-                if not text:
-                    raise RuntimeError("an empty answer" + (", also without thinking" if no_think else ""))
-                answers.append({"task": t["id"], "model": m["name"], "text": text, "secs": secs,
-                                **({"no_think": True} if no_think else {}), **({"double_room": True} if double else {})})
-            except (Stopped, NightOver):
-                raise
-            except Exception as e:
-                check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
-                log(f"Quality test: {m['name']}, {t['title']}: no answer ({e})")
-                answers.append({"task": t["id"], "model": m["name"], "text": "", "secs": 0.0})
+        # Answers lost to an NPU fault aren't the model's (2.9.15; 13 Dec: two empty answers within seconds, then the
+        # Tiiny reported its fault, and both stood as "no answer"). What failed in the minute before a fault is taken
+        # back and asked once more when the NPU is up again; a second fault with the same model leaves its open tasks
+        # marked "npu_fault" instead.
+        queue = [t for t in tasks if t in todo]
+        failed_at, faults, since = {}, 0, time.time()
+
+        def lost_to_fault():
+            """After a failed answer: was it an NPU fault? Then its losses go back into the queue (once). False: stop
+            asking this model (its open tasks are marked)."""
+            nonlocal faults, since
+            f = npu_fault(since)
+            if not f:
+                return True
+            at = f["at"] / 1000.0
+            since = max(time.time(), at) + 1
+            faults += 1
+            lost = [x for x in answers if x["model"] == m["name"] and not x["text"] and failed_at.get(x["task"], 0) >= at - 60]
+            again = [t for t in tasks if any(x["task"] == t["id"] for x in lost)]
+            for x in lost:
+                answers.remove(x)
+            if faults == 1:
+                log(f"Quality test: the Tiiny's NPU reported a fault ({f.get('code') or 'no name'}) while {m['name']} answered: "
+                    f"{len(again)} answer(s) lost to it aren't counted and are asked once more")
+                try:
+                    only_loaded(jid, [m["id"]], say)
+                    queue.extend(t for t in again if t not in queue[pos[0]:])
+                    return True
+                except (Stopped, NightOver):
+                    raise
+                except Exception as e:
+                    check_stop(jid, False)
+                    log(f"Quality test: {m['name']} couldn't be loaded again after the fault ({e})")
+            else:
+                log(f"Quality test: a second NPU fault with {m['name']}: its open tasks stay open, marked as an NPU fault")
+            for t in again + [t for t in queue[pos[0]:] if t not in again]:
+                answers.append({"task": t["id"], "model": m["name"], "text": "", "secs": 0.0, "npu_fault": True})
+            del queue[pos[0]:]
             keep()
+            return False
+        pos = [0]
+        checked_end = False
+        while True:
+            while pos[0] < len(queue):
+                t = queue[pos[0]]
+                pos[0] += 1
+                k = tasks.index(t)
+                asked.add(t["id"])
+                check_stop(jid)
+                say(f"{m['name']} ({i + 1} of {len(models)}), task {k + 1} of {len(tasks)}: {t['title']}")
+                base = int(t.get("max_tokens", 1500))
+                # A fixed seed (2.9.8, sent by the app): the same model gives the same answer next month. Qwen models at
+                # their model card's values (0.3 while thinking is near what Qwen warns makes them repeat), as the app.
+                qwen = "qwen" in m["id"].lower()
+                body = {"model": m["id"], "temperature": (0.6 if thinks else 0.7) if qwen else 0.3, "max_tokens": base + (room if thinks else 0),
+                        "messages": [{"role": "system", "content": s["answer_system"]}, {"role": "user", "content": t["prompt"]}]}
+                if qwen:
+                    body["top_p"] = 0.95 if thinks else 0.8
+                if isinstance(s.get("seed"), int):
+                    body["seed"] = s["seed"]
+                try:
+                    # Streamed: a long think outlasts the Tiiny's 10-minute wait for a silent request.
+                    info = {}
+                    text, secs = chat_streamed_retry(jid, m["id"], body, lambda _m: None, info=info)
+                    no_think = double = False
+                    # Ran out of room (no answer, or one cut off at the cap; 2.7.9): twice the room first, then without
+                    # thinking (2.5.8), each marked, as the app does.
+                    if thinks and (not text or info.get("finish") == "length") and room < 2 * THINK_ROOM:
+                        log(f"Quality test: {m['name']}, {t['title']}: the thinking used up its room; asked again with twice the room")
+                        info = {}
+                        text2, secs2 = chat_streamed_retry(jid, m["id"], dict(body, max_tokens=base + 2 * THINK_ROOM), lambda _m: None, info=info)
+                        secs += secs2
+                        text, double = text2, True
+                    if thinks and (not text or info.get("finish") == "length"):
+                        check_stop(jid)
+                        log(f"Quality test: {m['name']}, {t['title']}: the thinking used up all its room; asked again without thinking")
+                        again = dict(body, max_tokens=base)
+                        thinking_off(again, m["id"])
+                        text, secs2 = chat_streamed_retry(jid, m["id"], again, lambda _m: None)
+                        secs += secs2
+                        no_think, double = True, False
+                    if not text:
+                        raise RuntimeError("an empty answer" + (", also without thinking" if no_think else ""))
+                    answers.append({"task": t["id"], "model": m["name"], "text": text, "secs": secs,
+                                    **({"no_think": True} if no_think else {}), **({"double_room": True} if double else {})})
+                except (Stopped, NightOver):
+                    raise
+                except Exception as e:
+                    check_stop(jid, False)  # "Stop now" cuts the request: a stop, not a failure (2.9.12)
+                    log(f"Quality test: {m['name']}, {t['title']}: no answer ({e})")
+                    answers.append({"task": t["id"], "model": m["name"], "text": "", "secs": 0.0})
+                    failed_at[t["id"]] = time.time()
+                    if not lost_to_fault():
+                        break
+                keep()
+            # The Tiiny reports a fault only once its NPU is up again: answers that failed in the last minute get one
+            # look half a minute later, before the next model is loaded.
+            if checked_end or not any(time.time() - v < 90 for v in failed_at.values()):
+                break
+            checked_end = True
+            for _ in range(6):
+                check_stop(jid)
+                time.sleep(5)
+            before = len(queue)
+            if not lost_to_fault() or len(queue) == before:
+                break
         # Done with this model: out of the way, so the next one (and the grader) loads into free room.
         if m["id"] != judge["id"]:
             try:

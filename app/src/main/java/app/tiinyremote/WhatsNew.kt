@@ -22,6 +22,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.36" to listOf(
+            Item("⚠", "NPU faults in the Telemetry graph", "A ⚠ on the time scale where the NPU faulted; tap it for the values then, the fault's name and the models loaded (NAS agent 2.9.15)."),
+            Item("🔬", "A fault isn't the model's failure", "Quality test on the NAS: answers lost to an NPU fault are asked once more.", "tests", "Test"),
+            Item("🌡", "Heat colours, one scale", "Orange from 70 °C, red from 80 °C, in the status bar and the panel alike."),
+        ),
         "5.8.35" to listOf(
             Item("📈", "Telemetry: touch the graph", "Hold a finger on it for the values at that moment. Thinner curves, a grid with times, hidden curves stay faint."),
             Item("💬", "Notes in front of every window", "Ten windows showed a long-press note behind themselves; they also got a ✕ in the title."),

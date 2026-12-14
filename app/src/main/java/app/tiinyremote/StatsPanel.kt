@@ -251,11 +251,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     Text(
                         "🌡 " + fmt(t, "°C"),
                         style = MaterialTheme.typography.labelMedium,
-                        color = when {
-                            t >= 85 -> Color(0xFFE53935)
-                            t >= 70 -> Color(0xFFFB8C00)
-                            else -> MaterialTheme.colorScheme.onSurface
-                        },
+                        color = heatColour(t) ?: MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -452,11 +448,11 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         Row {
                             Stat("CPU RAM", st?.ramUsedGb?.let { u -> st?.ramTotalGb?.let { t -> "${gbText(u)} / ${gbText(t)} GB" } } ?: fmt(st?.memPct, "%"), Modifier.weight(1f))
                             // Beside it, the Tiiny's storage: what's free of all (under 10 GB free in red).
-                            if (df != null && dt != null) Stat("Storage free", "${Math.round(df)} / ${Math.round(dt)} GB", Modifier.weight(1f), hot = df < 10)
+                            if (df != null && dt != null) Stat("Storage free", "${Math.round(df)} / ${Math.round(dt)} GB", Modifier.weight(1f), heat = if (df < 10) Color(0xFFE53935) else null)
                             else Spacer(Modifier.weight(1f))
                         }
                         if (st?.npuTempC != null || st?.npuPowerW != null) Row {
-                            if (st?.npuTempC != null) Stat("Hottest sensor", fmt(st.npuTempC, " °C"), Modifier.weight(1f), hot = st.npuTempC > 80)
+                            if (st?.npuTempC != null) Stat("Hottest sensor", fmt(st.npuTempC, " °C"), Modifier.weight(1f), heat = heatColour(st.npuTempC))
                             else Spacer(Modifier.weight(1f))
                             if (st?.npuPowerW != null) Stat("NPU power", fmt(st.npuPowerW, " W", 1), Modifier.weight(1f))
                             else Spacer(Modifier.weight(1f))
@@ -471,7 +467,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                                     Text(
                                         fmt(t, " °C", 1),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (t > 80) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                                        color = heatColour(t) ?: MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             }
@@ -505,7 +501,19 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
 }
 
 @Composable
-private fun Stat(label: String, value: String, modifier: Modifier, hot: Boolean = false) {
+/**
+ * One scale for a temperature everywhere (5.8.36: the status bar had orange from 70 and red from 85, the panel red
+ * above 80 and no orange): orange from 70 °C, red from [SpeedRecord.HOT_C] (80 °C, where the tests count a run as
+ * "hot"). Null: no colour of its own. The heat alert keeps your own limit.
+ */
+fun heatColour(t: Double): Color? = when {
+    t >= SpeedRecord.HOT_C -> Color(0xFFE53935)
+    t >= 70 -> Color(0xFFFB8C00)
+    else -> null
+}
+
+@Composable
+private fun Stat(label: String, value: String, modifier: Modifier, heat: Color? = null) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
@@ -513,7 +521,7 @@ private fun Stat(label: String, value: String, modifier: Modifier, hot: Boolean 
             style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            color = if (hot) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            color = heat ?: MaterialTheme.colorScheme.onSurface,
         )
     }
 }

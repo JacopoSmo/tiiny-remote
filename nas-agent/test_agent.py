@@ -1469,6 +1469,63 @@ class PerTaskGraders(unittest.TestCase):
         self.assertEqual({"sum": "C"}, out["raw"]["judges2"])
 
 
+class LostToNpuFault(unittest.TestCase):
+    """2.9.15: an answer that failed right before an NPU fault isn't the model's: asked once more."""
+
+    def run_job(self, replies, faults):
+        A, C = {"id": "x/A", "name": "A"}, {"id": "x/C", "name": "C"}
+        tasks = [{"id": "t1", "title": "One", "prompt": "p", "rubric": "r"}, {"id": "t2", "title": "Two", "prompt": "p", "rubric": "r"}]
+        s = {"models": [A], "judge": C, "tasks": tasks, "answer_system": "", "order": {"t1": ["A"], "t2": ["A"]}}
+        it = iter(replies)
+
+        def chat(jid, model, body, say, timeout=1800, info=None):
+            r = next(it)
+            if isinstance(r, Exception):
+                raise r
+            return r, 1.0
+        fl = iter(faults)
+        with mock.patch.object(agent, "only_loaded") as loaded, mock.patch.object(agent, "check_stop"), \
+                mock.patch.object(agent, "thinking_mode", return_value="none"), mock.patch.object(agent, "call"), \
+                mock.patch.object(agent, "chat_streamed_retry", side_effect=chat), mock.patch.object(agent.time, "sleep"), \
+                mock.patch.object(agent, "npu_fault", side_effect=lambda since: next(fl, None)), \
+                mock.patch.object(agent, "grade_task", return_value="A: 9"), mock.patch.object(agent, "partial_keep"), \
+                mock.patch.object(agent, "partial_of", return_value={}):
+            out, _ = agent.quality_job({"id": "j", "spec": s}, lambda m: None)
+        return out["raw"]["answers"], loaded.call_count
+
+    def test_lost_answer_is_asked_again(self):
+        now = agent.time.time()
+        answers, loads = self.run_job(["first", RuntimeError("an empty answer"), "second"], [{"at": int(now * 1000), "code": "backend_failure"}])
+        self.assertEqual({"t1": "first", "t2": "second"}, {a["task"]: a["text"] for a in answers})
+        self.assertEqual(3, loads)  # at the start, again after the fault, and the grader
+
+    def test_plain_failure_stays_no_answer(self):
+        answers, loads = self.run_job(["first", RuntimeError("an empty answer")], [])
+        self.assertEqual({"t1": "first", "t2": ""}, {a["task"]: a["text"] for a in answers})
+        self.assertFalse(any(a.get("npu_fault") for a in answers))
+
+    def test_second_fault_marks_the_open_tasks(self):
+        now = agent.time.time()
+        f = {"at": int(now * 1000), "code": "x"}
+        answers, _ = self.run_job([RuntimeError("e"), RuntimeError("e")], [f, f])
+        self.assertTrue(all(a["text"] == "" and a.get("npu_fault") for a in answers))
+        self.assertEqual({"t1", "t2"}, {a["task"] for a in answers})
+
+
+class FaultsKept(unittest.TestCase):
+    def test_kept_once_and_handed_out(self):
+        d = tempfile.mkdtemp()
+        with mock.patch.object(agent, "FAULTS_F", os.path.join(d, "f.jsonl")), mock.patch.dict(agent.FAULTS, {"rows": None}):
+            at = agent.time.time() - 100
+            agent.fault_keep(at, {"code": "backend_failure", "message": "The NPU backend failed."}, frozenset({"x/Sage"}))
+            agent.fault_keep(at, {"code": "backend_failure", "message": "again"}, None)
+            rows = agent.fault_rows()
+            self.assertEqual(1, len(rows))
+            self.assertEqual(("backend_failure", ["Sage"]), (rows[0]["code"], rows[0]["models"]))
+            with mock.patch.dict(agent.TELEMETRY, {"rows": []}):
+                self.assertEqual(1, len(agent.public_telemetry(1)["faults"]))
+
+
 class MailPin(unittest.TestCase):
     def test_pinned_first_then_must_match(self):
         with mock.patch.object(agent, "MAIL_PINS", os.path.join(tempfile.mkdtemp(), "pins.json")):
