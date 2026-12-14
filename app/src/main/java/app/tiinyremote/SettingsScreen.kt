@@ -644,10 +644,10 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             // A new WireGuard profile has a new address: the one learnt before would make it "another VPN".
             if (s.vpn.known || s.vpn.other) {
                 Explain((if (s.vpn.other) "A VPN is on that the app doesn't take for WireGuard. " else "") +
-                    "The app knows WireGuard by its tunnel's address, learnt when it switched the tunnel. After a new WireGuard profile, forget it; " +
-                    "the app learns the new one the next time it switches the VPN itself.")
+                    "The app knows WireGuard by its tunnel's address, learnt when it switched the tunnel on away from home and the Tiiny answered through it. " +
+                    "After a new WireGuard profile, forget it; the app learns the new one the next time that happens.")
                 DangerButton("Forget the learnt address", onClick = { vm.forgetWireGuard("you asked") }, twice = true, symbol = "⌫",
-                    note = "Forget which VPN address is WireGuard's; learnt again when the app next switches the VPN. Tap twice")
+                    note = "Forget which VPN address is WireGuard's; learnt again when the app next switches the VPN on away from home. Tap twice")
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Switch the VPN on automatically when I'm away from home (or the Tiiny can't be reached)", modifier = Modifier.weight(1f))
