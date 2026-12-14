@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -39,7 +40,30 @@ class FieldFocusTest {
                 "comes" -> androidx.compose.material3.OutlinedTextField(v, { v = it }, trailingIcon = if (v.isNotEmpty()) x else null)
                 "always" -> androidx.compose.material3.OutlinedTextField(v, { v = it }, trailingIcon = { if (v.isNotEmpty()) Text("x") })
                 "none" -> androidx.compose.material3.OutlinedTextField(v, { v = it })
-                else -> OutlinedTextField(v, { v = it }) // the app's own, with its ✕
+                "own" -> OutlinedTextField(v, { v = it }) // the app's own, with its ✕
+                // The message row, piece by piece (5.8.41): which piece takes the cursor away?
+                else -> AppTheme {
+                    androidx.compose.foundation.layout.Column {
+                        androidx.compose.material3.IconButton(onClick = {}) { Text("first") }
+                        androidx.compose.foundation.layout.Row {
+                            androidx.compose.material3.IconButton(onClick = {}, modifier = androidx.compose.ui.Modifier.hint("Attach")) { Text("+") }
+                            OutlinedTextField(
+                                v, { v = it }, placeholder = { Text("Message") }, maxLines = 5,
+                                modifier = androidx.compose.ui.Modifier.weight(1f).then(
+                                    if ("key" in kind) androidx.compose.ui.Modifier.onPreviewKeyEvent { false } else androidx.compose.ui.Modifier),
+                                trailingIcon = if (v.isNotEmpty()) { { ClearX(true, { v = "" }) } } else null,
+                            )
+                            if ("edit" in kind) androidx.compose.material3.IconButton(onClick = {}, enabled = v.isNotBlank(),
+                                modifier = androidx.compose.ui.Modifier.hint("Improve").then(androidx.compose.ui.Modifier.whyOff(off(v.isBlank() to "Type first.")))) { Text("e") }
+                            if ("swap" in kind) {
+                                if (v.isBlank()) androidx.compose.material3.IconButton(onClick = {}) { Text("mic") }
+                                else androidx.compose.material3.Button(onClick = {}) { BtnLabel("Send", symbol = "▶", note = "Send it") }
+                            }
+                            if ("send" in kind) androidx.compose.material3.Button(onClick = {}, enabled = v.isNotBlank(),
+                                modifier = androidx.compose.ui.Modifier.whyOff(off(v.isBlank() to "Type first."))) { BtnLabel("Send", symbol = "▶", note = "Send it") }
+                        }
+                    }
+                }
             }
         }
         rule.waitForIdle()
@@ -56,4 +80,9 @@ class FieldFocusTest {
     @Test fun signAlwaysThere() = type("always")
     @Test fun noSign() = type("none")
     @Test fun appsOwnInput() = type("own")
+    @Test fun rowPlain() = type("row")
+    @Test fun rowWithKeyWatch() = type("row key")
+    @Test fun rowWithImproveGreyed() = type("row edit")
+    @Test fun rowWithMicBecomingSend() = type("row swap")
+    @Test fun rowWithSendGreyed() = type("row send")
 }
