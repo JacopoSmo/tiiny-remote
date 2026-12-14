@@ -49,7 +49,8 @@ class MessageBoxTest {
 
     private fun typeInto(tab: Int) {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        ctx.getSharedPreferences("nav", android.content.Context.MODE_PRIVATE).edit().putInt("last_tab", tab).commit()
+        // Not a first start: the welcome tour would open in front of the page and take the cursor itself.
+        ctx.getSharedPreferences("nav", android.content.Context.MODE_PRIVATE).edit().putInt("last_tab", tab).putBoolean("tour_seen", true).commit()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         rule.waitForIdle()
         // The message box is the last input on the page.
