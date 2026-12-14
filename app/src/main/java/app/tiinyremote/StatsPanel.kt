@@ -500,7 +500,6 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
     }
 }
 
-@Composable
 /**
  * One scale for a temperature everywhere (5.8.36: the status bar had orange from 70 and red from 85, the panel red
  * above 80 and no orange): orange from 70 °C, red from [SpeedRecord.HOT_C] (80 °C, where the tests count a run as
