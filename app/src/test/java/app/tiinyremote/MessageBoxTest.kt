@@ -40,6 +40,13 @@ class MessageBoxTest {
         scenario?.close()
     }
 
+    private fun texts(n: androidx.compose.ui.semantics.SemanticsNode): List<String> =
+        listOfNotNull(
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString(" ") { it.text },
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.joinToString(" "),
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag),
+        ) + n.children.flatMap { texts(it) }
+
     private fun typeInto(tab: Int) {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         ctx.getSharedPreferences("nav", android.content.Context.MODE_PRIVATE).edit().putInt("last_tab", tab).commit()
@@ -59,7 +66,9 @@ class MessageBoxTest {
             val boxFocused = rule.onAllNodes(hasSetTextAction()).onLast().fetchSemanticsNode().config
                 .getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Focused) == true
             if (!boxFocused) throw AssertionError("After typing '$ch' the message box lost the cursor. Focused now: " +
-                (if (focused.isEmpty()) "nothing" else focused.joinToString(" | ") { n -> "#${n.id} ${n.config}" }) +
+                (if (focused.isEmpty()) "nothing" else focused.joinToString(" | ") { n -> "#${n.id} at ${n.boundsInRoot} texts=${texts(n)} parent=${n.parent?.let { texts(it).take(6) }}" }) +
+                " ; roots: " + rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().size +
+                " ; box at " + rule.onAllNodes(hasSetTextAction()).onLast().fetchSemanticsNode().let { "#${it.id} ${it.boundsInRoot}" } +
                 " ; inputs on the page: " + rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().joinToString(" | ") { n -> "#${n.id} ${n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText)}" })
         }
     }
