@@ -662,7 +662,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Explain("Home is recognised by your Wi-Fi having the Tiiny's address range (e.g. 192.168.3.x) and being the network " +
                     "the app remembers as home; no location access is needed. Another Wi-Fi with the same addresses (a hotel, a café) " +
                     "is asked about once (\"Is this home?\"): until you answer, nothing is sent to the Tiiny's address there and the VPN " +
-                    "is left as it is. Automatic switching runs while this app is open and pauses for 10 minutes after " +
+                    "is left as it is. Automatic switching runs while this app is open, within seconds of the Wi-Fi coming or going, and pauses for 10 minutes after " +
                     "you switch the VPN yourself.")
             // A "No" to "Is this home?" can be taken back here: the question then comes again on that Wi-Fi.
             val homeCtx = androidx.compose.ui.platform.LocalContext.current

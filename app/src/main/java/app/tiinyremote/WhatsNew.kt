@@ -22,6 +22,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.40" to listOf(
+            Item("🛡", "Leaving home is seen within seconds", "The VPN switches as soon as the Wi-Fi comes or goes, not at the next check up to minutes later.", "settings", "Settings"),
+        ),
         "5.8.39" to listOf(
             Item("🛡", "WireGuard is learnt only with proof", "Another app's VPN (a tracker protection) can no longer be taken for WireGuard; a repair of 5.8.37.", "settings", "Settings"),
         ),
