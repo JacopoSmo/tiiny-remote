@@ -16,7 +16,10 @@ Download the .apk below on your phone and open it to install or update (or in th
   were left so little room that "74%" stood as three lines and the memory figures vanished. Now the state, 🌡, 🌙
   and ▾ keep the first line and the two meters get the second, across the full width; on a wide screen it stays
   one line. The widths are measured from the texts, so it follows the text size.
-- **The narrow-phone check shows live figures:** it had none, so the status bar's row was never really measured.
+- **The narrow-phone check shows live figures** (it had none, so the status bar's row was never really measured)
+  and now also finds a word clipped without "…". It found two: "Unload" on a loaded model's card and "Translate"
+  in the bottom bar, both with big text on a narrow phone. Both mended: slimmer side padding in the cards' buttons,
+  and the bottom bar's names grow with the text size only a little.
 
 ## What's new in 5.8.41
 
