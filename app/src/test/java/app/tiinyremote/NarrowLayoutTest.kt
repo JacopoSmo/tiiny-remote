@@ -30,7 +30,9 @@ import org.robolectric.annotation.GraphicsMode
  * sliver beside five buttons, broken letter by letter, and "Download" was cut to "Downl"). Every page is opened with
  * sample models in it and each text is measured:
  *  - squeezed: a text of some length left so little width that it breaks into four lines or more;
- *  - cut: a button's word that doesn't fit its button.
+ *  - cut: a button's word that ends in … or is broken across lines. (A word clipped without … can't be told here:
+ *    the layout's own "overflow" mark is set for nearly every text in this test's text measuring.)
+ * Not covered: menus and dialogs (not opened here), and the app's own Size setting.
  * Real text measuring (GraphicsMode NATIVE), else widths mean nothing.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -110,7 +112,7 @@ class NarrowLayoutTest {
                     if (l != null && t.length >= 8 && l.lineCount >= 4 && widthDp < 90) out += "$where: SQUEEZED to ${widthDp.toInt()} dp, ${l.lineCount} lines: \"${t.take(50)}\""
                     // Cut: the word is wider than its place (clipped or ending in …), or one word broken across lines.
                     val ellipsis = l != null && (0 until l.lineCount).any { l.isLineEllipsized(it) }
-                    if (l != null && inButton(n) && t.length <= 24 && (l.didOverflowWidth || ellipsis || (l.lineCount > 1 && ' ' !in t.trim())))
+                    if (l != null && inButton(n) && t.length <= 24 && (ellipsis || (l.lineCount > 1 && ' ' !in t.trim())))
                         out += "$where: CUT in its button (${widthDp.toInt()} dp wide, ${l.lineCount} line(s)${if (ellipsis) ", ends in …" else ""}): \"$t\""
                     if (l != null && "models" in t && " of " in t) out += "SEEN $where: the count line is ${widthDp.toInt()} dp wide in ${l.lineCount} line(s): \"${t.take(60)}\""
                 }
