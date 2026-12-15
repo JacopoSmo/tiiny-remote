@@ -1589,7 +1589,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 val args = try {
                                     JSONObject(call.args.toString().ifBlank { "{}" })
                                 } catch (e: Exception) {
-                                    JSONObject()
+                                    // Said to the model and the log (5.8.43), not run with no arguments.
+                                    ApiLog.add("Chat: ${call.name} came with arguments that can't be read (${call.args.length} characters); the model is asked to send them again", "Chat", isProblem = true)
+                                    return null to "That didn't work: the arguments of this call couldn't be read (not valid JSON; perhaps cut off). Send the call again, complete."
                                 }
                                 return try {
                                     if (call.name == "read_attachment") null to readAttachment(id, longFile, args.optInt("from_line", 1), args.optInt("part", 0))

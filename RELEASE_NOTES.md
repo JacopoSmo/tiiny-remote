@@ -10,6 +10,20 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.43
+
+- **A tool call that arrives as text is carried out** (reported from Code with Qwen4-35B-A3B): now and then the
+  Tiiny passes the model's request for a tool through as part of the answer, in the model's own notation
+  (`<tool_call> … <function=edit_file> …`), instead of as a call. The app acted on real calls only, so the round
+  ended with that text on screen and the file unchanged. Now such text is read as the call it is, when it is
+  complete and names a tool that was offered, carried out, and kept off the screen; the log says when it happened.
+  In Code, in Chat (making images, web search, reading an attached file), in the Recommended models' review and in
+  automations on the phone. Anything incomplete, or naming a tool that wasn't offered, is shown as it came. The NAS
+  agent's automations follow with its next version.
+- **Arguments that can't be read are said:** a tool call whose arguments were cut off or malformed was run with
+  none, which answered with a puzzling error or did nothing. The model is now told to send the call again, and the
+  log has a line.
+
 ## What's new in 5.8.42
 
 - **The status bar goes to two lines when one can't hold it:** with 🌡 and 🌙 both showing, the NPU and CPU meters

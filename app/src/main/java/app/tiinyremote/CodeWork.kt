@@ -822,11 +822,16 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                             val args = try {
                                 JSONObject(call.args.toString().ifBlank { "{}" })
                             } catch (e: Exception) {
-                                JSONObject()
+                                null
                             }
                             // A tool that fails (a folder where a file should go, say) tells the model, not ends the round.
                             val answer = try {
-                                tool(p, call.name, args, mode == "build", steps)
+                                // Arguments that can't be read (5.8.43): said to the model and the log. The tool used to be
+                                // run with none, which answered with a puzzling "no path" or did nothing.
+                                if (args == null) {
+                                    ApiLog.add("Code: ${call.name} came with arguments that can't be read (${call.args.length} characters); the model is asked to send them again", "Code", isProblem = true)
+                                    "That didn't work: the arguments of this call couldn't be read (not valid JSON; perhaps cut off). Send the call again, complete."
+                                } else tool(p, call.name, args, mode == "build", steps)
                             } catch (e: Exception) {
                                 "That didn't work: ${e.message ?: e.javaClass.simpleName}"
                             }
