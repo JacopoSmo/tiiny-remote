@@ -128,10 +128,15 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
             mode,
         ) { mode = it; st.setSetting("translate.mode", it); result = null }
         // From → To, with a swap.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                SettingDropdown("From", listOf("" to "Detect") + LANGUAGES.map { it to it }, from) { from = it; st.setSetting("translate.from", it) }
-            }
+        // Side by side where both fit; on a narrow phone or with big text, From (with ⇄) above To (5.8.41: each was
+        // left 71 dp and read "From: Det…").
+        val fromBox: @Composable () -> Unit = {
+            SettingDropdown("From", listOf("" to "Detect") + LANGUAGES.map { it to it }, from) { from = it; st.setSetting("translate.from", it) }
+        }
+        val toBox: @Composable () -> Unit = {
+            SettingDropdown("To", LANGUAGES.map { it to it }, to) { to = it; st.setSetting("translate.to", it) }
+        }
+        val swap: @Composable () -> Unit = {
             TextButton(
                 onClick = {
                     val f = from
@@ -141,8 +146,16 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 },
                 enabled = from.isNotBlank() && mode == "text", modifier = Modifier.hint("Swap the languages").then(Modifier.whyOff(off(from.isBlank() to "Pick the language to translate from first.", (mode != "text") to "Only for text."))),
             ) { Text("⇄") }
-            Box(Modifier.weight(1f)) {
-                SettingDropdown("To", LANGUAGES.map { it to it }, to) { to = it; st.setSetting("translate.to", it) }
+        }
+        androidx.compose.foundation.layout.BoxWithConstraints {
+            val narrow = maxWidth < (380 * androidx.compose.ui.platform.LocalDensity.current.fontScale).dp
+            if (narrow) Column {
+                Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { fromBox() }; swap() }
+                toBox()
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { fromBox() }
+                swap()
+                Box(Modifier.weight(1f)) { toBox() }
             }
         }
         when (mode) {

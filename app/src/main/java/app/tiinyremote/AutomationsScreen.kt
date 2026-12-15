@@ -116,10 +116,11 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
         val listUndo by av.listUndo.collectAsState()
         listUndo?.let { (what, _) -> UndoBar(what, onUndo = { av.undoListChange() }, onClose = { av.listUndoSeen() }) }
         // Automate and Results on the left, Connectors (their set-up) at the right edge.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // On a narrow phone Connectors goes on the next line (5.8.41: it was squeezed to 10 dp, a letter a line).
+        TextWithButtons(text = { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = section == "list", onClick = { section = "list" }, label = { SignText(sign("Automate") + " Automate") }, modifier = Modifier.hint("Your agents and processes, and examples to start from"))
             FilterChip(selected = section == "results", onClick = { section = "results"; av.refresh() }, label = { Text("Results") }, modifier = Modifier.hint("What the automations brought back, newest first"))
-            Spacer(Modifier.weight(1f))
+        } }) {
             FilterChip(selected = section == "connectors", onClick = { section = "connectors" }, label = { Text("Connectors") }, modifier = Modifier.hint("Calendar, email, NAS agent: where automations fetch from"))
         }
         note?.let { n ->

@@ -971,13 +971,13 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             ),
         )
         var about by remember { mutableStateOf(false) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        TextWithButtons(text = {
             Text(
                 "${AppUpdate.appName(ctx)} $version · secrets are stored encrypted on this phone",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
             )
+        }) {
             TextButton(onClick = { Guides.request.value = -1 }) { BtnLabel("Welcome tour", symbol = "👋", note = "The tour from the first start, once more") }
             IconButton(onClick = { about = true }, modifier = Modifier.hint("About this app")) {
                 Icon(Icons.Filled.Info, contentDescription = "About this app", tint = MaterialTheme.colorScheme.onSurfaceVariant)

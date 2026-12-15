@@ -30,6 +30,10 @@ No new NAS agent: 2.9.16 stays.
   shared one row with up to five buttons and was left a sliver on a narrower phone or with bigger text, broken letter
   by letter. The text keeps its width now; buttons that don't fit beside it go on the next line. A new automated
   check opens every page on a narrow phone with big text and measures each text.
+- **What that check found, mended too:** Automate's Connectors chip (squeezed to a letter a line), the version line
+  at the end of Settings, the start buttons of the Speed, Quality and Decision tests (their words were left 59 dp
+  beside 📊 and ⓘ), and Translate's From and To (cut to "From: Det…"; on a narrow phone From now stands above To).
+  The Store's Download button grows with the text size (it was cut to "Downl").
 
 From the review of the whole app (first part: what was wrong, and what one line mends):
 

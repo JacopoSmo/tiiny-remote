@@ -337,15 +337,16 @@ internal fun StoreList(
                         )
                     }
                     Column(
-                        Modifier.width(112.dp).fillMaxHeight(),
+                        // As wide as the text's size asks (5.8.41): fixed at 112 dp, bigger text cut "Download" to "Downl".
+                        Modifier.width((112 * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)).dp).fillMaxHeight(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Bottom,
                     ) {
                         Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
                             when {
                                 m.id in downloading || m.id in waiting -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                                have?.needUpdate == true -> Button(onClick = { vm.updateModel(have) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Update", symbol = "⟳", note = "Download the newer version of this model") }
-                                have == null -> Button(onClick = { confirm = m }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Download", symbol = "⤓", note = "Download it to the Tiiny; asks first, with its size") }
+                                have?.needUpdate == true -> Button(onClick = { vm.updateModel(have) }, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Update", symbol = "⟳", note = "Download the newer version of this model") }
+                                have == null -> Button(onClick = { confirm = m }, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Download", symbol = "⤓", note = "Download it to the Tiiny; asks first, with its size") }
                             }
                         }
                     }
