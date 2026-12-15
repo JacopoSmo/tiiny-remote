@@ -209,13 +209,13 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                         FilterChip( /* value chip */ selected = group == k, onClick = { group = k }, label = { Text(l) })
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                TextWithButtons(text = {
                     Text(
                         "${shown.size} shown" + searchNote(query),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
                     )
+                }) {
                     ClearSearch(query) { query = "" }
                     // Back to Create, at the place that makes this kind of thing.
                     val target = sub ?: c?.tools?.first()

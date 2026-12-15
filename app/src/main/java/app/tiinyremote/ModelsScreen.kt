@@ -267,7 +267,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             }
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextWithButtons(text = {
                         Text(
                             "${list.size} of ${s.models.size} models" + listOfNotNull(
                                 if (loadedFirst) "loaded first" else null,
@@ -275,8 +275,8 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             ).joinToString("") { " · $it" } + searchNote(query),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
                         )
+                    }) {
                         ClearSearch(query) { query = "" }
                         // Shares the list as it's shown: the filters, types and sort chosen, then each model.
                         ShareListButton {

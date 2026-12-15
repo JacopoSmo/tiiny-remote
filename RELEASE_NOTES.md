@@ -22,6 +22,15 @@ No new NAS agent: 2.9.16 stays.
   seconds, not a minute, before it switches the VPN again by itself (14 Dec: 17 seconds lost to that minute).
 - **"The network changed" stands under VPN** in the log, not under Unlock.
 
+- **The keyboard stays open in Chat and Code:** at the first character the message box lost the cursor and the
+  keyboard closed (reported from a Xiaomi 12T; the same on the Titan). The ✕ that appears with the first character
+  was handed to the box in a way that built it anew. The box adds its own ✕ now, and automated checks type into both
+  boxes and keep that pattern out of the app.
+- **Count lines keep their width:** in Models (Installed and Store) and the Gallery the "3 of 114 models…" line
+  shared one row with up to five buttons and was left a sliver on a narrower phone or with bigger text, broken letter
+  by letter. The text keeps its width now; buttons that don't fit beside it go on the next line. A new automated
+  check opens every page on a narrow phone with big text and measures each text.
+
 From the review of the whole app (first part: what was wrong, and what one line mends):
 
 - **A finished result is kept when a model can't be loaded back:** a quick edit, a 3D cut-out, a continued song or

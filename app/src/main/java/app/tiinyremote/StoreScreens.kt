@@ -243,13 +243,13 @@ internal fun StoreList(
         }
         // The same filter chips as Installed.
         FilterChipsRow(filters, s.settings.showRecs, onChange = onFilters)
-        if (s.store != null) Row(verticalAlignment = Alignment.CenterVertically) {
+        if (s.store != null) TextWithButtons(text = {
             Text(
                 "${list.size} of ${s.store.size} models · ${s.store.count { it.id in installed }} on your Tiiny" + searchNote(query),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
             )
+        }) {
             ClearSearch(query) { query = "" }
             IconButton(onClick = { vm.loadStore() }, modifier = Modifier.hint("Reload the Store")) { Icon(Icons.Filled.Refresh, contentDescription = "Reload the Store") }
             // Shares the Store as shown: the types and search chosen, then each model.

@@ -439,7 +439,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         },
                     )
                 },
-                trailingIcon = if (input.isNotEmpty()) { { ClearX(true, { input = "" }) } } else null,
+                // No ✕ handed in here (5.8.41): see Chat's message box; the app's own input adds the same ✕.
             )
             Spacer(Modifier.width(6.dp))
             if (busy != null) {

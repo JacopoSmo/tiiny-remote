@@ -25,6 +25,8 @@ object WhatsNew {
         "5.8.41" to listOf(
             Item("⚠", "A load the Tiiny gives up is said", "The log and a short note say when the Tiiny drops a model it was loading, instead of nothing."),
             Item("🛡", "A quicker VPN after a change of network", "15 seconds, not a minute, before the next switch by itself."),
+            Item("💬", "The keyboard stays open", "In Chat and Code it closed at the first character you typed.", "chat", "Chat"),
+            Item("🔍", "Count lines on narrow phones", "\"3 of 114 models\" no longer breaks letter by letter beside its buttons.", "models", "Models"),
             Item("🖼", "Share sends the file alone", "An image's prompt no longer goes along as text; ⧉ Copy under a result copies it.", "gallery", "Gallery"),
             Item("📊", "Excel columns stay in place", "A row with empty cells no longer slides left under the wrong heading.", "chat", "Chat"),
             Item("🧹", "Results aren't lost", "An edit, cut-out or song is kept when a model can't be loaded back afterwards; the note says which."),
