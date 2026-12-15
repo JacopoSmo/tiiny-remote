@@ -54,12 +54,19 @@ object PhoneCalendar {
             CalendarContract.Instances.BEGIN, CalendarContract.Instances.END, CalendarContract.Instances.TITLE,
             CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.ALL_DAY,
             CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
+            CalendarContract.Instances.STATUS, CalendarContract.Instances.SELF_ATTENDEE_STATUS, CalendarContract.Instances.VISIBLE,
         )
         val day = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
         val hm = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
         val lines = ArrayList<String>()
+        var more = false
         ctx.contentResolver.query(uri, cols, null, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
-            while (c.moveToNext() && lines.size < 80) {
+            while (c.moveToNext()) {
+                // As the phone's calendar app shows it (5.8.44): no cancelled events, none from a calendar switched off
+                // there; one you declined is marked.
+                if (c.getInt(6) == CalendarContract.Instances.STATUS_CANCELED || (!c.isNull(8) && c.getInt(8) == 0)) continue
+                if (lines.size >= 80) { more = true; break }
+                val declined = if (c.getInt(7) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED) " (declined by the user)" else ""
                 val allDay = c.getInt(4) == 1
                 // All-day events are stored in UTC midnight-to-midnight: one that starts before the range's first day
                 // (yesterday's, which the local window still touches east of UTC) is left out.
@@ -77,11 +84,12 @@ object PhoneCalendar {
                 val e = Instant.ofEpochMilli(c.getLong(1)).atZone(z)
                 val time = if (allDay) "all day$since" else "${hm.format(b)}–${hm.format(e)}"
                 val where = c.getString(3)?.takeIf { it.isNotBlank() }?.let { " @ $it" } ?: ""
-                lines += "${if (since.isNotEmpty()) day.format(from) else day.format(b)} $time: ${c.getString(2) ?: "(no title)"}$where [${c.getString(5) ?: ""}]"
+                lines += "${if (since.isNotEmpty()) day.format(from) else day.format(b)} $time: ${c.getString(2) ?: "(no title)"}$declined$where [${c.getString(5) ?: ""}]"
             }
         }
         val label = mapOf("today" to "today", "tomorrow" to "tomorrow", "week" to "the next 7 days")[range] ?: "today"
-        return if (lines.isEmpty()) "No events $label." else "Events $label:\n" + lines.joinToString("\n")
+        return if (lines.isEmpty()) "No events $label." else "Events $label:\n" + lines.joinToString("\n") +
+            (if (more) "\n(There are more: only the first 80 are listed.)" else "")
     }
 }
 

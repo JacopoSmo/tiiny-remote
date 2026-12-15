@@ -327,7 +327,7 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
             title = "PBR texture",
             detail = "Paint colour, metal and roughness maps · adds ~${if (t.family == "trellis2") "2.5" else "5"} min",
         ) { texture = it; st.setSetting("mesh.texture", it.toString()) }
-        if (texture && nFaces == 0) {
+        if (texture && t.simplify && nFaces == 0) { // only where there is a budget to pick (5.8.44)
             Text("Texturing a full-resolution mesh is slow: a 40k budget is recommended.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
     }
