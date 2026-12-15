@@ -116,7 +116,7 @@ fun StudioViewModel.run(tool: String, block: (DeviceClient, ResultStore, Progres
     // A job writes its result on the Tiiny first: under 2 GB free it can fail half-way (as Tiiny Studio checks).
     Stats.freeGb?.let { free ->
         if (free < 2.0) {
-            note("The Tiiny has only ${"%.1f".format(free)} GB free; a job needs about 2 GB. Delete a model you don't use (Models) first.")
+            note("The Tiiny has only ${"%.1f".format(java.util.Locale.ENGLISH, free)} GB free; a job needs about 2 GB. Delete a model you don't use (Models) first.")
             return
         }
     }

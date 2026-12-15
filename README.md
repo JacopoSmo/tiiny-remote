@@ -99,11 +99,11 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
 - **Undo and second chances:** ↶ Undo for every Code Build round, automations and project files; ⏩ Answer now while
   a model thinks; ↻ Again with more room after a cut-off or early answer; ✎ Edit the newest question and ask again;
-  ⤓ Pull from GitHub with a copy kept first (conflicts: 👁 Compare, then keep or take, one by one or all at once); a set-up checklist on Start.
+  ⤓ Pull from GitHub with a copy kept first (conflicts: 👁 Compare, then keep or take, one by one or all at once); a set-up checklist on Start (only what you have: Settings → What you have).
 - **Help:** a welcome tour at the first start and a ? beside every page's title. A greyed-out control says why when
   tapped; a long press on any button says what it does, without doing it.
 - **Updates:** Settings → App updates; with Beta on, each version a day before everyone (same app). Problems go to
-  the developer as a GitHub issue (Activity → 🐞 Bug reporter; issues are public, so only the log's issues go, without search entries).
+  the developer as a GitHub issue (Activity → 🐞 Bug reporter; issues are public, so only the log's issues go, without search entries, shown exactly as posted: a tap leaves a line out, and home-network addresses are replaced, 5.8.44).
 - **From outside the app:** the icon's long-press menu, two widgets (quick ways in, with a
   line below: a green or red dot, the models loaded and the NPU; the Tiiny's status) and two Quick
   Settings tiles (Ask Tiiny, Translate copied).
@@ -147,8 +147,8 @@ and the NAS login for the SSH unlock fallback.
   pinned certificate or is a network the app remembers (5.8.28: the address range alone counted, and another Wi-Fi can
   have the same). The remembered mark tells networks apart that share a range by chance; someone who copies your
   network on purpose is what the NAS agent's certificate is for.
-- With the app lock on, Code projects and the chat projects' documents are sealed on the phone the same way
-  (5.8.21), and 👁 Show on a key or password asks for the lock first; switching the app lock off asks the phone's unlock too (5.8.28). Backups carry encrypted chats and sealed files
+- With the app lock on, Code projects, the chat projects' documents (5.8.21) and automations' results (5.8.44) are
+  sealed on the phone the same way, and 👁 Show on a key or password asks for the lock first; switching the app lock off asks the phone's unlock too (5.8.28). Backups carry encrypted chats and sealed files
   opened, inside the backup's own encryption, and seal them again with the new phone's key, so they open there.
 - Screenshots and screen recordings are blocked only while a key or password shows, in an open encrypted chat and in
   Code while a file that looks secret is open (5.8.22). A site a chat wants to read outside its results is allowed for that chat (until the app closes) or always; the sites allowed always, and those for Code previews, are listed
@@ -173,9 +173,10 @@ and the NAS login for the SSH unlock fallback.
 - A link in an answer whose words aren't its address shows where it really goes.
 - Only web links (http/https) can be tapped in answers and sources.
 - Code's preview of a web page can't reach your home network (the Tiiny, the NAS); the web (e.g. a CDN) still works,
-  once you allow each site (asked once per site).
+  once you allow each site (asked once per site). Each project's page has an address of its own, so projects can't
+  read each other's browser storage, and in Chrome the page reaches only the sites allowed for previews (5.8.44).
   🌐 Open in Chrome serves the page only to the phone itself (127.0.0.1, a secret path, read-only), with a rule that
-  allows only its own files and encrypted addresses, so it still can't reach the home network; it stops after 30 idle minutes.
+  allows only its own files and the sites allowed for previews, so it still can't reach the home network; it stops after 30 idle minutes.
 - Things shared to the app from another one are only attached, never sent by themselves; images are saved anew
   (without location or camera details).
 - The quick ways in (tiles, widgets, the icon's long-press menu) carry a secret of this install: another app opening

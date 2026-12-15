@@ -234,7 +234,7 @@ class AutoStore(context: Context) {
 
     fun runs(): List<AutoRun> = synchronized(LOCK) {
         try {
-            val a = JSONArray(File(dir, "automation_runs.json").readText())
+            val a = JSONArray(CodeSeal.readText(File(dir, CodeSeal.RUNS)))
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { AutoRun.from(it) } }
         } catch (e: Exception) {
             emptyList()
@@ -244,12 +244,14 @@ class AutoStore(context: Context) {
     /** Newest first; the last 100 are kept. */
     fun addRun(r: AutoRun) = synchronized(LOCK) {
         val list = (listOf(r) + runs()).take(100)
-        write(File(dir, "automation_runs.json"), JSONArray(list.map { it.json() }).toString())
+        // Sealed with this phone's key while App lock is on (5.8.44), as Code's files are: runs hold answers and email texts.
+        CodeSeal.writeText(File(dir, CodeSeal.RUNS), JSONArray(list.map { it.json() }).toString())
     }
 
     fun deleteRuns(ids: Set<String>) = synchronized(LOCK) {
         val list = runs().filter { it.id !in ids }
-        write(File(dir, "automation_runs.json"), JSONArray(list.map { it.json() }).toString())
+        // Sealed with this phone's key while App lock is on (5.8.44), as Code's files are: runs hold answers and email texts.
+        CodeSeal.writeText(File(dir, CodeSeal.RUNS), JSONArray(list.map { it.json() }).toString())
     }
 
     /** The email accounts, kept as one encrypted list; before 5.5 there was one account in fields of its own. */

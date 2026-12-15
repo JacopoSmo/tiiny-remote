@@ -212,6 +212,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     )
                 }
             }
+            MarksKey("✓" to "tested already", "?" to "not yet", "☑" to "chosen", "👍" to "recommended", "greyed" to "chosen as a helper too", modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
         }
     }
     SettingDropdown(

@@ -42,7 +42,7 @@ internal fun ProjectNameDialog(current: String?, onDone: (String?) -> Unit) {
     var name by remember { mutableStateOf(current ?: "") }
     ScaledAlertDialog(
         onDismissRequest = { onDone(null) },
-        title = { ClosableTitle({ onDone(null) }) { Text(if (current == null) "New project" else "Rename project") } },
+        title = { Text(if (current == null) "New project" else "Rename project") },
         text = { OutlinedTextField(name, { name = it.take(60) }, singleLine = true, label = { Text("Name") }) },
         confirmButton = { TextButton(onClick = { onDone(name.trim()) }, enabled = name.isNotBlank(), modifier = Modifier.whyOff(off(name.isBlank() to "Give it a name."))) { if (current == null) BtnLabel("Create", symbol = "＋", note = "Make the project") else BtnLabel("Save", symbol = "✓", note = "Keep the new name") } },
         dismissButton = { TextButton(onClick = { onDone(null) }) { BtnLabel("Cancel", symbol = "✕") } },
@@ -114,7 +114,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                     Column(Modifier.weight(1f)) {
                         Text("📄 ${d.name}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            "${"%,d".format(d.chars)} characters" + (if (d.cut) " (cut)" else "") +
+                            "${"%,d".format(java.util.Locale.ENGLISH, d.chars)} characters" + (if (d.cut) " (cut)" else "") +
                                 (if (d.flag.isNotBlank()) " · ⚠ looks like it gives the model instructions: answers run without tools and web" else ""),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (d.flag.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

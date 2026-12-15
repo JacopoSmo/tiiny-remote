@@ -60,6 +60,18 @@ class StatSort<T>(val label: String, val comparator: Comparator<T>)
 internal fun Double?.real(): Double? = this?.takeIf { !it.isNaN() }
 
 /**
+ * What the marks in a table or a list mean. Always shown (5.8.44): it stood in the grey explanations, which can be
+ * switched off, and a ◆ or ✱ beside a grade meant nothing without it.
+ */
+@Composable
+fun MarksKey(vararg marks: Pair<String, String>, modifier: Modifier = Modifier) {
+    SignText(
+        "Marks:  " + marks.joinToString("   ·   ") { "${it.first} ${it.second}" }, modifier = modifier,
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface,
+    )
+}
+
+/**
  * The statistics windows' table: chips to sort it, a heading row, one row per entry; the best value of each column
  * with a best (fastest, quickest, best grade) marked 🏆. It scrolls sideways on narrow screens.
  */

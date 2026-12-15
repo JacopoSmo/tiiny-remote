@@ -117,6 +117,10 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                     ),
                     listOf(StatSort("Newest", compareByDescending<SpeedRecord> { it.at })),
                 )
+                MarksKey(
+                    "🏆" to "the best of a column", "—" to "not measured", "*" to "outliers were left out",
+                    "⚠" to "an NPU fault or a hot Tiiny (80 °C or more) during a test: its numbers may be low",
+                )
                 Explain("Each pair over all its tests (averages): a new test of a pair moves its numbers and adds one to Tests; sort by Newest to see the pair tested last on top. Last three tests: the latest tests one by one (a test on the NAS: when it finished there). Main t/s / Helper t/s: tokens per second, each alone, writing a story. " +
                         "Main code t/s: the main model writing code; with the Tiiny's speculative decoding it can be much faster than prose " +
                         "(the draft's guesses are accepted far more often), so it's the speed for Code. Main writes: the main model's own figure " +
@@ -127,8 +131,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                         "both finished at once than one after the other. Helper ×2: the same for the helper twice (usually 0%: the Tiiny takes one " +
                         "model's requests in turn). Helper job / Main job: seconds until each condenses the same chat, as the app asks (with any " +
                         "thinking): the real wait for a side job. Condenses pages: yes when the helper writes at least 25% faster than the main " +
-                        "model, so it also condenses web pages for the chat. 🏆 the best of a column. * outliers were left out. ⚠ an NPU fault or " +
-                        "a hot Tiiny (80 °C or more) during a test: its numbers may be low." +
+                        "model, so it also condenses web pages for the chat." +
                         pairs.firstOrNull { it.note.isNotBlank() }?.let { " Latest: ${it.note}." }.orEmpty())
             }
         },

@@ -131,7 +131,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             // Nothing is closed by force: running work (a chat answer, a Create job, a test) isn't lost.
             if (revoking) ScaledAlertDialog(
                 onDismissRequest = { revoking = false },
-                title = { ClosableTitle({ revoking = false }) { Text("Revoke calendar access?") } },
+                title = { Text("Revoke calendar access?") },
                 text = {
                     Text(
                         if (android.os.Build.VERSION.SDK_INT >= 33) "Automations then no longer see your calendar. Android takes the access back " +
@@ -165,7 +165,8 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 if (conn.emailReady) conn.mailboxes.joinToString(" · ") { it.user } else "Not set up", open = !conn.emailReady,
             ) {
             Explain("Up to ${Mailbox.MAX} accounts, each with its server's IMAP address and, for most services, an app password (see " +
-                    "Set up IMAP). Nothing is marked as read, moved or deleted.")
+                    "Set up IMAP). Nothing is marked as read, moved or deleted. The model gets each sender's name and address, " +
+                    "and is told to say when the two don't fit.")
             boxes.forEachIndexed { i, b ->
                 fun set(n: Mailbox) { boxes = boxes.toMutableList().also { it[i] = n } }
                 // Tested and unchanged: one line with its address, folded; a new or changed one stays open.
@@ -204,7 +205,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                         if (b.pin) TextButton(onClick = { forgetMail = true }) { BtnLabel("Forget certificate", symbol = "⊘", note = "Only after setting it up again: the next Test trusts the new one") }
                         if (forgetMail) ScaledAlertDialog(
                             onDismissRequest = { forgetMail = false },
-                            title = { ClosableTitle({ forgetMail = false }) { Text("Forget the Bridge's certificate?") } },
+                            title = { Text("Forget the Bridge's certificate?") },
                             text = { Text("Only if you set the Bridge up again (its certificate is new then). The next Test trusts the certificate it meets, so do it at home on your own Wi-Fi.") },
                             confirmButton = { TextButton(onClick = { forgetMail = false; NasAgent.forgetMailPin(b); set(b.copy(ok = false, pinReset = b.pinReset + 1)) }) { BtnLabel("Forget", symbol = "⊘", note = "Forget it now; Test at home trusts the new one") } },
                             dismissButton = { TextButton(onClick = { forgetMail = false }) { BtnLabel("Cancel", symbol = "✕") } },
@@ -252,7 +253,9 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 TextButton(onClick = { imapGuide = true }) { BtnLabel("Set up IMAP", symbol = "📜", tag = "IMAP", note = "Step by step: an email account by IMAP") }
                 TextButton(onClick = { protonGuide = true }) { BtnLabel("Set up Proton", symbol = "📜", tag = "Proton", note = "Step by step: Proton Mail through its Bridge on the NAS") }
                 val nasHost = conn.nasUrl.substringAfter("://").substringBefore('/').substringBefore(':')
-                if (nasHost.isNotBlank() && boxes.size <= Mailbox.MAX && boxes.none { it.pin }) TextButton(onClick = {
+                // With five accounts filled in there is no room for it: said, not a button that does nothing (5.8.44).
+                val protonFull = boxes.size >= Mailbox.MAX && boxes.last().let { it.host.isNotBlank() || it.user.isNotBlank() }
+                if (nasHost.isNotBlank() && boxes.size <= Mailbox.MAX && boxes.none { it.pin }) TextButton(enabled = !protonFull, modifier = Modifier.whyOff(off(protonFull to "${Mailbox.MAX} accounts is the most: delete one first.")), onClick = {
                     val p = Mailbox(host = nasHost, port = 1143, ssl = false, pin = true)
                     boxes = boxes.let { l -> if (l.last().host.isBlank() && l.last().user.isBlank()) l.dropLast(1) + p else if (l.size < Mailbox.MAX) l + p else l }
                 }) { BtnLabel("Add Proton", symbol = "＋", note = "An account filled in for the Bridge on your NAS") }
@@ -474,7 +477,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 if (NasAgent.pinOf(current()) != null) TextButton(onClick = { forget = true }) { BtnLabel("Forget certificate", symbol = "⊘", note = "Only after setting it up again: the next Test trusts the new one") }
                 if (forget) ScaledAlertDialog(
                     onDismissRequest = { forget = false },
-                    title = { ClosableTitle({ forget = false }) { Text("Forget the agent's certificate?") } },
+                    title = { Text("Forget the agent's certificate?") },
                     text = {
                         Text(
                             "Only if you set the NAS agent up again (its certificate is new then). The next Test trusts the " +

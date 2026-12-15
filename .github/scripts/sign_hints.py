@@ -1,6 +1,10 @@
 """Every button that shows only a sign explains itself on a long press (5.8.22): an IconButton, or a TextButton whose
 a Button or an OutlinedButton whose content is a sign alone (Text("✕")), needs Modifier.hint("…") in its call. Buttons drawn with BtnLabel get it by
-themselves when the words are hidden. Fails the build for one without."""
+themselves when the words are hidden. Fails the build for one without.
+The rule "a sign plus a word" has one agreed exception (5.8.44): the small ✕ inside a row that takes one thing
+away or hides it (a file, an image, a calendar, a project file, a hint, a search). They stay a sign with this
+long-press hint. A ✕ that stands by itself as a button has a word (BtnLabel) and follows the Labels setting.
+"""
 import pathlib
 import re
 import sys

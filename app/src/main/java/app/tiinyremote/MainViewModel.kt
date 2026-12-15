@@ -123,7 +123,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val base = TiinyApi.normalize(s.settings.tiinyUrl)
                     NpuFeed.keep(base, s.settings.apiKey)
                     // The WebSocket look waits half a minute (5.8.21): the start needs only the models and the status.
-                    if (System.currentTimeMillis() - loopStart > 30_000) WsProbe.once(app, base, s.settings.apiKey)
+                    if (System.currentTimeMillis() - loopStart > 30_000) { WsProbe.once(app, base, s.settings.apiKey); netLookOnce() }
                 }
                 if (modelsKick.get() && System.currentTimeMillis() - modelsCheckedAt >= 2_000) {
                     modelsKick.set(false)
@@ -222,6 +222,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (Background.visible && cat.models.isNotEmpty()) withContext(Dispatchers.IO) { runCatching { Vpn.rememberHome(app, st.tiinyUrl, st.tiinyUrlAlt) } }
             if (Background.visible) autoVpn(reachable = true) // switching opens WireGuard: only with the app on screen
             connectedNote()
+            backToPreferred(st)
         } catch (e: TiinyException) {
             // Busy (connected, slow to answer, during a NAS test say): still online for up to 2 minutes, the models as
             // they were; not a reason to switch the VPN.
@@ -248,28 +249,95 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private var otherTried = 0L
+    private var netLooked = false
+
+    /**
+     * Once per start (5.8.44): how the Tiiny describes its own network, into the log. A look only, to learn whether
+     * its second address can be filled in by itself; nothing is filled in. Sent where unlocking may send the login
+     * key (home, or through WireGuard), with the saved key only.
+     */
+    private fun netLookOnce() {
+        if (netLooked) return
+        netLooked = true
+        val st = settings
+        if (!unlockPlace().first) return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { DirectUnlock(st.tiinyUrl, store, "", passwordAllowed = false).networkLook() }
+                .onSuccess { r ->
+                    if (r != null) ApiLog.add(
+                        "Network look (how the Tiiny describes its own network; its form, with home addresses and interface names, other texts left out): " +
+                            if (r.first in 200..299) NetLook.form(r.second) + NetLook.addresses(r.second).let { a -> if (a.isEmpty()) "" else " | home addresses in it: " + a.joinToString(", ") }
+                            else "HTTP ${r.first}",
+                        "Device",
+                    )
+                }
+                .onFailure { ApiLog.add("Network look: no answer (${it.message})", "Device") }
+        }
+    }
+
+    internal var otherTried = 0L
+    private var preferTried = 0L
+
+    private fun hostOf(url: String): String? = runCatching { java.net.URL(TiinyApi.normalize(url)).host }.getOrNull()
+
+    /** The Tiiny is at [url]: it lists its models, or says "locked" (5.8.31: locked after a power cut is there too). */
+    private suspend fun answers(url: String, key: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching { TiinyApi(url, key).catalog() }.let { it.isSuccess || (it.exceptionOrNull() as? TiinyException)?.kind == TiinyException.Kind.LOCKED }
+    }
 
     /**
      * The Tiiny didn't answer at its address (5.8.30): if a second one is set and the Tiiny answers there with the same
-     * API key, the two change places and everything goes on at the one that works. Asked at most every 2 minutes:
-     * away from home without the VPN neither answers, and each try waits its 8 seconds. True: exchanged.
+     * API key, the two change places and everything goes on at the one that works. Then (5.8.44), while a VPN is on and
+     * this Wi-Fi holds one of the two addresses, the same over the Wi-Fi itself, past the VPN ([Direct]). Asked at most
+     * every 2 minutes (away from home without the VPN nothing answers, and each try waits its 8 seconds); at once
+     * again when the VPN or the network changes ([updateVpnStatus]). Unlocking keeps its own rule. True: go on.
      */
     private suspend fun otherAddress(st: AppSettings): Boolean {
-        val alt = st.tiinyUrlAlt.trim()
-        if (alt.isEmpty() || TiinyApi.normalize(alt) == TiinyApi.normalize(st.tiinyUrl)) return false
+        val alt = st.tiinyUrlAlt.trim().takeIf { it.isNotEmpty() && TiinyApi.normalize(it) != TiinyApi.normalize(st.tiinyUrl) }
+        // Over the Wi-Fi itself and no answer any more: the usual way is tried again from the next check on.
+        hostOf(st.tiinyUrl)?.let { h ->
+            if (Direct.uses(h)) {
+                Direct.set(h, false)
+                ApiLog.add("The Tiiny stopped answering over this Wi-Fi past the VPN: asking the usual way again", "Device")
+            }
+        }
         val now = System.currentTimeMillis()
         if (now - otherTried < 120_000) return false
         otherTried = now
-        // A Tiiny that answers "locked" there is there too (5.8.31): after a power cut it sat locked at its second
-        // address and wasn't found, so it wasn't unlocked by itself either. Unlocking keeps its own rule (home or VPN).
-        val there = withContext(Dispatchers.IO) {
-            runCatching { TiinyApi(alt, st.apiKey).catalog() }.let { it.isSuccess || (it.exceptionOrNull() as? TiinyException)?.kind == TiinyException.Kind.LOCKED }
+        if (alt != null && answers(alt, st.apiKey)) {
+            if (settings.tiinyUrl != st.tiinyUrl) return false
+            ApiLog.add("The Tiiny didn't answer at ${TiinyApi.normalize(st.tiinyUrl)}; it answers at ${TiinyApi.normalize(alt)}, its second address: using that one now (the two changed places in Settings → Tiiny)", "Device")
+            saveSettings(settings.copy(tiinyUrl = alt, tiinyUrlAlt = st.tiinyUrl), said = "The Tiiny answers at its second address: using that one")
+            return true
         }
-        if (!there || settings.tiinyUrl != st.tiinyUrl) return false
-        ApiLog.add("The Tiiny didn't answer at ${TiinyApi.normalize(st.tiinyUrl)}; it answers at ${TiinyApi.normalize(alt)}, its second address: using that one now (the two changed places in Settings → Tiiny)", "Device")
-        saveSettings(settings.copy(tiinyUrl = alt, tiinyUrlAlt = st.tiinyUrl), said = "The Tiiny answers at its second address: using that one")
-        return true
+        for (u in listOfNotNull(st.tiinyUrl, alt)) {
+            val host = hostOf(u) ?: continue
+            if (Direct.uses(host) || withContext(Dispatchers.IO) { runCatching { Direct.network(host) }.getOrNull() } == null) continue
+            Direct.set(host, true)
+            if (answers(u, st.apiKey) && settings.tiinyUrl == st.tiinyUrl) {
+                ApiLog.add("The Tiiny didn't answer through the VPN; it answers at ${TiinyApi.normalize(u)} over this Wi-Fi itself: using that now, past the VPN, for as long as the VPN is on here", "Device")
+                if (u != st.tiinyUrl) saveSettings(settings.copy(tiinyUrl = u, tiinyUrlAlt = st.tiinyUrl), said = "The Tiiny answers over this Wi-Fi, past the VPN")
+                return true
+            }
+            Direct.set(host, false)
+        }
+        return false
+    }
+
+    /**
+     * Back to the preferred address (5.8.44): the app is at the other one and nothing is being made. Asked every
+     * 5 minutes; when the preferred one answers, the two change places again.
+     */
+    private suspend fun backToPreferred(st: AppSettings) {
+        val want = st.tiinyPrefer.trim()
+        if (want.isEmpty() || st.tiinyUrlAlt.isBlank()) return
+        if (TiinyApi.normalize(want) != TiinyApi.normalize(st.tiinyUrlAlt) || _state.value.working.isNotEmpty()) return
+        val now = System.currentTimeMillis()
+        if (now - preferTried < 300_000) return
+        preferTried = now
+        if (!answers(st.tiinyUrlAlt, st.apiKey) || settings.tiinyUrl != st.tiinyUrl) return
+        ApiLog.add("The Tiiny answers again at ${TiinyApi.normalize(st.tiinyUrlAlt)}, the address you prefer: back to that one (the two changed places in Settings → Tiiny)", "Device")
+        saveSettings(settings.copy(tiinyUrl = st.tiinyUrlAlt, tiinyUrlAlt = st.tiinyUrl), said = "Back at the Tiiny's preferred address")
     }
 
     private var readyTried = 0L
@@ -501,7 +569,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** WireGuard itself is on: its address learnt, so no other VPN is mistaken for it. */
-    internal fun unlockTunnel(): Boolean = _state.value.vpn.let { it.known && it.active && !it.other }
+    internal fun unlockTunnel(): Boolean = _state.value.vpn.let { it.known && it.active && !it.other } &&
+        // Not while the Tiiny is reached over the Wi-Fi itself, past the tunnel (5.8.44): then only home counts.
+        !Direct.uses(runCatching { java.net.URL(TiinyApi.normalize(_state.value.settings.tiinyUrl)).host }.getOrNull())
 
     // ---------- models ----------
 
@@ -794,6 +864,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Started but not yet in the Tiiny's list (it shows a download a few seconds later): counted as running. */
     internal val justStarted = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** A failed download is tried again once, 5 minutes later (5.8.44): when it is due, and those already tried. */
+    internal val retryAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    internal val retried = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     init {
         // Downloads waiting from before (the app was closed, or the Tiiny away): they start once it answers.
@@ -855,7 +928,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             while (true) {
                 delay(15_000)
                 val s = _state.value
-                if (!Background.visible && s.settings.keepRunning && (s.downloads.any { !it.paused && !it.failed } || s.queued.isNotEmpty())) readDownloads()
+                if (!Background.visible && s.settings.keepRunning && (s.downloads.any { !it.paused && !it.failed } || s.queued.isNotEmpty() || retryAt.isNotEmpty())) readDownloads()
             }
         }
     }

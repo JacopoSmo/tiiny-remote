@@ -92,6 +92,15 @@ class DirectUnlock(
         return code to parse(text).optString("data_state")
     }
 
+    /**
+     * How the Tiiny describes its own network (5.8.44, a look for the log: [NetLook]). Only with a saved login key;
+     * the password never goes for this. Null: no key saved yet.
+     */
+    fun networkLook(): Pair<Int, String>? {
+        val key = store.authKey() ?: return null
+        return request("GET", "/api/v1/sys/network", null, key, 10_000)
+    }
+
     private fun parse(text: String): JSONObject = try {
         JSONObject(text.trim())
     } catch (e: Exception) {
@@ -122,6 +131,7 @@ class DirectUnlock(
         }
         try {
             Socket().use { s ->
+                Direct.bind(s, host)
                 s.connect(InetSocketAddress(host, port), 8_000)
                 s.soTimeout = timeoutMs
                 val head = buildString {

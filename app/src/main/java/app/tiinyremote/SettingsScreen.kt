@@ -197,10 +197,12 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🗃" to "Copies the Tiiny keeps of texts and chats (Chat's history, Create, Gallery)",
         "↩" to "Back (the tour)",
         "✎" to "Change an image (Create, Start); Edit and ask again (the newest question, Chat and Code)",
-        "💬" to "Continue in chat (Automate's results)",
+        "💬" to "A chat model (model lists and menus); Continue in chat (Automate's results). The Chat page and Send have the paper plane",
         "🎲" to "Roll: a new random seed or example",
         "💡" to "An example to start from",
         "🎧" to "Audio (Create)",
+        "🔇" to "A result's video plays silent: tap for its sound",
+        "🔊" to "A result's video plays with sound: tap to silence it",
         "🎵" to "Continue a song to its full length",
         "⛶" to "Full view of a result",
         "⤴" to "Push to GitHub (Code)",
@@ -319,6 +321,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
     val formKey = cur.copy(layout = "", uiScale = "", textScale = "", enterSends = true, keepRunning = false, notifyDone = false, labels = "", helperModel = "", dailyUpdateCheck = false, speedRuns = 1, autoAsksHelper = false, easyToHelper = false, helperOn = true, autoHelper = false, decisionModel = "", keepPicks = emptyMap(), nightShift = false, nightFrom = 1, nightTo = 6, loadAhead = "", stayConnected = false, keepAsr = false, keepOcr = false, keepEmbed = false, keepRerank = false, keepTts = false, keepDecide = false, startScreen = "", navOrder = "", theme = "", style = "", lineIcons = false, lineColour = false, designedFonts = false, oneFace = false, quietStatus = false, explanations = true, showRecs = true, appLock = false, lockAfter = 0, hideRecents = false)
     var url by rememberDraft(formKey, "settings.url") { cur.tiinyUrl }
     var urlAlt by rememberDraft(formKey, "settings.urlAlt") { cur.tiinyUrlAlt }
+    var prefer by rememberDraft(formKey, "settings.prefer") { cur.tiinyPrefer }
     var key by rememberDraft(formKey, "settings.key") { cur.apiKey }
     var host by rememberDraft(formKey, "settings.host") { cur.nasHost }
     var port by rememberDraft(formKey, "settings.port") { cur.nasPort.toString() }
@@ -340,6 +343,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
     fun current() = cur.copy(
         tiinyUrl = url.trim(),
         tiinyUrlAlt = urlAlt.trim(),
+        // The preference names one of the two addresses: one that was typed over since is no preference any more.
+        tiinyPrefer = prefer.trim().takeIf { p -> p.isNotEmpty() && listOf(url, urlAlt).any { it.isNotBlank() && TiinyApi.normalize(it) == TiinyApi.normalize(p) } }.orEmpty(),
         apiKey = key.trim(),
         nasHost = host.trim(),
         nasPort = port.toIntOrNull()?.takeIf { it in 1..65535 } ?: 22,
@@ -464,30 +469,37 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             var finding by remember { mutableStateOf<Float?>(null) }
             var found by remember { mutableStateOf<List<String>?>(null) }
             var findNote by remember { mutableStateOf<String?>(null) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(enabled = finding == null, onClick = {
-                    findNote = null; found = null; finding = 0f
-                    findScope.launch {
-                        try {
-                            val hits = Discover.find(findCtx) { finding = it }
-                            val maybe = Discover.maybe
-                            found = hits.ifEmpty { maybe }
-                            when (hits.size) {
-                                0 -> findNote = when (maybe.size) {
-                                    0 -> "No Tiiny answered on this Wi-Fi. Is it on, and on the same network?"
-                                    1 -> { url = maybe[0]; "Maybe the Tiiny: ${maybe[0]} (it wants the API key; filled in, Save to try it)." }
-                                    else -> "These may be the Tiiny (they want the API key): pick one, then Save to try it."
-                                }
-                                1 -> { url = hits[0]; findNote = "Found: ${hits[0]} (filled in; Save to keep it)." }
-                                else -> findNote = "Several found: pick one."
+            var findSecond by remember { mutableStateOf(false) }
+            // One search for both fields: the first takes what answers; the second only an address that isn't the first.
+            fun look(second: Boolean) {
+                findNote = null; found = null; finding = 0f; findSecond = second
+                findScope.launch {
+                    try {
+                        val first = url.trim().takeIf { it.isNotEmpty() }?.let { TiinyApi.normalize(it) }
+                        fun mine(l: List<String>) = if (second) l.filter { TiinyApi.normalize(it) != first } else l
+                        val hits = mine(Discover.find(findCtx) { finding = it })
+                        val maybe = mine(Discover.maybe)
+                        found = hits.ifEmpty { maybe }
+                        fun fill(a: String) { if (second) urlAlt = a else url = a }
+                        when (hits.size) {
+                            0 -> findNote = when (maybe.size) {
+                                0 -> if (second) "On this Wi-Fi the Tiiny shows at no other address than the first. Its second one is in another network (its cable's, or another Wi-Fi): type it in, or look again with the phone in that network."
+                                else "No Tiiny answered on this Wi-Fi. Is it on, and on the same network?"
+                                1 -> { fill(maybe[0]); "Maybe the Tiiny: ${maybe[0]} (it wants the API key; filled in, Save to try it)." }
+                                else -> "These may be the Tiiny (they want the API key): pick one, then Save to try it."
                             }
-                        } catch (e: Exception) {
-                            findNote = e.message
-                        } finally {
-                            finding = null
+                            1 -> { fill(hits[0]); findNote = "Found: ${hits[0]} (filled in; Save to keep it)." }
+                            else -> findNote = "Several found: pick one."
                         }
+                    } catch (e: Exception) {
+                        findNote = e.message
+                    } finally {
+                        finding = null
                     }
-                }, modifier = Modifier.whyOff(off((finding != null) to "Looking already…")).hint("Find the Tiiny on my Wi-Fi")) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny on my Wi-Fi" }) }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(enabled = finding == null, onClick = { look(false) }, modifier = Modifier.whyOff(off((finding != null) to "Looking already…")).hint("Find the Tiiny on my Wi-Fi")) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny on my Wi-Fi" }) }
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
@@ -498,24 +510,34 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(enabled = finding == null, onClick = { look(true) }, modifier = Modifier.whyOff(off((finding != null) to "Looking already…")).hint("Find the Tiiny's second address on my Wi-Fi: one that isn't the first")) { Text("🔎", fontSize = 20.sp, modifier = Modifier.semantics { contentDescription = "Find the Tiiny's second address on my Wi-Fi" }) }
+                OutlinedTextField(
+                    value = urlAlt,
+                    onValueChange = { urlAlt = it },
+                    label = { Text("Second address (optional)") },
+                    placeholder = { Text("http://192.168.x.x") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                )
+            }
             finding?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth()) }
             findNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            found?.takeIf { it.size > 1 }?.let { hits -> Row { for (h in hits) TextButton(onClick = { url = h }, modifier = Modifier.hint("Use this address for the Tiiny")) { Text(h.removePrefix("http://")) } } }
-            OutlinedTextField(
-                value = urlAlt,
-                onValueChange = { urlAlt = it },
-                label = { Text("Second address (optional)") },
-                placeholder = { Text("http://192.168.x.x") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            )
+            found?.takeIf { it.size > 1 }?.let { hits -> Row { for (h in hits) TextButton(onClick = { if (findSecond) urlAlt = h else url = h }, modifier = Modifier.hint("Use this address for the Tiiny")) { Text(h.removePrefix("http://")) } } }
+            // Both set: which one to go back to when it answers again (5.8.44). The app can't tell cable from Wi-Fi.
+            if (url.isNotBlank() && urlAlt.isNotBlank() && TiinyApi.normalize(url) != TiinyApi.normalize(urlAlt)) {
+                Text("Prefer", style = MaterialTheme.typography.labelMedium)
+                val chosen = listOf(url, urlAlt).firstOrNull { prefer.isNotBlank() && TiinyApi.normalize(it) == TiinyApi.normalize(prefer) }.orEmpty()
+                Chips(listOf("" to "Whichever answers", url to Moved.hostOf(url), urlAlt to Moved.hostOf(urlAlt)), chosen) { prefer = it }
+                Explain("Prefer: with one of the two chosen (the cable's, say), the app goes back to it as soon as it answers again; it asks every 5 minutes and not while something is being made. \"Whichever answers\" stays where it is until that one fails.")
+            }
             // The Tiiny is being moved to another network and the second address is still in the old one.
             Moved.altInNewNet(url, urlAlt, cur.tiinyUrl)?.let { moved ->
                 Text("The second address is still in the network the first one had.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { urlAlt = moved }) { BtnLabel("Move it: ${Moved.hostOf(moved)}", symbol = SIGN_REFRESH, note = "Put the second address into the first one's network, with the same last number; check it against the Tiiny's own before you save") }
             }
-            Explain("Second address: a Tiiny on Wi-Fi and on a network cable has two addresses. They may be in two different networks (a Wi-Fi router of its own behind the firewall); a Wi-Fi with either address counts as home. When the first doesn't answer and the second does, with the same API key, the app (and the NAS agent) uses the second and exchanges the two here.")
+            Explain("Second address: a Tiiny on Wi-Fi and on a network cable has two addresses. They may be in two different networks (a Wi-Fi router of its own behind the firewall); a Wi-Fi with either address counts as home. When the first doesn't answer and the second does, with the same API key, the app (and the NAS agent) uses the second and exchanges the two here. At home with a VPN still on, an address in this Wi-Fi's own range that the VPN doesn't reach is asked over the Wi-Fi itself, past the VPN. 🔎 beside it looks for an address on this Wi-Fi that isn't the first.")
             SecretField(key, { key = it }, "API key (TiinyOS → Settings → API Key)")
             // Restart and power off: in the Tiiny's own section, beside its address and key.
             var powerAsk by remember { mutableStateOf<Boolean?>(null) } // true: restart, false: power off
@@ -961,7 +983,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         val hasVpn = remember(haveTick) { Have.vpn(ctx) } || cur.wgTunnel.isNotBlank()
         Row(verticalAlignment = Alignment.CenterVertically) {
             SignText("🧰 What you have: " + remember(haveTick) { Have.summary(ctx) }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = { haveAsk = true }) { BtnLabel("Change", Icons.Filled.Edit, note = "Say again what you have: a NAS, WireGuard") }
+            TextButton(onClick = { haveAsk = true }) { BtnLabel("Change", Icons.Filled.Edit, note = "Say again what you have: a calendar, email, a NAS, WireGuard") }
         }
         SettingsSections(
             listOfNotNull(

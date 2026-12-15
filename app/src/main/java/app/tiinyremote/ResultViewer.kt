@@ -24,8 +24,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
-import android.widget.MediaController
-import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -60,7 +58,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -221,17 +218,9 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                     }
                     "video" -> e.mainFile?.let { n ->
                         val f = st.store.file(n)
-                        androidx.compose.runtime.key(e.id) { AndroidView(
-                            factory = { ctx ->
-                                VideoView(ctx).apply {
-                                    setVideoPath(f.absolutePath)
-                                    val mc = MediaController(ctx)
-                                    mc.setAnchorView(this)
-                                    setMediaController(mc)
-                                    setOnPreparedListener { it.isLooping = true; start() }
-                                }
-                            },
-                            modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()
+                        androidx.compose.runtime.key(e.id) { ResultVideo(
+                            f, "view:" + e.id,
+                            Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()
                                 .then(if (swipe != null) Modifier.swipeBetween(e.id, swipe) else Modifier),
                         ) }
                     }

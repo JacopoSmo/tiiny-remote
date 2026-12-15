@@ -91,7 +91,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         var note by remember { mutableStateOf("") }
         ScaledAlertDialog(
             onDismissRequest = { noteAsk = false },
-            title = { ClosableTitle({ noteAsk = false }) { Text("Note for Analyse") } },
+            title = { Text("Note for Analyse") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(

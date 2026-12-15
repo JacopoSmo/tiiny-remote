@@ -261,7 +261,7 @@ internal fun GalleryImagePicker(
                     Text(if (chosen.isEmpty()) "Pick an image from the Gallery" else "${chosen.size} of up to $most chosen",
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     if (chosen.isNotEmpty() && onPickMany != null) TextButton(onClick = { onPickMany(chosen) }) { BtnLabel("Add", symbol = "✓", note = "Attach the chosen images") }
-                    TextButton(onClick = onClose, modifier = Modifier.hint("Close")) { Text("✕") }
+                    TextButton(onClick = onClose) { BtnLabel("Close", symbol = "✕", note = "Close this menu") }
                 }
                 if (onPickMany != null && most > 1 && pics.size > 1 && chosen.isEmpty()) Text("Tap one to add it; long-press to choose up to $most.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (pics.isEmpty()) Text("No images made yet: Create → Make an image, or ask in Chat with Can make things on.", style = MaterialTheme.typography.bodyMedium)

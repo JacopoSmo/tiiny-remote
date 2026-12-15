@@ -32,6 +32,9 @@ class WavRecorder {
 
     val seconds get() = pcm.size() / (rate * 2.0)
 
+    /** The 20 minutes are full: nothing more is kept (the screen stops the recording and says so, 5.8.44). */
+    val full get() = pcm.size() >= maxBytes
+
     @SuppressLint("MissingPermission") // the caller asks for RECORD_AUDIO first
     fun start() {
         if (recording) return

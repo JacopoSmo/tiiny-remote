@@ -10,6 +10,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ActivityScenario
@@ -32,7 +33,8 @@ import org.robolectric.annotation.GraphicsMode
  *  - squeezed: a text of some length left so little width that it breaks into four lines or more;
  *  - cut: a button's word that ends in … or is broken across lines. (A word clipped without … can't be told here:
  *    the layout's own "overflow" mark is set for nearly every text in this test's text measuring.)
- * Not covered: menus and dialogs (not opened here), and the app's own Size setting.
+ * Menus and windows: the second test opens each from its button (5.8.44). Not covered: the app's own Size setting,
+ * and windows that open only from inside another window.
  * Real text measuring (GraphicsMode NATIVE), else widths mean nothing.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -166,5 +168,68 @@ class NarrowLayoutTest {
         assertEquals("The sample models' count lines weren't shown: $seen", true, seen.any { "Store" in it } && seen.any { it.startsWith("SEEN Models:") || it.startsWith("SEEN Models, searching") })
         assertEquals("The status bar's sample figures weren't shown: $seen", true, seen.any { "memory line" in it })
         assertEquals("Texts squeezed or cut on a narrow phone:\n" + (bad + seen).joinToString("\n"), 0, bad.size)
+    }
+
+    /** A button's words: its own text and description, and those of what is inside it. */
+    private fun label(n: SemanticsNode): String {
+        val parts = ArrayList<String>()
+        fun walk(x: SemanticsNode) {
+            words(x).takeIf { it.isNotBlank() }?.let { parts += it }
+            x.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")?.takeIf { it.isNotBlank() }?.let { parts += it }
+            x.children.forEach { walk(it) }
+        }
+        walk(n)
+        return parts.distinct().joinToString(" ").trim()
+    }
+
+    /** Buttons that open a menu or a window: a ▾, a button with a picture alone, or one of the words below. */
+    private val openerWords = listOf("Change", "Bug reporter", "What's new", "Options", "More", "Types", "Sort", "Legend", "Telemetry", "Start settings", "Filter", "Advanced", "Set up", "Guide", "Help")
+    private val opener = androidx.compose.ui.test.SemanticsMatcher("opens a menu or a window") { n ->
+        if (n.config.getOrNull(SemanticsActions.OnClick) == null) return@SemanticsMatcher false
+        val own = words(n)
+        val all = label(n)
+        all.isNotBlank() && all.length <= 60 && (all.trimEnd().endsWith("▾") || (own.isBlank() && n.children.none { words(it).isNotBlank() } && all.isNotBlank()) || openerWords.any { all.startsWith(it) })
+    }
+
+    /**
+     * Menus and windows (5.8.44): on every page each button that opens one is pressed, and what opens is measured like
+     * the page. Only what really opened something counts (another window on the screen). The page is started anew
+     * after each, so nothing a button did stays.
+     */
+    @Test
+    fun menusAndWindowsOnANarrowPhone() {
+        val bad = ArrayList<String>()
+        var opened = 0
+        val pages = listOf(0 to "Models", 1 to "Create", 2 to "Chat", 3 to "Activity", 4 to "Settings", 5 to "Automate", 6 to "Gallery", 7 to "Translate", 8 to "Code", 9 to "Start", 10 to "Test")
+        for ((tab, name) in pages) {
+            open(tab)
+            val base = faults(name).map { it.substringAfter(": ") }.toSet()
+            val labels = rule.onAllNodes(opener, useUnmergedTree = true).fetchSemanticsNodes().map { label(it) }
+            var fresh = true
+            for ((i, what) in labels.withIndex().take(40)) {
+                if (!fresh) open(tab)
+                fresh = true
+                val nodes = rule.onAllNodes(opener, useUnmergedTree = true)
+                val now = nodes.fetchSemanticsNodes()
+                if (i >= now.size || label(now[i]) != what) continue // the page changed under us: skipped
+                val rootsBefore = rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().size
+                val ok = runCatching { nodes[i].performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle() }.isSuccess
+                fresh = false
+                if (!ok) continue
+                val rootsAfter = runCatching { rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().size }.getOrDefault(0)
+                if (rootsAfter <= rootsBefore) {
+                    // Nothing opened and the page's buttons are as before: no need to start the page anew.
+                    fresh = runCatching { rule.onAllNodes(opener, useUnmergedTree = true).fetchSemanticsNodes().map { label(it) } == labels }.getOrDefault(false)
+                    continue
+                }
+                opened++
+                bad += runCatching { faults("$name › ${what.take(30)}") }.getOrDefault(emptyList())
+                    .filter { !it.startsWith("SEEN ") && it.substringAfter(": ") !in base }
+            }
+        }
+        val found = bad.distinct()
+        println("NarrowLayoutTest menus and windows: $opened opened, found ${found.size}:\n" + found.joinToString("\n") { "NARROWMENU| $it" })
+        assertEquals("No menu or window was opened: the check looked at nothing", true, opened >= 10)
+        assertEquals("Texts squeezed or cut in menus and windows on a narrow phone:\n" + found.joinToString("\n"), 0, found.size)
     }
 }

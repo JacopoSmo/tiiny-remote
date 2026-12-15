@@ -41,7 +41,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     // ---- App lock
     var lockWhy by remember { mutableStateOf<String?>(null) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("App lock: fingerprint, face or the phone's screen lock to open Tiiny Remote. Code projects and the projects' documents are then sealed on the phone too, like encrypted chats.", modifier = Modifier.weight(1f))
+        Text("App lock: fingerprint, face or the phone's screen lock to open Tiiny Remote. Code projects, the projects' documents and automations' results are then sealed on the phone too, like encrypted chats.", modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
         Switch(checked = cur.appLock, onCheckedChange = { on ->
             // Switching it off asks for the phone's unlock first (5.8.28: anyone holding the open app could switch it
@@ -273,7 +273,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         ScaledAlertDialog(
             // ✕ or a tap outside cancels, as Cancel does: the unpacked copy goes.
             onDismissRequest = cancelRestore,
-            title = { ClosableTitle(cancelRestore) { Text("Ready to restore") } },
+            title = { Text("Ready to restore") },
             text = {
                 // Its date from inside the backup (5.8.22), not from the NAS's list.
                 val made = remember(stage) { Backup.made(stage) }
@@ -344,7 +344,7 @@ private fun PasswordDialog(
         onDismissRequest = onCancel,
         // No screenshots of this window (its own; the screen's block came a frame late).
         properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
-        title = { ClosableTitle(onCancel) { Text(title) } },
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text, style = MaterialTheme.typography.bodyMedium)

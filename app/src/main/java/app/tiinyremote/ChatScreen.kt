@@ -127,6 +127,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val unreadable by st.unreadable.collectAsState()
     var encryptAsk by remember { mutableStateOf(false) }
     var encryptWhy by remember { mutableStateOf<String?>(null) }
+    var lockNeeded by remember { mutableStateOf(false) }
     fun toggleEncrypt() {
         if (st.isEncrypted(current)) st.setEncrypted(current, false)
         else AppLock.cannot(ctx)?.let { encryptWhy = it } ?: run { encryptAsk = true }
@@ -539,10 +540,14 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                             val act = ctx as? androidx.fragment.app.FragmentActivity
                             when {
                                 s.settings.appLock -> st.openChats() // the app was unlocked to get here
-                                act == null || AppLock.cannot(ctx) != null -> st.openChats()
+                                // No screen lock on the phone (5.8.44): the chat stays closed. It opened with one tap
+                                // before, for anyone holding the phone, which is what encrypting it was against.
+                                AppLock.cannot(ctx) != null -> lockNeeded = true
+                                act == null -> st.openChats()
                                 else -> AppLock.confirm(act, "Open encrypted chats") { st.openChats() }
                             }
                         }, modifier = Modifier.hint("Unlock (App lock or the screen lock) to read encrypted chats")) { Text("🔓 Open") }
+                        if (lockNeeded) Text("Set a screen lock on the phone to open encrypted chats.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                 }
             } else if (msgs.isEmpty()) {
@@ -683,7 +688,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).clickable { projOpen = true }.padding(vertical = 6.dp),
                 )
-                TextButton(onClick = { st.setChatProject(st.currentChat.value, null) }, modifier = Modifier.hint("Take this chat out of the project")) { Text("✕") }
+                TextButton(onClick = { st.setChatProject(st.currentChat.value, null) }) { BtnLabel("Take out", symbol = "✕", note = "Take this chat out of the project; the chat and the project stay") }
             }
             if (projOpen) ProjectDialog(st, pr, onOpenChat = { st.resumeChat(it); projOpen = false }) { projOpen = false }
         }

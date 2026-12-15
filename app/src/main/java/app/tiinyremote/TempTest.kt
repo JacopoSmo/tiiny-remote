@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
@@ -377,6 +378,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
                     },
                 )
             }
+            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { MarksKey("✓" to "tested on this TiinyOS", "?" to "not yet", "☑" to "chosen", "●" to "loaded") }
         }
     }
     Text(
@@ -484,6 +486,10 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         StatSort("Model", compareBy<TempRecord> { it.name.lowercase() }.thenByDescending { it.at }),
                         StatSort("Newest", compareByDescending<TempRecord> { it.at }),
                     ),
+                )
+                MarksKey(
+                    "🏆" to "the best of a column", "—" to "not measured", "+" to "slower than one request", "−" to "faster than one request",
+                    "?" to "TiinyOS version not known",
                 )
                 Explain("One row per model and TiinyOS version. Split works: the Tiiny stops at the end of the thinking when asked " +
                         "(Stops) and goes on from a started answer without thinking again (Continues). One request: the short " +

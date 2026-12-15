@@ -281,7 +281,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
         TextButton(onClick = { selected = runs.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑", note = "Mark every result") }
         TextButton(onClick = { share(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the marked results to another app") }
         TextButton(onClick = { av.deleteRuns(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete the marked results (Undo brings them back)") }
-        TextButton(onClick = { selected = emptySet() }, modifier = Modifier.hint("Done choosing")) { Text("✕") }
+        TextButton(onClick = { selected = emptySet() }) { BtnLabel("Done", symbol = "✕", note = "Done choosing: nothing stays marked") }
     } else if (all0.isNotEmpty()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SettingDropdown("Sort", RESULT_SORTS, sort) { sort = it } }
@@ -542,4 +542,4 @@ private fun normTime(t: String): String? {
 }
 
 /** A token count, with the phone's thousands marks (12’345 in Switzerland). */
-internal fun fmtTokens(n: Int): String = "%,d".format(n)
+internal fun fmtTokens(n: Int): String = "%,d".format(java.util.Locale.ENGLISH, n)

@@ -346,7 +346,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     }
     if (characters.isEmpty()) Hint("Describe someone once; tick them and they look the same in every image.")
     editingChar?.let { ch ->
-        CharacterDialog(ch, onClose = { editingChar = null }, onDelete = {
+        CharacterDialog(ch, taken = characters.map { it.name }.filter { it != ch.name }.toSet(), onClose = { editingChar = null }, onDelete = {
             saveChars(characters.filter { it.name != ch.name }); chosen = chosen - ch.name; editingChar = null
         }) { new ->
             saveChars(characters.filter { it.name != ch.name && it.name != new.name } + new)
@@ -393,7 +393,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     // Advanced
     val summary = listOfNotNull(
         if (!stepsAuto) "${steps.toInt()} steps" else null,
-        if (!cfgAuto) "cfg ${"%.1f".format(cfg)}" else null,
+        if (!cfgAuto) "cfg ${"%.1f".format(java.util.Locale.ENGLISH, cfg)}" else null,
         if (seed.isNotBlank()) "seed $seed" + (if (seedLocked) " 🔒" else "") else null,
     ).joinToString(" · ").ifBlank { "auto" }
     Card(Modifier.fillMaxWidth()) {
@@ -441,7 +441,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                     enabled = !stepsAuto,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Guidance (CFG)" + if (cfgAuto) "" else "  ${"%.1f".format(cfg)}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    Text("Guidance (CFG)" + if (cfgAuto) "" else "  ${"%.1f".format(java.util.Locale.ENGLISH, cfg)}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                     Checkbox(checked = cfgAuto, onCheckedChange = { cfgAuto = it; st.setSetting("img.$mid.cfgAuto", if (it) "1" else "0") })
                     Text("model default", style = MaterialTheme.typography.labelMedium)
                 }
@@ -602,16 +602,19 @@ internal fun charactersJson(list: List<PicCharacter>): String = org.json.JSONArr
 ).toString()
 
 @Composable
-private fun CharacterDialog(ch: PicCharacter, onClose: () -> Unit, onDelete: () -> Unit, onSave: (PicCharacter) -> Unit) {
+private fun CharacterDialog(ch: PicCharacter, taken: Set<String>, onClose: () -> Unit, onDelete: () -> Unit, onSave: (PicCharacter) -> Unit) {
     var name by remember { mutableStateOf(ch.name) }
+    // Another character's name (5.8.44: saving under it replaced that character without a word).
+    val twice = name.trim().isNotEmpty() && taken.any { it.equals(name.trim(), ignoreCase = true) }
     var desc by remember { mutableStateOf(ch.description) }
     var seed by remember { mutableStateOf(ch.seed.toString()) }
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { ClosableTitle(onClose) { Text(if (ch.name.isBlank()) "New character" else "Character") } },
+        title = { Text(if (ch.name.isBlank()) "New character" else "Character") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (twice) Text("Another character has that name: choose another, or change that one.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 Box {
                     OutlinedTextField(
                         desc, { desc = it.take(600) }, label = { Text("How they look") }, minLines = 3, modifier = Modifier.fillMaxWidth(),
@@ -627,7 +630,8 @@ private fun CharacterDialog(ch: PicCharacter, onClose: () -> Unit, onDelete: () 
         confirmButton = {
             TextButton(
                 onClick = { onSave(PicCharacter(name.trim(), desc.trim(), (seed.toLongOrNull() ?: ch.seed).coerceIn(0, Int.MAX_VALUE.toLong()))) },
-                enabled = name.isNotBlank() && desc.isNotBlank(), modifier = Modifier.whyOff(off(name.isBlank() to "Give the character a name.", desc.isBlank() to "Describe the character.")),
+                enabled = name.isNotBlank() && desc.isNotBlank() && !twice,
+                modifier = Modifier.whyOff(off(name.isBlank() to "Give the character a name.", desc.isBlank() to "Describe the character.", twice to "Another character has that name.")),
             ) { BtnLabel("Save", symbol = "✓", note = "Keep this character for later images") }
         },
         dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") } },

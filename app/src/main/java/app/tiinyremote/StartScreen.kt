@@ -171,8 +171,8 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
             // ⚙ Start's own settings: the tiles' order, learning from use, colours.
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
                 Text("What would you like to do?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                androidx.compose.material3.IconButton(onClick = { startSettings = true }, modifier = Modifier.hint("Start settings: order, learning, colours")) {
-                    Icon(androidx.compose.material.icons.Icons.Filled.Settings, contentDescription = "Start settings: order, learning, colours")
+                androidx.compose.material3.IconButton(onClick = { startSettings = true }, modifier = Modifier.hint("Start settings: order, learning, colours, checklist")) {
+                    Icon(androidx.compose.material.icons.Icons.Filled.Settings, contentDescription = "Start settings: order, learning, colours, checklist")
                 }
             }
             // ✅ Set-up checklist (5.8.21): what's set up, and a button for what isn't, until all is (or it's hidden).
@@ -282,7 +282,7 @@ private fun StartSettingsDialog(onForget: () -> Unit, onClose: () -> Unit) {
     fun put(l: StartLook.Look) = StartLook.set(ctx, l)
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { ClosableTitle(onClose) { Text("Start settings") } },
+        title = { Text("Start settings") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Order of the tiles", style = MaterialTheme.typography.titleSmall)
@@ -312,7 +312,7 @@ private fun StartSettingsDialog(onForget: () -> Unit, onClose: () -> Unit) {
                 TextButton(onClick = { askForget = true }, enabled = learnt, modifier = Modifier.whyOff(off(!learnt to "Nothing learnt yet."))) { BtnLabel("Forget learning", symbol = "⊘", note = "Forget which tasks you use most; asks first") }
                 if (askForget) ScaledAlertDialog(
                     onDismissRequest = { askForget = false },
-                    title = { ClosableTitle({ askForget = false }) { Text("⊘ Forget learning?") } },
+                    title = { Text("⊘ Forget learning?") },
                     text = { Text("Every counted use is forgotten; the tiles go back to the order chosen above. This can't be undone.") },
                     confirmButton = { TextButton(onClick = { StartLook.forget(ctx); learnt = false; askForget = false; onForget() }) { BtnLabel("Forget", symbol = "⊘", note = "Forget it now") } },
                     dismissButton = { TextButton(onClick = { askForget = false }) { BtnLabel("Cancel", symbol = "✕") } },
@@ -321,6 +321,8 @@ private fun StartSettingsDialog(onForget: () -> Unit, onClose: () -> Unit) {
                 StartSwitch("On Start", look.colourStart, "Each type its colour; Create's kinds as shades of Create's.") { put(look.copy(colourStart = it)) }
                 StartSwitch("Elsewhere", look.colourElse, "The same colours in the bottom bar, Create's kinds and the page titles.") { put(look.copy(colourElse = it)) }
                 Explain("The colours are told apart with the common kinds of colour blindness too, and the pictograms stay.")
+                Text("Set-up checklist", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp))
+                StartSwitch("Show it", !SetupList.hidden(ctx), "At the top of Start, as long as something you have isn't set up; nothing shows once all is done.") { SetupList.set(ctx, !it) }
             }
         },
         confirmButton = {},
@@ -339,29 +341,45 @@ private fun StartSwitch(title: String, on: Boolean, about: String, set: (Boolean
 }
 
 
-/** Start's set-up checklist: the Tiiny, unlocking, and what you have (a NAS, a VPN, email); ✓ or a button to it. */
+/** Whether Start's set-up checklist is hidden (its Hide; Start settings shows it again, 5.8.44). */
+private object SetupList {
+    private val state = mutableStateOf<Boolean?>(null)
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("start", 0)
+    fun hidden(ctx: Context): Boolean = state.value ?: prefs(ctx).getBoolean("setup_hidden", false)
+    fun set(ctx: Context, hide: Boolean) { state.value = hide; prefs(ctx).edit().putBoolean("setup_hidden", hide).apply() }
+}
+
+/** Start's set-up checklist: the Tiiny, unlocking, and what you have (a calendar, email, a NAS, a VPN); ✓ or a button to it. */
 @Composable
 private fun SetupChecklist() {
     val ctx = LocalContext.current
-    val prefs = remember { ctx.getSharedPreferences("start", android.content.Context.MODE_PRIVATE) }
-    var hidden by remember { mutableStateOf(prefs.getBoolean("setup_hidden", false)) }
-    if (hidden) return
+    if (SetupList.hidden(ctx)) return
     val s = remember { Store(ctx).load() }
     val conn = remember { AutoStore(ctx).connectors() }
+    // Calendar (5.8.44): the phone's calendar allowed and, with a NAS, an iCal link entered; the line says which is missing.
+    val calAllowed = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_CALENDAR) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    val calLink = !Have.nas(ctx) || conn.icsLinks.any { it.isNotBlank() }
+    val calWhat = "Calendar for automations" + when {
+        calAllowed && calLink -> ""
+        !calAllowed && !calLink -> ": access and the NAS's iCal link missing"
+        !calAllowed -> ": access to the phone's calendar missing"
+        else -> ": the NAS's iCal link missing"
+    }
     // (what, done, where it's set up: a Nav request)
     val items = listOfNotNull(
         Triple("Tiiny: address and API key", s.tiinyConfigured, "settings"),
         Triple("Unlocking after a restart", s.directConfigured || s.nasConfigured, "settings"),
         Triple("NAS agent", conn.nasReady, "automations").takeIf { Have.nas(ctx) },
         Triple("WireGuard VPN", s.vpnConfigured, "vpn").takeIf { Have.vpn(ctx) },
-        Triple("Email for automations", conn.mailboxes.isNotEmpty(), "automations"),
+        Triple(calWhat, calAllowed && calLink, "automations").takeIf { Have.calendar(ctx) },
+        Triple("Email for automations", conn.mailboxes.isNotEmpty(), "automations").takeIf { Have.email(ctx) },
     )
     if (items.all { it.second }) return
     androidx.compose.material3.Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Set up · ${items.count { it.second }} of ${items.size} done", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                androidx.compose.material3.TextButton(onClick = { hidden = true; prefs.edit().putBoolean("setup_hidden", true).apply() }) { BtnLabel("Hide", symbol = "✕", note = "Hide this checklist") }
+                androidx.compose.material3.TextButton(onClick = { SetupList.set(ctx, true) }) { BtnLabel("Hide", symbol = "✕", note = "Hide this checklist; Start settings shows it again") }
             }
             for ((what, done, go) in items) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (done) "✓" else "○", color = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))

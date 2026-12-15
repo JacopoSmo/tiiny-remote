@@ -37,6 +37,15 @@ object CodeSeal {
             !lock && sealed -> { on = true; setOn(ctx, false) }
             else -> on = lock
         }
+        // App lock was on before 5.8.44: the automations' runs were still readable text; sealed now, once.
+        if (lock && sealed) {
+            val f = File(ctx.filesDir, RUNS)
+            converter.execute {
+                runCatching {
+                    synchronized(LOCK) { if (on && f.isFile) f.readBytes().let { b -> if (!isSealed(b)) writeAs(f, b, true) } }
+                }
+            }
+        }
     }
 
     @Synchronized
@@ -103,6 +112,11 @@ object CodeSeal {
 
     private fun roots(ctx: Context) = listOf(File(ctx.filesDir, "code"), File(ctx.filesDir, "projects"))
 
+    /** Single files sealed like Code's: what automations ran and answered (5.8.44; it was readable text before). */
+    const val RUNS = "automation_runs.json"
+    private fun files(ctx: Context) = roots(ctx).flatMap { root -> root.walkTopDown().filter { it.isFile && !TEMP.matches(it.name) }.toList() } +
+        listOfNotNull(File(ctx.filesDir, RUNS).takeIf { it.isFile })
+
     /** The app lock changed: every file is sealed (on) or opened (off), in the background; the count goes to the log. */
     fun setOn(ctx: Context, value: Boolean) {
         if (on == value) return
@@ -112,7 +126,7 @@ object CodeSeal {
             if (on != value) return@execute // switched back meanwhile: the later run does it
             var n = 0
             var failed = 0
-            for (root in roots(app)) root.walkTopDown().filter { it.isFile && !TEMP.matches(it.name) }.forEach { f ->
+            for (f in files(app)) {
                 try {
                     synchronized(LOCK) {
                         val b = f.readBytes()
@@ -127,13 +141,13 @@ object CodeSeal {
             }
             if (failed == 0) app.getSharedPreferences("code_seal", Context.MODE_PRIVATE).edit().putBoolean("sealed", value).apply()
             if (n > 0 || failed > 0) ApiLog.add(
-                "App lock ${if (value) "on: $n Code and project files sealed" else "off: $n Code and project files opened"}" +
+                "App lock ${if (value) "on: $n files sealed (Code, projects, automations' runs)" else "off: $n files opened (Code, projects, automations' runs)"}" +
                     if (failed > 0) " ($failed couldn't be)" else "", "Settings", isProblem = failed > 0,
             )
         }
     }
 
-    private fun mine(rel: String) = rel.startsWith("files/code/") || rel.startsWith("files/projects/")
+    private fun mine(rel: String) = rel.startsWith("files/code/") || rel.startsWith("files/projects/") || rel == "files/$RUNS"
 
     /** Kept sealed always: the whole texts of long chat attachments (5.8.21). */
     private fun alwaysSealed(rel: String) = rel.startsWith("files/attachments/")

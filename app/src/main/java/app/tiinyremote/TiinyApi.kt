@@ -373,7 +373,7 @@ class TiinyApi(url: String, private val key: String) {
                     "The Tiiny's address: plain http only goes to private addresses (your home network, the VPN), and ${u.host} isn't one: use https://, or the VPN and the home address.",
                 )
                 HomeGuard.refusal(u)?.let { throw TiinyException(TiinyException.Kind.UNREACHABLE, it) }
-            }.openConnection() as HttpURLConnection
+            }.let { Direct.open(it) } as HttpURLConnection
         } catch (e: TiinyException) {
             throw e
         } catch (e: MediaException) {

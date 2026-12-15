@@ -10,6 +10,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -20,8 +24,22 @@ import androidx.compose.ui.unit.dp
 object WhatsNew {
     data class Item(val sign: String, val title: String, val text: String, val go: String? = null, val label: String = "")
 
+    /** How many versions the window shows in full; the older ones behind "Show older". */
+    const val NEWEST = 3
+
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.44" to listOf(
+            Item("🔌", "The Tiiny's second address, sooner", "Tried at once when the VPN or the network changes; at home with a VPN on, over the Wi-Fi itself; 🔎 finds it, and you can prefer one.", "settings", "Settings"),
+            Item("🐞", "A bug report you can edit", "It shows exactly what is posted: tap a log line to leave it out; home-network addresses are replaced.", "activity", "Activity"),
+            Item("🔇", "Videos start silent", "🔇 switches a video's sound on; only the one opened last plays.", "gallery", "Gallery"),
+            Item("⤓", "One rule for downloads", "Too big: not started. Under 5 GB left after it: a warning. A failed one is tried again once.", "models", "Models"),
+            Item("🧰", "Calendar and email in What you have", "The set-up checklist lists only what you have; Start settings shows it again.", "settings", "Settings"),
+            Item("🔒", "More is sealed, more is checked", "Automations' results with App lock on; a preview address per project; a sender's name with its address."),
+            Item("✕", "One ✕ per window", "Where a window had a ✕ at the top and one at the bottom, the bottom one stays."),
+            Item("📊", "What the marks mean", "Under each statistics table and in the tests' model lists, also with the grey explanations off.", "test", "Test"),
+            Item("🎓", "A fault isn't the model's", "The phone's Quality test asks again what an NPU fault cost, as the NAS does.", "test", "Test"),
+        ),
         "5.8.43" to listOf(
             Item("💻", "Code carries out every tool call", "Also one the Tiiny passes on as text: the edit is made, not shown as raw text.", "code", "Code"),
         ),
@@ -288,12 +306,15 @@ object WhatsNew {
 
 @Composable
 fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -> Unit) {
+    // The three newest versions in full (5.8.44); after a long time without an update the list was pages long.
+    var older by remember { mutableStateOf(false) }
+    val shown = if (older) items else items.take(WhatsNew.NEWEST)
     ScaledAlertDialog(
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("What's new") } },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((v, list) in items) {
+                for ((v, list) in shown) {
                     Text(v, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     for (i in list) {
                         SignText("${i.sign} ${i.title}", style = MaterialTheme.typography.titleSmall)
@@ -301,6 +322,11 @@ fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -
                         i.go?.let { g -> TextButton(onClick = { Nav.request.value = g; onClose() }) { BtnLabel("Open ${i.label}", symbol = "→", note = "Go to the page where this is") } }
                     }
                     HorizontalDivider()
+                }
+                if (!older && items.size > WhatsNew.NEWEST) {
+                    val n = items.size - WhatsNew.NEWEST
+                    Text("$n older version${if (n == 1) "" else "s"} since your last one ${if (n == 1) "has" else "have"} changes too.", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { older = true }) { BtnLabel("Show older", symbol = "▾", note = "The changes of the versions before these three") }
                 }
             }
         },

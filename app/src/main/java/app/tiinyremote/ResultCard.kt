@@ -22,8 +22,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
 import android.Manifest
 import android.content.pm.PackageManager
-import android.widget.MediaController
-import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -72,7 +70,6 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -161,18 +158,8 @@ fun ResultCard(
                 }
                 "video" -> file?.let { f ->
                     if (e.text.isNotBlank()) Text(e.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    AndroidView(
-                        factory = { ctx ->
-                            VideoView(ctx).apply {
-                                setVideoPath(f.absolutePath)
-                                val mc = MediaController(ctx)
-                                mc.setAnchorView(this)
-                                setMediaController(mc)
-                                setOnPreparedListener { it.isLooping = true; start() }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(240.dp),
-                    )
+                    ResultVideo(f, e.id, Modifier.fillMaxWidth().height(240.dp))
+                    Explain("Plays silent to start with: the button at its top right switches the sound on. Only the video opened last plays.")
                 }
                 "mesh" -> file?.let { f ->
                     // Shown in the app's own 3D viewer: phones rarely have one.

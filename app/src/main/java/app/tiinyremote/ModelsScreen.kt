@@ -143,7 +143,9 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
             item {
                 // Installed models, or the Model Store.
                 val updates = s.models.count { it.needUpdate }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Wraps (5.8.44): on a narrow screen with large text the Types chip was squeezed beside the other
+                // two; it goes on a second row only when it doesn't fit on the first.
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = !storeView, modifier = Modifier.hint("The models on your Tiiny (⟳: with an update)"),
                         onClick = { storeView = false },
@@ -449,7 +451,7 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
                 HorizontalDivider()
                 val rows = listOfNotNull(
                     "Full name" to m.fullName.ifBlank { m.name },
-                    m.versionLabel.takeIf { it.isNotBlank() }?.let { "Version" to it + if (m.needUpdate) " (update available)" else "" },
+                    versionDate(m.versionLabel)?.let { "Version" to it + if (m.needUpdate) " (update available)" else "" },
                     m.sizeBytes.takeIf { it > 0 }?.let { "Size on the Tiiny" to gbSize(it) },
                     "ID" to m.id,
                     m.typeShown.takeIf { it.isNotBlank() }?.let { "Type" to it },

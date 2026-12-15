@@ -34,6 +34,7 @@ object StreamSpeech {
         var channels = 0
         try {
             Socket().use { s ->
+                Direct.bind(s, host)
                 s.connect(InetSocketAddress(host, port), 5_000)
                 s.soTimeout = 15_000
                 val out = s.getOutputStream()

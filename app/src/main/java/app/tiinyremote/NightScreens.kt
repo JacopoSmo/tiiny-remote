@@ -114,6 +114,11 @@ internal fun NightShiftSettings(s: UiState, vm: MainViewModel, st: StudioViewMod
             Box(Modifier.weight(1f)) { SettingDropdown("From", hours, cur.nightFrom.toString()) { vm.setDisplay(cur.copy(nightFrom = it.toInt())) } }
             Box(Modifier.weight(1f)) { SettingDropdown("To", hours, cur.nightTo.toString()) { vm.setDisplay(cur.copy(nightTo = it.toInt())) } }
         }
+        // The same hour twice is no time at all, for the app and the NAS alike (5.8.44: nothing said so).
+        if (cur.nightShift && cur.nightFrom == cur.nightTo) Text(
+            "From and To are the same hour, so the night shift never opens: nothing in its queue starts. Choose two different hours.",
+            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+        )
         if (nas) NightQueue(st)
     }
 }
@@ -240,6 +245,7 @@ internal fun NightQueue(st: StudioViewModel) {
                     ctx.getSharedPreferences("nas_failed", android.content.Context.MODE_PRIVATE).edit().remove(j.id).apply()
                 } catch (e: Exception) {
                     ApiLog.add("Couldn't queue \"${j.title}\" again: ${e.message}", "Automate", isProblem = true)
+                    st.note("Couldn't queue \"${j.title}\" again: ${e.message}") // on the page too (5.8.44: the log alone had it)
                 }
                 st.syncNas()
             }
@@ -253,6 +259,7 @@ internal fun NightQueue(st: StudioViewModel) {
                 } catch (e: Exception) {
                     ApiLog.add("Couldn't run \"${j.title}\" now: ${e.message}" +
                         if ("404" in (e.message ?: "")) " (needs NAS agent 2.6.9)" else "", "Automate", isProblem = true)
+                    st.note("Couldn't run \"${j.title}\" now: ${e.message}")
                 }
                 st.syncNas()
             }
@@ -266,6 +273,7 @@ internal fun NightQueue(st: StudioViewModel) {
                     ApiLog.add("\"${j.title}\": ⏩ ends with what it has written", "Automate")
                 } catch (e: Exception) {
                     ApiLog.add("Couldn't end \"${j.title}\" now: ${e.message}", "Automate", isProblem = true)
+                    st.note("Couldn't end \"${j.title}\" now: ${e.message}")
                 }
                 st.syncNas()
             }
@@ -276,13 +284,14 @@ internal fun NightQueue(st: StudioViewModel) {
     out?.let { j ->
         fun takeOut() = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                NasAgent.deleteJob(NightShift.connectors(ctx), j.id)
+                val there = NasAgent.deleteJob(NightShift.connectors(ctx), j.id)
                 // Said in words (5.8.30): the log only had the request, which read as if the app had done it by itself.
-                ApiLog.add("\"${j.title}\": " + (if (j.status == "running") "stopped by you and taken out of the NAS queue, unfinished" else "taken out of the NAS queue by you"), "Automate")
+                ApiLog.add("\"${j.title}\": " + (if (!there) "was out of the NAS queue already" else if (j.status == "running") "stopped by you and taken out of the NAS queue, unfinished" else "taken out of the NAS queue by you"), "Automate")
                 // Sent by Gaps: its gaps are open again (else they'd count as tried and never come back).
                 st.tests.gapsUntry(j.id)
             } catch (e: Exception) {
                 ApiLog.add("Couldn't take \"${j.title}\" out of the NAS queue: ${e.message}", "Automate", isProblem = true)
+                st.note("Couldn't take \"${j.title}\" out of the NAS queue: ${e.message}")
             }
             st.syncNas()
         }

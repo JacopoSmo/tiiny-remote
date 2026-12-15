@@ -378,7 +378,7 @@ internal fun QuitDialog(s: UiState, vm: MainViewModel, working: Boolean, onClose
     }
     ScaledAlertDialog(
         onDismissRequest = { if (!closing) onClose() },
-        title = { ClosableTitle({ if (!closing) onClose() }) { Text("Shut down Tiiny Remote?") } },
+        title = { Text("Shut down Tiiny Remote?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -403,7 +403,8 @@ internal fun QuitDialog(s: UiState, vm: MainViewModel, working: Boolean, onClose
             }
         },
         dismissButton = {
-            Row {
+            // Wrapping (5.8.44): on a narrow phone "Cancel" was left 27 dp beside "Keep loaded, close" and cut off.
+            androidx.compose.foundation.layout.FlowRow {
                 if (loaded.isNotEmpty()) TextButton(onClick = { quit(false) }, enabled = !closing, modifier = Modifier.whyOff(off(closing to "Closing…"))) { BtnLabel("Keep loaded, close", symbol = "⏻", note = "Close the app; the models stay on the NPU") }
                 TextButton(onClick = onClose, enabled = !closing) { BtnLabel("Cancel", symbol = "✕") }
             }

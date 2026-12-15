@@ -83,6 +83,12 @@ import kotlin.random.Random
 
 // Create → Video and 3D.
 /** Tiiny Studio's estimate, measured on TiinyOS 0.1.38: ~5 min per clip, then ~1 min per second at 480p; more pixels and steps cost more. */
+/** The estimate is MiniMax-H3-Turbo's: said for it (and before a model is chosen), for no other video model. */
+internal fun videoTimed(modelId: String?): Boolean = modelId == null || modelId.contains("MiniMax-H3", ignoreCase = true)
+
+/** The lengths offered, and the saved one among them when it is another: it is used, so it shows as chosen. */
+internal fun videoLengths(saved: Int): List<Int> = (listOf(2, 3, 5, 7) + saved).filter { it > 0 }.distinct().sorted()
+
 internal fun videoEstimate(size: String, seconds: Int, steps: Int): Double {
     val (w, h) = size.split("x").map { it.toDoubleOrNull() ?: 0.0 }.let { (it.getOrElse(0) { 832.0 }) to (it.getOrElse(1) { 480.0 }) }
     return (314 + 60.4 * seconds * Math.pow(w * h / (832.0 * 480.0), 1.75)) * Math.pow(steps / 4.0, 1.4)
@@ -122,14 +128,18 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     val usedSteps = stp.toInt().takeIf { it > 0 } ?: defSteps
     val secs = seconds.toIntOrNull() ?: 2
     val est = videoEstimate(sz, secs, usedSteps)
-    val over = est > VIDEO_LIMIT
+    // The timings and the lengths are MiniMax-H3-Turbo's (5.8.44): for another video model no time is promised.
+    val timed = videoTimed(model?.id)
+    val over = timed && est > VIDEO_LIMIT
     LaunchedEffect(over) { if (!over) longOk = false }
 
     Text("Describe the clip", style = MaterialTheme.typography.labelLarge)
     Field(prompt, { prompt = it }, "", lines = 4, placeholder = "e.g. A paper boat drifts down a rainy gutter, the camera follows it low and slow, raindrops splashing around it")
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
         Text(
-            "Video is slow on the Tiiny: about ${Tools.fmtDuration(est.toLong())} for these settings (2 s at 480p with 4 steps took 7 minutes). " +
+            if (timed) "Video is slow on the Tiiny: about ${Tools.fmtDuration(est.toLong())} for these settings (2 s at 480p with 4 steps took 7 minutes). " +
+                "The device does nothing else meanwhile; start small."
+            else "Video is slow on the Tiiny, and there are no timings for ${model?.name ?: "this model"} yet: the lengths below were tested with MiniMax-H3-Turbo and may not all work with it. " +
                 "The device does nothing else meanwhile; start small.",
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(12.dp),
@@ -150,7 +160,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         Text("$fps fps" + if (audio) " · with sound" else "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     // MiniMax-H3-Turbo is built for clips up to 7 s; longer ones fail at once
-    Chips(listOf(2, 3, 5, 7).map { "$it" to "$it s" }, seconds) { seconds = it; st.setSetting("video.seconds", it) }
+    Chips(videoLengths(secs).map { "$it" to "$it s" }, "$secs") { seconds = it; st.setSetting("video.seconds", it) }
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -210,10 +220,10 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     val asked = if (prompt.isBlank() && images.isEmpty()) "Describe the clip, or give it an image to start from." else null
     val why = notReady ?: asked
     RunPanel(
-        "video", "Make video  (~${Tools.fmtDuration(est.toLong())})", why == null, why, st,
+        "video", "Make video" + (if (timed) "  (~${Tools.fmtDuration(est.toLong())})" else ""), why == null, why, st,
         tonightReady = model != null && asked == null,
         tonight = { _ ->
-            NightJob("video", "Video: ${prompt.trim().take(50)}", JSONObject().put("model", model!!.id).put("body",
+            NightJob("video", "Video: ${prompt.trim().ifBlank { "from an image" }.take(50)}", JSONObject().put("model", model!!.id).put("body",
                 Tools.videoBody(model.id, prompt.trim(), sz, secs, stp.toInt().takeIf { it > 0 }, seed.toLongOrNull(), images.firstOrNull()?.dataUri)))
         },
     ) {
@@ -317,7 +327,7 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
             title = "PBR texture",
             detail = "Paint colour, metal and roughness maps · adds ~${if (t.family == "trellis2") "2.5" else "5"} min",
         ) { texture = it; st.setSetting("mesh.texture", it.toString()) }
-        if (texture && nFaces == 0) {
+        if (texture && t.simplify && nFaces == 0) { // only where there is a budget to pick (5.8.44)
             Text("Texturing a full-resolution mesh is slow: a 40k budget is recommended.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
     }

@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -160,6 +161,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
                     onClick = { picked = if (on) picked - m.id else picked + m.id; t.setDecisionSet(picked) },
                 )
             }
+            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { MarksKey("✓" to "tested already", "?" to "not yet", "☑" to "chosen") }
         }
     }
     var stats by remember { mutableStateOf(false) }
@@ -260,6 +262,11 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         listOf(StatSort("Newest", compareByDescending<DecisionRecord> { it.at })),
                     )
                 }
+                MarksKey(
+                    "🏆" to "the best of a column", "—" to "doesn't apply or not measured",
+                    "✓" to "fits: at most ${DecisionTest.NPU_LIMIT.toInt()}% of the NPU",
+                    "(+n)" to "harder questions it would send to the helper too",
+                )
                 Explain("Right: of 18 questions with a known depth (6 Low, 6 Medium, 6 High; 12 before 5.8.27). Answered instead (chat " +
                         "models): how often the model began to answer the question instead of rating it; those count as wrong. Until " +
                         "5.8.27 chat models got the bare question, and bigger ones answered it; now it is quoted for them to rate, so " +
