@@ -70,7 +70,10 @@ class FieldFocusTest {
     fun noSignHandedInOnlyWithText() {
         val src = listOf(java.io.File("src/main/java"), java.io.File("app/src/main/java")).first { it.isDirectory }
         val found = src.walkTopDown().filter { it.extension == "kt" }.flatMap { f ->
-            f.readLines().mapIndexedNotNull { i, l -> if (Regex("""\b(trailingIcon|leadingIcon)\s*=\s*if\s*\(""").containsMatchIn(l)) "${f.name}:${i + 1}" else null }
+            f.readLines().mapIndexedNotNull { i, l ->
+                val code = l.substringBefore("//").trim()
+                if (!code.startsWith("*") && Regex("""\b(trailingIcon|leadingIcon)\s*=\s*if\s*\(""").containsMatchIn(code)) "${f.name}:${i + 1}" else null
+            }
         }.toList()
         assertEquals("A sign handed to an input only under a condition builds the input anew when it comes (the cursor is lost). " +
             "Leave the ✕ to the app's input, or pass a fixed slot: trailingIcon = { if (…) … }", emptyList<String>(), found)

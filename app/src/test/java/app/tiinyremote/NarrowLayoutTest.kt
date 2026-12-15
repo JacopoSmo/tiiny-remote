@@ -105,8 +105,11 @@ class NarrowLayoutTest {
                     val l = layouts.firstOrNull()
                     val widthDp = n.size.width / density
                     if (l != null && t.length >= 8 && l.lineCount >= 4 && widthDp < 90) out += "$where: SQUEEZED to ${widthDp.toInt()} dp, ${l.lineCount} lines: \"${t.take(50)}\""
-                    if (l != null && inButton(n) && t.length <= 24 && (l.didOverflowWidth || l.didOverflowHeight || (l.lineCount > 1 && ' ' !in t.trim())))
-                        out += "$where: CUT in its button (${widthDp.toInt()} dp): \"$t\""
+                    // Cut: the word is wider than its place (clipped or ending in …), or one word broken across lines.
+                    val ellipsis = l != null && (0 until l.lineCount).any { l.isLineEllipsized(it) }
+                    if (l != null && inButton(n) && t.length <= 24 && (l.didOverflowWidth || ellipsis || (l.lineCount > 1 && ' ' !in t.trim())))
+                        out += "$where: CUT in its button (${widthDp.toInt()} dp wide, ${l.lineCount} line(s)${if (ellipsis) ", ends in …" else ""}): \"$t\""
+                    if (l != null && "models" in t && " of " in t) out += "SEEN $where: the count line is ${widthDp.toInt()} dp wide in ${l.lineCount} line(s): \"${t.take(60)}\""
                 }
                 n.children.forEach { walk(it) }
             }
@@ -140,7 +143,11 @@ class NarrowLayoutTest {
                 found += faults("Models, Store, searching")
             }
         }
-        println("NarrowLayoutTest found ${found.distinct().size}:\n" + found.distinct().joinToString("\n") { "NARROW| $it" })
-        assertEquals("Texts squeezed or cut on a narrow phone:\n" + found.distinct().joinToString("\n"), 0, found.distinct().size)
+        val seen = found.filter { it.startsWith("SEEN ") }.distinct()
+        val bad = found.filter { !it.startsWith("SEEN ") }.distinct()
+        println("NarrowLayoutTest found ${bad.size}:\n" + (bad + seen).joinToString("\n") { "NARROW| $it" })
+        // The count lines must have been on the page, else the check looked at an empty list.
+        assertEquals("The sample models' count lines weren't shown: $seen", true, seen.any { "Store" in it } && seen.any { it.startsWith("SEEN Models:") || it.startsWith("SEEN Models, searching") })
+        assertEquals("Texts squeezed or cut on a narrow phone:\n" + (bad + seen).joinToString("\n"), 0, bad.size)
     }
 }
