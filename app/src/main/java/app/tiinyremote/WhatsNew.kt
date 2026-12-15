@@ -22,6 +22,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.43" to listOf(
+            Item("💻", "Code carries out every tool call", "Also one the Tiiny passes on as text: the edit is made, not shown as raw text.", "code", "Code"),
+        ),
         "5.8.42" to listOf(
             Item("📊", "A status bar that fits", "With 🌡 and 🌙 showing, the NPU and CPU meters go on a second line instead of breaking into slivers."),
         ),

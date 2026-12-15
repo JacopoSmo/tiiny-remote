@@ -335,6 +335,9 @@ class DeviceClient(url: String, private val key: String) {
         val pendC = StringBuilder()
         val pendR = StringBuilder()
         var lastEmit = 0L
+        // A tool call the Tiiny passes on as text (5.8.43): kept off the screen while it streams, read at the end.
+        val offered = TextToolCalls.offered(body)
+        val gate = TextToolCalls.Gate(offered.isNotEmpty())
         try {
             val bytes = body.toString().toByteArray(Charsets.UTF_8)
             conn.doOutput = true
@@ -425,7 +428,7 @@ class DeviceClient(url: String, private val key: String) {
                     // Passed on in batches, at most every 80 ms: each piece on its own rebuilt the whole chat on screen
                     // (and copied the whole answer) per token, which a long thought made slow.
                     if (c.isNotEmpty() || r.isNotEmpty()) {
-                        pendC.append(c)
+                        pendC.append(gate.pass(c))
                         pendR.append(r)
                         val now = System.nanoTime()
                         if (now - lastEmit >= 80_000_000L) {
@@ -441,6 +444,8 @@ class DeviceClient(url: String, private val key: String) {
                 }
             } } finally {
                 watcher.interrupt()
+                // Not while stopping: a call cut short by Stop isn't carried out, it shows as the text it is.
+                pendC.append(gate.settle(structured = calls.isNotEmpty() || stop(), offered = offered))
                 if (pendC.isNotEmpty() || pendR.isNotEmpty()) {
                     val dc = pendC.toString()
                     val dr = pendR.toString()
@@ -464,8 +469,15 @@ class DeviceClient(url: String, private val key: String) {
         // The first piece isn't timed (it's the wait before writing), so it's left out of the count too.
         val tokens = (if (usage > 0) usage else pieces) - 1
         fun after(t: Long) = if (t == 0L) 0.0 else (t - sent) / 1e9
+        val fromText = gate.found
+        if (fromText != null) ApiLog.add("The Tiiny passed ${if (fromText.calls.size == 1) "a tool call" else "${fromText.calls.size} tool calls"} on as text " +
+            "(${fromText.calls.joinToString(", ") { it.name }}) instead of as a call: read from the text and carried out.")
         return Completion(
-            content.toString(), reasoning.toString(), calls.values.toList(), finish, tokens.coerceAtLeast(0), (last - first) / 1e9, alone,
+            if (fromText == null) content.toString()
+            else content.substring(0, content.indexOf(TextToolCalls.MARK)).trimEnd() + (if (fromText.after.isEmpty()) "" else "\n\n" + fromText.after),
+            reasoning.toString(),
+            fromText?.calls?.map { ToolCall(name = it.name, args = StringBuilder(it.args)) } ?: calls.values.toList(),
+            finish, tokens.coerceAtLeast(0), (last - first) / 1e9, alone,
             sawDone || finish.isNotBlank() || stop(), after(first), after(firstAnswer), prompt, cached.coerceAtMost(prompt),
         )
     }

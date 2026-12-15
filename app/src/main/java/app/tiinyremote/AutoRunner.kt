@@ -188,15 +188,32 @@ object AutoRunner {
             if (System.currentTimeMillis() - started > DEADLINE_MS - 150_000) break
             progress("Thinking (step $step of ${a.maxSteps})…")
             val left = ((DEADLINE_MS - (System.currentTimeMillis() - started)) / 1000).toInt()
-            val r = c.request("POST", "/v1/chat/completions", body(true), minOf(300, left - 60).coerceAtLeast(30))
+            val sent = body(true)
+            val r = c.request("POST", "/v1/chat/completions", sent, minOf(300, left - 60).coerceAtLeast(30))
             if (!r.ok) throw MediaException(r.error())
             val msg = r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
                 ?: throw MediaException("The model gave no answer.")
-            val calls = msg.optJSONArray("tool_calls")
+            var calls = msg.optJSONArray("tool_calls")
+            var said = msg.optString("content", "")
+            // A tool call the Tiiny passed on as text (5.8.43, TextToolCalls): read and carried out, not taken for the answer.
             if (calls == null || calls.length() == 0) {
-                return clean(msg.optString("content")).ifBlank { throw MediaException("The model's answer was empty.") }
+                val at = said.indexOf(TextToolCalls.MARK)
+                val found = if (at >= 0) TextToolCalls.read(said.substring(at), TextToolCalls.offered(sent)) else null
+                if (found != null) {
+                    val made = JSONArray()
+                    for ((i, call) in found.calls.withIndex()) {
+                        made.put(JSONObject().put("id", "call_text_$i").put("type", "function")
+                            .put("function", JSONObject().put("name", call.name).put("arguments", call.args)))
+                    }
+                    calls = made
+                    said = said.substring(0, at).trimEnd()
+                    ApiLog.add("Automation: the Tiiny passed a tool call on as text (${found.calls.joinToString(", ") { it.name }}): read from the text and carried out.", "Automate")
+                }
             }
-            messages.put(JSONObject().put("role", "assistant").put("content", msg.optString("content", "")).put("tool_calls", calls))
+            if (calls == null || calls.length() == 0) {
+                return clean(said).ifBlank { throw MediaException("The model's answer was empty.") }
+            }
+            messages.put(JSONObject().put("role", "assistant").put("content", said).put("tool_calls", calls))
             for (i in 0 until calls.length()) {
                 val call = calls.optJSONObject(i) ?: continue
                 val fn = call.optJSONObject("function") ?: continue
