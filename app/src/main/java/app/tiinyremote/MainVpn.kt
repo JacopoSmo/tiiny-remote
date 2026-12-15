@@ -94,14 +94,16 @@ fun MainViewModel.toggleVpn() {
 
 /**
  * Automatic VPN (only while the app is open): on when you're away from home (or, if the app can't tell, when the
- * Tiiny can't be reached), off again at home if you chose that. At most one switch a minute.
+ * Tiiny can't be reached), off again at home if you chose that. At most one switch a minute (after a change of network that Android reported: 15 seconds).
  */
-internal fun MainViewModel.autoVpn(reachable: Boolean) {
+internal fun MainViewModel.autoVpn(reachable: Boolean, changed: Boolean = false) {
     val st = settings
     val v = _state.value.vpn
     val now = System.currentTimeMillis()
     if (!st.autoVpn || !st.vpnConfigured || !v.permitted || v.switching) return
-    if (now < vpnPausedUntil || now - lastVpnSwitch < 60_000) return
+    // [changed]: Android said the network changed (5.8.41): 15 s are enough then. 14 Dec: home, then out of the door
+    // 44 s later, and the VPN waited for the minute to end.
+    if (now < vpnPausedUntil || now - lastVpnSwitch < (if (changed) 15_000 else 60_000)) return
     // "Find on my Wi-Fi" keeps the Wi-Fi busy: a missed answer then doesn't mean you've left home.
     if (Discover.busySince(20_000)) return
     // A new network (home, away, unknown) gives automatic switching a fresh try after it gave up.
@@ -158,15 +160,15 @@ suspend fun MainViewModel.netLoop() {
             last = now
             updateVpnStatus()
             val v = _state.value.vpn
-            log("The network changed: " + when (now) {
+            ApiLog.add("The network changed: " + when (now) {
                 true -> "on your home network now."
                 false -> "away from your home network now."
                 null -> "the app can't tell whether this is home."
-            })
+            }, "VPN")
             if (!Background.visible) continue
             when (now) {
-                true -> autoVpn(reachable = true)
-                false -> autoVpn(reachable = v.other && !v.active && reaches())
+                true -> autoVpn(reachable = true, changed = true)
+                false -> autoVpn(reachable = v.other && !v.active && reaches(), changed = true)
                 null -> Unit
             }
             if (!_state.value.vpn.switching) refreshNow()

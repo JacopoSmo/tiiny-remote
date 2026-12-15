@@ -175,7 +175,8 @@ class ResultStore(private val ctx: Context) {
                 Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
             }
             i.setType(if (e.files.size == 1) mime(e.files[0]) else "*/*")
-            if (e.text.isNotBlank()) i.putExtra(Intent.EXTRA_TEXT, e.text)
+            // The file alone (5.8.41): the text beside an image is its prompt and details, and the file was cleaned of
+            // exactly that. ⧉ Copy under the result copies it when it's wanted.
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         ctx.startActivity(Intent.createChooser(send, "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

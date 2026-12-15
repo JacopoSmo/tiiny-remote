@@ -164,21 +164,21 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     }
     var stats by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
-    androidx.compose.foundation.layout.FlowRow() {
+    TextWithButtons(text = {
         // ■ Stop while it runs (5.8.28), on the phone and when followed on the NAS.
         if (testing) StopAsking(
             "the decision test",
             "Models already through stay in 📊 Statistics; the one it is on isn't kept. Models loaded before are loaded back.",
             onStop = { t.stopDecisionTest() },
-            modifier = Modifier.weight(1f),
             text = "Stop the decision test",
         ) else OutlinedButton(
             onClick = { if (nas) t.decisionOnNas(chosenList, night = false) else t.phoneStart("The decision test") { t.decisionBatch(chosenList) } },
             enabled = chosenList.isNotEmpty() && !testing,
-            modifier = Modifier.whyOff(off(chosenList.isEmpty() to "Pick models first.", testing to WhyOff.TESTING)).weight(1f).hint("Each model says, for 18 questions, how deeply to think about them"),
+            modifier = Modifier.whyOff(off(chosenList.isEmpty() to "Pick models first.", testing to WhyOff.TESTING)).hint("Each model says, for 18 questions, how deeply to think about them"),
         ) {
             Text("▶ Decision test: ${chosenList.size} model${if (chosenList.size != 1) "s" else ""}", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }) {
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All decision results so far, model by model") }
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the decision test asks")) {
             Icon(Icons.Filled.Info, contentDescription = "What the decision test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)

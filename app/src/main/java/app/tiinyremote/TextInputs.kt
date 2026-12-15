@@ -4,6 +4,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
@@ -75,4 +78,28 @@ fun OutlinedTextField(
         visualTransformation = visualTransformation, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
         singleLine = singleLine, maxLines = maxLines, minLines = minLines,
     )
+}
+
+/**
+ * Saves a text with the screen only while it's short (5.8.41). Android's saved state holds about 1 MB for the whole
+ * app: a long document's translation in it crashed the app as it went to the background. A long text is kept in
+ * memory under [key] instead: it's still there after turning the phone, and gone only if Android ends the app.
+ */
+fun longTextSaver(key: String): Saver<MutableState<String?>, String> = Saver(
+    save = { st ->
+        val v = st.value
+        when {
+            v == null -> { LongTexts.held.remove(key); "N" }
+            v.length <= LongTexts.SHORT -> { LongTexts.held.remove(key); "S$v" }
+            else -> { LongTexts.held[key] = v; "H" }
+        }
+    },
+    restore = { saved ->
+        mutableStateOf(when (saved.firstOrNull()) { 'S' -> saved.drop(1); 'H' -> LongTexts.held[key]; else -> null })
+    },
+)
+
+object LongTexts {
+    const val SHORT = 50_000
+    val held = java.util.concurrent.ConcurrentHashMap<String, String>()
 }

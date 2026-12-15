@@ -822,7 +822,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     },
                 maxLines = if (ui.compact) 3 else 5,
                 // ✕ clears what's typed (tap twice), as in Create.
-                trailingIcon = if (input.isNotEmpty()) { { ClearX(true, { input = "" }) } } else null,
+                // No ✕ handed in here (5.8.41): a sign passed only once there is text ("trailingIcon = if (…) {…} else
+                // null") built the input anew at the first character, and the cursor and keyboard were gone. The
+                // app's own input adds the same ✕ (MessageBoxTest, FieldFocusTest).
             )
             // ✎: the helper (or the chat model) shortens or rewords what's typed; Undo puts the original back.
             var draftMenu by remember { mutableStateOf(false) }

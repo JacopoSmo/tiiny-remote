@@ -121,7 +121,9 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
                 // The read itself is quiet: a failure goes to the log once, when it starts failing.
                 if (!runsFailed) ApiLog.add("NAS agent: the results couldn't be read (${e.message})", "Automate", isProblem = true)
                 runsFailed = true
-                emptyList()
+                // The results read before stay on the page (5.8.41): emptied, they vanished from Results whenever the
+                // NAS couldn't be reached (away, NAS off) and came back with it.
+                _nasRuns.value
             }
             if (again) { again = false; asking = null; refresh(force = true) }
         }

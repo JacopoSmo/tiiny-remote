@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -176,7 +177,7 @@ fun StopAsk(
 ) {
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Stop $what?") },
+        title = { ClosableTitle(onClose) { Text("Stop $what?") } },
         text = { Text(detail) },
         confirmButton = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -377,7 +378,7 @@ fun Fold(
 fun ConfirmDelete(title: String, text: String, onDelete: () -> Unit, onCancel: () -> Unit, deleteText: String = "Delete", cancelText: String = "Cancel") {
     ScaledAlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(title) },
+        title = { ClosableTitle(onCancel) { Text(title) } },
         text = { Text(text) },
         // Signs as every button (5.8.22): 🗑 for the deed, ✕ for keeping things as they are.
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDelete,
@@ -394,5 +395,24 @@ internal fun UndoBar(what: String, onUndo: () -> Unit, onClose: () -> Unit) {
         Text(what, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         androidx.compose.material3.TextButton(onClick = onUndo) { BtnLabel("Undo", symbol = "↶", note = "Take back what was just done") }
         androidx.compose.material3.TextButton(onClick = onClose, modifier = Modifier.hint("Hide")) { Text("✕") }
+    }
+}
+
+/**
+ * A line of text with its buttons (5.8.41). As one Row with the text taking "the rest", the buttons took what they
+ * needed first: on a narrower phone, or with bigger text, the words were left a sliver and broke letter by letter
+ * (the Store's count line beside five buttons). Here the text keeps its width; buttons that don't fit beside it go
+ * on the next line, and wrap among themselves when even that is too narrow. NarrowLayoutTest watches for the sliver.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun TextWithButtons(modifier: Modifier = Modifier, text: @Composable () -> Unit, buttons: @Composable RowScope.() -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(
+        modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.align(Alignment.CenterVertically)) { text() }
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.Center,
+        ) { buttons() }
     }
 }

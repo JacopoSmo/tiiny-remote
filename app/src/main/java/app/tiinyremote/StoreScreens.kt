@@ -243,13 +243,13 @@ internal fun StoreList(
         }
         // The same filter chips as Installed.
         FilterChipsRow(filters, s.settings.showRecs, onChange = onFilters)
-        if (s.store != null) Row(verticalAlignment = Alignment.CenterVertically) {
+        if (s.store != null) TextWithButtons(text = {
             Text(
                 "${list.size} of ${s.store.size} models · ${s.store.count { it.id in installed }} on your Tiiny" + searchNote(query),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
             )
+        }) {
             ClearSearch(query) { query = "" }
             IconButton(onClick = { vm.loadStore() }, modifier = Modifier.hint("Reload the Store")) { Icon(Icons.Filled.Refresh, contentDescription = "Reload the Store") }
             // Shares the Store as shown: the types and search chosen, then each model.
@@ -301,14 +301,17 @@ internal fun StoreList(
             // As an Installed card: name and ⓘ, the facts, the ability pictos, then at the bottom where Installed
             // says "Not loaded", "On your Tiiny" (orange); the button in the same fixed-width column on the right.
             Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.height(IntrinsicSize.Min).padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 12.dp)) {
+                // The name has the card's whole width (5.8.41); only the lines below share it with the button's column.
+                // Beside that column from the top, a long name was left a sliver on a narrow phone and broke mid-word.
+                Column(Modifier.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
+                    IconButton(onClick = { info = m }, modifier = Modifier.hint("About this model").then(Modifier.size(36.dp))) {
+                        Icon(Icons.Filled.Info, contentDescription = "About this model", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    }
+                }
+                Row(Modifier.height(IntrinsicSize.Min)) {
                     Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
-                            IconButton(onClick = { info = m }, modifier = Modifier.hint("About this model").then(Modifier.size(36.dp))) {
-                                Icon(Icons.Filled.Info, contentDescription = "About this model", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                            }
-                        }
                         Text(
                             listOfNotNull(
                                 modelType(m.type, m.id).takeIf { it.isNotBlank() },
@@ -337,18 +340,20 @@ internal fun StoreList(
                         )
                     }
                     Column(
-                        Modifier.width(112.dp).fillMaxHeight(),
+                        // As wide as the text's size asks (5.8.41): fixed at 112 dp, bigger text cut "Download" to "Downl".
+                        Modifier.width((112 * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)).dp).fillMaxHeight(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Bottom,
                     ) {
                         Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
                             when {
                                 m.id in downloading || m.id in waiting -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                                have?.needUpdate == true -> Button(onClick = { vm.updateModel(have) }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Update", symbol = "⟳", note = "Download the newer version of this model") }
-                                have == null -> Button(onClick = { confirm = m }, modifier = Modifier.fillMaxWidth()) { BtnLabel("Download", symbol = "⤓", note = "Download it to the Tiiny; asks first, with its size") }
+                                have?.needUpdate == true -> Button(onClick = { vm.updateModel(have) }, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Update", symbol = "⟳", note = "Download the newer version of this model") }
+                                have == null -> Button(onClick = { confirm = m }, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Download", symbol = "⤓", note = "Download it to the Tiiny; asks first, with its size") }
                             }
                         }
                     }
+                }
                 }
             }
         }

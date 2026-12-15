@@ -6,8 +6,8 @@ Works for Tiiny Remote around the clock, also when your phone is off or away:
   like, come to your phone via ntfy: the whole result, or only its name if you choose; runs that read your email or
   calendar push only their name, as anyone who guesses a topic on ntfy.sh can read it; a topic with a login takes an
   access token, agent 2.5.13). Email is read from every account the app sends, up to 5 (agent 2.6).
-- **Tests** from the app's **Test** page (speed and quality), run now or tonight; the app turns what the agent measured
-  into results exactly as it does for tests on the phone. With the app's switches (Test → By themselves on the NAS) it also runs
+- **Tests** from the app's **Test** page (speed, quality, decision and temperature), run now or tonight; the app turns what the agent measured
+  into results exactly as it does for tests on the phone. With the app's switches (Test → Test automations) it also runs
   the quick check by itself whenever the Tiiny is free, and the Reference and Quality tests in an empty night shift
   (agent 2.5). Answers to tasks with one right answer are checked by the app, not graded; during a quality test the
   helper and the d3 decision model are unloaded and loaded again afterwards (agent 2.5.1). When the grader is among the
@@ -30,11 +30,11 @@ Works for Tiiny Remote around the clock, also when your phone is off or away:
 - **Load ahead** (Automatic): loads the model you usually use shortly before the hour, into free NPU room only.
 - **It doesn't get in your way** (agent 2.2.2): while the phone uses the Tiiny (a chat answer, Create, a test on the
   phone) the app asks it to hold its jobs; it also waits while the NPU is busy for something else.
-- **The Tiiny's temperatures** (agent 2.1): every minute, shown in the app's status panel, noted with NPU faults and
+- **The Tiiny's temperatures** (agent 2.1): every 20 seconds while the NPU works, once a minute when it idles (2.9.16), shown in the app's status panel, noted with NPU faults and
   with each job (agent 2.2).
 - **Backups**, encrypted on the phone before they arrive.
 
-It's one Python file using only the standard library, in a Docker container. One thing at a time on the Tiiny (an
+It's Python using only the standard library (`agent.py` and its parts), in a Docker container. One thing at a time on the Tiiny (an
 automation waits for a night job and the other way round), on your phone's time zone, which the app sends.
 
 ## Set it up (Ugreen NAS, or any Docker host on your home network)
@@ -188,7 +188,7 @@ yourself, replace the `image:` line with `build: https://github.com/JacopoSmo/ti
 
 The Tiiny's web services don't hand out its temperature sensors, but any user on the Tiiny can read them. The agent makes
 its own key on first start (`/data/ssh`; the private part never leaves the NAS) and logs in to the Tiiny on its SSH port
-(3588) once a minute. You add the key to the Tiiny once: in the app, **Automate → Connectors → Set up temperatures**. The guide goes by
+(3588) once a minute, every 20 seconds while the NPU works. You add the key to the Tiiny once: in the app, **Automate → Connectors → Set up temperatures**. The guide goes by
 Tiiny's own SSH (`tiiny ssh enable` on your computer, with your own key; Tiiny's terms for SSH apply; read them before
 you enable it) and then gives one command that adds the agent's key line.
 

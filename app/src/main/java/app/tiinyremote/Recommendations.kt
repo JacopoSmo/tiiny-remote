@@ -81,11 +81,11 @@ object Recs {
     private val BUILT_IN = RecSet(
         "10 Dec 2026, two picks", "Claude's analysis",
         listOf(
-            Rec("chat", "RadixArk/DaisyRose-27B-Turbo", "Qwen3.8 + RL on agent tasks; best here: 9.6 / 8.8; 56%, fits at 99%"),
+            Rec("chat", "RadixArk/DaisyRose-27B-Turbo", "Qwen3.8 + RL on agent tasks; best in the developer's tests: 9.6 / 8.8; 56%, fits at 99%"),
             Rec("chat", "Qwen/Qwen3.8-27B", "GPQA 89.2, LiveCodeBench 90.3; 52%: most room beside 43% kept"),
-            Rec("chatfast", "ornith-ai/Ornith-1.5-35B-A3B-Turbo", "MoE, 2.3× faster here; 8.6 / 8.0, SWE-bench V. 79"),
-            Rec("chatfast", "Qwen/Qwen3.6-35B-A3B-Turbo", "MoE, as fast; 8.0 / 8.0 here"),
-            Rec("helper", "Qwen/Qwen3.5-9B-Turbo", "helper job 11.4 s here (4B: 18 s), 9.0 quality; 24% NPU"),
+            Rec("chatfast", "ornith-ai/Ornith-1.5-35B-A3B-Turbo", "MoE, 2.3× faster in the developer's tests; 8.6 / 8.0, SWE-bench V. 79"),
+            Rec("chatfast", "Qwen/Qwen3.6-35B-A3B-Turbo", "MoE, as fast; 8.0 / 8.0 in the developer's tests"),
+            Rec("helper", "Qwen/Qwen3.5-9B-Turbo", "helper job 11.4 s in the developer's tests (4B: 18 s), 9.0 quality; 24% NPU"),
             Rec("image", "Qwen/Qwen-Image-2.1", "AA open-weights Elo 1046, the best the Store has"),
             Rec("image", "black-forest-labs/flux-3-image-klein", "AA open-weights Elo 1038 (Qwen-Image-2.1 1046), 22% NPU"),
             Rec("edit", "Qwen/Qwen-Image-2.1", "AA editing Elo 1074, first of the open models"),

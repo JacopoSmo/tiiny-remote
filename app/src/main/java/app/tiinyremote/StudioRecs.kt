@@ -148,7 +148,8 @@ fun StudioViewModel.run(tool: String, block: (DeviceClient, ResultStore, Progres
             if (e is kotlinx.coroutines.CancellationException) throw e
             // Out of memory (a huge picture or file) ends this job, not the app.
             val msg = if (e is OutOfMemoryError) "Not enough memory on the phone for this. Try a smaller file or size." else e.message ?: e.toString()
-            ApiLog.add("$tool failed: $msg", "Create")
+            // A job you stopped isn't a failure, and the log names the tool by its title, not its id (5.8.41).
+            ApiLog.add(if (cancelled.get()) "${toolTitle(tool)}: stopped by you" else "${toolTitle(tool)} failed: $msg", "Create")
             _job.value = JobUi(tool, false, error = msg)
             if (!cancelled.get()) Notifier.done(getApplication(), "${toolTitle(tool)} failed", msg)
         } finally {

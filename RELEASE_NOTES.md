@@ -7,8 +7,63 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.13** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.41
+
+No new NAS agent: 2.9.16 stays.
+
+- **A load the Tiiny gives up is said:** the Tiiny can accept a load, show the model as loading and then drop it
+  without a word (14 Dec: one model six times, with room to spare). The app only saw the model vanish. Now the log
+  and a short note say "The Tiiny stopped loading … without giving a reason". Not for what you unload yourself, nor
+  while the NAS runs a job or a speed test runs.
+- **Out of the door soon after coming home:** after a change of network that Android reports, the app waits 15
+  seconds, not a minute, before it switches the VPN again by itself (14 Dec: 17 seconds lost to that minute).
+- **"The network changed" stands under VPN** in the log, not under Unlock.
+
+- **The keyboard stays open in Chat and Code:** at the first character the message box lost the cursor and the
+  keyboard closed (reported from a Xiaomi 12T; the same on the Titan). The ✕ that appears with the first character
+  was handed to the box in a way that built it anew. The box adds its own ✕ now, and automated checks type into both
+  boxes and keep that pattern out of the app.
+- **Count lines keep their width:** in Models (Installed and Store) and the Gallery the "3 of 114 models…" line
+  shared one row with up to five buttons and was left a sliver on a narrower phone or with bigger text, broken letter
+  by letter. The text keeps its width now; buttons that don't fit beside it go on the next line. A new automated
+  check opens every page on a narrow phone with big text and measures each text.
+- **What that check found, mended too:** Automate's Connectors chip (squeezed to a letter a line), the version line
+  at the end of Settings, the start buttons of the Speed, Quality and Decision tests (their words were left 59 dp
+  beside 📊 and ⓘ), and Translate's From and To (cut to "From: Det…"; on a narrow phone From now stands above To).
+  The Store's Download button grows with the text size (it was cut to "Downl").
+
+From the review of the whole app (first part: what was wrong, and what one line mends):
+
+- **A finished result is kept when a model can't be loaded back:** a quick edit, a 3D cut-out, a continued song or
+  the recommendations' review was thrown away with "Couldn't load back …" when, afterwards, a model that had made
+  room didn't load again. Now the result stays, and the log and a note say which model to load yourself.
+- **Share sends the file alone:** an image shared from the Gallery went out cleaned of its metadata, but with its
+  prompt and details as the message beside it. Now only the file goes; ⧉ Copy under a result (and in the big view)
+  copies its text: the prompt, the lyrics, what was said.
+- **Excel: each value under its own column:** an empty cell isn't in the file, so the values after it slid left
+  under the wrong heading and the model read wrong figures. They're placed by the cell's own reference now (with
+  an automated check).
+- **Translate: a long document no longer risks a crash in the background:** the text and its translation were kept
+  in Android's saved state, which holds about 1 MB for the whole app. Long ones are kept in memory instead.
+- **Shut down looks at the NAS:** with a job running on the NAS, "Unload and close" is greyed and says why
+  (Unload and Unload all asked already); "Keep loaded, close" closes the app without breaking the job.
+- **Results stay when the NAS can't be reached:** the NAS's results vanished from Automate → Results while it
+  didn't answer (away, NAS off) and came back with it. The ones read before stay.
+- **HTML-only emails without their style sheet:** style and script code no longer fills the start of what the
+  model reads.
+- **Small repairs:** news with nothing found says so to the model; a job you stopped in Create is logged as
+  stopped, by its title, not as "edit failed"; a song whose session has no id shows the Tiiny's own error; the 3D
+  viewer no longer trips when its file is gone.
+- **✕ in the title** of every "Delete …?" and "Stop …?" question, and of Shut down, Rename chat, Forget learning,
+  Forget the agent's certificate, "This pair upset the NPU before", "The NAS is running a job" and "Not enough NPU
+  room". A sign on Apply, Extend, Unlock and two Delete buttons that had only the word; a long-press note on "?".
+- **Texts put right:** deleting an automation said "This can't be undone" (↶ Undo brings it back); the Guide left
+  the Temperature test out of Test's parts, put ⤒ bottom left (it's right), spoke of styles "A, B, C" (five, by
+  name) and of temperatures read "every minute" (every 20 seconds while the NPU works); the built-in
+  recommendations' reasons said "here" for the developer's measurements; the README named NAS agent 2.9.8.
 
 ## What's new in 5.8.40
 

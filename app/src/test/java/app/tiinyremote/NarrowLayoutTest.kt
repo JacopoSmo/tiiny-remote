@@ -1,0 +1,158 @@
+package app.tiinyremote
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Layout on a narrow phone with big text (5.8.41; reported from a Xiaomi 12T: the Store's count line stood in a
+ * sliver beside five buttons, broken letter by letter, and "Download" was cut to "Downl"). Every page is opened with
+ * sample models in it and each text is measured:
+ *  - squeezed: a text of some length left so little width that it breaks into four lines or more;
+ *  - cut: a button's word that ends in … or is broken across lines. (A word clipped without … can't be told here:
+ *    the layout's own "overflow" mark is set for nearly every text in this test's text measuring.)
+ * Not covered: menus and dialogs (not opened here), and the app's own Size setting.
+ * Real text measuring (GraphicsMode NATIVE), else widths mean nothing.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w320dp-h700dp")
+@ConscryptMode(ConscryptMode.Mode.OFF)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class NarrowLayoutTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private var scenario: ActivityScenario<MainActivity>? = null
+    private val ctx get() = ApplicationProvider.getApplicationContext<android.content.Context>()
+
+    @Before
+    fun setUp() {
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(ctx)
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+    }
+
+    @After
+    fun tearDown() {
+        scenario?.close()
+    }
+
+    private fun sample() {
+        val vm = androidx.lifecycle.ViewModelProvider(
+            ctx as TiinyApp, androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.getInstance(ctx as TiinyApp),
+        )[MainViewModel::class.java]
+        val names = listOf("gemma-4-26B-A4B-it", "gemma-4-26B-A4B-it-Turbo", "Qwen3.6-35B-A3B-Abliterated-Heretic", "Z-Image-Turbo", "whisper-large-v3-turbo")
+        vm._state.value = vm._state.value.copy(
+            device = DeviceState.ONLINE, // the lists show only with the Tiiny online
+            models = names.mapIndexed { i, n ->
+                ModelInfo(id = n, name = n, type = if (i < 3) "Image-Text-to-Text" else if (i == 3) "Text-to-Image" else "Automatic Speech Recognition",
+                    npuUsage = 37.0 + i, loadTimeSec = 40, status = if (i == 0) "running" else "stopped", busy = false,
+                    supported = listOf("Tool Use", "Reasoning"), thinkingSupported = true, sizeBytes = 13_800_000_000L)
+            },
+            store = names.map { n ->
+                StoreModel(id = "$n-store", name = "$n-store", type = "Image-Text-to-Text", params = "26B", npuUsage = 37.0, sizeBytes = 13_800_000_000L,
+                    desc = "A sample model.", input = "Text,Image", output = "Text", supported = listOf("Tool Use", "Reasoning"), thinks = true,
+                    versionLabel = "2026-11-02", contextWindow = 131072)
+            },
+        )
+    }
+
+    private fun open(tab: Int) {
+        scenario?.close()
+        ctx.getSharedPreferences("nav", android.content.Context.MODE_PRIVATE).edit().putInt("last_tab", tab).putBoolean("tour_seen", true).commit()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        rule.waitForIdle()
+        sample()
+        rule.waitForIdle()
+    }
+
+    private fun words(n: SemanticsNode): String = n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }.orEmpty()
+
+    private fun inButton(n: SemanticsNode): Boolean {
+        var p: SemanticsNode? = n
+        while (p != null) {
+            if (p.config.getOrNull(SemanticsActions.OnClick) != null) return true
+            p = p.parent
+        }
+        return false
+    }
+
+    /** What's wrong on the page as it stands now. */
+    private fun faults(where: String): List<String> {
+        sample() // again: a refresh in between may have found no Tiiny and emptied the lists
+        rule.waitForIdle()
+        val density = ctx.resources.displayMetrics.density
+        val out = ArrayList<String>()
+        for (root in rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes()) {
+            fun walk(n: SemanticsNode) {
+                val t = words(n)
+                if (t.isNotBlank() && n.size.width > 0) {
+                    val layouts = ArrayList<TextLayoutResult>()
+                    n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+                    val l = layouts.firstOrNull()
+                    val widthDp = n.size.width / density
+                    if (l != null && t.length >= 8 && l.lineCount >= 4 && widthDp < 90) out += "$where: SQUEEZED to ${widthDp.toInt()} dp, ${l.lineCount} lines: \"${t.take(50)}\""
+                    // Cut: the word is wider than its place (clipped or ending in …), or one word broken across lines.
+                    val ellipsis = l != null && (0 until l.lineCount).any { l.isLineEllipsized(it) }
+                    if (l != null && inButton(n) && t.length <= 24 && (ellipsis || (l.lineCount > 1 && ' ' !in t.trim())))
+                        out += "$where: CUT in its button (${widthDp.toInt()} dp wide, ${l.lineCount} line(s)${if (ellipsis) ", ends in …" else ""}): \"$t\""
+                    if (l != null && "models" in t && " of " in t) out += "SEEN $where: the count line is ${widthDp.toInt()} dp wide in ${l.lineCount} line(s): \"${t.take(60)}\""
+                }
+                n.children.forEach { walk(it) }
+            }
+            walk(root)
+        }
+        return out.distinct()
+    }
+
+    @Test
+    fun everyPageOnANarrowPhone() {
+        val found = ArrayList<String>()
+        val pages = listOf(0 to "Models", 1 to "Create", 2 to "Chat", 3 to "Activity", 4 to "Settings", 5 to "Automate", 6 to "Gallery", 7 to "Translate", 8 to "Code", 9 to "Start", 10 to "Test")
+        for ((tab, name) in pages) {
+            open(tab)
+            found += faults(name)
+            // With a search typed in: the count lines get longer and a ✕ joins their buttons.
+            val inputs = rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
+            if (tab in listOf(0, 3, 6) && inputs.isNotEmpty()) {
+                runCatching { rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("gemma") }
+                rule.waitForIdle()
+                found += faults("$name, searching")
+            }
+            if (tab == 0) {
+                runCatching { rule.onAllNodes(hasText("Store", substring = true)).onFirst().performClick() }
+                rule.waitForIdle()
+                sample()
+                rule.waitForIdle()
+                found += faults("Models, Store")
+                runCatching { rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("gemma") }
+                rule.waitForIdle()
+                found += faults("Models, Store, searching")
+            }
+        }
+        val seen = found.filter { it.startsWith("SEEN ") }.distinct()
+        val bad = found.filter { !it.startsWith("SEEN ") }.distinct()
+        println("NarrowLayoutTest found ${bad.size}:\n" + (bad + seen).joinToString("\n") { "NARROW| $it" })
+        // The count lines must have been on the page, else the check looked at an empty list.
+        assertEquals("The sample models' count lines weren't shown: $seen", true, seen.any { "Store" in it } && seen.any { it.startsWith("SEEN Models:") || it.startsWith("SEEN Models, searching") })
+        assertEquals("Texts squeezed or cut on a narrow phone:\n" + (bad + seen).joinToString("\n"), 0, bad.size)
+    }
+}

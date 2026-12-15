@@ -62,7 +62,7 @@ fun MeshViewer(title: String, glb: File, render: File, onClose: () -> Unit) {
                                     return when (u.path) {
                                         "/viewer.html" -> WebResourceResponse("text/html", "utf-8", PAGE.byteInputStream())
                                         "/model-viewer.min.js" -> WebResourceResponse("text/javascript", "utf-8", c.assets.open("viewer/model-viewer.min.js"))
-                                        "/model.glb" -> WebResourceResponse("model/gltf-binary", null, glb.inputStream())
+                                        "/model.glb" -> if (glb.isFile) WebResourceResponse("model/gltf-binary", null, glb.inputStream()) else WebResourceResponse("text/plain", "utf-8", 404, "Not here", emptyMap(), "".byteInputStream())
                                         else -> WebResourceResponse("text/plain", "utf-8", 404, "Not here", emptyMap(), "".byteInputStream())
                                     }
                                 }
