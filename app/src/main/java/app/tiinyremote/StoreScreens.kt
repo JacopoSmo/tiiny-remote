@@ -301,14 +301,17 @@ internal fun StoreList(
             // As an Installed card: name and ⓘ, the facts, the ability pictos, then at the bottom where Installed
             // says "Not loaded", "On your Tiiny" (orange); the button in the same fixed-width column on the right.
             Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.height(IntrinsicSize.Min).padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 12.dp)) {
+                // The name has the card's whole width (5.8.41); only the lines below share it with the button's column.
+                // Beside that column from the top, a long name was left a sliver on a narrow phone and broke mid-word.
+                Column(Modifier.padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
+                    IconButton(onClick = { info = m }, modifier = Modifier.hint("About this model").then(Modifier.size(36.dp))) {
+                        Icon(Icons.Filled.Info, contentDescription = "About this model", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    }
+                }
+                Row(Modifier.height(IntrinsicSize.Min)) {
                     Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
-                            IconButton(onClick = { info = m }, modifier = Modifier.hint("About this model").then(Modifier.size(36.dp))) {
-                                Icon(Icons.Filled.Info, contentDescription = "About this model", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                            }
-                        }
                         Text(
                             listOfNotNull(
                                 modelType(m.type, m.id).takeIf { it.isNotBlank() },
@@ -350,6 +353,7 @@ internal fun StoreList(
                             }
                         }
                     }
+                }
                 }
             }
         }
