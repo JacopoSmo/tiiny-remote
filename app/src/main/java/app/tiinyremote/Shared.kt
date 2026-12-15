@@ -84,7 +84,7 @@ fun SharedDialog(inc: Shared.Incoming, st: StudioViewModel, onDone: () -> Unit) 
     }
     ScaledAlertDialog(
         onDismissRequest = onDone,
-        title = { ClosableTitle(onDone) { Text("↗ Shared with Tiiny Remote") } },
+        title = { Text("↗ Shared with Tiiny Remote") },
         text = {
             Column {
                 Text(what, style = MaterialTheme.typography.bodyMedium)

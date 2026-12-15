@@ -273,7 +273,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         ScaledAlertDialog(
             // ✕ or a tap outside cancels, as Cancel does: the unpacked copy goes.
             onDismissRequest = cancelRestore,
-            title = { ClosableTitle(cancelRestore) { Text("Ready to restore") } },
+            title = { Text("Ready to restore") },
             text = {
                 // Its date from inside the backup (5.8.22), not from the NAS's list.
                 val made = remember(stage) { Backup.made(stage) }
@@ -344,7 +344,7 @@ private fun PasswordDialog(
         onDismissRequest = onCancel,
         // No screenshots of this window (its own; the screen's block came a frame late).
         properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
-        title = { ClosableTitle(onCancel) { Text(title) } },
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text, style = MaterialTheme.typography.bodyMedium)

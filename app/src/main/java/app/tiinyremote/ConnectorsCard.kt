@@ -131,7 +131,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             // Nothing is closed by force: running work (a chat answer, a Create job, a test) isn't lost.
             if (revoking) ScaledAlertDialog(
                 onDismissRequest = { revoking = false },
-                title = { ClosableTitle({ revoking = false }) { Text("Revoke calendar access?") } },
+                title = { Text("Revoke calendar access?") },
                 text = {
                     Text(
                         if (android.os.Build.VERSION.SDK_INT >= 33) "Automations then no longer see your calendar. Android takes the access back " +
@@ -204,7 +204,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                         if (b.pin) TextButton(onClick = { forgetMail = true }) { BtnLabel("Forget certificate", symbol = "⊘", note = "Only after setting it up again: the next Test trusts the new one") }
                         if (forgetMail) ScaledAlertDialog(
                             onDismissRequest = { forgetMail = false },
-                            title = { ClosableTitle({ forgetMail = false }) { Text("Forget the Bridge's certificate?") } },
+                            title = { Text("Forget the Bridge's certificate?") },
                             text = { Text("Only if you set the Bridge up again (its certificate is new then). The next Test trusts the certificate it meets, so do it at home on your own Wi-Fi.") },
                             confirmButton = { TextButton(onClick = { forgetMail = false; NasAgent.forgetMailPin(b); set(b.copy(ok = false, pinReset = b.pinReset + 1)) }) { BtnLabel("Forget", symbol = "⊘", note = "Forget it now; Test at home trusts the new one") } },
                             dismissButton = { TextButton(onClick = { forgetMail = false }) { BtnLabel("Cancel", symbol = "✕") } },
@@ -474,7 +474,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 if (NasAgent.pinOf(current()) != null) TextButton(onClick = { forget = true }) { BtnLabel("Forget certificate", symbol = "⊘", note = "Only after setting it up again: the next Test trusts the new one") }
                 if (forget) ScaledAlertDialog(
                     onDismissRequest = { forget = false },
-                    title = { ClosableTitle({ forget = false }) { Text("Forget the agent's certificate?") } },
+                    title = { Text("Forget the agent's certificate?") },
                     text = {
                         Text(
                             "Only if you set the NAS agent up again (its certificate is new then). The next Test trusts the " +

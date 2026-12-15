@@ -195,7 +195,7 @@ private fun ExtendDialog(onClose: () -> Unit, onDone: (String, Float) -> Unit) {
     var extra by remember { mutableStateOf(0.25f) }
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { ClosableTitle(onClose) { Text("Extend the image") } },
+        title = { Text("Extend the image") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

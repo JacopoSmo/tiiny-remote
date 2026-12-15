@@ -37,6 +37,8 @@ jobs:
         run: python3 .github/scripts/sign_hints.py app/src/main
       - name: Every button says what it does on a long press
         run: python3 .github/scripts/button_notes.py app/src/main
+      - name: One ✕ per window (no ✕ in the title above a ✕ button)
+        run: python3 .github/scripts/two_closes.py app/src/main
       - name: Every input window has a ✕ that clears it
         run: python3 .github/scripts/inputs.py app/src/main
       - name: The pictogram legend has one sign per row

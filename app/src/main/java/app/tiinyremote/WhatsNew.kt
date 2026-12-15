@@ -10,6 +10,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -19,6 +23,9 @@ import androidx.compose.ui.unit.dp
  */
 object WhatsNew {
     data class Item(val sign: String, val title: String, val text: String, val go: String? = null, val label: String = "")
+
+    /** How many versions the window shows in full; the older ones behind "Show older". */
+    const val NEWEST = 3
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
@@ -291,12 +298,15 @@ object WhatsNew {
 
 @Composable
 fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -> Unit) {
+    // The three newest versions in full (5.8.44); after a long time without an update the list was pages long.
+    var older by remember { mutableStateOf(false) }
+    val shown = if (older) items else items.take(WhatsNew.NEWEST)
     ScaledAlertDialog(
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("What's new") } },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((v, list) in items) {
+                for ((v, list) in shown) {
                     Text(v, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     for (i in list) {
                         SignText("${i.sign} ${i.title}", style = MaterialTheme.typography.titleSmall)
@@ -304,6 +314,11 @@ fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -
                         i.go?.let { g -> TextButton(onClick = { Nav.request.value = g; onClose() }) { BtnLabel("Open ${i.label}", symbol = "→", note = "Go to the page where this is") } }
                     }
                     HorizontalDivider()
+                }
+                if (!older && items.size > WhatsNew.NEWEST) {
+                    val n = items.size - WhatsNew.NEWEST
+                    Text("$n older version${if (n == 1) "" else "s"} since your last one ${if (n == 1) "has" else "have"} changes too.", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { older = true }) { BtnLabel("Show older", symbol = "▾", note = "The changes of the versions before these three") }
                 }
             }
         },

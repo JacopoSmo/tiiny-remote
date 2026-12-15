@@ -71,7 +71,7 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
     val tooBig = free != null && total / 1e9 > free - 2
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { ClosableTitle(onClose) { Text(if (ids.size == 1) "Download ${shop.nameOf(ids[0])}?" else "Download ${ids.size} models?") } },
+        title = { Text(if (ids.size == 1) "Download ${shop.nameOf(ids[0])}?" else "Download ${ids.size} models?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 why?.let { Text(it) }

@@ -82,7 +82,7 @@ fun ReportDialog(s: UiState, onClose: () -> Unit) {
     val body = remember(title, what) { Report.body(ctx, title, what, issues, StateLine.build(ctx, s, public = true)) }
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { ClosableTitle(onClose) { Text("🐞 Bug reporter") } },
+        title = { Text("🐞 Bug reporter") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(

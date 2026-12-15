@@ -42,7 +42,7 @@ internal fun ProjectNameDialog(current: String?, onDone: (String?) -> Unit) {
     var name by remember { mutableStateOf(current ?: "") }
     ScaledAlertDialog(
         onDismissRequest = { onDone(null) },
-        title = { ClosableTitle({ onDone(null) }) { Text(if (current == null) "New project" else "Rename project") } },
+        title = { Text(if (current == null) "New project" else "Rename project") },
         text = { OutlinedTextField(name, { name = it.take(60) }, singleLine = true, label = { Text("Name") }) },
         confirmButton = { TextButton(onClick = { onDone(name.trim()) }, enabled = name.isNotBlank(), modifier = Modifier.whyOff(off(name.isBlank() to "Give it a name."))) { if (current == null) BtnLabel("Create", symbol = "＋", note = "Make the project") else BtnLabel("Save", symbol = "✓", note = "Keep the new name") } },
         dismissButton = { TextButton(onClick = { onDone(null) }) { BtnLabel("Cancel", symbol = "✕") } },

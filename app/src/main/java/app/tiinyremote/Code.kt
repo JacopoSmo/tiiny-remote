@@ -638,7 +638,7 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                             otherAppFailed(e)
                             ApiLog.add("Code: couldn't open the page in the browser: ${e.message}", "Code", isProblem = true)
                         }
-                    }) { BtnLabel("Open in Chrome", symbol = "🌐", tag = "Chrome", note = "The page in Chrome, served only to this phone: camera, microphone and the rest work there") }
+                    }) { BtnLabel("Open in Chrome", symbol = "🌐", tag = "Chrome", note = "The page in Chrome, served only to this phone: camera, microphone and the rest work there. It loads from the sites you allowed for previews, as in here") }
                     androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close")) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
                 }
                 // Sites the page tried to load from, not allowed yet: allowed here once, then the page loads again.
@@ -663,6 +663,12 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                             settings.allowContentAccess = false
                             // Only this project's own files, or the web (libraries from a CDN): no other file of the phone's.
                             val folder = file.parentFile!!.canonicalPath
+                            // This folder's pages come from an address of their own (5.8.44), so what a page saves
+                            // in the browser stays with its project: opened as files, all projects shared one store.
+                            val root = file.parentFile!!.canonicalFile
+                            val own = PreviewOrigin.host(root)
+                            // Plain http from an https page: fetched by the app itself below, as before.
+                            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                             fun inside(path: String?) = java.io.File(path ?: "").canonicalPath.let { it == folder || it.startsWith(folder + java.io.File.separator) }
                             webChromeClient = object : android.webkit.WebChromeClient() {
                                 override fun onShowFileChooser(
@@ -685,6 +691,21 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                                 // of the phone's outside this project is refused, so a page can't show the app's own data.
                                 override fun shouldInterceptRequest(view: android.webkit.WebView, request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
                                     val u = request.url
+                                    // The project's own address: answered from its folder, nothing from the network.
+                                    if (u.host.equals(own, true)) {
+                                        fun no(code: Int, why: String) = android.webkit.WebResourceResponse("text/plain", "utf-8", code, why, emptyMap(), "".byteInputStream())
+                                        if (!request.method.equals("GET", true)) return no(403, "Only GET in the preview")
+                                        val pf = PreviewOrigin.fileFor(root, u.encodedPath) ?: return no(403, "Not this project's")
+                                        if (!pf.isFile) return no(404, "Not found")
+                                        val ext = pf.extension.lowercase()
+                                        val mime = if (ext in setOf("html", "htm")) "text/html" else android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+                                            ?: when (ext) { "js", "mjs" -> "text/javascript"; "css" -> "text/css"; "json" -> "application/json"; "svg" -> "image/svg+xml"; "wasm" -> "application/wasm"; else -> "application/octet-stream" }
+                                        val text = mime.startsWith("text/") || mime in setOf("application/json", "image/svg+xml", "application/javascript")
+                                        // The rule the page can't lift, as for the files before (sealed files are opened here).
+                                        return runCatching {
+                                            android.webkit.WebResourceResponse(mime, if (text) "utf-8" else null, 200, "OK", mapOf("Content-Security-Policy" to PREVIEW_CSP), CodeSeal.read(pf).inputStream())
+                                        }.getOrElse { no(404, "Not found") }
+                                    }
                                     // The web, yes (libraries from a CDN), but not the home network: a page from GitHub,
                                     // or one a model wrote, mustn't send anything to the Tiiny or the NAS. The app fetches
                                     // it itself, from the address it checked (a second DNS answer pointing home can't
@@ -740,6 +761,8 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                                         // Only a link you tapped, and never to the home network: a script on the page
                                         // can't make your browser (with its sign-ins) call your router.
                                         "http", "https" -> {
+                                            // The project's own pages stay in here.
+                                            if (u.host.equals(own, true)) return false
                                             if (request.hasGesture()) Thread {
                                                 val ok = runCatching { WebSearch.checkPublic(java.net.URL(u.toString())) }.isSuccess
                                                 if (ok) view.post { runCatching { view.context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, u)) } }
@@ -759,7 +782,7 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                             addOnLayoutChangeListener { v, _, top, _, bottom, _, _, _, _ ->
                                 if (!loaded && bottom - top > 0) {
                                     loaded = true
-                                    (v as android.webkit.WebView).loadUrl(android.net.Uri.fromFile(file).toString())
+                                    (v as android.webkit.WebView).loadUrl(PreviewOrigin.url(root, file))
                                 }
                             }
                         }

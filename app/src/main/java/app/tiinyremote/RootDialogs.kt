@@ -378,7 +378,7 @@ internal fun QuitDialog(s: UiState, vm: MainViewModel, working: Boolean, onClose
     }
     ScaledAlertDialog(
         onDismissRequest = { if (!closing) onClose() },
-        title = { ClosableTitle({ if (!closing) onClose() }) { Text("Shut down Tiiny Remote?") } },
+        title = { Text("Shut down Tiiny Remote?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(

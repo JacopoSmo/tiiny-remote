@@ -197,7 +197,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🗃" to "Copies the Tiiny keeps of texts and chats (Chat's history, Create, Gallery)",
         "↩" to "Back (the tour)",
         "✎" to "Change an image (Create, Start); Edit and ask again (the newest question, Chat and Code)",
-        "💬" to "Continue in chat (Automate's results)",
+        "💬" to "A chat model (model lists and menus); Continue in chat (Automate's results). The Chat page and Send have the paper plane",
         "🎲" to "Roll: a new random seed or example",
         "💡" to "An example to start from",
         "🎧" to "Audio (Create)",

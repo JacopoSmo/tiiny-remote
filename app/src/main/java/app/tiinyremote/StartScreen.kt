@@ -282,7 +282,7 @@ private fun StartSettingsDialog(onForget: () -> Unit, onClose: () -> Unit) {
     fun put(l: StartLook.Look) = StartLook.set(ctx, l)
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { ClosableTitle(onClose) { Text("Start settings") } },
+        title = { Text("Start settings") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Order of the tiles", style = MaterialTheme.typography.titleSmall)
@@ -312,7 +312,7 @@ private fun StartSettingsDialog(onForget: () -> Unit, onClose: () -> Unit) {
                 TextButton(onClick = { askForget = true }, enabled = learnt, modifier = Modifier.whyOff(off(!learnt to "Nothing learnt yet."))) { BtnLabel("Forget learning", symbol = "⊘", note = "Forget which tasks you use most; asks first") }
                 if (askForget) ScaledAlertDialog(
                     onDismissRequest = { askForget = false },
-                    title = { ClosableTitle({ askForget = false }) { Text("⊘ Forget learning?") } },
+                    title = { Text("⊘ Forget learning?") },
                     text = { Text("Every counted use is forgotten; the tiles go back to the order chosen above. This can't be undone.") },
                     confirmButton = { TextButton(onClick = { StartLook.forget(ctx); learnt = false; askForget = false; onForget() }) { BtnLabel("Forget", symbol = "⊘", note = "Forget it now") } },
                     dismissButton = { TextButton(onClick = { askForget = false }) { BtnLabel("Cancel", symbol = "✕") } },

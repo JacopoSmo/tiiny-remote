@@ -378,7 +378,7 @@ fun Fold(
 fun ConfirmDelete(title: String, text: String, onDelete: () -> Unit, onCancel: () -> Unit, deleteText: String = "Delete", cancelText: String = "Cancel") {
     ScaledAlertDialog(
         onDismissRequest = onCancel,
-        title = { ClosableTitle(onCancel) { Text(title) } },
+        title = { Text(title) },
         text = { Text(text) },
         // Signs as every button (5.8.22): 🗑 for the deed, ✕ for keeping things as they are.
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDelete,

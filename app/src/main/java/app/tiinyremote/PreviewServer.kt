@@ -28,10 +28,19 @@ import java.security.SecureRandom
 object PreviewServer {
     private const val IDLE_MS = 30 * 60_000L
 
-    /** Every request's page rule: itself, https and wss, data and blob; inline scripts and styles as written. */
-    private const val CSP = "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'; " +
-        "connect-src 'self' https: wss: data: blob:; media-src 'self' https: data: blob: mediastream:; " +
-        "form-action 'self'; base-uri 'self'; frame-ancestors 'none'"
+    /**
+     * Every request's page rule: itself, data and blob, inline scripts and styles as written, and of the web only
+     * the [sites] allowed for previews (5.8.44: any https address loaded before, without the once-per-site question
+     * the preview in the app asks). Each site with and without www, encrypted only (https, wss).
+     */
+    fun csp(sites: Collection<String>): String {
+        val ok = sites.map { it.lowercase().removePrefix("www.") }.filter { Regex("""[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?""").matches(it) }.distinct().sorted()
+        val web = ok.joinToString("") { " https://$it https://www.$it" }
+        val live = ok.joinToString("") { " wss://$it wss://www.$it" }
+        return "default-src 'self'$web data: blob: 'unsafe-inline' 'unsafe-eval'; " +
+            "connect-src 'self'$web$live data: blob:; media-src 'self'$web data: blob: mediastream:; " +
+            "form-action 'self'; base-uri 'self'; frame-ancestors 'none'"
+    }
 
     private val MIME = mapOf(
         "html" to "text/html; charset=utf-8", "htm" to "text/html; charset=utf-8", "css" to "text/css; charset=utf-8",
@@ -158,7 +167,7 @@ object PreviewServer {
         val size = body.size.toLong()
         out.write(
             ("HTTP/1.1 200 OK\r\nContent-Type: $type\r\nContent-Length: $size\r\nCache-Control: no-store\r\n" +
-                "Content-Security-Policy: $CSP\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n" +
+                "Content-Security-Policy: ${csp(app?.let { a -> runCatching { SiteConsent.all(a, "preview") }.getOrNull() } ?: emptySet())}\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n" +
                 "Connection: close\r\n\r\n").toByteArray(),
         )
         if (method == "GET") out.write(body)
