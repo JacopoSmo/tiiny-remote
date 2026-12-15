@@ -59,6 +59,7 @@ class NarrowLayoutTest {
         )[MainViewModel::class.java]
         val names = listOf("gemma-4-26B-A4B-it", "gemma-4-26B-A4B-it-Turbo", "Qwen3.6-35B-A3B-Abliterated-Heretic", "Z-Image-Turbo", "whisper-large-v3-turbo")
         vm._state.value = vm._state.value.copy(
+            device = DeviceState.ONLINE, // the lists show only with the Tiiny online
             models = names.mapIndexed { i, n ->
                 ModelInfo(id = n, name = n, type = if (i < 3) "Image-Text-to-Text" else if (i == 3) "Text-to-Image" else "Automatic Speech Recognition",
                     npuUsage = 37.0 + i, loadTimeSec = 40, status = if (i == 0) "running" else "stopped", busy = false,
@@ -94,6 +95,8 @@ class NarrowLayoutTest {
 
     /** What's wrong on the page as it stands now. */
     private fun faults(where: String): List<String> {
+        sample() // again: a refresh in between may have found no Tiiny and emptied the lists
+        rule.waitForIdle()
         val density = ctx.resources.displayMetrics.density
         val out = ArrayList<String>()
         for (root in rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes()) {
