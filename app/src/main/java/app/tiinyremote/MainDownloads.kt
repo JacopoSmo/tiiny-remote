@@ -116,6 +116,7 @@ internal suspend fun MainViewModel.readDownloads() {
     _state.update { it.copy(downloads = now) }
     // Counted from the list once it runs there; a resumed one still listed as paused stays counted as just started.
     now.filter { !it.paused && !it.failed }.forEach { justStarted.remove(it.id) }
+    retryFailed(now)
     pumpQueue()
     val active = now.count { !it.paused && !it.failed }
     Background.set(getApplication(), "downloads", if (active > 0) "Downloading ${if (active == 1) "a model" else "$active models"}" else null)
@@ -139,6 +140,42 @@ internal suspend fun MainViewModel.readDownloads() {
         ApiLog.add("Download finished: ${finished.joinToString(", ")}", "Models")
     }
 }
+
+/**
+ * A download the Tiiny stopped with an error is tried again once, 5 minutes later (5.8.44: its Wi-Fi dropping for a
+ * moment left a 40 GB download waiting for a tap). Fails again: it stays failed, with Try again as before. Not when
+ * it can't fit in the room left. Runs wherever the downloads are read: with the app open, or kept working in the
+ * background.
+ */
+internal fun MainViewModel.retryFailed(now: List<Download>) {
+    val t = System.currentTimeMillis()
+    val failed = now.filter { it.failed }
+    val ids = now.map { it.id }.toSet()
+    // Running again (you tapped Try again) or gone: nothing is due any more; gone for good may fail and retry anew.
+    retryAt.keys.filter { id -> failed.none { it.id == id } }.forEach { retryAt.remove(it) }
+    retried.filter { it !in ids }.forEach { retried.remove(it) }
+    for (d in failed) {
+        if (d.id in retried || d.id in cancelledDownloads) continue
+        val due = retryAt[d.id]
+        if (due == null) {
+            val size = _state.value.store?.firstOrNull { it.id == d.id }?.sizeBytes ?: 0L
+            if (DownloadRoom.fit(size, Stats.freeGb) == DownloadRoom.Fit.TOO_BIG) {
+                retried += d.id
+                ApiLog.add("Download of ${d.name} failed and isn't tried again by itself: it is bigger than the room left on the Tiiny", "Models")
+                continue
+            }
+            retryAt[d.id] = t + RETRY_AFTER_MS
+            ApiLog.add("Download of ${d.name} failed: tried again once by itself in 5 minutes", "Models")
+        } else if (t >= due) {
+            retryAt.remove(d.id)
+            retried += d.id
+            ApiLog.add("Download of ${d.name}: trying again (the one try by itself; if it fails again it stays failed, with Try again)", "Models")
+            resumeDownload(d)
+        }
+    }
+}
+
+internal const val RETRY_AFTER_MS = 5 * 60_000L
 
 internal fun MainViewModel.modelAction(what: String, id: String, done: String, failed: (Exception) -> Unit = {}, block: TiinyApi.() -> Unit) {
     viewModelScope.launch {

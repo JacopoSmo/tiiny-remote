@@ -25,6 +25,40 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **A look, nothing more yet:** once per start the log has a "Network look" line, how the Tiiny describes its own
   network (its form, home addresses and interface names; a Wi-Fi's name and hardware addresses are left out). It
   is there to find out whether the second address can be filled in by itself.
+- **Bug reporter: you see and edit what is posted.** The dialog shows the issue exactly as it goes to GitHub.
+  Keys, passwords and email addresses were removed before; a log line can still hold a name you chose (an
+  automation, a NAS job's title, a file). Tap a line to leave it out (struck through; not posted, and not in the
+  copied log either), tap again to put it back. Home-network addresses are now replaced too, in the issue and in
+  the copied log: "[home address 1]", "[home address 2]", the same address the same number all through.
+- **Code's preview is closed in two more ways.** Each project's page now has an address of its own in the app, so
+  what one project's page keeps in the browser's storage no other project's page can read (before, all previews
+  shared one). And 🌐 Open in Chrome lets the page reach only the sites you allowed for previews, not every
+  encrypted address.
+- **Emails: the sender's name and address.** Automations on the phone handed the model a sender's name alone when
+  there was one, so a forged name looked genuine. Now it gets "Name <address>", and is told to say when the two
+  don't fit. The NAS agent already hands over both; its instruction follows with its next version.
+- **Automations' results are sealed with App lock on,** like Code's files: what automations ran and answered was
+  readable text in the app's files. A backup carries it opened inside the backup's own encryption, as before.
+- **Encrypted chats and a phone with no screen lock:** such a chat opened without any check. It now stays closed
+  until the phone has a screen lock.
+- **One rule before a download** (Store and Recommended models differed): bigger than the room left on the Tiiny,
+  Download is greyed and says why; if it fits but leaves under 5 GB free, a red line says so and it is yours to
+  start. A download that fails is tried again once by itself 5 minutes later (not when it can't fit; the log says
+  what happens); if it fails again it stays failed, with Try again.
+- **Videos start silent.** A result's video started with sound when its card opened or when you swiped to it, and
+  several open cards played together. Now 🔇 at a video's top right switches its sound on, and only the video
+  opened last plays.
+- **What you have** asks for a calendar and email for automations too. Start's set-up checklist lists each only if
+  you have it; the calendar line is done with the access allowed and, with a NAS, an iCal link entered, and says
+  which is missing. A hidden checklist comes back from ⚙ Start settings.
+- **A stopped answer and a NAS job:** when the Tiiny goes on writing after Stop while the NAS runs a job, the card
+  names the job, and Interrupt asks first: it ends that job's answer too.
+- **Video's time estimate is honest:** shown only for the model it was measured with; other models get no figure
+  instead of a wrong one, and a saved length stays among the choices.
+- **Smaller:** What's new shows the three newest versions, with Show older for the rest. Windows that had a ✕ at
+  the top and one at the bottom keep the bottom one (a check keeps it so). Four buttons that showed only ✕ have a
+  word. Models: Installed, Store and Types wrap to a second row only where the first is cramped. The legend says
+  what 💬 stands for. Settings are saved from the current settings everywhere (a check keeps it so).
 
 ## What's new in 5.8.43
 

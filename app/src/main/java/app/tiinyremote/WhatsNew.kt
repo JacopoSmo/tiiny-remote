@@ -31,6 +31,12 @@ object WhatsNew {
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.44" to listOf(
             Item("🔌", "The Tiiny's second address, sooner", "Tried at once when the VPN or the network changes; at home with a VPN on, over the Wi-Fi itself; 🔎 finds it, and you can prefer one.", "settings", "Settings"),
+            Item("🐞", "A bug report you can edit", "It shows exactly what is posted: tap a log line to leave it out; home-network addresses are replaced.", "activity", "Activity"),
+            Item("🔇", "Videos start silent", "🔇 switches a video's sound on; only the one opened last plays.", "gallery", "Gallery"),
+            Item("⤓", "One rule for downloads", "Too big: not started. Under 5 GB left after it: a warning. A failed one is tried again once.", "models", "Models"),
+            Item("🧰", "Calendar and email in What you have", "The set-up checklist lists only what you have; Start settings shows it again.", "settings", "Settings"),
+            Item("🔒", "More is sealed, more is checked", "Automations' results with App lock on; a preview address per project; a sender's name with its address."),
+            Item("✕", "One ✕ per window", "Where a window had a ✕ at the top and one at the bottom, the bottom one stays."),
         ),
         "5.8.43" to listOf(
             Item("💻", "Code carries out every tool call", "Also one the Tiiny passes on as text: the edit is made, not shown as raw text.", "code", "Code"),

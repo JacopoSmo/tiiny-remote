@@ -313,13 +313,26 @@ internal fun StoppedButStill(chat: String) {
     }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // A NAS job runs (5.8.44): the model may be busy with that, not with the stopped answer. Read with the clock.
+            val nasJob = remember(secs / 5) { NasNow.running }
+            var askNas by remember { mutableStateOf(false) }
             Text(
-                "⏳ The Tiiny is still finishing the stopped answer (${s.name}, %d:%02d). It stops by itself at the answer's length limit.".format(secs / 60, secs % 60),
+                "⏳ The Tiiny is still finishing the stopped answer (${s.name}, %d:%02d). It stops by itself at the answer's length limit.".format(secs / 60, secs % 60) +
+                    (nasJob?.let { " The NAS is running a job ($it); the model may be busy with that." } ?: ""),
                 style = MaterialTheme.typography.bodySmall,
+            )
+            if (askNas) ScaledAlertDialog(
+                onDismissRequest = { askNas = false },
+                title = { Text("Interrupt on the Tiiny?") },
+                text = { Text("The NAS is running \"${nasJob ?: "a job"}\". Interrupting ends every task on the Tiiny, that job's current answer too; the job goes on with its next step, and the models stay loaded.") },
+                confirmButton = { StopButton(onClick = { askNas = false; StopCheck.interrupt(ctx) }, text = "Interrupt", note = "End every task on the Tiiny now, the NAS job's current answer too") },
+                dismissButton = { TextButton(onClick = { askNas = false }) { BtnLabel("Cancel", symbol = "✕", note = "Leave the Tiiny as it is") } },
             )
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                 TextButton(onClick = { StopCheck.dismiss() }) { BtnLabel("Hide", symbol = "✕", note = "Hide this line; the Tiiny finishes by itself") }
-                if (secs >= 60) DangerButton("Interrupt on the Tiiny", onClick = { StopCheck.interrupt(ctx) }, symbol = "■", twice = true,
+                if (secs >= 60 && nasJob != null) DangerButton("Interrupt on the Tiiny", onClick = { askNas = true }, symbol = "■",
+                    note = "Stop it on the Tiiny now; asks first, as the NAS is running a job there")
+                else if (secs >= 60) DangerButton("Interrupt on the Tiiny", onClick = { StopCheck.interrupt(ctx) }, symbol = "■", twice = true,
                     asks = "Tap again: ends every task on the Tiiny", note = "Stop it on the Tiiny now; ends everything running there")
             }
         }

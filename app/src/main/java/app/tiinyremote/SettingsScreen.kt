@@ -201,6 +201,8 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🎲" to "Roll: a new random seed or example",
         "💡" to "An example to start from",
         "🎧" to "Audio (Create)",
+        "🔇" to "A result's video plays silent: tap for its sound",
+        "🔊" to "A result's video plays with sound: tap to silence it",
         "🎵" to "Continue a song to its full length",
         "⛶" to "Full view of a result",
         "⤴" to "Push to GitHub (Code)",
@@ -981,7 +983,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         val hasVpn = remember(haveTick) { Have.vpn(ctx) } || cur.wgTunnel.isNotBlank()
         Row(verticalAlignment = Alignment.CenterVertically) {
             SignText("🧰 What you have: " + remember(haveTick) { Have.summary(ctx) }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = { haveAsk = true }) { BtnLabel("Change", Icons.Filled.Edit, note = "Say again what you have: a NAS, WireGuard") }
+            TextButton(onClick = { haveAsk = true }) { BtnLabel("Change", Icons.Filled.Edit, note = "Say again what you have: a calendar, email, a NAS, WireGuard") }
         }
         SettingsSections(
             listOfNotNull(

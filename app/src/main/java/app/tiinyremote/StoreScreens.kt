@@ -361,7 +361,8 @@ internal fun StoreList(
 
     info?.let { m -> StoreInfoDialog(m) { info = null } }
     confirm?.let { m ->
-        val tight = freeGb != null && m.sizeBytes / 1e9 > freeGb - 5
+        val fit = DownloadRoom.fit(m.sizeBytes, freeGb)
+        val tight = fit == DownloadRoom.Fit.TIGHT || fit == DownloadRoom.Fit.TOO_BIG
         ScaledAlertDialog(
             onDismissRequest = { confirm = null },
             title = { Text("Download ${m.name}?") },
@@ -369,10 +370,14 @@ internal fun StoreList(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("${gbSize(m.sizeBytes)} · the Tiiny downloads it over its own Wi-Fi, which needs internet.")
                     freeGb?.let { Text("Free on the Tiiny: ${Math.round(it)} GB", color = if (tight) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) }
-                    if (tight) Text("That's about all the free space: delete a model first.", color = MaterialTheme.colorScheme.error)
+                    if (fit == DownloadRoom.Fit.TOO_BIG) Text(DownloadRoom.TOO_BIG, color = MaterialTheme.colorScheme.error)
+                    else if (fit == DownloadRoom.Fit.TIGHT && freeGb != null) Text(DownloadRoom.tight(m.sizeBytes, freeGb), color = MaterialTheme.colorScheme.error)
                 }
             },
-            confirmButton = { Button(onClick = { vm.download(m.id, m.name); confirm = null }) { BtnLabel("Download", symbol = "⤓", note = "Start: the Tiiny downloads it over its own Wi-Fi") } },
+            confirmButton = {
+                Button(enabled = fit != DownloadRoom.Fit.TOO_BIG, modifier = Modifier.whyOff(off((fit == DownloadRoom.Fit.TOO_BIG) to DownloadRoom.WHY_OFF)),
+                    onClick = { vm.download(m.id, m.name); confirm = null }) { BtnLabel("Download", symbol = "⤓", note = "Start: the Tiiny downloads it over its own Wi-Fi") }
+            },
             dismissButton = { TextButton(onClick = { confirm = null }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }

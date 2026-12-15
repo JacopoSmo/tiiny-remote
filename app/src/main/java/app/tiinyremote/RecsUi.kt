@@ -68,7 +68,8 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(4_000); if (shop.store == null) shop.loadStore() }
     val total = ids.sumOf { shop.storeModel(it)?.sizeBytes ?: 0L }
     val free = Stats.freeGb
-    val tooBig = free != null && total / 1e9 > free - 2
+    val fit = DownloadRoom.fit(total, free)
+    val tooBig = fit == DownloadRoom.Fit.TOO_BIG
     ScaledAlertDialog(
         onDismissRequest = onClose,
         title = { Text(if (ids.size == 1) "Download ${shop.nameOf(ids[0])}?" else "Download ${ids.size} models?") },
@@ -81,14 +82,15 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
                         (if (ids.size == 1) shop.storeModel(ids[0])?.npuUsage?.let { " · ${Math.round(it)}% of the NPU when loaded" } ?: "" else "") +
                         (free?.let { " · free on the Tiiny: ${Math.round(it)} GB" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (tooBig) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (tooBig || fit == DownloadRoom.Fit.TIGHT) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (tooBig) Text("Not enough room: delete a model you don't use first (Models).", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (tooBig) Text(DownloadRoom.TOO_BIG, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                else if (fit == DownloadRoom.Fit.TIGHT && free != null) Text(DownloadRoom.tight(total, free), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 Explain("The Tiiny downloads it over its own Wi-Fi; Models shows the progress.")
             }
         },
         confirmButton = {
-            TextButton(enabled = !tooBig, modifier = Modifier.whyOff(off(tooBig to "Too big for the room left on the Tiiny.")), onClick = {
+            TextButton(enabled = !tooBig, modifier = Modifier.whyOff(off(tooBig to DownloadRoom.WHY_OFF)), onClick = {
                 ids.forEach { shop.download(it, shop.nameOf(it)) }
                 onClose()
             }) { BtnLabel("Download", symbol = "⤓", note = "Start: the Tiiny downloads it over its own Wi-Fi") }

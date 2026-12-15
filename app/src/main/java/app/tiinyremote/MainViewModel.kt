@@ -864,6 +864,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Started but not yet in the Tiiny's list (it shows a download a few seconds later): counted as running. */
     internal val justStarted = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** A failed download is tried again once, 5 minutes later (5.8.44): when it is due, and those already tried. */
+    internal val retryAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    internal val retried = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     init {
         // Downloads waiting from before (the app was closed, or the Tiiny away): they start once it answers.
@@ -925,7 +928,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             while (true) {
                 delay(15_000)
                 val s = _state.value
-                if (!Background.visible && s.settings.keepRunning && (s.downloads.any { !it.paused && !it.failed } || s.queued.isNotEmpty())) readDownloads()
+                if (!Background.visible && s.settings.keepRunning && (s.downloads.any { !it.paused && !it.failed } || s.queued.isNotEmpty() || retryAt.isNotEmpty())) readDownloads()
             }
         }
     }

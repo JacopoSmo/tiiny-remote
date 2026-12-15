@@ -156,7 +156,8 @@ object Mail {
                 val fmt = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.ENGLISH)
                 found.map { m ->
                         val from = m.from?.firstOrNull()?.let { a ->
-                            (a as? javax.mail.internet.InternetAddress)?.let { it.personal ?: it.address } ?: a.toString()
+                            // The name and the address (5.8.44: the name alone hid a forged sender from the model).
+                            (a as? javax.mail.internet.InternetAddress)?.let { Safety.sender(it.personal, it.address) } ?: a.toString()
                         } ?: "?"
                         val at = m.receivedDate?.let { fmt.format(it.toInstant().atZone(ZoneId.systemDefault())) } ?: ""
                         val body = textOf(m).replace(Regex("\\s+"), " ").trim().take(1200)
