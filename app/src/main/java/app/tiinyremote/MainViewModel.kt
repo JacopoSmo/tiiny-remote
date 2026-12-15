@@ -75,7 +75,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- live device stats (NPU, CPU/RAM, storage, and power/temperature from the :9109 dashboard) ----------
 
-    private val _stats = MutableStateFlow<DeviceStats?>(null)
+    internal val _stats = MutableStateFlow<DeviceStats?>(null) // internal: the layout check shows sample figures
     val stats: StateFlow<DeviceStats?> = _stats.asStateFlow()
 
     @Volatile

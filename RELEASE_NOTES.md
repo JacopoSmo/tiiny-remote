@@ -10,6 +10,14 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.42
+
+- **The status bar goes to two lines when one can't hold it:** with 🌡 and 🌙 both showing, the NPU and CPU meters
+  were left so little room that "74%" stood as three lines and the memory figures vanished. Now the state, 🌡, 🌙
+  and ▾ keep the first line and the two meters get the second, across the full width; on a wide screen it stays
+  one line. The widths are measured from the texts, so it follows the text size.
+- **The narrow-phone check shows live figures:** it had none, so the status bar's row was never really measured.
+
 ## What's new in 5.8.41
 
 No new NAS agent: 2.9.16 stays.
