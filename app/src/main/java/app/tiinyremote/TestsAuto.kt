@@ -135,7 +135,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     NightShift.submit(app, "decision", "night", "Decision test · " + count(todo.size, "model"), DecisionTest.spec(todo))
                     prefs.edit().putString("auto_night_day", today)
                         .putString("auto_tried", json("auto_tried").also { o -> for (m in todo) o.put("decision:${m.testKey}:${m.versionLabel}", now) }.toString()).apply()
-                    ApiLog.add("Decision test: ${todo.joinToString(", ") { it.name }} queued for tonight", "Test")
+                    ApiLog.add("Decision test: ${todo.joinToString(", ") { it.name }} ${queuedSaid()}", "Test")
                     return true
                 }
                 val os = StateLine.tiinyOs.orEmpty()
@@ -143,7 +143,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     NightShift.submit(app, "temperature", "night", "Temperature test · " + count(todo.size, "model"), TempTest.spec(todo))
                     prefs.edit().putString("auto_night_day", today)
                         .putString("auto_tried", json("auto_tried").also { o -> for (m in todo) o.put("temperature:${m.testKey}:$os", now) }.toString()).apply()
-                    ApiLog.add("Temperature test: ${todo.joinToString(", ") { it.name }} queued for tonight", "Test")
+                    ApiLog.add("Temperature test: ${todo.joinToString(", ") { it.name }} ${queuedSaid()}", "Test")
                     return true
                 }
                 return false
@@ -163,7 +163,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     qSpec(todo, grader, set, judge2 = secondGrader(models, grader, todo)))
                 prefs.edit().putString("auto_night_day", today).apply()
                 markSent(set.id, todo)
-                ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} queued for tonight (graded by ${grader.name})", "Test")
+                ApiLog.add("${set.title}: ${todo.joinToString(", ") { it.name }} ${queuedSaid()} (graded ${gradedBy(set, grader)})", "Test")
                 return@launch
             }
             if (queueOwn()) return@launch
@@ -178,7 +178,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     if (ask.isEmpty()) return@let
                     prefs.edit().putString("auto_night_day", today).apply()
                     sendRenewed(part, ask, models, judge, "night", now)
-                    ApiLog.add("Quality set: the renewed task(s) ${part.tasks.joinToString(", ") { it.title }} queued for tonight for ${ask.size} models", "Test")
+                    ApiLog.add("Quality set: the renewed task(s) ${part.tasks.joinToString(", ") { it.title }} ${queuedSaid()} for ${ask.size} models", "Test")
                     return@launch
                 }
                 // Then what a kept test is missing (answers, or grades by a second grader). One whose grader is gone
@@ -188,14 +188,14 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                     // tried again every round of the night.
                     prefs.edit().putString("auto_night_day", today).apply()
                     val title = sendIncomplete(lq, ask, judge2, models, "night", now) ?: run { prefs.edit().remove("auto_night_day").apply(); return@let }
-                    ApiLog.add("$title: queued for tonight", "Test")
+                    ApiLog.add("$title: ${queuedSaid()}", "Test")
                     return@launch
                 }
                 // Then tasks answered without thinking: asked again with twice the room to think from the start.
                 roomGap(models)?.let { (part, ask, keys) ->
                     prefs.edit().putString("auto_night_day", today).apply()
                     val title = sendRoom(part, ask, keys, models, judge, "night", now)
-                    ApiLog.add("$title: queued for tonight (${ask.joinToString(", ") { it.name }}: answered without thinking before)", "Test")
+                    ApiLog.add("$title: ${queuedSaid()} (${ask.joinToString(", ") { it.name }}: answered without thinking before)", "Test")
                     return@launch
                 }
                 val g = gaps(models)
@@ -226,7 +226,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
                 val job = NightShift.submit(app, if (which == "speed") "speed" else "quality", "night", title, spec)
                 prefs.edit().putString("auto_night_day", today).apply()
                 gapsSent(job.id, gapsTried(models, sent, which))
-                ApiLog.add("$title: queued for tonight (" + when (which) {
+                ApiLog.add("$title: ${queuedSaid()} (" + when (which) {
                     "speed" -> sent.pairs.joinToString(", ") { "${it.first.name} + ${it.second.name}" }
                     "reference" -> sent.reference.joinToString(", ") { it.name }
                     else -> sent.quality.joinToString(", ") { it.name }
@@ -408,8 +408,10 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thi
         return text to (text.isBlank() || done.finish == "length")
     }
     if (!thinks) {
-        val (text, _) = ask(body(0), "")
+        val (text, short0) = ask(body(0), "")
         if (text.isBlank()) throw MediaException("an empty answer")
+        // Said (5.8.44): a model that doesn't think has only the task's own room; what is cut off is graded as it is.
+        if (short0 && !qualityStop) ApiLog.add("Quality test: ${task.title}: the answer was cut off at the task's room (${task.maxTokens} tokens); graded as it is", "Test")
         return QualityAnswer(task.id, "", text, secs)
     }
     val (first, short) = ask(body(thinkRoom), "")
@@ -422,8 +424,9 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thi
         if (qualityStop) return if (second.isNotBlank()) QualityAnswer(task.id, "", second, secs, doubleRoom = true) else throw MediaException("an empty answer")
     }
     ApiLog.add("Quality test: ${task.title}: the thinking used up all its room; asked again without thinking", "Test")
-    val (third, _) = ask(Tools.thinking(body(0), mode, on = false), " without thinking")
+    val (third, short3) = ask(Tools.thinking(body(0), mode, on = false), " without thinking")
     if (third.isBlank()) throw MediaException("an empty answer, also without thinking")
+    if (short3 && !qualityStop) ApiLog.add("Quality test: ${task.title}: without thinking the answer was cut off at the task's room (${task.maxTokens} tokens); graded as it is", "Test")
     return QualityAnswer(task.id, "", third, secs, noThink = true)
 }
 
@@ -520,20 +523,73 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                             for (t in todo) { asked += t.id; answers += QualityAnswer(t.id, m.testKey, "", 0.0) }
                             continue
                         }
-                        for ((k, task) in tasks.withIndex()) {
-                            if (task !in todo) continue
-                            asked += task.id
-                            if (qualityStop) break
-                            show("${m.name} (${i + 1} of ${models.size}), task ${k + 1} of ${tasks.size}: ${task.title}")
-                            answers += try {
-                                answer(c, m.id, task).copy(model = m.testKey)
-                            } catch (e: Exception) {
-                                if (qualityStop) throw e
-                                ApiLog.add("Quality test: ${m.name}, ${task.title}: no answer (${e.message})", "Test", isProblem = true)
-                                QualityAnswer(task.id, m.testKey, "", 0.0)
+                        // Answers lost to an NPU fault aren't the model's (5.8.44, as the NAS agent does since 2.9.15):
+                        // what failed in the three minutes before a new fault shows is taken back and asked once more
+                        // when the NPU is up again; a second fault with the same model leaves its open tasks unanswered.
+                        // A fault is new when its mark differs from the one seen before this model (phone's clock only).
+                        val queue = ArrayList(tasks.filter { it in todo })
+                        val failedAt = HashMap<String, Long>()
+                        var faults = 0
+                        var known = Stats.faultMark(c)
+                        var since = System.currentTimeMillis()
+                        var pos = 0
+                        /** After a failed answer. False: stop asking this model (its open tasks are left unanswered). */
+                        fun lostToFault(): Boolean {
+                            val mark = Stats.faultMark(c)?.takeIf { it != known } ?: return true
+                            known = mark
+                            val now = System.currentTimeMillis()
+                            faults++
+                            val lost = answers.filter { a -> a.model == m.testKey && a.text.isBlank() && (failedAt[a.task] ?: 0L).let { it > since && it >= now - 180_000 } }
+                            since = now
+                            val redo = tasks.filter { t -> lost.any { it.task == t.id } }
+                            answers.removeAll(lost.toSet())
+                            if (faults == 1) {
+                                ApiLog.add("Quality test: the Tiiny's NPU reported a fault while ${m.name} answered: ${redo.size} answer(s) lost to it aren't counted and are asked once more", "Test", isProblem = true)
+                                try {
+                                    onlyLoaded(c, listOf(m), ::show, p)
+                                    for (t in redo) if (t !in queue.subList(pos, queue.size)) queue += t
+                                    return true
+                                } catch (e: Exception) {
+                                    if (qualityStop) throw e
+                                    ApiLog.add("Quality test: ${m.name} couldn't be loaded again after the fault (${e.message}): its open tasks stay unanswered", "Test", isProblem = true)
+                                }
+                            } else {
+                                ApiLog.add("Quality test: a second NPU fault with ${m.name}: its open tasks stay unanswered (asked again as a gap)", "Test", isProblem = true)
                             }
-                            // Not the answer a stop cut short: that one isn't kept.
-                            if (again == null && !qualityStop) part.set(QualityRaw(judge.testKey, ArrayList(answers), emptyMap(), emptyMap(), set.id))
+                            val open = redo + queue.subList(pos, queue.size).filter { it !in redo }
+                            for (t in open) { asked += t.id; answers += QualityAnswer(t.id, m.testKey, "", 0.0) }
+                            while (queue.size > pos) queue.removeAt(queue.size - 1)
+                            return false
+                        }
+                        var checkedEnd = false
+                        while (true) {
+                            var gaveUp = false
+                            while (pos < queue.size && !qualityStop) {
+                                val task = queue[pos++]
+                                asked += task.id
+                                show("${m.name} (${i + 1} of ${models.size}), task ${tasks.indexOf(task) + 1} of ${tasks.size}: ${task.title}")
+                                val got = try {
+                                    answer(c, m.id, task).copy(model = m.testKey)
+                                } catch (e: Exception) {
+                                    if (qualityStop) throw e
+                                    ApiLog.add("Quality test: ${m.name}, ${task.title}: no answer (${e.message})", "Test", isProblem = true)
+                                    failedAt[task.id] = System.currentTimeMillis()
+                                    null
+                                }
+                                answers += got ?: QualityAnswer(task.id, m.testKey, "", 0.0)
+                                if (got == null && !lostToFault()) { gaveUp = true; break }
+                                // Not the answer a stop cut short: that one isn't kept.
+                                if (again == null && !qualityStop) part.set(QualityRaw(judge.testKey, ArrayList(answers), emptyMap(), emptyMap(), set.id))
+                            }
+                            // The Tiiny reports a fault only once its NPU is up again: answers that failed in the last
+                            // minute and a half get one look half a minute later, before the next model is loaded.
+                            val now2 = System.currentTimeMillis()
+                            if (gaveUp || qualityStop || checkedEnd || failedAt.values.none { now2 - it < 90_000 }) break
+                            checkedEnd = true
+                            show("${m.name}: an answer failed; looking whether the NPU reports a fault")
+                            for (n in 1..6) if (!qualityStop) Thread.sleep(5_000)
+                            val before2 = queue.size
+                            if (qualityStop || !lostToFault() || queue.size == before2) break
                         }
                     }
                     if (qualityStop) throw MediaException("Stopped")

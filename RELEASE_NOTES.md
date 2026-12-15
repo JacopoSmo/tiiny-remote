@@ -55,6 +55,16 @@ Download the .apk below on your phone and open it to install or update (or in th
   names the job, and Interrupt asks first: it ends that job's answer too.
 - **Video's time estimate is honest:** shown only for the model it was measured with; other models get no figure
   instead of a wrong one, and a saved length stays among the choices.
+- **The phone's Quality test asks again after an NPU fault,** as the NAS agent's does: answers that failed just
+  before the Tiiny reported a fault aren't counted against the model; they are asked once more when the NPU is up
+  again. A second fault with the same model leaves its open tasks unanswered (a gap). An answer cut off at a
+  task's room is now said in the log.
+- **Four log lines put right:** a speed line no longer says "saves -0%" (it says saves, costs or makes no
+  difference); taking a NAS job out twice isn't logged as a failure; a Quality set graded per task by the model
+  best at it says so instead of naming one grader; and a job for the night says when the night shift's hours are on
+  already and it starts as soon as the Tiiny is free.
+- **Line icons:** six pictograms that stayed colour emoji among the line icons have one now (✅ 📚 🏠 🔘 📂 🔇); a
+  check keeps it so.
 - **Smaller:** What's new shows the three newest versions, with Show older for the rest. Windows that had a ✕ at
   the top and one at the bottom keep the bottom one (a check keeps it so). Four buttons that showed only ✕ have a
   word. Models: Installed, Store and Types wrap to a second row only where the first is cramped. The legend says

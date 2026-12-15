@@ -106,6 +106,21 @@ object Stats {
     }
 
     /**
+     * The mark of the NPU fault the Tiiny reports now (its own start time, by the Tiiny's clock), or null: none, or no
+     * answer. A mark that differs from the one seen before is a new fault; the times themselves aren't compared with
+     * the phone's clock (the Tiiny's has been hours off). The Tiiny reports a fault only once its NPU is up again.
+     * For the Quality test (5.8.44): an answer lost to a fault isn't the model's.
+     */
+    fun faultMark(c: DeviceClient): Long? = try {
+        val r = c.request("GET", "/api/v1/npu/status", null, 5, log = false)
+        val npu = if (r.ok) r.json().optJSONObject("npu") else null
+        val faulted = npu != null && (npu.optJSONObject("reason") ?: npu.optJSONObject("failure")) != null
+        npu?.num("started_at")?.let { (it * 1000).toLong() }?.takeIf { faulted }
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
      * The system's own RAM when nothing reports it: the Tiiny's 80 GB less the NPU's 48 GB (sys/status said 33 GB
      * before TiinyOS 1.1.0 removed it; 80 here showed "14 / 80 GB").
      */

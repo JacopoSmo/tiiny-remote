@@ -146,7 +146,7 @@ object NasAgent {
     const val TOKEN_WHY = "The token has a space or line break in it: that looks like the command, not the token. Run the " +
         "command on the NAS and paste only the line it prints."
 
-    private fun call(c: Connectors, method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 15, log: Boolean = true): Pair<Int, String> {
+    private fun call(c: Connectors, method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 15, log: Boolean = true, goneOk: Boolean = false): Pair<Int, String> {
         val base = c.nasUrl.trim().trimEnd('/')
         val conn = open(c, method, path, timeoutSec)
         val began = System.currentTimeMillis()
@@ -158,6 +158,11 @@ object NasAgent {
             }
             val code = conn.responseCode
             val text = (if (code >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+            // Deleting what is gone already isn't a failure (5.8.44: a second tap on ✕ was logged as one).
+            if (code == 404 && goneOk) {
+                if (log) ApiLog.add("NAS agent: $method $path -> HTTP 404: gone already", "Automate", isProblem = false)
+                return code to text
+            }
             // Quiet calls (the background ones) say a failure once, until it changes or clears (5.8.21).
             if (log) ApiLog.add("NAS agent: $method $path -> HTTP $code", "Automate", isProblem = code >= 400)
             else if (code >= 400 && code != 404 && code != 429) ApiLog.once("nas:$method ${path.substringBefore('?')}", "NAS agent: $method $path -> HTTP $code", "Automate", isProblem = true)
@@ -590,9 +595,11 @@ object NasAgent {
     fun check(c: Connectors, now: Boolean = false, nightly: Boolean = false): JSONObject =
         JSONObject(call(c, "GET", if (now) "/check?now=1" + (if (nightly) "&nightly=1" else "") else "/check", timeoutSec = if (now) 120 else 15, log = false).second)
 
-    fun deleteJob(c: Connectors, id: String, log: Boolean = true) {
-        call(c, "DELETE", "/jobs/$id", log = log)
+    /** Takes a job out of the NAS queue. False: it was gone already (taken out before, or finished and cleared). */
+    fun deleteJob(c: Connectors, id: String, log: Boolean = true): Boolean {
+        val code = call(c, "DELETE", "/jobs/$id", log = log, goneOk = true).first
         HelperNas.jobGone()
+        return code != 404
     }
 
     /** Fetches a made file of a finished job into [to]. */

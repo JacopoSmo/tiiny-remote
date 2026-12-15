@@ -288,8 +288,19 @@ internal fun CopyAsText(s: UiState, title: String, lines: () -> List<String>) {
 private val COPY_DAY = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH)
 
 internal fun speedLines(l: List<SpeedRecord>) = l.take(20).map { r ->
-    "${COPY_DAY.format(java.util.Date(r.at))} · ${r.big.substringAfterLast('/')} %.1f t/s and ${r.small.substringAfterLast('/')} %.1f t/s alone · both at once saves %.0f%% · the helper's two jobs at once save %.0f%%"
-        .format(java.util.Locale.ROOT, r.bigRate, r.smallRate, r.bothGain, r.helperGain)
+    "${COPY_DAY.format(java.util.Date(r.at))} · ${r.big.substringAfterLast('/')} %.1f t/s and ${r.small.substringAfterLast('/')} %.1f t/s alone".format(java.util.Locale.ROOT, r.bigRate, r.smallRate) +
+        " · both at once ${gainWords(r.bothGain, "saves", "costs")} · the helper's two jobs at once ${gainWords(r.helperGain, "save", "cost")}"
+}
+
+/** A gain in words: "saves 12%", "costs 3%", or no difference (5.8.44: a loss under half a percent read "saves -0%"). */
+internal fun gainWords(gain: Double, save: String, cost: String): String {
+    if (gain.isNaN()) return "wasn't measured"
+    val n = Math.round(gain)
+    return when {
+        n > 0 -> "$save $n%"
+        n < 0 -> "$cost ${-n}%"
+        else -> "${if (save.endsWith("s")) "makes" else "make"} no difference"
+    }
 }
 
 internal fun qualityLines(l: List<QualityRecord>) = l.take(20).map { r ->

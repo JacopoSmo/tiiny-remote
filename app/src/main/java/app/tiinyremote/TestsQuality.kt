@@ -502,6 +502,24 @@ internal fun Tests.bestModels(models: List<ModelInfo>): List<ModelInfo> {
     return emptyList()
 }
 
+/**
+ * Who grades a job of [set], in words for the log (5.8.44: it named the set's grader alone, also where each task is
+ * graded by the model best at it).
+ */
+internal fun Tests.gradedBy(set: QualitySet, grader: ModelInfo): String {
+    val own = taskGraders(set, knownModels)
+    val open = set.tasks.count { it.check.isBlank() }
+    return when {
+        own.isEmpty() -> "by ${grader.name}"
+        own.size >= open -> "per task by the model best at it"
+        else -> "per task by the model best at it; the other tasks by ${grader.name}"
+    }
+}
+
+/** For the log: a job for the night starts at once while the night shift's hours are on (5.8.44: it said "tonight"). */
+internal fun Tests.queuedSaid(): String =
+    if (NightShift.openNow(Store(app).load())) "queued for the night shift (its hours are on now: it starts when the Tiiny is free)" else "queued for tonight"
+
 /** A quality job for the NAS, with each task's own grader where the set names one (taskGraders). */
 internal fun Tests.qSpec(
     models: List<ModelInfo>, judge: ModelInfo, set: QualitySet = QualityMath.REFERENCE_SET, again: QualityRaw? = null,

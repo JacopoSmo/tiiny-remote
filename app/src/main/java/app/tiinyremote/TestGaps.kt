@@ -247,7 +247,7 @@ fun Tests.sendAllGaps(models: List<ModelInfo>, whenToRun: String): Int {
     val judge = bestModel(models) ?: return 0
     val now = System.currentTimeMillis()
     var sent = 0
-    val label = if (whenToRun == "night") "queued for tonight" else "sent to the NAS (runs now)"
+    val label = if (whenToRun == "night") queuedSaid() else "sent to the NAS (runs now)"
     try {
         sendAllGapsInner(models, judge, whenToRun, now) { sent++ }
     } catch (e: Exception) {

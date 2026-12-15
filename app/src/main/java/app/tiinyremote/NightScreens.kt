@@ -276,9 +276,9 @@ internal fun NightQueue(st: StudioViewModel) {
     out?.let { j ->
         fun takeOut() = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                NasAgent.deleteJob(NightShift.connectors(ctx), j.id)
+                val there = NasAgent.deleteJob(NightShift.connectors(ctx), j.id)
                 // Said in words (5.8.30): the log only had the request, which read as if the app had done it by itself.
-                ApiLog.add("\"${j.title}\": " + (if (j.status == "running") "stopped by you and taken out of the NAS queue, unfinished" else "taken out of the NAS queue by you"), "Automate")
+                ApiLog.add("\"${j.title}\": " + (if (!there) "was out of the NAS queue already" else if (j.status == "running") "stopped by you and taken out of the NAS queue, unfinished" else "taken out of the NAS queue by you"), "Automate")
                 // Sent by Gaps: its gaps are open again (else they'd count as tried and never come back).
                 st.tests.gapsUntry(j.id)
             } catch (e: Exception) {

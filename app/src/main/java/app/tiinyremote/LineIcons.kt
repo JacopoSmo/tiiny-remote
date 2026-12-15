@@ -55,7 +55,7 @@ val LINE_COLOURS: Map<String, Color> by lazy {
         "✍" to brown, "🙂" to amber, "🎯" to red, "📶" to green, "📬" to blue, "📍" to red, "🎙" to slate, "🖌" to orange,
         "🎞" to slate, "🌐" to blue, "🌡" to red, "🎲" to red, "📰" to slate, "🎧" to purple, "📝" to brown, "➰" to teal,
         "🗑" to red, "🧹" to brown, "📜" to brown, "🎤" to slate, "🕘" to blue, "💾" to blue, "🌙" to amber, "🔍" to blue,
-        "👤" to slate, "🔊" to blue, "🎨" to pink, "✨" to amber, "🙋" to amber, "📦" to brown, "🗃" to brown, "📲" to green, "✋" to teal, "✂" to red, "👍" to green, "🏆" to amber, "🪜" to brown, "✗" to red, "⏻" to slate, "◎" to teal, "🔁" to blue, "↺" to slate, "🙈" to slate, "🩺" to red, "🛡" to green, "🔑" to amber, "☑" to green, "🔋" to green, "👆" to teal, "↗" to blue, "🔬" to teal, "🪙" to amber, "🐞" to red, "🧰" to brown, "🎚" to teal, "↕" to blue,
+        "👤" to slate, "🔊" to blue, "🔇" to slate, "✅" to green, "📚" to brown, "🏠" to orange, "🔘" to blue, "📂" to amber, "🎨" to pink, "✨" to amber, "🙋" to amber, "📦" to brown, "🗃" to brown, "📲" to green, "✋" to teal, "✂" to red, "👍" to green, "🏆" to amber, "🪜" to brown, "✗" to red, "⏻" to slate, "◎" to teal, "🔁" to blue, "↺" to slate, "🙈" to slate, "🩺" to red, "🛡" to green, "🔑" to amber, "☑" to green, "🔋" to green, "👆" to teal, "↗" to blue, "🔬" to teal, "🪙" to amber, "🐞" to red, "🧰" to brown, "🎚" to teal, "↕" to blue,
     )
 }
 
@@ -199,6 +199,13 @@ val LINE_ICONS: Map<String, ImageVector> by lazy {
         "⤒" to "M12 20V8M7 13l5-5 5 5M5 4h14",
         "↻" to "M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5",
         "⏩" to "M3 6l8 6-8 6zM12 6l8 6-8 6z",
+        // 5.8.44: these six stayed colour emoji among the line icons (the checklist, the guide, What's new, a video's sound).
+        "✅" to "M4 4h16v16H4zM8 12l3 3 5-6",
+        "📚" to "M4 5h4v15H4zM8 5h4v15H8zM13.2 6.6l3.8-1 3.6 13.6-3.8 1z",
+        "🏠" to "M3 11.5L12 4l9 7.5M5.5 10v10h13V10M10 20v-6h4v6",
+        "🔘" to "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
+        "📂" to "M3 19V6h6l2 2h9v3M3 19l3-8h16l-3 8z",
+        "🔇" to "M4 9.5h4l5-4.5v14l-5-4.5H4zM16.5 9.5l5 5M21.5 9.5l-5 5",
 
     ).mapValues { (k, d) -> line(k, d) }
 }
