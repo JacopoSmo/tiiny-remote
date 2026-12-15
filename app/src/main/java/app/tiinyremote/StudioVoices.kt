@@ -111,6 +111,56 @@ internal fun StudioViewModel.modelFor(tool: String, models: List<ModelInfo>, fit
     return ok.firstOrNull { it.id == pick(tool) }?.id ?: ok.firstOrNull { it.running }?.id ?: ok.firstOrNull()?.id
 }
 
+/**
+ * Chat options → Keep the chat model loaded (5.8.45; on unless switched off): a creation in Chat doesn't unload the
+ * chat model. Before, Chat took the model chosen in Create and unloaded the chat model for it, which then loaded
+ * again and read the whole conversation anew.
+ */
+internal fun StudioViewModel.keepChatModel() = setting("chat.keepmodel", "1") == "1"
+
+/**
+ * The model for an image, an edit or a song made beside the chat model: one that is loaded already; else one that
+ * fits beside [protect], the recommended one first, then the one last chosen in Create, then the smallest. Null: none
+ * fits. (Until the recommendations name a model "beside chat" themselves.)
+ */
+internal fun StudioViewModel.modelBeside(tool: String, models: List<ModelInfo>, fits: (ModelInfo) -> Boolean, protect: Set<String>): String? {
+    val ok = models.filter(fits)
+    (ok.firstOrNull { it.running && it.id == pick(tool) } ?: ok.firstOrNull { it.running })?.let { return it.id }
+    val room = 100.0 - models.filter { it.running && it.id in protect }.sumOf { it.npuUsage ?: 0.0 } - NPU_MARGIN
+    val fit = ok.filter { (it.npuUsage ?: Double.MAX_VALUE) <= room }
+    val recommended = Recs.forTasks(Recs.tasksFor(tool)).map { it.id }
+    return recommended.firstNotNullOfOrNull { id -> fit.firstOrNull { it.id == id } }?.id
+        ?: fit.firstOrNull { it.id == pick(tool) }?.id
+        ?: fit.minByOrNull { it.npuUsage ?: 0.0 }?.id
+}
+
+/** What Chat couldn't make beside the chat model, kept so "Make it anyway" can make it (per chat; the newest). */
+data class NoRoomAsk(val name: String, val args: String, val what: String, val model: String, val beside: String)
+
+/** "Make it anyway": makes what didn't fit, unloading the chat model for it (loaded back afterwards). */
+fun StudioViewModel.makeAnyway(id: String, models: List<ModelInfo>) {
+    val ask = noRoomAsk.value[id] ?: return
+    noRoomAsk.update { it - id }
+    viewModelScope.launch(Dispatchers.IO) {
+        val p = Progress({ msg, _ -> setStatus(id, msg) }, { false })
+        try {
+            ApiLog.add("Chat: making the ${ask.what} anyway with ${ask.model.substringAfterLast('/')}; ${ask.beside.substringAfterLast('/')} makes room and is loaded back afterwards", "Chat")
+            val (entry, said) = runTool(id, client(), ask.name, JSONObject(ask.args), models, p, chatModel = null, anyway = true)
+            if (entry != null) {
+                _results.value = store.all()
+                upd(id) { list -> if (list.isEmpty()) list else list.dropLast(1) + list.last().let { it.copy(results = it.results + entry) } }
+            } else note(said)
+        } catch (e: Exception) {
+            ApiLog.add("Chat: couldn't make the ${ask.what} (${e.message})", "Chat", isProblem = true)
+            note("Couldn't make the ${ask.what}: ${e.message}")
+        } finally {
+            setStatus(id, "")
+        }
+    }
+}
+
+fun StudioViewModel.dropNoRoomAsk(id: String) = noRoomAsk.update { it - id }
+
 internal fun StudioViewModel.setStatus(id: String, text: String) {
     upd(id) { list -> if (list.isEmpty()) list else list.dropLast(1) + list.last().copy(status = text) }
 }
@@ -249,7 +299,13 @@ internal fun StudioViewModel.pageAllowed(id: String, url: String): Boolean {
 }
 
 /** Runs one tool call for the chat model; returns (result or null, text for the model). */
-internal fun StudioViewModel.runTool(id: String, c: DeviceClient, name: String, args: JSONObject, models: List<ModelInfo>, p: Progress): Pair<ResultEntry?, String> {
+internal fun StudioViewModel.runTool(
+    id: String, c: DeviceClient, name: String, args: JSONObject, models: List<ModelInfo>, p: Progress,
+    /** The model answering in this chat: it stays loaded while "Keep the chat model loaded" is on. */
+    chatModel: String? = null,
+    /** "Make it anyway": the chat model may make room. */
+    anyway: Boolean = false,
+): Pair<ResultEntry?, String> {
     if (name == "find_models") return null to modelCatalogue(args.optString("where", "both"), models)
     val (tool, fits) = when (name) {
         "create_image" -> "image" to { m: ModelInfo -> m.isImageGen }
@@ -259,16 +315,41 @@ internal fun StudioViewModel.runTool(id: String, c: DeviceClient, name: String, 
         "make_song" -> "song" to { m: ModelInfo -> m.isSongModel }
         else -> return null to "Unknown tool $name"
     }
-    val model = modelFor(tool, models, fits) ?: return null to "No model for ${name.replace('_', ' ')} is installed on the device."
+    val usual = modelFor(tool, models, fits) ?: return null to "No model for ${name.replace('_', ' ')} is installed on the device."
     if (name == "edit_image" && lastImage(id) == null) {
         return null to "There's no image in the conversation to edit. Ask the user to attach one."
+    }
+    // Keep the chat model loaded (5.8.45): the chat model and a chosen voice that is loaded stay; the helper and the
+    // decision model make room first, then the always-ready models, all loaded back afterwards.
+    val keep = !anyway && chatModel != null && keepChatModel()
+    val protect = if (!keep) null else setOfNotNull(chatModel, pick("speech")?.takeIf { v -> models.any { it.id == v && it.running } })
+    val what = mapOf("image" to "image", "edit" to "edited image", "speech" to "audio", "loop" to "loop", "song" to "song").getValue(tool)
+    /** Not made: said to the model (which tells the user) and kept for "Make it anyway" under the answer. */
+    fun noRoom(): Pair<ResultEntry?, String> {
+        val chat = chatModel.orEmpty().substringAfterLast('/')
+        noRoomAsk.update { it + (id to NoRoomAsk(name, args.toString(), what, usual, chatModel.orEmpty())) }
+        ApiLog.add("Chat: the $what wasn't made: no model for it fits beside $chat, which stays loaded (Chat options → Keep the chat model loaded). \"Make it anyway\" under the answer makes it with ${usual.substringAfterLast('/')}", "Chat")
+        return null to "Not made: no model for this fits beside the chat model ($chat), which the user keeps loaded (Chat options → Keep the chat " +
+            "model loaded). Tell the user exactly this, and that the button \"Make it anyway\" under your answer makes it with " +
+            "${usual.substringAfterLast('/')} (the chat model is unloaded for it and loaded back afterwards), or that they can switch that option off. Don't try again yourself."
+    }
+    val model = when {
+        protect == null -> usual
+        // An image, an edit, a song: one that is loaded or fits beside the chat model. Speech and loops are small: the usual one.
+        tool in setOf("image", "edit", "song") -> modelBeside(tool, models, fits, protect) ?: return noRoom()
+        else -> usual
     }
     if (!deviceBusy.compareAndSet(false, true)) {
         return null to "The Tiiny is busy with another job right now (a tool in the app or another chat). " +
             "Tell the user to try again when it's done."
     }
     val result = try {
-        val unloaded = Tools.makeRoom(c, model, p)
+        val unloaded = try {
+            Tools.makeRoom(c, model, p, protect)
+        } catch (e: Tools.NoRoomBeside) {
+            return noRoom()
+        }
+        if (protect != null && model != usual) ApiLog.add("Chat: ${model.substringAfterLast('/')} makes the $what beside ${chatModel.orEmpty().substringAfterLast('/')} (Keep the chat model loaded); Create's choice is ${usual.substringAfterLast('/')}", "Chat")
         try { when (name) {
             "create_image" -> {
                 val size = when (args.optString("shape")) {
@@ -320,8 +401,8 @@ internal fun StudioViewModel.runTool(id: String, c: DeviceClient, name: String, 
     if (result.kind == "image") result.mainFile?.let { f ->
         lastImages[id] = "data:image/png;base64," + android.util.Base64.encodeToString(store.file(f).readBytes(), android.util.Base64.NO_WRAP)
     }
-    val what = mapOf("image" to "image", "speech" to "audio", "loop" to "loop", "song" to "song").getValue(result.kind)
-    return result to "Done: the $what is shown to the user and saved in the app's results (made with ${model.substringAfterLast('/')})."
+    val made = mapOf("image" to "image", "speech" to "audio", "loop" to "loop", "song" to "song").getValue(result.kind)
+    return result to "Done: the $made is shown to the user and saved in the app's results (made with ${model.substringAfterLast('/')})."
 }
 
 // ---------- speed and quality tests: in Tests (TestRunner.kt) ----------

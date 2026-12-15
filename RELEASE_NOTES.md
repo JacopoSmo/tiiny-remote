@@ -10,6 +10,28 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.45
+
+- **Chat keeps its model loaded when it makes something** (📌 Keep chat model, in Chat options; on to start with).
+  Asked for an image, Chat took the model chosen in Create, unloaded the chat model for it, loaded it again
+  afterwards and had it read the whole conversation anew, also with a smaller image model loaded and ready. Now,
+  for an image, an edit or a song: a model that is loaded already is used; else one that fits beside the chat
+  model (the recommended one if it fits, then the one you last chose in Create, then the smallest). Room is made
+  by the helper and the decision model first and only then by the always-ready models; all come back afterwards.
+  A chosen voice that is loaded stays too. When nothing fits, the app says so under the answer and offers **Make
+  it anyway**, which uses Create's model and unloads the chat model for it. Switched off, Chat behaves as before.
+- **Temperature test → 🎛 Apply temperature settings:** the model list marks the models that gain (the split works
+  for them on this TiinyOS and they have no Sampling values of their own); "Those that gain from the settings"
+  ticks them, and the button sets the long-task profile (thinking 0.93 · answer 0.7, for Automate, Code's Build
+  and NAS jobs; chats keep the model card's values) for all ticked ones at once, with ↶ Undo. Models with values
+  of their own are left alone. Before: model by model under Models → ⓘ → Sampling.
+- **The tests' model lists stay open:** Clear (and the other quick choices) no longer close the list; each list has
+  a ✕ at the top right, and a tap beside it closes it as before. The Decision and Temperature lists got "Clear the
+  list".
+- **From a log:** the "Network look" of 5.8.44 is gone again: the Tiiny's answer holds no addresses, so the second
+  address can't be filled in from it (🔎 beside it stays). And a test you send yourself is no longer logged as
+  sent "for tonight" when the night shift's hours are on and it starts at once.
+
 ## What's new in 5.8.44
 
 - **The Tiiny's second address works at home with the VPN on, and sooner:** with the Tiiny on Wi-Fi only (its

@@ -99,6 +99,10 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     fun setDepth(d: String) { depth = d; st.setSetting("chat.depth", d) }
     fun setMode(m: String) { chatMode = m; st.setSetting("chat.mode", m) }
     fun toggleSuggest() { suggest = !suggest; st.setSetting("chat.suggest", if (suggest) "1" else "0") }
+    // 📌 Keep the chat model loaded (5.8.45; on to start with): what Chat makes doesn't unload the chat model.
+    var keepModel by remember { mutableStateOf(st.keepChatModel()) }
+    fun toggleKeepModel() { keepModel = !keepModel; st.setSetting("chat.keepmodel", if (keepModel) "1" else "0") }
+    val noRoom by st.noRoomAsk.collectAsState()
     val suggestions by st.suggestions.collectAsState()
     val helperBusy by st.helper.collectAsState()
     var quick by remember { mutableStateOf<Pair<String, String>?>(null) } // a summary or translation: title to text
@@ -292,6 +296,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                                     enabled = helperM != null, modifier = Modifier.whyOff(off((helperM == null) to "No helper model: choose one in Test.")),
                                     onClick = { toggleHelper() },
                                 )
+                                DropdownMenuItem(text = { SignText((if (keepModel) "☑ " else "☐ ") + sign("Keep chat model") + " Keep chat model") }, onClick = { toggleKeepModel() })
                                 DropdownMenuItem(text = { SignText((if (suggest) "☑ " else "☐ ") + sign("Suggestions") + " Suggestions") }, onClick = { toggleSuggest() })
                                 DropdownMenuItem(
                                     text = { SignText((if (web && hasSearx) "☑ " else "☐ ") + sign("Web search") + " Web search") },
@@ -349,6 +354,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             if (helperM != null) {
                 FilterChip(selected = s.settings.helperOn, onClick = { toggleHelper() }, label = { TagText("Helper") }, modifier = Modifier.hint("The fast helper model: on, it's used and loaded if needed; off, it isn't used"))
             }
+            Spacer(Modifier.width(8.dp))
+            FilterChip(selected = keepModel, onClick = { toggleKeepModel() }, label = { TagText("Keep chat model") }, modifier = Modifier.hint("An image, an edit or a song made in the chat doesn't unload the chat model: a model that fits beside it is used, and the helper and the always-ready models make room"))
             Spacer(Modifier.width(8.dp))
             FilterChip(selected = suggest, onClick = { toggleSuggest() }, label = { TagText("Suggestions") }, modifier = Modifier.hint("Follow-up ideas under each answer"))
             Spacer(Modifier.width(8.dp))
@@ -630,6 +637,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
             // ■ Stopped, but the Tiiny is still writing the answer (5.8.22): said, and after a minute it can be ended there.
             StoppedButStill(current)
+            // 📌 Something didn't fit beside the chat model (5.8.45): said here, with "Make it anyway".
+            noRoom[current]?.let { ask -> NoRoomCard(ask, busy, onMake = { st.makeAnyway(current, s.models) }, onDrop = { st.dropNoRoomAsk(current) }) }
             val ideas = suggestions[current].orEmpty()
             if (suggest && !busy && ideas.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {

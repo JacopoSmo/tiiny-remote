@@ -177,9 +177,10 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             )
         }
         ScaledDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
+            MenuTop("Models for the test") { pick = false }
             DropdownMenuItem(
-                text = { Text("Only the loaded pair · clear the lists") },
-                onClick = { testHelpers = emptyList(); testMains = emptyList(); st.tests.setSpeedSet("helpers", testHelpers); st.tests.setSpeedSet("mains", testMains); pick = false },
+                text = { Text("Clear the lists (only the loaded pair)") },
+                onClick = { testHelpers = emptyList(); testMains = emptyList(); st.tests.setSpeedSet("helpers", testHelpers); st.tests.setSpeedSet("mains", testMains) },
             )
             // Two lists of checkboxes: (title, the chosen and the recommended, how many at most, save).
             // 👍: recommended as helper, or as chat model (Settings → Display → Recommended models).
