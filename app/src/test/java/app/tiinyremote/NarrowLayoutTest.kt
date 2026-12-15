@@ -66,6 +66,9 @@ class NarrowLayoutTest {
             cpuPct = 36.0, ramUsedGb = 7.0, ramTotalGb = 33.0)
         vm._state.value = vm._state.value.copy(
             device = DeviceState.ONLINE, // the lists show only with the Tiiny online
+            // "Set up" (only in this state, nothing is saved), else the status bar isn't on the page at all. An address
+            // on this machine that refuses at once, should anything try it.
+            settings = vm._state.value.settings.copy(tiinyUrl = "http://127.0.0.1:9", apiKey = "sample"),
             models = names.mapIndexed { i, n ->
                 ModelInfo(id = n, name = n, type = if (i < 3) "Image-Text-to-Text" else if (i == 3) "Text-to-Image" else "Automatic Speech Recognition",
                     npuUsage = 37.0 + i, loadTimeSec = 40, status = if (i == 0) "running" else "stopped", busy = false,
