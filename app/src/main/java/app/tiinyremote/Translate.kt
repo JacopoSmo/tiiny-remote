@@ -72,6 +72,8 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
     var reading by remember { mutableStateOf(false) }
     var result by rememberSaveable(saver = longTextSaver("translate.result")) { mutableStateOf<String?>(null) }
     var detected by rememberSaveable { mutableStateOf("") }
+    // The language the shown result is in (5.8.44: its heading followed the To menu, also after you changed it).
+    var into by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val done: (Pair<String, String>) -> Unit = { (src, text) -> detected = src; result = text }
     // Asked from outside (Quick Settings tile, widget, shortcut): the copied text goes in, ready to translate.
@@ -126,7 +128,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         Chips(
             listOf("photo" to choiceLabel("📷", "Photo"), "voice" to choiceLabel("👂", "Speech"), "text" to choiceLabel("Aa", "Text")),
             mode,
-        ) { mode = it; st.setSetting("translate.mode", it); result = null }
+        ) { mode = it; st.setSetting("translate.mode", it); result = null; error = null }
         // From → To, with a swap.
         // Side by side where both fit; on a narrow phone or with big text, From (with ⇄) above To (5.8.41: each was
         // left 71 dp and read "From: Det…").
@@ -142,7 +144,9 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                     val f = from
                     from = to; to = f
                     st.setSetting("translate.from", from); st.setSetting("translate.to", to)
-                    result?.let { r -> inputKept = r; result = null }
+                    // The result becomes the text to translate back; a loaded document steps aside for it (5.8.44: it
+                    // stayed, hid the box and was what got translated again).
+                    result?.let { r -> inputKept = r; doc = null; result = null }
                 },
                 enabled = from.isNotBlank() && mode == "text", modifier = Modifier.hint("Swap the languages").then(Modifier.whyOff(off(from.isBlank() to "Pick the language to translate from first.", (mode != "text") to "Only for text."))),
             ) { Text("⇄") }
@@ -176,7 +180,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 }, enabled = !reading) { BtnLabel(if (reading) "Reading…" else "File", symbol = "📄", note = "Pick a document (PDF, Office, text) to translate") }
                 val d = doc
                 if (d != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("📄 ${d.first} · ${"%,d".format(d.second.length)} characters, translated in parts of about 6,000",
+                    Text("📄 ${d.first} · ${"%,d".format(java.util.Locale.ENGLISH, d.second.length)} characters, translated in parts of about 6,000",
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     TextButton(onClick = { doc = null }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take the document off again") }
                 } else Box {
@@ -200,6 +204,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         fun go() {
             result = null
             error = null
+            into = to
             when (mode) {
                 "photo" -> photo?.let { st.translatePhoto(it.dataUri, to, s.models, done) }
                 "voice" -> audio?.let { st.translateSpeech(it, to, s.models, done) }
@@ -231,7 +236,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        (if (detected.isNotBlank()) "$detected → " else "") + to,
+                        (if (detected.isNotBlank()) "$detected → " else "") + into.ifBlank { to },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )

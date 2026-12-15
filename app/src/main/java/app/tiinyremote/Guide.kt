@@ -59,7 +59,7 @@ val WELCOME_TOUR = listOf(
     GuideStep("🎨", "Your look", "Settings → Display: colours from your wallpaper or one of five designed styles, colourful emoji or line icons, typefaces, and a quiet status bar.", "Settings → Display"),
     GuideStep(SIGN_LOCK, "Private and safe", "Settings → Privacy and backup: an app lock (fingerprint, face or screen lock), no preview in recent apps, and encrypted backups to your NAS. Single chats can be encrypted on the phone (Chat options: 🔒).", "Settings"),
     GuideStep("📲", "Quick ways in", "Long-press the app's icon, add a widget (quick ways in, or the Tiiny's status), the Quick Settings tiles \"Ask Tiiny\" and \"Translate copied\", or share something to Tiiny Remote from another app.", "Home screen"),
-    GuideStep("🔍", "Find things", "🔍 Search where lists get long: this chat and History, Code (conversation, files, projects), Automate and the log. After an update, What's new shows the three newest versions; Show older has the rest.", "Chat · Code · Automate · Activity"),
+    GuideStep("🔍", "Find things", "🔍 Search where lists get long: this chat and History, Code (conversation, files, projects), Automate, the Gallery, Models and the Store, and the log. After an update, What's new shows the three newest versions; Show older has the rest.", "Chat · Code · Automate · Gallery · Models · Activity"),
     GuideStep("❓", "Help on every page", "The ? next to each page's title walks you through that page. Settings → Display → Labels → $SIGN_INFO explains every pictogram. A greyed-out button, chip or switch says why when you tap it; a long press on any button says what it does, without doing it. The note comes in a bubble of the app's own, as long as it needs; a tap closes it. Every input window has a ✕ at its end: two taps clear it (the first turns it red).", "Next to the title"),
 )
 
@@ -283,15 +283,16 @@ fun GuideOverlay(title: String, steps: List<GuideStep>, onClose: () -> Unit) {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // Dots: where in the guide you are; tap one to jump there.
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (n in steps.indices) Box(
-                            Modifier.size(if (n == i) 10.dp else 8.dp)
-                                .background(
+                    // Each dot sits in a taller place to tap (5.8.44: the dot alone, 8 dp, was hard to hit).
+                    Row(Modifier.weight(1f)) {
+                        for (n in steps.indices) Box(Modifier.weight(1f, fill = false).size(width = 14.dp, height = 32.dp).clickable { i = n }, contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier.size(if (n == i) 10.dp else 8.dp).background(
                                     if (n == i) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                     CircleShape,
-                                )
-                                .clickable { i = n },
-                        )
+                                ),
+                            )
+                        }
                     }
                     if (i > 0) TextButton(onClick = { i-- }) { BtnLabel("Back", symbol = "↩", note = "The step before") }
                     Spacer(Modifier.size(4.dp))

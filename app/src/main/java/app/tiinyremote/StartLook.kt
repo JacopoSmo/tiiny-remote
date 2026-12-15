@@ -1,9 +1,9 @@
 package app.tiinyremote
 
 import android.content.Context
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,7 +76,9 @@ object StartLook {
      */
     @Composable
     fun colour(type: String, kind: String? = null): Color {
-        val dark = isSystemInDarkTheme()
+        // By the page as the app draws it (Settings → Display → Mode), not the phone's own mode (5.8.44: the app set
+        // to Light on a dark phone got the pale shades on a light page, and the reverse).
+        val dark = androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() < 0.5f
         val base = when (type) {
             "Chat" -> if (dark) Color(0xFF5AA9E6) else Color(0xFF0072B2)
             "Code" -> if (dark) Color(0xFF3CC9A0) else Color(0xFF009E73)

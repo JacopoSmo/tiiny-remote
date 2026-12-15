@@ -542,4 +542,4 @@ private fun normTime(t: String): String? {
 }
 
 /** A token count, with the phone's thousands marks (12’345 in Switzerland). */
-internal fun fmtTokens(n: Int): String = "%,d".format(n)
+internal fun fmtTokens(n: Int): String = "%,d".format(java.util.Locale.ENGLISH, n)

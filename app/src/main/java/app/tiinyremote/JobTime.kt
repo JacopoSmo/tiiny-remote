@@ -72,6 +72,7 @@ object JobTime {
     /** The line for a job's details: how long it takes, or how long it still has (running). */
     fun text(ctx: Context, j: NasAgent.NasJob): String? {
         val (sec, n) = estimate(ctx, j) ?: return null
+        if (sec <= 0) return null // nothing to count (a job that only grades): no "Takes about 0 s" (5.8.44)
         val from = if (n > 0) "from ${if (n == 1) "the last job" else "the last $n jobs"} like it" else "a first guess, it learns from the jobs that finish"
         if (j.status == "running" && j.started > 0) {
             val left = sec - (System.currentTimeMillis() - j.started) / 1000

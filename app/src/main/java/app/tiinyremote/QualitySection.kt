@@ -502,7 +502,8 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                     )
                 }
                 Explain("Grade: 1–10, the average of the tasks; 🏆 the best of a column. — not answered or not graded (a failed request in a task " +
-                        "the app checks is \"not answered\", not a 1: it's offered again under the test). = the same answer as last time, word " +
+                        "the app checks is \"not answered\", not a 1: it's offered again under the test; an answer lost to an NPU fault " +
+                        "is asked once more by itself). = the same answer as last time, word " +
                         "for word; ≠ another one (every answer is asked with the same seed, so a model should repeat itself: ≠ after a " +
                         "model or TiinyOS update is expected). ◆ answered only with twice the room to think; ✱ answered without thinking: the model's " +
                         "thinking ran out of room twice, so it was asked once more with thinking off. Grades compare only within one set of tasks and " +

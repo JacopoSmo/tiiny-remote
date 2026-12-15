@@ -43,6 +43,8 @@ jobs:
         run: python3 .github/scripts/settings_saves.py app/src/main
       - name: Every emoji has a line icon
         run: python3 .github/scripts/line_icons.py app/src/main
+      - name: Numbers are written the English way
+        run: python3 .github/scripts/number_formats.py app/src/main
       - name: Every input window has a ✕ that clears it
         run: python3 .github/scripts/inputs.py app/src/main
       - name: The pictogram legend has one sign per row

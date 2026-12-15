@@ -451,7 +451,7 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
                 HorizontalDivider()
                 val rows = listOfNotNull(
                     "Full name" to m.fullName.ifBlank { m.name },
-                    m.versionLabel.takeIf { it.isNotBlank() }?.let { "Version" to it + if (m.needUpdate) " (update available)" else "" },
+                    versionDate(m.versionLabel)?.let { "Version" to it + if (m.needUpdate) " (update available)" else "" },
                     m.sizeBytes.takeIf { it > 0 }?.let { "Size on the Tiiny" to gbSize(it) },
                     "ID" to m.id,
                     m.typeShown.takeIf { it.isNotBlank() }?.let { "Type" to it },

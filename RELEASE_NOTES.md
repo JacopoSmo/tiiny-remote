@@ -65,6 +65,15 @@ Download the .apk below on your phone and open it to install or update (or in th
   already and it starts as soon as the Tiiny is free.
 - **Line icons:** six pictograms that stayed colour emoji among the line icons have one now (✅ 📚 🏠 🔘 📂 🔇); a
   check keeps it so.
+- **Smaller, from the review:** a recording stops at its 20 minutes and says so (it went on "recording" with the
+  seconds standing still). Sizes and other figures are written the English way on every phone ("15.6 GB", not
+  "15,6 GB"; a check keeps it so). Translate: the result's heading names the language it was translated into, a
+  changed mode clears an old error, and ⇄ with a document loaded translates the result back, not the document
+  again. Create → Image: a second character can't be saved under another one's name. Night queue: when the NAS
+  refuses ↻, ▶, ⏩ or ✕, the page says so, not only the log. Settings → Night shift says when From and To are the
+  same hour (it never opens then). Add Proton says when five accounts are the most. A job's details no longer say
+  "Takes about 0 s". Start's colours follow the app's own Mode, not the phone's. A model's ⓘ shows its version as
+  a date. The guide's dots are easier to hit. The crash screen's two buttons have a sign.
 - **Smaller:** What's new shows the three newest versions, with Show older for the rest. Windows that had a ✕ at
   the top and one at the bottom keep the bottom one (a check keeps it so). Four buttons that showed only ✕ have a
   word. Models: Installed, Store and Types wrap to a second row only where the first is cramped. The legend says

@@ -51,7 +51,7 @@ class ModelShop(
     val loadStore: () -> Unit,
 ) {
     fun storeModel(id: String) = store?.firstOrNull { it.id == id }
-    fun sizeOf(id: String) = storeModel(id)?.sizeBytes?.takeIf { it > 0 }?.let { "%.1f GB".format(it / 1e9) }
+    fun sizeOf(id: String) = storeModel(id)?.sizeBytes?.takeIf { it > 0 }?.let { "%.1f GB".format(java.util.Locale.ENGLISH, it / 1e9) }
     fun nameOf(id: String) = storeModel(id)?.name ?: id.substringAfterLast('/')
 }
 
@@ -78,7 +78,7 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
                 why?.let { Text(it) }
                 if (ids.size > 1) for (id in ids) Text("• ${shop.nameOf(id)}" + (shop.sizeOf(id)?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
                 Text(
-                    (if (total > 0) "%.1f GB".format(total / 1e9) else "Size not known yet") +
+                    (if (total > 0) "%.1f GB".format(java.util.Locale.ENGLISH, total / 1e9) else "Size not known yet") +
                         (if (ids.size == 1) shop.storeModel(ids[0])?.npuUsage?.let { " · ${Math.round(it)}% of the NPU when loaded" } ?: "" else "") +
                         (free?.let { " · free on the Tiiny: ${Math.round(it)} GB" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
@@ -86,7 +86,7 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
                 )
                 if (tooBig) Text(DownloadRoom.TOO_BIG, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 else if (fit == DownloadRoom.Fit.TIGHT && free != null) Text(DownloadRoom.tight(total, free), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                Explain("The Tiiny downloads it over its own Wi-Fi; Models shows the progress.")
+                Explain("The Tiiny downloads it over its own Wi-Fi; Models shows the progress. If it fails, the app tries once more by itself after 5 minutes.")
             }
         },
         confirmButton = {

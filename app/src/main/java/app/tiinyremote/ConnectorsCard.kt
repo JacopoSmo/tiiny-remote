@@ -165,7 +165,8 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 if (conn.emailReady) conn.mailboxes.joinToString(" · ") { it.user } else "Not set up", open = !conn.emailReady,
             ) {
             Explain("Up to ${Mailbox.MAX} accounts, each with its server's IMAP address and, for most services, an app password (see " +
-                    "Set up IMAP). Nothing is marked as read, moved or deleted.")
+                    "Set up IMAP). Nothing is marked as read, moved or deleted. The model gets each sender's name and address, " +
+                    "and is told to say when the two don't fit.")
             boxes.forEachIndexed { i, b ->
                 fun set(n: Mailbox) { boxes = boxes.toMutableList().also { it[i] = n } }
                 // Tested and unchanged: one line with its address, folded; a new or changed one stays open.
@@ -252,7 +253,9 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 TextButton(onClick = { imapGuide = true }) { BtnLabel("Set up IMAP", symbol = "📜", tag = "IMAP", note = "Step by step: an email account by IMAP") }
                 TextButton(onClick = { protonGuide = true }) { BtnLabel("Set up Proton", symbol = "📜", tag = "Proton", note = "Step by step: Proton Mail through its Bridge on the NAS") }
                 val nasHost = conn.nasUrl.substringAfter("://").substringBefore('/').substringBefore(':')
-                if (nasHost.isNotBlank() && boxes.size <= Mailbox.MAX && boxes.none { it.pin }) TextButton(onClick = {
+                // With five accounts filled in there is no room for it: said, not a button that does nothing (5.8.44).
+                val protonFull = boxes.size >= Mailbox.MAX && boxes.last().let { it.host.isNotBlank() || it.user.isNotBlank() }
+                if (nasHost.isNotBlank() && boxes.size <= Mailbox.MAX && boxes.none { it.pin }) TextButton(enabled = !protonFull, modifier = Modifier.whyOff(off(protonFull to "${Mailbox.MAX} accounts is the most: delete one first.")), onClick = {
                     val p = Mailbox(host = nasHost, port = 1143, ssl = false, pin = true)
                     boxes = boxes.let { l -> if (l.last().host.isBlank() && l.last().user.isBlank()) l.dropLast(1) + p else if (l.size < Mailbox.MAX) l + p else l }
                 }) { BtnLabel("Add Proton", symbol = "＋", note = "An account filled in for the Bridge on your NAS") }

@@ -210,7 +210,11 @@ internal fun AudioInput(
         fromResults = false
         scope.launch {
             val f = st.store.file(name)
-            val bytes = withContext(Dispatchers.IO) { f.readBytes() }
+            // A file deleted meanwhile ended the app here (5.8.44).
+            val bytes = runCatching { withContext(Dispatchers.IO) { f.readBytes() } }.getOrElse {
+                ApiLog.add("Couldn't read ${f.name} from the Gallery (${it.message ?: it.javaClass.simpleName})", "Create", isProblem = true)
+                return@launch
+            }
             val wav = bytes.size > 44 && String(bytes, 0, 4) == "RIFF"
             onAudio(PickedAudio(bytes, if (wav) "audio/wav" else "audio/mpeg", f.name, if (wav) wavSeconds(bytes) else null))
         }
@@ -226,6 +230,14 @@ internal fun AudioInput(
     LaunchedEffect(recording) {
         while (recording) {
             seconds = recorder.seconds
+            // 20 minutes is the most it keeps (5.8.44: it went on "recording" with the seconds standing still).
+            if (recorder.full) {
+                val wav = recorder.stop()
+                recording = false
+                onAudio(PickedAudio(wav, "audio/wav", "recording.wav", wav.size / 32000.0))
+                error = "The recording stopped at 20 minutes, the longest one can be here; what was recorded is kept."
+                break
+            }
             delay(250)
         }
     }
@@ -262,7 +274,8 @@ internal fun AudioInput(
                     val wav = recorder.stop()
                     recording = false
                     onAudio(PickedAudio(wav, "audio/wav", "recording.wav", wav.size / 32000.0))
-                }, text = "Stop (%.0f s)".format(seconds), note = "Stop recording and use what was recorded")
+                }, text = "Stop (%.0f s)".format(java.util.Locale.ENGLISH, seconds), note = "Stop recording and use what was recorded")
+                Explain("A recording can be 20 minutes long; it stops by itself there.")
             } else {
                 // A–Z: File, Gallery, Record.
                 OutlinedButton(onClick = {
@@ -277,13 +290,13 @@ internal fun AudioInput(
                 OutlinedButton(onClick = {
                     if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
                     else perm.launch(Manifest.permission.RECORD_AUDIO)
-                }) { BtnLabel("Record", symbol = SIGN_MIC, note = "Record with the phone's microphone") }
+                }) { BtnLabel("Record", symbol = SIGN_MIC, note = "Record with the phone's microphone; 20 minutes at most") }
             }
         }
         audio?.let { a ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    a.name + (a.seconds?.let { " · %.0f s".format(it) } ?: "") + " · ${a.bytes.size / 1024} KB",
+                    a.name + (a.seconds?.let { " · %.0f s".format(java.util.Locale.ENGLISH, it) } ?: "") + " · ${a.bytes.size / 1024} KB",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f),
                 )

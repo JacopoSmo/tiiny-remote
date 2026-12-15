@@ -114,7 +114,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                     Column(Modifier.weight(1f)) {
                         Text("📄 ${d.name}", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            "${"%,d".format(d.chars)} characters" + (if (d.cut) " (cut)" else "") +
+                            "${"%,d".format(java.util.Locale.ENGLISH, d.chars)} characters" + (if (d.cut) " (cut)" else "") +
                                 (if (d.flag.isNotBlank()) " · ⚠ looks like it gives the model instructions: answers run without tools and web" else ""),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (d.flag.isNotBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

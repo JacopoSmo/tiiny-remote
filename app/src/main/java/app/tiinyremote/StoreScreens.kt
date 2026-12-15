@@ -372,6 +372,7 @@ internal fun StoreList(
                     freeGb?.let { Text("Free on the Tiiny: ${Math.round(it)} GB", color = if (tight) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) }
                     if (fit == DownloadRoom.Fit.TOO_BIG) Text(DownloadRoom.TOO_BIG, color = MaterialTheme.colorScheme.error)
                     else if (fit == DownloadRoom.Fit.TIGHT && freeGb != null) Text(DownloadRoom.tight(m.sizeBytes, freeGb), color = MaterialTheme.colorScheme.error)
+                    Explain("Models shows the progress. If it fails, the app tries once more by itself after 5 minutes.")
                 }
             },
             confirmButton = {
@@ -404,7 +405,7 @@ private fun StoreInfoDialog(m: StoreModel, onClose: () -> Unit) {
                     if (m.input.isNotBlank() || m.output.isNotBlank()) "In → out" to "${m.input.replace(",", ", ")} → ${m.output}" else null,
                     m.supported.takeIf { it.isNotEmpty() }?.let { "Supports" to it.joinToString(", ") },
                     if (m.thinks) "Thinking" to "yes" else null,
-                    m.versionLabel.takeIf { it.isNotBlank() }?.let { "Version" to it },
+                    versionDate(m.versionLabel)?.let { "Version" to it }, // as the list writes it: "29 Oct 2026", not "20261029"
                 )
                 for ((k, v) in rows) {
                     Column {

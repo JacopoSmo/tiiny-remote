@@ -300,7 +300,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
                 Hint("A clear 3–20 second recording of one person speaking, without music.")
                 AudioInput(clip, arrayOf("audio/*", "video/*"), FileStart.tool("speech"), st) { clip = it }
                 clip?.seconds?.let { s ->
-                    if (s < 3 || s > 20) Hint("Works best between 3 and 20 seconds; this one is %.0f s.".format(s), warn = true)
+                    if (s < 3 || s > 20) Hint("Works best between 3 and 20 seconds; this one is %.0f s.".format(java.util.Locale.ENGLISH, s), warn = true)
                 }
                 Field(clipText, { clipText = it }, "Transcript", lines = 3, placeholder = "Word for word what the clip says (the clone gets much better)")
                 if (models.any { it.isAsr }) {
@@ -506,7 +506,7 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Prompt", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-        Text("%.1f s loop".format(secs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("%.1f s loop".format(java.util.Locale.ENGLISH, secs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (custom != null) TextButton(onClick = { custom = null }) { BtnLabel("Reset", symbol = SIGN_REFRESH, note = "Back to the prompt built from the tags") }
     }
     Box {
@@ -515,10 +515,10 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     }
     Hint("Foundation-1 works best with tag-style prompts at these exact tempos. No drums in this release.")
 
-    Advanced("${steps.toInt()} steps · guidance ${"%.1f".format(cfg)}" + (if (seed.isNotBlank()) " · seed $seed" else ""), advanced, { advanced = !advanced }) {
+    Advanced("${steps.toInt()} steps · guidance ${"%.1f".format(java.util.Locale.ENGLISH, cfg)}" + (if (seed.isNotBlank()) " · seed $seed" else ""), advanced, { advanced = !advanced }) {
         LabelRow("Steps", "${steps.toInt()} · more is cleaner, slower")
         Slider(value = steps, onValueChange = { steps = Math.round(it).toFloat() }, valueRange = 8f..200f)
-        LabelRow("Guidance", "%.1f · how closely it follows the tags".format(cfg))
+        LabelRow("Guidance", "%.1f · how closely it follows the tags".format(java.util.Locale.ENGLISH, cfg))
         Slider(value = cfg, onValueChange = { cfg = Math.round(it * 2) / 2f }, valueRange = 1f..12f, steps = 21)
         SeedRow(seed) { seed = it }
     }
@@ -693,7 +693,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     }
 
     // Advanced
-    fun num(v: Double?) = v?.let { if (it == Math.floor(it)) it.toLong().toString() else "%.2f".format(it) } ?: ""
+    fun num(v: Double?) = v?.let { if (it == Math.floor(it)) it.toLong().toString() else "%.2f".format(java.util.Locale.ENGLISH, it) } ?: ""
     Advanced(if (listOf(seed, steps, temperature, topK, topP).all { it.isBlank() }) "model defaults" else "custom", advanced, { advanced = !advanced }) {
         SeedRow(seed) { seed = it }
         Field(steps, { steps = it.filter(Char::isDigit).take(4) }, "Decoder steps" + (sm.maxSteps?.let { " (up to $it)" } ?: ""), placeholder = num(sm.steps).ifBlank { "10" })

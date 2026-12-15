@@ -44,7 +44,7 @@ fun Tools.embeddings(c: DeviceClient, store: ResultStore, model: String, texts: 
         append("Vectors with ${vecs.firstOrNull()?.size ?: 0} dimensions.\n\n")
         texts.forEachIndexed { i, t -> append("${i + 1}. ${t.take(120)}\n") }
         append("\nSimilarity, most alike first (1.00 = same meaning):\n")
-        for ((i, j, v) in pairs) append("${i + 1} ↔ ${j + 1}: ${"%.3f".format(v)}\n")
+        for ((i, j, v) in pairs) append("${i + 1} ↔ ${j + 1}: ${"%.3f".format(java.util.Locale.ENGLISH, v)}\n")
     }
     val id = store.newId()
     return ResultEntry(id, "embedding", "Compared ${texts.size} texts", emptyList(), text.trim(), model, System.currentTimeMillis())
@@ -73,7 +73,7 @@ fun Tools.rerank(c: DeviceClient, store: ResultStore, model: String, query: Stri
         append("Query: $query\n\nMost relevant first:\n")
         ranked.forEachIndexed { rank, (idx, score) ->
             val doc = docs.getOrNull(idx) ?: "?"
-            val sc = if (score.isNaN()) "" else " (score ${"%.3f".format(score)})"
+            val sc = if (score.isNaN()) "" else " (score ${"%.3f".format(java.util.Locale.ENGLISH, score)})"
             append("${rank + 1}. ${doc.take(160)}$sc\n")
         }
     }
@@ -129,7 +129,7 @@ fun Tools.classify(c: DeviceClient, store: ResultStore, model: String, state: St
                     val sc = a.optDouble("score", Double.NaN)
                     val levels = q.options
                     val nearest = if (sc.isNaN()) null else levels.getOrNull(Math.round(sc).toInt())
-                    append("   ${if (sc.isNaN()) "(no answer)" else "%.2f".format(sc)}${nearest?.let { " ≈ $it" } ?: ""}\n")
+                    append("   ${if (sc.isNaN()) "(no answer)" else "%.2f".format(java.util.Locale.ENGLISH, sc)}${nearest?.let { " ≈ $it" } ?: ""}\n")
                 }
             }
         }

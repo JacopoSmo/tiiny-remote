@@ -223,7 +223,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         "video", "Make video" + (if (timed) "  (~${Tools.fmtDuration(est.toLong())})" else ""), why == null, why, st,
         tonightReady = model != null && asked == null,
         tonight = { _ ->
-            NightJob("video", "Video: ${prompt.trim().take(50)}", JSONObject().put("model", model!!.id).put("body",
+            NightJob("video", "Video: ${prompt.trim().ifBlank { "from an image" }.take(50)}", JSONObject().put("model", model!!.id).put("body",
                 Tools.videoBody(model.id, prompt.trim(), sz, secs, stp.toInt().takeIf { it > 0 }, seed.toLongOrNull(), images.firstOrNull()?.dataUri)))
         },
     ) {

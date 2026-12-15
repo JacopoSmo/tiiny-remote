@@ -41,7 +41,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     // ---- App lock
     var lockWhy by remember { mutableStateOf<String?>(null) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("App lock: fingerprint, face or the phone's screen lock to open Tiiny Remote. Code projects and the projects' documents are then sealed on the phone too, like encrypted chats.", modifier = Modifier.weight(1f))
+        Text("App lock: fingerprint, face or the phone's screen lock to open Tiiny Remote. Code projects, the projects' documents and automations' results are then sealed on the phone too, like encrypted chats.", modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
         Switch(checked = cur.appLock, onCheckedChange = { on ->
             // Switching it off asks for the phone's unlock first (5.8.28: anyone holding the open app could switch it

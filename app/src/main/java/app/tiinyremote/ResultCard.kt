@@ -159,6 +159,7 @@ fun ResultCard(
                 "video" -> file?.let { f ->
                     if (e.text.isNotBlank()) Text(e.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ResultVideo(f, e.id, Modifier.fillMaxWidth().height(240.dp))
+                    Explain("Plays silent to start with: the button at its top right switches the sound on. Only the video opened last plays.")
                 }
                 "mesh" -> file?.let { f ->
                     // Shown in the app's own 3D viewer: phones rarely have one.
