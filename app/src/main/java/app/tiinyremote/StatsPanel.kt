@@ -163,13 +163,50 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                 }
             }
             androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        } else Row(
-            Modifier
-                .fillMaxWidth()
-                .onSizeChanged { barHeight = it.height }
-                .background(back.compositeOver(MaterialTheme.colorScheme.surface))
-                .clickable { open = true; vm.statsPanel(true); if (fault != null) vm.sawFault(fault) }
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+        } else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // The two meters' figures, worked out once for the bar's one line or its second.
+            val mu = st?.npuMemUsedMb
+            val mt = st?.npuMemTotalMb
+            // TiinyOS 0.1.39 doesn't report the NPU's own memory: then show the share the loaded models take.
+            val budget = s.models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
+            val memText = "Mem " + if (mu != null && mt != null) "${gbText(mu / 1024)} / ${gbText(mt / 1024)} GB" else "48 GB · ${fmt(budget, "%")} used"
+            val ru = st?.ramUsedGb
+            val rt = st?.ramTotalGb
+            // The CPU's own memory (32 GB, the system and the apps); the models live in the NPU's 48 GB.
+            val ramText = "RAM " + if (ru != null && rt != null) "${gbText(ru)} / ${gbText(rt)} GB" else "—"
+            // Two lines when one can't hold it all (5.8.42): the meters took "the rest" of the row, and with 🌡 and 🌙
+            // both showing that was so little that "74%" stood as three lines and the memory figures were gone. The
+            // widths are measured from the texts themselves, so it follows the text size and the screen.
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val medium = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+            val small = MaterialTheme.typography.labelSmall
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val barQueue by studio.nasQueue.collectAsState()
+            val barCtx = androidx.compose.ui.platform.LocalContext.current
+            val barNas = remember(s.settings) { NightShift.ready(barCtx) }
+            val twoLines = online && run {
+                fun w(t: String, st: androidx.compose.ui.text.TextStyle) = measurer.measure(t, st, maxLines = 1).size.width
+                val gap = with(density) { 12.dp.roundToPx() }
+                val first = maxOf(w("Online 🛡", medium), w("$loaded loaded · helper off ▸", small))
+                val meter = { sub: String -> maxOf(w("NPU 100% ", medium) + with(density) { 30.dp.roundToPx() }, w(sub, small)) }
+                val extras = listOfNotNull(
+                    st?.npuPowerW?.let { w("⚡ " + fmt(it, " W", 1), medium) },
+                    st?.npuTempC?.let { w("🌡 " + fmt(it, "°C"), medium) },
+                    if (barQueue.isNotEmpty() || barNas) w("🌙 ${barQueue.size}", medium) + with(density) { 8.dp.roundToPx() } else null,
+                    w("▾", medium),
+                )
+                first + meter(memText) + meter(ramText) + extras.sum() + gap * (2 + extras.size) + with(density) { 24.dp.roundToPx() } > constraints.maxWidth
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { barHeight = it.height }
+                    .background(back.compositeOver(MaterialTheme.colorScheme.surface))
+                    .clickable { open = true; vm.statsPanel(true); if (fault != null) vm.sawFault(fault) }
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+            ) {
+        Row(
+            Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -232,15 +269,11 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                 )
             } else {
-                val mu = st?.npuMemUsedMb
-                val mt = st?.npuMemTotalMb
-                // TiinyOS 0.1.39 doesn't report the NPU's own memory: then show the share the loaded models take.
-                val budget = s.models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
-                Meter("NPU", st?.npuUtil, Modifier.weight(1f), "Mem " + if (mu != null && mt != null) "${gbText(mu / 1024)} / ${gbText(mt / 1024)} GB" else "48 GB · ${fmt(budget, "%")} used")
-                val ru = st?.ramUsedGb
-                val rt = st?.ramTotalGb
-                // The CPU's own memory (32 GB, the system and the apps); the models live in the NPU's 48 GB.
-                Meter("CPU", st?.cpuPct, Modifier.weight(1f), "RAM " + if (ru != null && rt != null) "${gbText(ru)} / ${gbText(rt)} GB" else "—")
+                if (twoLines) Spacer(Modifier.weight(1f)) // the meters have the second line
+                else {
+                    Meter("NPU", st?.npuUtil, Modifier.weight(1f), memText)
+                    Meter("CPU", st?.cpuPct, Modifier.weight(1f), ramText)
+                }
                 // Power and temperature only when the Tiiny reports them (TiinyOS 0.1.39 doesn't).
                 if (st?.npuPowerW != null) Text(
                     "⚡ " + fmt(st.npuPowerW, " W", 1),
@@ -268,6 +301,12 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
             )
             if (nasOpen) NasDialog(s, studio) { nasOpen = false }
             Text(if (open) "▴" else "▾", style = MaterialTheme.typography.labelMedium)
+        }
+                if (twoLines) Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Meter("NPU", st?.npuUtil, Modifier.weight(1f), memText)
+                    Meter("CPU", st?.cpuPct, Modifier.weight(1f), ramText)
+                }
+            }
         }
         // Opened: the NAS's queue is read again at once (5.8.28), so the 🌙 count in it is the one of this moment.
         LaunchedEffect(open) { if (open) studio.refreshQueue() }

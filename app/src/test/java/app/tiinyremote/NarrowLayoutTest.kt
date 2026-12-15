@@ -60,8 +60,15 @@ class NarrowLayoutTest {
             ctx as TiinyApp, androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.getInstance(ctx as TiinyApp),
         )[MainViewModel::class.java]
         val names = listOf("gemma-4-26B-A4B-it", "gemma-4-26B-A4B-it-Turbo", "Qwen3.6-35B-A3B-Abliterated-Heretic", "Z-Image-Turbo", "whisper-large-v3-turbo")
+        // Live figures too (5.8.42): without them the status bar shows neither its percentages nor 🌡, and its row
+        // was never really measured ("74%" stood as three lines on a real phone).
+        vm._stats.value = DeviceStats(npuUtil = 74.0, npuMemUsedMb = 28_000.0, npuMemTotalMb = 48_000.0, npuTempC = 70.0, npuPowerW = 12.3,
+            cpuPct = 36.0, ramUsedGb = 7.0, ramTotalGb = 33.0)
         vm._state.value = vm._state.value.copy(
             device = DeviceState.ONLINE, // the lists show only with the Tiiny online
+            // "Set up" (only in this state, nothing is saved), else the status bar isn't on the page at all. An address
+            // on this machine that refuses at once, should anything try it.
+            settings = vm._state.value.settings.copy(tiinyUrl = "http://127.0.0.1:9", apiKey = "sample"),
             models = names.mapIndexed { i, n ->
                 ModelInfo(id = n, name = n, type = if (i < 3) "Image-Text-to-Text" else if (i == 3) "Text-to-Image" else "Automatic Speech Recognition",
                     npuUsage = 37.0 + i, loadTimeSec = 40, status = if (i == 0) "running" else "stopped", busy = false,
@@ -114,6 +121,10 @@ class NarrowLayoutTest {
                     val ellipsis = l != null && (0 until l.lineCount).any { l.isLineEllipsized(it) }
                     if (l != null && inButton(n) && t.length <= 24 && (ellipsis || (l.lineCount > 1 && ' ' !in t.trim())))
                         out += "$where: CUT in its button (${widthDp.toInt()} dp wide, ${l.lineCount} line(s)${if (ellipsis) ", ends in …" else ""}): \"$t\""
+                    // Clipped without …: one line that needs more width than it was given.
+                    if (l != null && inButton(n) && l.lineCount == 1 && t.length <= 24 && !ellipsis && l.multiParagraph.maxIntrinsicWidth > l.size.width + 2f)
+                        out += "$where: CLIPPED (needs ${(l.multiParagraph.maxIntrinsicWidth / density).toInt()} dp, has ${widthDp.toInt()}): \"$t\""
+                    if (l != null && t.startsWith("Mem ")) out += "SEEN $where: the status bar's memory line is ${widthDp.toInt()} dp wide: \"$t\""
                     if (l != null && "models" in t && " of " in t) out += "SEEN $where: the count line is ${widthDp.toInt()} dp wide in ${l.lineCount} line(s): \"${t.take(60)}\""
                 }
                 n.children.forEach { walk(it) }
@@ -153,6 +164,7 @@ class NarrowLayoutTest {
         println("NarrowLayoutTest found ${bad.size}:\n" + (bad + seen).joinToString("\n") { "NARROW| $it" })
         // The count lines must have been on the page, else the check looked at an empty list.
         assertEquals("The sample models' count lines weren't shown: $seen", true, seen.any { "Store" in it } && seen.any { it.startsWith("SEEN Models:") || it.startsWith("SEEN Models, searching") })
+        assertEquals("The status bar's sample figures weren't shown: $seen", true, seen.any { "memory line" in it })
         assertEquals("Texts squeezed or cut on a narrow phone:\n" + (bad + seen).joinToString("\n"), 0, bad.size)
     }
 }

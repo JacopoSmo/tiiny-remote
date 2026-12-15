@@ -481,7 +481,14 @@ fun AppRoot(vm: MainViewModel) {
                                 selected = tab == i,
                                 onClick = { if (i == 6) galleryStart = null; goTab(i) },
                                 icon = { Icon(icon, contentDescription = null, tint = tint ?: androidx.compose.material3.LocalContentColor.current) },
-                                label = { Text(label, maxLines = 1, color = tint ?: androidx.compose.ui.graphics.Color.Unspecified) },
+                                // The names grow with the phone's text size only a little (5.8.42): each place has a fifth
+                                // of the width, and at 130% "Translate" was cut on a narrow phone.
+                                label = {
+                                    val d = androidx.compose.ui.platform.LocalDensity.current
+                                    androidx.compose.runtime.CompositionLocalProvider(
+                                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, d.fontScale.coerceAtMost(1.1f)),
+                                    ) { Text(label, maxLines = 1, color = tint ?: androidx.compose.ui.graphics.Color.Unspecified) }
+                                },
                             )
                         }
                     }
