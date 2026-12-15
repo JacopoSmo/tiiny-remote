@@ -37,6 +37,7 @@ object WhatsNew {
             Item("🧰", "Calendar and email in What you have", "The set-up checklist lists only what you have; Start settings shows it again.", "settings", "Settings"),
             Item("🔒", "More is sealed, more is checked", "Automations' results with App lock on; a preview address per project; a sender's name with its address."),
             Item("✕", "One ✕ per window", "Where a window had a ✕ at the top and one at the bottom, the bottom one stays."),
+            Item("📊", "What the marks mean", "Under each statistics table and in the tests' model lists, also with the grey explanations off.", "test", "Test"),
             Item("🎓", "A fault isn't the model's", "The phone's Quality test asks again what an NPU fault cost, as the NAS does.", "test", "Test"),
         ),
         "5.8.43" to listOf(

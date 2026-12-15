@@ -68,6 +68,9 @@ Download the .apk below on your phone and open it to install or update (or in th
 - **Menus and windows on a narrow phone:** the layout test now presses every button that opens a menu or a window,
   on every page, and measures what opens. It found one: in "Shut down Tiiny Remote?" the word Cancel was cut off
   beside "Keep loaded, close"; the two now wrap.
+- **What the marks mean is always shown:** under the statistics tables of the Quality, Speed, Decision and
+  Temperature tests (🏆 — = ≠ ◆ ✱ ⚠ * + −) and at the foot of the tests' model lists (✓ ? ☑ 👍 ●). It stood only
+  in the grey explanations, which can be switched off.
 - **Smaller, from the review:** a recording stops at its 20 minutes and says so (it went on "recording" with the
   seconds standing still). Sizes and other figures are written the English way on every phone ("15.6 GB", not
   "15,6 GB"; a check keeps it so). Translate: the result's heading names the language it was translated into, a
