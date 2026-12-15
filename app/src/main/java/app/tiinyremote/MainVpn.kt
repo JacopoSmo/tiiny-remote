@@ -81,6 +81,10 @@ fun MainViewModel.updateVpnStatus() {
         onHome = if (st.tiinyUrl.isBlank()) null else Vpn.onHomeNetwork(ctx, st.tiinyUrl, st.tiinyUrlAlt),
         switching = _state.value.vpn.switching,
     )
+    // The way to the Tiiny changed (a VPN came or went, home or away): its other address and the way past the VPN
+    // are tried at once again, not after the 2 minutes between tries (15 Dec: four minutes after the VPN went off).
+    val was = _state.value.vpn
+    if (was.active != status.active || was.other != status.other || was.onHome != status.onHome) otherTried = 0L
     _state.update { it.copy(vpn = status) }
 }
 

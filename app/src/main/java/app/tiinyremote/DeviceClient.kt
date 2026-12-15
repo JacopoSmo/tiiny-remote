@@ -63,7 +63,7 @@ class DeviceClient(url: String, private val key: String) {
         val u = URL(base + path)
         Net.check(u, "The Tiiny's address")
         HomeGuard.refusal(u)?.let { throw MediaException(it) }
-        val conn = u.openConnection() as HttpURLConnection
+        val conn = Direct.open(u) as HttpURLConnection
         live += conn
         conn.requestMethod = method
         conn.connectTimeout = 10_000

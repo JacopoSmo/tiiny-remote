@@ -10,6 +10,22 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.44
+
+- **The Tiiny's second address works at home with the VPN on, and sooner:** with the Tiiny on Wi-Fi only (its
+  cable out) and WireGuard still on at home, the app tried the Wi-Fi address through the tunnel, which doesn't
+  reach a Wi-Fi behind a router of its own: an hour "offline" beside a Tiiny that answered. Now an address in
+  this Wi-Fi's own range that doesn't answer through the VPN is asked over the Wi-Fi itself, past the VPN (only
+  then, only for that address, and the "Is this home?" check stays in front of it; unlocking by itself counts
+  such a Wi-Fi as home or not at all, never as "through WireGuard"). And when the VPN or the network changes,
+  both addresses are tried at once instead of up to two minutes later.
+- **Settings → Tiiny:** the second address has its own 🔎 (it looks for an address on this Wi-Fi that isn't the
+  first), and with both set, **Prefer** names the one to go back to as soon as it answers again (asked every
+  5 minutes, not while something is being made); "Whichever answers" stays where it is, as before.
+- **A look, nothing more yet:** once per start the log has a "Network look" line, how the Tiiny describes its own
+  network (its form, home addresses and interface names; a Wi-Fi's name and hardware addresses are left out). It
+  is there to find out whether the second address can be filled in by itself.
+
 ## What's new in 5.8.43
 
 - **A tool call that arrives as text is carried out** (reported from Code with Qwen4-35B-A3B): now and then the

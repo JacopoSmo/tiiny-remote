@@ -103,6 +103,7 @@ class LiveFeed(
             if (!Net.plainOk(java.net.URL("http", host, port, "/"))) { off("plain http only goes to private addresses (home, the VPN)"); return }
             Socket().use { s ->
                 synchronized(this) { if (current()) socket = s else return }
+                Direct.bind(s, host)
                 s.connect(InetSocketAddress(host, port), 5_000)
                 s.soTimeout = 10_000 // the handshake, per read; the whole of it also has a deadline (handshake)
                 val out = s.getOutputStream()
