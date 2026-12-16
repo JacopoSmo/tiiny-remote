@@ -203,11 +203,6 @@ object Tools {
             val plan = c.request("GET", "/api/v1/models/${c.quote(target)}/unload_candidate", null, 30)
             if (!plan.ok) throw MediaException(plan.error())
             val o = plan.json()
-            // Fits only with NPU_MARGIN to spare: filled to exactly 100%, the load hangs.
-            val spare = o.optDouble("npu_available") - o.optDouble("npu_required")
-            if (!o.optBoolean("unload_required", false) && !(spare < NPU_MARGIN)) break
-            // Always with NPU_MARGIN to spare: freeing exactly what's needed fills the NPU to 100%, where a load hangs.
-            val need = o.optDouble("npu_required") - o.optDouble("npu_available") + NPU_MARGIN
             val loaded = try {
                 val list = c.request("GET", "/api/v1/models/running", null, 15, log = false).json()
                     .optJSONObject("instances")?.optJSONArray("running") ?: JSONArray()
@@ -217,6 +212,15 @@ object Tools {
             } catch (e: Exception) {
                 emptyMap()
             }
+            // What the target and the loaded models take beyond what they register (5.8.49): the Tiiny reckons with
+            // the registered shares only, and let flux-3-image-klein load into an NPU too full for it to work.
+            val more = RealShare.extra(target, o.optDouble("npu_required").takeIf { !it.isNaN() }) + RealShare.extra(loaded)
+            if (more > 0 && round == 0) ApiLog.add("${short(target)}: reckoned with ${Math.round(more)}% more of the NPU than the Tiiny registers (flux-3-image-klein takes about 36%, not 22%, says Tiiny support)", "Models")
+            // Fits only with NPU_MARGIN to spare: filled to exactly 100%, the load hangs.
+            val spare = o.optDouble("npu_available") - o.optDouble("npu_required") - more
+            if (!o.optBoolean("unload_required", false) && !(spare < NPU_MARGIN)) break
+            // Always with NPU_MARGIN to spare: freeing exactly what's needed fills the NPU to 100%, where a load hangs.
+            val need = o.optDouble("npu_required") - o.optDouble("npu_available") + NPU_MARGIN + more
             fun noRoom(): Nothing {
                 if (unloaded.isNotEmpty()) runCatching { loadBack(c, unloaded, "No room for ${short(target)}") }
                 throw NoRoomBeside("${short(target)} doesn't fit beside ${protect.orEmpty().joinToString(", ") { short(it) }}")
@@ -500,7 +504,13 @@ object Tools {
     /** One typed question for a Text Classification (Jev / System One) model. */
     data class Question(val type: String, val instructions: String, val options: List<String>)
 
-    data class VideoInfo(val canvases: List<String>, val steps: List<Int>, val defaultSteps: Int, val fps: Int, val audio: Boolean)
+    data class VideoInfo(
+        val canvases: List<String>, val steps: List<Int>, val defaultSteps: Int, val fps: Int, val audio: Boolean,
+        /** Size → the frames it takes, where the model says so. */
+        val rules: Map<String, VideoRule> = emptyMap(),
+        /** The model stated its frame rate ([fps] is else the usual 24, not shown as its own). */
+        val fpsSaid: Boolean = false,
+    )
 
     internal class Artifact(val name: String, val data: ByteArray, val mime: String)
 

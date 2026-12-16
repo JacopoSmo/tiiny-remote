@@ -126,8 +126,9 @@ internal fun StudioViewModel.keepChatModel() = setting("chat.keepmodel", "1") ==
 internal fun StudioViewModel.modelBeside(tool: String, models: List<ModelInfo>, fits: (ModelInfo) -> Boolean, protect: Set<String>): String? {
     val ok = models.filter(fits)
     (ok.firstOrNull { it.running && it.id == pick(tool) } ?: ok.firstOrNull { it.running })?.let { return it.id }
-    val room = 100.0 - models.filter { it.running && it.id in protect }.sumOf { it.npuUsage ?: 0.0 } - NPU_MARGIN
-    val fit = ok.filter { (it.npuUsage ?: Double.MAX_VALUE) <= room }
+    // By what the models really take where that is known to be more than they register (5.8.49).
+    val room = 100.0 - models.filter { it.running && it.id in protect }.sumOf { RealShare.of(it.id, it.npuUsage) ?: 0.0 } - NPU_MARGIN
+    val fit = ok.filter { (RealShare.of(it.id, it.npuUsage) ?: Double.MAX_VALUE) <= room }
     val recommended = Recs.forTasks(Recs.tasksFor(tool)).map { it.id }
     return recommended.firstNotNullOfOrNull { id -> fit.firstOrNull { it.id == id } }?.id
         ?: fit.firstOrNull { it.id == pick(tool) }?.id

@@ -29,6 +29,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.49" to listOf(
+            Item("🎬", "Video length in frames", "MiniMax-H3-Turbo counts a clip in frames; Length offers the counts it lists, and the app finds out how the Tiiny wants them named.", "create", "Create"),
+            Item("📌", "flux-3-image-klein counted at 36%", "It takes more of the NPU than it registers; the app now makes enough room before the first try."),
+        ),
         "5.8.48" to listOf(
             Item("🎬", "Video lengths the model takes", "MiniMax-H3-Turbo refused every length the app offered; Length now shows what a model takes at the chosen size.", "create", "Create"),
         ),

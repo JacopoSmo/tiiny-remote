@@ -22,7 +22,7 @@ internal fun MainViewModel.autoHelper() {
     val h = prefs.getFloat("speed_${helper.id}", 0f)
     // Useful beside one of them: measured, and at least 25% faster.
     val main = chats.firstOrNull { c -> val m = prefs.getFloat("speed_${c.id}", 0f); h > 0f && m > 0f && h >= m * SpeedMath.PAGE_RULE } ?: return
-    val used = s.models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
+    val used = s.models.filter { it.running }.sumOf { RealShare.of(it.id, it.npuUsage) ?: 0.0 }
     val need = helper.npuUsage ?: return
     if (used + need > 100 - NPU_MARGIN) {
         if (helperNoRoomFor != main.id) {
@@ -157,7 +157,7 @@ internal fun helperFirst(app: android.app.Application, c: DeviceClient, st: AppS
     val h = prefs.getFloat("speed_${helper.id}", 0f)
     val m = prefs.getFloat("speed_${main.id}", 0f)
     if (h <= 0f || m <= 0f || h < m * SpeedMath.PAGE_RULE) return null
-    val used = models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
+    val used = models.filter { it.running }.sumOf { RealShare.of(it.id, it.npuUsage) ?: 0.0 }
     val need = helper.npuUsage ?: return null
     if (used + need > 100 - NPU_MARGIN) return null
     val loaded = models.filter { it.running && (it.npuUsage ?: 0.0) >= FaultMath.MIN_SHARE }.map { it.testKey }
@@ -198,7 +198,7 @@ internal fun loadFirst(c: DeviceClient, st: AppSettings, model: ModelInfo?, why:
     val now = models.firstOrNull { it.id == model.id } ?: return false
     if (now.running) return true
     if (models.any { it.status == "loading" }) return false
-    val used = models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
+    val used = models.filter { it.running }.sumOf { RealShare.of(it.id, it.npuUsage) ?: 0.0 }
     val need = now.npuUsage ?: return false
     if (used + need > 100 - NPU_MARGIN) {
         ApiLog.add("${now.name} isn't loaded and there's no free room for it, so $why goes without it", "Models")

@@ -306,34 +306,51 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         setSetting("video.rule|$model|${forSize ?: size}", rule.text())
         videoRulesSeen.value++
         ApiLog.add("Video: ${model.substringAfterLast('/')} takes ${rule.min} to ${rule.max} frames in steps of ${rule.step} at ${forSize ?: size}; the Video page now offers those lengths", "Create")
-        return MediaException("${e.message}. The lengths on the Video page now show what this model takes at this size: choose one and start again.")
+        return MediaException("${e.message}. Length on the Video page now shows what this model takes at this size: choose one and start again.")
     }
 
-    fun video(model: String, prompt: String, size: String, seconds: String, steps: Int?, seed: Long?, image: String?) {
+    /**
+     * [frames]: the frame count, for a model that counts its length in frames; the ways of naming it are then tried
+     * one after the other until the Tiiny doesn't refuse (a refusal comes within seconds), and the one that works is
+     * kept for the model.
+     */
+    fun video(model: String, prompt: String, size: String, seconds: String, steps: Int?, seed: Long?, image: String?, frames: Int? = null) {
         val title = "Video: " + prompt.ifBlank { "from an image" }.take(60)
-        val details = "$size · $seconds s · ${steps?.let { "$it steps" } ?: "default steps"}" + (seed?.let { " · seed $it" } ?: "")
+        val details = "$size · ${frames?.let { "$it frames" } ?: "$seconds s"} · ${steps?.let { "$it steps" } ?: "default steps"}" + (seed?.let { " · seed $it" } ?: "")
         run("video") { c, store, p, rj ->
-            p.update("Sending the clip to the Tiiny", null)
-            val started = System.currentTimeMillis()
-            val vid = try {
-                Tools.videoStart(c, model, prompt, size, seconds, steps, seed, image)
-            } catch (e: MediaException) {
-                throw learnVideo(model, size, e)
+            val kept = setting("video.way|$model", "")
+            val ways = if (frames == null) listOf("") else if (kept in VIDEO_WAYS) listOf(kept) else VIDEO_WAYS
+            var last: MediaException? = null
+            for ((i, way) in ways.withIndex()) {
+                p.update(if (i == 0) "Sending the clip to the Tiiny" else "Refused that way; asking another way (${i + 1} of ${ways.size})", null)
+                val started = System.currentTimeMillis()
+                try {
+                    val vid = Tools.videoStart(c, model, prompt, size, seconds, steps, seed, image, frames, way)
+                    // Cancelled while it was being sent: the Tiiny already has it, so it's taken back there too.
+                    if (cancelled.get()) {
+                        runCatching { c.request("DELETE", "/v1/videos/${c.quote(vid)}", null, 30) }
+                        throw MediaException("Cancelled.")
+                    }
+                    prefs.edit().putString(
+                        "pending_video",
+                        JSONObject().put("id", vid).put("model", model).put("title", title).put("details", details).put("started", started).toString(),
+                    ).apply()
+                    val made = keepPendingOnLoss { Tools.videoFinish(c, store, model, vid, title, rj, p, details, started) }
+                    if (frames != null && kept != way) {
+                        setSetting("video.way|$model", way)
+                        ApiLog.add("Video: ${model.substringAfterLast('/')} takes its frame count as \"$way\"; kept for this model", "Create")
+                    }
+                    return@run made
+                } catch (e: MediaException) {
+                    // Refused for its length: with another way left, that one; else said with what was learnt.
+                    if (cancelled.get() || VideoRule.said(e.message.orEmpty()) == null) throw e
+                    ApiLog.add("Video: asked${if (way.isBlank()) "" else " as \"$way\""}, the Tiiny refused: ${e.message}", "Create", isProblem = true)
+                    last = e
+                }
             }
-            // Cancelled while it was being sent: the Tiiny already has it, so it's taken back there too.
-            if (cancelled.get()) {
-                runCatching { c.request("DELETE", "/v1/videos/${c.quote(vid)}", null, 30) }
-                throw MediaException("Cancelled.")
-            }
-            prefs.edit().putString(
-                "pending_video",
-                JSONObject().put("id", vid).put("model", model).put("title", title).put("details", details).put("started", started).toString(),
-            ).apply()
-            try {
-                keepPendingOnLoss { Tools.videoFinish(c, store, model, vid, title, rj, p, details, started) }
-            } catch (e: MediaException) {
-                throw learnVideo(model, size, e)
-            }
+            if (frames != null && kept.isNotBlank()) setSetting("video.way|$model", "")
+            throw if (frames == null) learnVideo(model, size, last!!)
+            else MediaException("${last?.message}. The app asked every way it knows (${ways.joinToString(", ")}) and the Tiiny refused each; the log has its answers.")
         }
     }
 

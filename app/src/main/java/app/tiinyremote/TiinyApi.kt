@@ -170,6 +170,25 @@ data class Download(val id: String, val name: String, val status: String, val pr
 /** What a load leaves free at least: filled to exactly 100%, the Tiiny's load hangs. */
 const val NPU_MARGIN = 1.0
 
+/**
+ * What a model really takes of the NPU where that is more than it registers (5.8.49). Tiiny support measured
+ * flux-3-image-klein on 16 Dec 2026: registered at 22%, about 35% (17 GB) from its first image on; the Tiiny checks
+ * fit by the registered share, so a total near 97 to 100% overfills the NPU (images fail with "upload TCIM tensor
+ * failed", other loads are accepted and then dropped). Their advice: count it as about 36%.
+ */
+object RealShare {
+    private val KNOWN = mapOf("flux-3-image-klein" to 36.0)
+
+    /** The share to reckon with: the known real one if larger than [said]. */
+    fun of(id: String, said: Double?): Double? = KNOWN[id.substringAfterLast('/')]?.let { maxOf(it, said ?: 0.0) } ?: said
+
+    /** How much more than it registers ([said]) the model takes; 0 for every model not known to take more. */
+    fun extra(id: String, said: Double?): Double = ((of(id, said) ?: 0.0) - (said ?: 0.0)).coerceAtLeast(0.0)
+
+    /** The extra of all of [loaded] (id → registered share) together. */
+    fun extra(loaded: Map<String, Double>): Double = loaded.entries.sumOf { extra(it.key, it.value) }
+}
+
 /** The decision model chosen in Test → Decision test (set from the settings); blank: a d3 model, by its name. */
 object Decider {
     @Volatile var chosen: String = ""
