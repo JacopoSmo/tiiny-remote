@@ -34,6 +34,9 @@ internal fun meshWantsExport(error: String) = error.contains("require export=tru
 /** A stage input that wants the model itself ("mesh", "mesh_glb"), not the shape's inner data or an image. */
 internal fun meshInput(name: String) = name == "mesh" || name == "mesh_glb"
 
+/** A result that carries the model in some form: not a preview, a material, a texture, an image or a projection. */
+internal fun modelKind(kind: String) = kind.isNotBlank() && listOf("_preview", "material", "texture", "image", "projection", "condition").none { kind.contains(it) }
+
 /** A result that is a model, whatever the Tiiny calls it ("mesh_glb", "shape_mesh", "glb"); never a preview image. */
 internal fun meshKind(kind: String) = !kind.endsWith("_preview") && (kind.contains("mesh") || kind.contains("glb"))
 
@@ -178,7 +181,10 @@ fun Tools.mesh(
 
     var exported = false // texture and export were done in one request
     var meshRef: JSONObject? = null // the newest model a stage returned, whatever the Tiiny called it
-    var lastRef: JSONObject? = null // the newest result of any name that isn't a preview: stands in when none reads as a model
+    // The newest result that is the model in some form (Hunyuan3D-2.1: "shape", then "geometry"): stands in when none
+    // is called a mesh. Never a material or an image: 5.8.51 took the newest result of any name, so the export stage
+    // got the texture stage's material as its model and failed ("Is a directory").
+    var lastRef: JSONObject? = null
     for (stage in plan) {
         check(p)
         if (stage == "export" && exported && have["mesh"] != null) { done += weight(stage); continue }
@@ -297,7 +303,7 @@ fun Tools.mesh(
                 refs.put(kind, ref)
                 refs.put("${kind}_artifact", ref)
                 if (meshKind(kind)) meshRef = ref
-                if (!kind.endsWith("_preview")) lastRef = ref
+                if (modelKind(kind)) lastRef = ref
             }
             val local = !useRefs || kind == "mesh_glb" || kind.endsWith("_preview")
             val inline = out.optString(art.optString("payload_key")).takeIf { it.isNotBlank() && it != "null" && art.optString("payload_key").isNotBlank() }

@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +51,27 @@ fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit,
     )
 }
 
+/**
+ * The models with ⏳ also where the app itself has work on one (5.8.52): the Tiiny's own report came up to a minute
+ * late for an image, and not at all between the requests of a long job.
+ */
+@Composable
+internal fun List<ModelInfo>.withOwnWork(): List<ModelInfo> {
+    val tick by Work.changes.collectAsState()
+    return remember(this, tick) { map { if (!it.busy && it.running && Work.busy(it.id)) it.copy(busy = true) else it } }
+}
+
 object WorkText {
+    /** A task the Tiiny lists without saying whose it is or what kind: "API", or the app's own technical names. */
+    internal fun unnamed(t: Work.Task) = t.app == "API" || t.app == Work.IMAGE_APP_ID || t.app == Work.APP_ID
+
+    /** The kind of work, when the Tiiny says one: not its filler words, and not the asker's name again. */
+    internal fun kindSaid(t: Work.Task): String? =
+        t.kind.takeIf { it.isNotBlank() && it != "work" && !it.equals("API", ignoreCase = true) && !it.equals(t.app, ignoreCase = true) && !it.equals(Work.IMAGE_APP_ID, ignoreCase = true) }
+
+    /** This app's line for one of its jobs: what for, how far, since when. */
+    internal fun own(m: Work.Running, since: String) = "This app: ${m.what}" + (if (m.step.isNotBlank() && m.step != m.what) " · ${m.step}" else "") + since
+
     fun lines(ctx: android.content.Context, model: ModelInfo, settings: AppSettings): List<String> {
         val c = DeviceClient(settings.tiinyUrl, settings.apiKey)
         val tasks = try {
@@ -64,29 +85,36 @@ object WorkText {
         val now = System.currentTimeMillis()
         fun since(t: Long?) = t?.let { " · for " + ago(now - it) }.orEmpty()
         // This app's own work first: it knows what for.
-        for (m in mine) out.add("This app: ${m.what}${since(m.since)}")
-        // The Tiiny's list, without the app's own tasks (already said above, with what for).
-        val others = tasks.orEmpty().filter { it.app != Work.APP_ID || mine.isEmpty() }
+        for (m in mine) out.add(own(m, since(m.since)))
+        // The Tiiny's list, without the app's own tasks (already said above, with what for): one unnamed task of the
+        // Tiiny's for each of the app's jobs is that job (video, 3D and image requests carry no name the Tiiny shows).
+        var hide = mine.size
+        val others = tasks.orEmpty().filter { t -> if (hide > 0 && unnamed(t)) { hide--; false } else true }.toMutableList()
         val nasTasks = others.filter { it.app == Work.NAS_APP_ID }
-        for (t in others - nasTasks.toSet()) {
-            val who = when (t.app) {
-                Work.APP_ID -> "This app"
-                Work.IMAGE_APP_ID -> "This app (images)"
-                "API" -> "A program without a name (an older Tiiny Remote or NAS agent, or another app)"
-                else -> t.app
-            }
-            out.add("$who: ${t.kind}${since(t.since)}" + if (t.waiting > 0) " · ${t.waiting} more waiting" else "")
-        }
-        // The NAS agent's running job, with its own progress line.
-        if (nasTasks.isNotEmpty() || (mine.isEmpty() && tasks.orEmpty().isEmpty())) {
+        // The NAS agent's running job, with its own progress line: asked for whenever the Tiiny lists work of the NAS
+        // or work without a name (the agent's video, image and 3D requests carry none), or lists nothing at all.
+        val nameless = others.filter { it.app == "API" }
+        if (nasTasks.isNotEmpty() || nameless.isNotEmpty() || (mine.isEmpty() && tasks.orEmpty().isEmpty())) {
             val job = try {
                 if (NightShift.ready(ctx)) NasAgent.jobs(NightShift.connectors(ctx), log = false).firstOrNull { it.status == "running" } else null
             } catch (e: Exception) {
                 null
             }
-            if (job != null) out.add("NAS agent: ${job.title}" + (if (job.progress.isNotBlank()) " · ${job.progress}" else "") +
-                (if (job.started > 0) since(job.started) else ""))
-            else if (nasTasks.isNotEmpty()) for (t in nasTasks) out.add("NAS agent: ${t.kind}${since(t.since)}")
+            if (job != null) {
+                out.add("NAS agent: ${job.title}" + (if (job.progress.isNotBlank()) " · ${job.progress}" else "") +
+                    (if (job.started > 0) since(job.started) else ""))
+                // That job is the NAS's task here, or one of the nameless ones.
+                if (nasTasks.isNotEmpty()) others.removeAll(nasTasks.toSet()) else nameless.firstOrNull()?.let { others.remove(it) }
+            }
+        }
+        for (t in others) {
+            val who = when (t.app) {
+                Work.APP_ID, Work.IMAGE_APP_ID -> "This app"
+                Work.NAS_APP_ID -> "NAS agent"
+                "API" -> "A program that doesn't give its name (another app, or an older Tiiny Remote or NAS agent)"
+                else -> t.app
+            }
+            out.add(who + (kindSaid(t)?.let { ": $it" } ?: ": the Tiiny doesn't say what") + since(t.since) + if (t.waiting > 0) " · ${t.waiting} more waiting" else "")
         }
         if (out.isEmpty()) out.add(
             when {

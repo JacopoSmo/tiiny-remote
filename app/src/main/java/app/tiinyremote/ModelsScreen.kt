@@ -115,7 +115,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
         "rec" -> compareBy<ModelInfo>({ if (it.id in recIds) 0 else 1 }, { it.name.lowercase() })
         else -> compareBy { it.name.lowercase() }
     }
-    val list = s.models
+    val list = s.models.withOwnWork()
         .filter { m -> active.all { it.third(m) } && (REC_FILTER !in filters || recIds.isEmpty() || m.id in recIds) && (typeSel.isEmpty() || m.type in typeSel || CODING in typeSel && m.codes) }
         // "Search installed models": every word in its name, id, type, size or abilities, as in the Store.
         .filter { m -> searchWords(query).let { w -> w.isEmpty() || searchHay(m.name, m.id, m.type + " " + m.typeShown, "", m.supported).let { h -> w.all { it in h } } } }

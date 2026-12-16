@@ -317,7 +317,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     fun video(model: String, prompt: String, size: String, seconds: String, steps: Int?, seed: Long?, image: String?, frames: Int? = null) {
         val title = "Video: " + prompt.ifBlank { "from an image" }.take(60)
         val details = "$size · ${frames?.let { "$it frames" } ?: "$seconds s"} · ${steps?.let { "$it steps" } ?: "default steps"}" + (seed?.let { " · seed $it" } ?: "")
-        run("video") { c, store, p, rj ->
+        run("video", prompt) { c, store, p, rj ->
             val kept = setting("video.way|$model", "")
             val ways = if (frames == null) listOf("") else if (kept in VIDEO_WAYS) listOf(kept) else VIDEO_WAYS
             var last: MediaException? = null
