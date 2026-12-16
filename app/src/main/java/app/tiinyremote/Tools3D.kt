@@ -31,6 +31,12 @@ internal fun Tools.stageField(input: String) = when (input) {
 /** The Tiiny's refusal that names export=true as what the stage lacks (TRELLIS.2, package of 9 Dec 2026). */
 internal fun meshWantsExport(error: String) = error.contains("require export=true", ignoreCase = true)
 
+/** A stage input that wants the model itself ("mesh", "mesh_glb"), not the shape's inner data or an image. */
+internal fun meshInput(name: String) = name == "mesh" || name == "mesh_glb"
+
+/** A result that is a model, whatever the Tiiny calls it ("mesh_glb", "shape_mesh", "glb"); never a preview image. */
+internal fun meshKind(kind: String) = !kind.endsWith("_preview") && (kind.contains("mesh") || kind.contains("glb"))
+
 internal fun Tools.weight(stage: String) = when (stage) {
     "shape" -> 45.0
     "texture" -> 42.0
@@ -171,6 +177,8 @@ fun Tools.mesh(
     val last = plan.last()
 
     var exported = false // texture and export were done in one request
+    var meshRef: JSONObject? = null // the newest model a stage returned, whatever the Tiiny called it
+    var lastRef: JSONObject? = null // the newest result of any name that isn't a preview: stands in when none reads as a model
     for (stage in plan) {
         check(p)
         if (stage == "export" && exported && have["mesh"] != null) { done += weight(stage); continue }
@@ -200,16 +208,25 @@ fun Tools.mesh(
             for (name in names) {
                 if (dropGeometry && name.startsWith("geometry")) continue
                 val field = stageField(name)
-                val ref = refs.optJSONObject(name)
+                // A stage that asks for a "mesh" gets the newest model, also when the stage before named it otherwise
+                // (5.8.51: Hunyuan3D-2.1's simplify was refused with "Missing stage input 'mesh'").
+                val ref = refs.optJSONObject(name) ?: (meshRef ?: lastRef)?.takeIf { meshInput(name) }
+                val file = have[name] ?: have["mesh"]?.takeIf { meshInput(name) }
                 if (useRefs && ref != null) inrefs.put(name, ref)
-                else have[name]?.let { a -> if (files.none { it.field == field }) files.add(DeviceClient.Part(field, a.name, a.mime, a.data)) }
+                else file?.let { a -> if (files.none { it.field == field }) files.add(DeviceClient.Part(field, a.name, a.mime, a.data)) }
             }
             val sent = if (exportToo) JSONObject(params.toString()).put("export", true) else params
             val fields = mutableListOf("stage" to stage, "params" to sent.toString())
             if (inrefs.length() > 0) fields.add("input_refs" to inrefs.toString())
+            ApiLog.add("3D $stage: asks for ${names.joinToString(", ")}; sent ${(inrefs.keys().asSequence().map { "$it (by reference)" } + files.map { "${it.field} (as a file)" }).joinToString(", ").ifBlank { "none of them" }}", "Create")
             return c.multipart("/v1/3d/tasks$q", fields, files, 3600)
         }
-        var r = start(dropGeometry = false, exportToo = false)
+        // TRELLIS.2 (package of 9 Dec 2026) lists the shape's geometry as optional for its texture stage and refuses
+        // the stage when it comes along without export=true: left out from the start (5.8.50 asked twice each time).
+        val optional = caps.optJSONObject("stage_specs")?.optJSONObject(stage)?.optJSONArray("optional_inputs")
+            ?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+        val noGeometry = stage == "texture" && optional.any { it.startsWith("geometry") }
+        var r = start(dropGeometry = noGeometry, exportToo = false)
         // TRELLIS.2's package of 9 Dec 2026 refuses the texture stage as it was asked before ("export_options and
         // geometry_artifact require export=true"). Its two readings are tried in turn and the one it takes is logged:
         // the texture without the shape's geometry (export stays its own stage), then texture and export in one.
@@ -270,6 +287,7 @@ fun Tools.mesh(
                 JSONObject().put("artifact_type", out.optString("artifact_type").ifBlank { "mesh_glb" })
                     .put("filename", out.opt("filename")).put("mime_type", out.opt("mime_type")).put("payload_key", payloadKey)
             )
+        ApiLog.add("3D $stage: returned ${arts.joinToString(", ") { a -> a.optString("artifact_type").ifBlank { "a result without a name" } + if (a.optString("artifact_id").let { it.isBlank() || it == "null" }) " (in the answer itself)" else "" }}", "Create")
         for (art in arts) {
             val kind = art.optString("artifact_type").takeIf { it != "null" } ?: ""
             if (kind.endsWith("_preview") && stage != last) continue
@@ -278,6 +296,8 @@ fun Tools.mesh(
                 val ref = JSONObject().put("task_id", tid).put("artifact_id", aid)
                 refs.put(kind, ref)
                 refs.put("${kind}_artifact", ref)
+                if (meshKind(kind)) meshRef = ref
+                if (!kind.endsWith("_preview")) lastRef = ref
             }
             val local = !useRefs || kind == "mesh_glb" || kind.endsWith("_preview")
             val inline = out.optString(art.optString("payload_key")).takeIf { it.isNotBlank() && it != "null" && art.optString("payload_key").isNotBlank() }

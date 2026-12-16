@@ -71,4 +71,16 @@ class VideoRuleTest {
         assertEquals(true, meshWantsExport("1 validation error for Trellis2TextureRequest\n  Value error, export_options and geometry_artifact require export=true"))
         assertEquals(false, meshWantsExport("model not loaded"))
     }
+
+    /** 5.8.51: a stage that asks for a "mesh" gets the model, whatever the stage before called it. */
+    @Test fun meshNames() {
+        assertEquals(true, meshInput("mesh"))
+        assertEquals(true, meshInput("mesh_glb"))
+        assertEquals(false, meshInput("shape_artifact"))
+        assertEquals(false, meshInput("image"))
+        assertEquals(true, meshKind("mesh_glb"))
+        assertEquals(true, meshKind("shape_mesh"))
+        assertEquals(false, meshKind("mesh_preview"))
+        assertEquals(false, meshKind("shape"))
+    }
 }

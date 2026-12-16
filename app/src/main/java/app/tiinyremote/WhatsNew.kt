@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.51" to listOf(
+            Item("🧊", "3D: a face limit no longer stops Hunyuan3D-2.1", "Its simplify stage got no model to work on; the app now hands it on, and the log says what each stage passes to the next.", "create", "Create"),
+        ),
         "5.8.50" to listOf(
             Item("🎬", "Videos show their picture", "MiniMax-H3-Turbo's clips played black with sound. The app has its own player now: tap a video to pause or play it.", "gallery", "Gallery"),
             Item("🎬", "Video: Format, Resolution, Length", "Choose Square, Tall or Wide, then 480p or 768p; Length shows seconds and frames.", "create", "Create"),

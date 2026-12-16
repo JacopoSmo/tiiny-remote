@@ -10,6 +10,17 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.51
+
+- **3D with a face limit (Hunyuan3D-2.1):** the simplify stage was refused with "Missing stage input 'mesh'": the
+  app passed a stage's result on only under the name the Tiiny gave it. A stage that asks for a "mesh" now gets
+  the newest model whatever it was called, and the log says for every stage what it asks for, what was sent and
+  what it returned (names only). Untested on a Tiiny: if it is refused again, those lines say why.
+- **3D with texture (TRELLIS.2-4B):** 5.8.50's second way was the one the Tiiny takes (confirmed in a log); the
+  texture stage is now asked that way from the start, where the model lists the shape's geometry as optional.
+- The video player's log line names the video's format beside the decoder.
+- The NAS agent stays at 2.9.16.
+
 ## What's new in 5.8.50
 
 - **Videos show their picture.** MiniMax-H3-Turbo's clips (stored as AV1) played black with their sound in the app,
