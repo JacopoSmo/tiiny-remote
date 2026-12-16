@@ -155,7 +155,9 @@ fun Tests.freshPlan(models: List<ModelInfo>, tie: ModelInfo? = null): List<Fresh
     val base = freshBase() ?: return null
     if (_qualityHistory.value.none { it.set == base.id && !it.average.isNaN() }) return null
     val rewrite = LinkedHashMap<String, Pair<ModelInfo, MutableList<QualityTask>>>()
-    for (t in base.tasks.filter { it.check.isBlank() }) {
+    // A task written anew rests until the automatic renewal (5.8.47): not again at the next tap.
+    val rest = resting(base).first
+    for (t in base.tasks.filter { it.check.isBlank() && it.id !in rest }) {
         val ranked = scoresAtTask(models, base.id, t.id)
         val (top, topScore) = ranked.firstOrNull() ?: continue
         val author = t.by.ifBlank { models.firstOrNull { it.name == base.by }?.testKey ?: base.by }
@@ -175,18 +177,30 @@ fun Tests.freshSay(judge: ModelInfo, models: List<ModelInfo> = knownModels): Str
     val pick = freshWriter(models)
     val all = (freshBase() ?: chosenTaskSet()).tasks.count { it.check.isBlank() }
     val plan = if (pick != null && freshWhole()) null else freshPlan(models, pick)
-    return freshLine(plan?.map { it.writer.name to it.tasks.map { t -> t.title } }, (pick ?: judge).name, all)
+    return freshLine(plan?.map { it.writer.name to it.tasks.map { t -> t.title } }, (pick ?: judge).name, all, restSay())
+}
+
+/** "Summary rests until the automatic renewal (about 15 Jan)", or blank: no task rests. */
+internal fun Tests.restSay(): String {
+    val base = freshBase() ?: return ""
+    val (ids, due) = resting(base)
+    val names = base.tasks.filter { it.id in ids && it.check.isBlank() }.map { it.title.ifBlank { it.id } }
+    if (names.isEmpty()) return ""
+    val day = java.time.Instant.ofEpochMilli(due).atZone(java.time.ZoneId.systemDefault())
+        .format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH))
+    return names.joinToString(", ") + (if (names.size == 1) " rests" else " rest") + " until the automatic renewal (about $day)"
 }
 
 /** [plan]: writer → its tasks' titles; null: the whole set by [whole]. [all]: the tasks a model can write. */
-internal fun freshLine(plan: List<Pair<String, List<String>>>?, whole: String, all: Int): String = when {
+internal fun freshLine(plan: List<Pair<String, List<String>>>?, whole: String, all: Int, rest: String = ""): String = when {
     plan == null -> "A tap now: $whole would write the whole set anew."
+    plan.isEmpty() && rest.isNotBlank() -> "A tap now: nothing would be written. $rest; the other tasks' writers are still the best at them."
     plan.isEmpty() -> "A tap now: nothing would be written. Every task's writer is still the best at it."
     else -> {
         val n = plan.sumOf { it.second.size }
         val stay = (all - n).coerceAtLeast(0)
         "A tap now: " + plan.joinToString("; ") { (w, t) -> "$w would rewrite ${t.joinToString(", ")}" } + "; " +
-            (if (stay == 1) "1 task stays" else "$stay tasks stay") + "."
+            (if (stay == 1) "1 task stays" else "$stay tasks stay") + "." + (if (rest.isBlank()) "" else " $rest.")
     }
 }
 
@@ -200,7 +214,10 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
     val whole = pick != null && freshWhole()
     val plan = if (whole) null else freshPlan(models, pick)
     if (plan != null && plan.isEmpty()) {
-        _fresh.value = "Every task was written by the model that's best at it: the Quality set stays as it is."
+        _fresh.value = restSay().let { r ->
+            if (r.isBlank()) "Every task was written by the model that's best at it: the Quality set stays as it is."
+            else "Nothing to write now: $r; the other tasks' writers are still the best at them."
+        }
         return
     }
     val parts = plan ?: listOf(FreshPart(pick ?: judge, emptyList()))
@@ -301,7 +318,45 @@ fun Tests.renewals(setId: String): Map<String, Renewal> {
     }
 }
 
+/** Days between automatic renewals of the Quality set; a task written anew rests that long too (5.8.47). */
+internal const val FRESH_DAYS = 30
+private const val FRESH_MS = FRESH_DAYS * 86_400_000L
+
+/**
+ * When each task of [setId] was last written anew (5.8.47). Kept for good: the gap's own time goes once every model
+ * has answered, and without it a task whose new writer didn't come top was written again at the next tap (Summary,
+ * twice on 16 Dec, each time a round of answers by every model).
+ */
+internal fun Tests.taskTimes(setId: String): Map<String, Long> {
+    val o = json("quality_task_at").optJSONObject(setId)
+    val kept = if (o == null) emptyMap() else o.keys().asSequence().associateWith { t -> o.optLong(t) }
+    // Renewed before this version and still a gap: its time is in the gap.
+    val open = renewals(setId).filterValues { it.at > 0 }.mapValues { it.value.at }
+    return (open + kept).filterValues { it > 0 }
+}
+
+private fun Tests.keepTaskTimes(setId: String, times: Map<String, Long>) {
+    if (times.isEmpty()) return
+    val all = json("quality_task_at")
+    val o = all.optJSONObject(setId) ?: JSONObject()
+    times.forEach { (t, at) -> if (at > o.optLong(t)) o.put(t, at) }
+    // Only the current sets' times are kept.
+    val ids = _sets.value.map { it.id }.toSet() + setId
+    all.keys().asSequence().toList().filter { it !in ids }.forEach { all.remove(it) }
+    prefs.edit().putString("quality_task_at", all.put(setId, o).toString()).apply()
+}
+
+/** The last time [set] was renewed, whole or by a task: the automatic renewal comes [FRESH_DAYS] days after it. */
+internal fun Tests.lastRenewal(set: QualitySet): Long = maxOf(set.made, taskTimes(set.id).values.maxOrNull() ?: 0L)
+
+/** The tasks of [set] that rest (written anew since the last automatic renewal was due), and when that ends. */
+internal fun Tests.resting(set: QualitySet, now: Long = System.currentTimeMillis()): Pair<Set<String>, Long> {
+    val due = lastRenewal(set) + FRESH_MS
+    return taskTimes(set.id).filterValues { QualityMath.rests(it, now, FRESH_DAYS) }.keys to due
+}
+
 internal fun Tests.saveRenewals(setId: String, map: Map<String, Renewal>) {
+    keepTaskTimes(setId, map.filterValues { it.at > 0 }.mapValues { it.value.at })
     val all = json("quality_renewed")
     if (map.isEmpty()) all.remove(setId) else all.put(setId, JSONObject().apply {
         map.forEach { (t, r) -> put(t, JSONObject().put("at", r.at).put("owed", JSONArray(r.owed.toList()))) }
@@ -470,9 +525,11 @@ fun Tests.autoFresh(models: List<ModelInfo>, nightOn: Boolean) {
     if (!nightOn) return
     val now = System.currentTimeMillis()
     if (now - prefs.getLong("fresh_queued", 0L) < 2 * 86_400_000L) return
-    val newest = _sets.value.maxOfOrNull { it.made }
+    // Counted from the last renewal, whole or by a task (5.8.47): a set renewed task by task keeps its date, so it
+    // counted as due again right after each automatic renewal.
+    val newest = _sets.value.maxOfOrNull { lastRenewal(it) }
     val ref = _qualityHistory.value.filter { it.set == QualityMath.REFERENCE }.groupBy { it.model }.mapValues { (_, l) -> l.maxBy { it.at } }.values.toList()
-    val due = if (newest == null) QualityMath.tooEasy(ref) else now - newest > 30 * 86_400_000L
+    val due = if (newest == null) QualityMath.tooEasy(ref) else now - newest > FRESH_MS
     if (!due) return
     val judge = bestModel(models) ?: return
     prefs.edit().putLong("fresh_queued", now).apply()

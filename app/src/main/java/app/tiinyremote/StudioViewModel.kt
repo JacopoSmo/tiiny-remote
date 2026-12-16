@@ -1114,12 +1114,21 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
      * Three follow-up suggestions for a chat, after its answer: from the helper when it's loaded (it works beside the
      * chat model), otherwise from the chat model itself with thinking off. Runs on its own, so the chat is free at once.
      */
-    private fun suggestNext(id: String, c: DeviceClient, who: String, question: String) {
+    private fun suggestNext(id: String, c: DeviceClient, who: String, question: String, chatModel: String = who) {
         val answer = _all.value[id]?.lastOrNull()?.text.orEmpty()
         if (answer.isBlank() || appErrorOf(answer) != null) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val raw = Tools.chatOnce(c, who, SUGGEST_SYSTEM, "User: ${question.take(1500)}\n\nAssistant: ${answer.takeLast(4000)}", 100, timeoutSec = 120)
+                val ask = "User: ${question.take(1500)}\n\nAssistant: ${answer.takeLast(4000)}"
+                // The helper is unloaded while Chat makes something or keeps a model for more (5.8.47): the chat model
+                // then; also when the helper turns out not to be loaded.
+                val raw = if (NpuGate.creating && who != chatModel) Tools.chatOnce(c, chatModel, SUGGEST_SYSTEM, ask, 100, timeoutSec = 120)
+                else try {
+                    Tools.chatOnce(c, who, SUGGEST_SYSTEM, ask, 100, timeoutSec = 120)
+                } catch (e: Exception) {
+                    if (who == chatModel || "not loaded" !in e.message.orEmpty()) throw e
+                    Tools.chatOnce(c, chatModel, SUGGEST_SYSTEM, ask, 100, timeoutSec = 120)
+                }
                 val list = raw.lines()
                     .map { it.trim().replace(Regex("^([-*•]|\\d+[.)])\\s*"), "").trim('"', '“', '”', '*').trim() }
                     .filter { it.length in 2..120 }
@@ -1644,7 +1653,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     // The helper's jobs come after the answer, so they don't slow it down (two models writing at once
                     // share the NPU's memory speed): follow-up ideas, the chat's name, a long file's summary.
-                    if (suggest && !chatStop.get()) suggestNext(id, c, helper ?: model, question)
+                    if (suggest && !chatStop.get()) suggestNext(id, c, helper ?: model, question, model)
                     if (helper != null && firstQuestion && question.isNotBlank() && customTitles[id] == null && autoTitles[id] == null && !chatStop.get()) {
                         try {
                             // With the names of what's attached: the helper sees only the question, and a question about

@@ -151,7 +151,7 @@ data class MakeHold(val chat: String, val model: String, val what: String, val u
 
 /** Minutes an unanswered "Make more with it?" waits before it counts as no; and a yes without a next creation. */
 internal const val HOLD_ASK_MIN = 5
-internal const val HOLD_KEPT_MIN = 10
+internal const val HOLD_KEPT_MIN = 5
 
 /** Shows the card and starts its clock. */
 internal fun StudioViewModel.holdAfter(chat: String, model: String, what: String, unloaded: List<String>) {
@@ -424,12 +424,9 @@ internal fun StudioViewModel.runTool(
     /** What this call makes, with the model chosen (may be asked twice: the second time with more room). */
     fun make(): ResultEntry? = when (name) {
         "create_image" -> {
-            val size = when (args.optString("shape")) {
-                "portrait" -> "768x1024"
-                "landscape" -> "1024x768"
-                "wide" -> "1024x576"
-                else -> "1024x1024"
-            }
+            // As Create works it out for this model (5.8.47), not one fixed size for every model.
+            val size = chatImageSize(models.firstOrNull { it.id == model }, args.optString("shape"))
+            ApiLog.add("Chat: image size ${size.replace("x", " × ")} (${args.optString("shape").ifBlank { "square" }}, as Create works it out for ${model.substringAfterLast('/')})", "Chat")
             Tools.image(c, store, model, args.optString("prompt"), "", size, null, null, emptyList(), p)
         }
         "edit_image" -> Tools.image(c, store, model, args.optString("instruction"), "", "", null, null, listOf(lastImage(id) ?: throw MediaException("There's no image in this chat to edit yet.")), p)
