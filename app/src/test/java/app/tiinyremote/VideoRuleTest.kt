@@ -22,21 +22,23 @@ class VideoRuleTest {
         assertNull(VideoRule.of("192,124,17"))
     }
 
-    /** Whole seconds as they are; else rounded up at the third decimal, landing on the frame count either way. */
-    @Test fun secondsToSend() {
-        assertEquals("8", videoSeconds(192, 24))
-        assertEquals("5.167", videoSeconds(124, 24))
-        assertEquals("5.875", videoSeconds(141, 24))
-        for (f in listOf(124, 141, 158, 175, 192)) {
-            val s = videoSeconds(f, 24).toDouble() * 24
-            assertEquals(f, Math.floor(s).toInt())
-            assertEquals(f, Math.round(s).toInt())
-        }
+    /** The whole seconds sent beside a frame count, and the request with the count under its name. */
+    @Test fun framesInTheRequest() {
+        assertEquals(5, videoSecondsBeside(124))
+        assertEquals(8, videoSecondsBeside(192))
+        assertEquals(listOf("frames", "num_frames", "form"), VIDEO_WAYS)
+    }
+
+    /** flux-3-image-klein takes about 36% though it registers 22%; other models as they register. */
+    @Test fun realShares() {
+        assertEquals(36.0, RealShare.of("black-forest-labs/flux-3-image-klein", 22.0)!!, 0.0)
+        assertEquals(14.0, RealShare.extra("black-forest-labs/flux-3-image-klein", 22.0), 0.0)
+        assertEquals(56.0, RealShare.of("RadixArk/DaisyRose-27B-Turbo", 56.0)!!, 0.0)
+        assertEquals(14.0, RealShare.extra(mapOf("black-forest-labs/flux-3-image-klein" to 22.0, "x/y" to 5.0)), 0.0)
     }
 
     @Test fun labels() {
-        assertEquals("8 s", videoLengthLabel(192, 24))
-        assertEquals("5.2 s", videoLengthLabel(124, 24))
+        assertEquals("Square 480p", sizeLabel("480x480"))
         assertEquals(
             listOf("1280x768" to "Wide 768p · 1280 × 768", "832x480" to "Wide 480p", "1344x768" to "Wide 768p · 1344 × 768"),
             sizeLabels(listOf("1280x768", "832x480", "1344x768")),

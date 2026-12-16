@@ -10,6 +10,24 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.49
+
+- **Video: the length as a frame count.** MiniMax-H3-Turbo (its package of 11 Dec) counts a clip in frames and
+  refuses a start that names seconds alone, whatever their number: 2 s, 5 s, 8 s and 5.8.48's lengths with decimals
+  all failed. The app's request had not changed since 2.0. The Tiiny's own description of the model lists the frame
+  counts each size takes (124 to 192 at 480p, 124 to 362 at 768p, in steps of 17); Length now offers those, read
+  from that description. Nothing says how a start names the count, so the first time the app asks one way after
+  the other ("frames", "num_frames", then a form as Tiiny Studio sends it) until one isn't refused, keeps the one
+  that works for the model, and logs the Tiiny's answer to every start in full. This is untested on a Tiiny: if all
+  three are refused, the app says so and the log holds the answers.
+- **flux-3-image-klein reckoned at about 36% of the NPU.** Tiiny support measured it: registered at 22%, it holds
+  about 35% from its first image on, and the Tiiny checks fit by the registered share. That is why an image beside
+  a chat model failed at 97% and other loads were dropped. The app now reckons with 36% when it picks a model
+  beside the chat model, makes room, and decides whether the helper or an always-ready model fits; the log says so.
+- **Square sizes are called Square**, and the frame rate shows only when the model states it (24 fps was shown for
+  every model).
+- The NAS agent stays at 2.9.16.
+
 ## What's new in 5.8.48
 
 - **Video: the lengths a model takes.** The app offered 2, 3, 5 and 7 s for every video model. MiniMax-H3-Turbo

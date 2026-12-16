@@ -42,19 +42,16 @@ data class VideoRule(val min: Int, val max: Int, val step: Int) {
 }
 
 /**
- * The seconds to send for [frames] at [fps]: whole when they are, else rounded up at the third decimal, so that the
- * Tiiny lands on the frame count whether it rounds or cuts (124 at 24 fps: "5.167", which is 124.008 frames).
+ * The ways a video is asked for where the model counts its length in frames (5.8.49), tried in this order until one
+ * isn't refused. The Tiiny's description of MiniMax-H3-Turbo lists "frames" for every size, but nothing says how a
+ * start names them, and seconds alone are refused whatever their number (2, 5, 8 and lengths with decimals):
+ * "frames" and "num_frames" add the frame count to the request as it was; "form" sends it as Tiiny Studio does (a
+ * form with model, prompt, size, seconds and the image as a file). The first that works is kept for the model.
  */
-fun videoSeconds(frames: Int, fps: Int): String {
-    val f = fps.coerceAtLeast(1)
-    return if (frames % f == 0) "${frames / f}" else String.format(java.util.Locale.ENGLISH, "%.3f", Math.ceil(frames * 1000.0 / f) / 1000.0)
-}
+val VIDEO_WAYS = listOf("frames", "num_frames", "form")
 
-/** "8 s", "5.2 s": a length as the Video page shows it. */
-fun videoLengthLabel(frames: Int, fps: Int): String {
-    val f = fps.coerceAtLeast(1)
-    return if (frames % f == 0) "${frames / f} s" else String.format(java.util.Locale.ENGLISH, "%.1f s", frames.toDouble() / f)
-}
+/** The whole seconds sent beside [frames]: at the usual 24 a second (the Tiiny states no frame rate for these models). */
+fun videoSecondsBeside(frames: Int): Int = Math.round(frames / 24.0).toInt().coerceAtLeast(1)
 
 /** The models whose own description of a video model is in the log already (once per start of the app). */
 private val videoInfoLogged = java.util.Collections.synchronizedSet(HashSet<String>())
@@ -63,7 +60,11 @@ fun Tools.videoInfo(c: DeviceClient, model: String): VideoInfo? {
     val r = c.request("GET", "/v1/video/info?model=${c.quote(model)}", null, 15)
     if (!r.ok) return null
     // In full, once (5.8.48): what it says about lengths and frames isn't read yet; this shows whether it says it.
-    if (videoInfoLogged.add(model)) ApiLog.add("Video: what ${short(model)} offers, as the Tiiny says it: ${r.json().toString().take(2000)}", "Create")
+    if (videoInfoLogged.add(model)) {
+        // Without the two long lists of sizes (they are read below); the rest in full.
+        val rest = runCatching { JSONObject(r.json().toString()).apply { remove("canvases"); optJSONObject("conditioning")?.remove("video_canvases") } }.getOrNull()
+        ApiLog.add("Video: what ${short(model)} says of itself (its sizes left out): ${rest?.toString()?.take(2500)}", "Create")
+    }
     val o = r.json().let { it.optJSONObject("data") ?: it }
     val canv = o.optJSONArray("canvases")?.let { a ->
         (0 until a.length()).mapNotNull {
@@ -75,8 +76,18 @@ fun Tools.videoInfo(c: DeviceClient, model: String): VideoInfo? {
             }
         }
     } ?: emptyList()
+    // The frames each size takes, where the model says so (5.8.49): {"frames": {"min", "max", "step"}} per size.
+    val rules = LinkedHashMap<String, VideoRule>()
+    o.optJSONArray("canvases")?.let { a ->
+        for (i in 0 until a.length()) {
+            val v = a.optJSONObject(i) ?: continue
+            val fr = v.optJSONObject("frames") ?: continue
+            val size = v.optString("size").takeIf { s -> s.isNotBlank() } ?: "${v.optInt("width")}x${v.optInt("height")}"
+            VideoRule(fr.optInt("min"), fr.optInt("max"), fr.optInt("step")).takeIf { it.frames.isNotEmpty() }?.let { rules[size] = it }
+        }
+    }
     val steps = o.optJSONArray("step_options")?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: emptyList()
-    return VideoInfo(canv, steps, o.optInt("default_steps", 7), o.optInt("fps", 24), o.has("audio") || !o.has("fps"))
+    return VideoInfo(canv, steps, o.optInt("default_steps", 7), o.optInt("fps", 24), o.has("audio") || !o.has("fps"), rules, o.has("fps"))
 }
 
 internal fun Tools.explainVideo(e: String) = when {
@@ -89,21 +100,43 @@ internal fun Tools.explainVideo(e: String) = when {
 
 /** Starts a clip and returns the device's id for it. */
 /** The video request, the same on the phone and for the night shift. */
-fun Tools.videoBody(model: String, prompt: String, size: String, seconds: String, steps: Int?, seed: Long?, image: String?): JSONObject {
+fun Tools.videoBody(
+    model: String, prompt: String, size: String, seconds: String, steps: Int?, seed: Long?, image: String?,
+    /** The frame count and the name it goes under ("frames" or "num_frames"); none: seconds alone. */
+    frames: Int? = null, framesKey: String? = null,
+): JSONObject {
     val body = JSONObject().put("model", model)
         .put("prompt", prompt.ifBlank { "Bring this image to life" })
         .put("size", size).put("seconds", seconds)
+    if (frames != null && framesKey != null) body.put(framesKey, frames)
     steps?.let { body.put("steps", it) } // none: the model's own default
     seed?.let { body.put("seed", it) }
     if (image != null) body.put("image", image)
     return body
 }
 
+/** [way]: one of [VIDEO_WAYS] with [frames], or anything else for seconds alone as before. */
 fun Tools.videoStart(
     c: DeviceClient, model: String, prompt: String, size: String, seconds: String,
-    steps: Int?, seed: Long?, image: String?,
+    steps: Int?, seed: Long?, image: String?, frames: Int? = null, way: String = "",
 ): String {
-    val r = c.request("POST", "/v1/videos", videoBody(model, prompt, size, seconds, steps, seed, image), 120)
+    val r = if (way == "form") {
+        // As Tiiny Studio sends it: a form, the first frame as a file.
+        val fields = ArrayList<Pair<String, String>>()
+        fields += "model" to model
+        fields += "prompt" to prompt.ifBlank { "Bring this image to life" }
+        fields += "size" to size
+        fields += "seconds" to seconds
+        steps?.let { fields += "steps" to "$it" }
+        seed?.let { fields += "seed" to "$it" }
+        val files = image?.let { uri ->
+            val mime = uri.substringAfter("data:", "image/png").substringBefore(';').ifBlank { "image/png" }
+            listOf(DeviceClient.Part("input_reference", "first-frame." + mime.substringAfter('/').replace("jpeg", "jpg"), mime, unb64(uri.substringAfter("base64,", uri))))
+        }.orEmpty()
+        c.multipart("/v1/videos", fields, files, 120)
+    } else c.request("POST", "/v1/videos", videoBody(model, prompt, size, seconds, steps, seed, image, frames, way.takeIf { it == "frames" || it == "num_frames" }), 120)
+    // In full (5.8.49): what the Tiiny understood of the request is the only place its frame count may show.
+    ApiLog.add("Video start${if (way.isBlank()) "" else " ($way${frames?.let { ", $it frames" } ?: ""})"}: the Tiiny answered HTTP ${r.code}: ${r.text.take(700)}", "Create")
     if (r.code >= 300) throw MediaException(explainVideo(r.error()))
     return r.json().optString("id").takeIf { it.isNotBlank() } ?: throw MediaException("The Tiiny didn't start the clip.")
 }

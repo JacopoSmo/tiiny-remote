@@ -382,7 +382,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (readyRounds.keys.any { it in loadedNow }) { readyRounds.keys.removeAll(loadedNow); readyFails.keys.removeAll(loadedNow); ReadyWaiting.ids.value = readyRounds.keys.toSet() }
         if (now - readyTried < (if (lastDone) 3_000 else 60_000) || NpuGate.busy || NpuGate.held || models.any { it.status == "loading" }) return
         // Not to the last percent: filled to exactly 100%, a load hangs (MOSS was tried every minute beside Arete).
-        val free = 100 - NPU_MARGIN - models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
+        // By what the loaded models really take where that is known to be more than they register (5.8.49).
+        val free = 100 - NPU_MARGIN - models.filter { it.running }.sumOf { RealShare.of(it.id, it.npuUsage) ?: 0.0 }
         // What, its recommendation task (kept loaded: picked for a small NPU share), and which models are of its kind.
         val wanted = listOfNotNull(
             if (st.keepAsr) Triple("Transcribe (ASR)", "transcribe") { m: ModelInfo -> m.isAsr } else null,
@@ -403,7 +404,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (now - (readyFailAt[m.id] ?: 0L) < 30 * 60_000L) continue
                 readyFails[m.id] = 1 // one more try after 30 minutes
             }
-            if ((m.npuUsage ?: 100.0) > free) {
+            if ((RealShare.of(m.id, m.npuUsage) ?: 100.0) > free) {
                 if (readyNoRoom.add(m.id)) {
                     ApiLog.add("Always ready: no room for ${m.name} (${m.npuUsage?.let { "${Math.round(it)}%" } ?: "an unknown share"} of the NPU) beside the loaded models; it loads once there is.", "Models")
                 }

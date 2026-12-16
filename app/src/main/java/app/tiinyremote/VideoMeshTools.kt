@@ -108,7 +108,7 @@ internal const val VIDEO_LIMIT = 3600.0 // the Tiiny stops a video render after 
 
 internal fun sizeLabel(c: String): String {
     val (w, h) = c.split("x").map { it.toIntOrNull() ?: 0 }.let { it.getOrElse(0) { 0 } to it.getOrElse(1) { 0 } }
-    return "${if (w > h) "Wide" else "Tall"} ${minOf(w, h)}p"
+    return "${if (w == h) "Square" else if (w > h) "Wide" else "Tall"} ${minOf(w, h)}p"
 }
 
 @Composable
@@ -136,15 +136,15 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     val sz = if (size in canvases) size else canvases.firstOrNull { it == "832x480" } ?: canvases.first()
     val stp = if (steps == "0" || steps.toIntOrNull()?.let { it in stepOptions } == true) steps else "0"
     val usedSteps = stp.toInt().takeIf { it > 0 } ?: defSteps
-    // The frames the model takes at this size, when it has said so (5.8.48): the lengths are then those.
+    // The frames the model takes at this size: as it says itself, else as learnt from a refusal (5.8.49).
     val rulesSeen by st.videoRulesSeen.collectAsState()
-    val rule = remember(model?.id, sz, rulesSeen) { model?.let { st.videoRule(it.id, sz) } }
+    val rule = remember(model?.id, sz, rulesSeen, info) { info?.rules?.get(sz) ?: model?.let { st.videoRule(it.id, sz) } }
     val allowed = rule?.frames.orEmpty()
     var framesSel by remember { mutableStateOf(st.setting("video.frames", "0")) }
-    // The saved one if the model takes it; else a whole number of seconds (the surest to land on the frame count).
-    val frames = if (allowed.isEmpty()) null else framesSel.toIntOrNull()?.takeIf { it in allowed } ?: allowed.firstOrNull { it % fps.coerceAtLeast(1) == 0 } ?: allowed.first()
-    val secs = if (frames != null) Math.ceil(frames.toDouble() / fps.coerceAtLeast(1)).toInt() else seconds.toIntOrNull() ?: 2
-    val sendSecs = if (frames != null) videoSeconds(frames, fps) else "$secs"
+    // The saved count if the model takes it at this size, else the shortest it takes.
+    val frames = if (allowed.isEmpty()) null else framesSel.toIntOrNull()?.takeIf { it in allowed } ?: allowed.first()
+    val secs = if (frames != null) videoSecondsBeside(frames) else seconds.toIntOrNull() ?: 2
+    val sendSecs = "$secs"
     val est = videoEstimate(sz, secs, usedSteps)
     // The timings and the lengths are MiniMax-H3-Turbo's (5.8.44): for another video model no time is promised.
     val timed = videoTimed(model?.id)
@@ -174,15 +174,16 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     Chips(sizeLabels(canvases), sz) { size = it; st.setSetting("video.size", it) }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Length", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-        Text("$fps fps" + if (audio) " · with sound" else "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (frames != null) "Length in frames" else "Length", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        // The frame rate only when the model states it (24 was shown for every model, said or not).
+        Text(listOfNotNull("$fps fps".takeIf { info?.fpsSaid == true }, "with sound".takeIf { audio }).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (frames != null && rule != null) {
-        // What the model said it takes at this size; nothing else is offered (any other length fails at once).
-        Chips(allowed.map { "$it" to videoLengthLabel(it, fps) }, "$frames") { framesSel = it; st.setSetting("video.frames", it) }
+        // The model counts its length in frames and says which counts it takes: those, nothing else.
+        Chips(allowed.map { "$it" to "$it" }, "$frames") { framesSel = it; st.setSetting("video.frames", it) }
         Text(
-            "${model?.name ?: "This model"} takes ${rule.min} to ${rule.max} frames at this size (${videoLengthLabel(rule.min, fps)} to " +
-                "${videoLengthLabel(allowed.last(), fps)} at $fps fps), as the Tiiny says; other lengths fail at once.",
+            "${model?.name ?: "This model"} counts a clip's length in frames and takes ${rule.min} to ${rule.max} at this size, in steps of ${rule.step} " +
+                "(about ${videoSecondsBeside(rule.min)} to ${videoSecondsBeside(allowed.last())} s if it plays 24 a second; it doesn't say).",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {
@@ -252,7 +253,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         tonightReady = model != null && asked == null,
         tonight = { _ ->
             NightJob("video", "Video: ${prompt.trim().ifBlank { "from an image" }.take(50)}", JSONObject().put("model", model!!.id).put("body",
-                Tools.videoBody(model.id, prompt.trim(), sz, sendSecs, stp.toInt().takeIf { it > 0 }, seed.toLongOrNull(), images.firstOrNull()?.dataUri)))
+                Tools.videoBody(model.id, prompt.trim(), sz, sendSecs, stp.toInt().takeIf { it > 0 }, seed.toLongOrNull(), images.firstOrNull()?.dataUri, frames, st.setting("video.way|${model.id}", "frames").takeIf { it == "frames" || it == "num_frames" } ?: "frames")))
         },
     ) {
         if (over && !longOk) {
@@ -260,7 +261,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
             return@RunPanel
         }
         longOk = false
-        st.video(model!!.id, prompt.trim(), sz, sendSecs, stp.toInt().takeIf { it > 0 }, seed.toLongOrNull(), images.firstOrNull()?.dataUri)
+        st.video(model!!.id, prompt.trim(), sz, sendSecs, stp.toInt().takeIf { it > 0 }, seed.toLongOrNull(), images.firstOrNull()?.dataUri, frames)
     }
 }
 
