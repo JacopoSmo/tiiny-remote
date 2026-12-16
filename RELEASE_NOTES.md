@@ -10,6 +10,31 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.46
+
+- **An image beside the chat model: a second try with more room.** The Tiiny lets an image model load into an NPU
+  too full for it to work (flux-3-image-klein made images at 27% and 41%, and failed at 94% and 97% with "upload
+  TCIM tensor failed"). When an image, an edit or a song fails beside the chat model, the app now unloads the other
+  models too (the always-ready ones) and tries once more. If that fails as well, the card under the answer says so
+  with the Tiiny's reason and offers Make it anyway.
+- **Nothing loads by itself while Chat makes something.** The always-ready loader had put the embedding model back
+  the second it was unloaded for room, and the helper tried to load in the middle of a creation. From making room
+  until the creation is finished or has failed for good, the helper, the decision model and the always-ready models
+  stay out; then they come back, the smallest first. Stopped, they come back at once.
+- **♻ Make more with it?** After a creation for which models were unloaded, a card asks before they swap back.
+  **Yes** keeps the model loaded and the others out; the next image starts at once, and the card asks again after
+  it. **No** unloads it and loads the others back. No answer in 5 minutes counts as No (after Yes: 10 minutes
+  without a next one); the log says which. Nothing was unloaded: no question.
+- **The chat model no longer tries again by itself.** It called the tool four times in a row for a fault that wasn't
+  the prompt's. It is now told plainly that nothing was made, why, and not to call the tool again in that answer.
+- **The Tiiny's real reason instead of "Request failed"**, in Chat and in Create: when the plain image route gives no
+  reason, the app asks once over the detailed route, which names it, and shows that.
+- **The NPU level in the log** for every image, edit or song made or failed beside the chat model, with each loaded
+  model's share.
+- **Quality test → Writer:** a line says what a tap on ✦ New Quality set would do now, for example "Qwen4-35B-A3B
+  would rewrite Summary; 4 tasks stay."
+- The NAS agent stays at 2.9.16.
+
 ## What's new in 5.8.45
 
 - **Chat keeps its model loaded when it makes something** (📌 Keep chat model, in Chat options; on to start with).

@@ -50,6 +50,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 helperTriedFor = null
                 return@launch
             }
+            // A creation in Chat began while the NAS was asked (5.8.46): the helper stays out until it's done.
+            if (NpuGate.held) {
+                helperTriedFor = null
+                return@launch
+            }
             // Not beside the load before an answer (5.8.30), and not for a helper that is loaded or loading by now.
             if (_state.value.models.any { it.id == model.id && (it.running || it.status == "loading") }) return@launch
             if (!HelperNas.loading.compareAndSet(false, true)) return@launch
@@ -375,7 +380,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (readyFails.isNotEmpty() && readyFailedBeside.any { it !in loadedNow }) { readyFails.clear(); readyRounds.clear(); ReadyWaiting.ids.value = emptySet() }
         // Loaded by hand meanwhile: no longer waiting.
         if (readyRounds.keys.any { it in loadedNow }) { readyRounds.keys.removeAll(loadedNow); readyFails.keys.removeAll(loadedNow); ReadyWaiting.ids.value = readyRounds.keys.toSet() }
-        if (now - readyTried < (if (lastDone) 3_000 else 60_000) || NpuGate.busy || NpuGate.testing || models.any { it.status == "loading" }) return
+        if (now - readyTried < (if (lastDone) 3_000 else 60_000) || NpuGate.busy || NpuGate.held || models.any { it.status == "loading" }) return
         // Not to the last percent: filled to exactly 100%, a load hangs (MOSS was tried every minute beside Arete).
         val free = 100 - NPU_MARGIN - models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
         // What, its recommendation task (kept loaded: picked for a small NPU share), and which models are of its kind.
@@ -486,7 +491,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val m = models.firstOrNull { it.id == id } ?: continue // deleted meanwhile
             if (m.running || m.onNpu) continue
             if (now - (stoppedByApp[id] ?: 0L) < 60_000 || now - (stoppedByApp["*"] ?: 0L) < 60_000) continue
-            if (NpuGate.testing || NasNow.running != null) continue
+            if (NpuGate.held || NasNow.running != null) continue
             ApiLog.add("The Tiiny stopped loading ${m.name} without giving a reason: it accepted the load, then dropped the model. " +
                 "If that happens each time, the model may not run on this Tiiny; loading it in TiinyOS may say why.", "Models", isProblem = true)
             toast("The Tiiny stopped loading ${m.name} without giving a reason")
@@ -954,7 +959,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         if (s.settings.loadAhead != "auto" || s.device != DeviceState.ONLINE) return
         if (AutoStore(app).connectors().nasReady) return
-        if (NpuGate.busy || NpuGate.testing || s.working.isNotEmpty()) return
+        if (NpuGate.busy || NpuGate.held || s.working.isNotEmpty()) return
         // One after the other, the smallest first, each waited for (5.8.31): all of an hour's models were started at
         // once, and a small one started into a nearly full NPU never loaded.
         val due = LoadAhead.dueNow(app).mapNotNull { slot ->

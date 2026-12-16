@@ -80,7 +80,7 @@ import java.util.Locale
 /** The legend's topic for a sign (5.8.22): the topics show A to Z. */
 private fun legendTopic(sign: Any): String = when (sign) {
     Icons.Filled.PlayArrow, "■", "⤓", "⟳", "⏸", "🧭", "👍", "●", "○", "★", "☆", "▫", "⇄", "🕘", "⚡" -> "Models"
-    Icons.AutoMirrored.Filled.Send, MicIcon, SaveIcon, HistoryIcon, "🔒", "🔓", "🔍", "📝", "💭", "⏳", "🎚", "📌", "🔁", "◎", "🖼",
+    Icons.AutoMirrored.Filled.Send, MicIcon, SaveIcon, HistoryIcon, "🔒", "🔓", "🔍", "📝", "💭", "⏳", "🎚", "📌", "♻", "🔁", "◎", "🖼",
     "⏩", "↻", "⤒", "✎", "📄", "↓" -> "Chat"
     "⤴", "🐙", "🧹", "📚", "📁", "🌐" -> "Code"
     "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷" -> "Create and Gallery"
@@ -157,6 +157,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "↕" to "A to Z: lists in alphabetical order (What's new)",
         "🎚" to "Mode (Chat options): how the chat answers",
         "📌" to "Keep chat model (Chat options): what the chat makes doesn't unload the chat model",
+        "♻" to "Make more with it? (Chat): keep the image, edit or song model loaded for the next one, before the unloaded models come back",
         "🧰" to "What you have besides the Tiiny (Settings, at the top): a NAS, a VPN",
         "🐞" to "Bug reporter (Activity): a GitHub issue, opened pre-filled in your browser",
         "🪙" to "Tokens the automations used, today and in 7 days (Automate → Results)",

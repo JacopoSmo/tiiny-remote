@@ -190,6 +190,11 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             },
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // What a tap would do now, by the grades as they stand (always shown: it's the answer to "what will this write?").
+        if (writer != null) {
+            val say = remember(history, s.models, chosen, whole) { t.freshSay(writer, s.models) }
+            Text(say, style = MaterialTheme.typography.bodySmall)
+        }
     }
     fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) { NasJobState(st, "fresh"); QueueLink() } }
     // Written on the phone: a stop of its own (it had none; the model wrote on for minutes).

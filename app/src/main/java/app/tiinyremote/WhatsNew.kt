@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.46" to listOf(
+            Item("♻", "Make more with it?", "After an image, an edit or a song for which models were unloaded, Chat asks before they swap back. No answer in 5 minutes counts as No.", "chat", "Chat"),
+            Item("📌", "A second try with more room", "Beside the chat model, a failed image is tried once more with the other models unloaded; the card gives the Tiiny's reason."),
+            Item("✦", "What a new Quality set would write", "A line under Writer says who would rewrite which tasks now.", "test", "Test"),
+        ),
         "5.8.45" to listOf(
             Item("📌", "Chat keeps its model loaded", "An image, an edit or a song made in a chat no longer unloads the chat model; if nothing fits, the chat says so.", "chat", "Chat"),
             Item("🎛", "Apply temperature settings", "One button sets the tested values for every ticked model the split works for, with Undo.", "test", "Test"),

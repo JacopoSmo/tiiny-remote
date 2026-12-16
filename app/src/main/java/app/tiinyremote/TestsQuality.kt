@@ -168,6 +168,29 @@ fun Tests.freshPlan(models: List<ModelInfo>, tie: ModelInfo? = null): List<Fresh
 }
 
 /**
+ * What a tap on New Quality set would do right now (5.8.46), in a line: who would write which tasks, and how many
+ * stay. The same reckoning as [makeFreshSet], so the line and the tap can't disagree.
+ */
+fun Tests.freshSay(judge: ModelInfo, models: List<ModelInfo> = knownModels): String {
+    val pick = freshWriter(models)
+    val all = (freshBase() ?: chosenTaskSet()).tasks.count { it.check.isBlank() }
+    val plan = if (pick != null && freshWhole()) null else freshPlan(models, pick)
+    return freshLine(plan?.map { it.writer.name to it.tasks.map { t -> t.title } }, (pick ?: judge).name, all)
+}
+
+/** [plan]: writer → its tasks' titles; null: the whole set by [whole]. [all]: the tasks a model can write. */
+internal fun freshLine(plan: List<Pair<String, List<String>>>?, whole: String, all: Int): String = when {
+    plan == null -> "A tap now: $whole would write the whole set anew."
+    plan.isEmpty() -> "A tap now: nothing would be written. Every task's writer is still the best at it."
+    else -> {
+        val n = plan.sumOf { it.second.size }
+        val stay = (all - n).coerceAtLeast(0)
+        "A tap now: " + plan.joinToString("; ") { (w, t) -> "$w would rewrite ${t.joinToString(", ")}" } + "; " +
+            (if (stay == 1) "1 task stays" else "$stay tasks stay") + "."
+    }
+}
+
+/**
  * A new Quality set: as a whole by [judge] (the best model) when there's none with grades yet, else task by task
  * by the model best at each (freshPlan); now on the phone, or [night] on the NAS (one job per writer).
  */

@@ -47,6 +47,17 @@ object Tools {
         return (0 until list.length()).mapNotNull { list.optJSONObject(it)?.optString("model_id")?.takeIf { s -> s.isNotBlank() } }.toSet()
     }
 
+    /** What is loaded now with its NPU share: id → percent (for the log's NPU level, and for making more room). */
+    fun loadedNow(c: DeviceClient): Map<String, Double> {
+        val list = c.request("GET", "/api/v1/models/running", null, 15, log = false).json().optJSONObject("instances")?.optJSONArray("running") ?: return emptyMap()
+        val out = LinkedHashMap<String, Double>()
+        for (i in 0 until list.length()) {
+            val o = list.optJSONObject(i) ?: continue
+            o.optString("model_id").takeIf { it.isNotBlank() }?.let { out[it] = o.optDouble("npu_usage", 0.0).let { v -> if (v.isNaN()) 0.0 else v } }
+        }
+        return out
+    }
+
     /**
      * The models ready to answer: an instance with status "running" and progress 100. A model shows among the running
      * ones while it still loads, and answers "is not loaded" until then (Tiiny Studio's DEVICE-API; the NAS agent's

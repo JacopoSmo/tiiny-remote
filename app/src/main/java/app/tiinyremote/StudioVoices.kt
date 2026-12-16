@@ -135,7 +135,80 @@ internal fun StudioViewModel.modelBeside(tool: String, models: List<ModelInfo>, 
 }
 
 /** What Chat couldn't make beside the chat model, kept so "Make it anyway" can make it (per chat; the newest). */
-data class NoRoomAsk(val name: String, val args: String, val what: String, val model: String, val beside: String)
+data class NoRoomAsk(
+    val name: String, val args: String, val what: String, val model: String, val beside: String,
+    /** The Tiiny's reason when it was tried and failed; blank: no model fitted. */
+    val why: String = "",
+    /** Tried a second time with the other models unloaded. */
+    val second: Boolean = false,
+)
+
+/**
+ * "Make more with it?" (5.8.46): a creation in Chat for which other models made room. Until it's answered the model
+ * stays loaded and the others stay out. [kept]: you said yes; it stays for the next creation, then the card asks again.
+ */
+data class MakeHold(val chat: String, val model: String, val what: String, val unloaded: List<String>, val kept: Boolean = false)
+
+/** Minutes an unanswered "Make more with it?" waits before it counts as no; and a yes without a next creation. */
+internal const val HOLD_ASK_MIN = 5
+internal const val HOLD_KEPT_MIN = 10
+
+/** Shows the card and starts its clock. */
+internal fun StudioViewModel.holdAfter(chat: String, model: String, what: String, unloaded: List<String>) {
+    makeHold.value = MakeHold(chat, model, what, unloaded.distinct())
+    armHold(HOLD_ASK_MIN, "no answer in $HOLD_ASK_MIN minutes: taken as no")
+}
+
+private fun StudioViewModel.armHold(minutes: Int, why: String) {
+    holdJob?.cancel()
+    holdJob = viewModelScope.launch {
+        kotlinx.coroutines.delay(minutes * 60_000L)
+        endHold(why)
+    }
+}
+
+/** The card's answer. Yes: the model stays for more. No: it goes and what made room comes back. */
+fun StudioViewModel.makeMore(yes: Boolean) {
+    val h = makeHold.value ?: return
+    if (yes) {
+        makeHold.value = h.copy(kept = true)
+        ApiLog.add("Chat: ${h.model.substringAfterLast('/')} stays loaded for more (you said yes); ${h.unloaded.joinToString(", ") { it.substringAfterLast('/') }} stay out until then", "Chat")
+        armHold(HOLD_KEPT_MIN, "nothing more was made in $HOLD_KEPT_MIN minutes")
+    } else {
+        holdJob?.cancel()
+        viewModelScope.launch { endHold("you said no") }
+    }
+}
+
+/** The kept model goes, what made room comes back (the smallest first), and the app loads by itself again. */
+internal suspend fun StudioViewModel.endHold(why: String) {
+    val h = makeHold.value ?: return
+    makeHold.value = null
+    var later = false
+    withContext(Dispatchers.IO) {
+        // Not into a job that has the Tiiny right now: after it.
+        var waited = 0
+        while (!deviceBusy.compareAndSet(false, true)) { Thread.sleep(2_000); waited += 2; if (waited > 1800) break }
+        try {
+            // A next creation began meanwhile and is asked about now: what this one had out is put back with it.
+            if (makeHold.value != null) {
+                makeHold.update { n -> n?.copy(unloaded = (n.unloaded + h.unloaded).distinct()) }
+                later = true
+                return@withContext
+            }
+            ApiLog.add("Chat: ${h.model.substringAfterLast('/')} is unloaded and ${h.unloaded.joinToString(", ") { it.substringAfterLast('/') }} loaded back ($why)", "Chat")
+            val p = Progress({ msg, _ -> setStatus(h.chat, msg) }, { false })
+            runCatching { Tools.putBack(client(), h.model, h.unloaded, p) }
+                .onFailure { ApiLog.add("Chat: couldn't put the models back after ${h.model.substringAfterLast('/')}: ${it.message}", "Chat", isProblem = true) }
+        } finally {
+            if (!later) {
+                setStatus(h.chat, "")
+                NpuGate.creating = false
+            }
+            deviceBusy.set(false)
+        }
+    }
+}
 
 /** "Make it anyway": makes what didn't fit, unloading the chat model for it (loaded back afterwards). */
 fun StudioViewModel.makeAnyway(id: String, models: List<ModelInfo>) {
@@ -325,9 +398,14 @@ internal fun StudioViewModel.runTool(
     val protect = if (!keep) null else setOfNotNull(chatModel, pick("speech")?.takeIf { v -> models.any { it.id == v && it.running } })
     val what = mapOf("image" to "image", "edit" to "edited image", "speech" to "audio", "loop" to "loop", "song" to "song").getValue(tool)
     /** Not made: said to the model (which tells the user) and kept for "Make it anyway" under the answer. */
-    fun noRoom(): Pair<ResultEntry?, String> {
+    fun noRoom(why: String = "", second: Boolean = false): Pair<ResultEntry?, String> {
         val chat = chatModel.orEmpty().substringAfterLast('/')
-        noRoomAsk.update { it + (id to NoRoomAsk(name, args.toString(), what, usual, chatModel.orEmpty())) }
+        noRoomAsk.update { it + (id to NoRoomAsk(name, args.toString(), what, usual, chatModel.orEmpty(), why, second)) }
+        // Tried and failed on the Tiiny (not merely "no model fits"): said with the Tiiny's own reason, and no more tries.
+        if (why.isNotBlank()) return null to "Not made: the Tiiny failed to make it beside the chat model ($chat), which the user keeps loaded" +
+            (if (second) ", also after the app unloaded the other models and tried once more" else "") + ". The Tiiny's reason: $why. " +
+            "Tell the user exactly this, and that the button \"Make it anyway\" under your answer makes it with ${usual.substringAfterLast('/')} " +
+            "(the chat model is unloaded for it and loaded back afterwards). Do NOT call this tool again in this answer, and don't guess at other causes."
         ApiLog.add("Chat: the $what wasn't made: no model for it fits beside $chat, which stays loaded (Chat options → Keep the chat model loaded). \"Make it anyway\" under the answer makes it with ${usual.substringAfterLast('/')}", "Chat")
         return null to "Not made: no model for this fits beside the chat model ($chat), which the user keeps loaded (Chat options → Keep the chat " +
             "model loaded). Tell the user exactly this, and that the button \"Make it anyway\" under your answer makes it with " +
@@ -343,55 +421,121 @@ internal fun StudioViewModel.runTool(
         return null to "The Tiiny is busy with another job right now (a tool in the app or another chat). " +
             "Tell the user to try again when it's done."
     }
-    val result = try {
-        val unloaded = try {
-            Tools.makeRoom(c, model, p, protect)
-        } catch (e: Tools.NoRoomBeside) {
-            return noRoom()
+    /** What this call makes, with the model chosen (may be asked twice: the second time with more room). */
+    fun make(): ResultEntry? = when (name) {
+        "create_image" -> {
+            val size = when (args.optString("shape")) {
+                "portrait" -> "768x1024"
+                "landscape" -> "1024x768"
+                "wide" -> "1024x576"
+                else -> "1024x1024"
+            }
+            Tools.image(c, store, model, args.optString("prompt"), "", size, null, null, emptyList(), p)
         }
-        if (protect != null && model != usual) ApiLog.add("Chat: ${model.substringAfterLast('/')} makes the $what beside ${chatModel.orEmpty().substringAfterLast('/')} (Keep the chat model loaded); Create's choice is ${usual.substringAfterLast('/')}", "Chat")
-        try { when (name) {
-            "create_image" -> {
-                val size = when (args.optString("shape")) {
-                    "portrait" -> "768x1024"
-                    "landscape" -> "1024x768"
-                    "wide" -> "1024x576"
-                    else -> "1024x1024"
+        "edit_image" -> Tools.image(c, store, model, args.optString("instruction"), "", "", null, null, listOf(lastImage(id) ?: throw MediaException("There's no image in this chat to edit yet.")), p)
+        "speak" -> {
+            val caps = Tools.voiceCaps(c, model)
+            val savedSpeaker = prefs.getString("voice_speaker", null)
+            val clip = savedClip()
+            val text = args.optString("text")
+            when {
+                caps != null && savedSpeaker != null && savedSpeaker in caps.speakers ->
+                    Tools.speech(c, store, model, text, savedSpeaker, null, null, null, "", "", p)
+                clip != null && (caps == null || caps.clone) ->
+                    Tools.speech(c, store, model, text, null, null, clip.first, clip.second, "", "", p)
+                caps != null && caps.speakers.isNotEmpty() ->
+                    Tools.speech(c, store, model, text, caps.speakers.first(), null, null, null, "", "", p)
+                else -> null
+            }
+        }
+        "make_loop" -> {
+            val bpm = args.optInt("bpm", 120).let { if (it in 100..150) it else 120 }
+            Tools.loop(c, store, model, "${args.optString("tags")}, 8 bars, $bpm BPM", 8 * 4 * 60.0 / bpm, 64, 6.0, kotlin.random.Random.nextLong(0, 1L shl 31), p)
+        }
+        else -> {
+            val lyrics = args.optString("lyrics").trim()
+            val cfg = JSONObject().put("caption", args.optString("caption"))
+                .put("generation_type", if (lyrics.isEmpty()) "bgm" else "mixed")
+                .put("seed", kotlin.random.Random.nextLong(0, 1L shl 31))
+            if (lyrics.isNotEmpty()) cfg.put("lyrics", lyrics)
+            Tools.song(c, store, model, cfg, 30, false, null, p).entry
+        }
+    }
+    fun short(m: String) = m.substringAfterLast('/')
+    /** The NPU as it stands, for the log: "97% (DaisyRose 56% + …)". Unknown: "?". */
+    fun level(): String = runCatching { Tools.loadedNow(c) }.getOrNull()
+        ?.let { l -> "${Math.round(l.values.sum())}% (${l.entries.joinToString(" + ") { "${short(it.key)} ${Math.round(it.value)}%" }})" } ?: "?"
+    var keepHeld = false
+    val result = try {
+        // From here until this is made (or has failed for good, or you answered "Make more with it?"), the app loads
+        // nothing by itself: what made room stays out (5.8.46).
+        NpuGate.creating = true
+        holdJob?.cancel()
+        val hold = makeHold.value
+        makeHold.value = null
+        val unloaded = ArrayList(hold?.unloaded.orEmpty())
+        // Kept for more, but this needs another model: the kept one goes; what it had pushed out stays out for now.
+        if (hold != null && hold.model != model) {
+            p.update("Unloading ${short(hold.model)}", null)
+            runCatching { Tools.stop(c, hold.model) }
+        }
+        try {
+            unloaded += Tools.makeRoom(c, model, p, protect).filter { it !in unloaded }
+        } catch (e: Tools.NoRoomBeside) {
+            if (unloaded.isNotEmpty()) Tools.loadBack(c, unloaded, "No room for ${short(model)}")
+            return noRoom()
+        } catch (e: Exception) {
+            if (unloaded.isNotEmpty()) runCatching { Tools.loadBack(c, unloaded, "After ${short(model)}") }
+            throw e
+        }
+        if (protect != null && model != usual) ApiLog.add("Chat: ${short(model)} makes the $what beside ${short(chatModel.orEmpty())} (Keep the chat model loaded); Create's choice is ${short(usual)}", "Chat")
+        if (protect == null) {
+            // Not beside a chat model ("Make it anyway", or the switch is off): as before, everything back at once.
+            try { make() } finally { Tools.putBack(c, model, unloaded, p) }
+        } else {
+            var second = false
+            // A second try only for what needs much of the NPU; a voice or a loop fails for other reasons.
+            val roomy = tool in setOf("image", "edit", "song")
+            val made = try {
+                try {
+                    make()
+                } catch (e: Exception) {
+                    // Failed beside the chat model: the Tiiny lets a model load into an NPU too full for it to work
+                    // (flux-3-image-klein at 94% and 97%: "upload TCIM tensor failed"). Once more with the other
+                    // models out as well: everything but the chat model, a chosen voice and this model.
+                    if (p.cancelled() || !roomy) throw e
+                    val now = Tools.loadedNow(c)
+                    val more = now.keys.filter { it !in protect && it != model }
+                    if (more.isEmpty()) throw e
+                    ApiLog.add("Chat: the $what failed with the NPU at ${level()}: ${e.message}. Making more room (${more.joinToString(", ") { short(it) }} unloaded) and trying once more", "Chat", isProblem = true)
+                    p.update("Making more room and trying once more", null)
+                    for (m in more) runCatching { Tools.stop(c, m) }
+                    unloaded += more.filter { it !in unloaded }
+                    second = true
+                    make()
                 }
-                Tools.image(c, store, model, args.optString("prompt"), "", size, null, null, emptyList(), p)
+            } catch (e: Exception) {
+                // For good (or stopped by you): the model goes and everything comes back at once.
+                val at = level()
+                // Not through a stopped job's progress (it would refuse to load anything): its own.
+                runCatching { Tools.putBack(c, model, unloaded, Progress(p.update) { false }) }
+                    .onFailure { ApiLog.add("Chat: couldn't put the models back after ${short(model)}: ${it.message}", "Chat", isProblem = true) }
+                if (p.cancelled() || !roomy) throw e
+                ApiLog.add("Chat: the $what wasn't made${if (second) ", also with more room" else ""} (NPU at $at): ${e.message}", "Chat", isProblem = true)
+                return noRoom(e.message ?: e.javaClass.simpleName, second)
             }
-            "edit_image" -> Tools.image(c, store, model, args.optString("instruction"), "", "", null, null, listOf(lastImage(id) ?: throw MediaException("There's no image in this chat to edit yet.")), p)
-            "speak" -> {
-                val caps = Tools.voiceCaps(c, model)
-                val savedSpeaker = prefs.getString("voice_speaker", null)
-                val clip = savedClip()
-                val text = args.optString("text")
-                when {
-                    caps != null && savedSpeaker != null && savedSpeaker in caps.speakers ->
-                        Tools.speech(c, store, model, text, savedSpeaker, null, null, null, "", "", p)
-                    clip != null && (caps == null || caps.clone) ->
-                        Tools.speech(c, store, model, text, null, null, clip.first, clip.second, "", "", p)
-                    caps != null && caps.speakers.isNotEmpty() ->
-                        Tools.speech(c, store, model, text, caps.speakers.first(), null, null, null, "", "", p)
-                    else -> null
-                }
+            if (made != null) ApiLog.add("Chat: the $what was made by ${short(model)} with the NPU at ${level()}" + (if (second) " (the second try, with more room)" else ""), "Chat")
+            // Something made room for it: asked before it all swaps back, so a second image doesn't load everything twice.
+            if (unloaded.isNotEmpty() && made != null) {
+                keepHeld = true
+                holdAfter(id, model, what, unloaded)
+            } else {
+                Tools.putBack(c, model, unloaded, p)
             }
-            "make_loop" -> {
-                val bpm = args.optInt("bpm", 120).let { if (it in 100..150) it else 120 }
-                Tools.loop(c, store, model, "${args.optString("tags")}, 8 bars, $bpm BPM", 8 * 4 * 60.0 / bpm, 64, 6.0, kotlin.random.Random.nextLong(0, 1L shl 31), p)
-            }
-            else -> {
-                val lyrics = args.optString("lyrics").trim()
-                val cfg = JSONObject().put("caption", args.optString("caption"))
-                    .put("generation_type", if (lyrics.isEmpty()) "bgm" else "mixed")
-                    .put("seed", kotlin.random.Random.nextLong(0, 1L shl 31))
-                if (lyrics.isNotEmpty()) cfg.put("lyrics", lyrics)
-                Tools.song(c, store, model, cfg, 30, false, null, p).entry
-            }
-        } } finally {
-            Tools.putBack(c, model, unloaded, p)
+            made
         }
     } finally {
+        if (!keepHeld) NpuGate.creating = false
         deviceBusy.set(false)
     }
     if (result == null) {
