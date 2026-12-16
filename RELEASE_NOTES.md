@@ -10,6 +10,18 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.48
+
+- **Video: the lengths a model takes.** The app offered 2, 3, 5 and 7 s for every video model. MiniMax-H3-Turbo
+  now takes only 124 to 192 frames in steps of 17 at 832 × 480 (5.2 to 8 s at 24 fps), so every length failed at
+  once ("MiniMax package supports 124..192 frames…"). Length now shows what the model takes at the chosen size, with
+  a line saying so. For another model or size the four lengths stay; when the Tiiny refuses one and names what it
+  takes, the app keeps that and the lengths change to it. A length that isn't a whole number of seconds is sent
+  with three decimals.
+- **Two sizes with the same name** ("Wide 768p" twice) show their pixels.
+- **The log holds what a video model says of itself**, once per start of the app, in full.
+- The NAS agent stays at 2.9.16.
+
 ## What's new in 5.8.47
 
 - **Chat: images in the model's own sizes.** Chat asked every image model for the same sizes (landscape 1024 × 768,
