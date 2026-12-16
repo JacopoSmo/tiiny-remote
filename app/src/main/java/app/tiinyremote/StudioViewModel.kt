@@ -797,6 +797,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     val suggestions: StateFlow<Map<String, List<String>>> = _suggestions.asStateFlow()
 
     internal val _helper = MutableStateFlow<String?>(null) // what a helper is doing, while it runs
+    /** For the next helper only: the model its caller chose, and the page "Go to job" leads to. */
+    internal var helperWish: Pair<String, String> = "" to ""
     val helper: StateFlow<String?> = _helper.asStateFlow()
 
     internal val _openTool = MutableStateFlow<String?>(null)

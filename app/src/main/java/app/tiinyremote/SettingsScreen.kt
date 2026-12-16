@@ -153,7 +153,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔑" to "New key for the NAS agent (Automate → Connectors): a new token and certificate",
         "🔋" to "Battery saver: the app checks less often",
         "👆" to "Greyed out? Tap it: it says why",
-        "↗" to "Shared from another app (Share → Tiiny Remote)",
+        "↗" to "Shared from another app (Share → Tiiny Remote); Go to job (what a model is doing)",
         "↕" to "A to Z: lists in alphabetical order (What's new)",
         "🎚" to "Mode (Chat options): how the chat answers",
         "📌" to "Keep chat model (Chat options): what the chat makes doesn't unload the chat model",

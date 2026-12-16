@@ -33,6 +33,9 @@ import app.tiinyremote.StudioViewModel.ChatSpeed
  * loaded for the job (making room) with your models put back afterwards, like Tiiny Studio does.
  */
 internal fun StudioViewModel.helperRun(label: String, tool: String, models: List<ModelInfo>, fits: (ModelInfo) -> Boolean, block: (DeviceClient, String) -> String, onDone: (String) -> Unit) {
+    // What the caller wished for this one run (Translate's own model menus, and where "Go to job" leads).
+    val (prefer, goTo) = helperWish
+    helperWish = "" to ""
     if (_helper.value != null) { note("Wait a moment: ${_helper.value}"); return }
     val fitting = models.filter(fits)
     // Writing helpers use the fast helper model when it's loaded.
@@ -41,7 +44,7 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
     // Switched off in the chat menu: the helper isn't used even if it's loaded (unless it's the only model there is).
     val off = cfgNow.helperModel.takeIf { !cfgNow.helperOn && it.isNotBlank() }
     val ok = if (off != null && fitting.any { it.id != off }) fitting.filter { it.id != off } else fitting
-    val model = ok.firstOrNull { it.running && it.id == fast } ?: ok.firstOrNull { it.running && it.id == pick(tool) } ?: ok.firstOrNull { it.running }
+    val model = fitting.firstOrNull { prefer.isNotBlank() && it.id == prefer } ?: ok.firstOrNull { it.running && it.id == fast } ?: ok.firstOrNull { it.running && it.id == pick(tool) } ?: ok.firstOrNull { it.running }
         ?: ok.firstOrNull { it.id == pick(tool) } ?: ok.firstOrNull()
     if (model == null) {
         note(
@@ -74,7 +77,7 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
             val out = withContext(Dispatchers.IO) {
                 val c = client()
                 val p = Progress(update = { m, _ -> Work.step(m); _helper.value = m }, cancelled = { false })
-                Work.job(model.id, label.trimEnd('…', '.', ' ')) {
+                Work.job(model.id, label.trimEnd('…', '.', ' '), goTo) {
                     val unloaded = Tools.makeRoom(c, model.id, p)
                     try {
                         _helper.value = label
@@ -166,7 +169,10 @@ fun StudioViewModel.translateFull(text: String, from: String, to: String, models
     // In parts, one after another (5.8.24: everything after the first 16,000 characters was dropped without a word).
     val parts = translateParts(text)
     val label = "Translating into $to…"
-    helperRun(label, "chat", models, { it.isChat && it.running }, { c, m ->
+    // Translate's own choice (5.8.53), loaded for the job if it isn't; without one, a loaded chat model as before.
+    val chosen = setting("translate.model", "").takeIf { id -> models.any { it.id == id && it.isChat } }.orEmpty()
+    helperWish = chosen to "translate"
+    helperRun(label, "chat", models, { it.isChat && (it.running || it.id == chosen) }, { c, m ->
         var lang = from
         val out = StringBuilder()
         for ((i, part) in parts.withIndex()) {
@@ -207,14 +213,17 @@ internal fun translateParts(text: String, most: Int = 6_000): List<String> {
  * model (loaded for it if needed, your models put back after). Then translated like any text.
  */
 fun StudioViewModel.translatePhoto(image: String, to: String, models: List<ModelInfo>, onDone: (Pair<String, String>) -> Unit) {
-    val vision = models.any { it.isChat && it.seesImages && it.running }
+    // Translate's own reader (5.8.53): a read-text model, or a chat model that sees images.
+    val reader = models.firstOrNull { it.id == setting("translate.reader", "") && (it.isOcr || (it.isChat && it.seesImages)) }
+    val vision = if (reader != null) !reader.isOcr else models.any { it.isChat && it.seesImages && it.running }
     val next: (String) -> Unit = { text ->
         // After this helper has finished: one helper runs at a time.
         viewModelScope.launch {
             if (text.isBlank()) note("No text found in the photo.") else translateFull(text, "", to, models, onDone)
         }
     }
-    if (vision) helperRun("Reading the photo…", "describe", models, { it.isChat && it.seesImages && it.running }, { c, m ->
+    helperWish = reader?.id.orEmpty() to "translate"
+    if (vision) helperRun("Reading the photo…", "describe", models, { it.isChat && it.seesImages && (it.running || it.id == reader?.id) }, { c, m ->
         Tools.describe(c, store, m, image, "Write out all the text in this image exactly as it is, line by line, keeping the layout " +
             "(e.g. a menu's dishes with their prices). Only the text, no comments.", Progress({ _, _ -> }, { false })).text
     }, next)
@@ -225,6 +234,7 @@ fun StudioViewModel.translatePhoto(image: String, to: String, models: List<Model
 
 /** Speech for Translate: transcribed by the ASR model (loaded if needed, your models put back), then translated. */
 fun StudioViewModel.translateSpeech(audio: PickedAudio, to: String, models: List<ModelInfo>, onDone: (Pair<String, String>) -> Unit) {
+    helperWish = setting("translate.listener", "").takeIf { id -> models.any { it.id == id && it.isAsr } }.orEmpty() to "translate"
     helperRun("Listening…", "transcribe", models, { it.isAsr }, { c, m ->
         audio.noted(Tools.transcribe(c, store, m, audio.bytes, audio.mime, audio.name, "", Progress({ _, _ -> }, { false })).text)
     }) { text ->

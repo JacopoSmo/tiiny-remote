@@ -87,4 +87,35 @@ class WorkTest {
         assertEquals(false, modelKind("mesh_preview"))
         assertEquals(false, modelKind(""))
     }
+
+    /** 5.8.53: an automation on the phone is held across threads and shows by kind and name. */
+    @Test fun automationHeld() {
+        val id = Work.hold("Agent", "Morning briefing is running", "automations")
+        try {
+            // Its unlabelled requests belong to it and tell it the model.
+            val seen = Work.track("/v1/chat/completions", JSONObject().put("model", "org/chat-model")) { Work.now("org/chat-model") }
+            assertEquals(1, seen.size)
+            Work.stepOf(id, "Searching the web")
+            val line = Work.now("org/chat-model").single()
+            assertEquals("Agent: Morning briefing is running · Searching the web · for 3 s", WorkText.own(line, " · for 3 s"))
+            assertEquals("automations", WorkText.goOf(line))
+            assertEquals(true, Work.busy("org/chat-model"))
+        } finally {
+            Work.release(id)
+        }
+        assertEquals(false, Work.busy("org/chat-model"))
+    }
+
+    @Test fun whereAJobRuns() {
+        assertEquals("chat", WorkText.goOf(Work.Running("m", "Chat: holiday plans", 0)))
+        assertEquals("code", WorkText.goOf(Work.Running("m", "Code: working on a project", 0)))
+        assertEquals("test", WorkText.goOf(Work.Running("m", "Quality test: grading Code", 0)))
+        assertEquals("create", WorkText.goOf(Work.Running("m", "Video: a cat", 0, go = "create")))
+        assertEquals("", WorkText.goOf(Work.Running("m", "an image", 0)))
+    }
+
+    @Test fun namesWrapAtHyphens() {
+        assertEquals("Qwen-\u200BImage-\u200B2.\u200B1-\u200BUncensored", WorkText.breakable("Qwen-Image-2.1-Uncensored"))
+        assertEquals("d3-\u200Blite", WorkText.breakable("d3-lite"))
+    }
 }

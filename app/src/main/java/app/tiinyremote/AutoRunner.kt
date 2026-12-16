@@ -35,7 +35,17 @@ object AutoRunner {
 
     private val sourceLabels = mapOf("web" to "web search", "news" to "news", "calendar" to "calendar", "email" to "email")
 
-    suspend fun run(ctx: Context, a: Automation, progress: (String) -> Unit = {}): AutoRun = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    /** Runs it, listed for ⏳ while it does as "Agent: name is running" or "Process: name is running" (5.8.53). */
+    suspend fun run(ctx: Context, a: Automation, progress: (String) -> Unit = {}): AutoRun {
+        val held = Work.hold(if (a.kind == "agent") "Agent" else "Process", "${a.name.ifBlank { "unnamed" }} is running", "automations")
+        try {
+            return runNow(ctx, a) { step -> Work.stepOf(held, step); progress(step) }
+        } finally {
+            Work.release(held)
+        }
+    }
+
+    private suspend fun runNow(ctx: Context, a: Automation, progress: (String) -> Unit): AutoRun = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val app = ctx.applicationContext
         val started = System.currentTimeMillis()
         val steps = ArrayList<String>()

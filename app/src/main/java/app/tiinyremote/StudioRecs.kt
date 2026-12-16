@@ -150,7 +150,7 @@ fun StudioViewModel.run(tool: String, about: String = "", block: (DeviceClient, 
         try {
             // The result is stored right where it's made, so it's kept even if the screen goes away meanwhile.
             val entry = withContext(Dispatchers.IO) {
-                Work.job("", workTitle(toolTitle(tool), about)) { block(client(), store, progress, rj).also { store.add(it) } }
+                Work.job("", workTitle(toolTitle(tool), about), "create") { block(client(), store, progress, rj).also { store.add(it) } }
             }
             LoadAhead.note(getApplication(), entry.model, entry.model.substringAfterLast('/'))
             _results.value = store.all()

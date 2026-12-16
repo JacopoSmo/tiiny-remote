@@ -223,6 +223,7 @@ fun AppRoot(vm: MainViewModel) {
             "alwaysready" -> { goTab(4); Nav.focus.value = "ready" }
             // Next steps after an error (NextStep).
             "systemtest" -> { goTab(10); Nav.focus.value = "system" }
+            "test" -> goTab(10) // "Go to job" for a running test
             "models" -> goTab(0)
             "start" -> goTab(9)
             "vpn" -> { goTab(4); Nav.focus.value = "vpn" }

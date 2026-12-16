@@ -113,8 +113,12 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         }
     }
 
-    val chatReady = s.models.any { it.isChat && it.running }
-    val visionReady = s.models.any { it.isChat && it.seesImages && it.running }
+    // Translate's own model choices ("" = automatic).
+    var translator by remember { mutableStateOf(st.setting("translate.model", "")) }
+    var reader by remember { mutableStateOf(st.setting("translate.reader", "")) }
+    var listener by remember { mutableStateOf(st.setting("translate.listener", "")) }
+    val chatReady = s.models.any { it.isChat && (it.running || it.id == translator) }
+    val visionReady = s.models.any { it.isChat && it.seesImages && (it.running || it.id == reader) }
     val hasOcr = s.models.any { it.isOcr }
     val hasAsr = s.models.any { it.isAsr }
     val needs = when {
@@ -129,6 +133,14 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
             listOf("photo" to choiceLabel("📷", "Photo"), "voice" to choiceLabel("👂", "Speech"), "text" to choiceLabel("Aa", "Text")),
             mode,
         ) { mode = it; st.setSetting("translate.mode", it); result = null; error = null }
+        // The models this translation uses (5.8.53), fitting the source; "Automatic" is how it chose before.
+        // A model that isn't loaded is loaded for the job, and your models go back afterwards.
+        fun menu(of: List<ModelInfo>) = listOf("" to "Automatic") + of.filter { it.id !in s.unavailable }.sortedBy { it.name.lowercase() }
+            .map { it.id to it.name.substringAfterLast('/') + if (it.running) " · loaded" else "" }
+        if (mode == "photo") SettingDropdown("Reading model", menu(s.models.filter { it.isOcr || (it.isChat && it.seesImages) }), reader) { reader = it; st.setSetting("translate.reader", it) }
+        if (mode == "voice") SettingDropdown("Listening model", menu(s.models.filter { it.isAsr }), listener) { listener = it; st.setSetting("translate.listener", it) }
+        SettingDropdown("Translating model", menu(s.models.filter { it.isChat }), translator) { translator = it; st.setSetting("translate.model", it) }
+        Explain("Automatic: a loaded chat model translates" + (if (mode == "photo") ", and a loaded chat model that sees images reads the photo, else a Read text (OCR) model" else if (mode == "voice") ", and a Transcribe (ASR) model listens" else "") + ". A model chosen here that isn't loaded is loaded for the job; your models go back afterwards.")
         // From → To, with a swap.
         // Side by side where both fit; on a narrow phone or with big text, From (with ⇄) above To (5.8.41: each was
         // left 71 dp and read "From: Det…").
