@@ -19,4 +19,25 @@ class FreshLineTest {
             "A tap now: A would rewrite Summary, Reasoning; B would rewrite Translation; 1 task stays.",
             freshLine(listOf("A" to listOf("Summary", "Reasoning"), "B" to listOf("Translation")), "Arete", 4),
         )
+
+    @Test fun restingTaskNamed() {
+        val rest = "Summary rests until the automatic renewal (about 15 Jan)"
+        assertEquals("A tap now: nothing would be written. $rest; the other tasks' writers are still the best at them.", freshLine(emptyList(), "Arete", 5, rest))
+        assertEquals("A tap now: A would rewrite Code; 4 tasks stay. $rest.", freshLine(listOf("A" to listOf("Code")), "Arete", 5, rest))
+    }
+
+    @Test fun restsForThirtyDays() {
+        val day = 86_400_000L
+        assertEquals(true, QualityMath.rests(1_000L, 1_000L + 29 * day, 30))
+        assertEquals(false, QualityMath.rests(1_000L, 1_000L + 30 * day, 30))
+        assertEquals(false, QualityMath.rests(0L, 5 * day, 30))   // never written anew
+    }
+
+    /** Chat's image sizes for a model that lists none: Create's own, in multiples of 64 at about 1024 × 1024. */
+    @Test fun chatSizesAsCreate() {
+        assertEquals("1024x1024", chatImageSize(null, ""))
+        assertEquals("1152x896", chatImageSize(null, "landscape"))
+        assertEquals("896x1152", chatImageSize(null, "portrait"))
+        assertEquals("1344x768", chatImageSize(null, "wide"))
+    }
 }

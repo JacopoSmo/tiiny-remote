@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.47" to listOf(
+            Item("🖼", "Chat images in the model's own sizes", "Landscape, portrait and wide are asked for in the sizes Create offers for the model; one model returned noise for 1024 × 768.", "chat", "Chat"),
+            Item("✦", "A renewed Quality task rests", "Written anew, a task isn't rewritten again until the automatic renewal; the line under Writer names it.", "test", "Test"),
+            Item("♻", "Make more: 5 minutes after Yes too", "Kept for more, the model swaps back after 5 minutes without a next creation."),
+        ),
         "5.8.46" to listOf(
             Item("♻", "Make more with it?", "After an image, an edit or a song for which models were unloaded, Chat asks before they swap back. No answer in 5 minutes counts as No.", "chat", "Chat"),
             Item("📌", "A second try with more room", "Beside the chat model, a failed image is tried once more with the other models unloaded; the card gives the Tiiny's reason."),

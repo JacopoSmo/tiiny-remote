@@ -10,6 +10,26 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.47
+
+- **Chat: images in the model's own sizes.** Chat asked every image model for the same sizes (landscape 1024 × 768,
+  portrait 768 × 1024, wide 1024 × 576). flux-3-image-klein returned an image of pure noise for 1024 × 768, without
+  an error, and proper images at 1024 × 1024 and 1152 × 896. Chat now works the size out as Create does: from the
+  sizes the model lists, else in multiples of 64 at about 1024 × 1024 pixels (landscape 1152 × 896, portrait
+  896 × 1152, wide 1344 × 768). The log names the size asked for.
+- **Quality test: a task written anew rests until the automatic renewal.** A task whose new writer didn't come top
+  on it was written again at the next tap, each time with a round of answers by every model (Summary, twice in one
+  day). It now rests for 30 days, the time between automatic renewals; the line under Writer names it and the date.
+  A writer you pick with Whole set on still writes everything.
+- **The automatic renewal counts from the last renewal.** A set renewed task by task keeps its date, so once it was
+  30 days old it counted as due again after every renewal. It is now due 30 days after the last one, whole or by
+  a task.
+- **♻ Make more with it?: 5 minutes after Yes as well** (it was 10): kept for more and no next creation, the model
+  is unloaded and the others come back.
+- **Suggestions while the helper is unloaded** for a creation come from the chat model (they failed with "is not
+  loaded").
+- The NAS agent stays at 2.9.16.
+
 ## What's new in 5.8.46
 
 - **An image beside the chat model: a second try with more room.** The Tiiny lets an image model load into an NPU

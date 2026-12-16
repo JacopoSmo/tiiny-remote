@@ -113,6 +113,23 @@ private fun shapesFor(m: ModelInfo?): Pair<Boolean, List<Shape>> {
     return true to shapes.sortedWith(compareBy<Shape>({ skew(it) }, { -(it.w.toDouble() / it.h) }))
 }
 
+/**
+ * The size Chat asks for (5.8.47): worked out as Create does, from the model's own sizes or in multiples of 64 at
+ * about 1024 × 1024 pixels. Chat asked every model for 1024 × 768; flux-3-image-klein returned noise for that size
+ * (and proper images at 1024 × 1024 and 1152 × 896, the sizes Create offers).
+ */
+internal fun chatImageSize(m: ModelInfo?, shape: String): String {
+    val want = when (shape) { "portrait" -> "3:4"; "landscape" -> "4:3"; "wide" -> "16:9"; else -> "1:1" }
+    val (verified, shapes) = shapesFor(m)
+    // A model that lists its sizes may not have this shape: the nearest one it has.
+    val aspect = if (!verified || shapes.any { it.id == want }) want else {
+        val (a, b) = want.split(":").map { it.toDouble() }
+        shapes.minBy { Math.abs(Math.log(it.w.toDouble() / it.h / (a / b))) }.id
+    }
+    val (w, h) = sizeFor(verified, shapes, aspect, 1024, null)
+    return "${w}x$h"
+}
+
 /** The size to ask for: the verified size nearest the resolution, or the shape at about res × res pixels in multiples of 64. */
 private fun sizeFor(verified: Boolean, shapes: List<Shape>, aspect: String, res: Int, src: PickedImage?): Pair<Int, Int> {
     if (verified) {

@@ -110,6 +110,9 @@ data class QualityRecord(
 }
 
 object QualityMath {
+    /** Does a task written anew at [at] still rest at [now]? For [days] days, the time between automatic renewals. */
+    fun rests(at: Long, now: Long, days: Int): Boolean = at > 0 && now - at < days * 86_400_000L
+
     const val ANSWER_SYSTEM = "You are a helpful assistant. Answer the task as well as you can."
 
     /** The first Reference (until 5.8.26): kept so its results still read with their tasks. */

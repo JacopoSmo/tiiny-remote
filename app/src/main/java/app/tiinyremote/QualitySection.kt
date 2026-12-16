@@ -184,7 +184,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         }
         Text(
             when {
-                chosen == null -> "Each task is written anew by the model best at it; a task whose writer is still the best stays."
+                chosen == null -> "Each task is written anew by the model best at it; a task whose writer is still the best stays, and one written anew rests until the automatic renewal ($FRESH_DAYS days)."
                 whole -> "${chosen!!.name} writes every task of the next set and grades them; its own answers by the second best."
                 else -> "Task by task as usual; ${chosen!!.name} writes where there's no clear best (a tie, or the first set)."
             },
