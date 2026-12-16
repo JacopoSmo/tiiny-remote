@@ -236,7 +236,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
             val id = model!!.id
             val t = script
             val l = lang
-            st.run("speech") { cl, store, p, _ -> Tools.dialogue(cl, store, id, t, l, p) }
+            st.run("speech", t) { cl, store, p, _ -> Tools.dialogue(cl, store, id, t, l, p) }
         }
         return
     }
@@ -359,7 +359,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
         val lang = language
         val ins = if (saved != null) instruct else ""
         st.saveVoice(ref, rt, sp) // the chat's "speak" uses the voice last used here
-        st.run("speech") { cl, store, p, _ -> Tools.speech(cl, store, id, t, sp, ds, ref, rt, lang, ins, p) }
+        st.run("speech", t) { cl, store, p, _ -> Tools.speech(cl, store, id, t, sp, ds, ref, rt, lang, ins, p) }
     }
 }
 
@@ -531,7 +531,7 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         val stp = steps.toInt()
         val cf = cfg.toDouble()
         val sd = seedOf(seed)
-        st.run("loop") { c, store, p, _ -> Tools.loop(c, store, id, pr, secs, stp, cf, sd, p) }
+        st.run("loop", pr) { c, store, p, _ -> Tools.loop(c, store, id, pr, secs, stp, cf, sd, p) }
     }
 }
 

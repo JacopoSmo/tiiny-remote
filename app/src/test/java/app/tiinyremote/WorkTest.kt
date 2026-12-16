@@ -40,4 +40,51 @@ class WorkTest {
         assertTrue(t, "No name given (OpenAI-style API" in t)
         assertTrue(t, "Idle" !in t)
     }
+
+    /** 5.8.52: a job is listed for its whole run, with what for and how far; its requests aren't listed again. */
+    @Test fun jobListedForItsRun() {
+        val seen = Work.job("x/video-model", "Video: a cat") {
+            Work.step("rendering, 50%")
+            // A request inside the job belongs to it.
+            Work.track("/v1/videos", org.json.JSONObject().put("model", "x/video-model")) { Work.now("x/video-model") }
+        }
+        assertEquals(1, seen.size)
+        assertEquals("Video: a cat", seen[0].what)
+        assertEquals("rendering, 50%", seen[0].step)
+        assertEquals("This app: Video: a cat · rendering, 50% · for 5 s", WorkText.own(seen[0], " · for 5 s"))
+        assertEquals(false, Work.busy("x/video-model")) // over: nothing left
+    }
+
+    @Test fun jobLearnsItsModel() {
+        Work.job("", "Image: a cat") {
+            assertEquals(false, Work.busy("org/image-model"))
+            Work.model("org/image-model")
+            assertEquals(true, Work.busy("org/image-model"))
+            assertEquals(true, Work.busy("image-model"))
+        }
+    }
+
+    @Test fun tiinysFillerIsNotAKind() {
+        assertEquals(null, WorkText.kindSaid(Work.Task("API", "API", null, 0)))
+        assertEquals(null, WorkText.kindSaid(Work.Task(Work.IMAGE_APP_ID, "tiinyremote", null, 0)))
+        assertEquals(null, WorkText.kindSaid(Work.Task("API", "work", null, 0)))
+        assertEquals("video", WorkText.kindSaid(Work.Task("API", "video", null, 0)))
+        assertEquals(true, WorkText.unnamed(Work.Task("API", "x", null, 0)))
+        assertEquals(false, WorkText.unnamed(Work.Task(Work.NAS_APP_ID, "x", null, 0)))
+    }
+
+    @Test fun titles() {
+        assertEquals("Image", workTitle("Image", "  "))
+        assertEquals("Image: a cat", workTitle("Image", " a  cat "))
+        assertEquals("Video: " + "a".repeat(40) + "…", workTitle("Video", "a".repeat(60)))
+    }
+
+    /** 3D: the export stage's model is never the texture stage's material. */
+    @Test fun modelKinds() {
+        assertEquals(true, modelKind("shape"))
+        assertEquals(true, modelKind("geometry"))
+        assertEquals(false, modelKind("material"))
+        assertEquals(false, modelKind("mesh_preview"))
+        assertEquals(false, modelKind(""))
+    }
 }

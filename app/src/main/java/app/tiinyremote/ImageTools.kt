@@ -525,7 +525,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         // while the image is being made: the switch beside ■ Stop on the progress card).
         val every = if (livePreview) 4 else 8
         Tools.showPreview.value = livePreview
-        st.run(tool) { c, store, p, _ -> Tools.image(c, store, mid, pr, neg, size, stp, sd, srcs, p, count, g, every) }
+        st.run(tool, pr) { c, store, p, _ -> Tools.image(c, store, mid, pr, neg, size, stp, sd, srcs, p, count, g, every) }
     }
 }
 

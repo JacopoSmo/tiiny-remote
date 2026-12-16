@@ -197,6 +197,7 @@ object Tools {
      * thrown and what had made room so far is loaded back.
      */
     fun makeRoom(c: DeviceClient, target: String, p: Progress, protect: Set<String>? = null): List<String> {
+        Work.model(target) // the job this belongs to works with this model from here on
         if (target in runningIds(c)) return emptyList()
         val unloaded = ArrayList<String>()
         for (round in 0 until 4) {

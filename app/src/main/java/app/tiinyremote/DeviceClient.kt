@@ -270,7 +270,11 @@ class DeviceClient(url: String, private val key: String) {
      * onEvent(event, data) for each; the Reply is the error answer when it wasn't 2xx (then no events came), else
      * an empty 200.
      */
-    fun sse(path: String, body: JSONObject, timeoutSec: Int, stop: () -> Boolean, onEvent: (String, String) -> Unit): Reply = NpuGate.work {
+    fun sse(path: String, body: JSONObject, timeoutSec: Int, stop: () -> Boolean, onEvent: (String, String) -> Unit): Reply =
+        // Listed as the app's work like any request (5.8.52: an image with preview wasn't, so ⏳ couldn't say what for).
+        Work.track(path, body) { sseNow(path, body, timeoutSec, stop, onEvent) }
+
+    private fun sseNow(path: String, body: JSONObject, timeoutSec: Int, stop: () -> Boolean, onEvent: (String, String) -> Unit): Reply = NpuGate.work {
         val conn = open("POST", path, timeoutSec)
         try {
             val bytes = body.toString().toByteArray(Charsets.UTF_8)

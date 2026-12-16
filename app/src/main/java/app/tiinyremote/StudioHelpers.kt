@@ -73,13 +73,15 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
         try {
             val out = withContext(Dispatchers.IO) {
                 val c = client()
-                val p = Progress(update = { m, _ -> _helper.value = m }, cancelled = { false })
-                val unloaded = Tools.makeRoom(c, model.id, p)
-                try {
-                    _helper.value = label
-                    block(c, model.id)
-                } finally {
-                    Tools.putBack(c, model.id, unloaded, p)
+                val p = Progress(update = { m, _ -> Work.step(m); _helper.value = m }, cancelled = { false })
+                Work.job(model.id, label.trimEnd('…', '.', ' ')) {
+                    val unloaded = Tools.makeRoom(c, model.id, p)
+                    try {
+                        _helper.value = label
+                        block(c, model.id)
+                    } finally {
+                        Tools.putBack(c, model.id, unloaded, p)
+                    }
                 }
             }
             // Free before what comes next: a next step that is itself a helper (Photo → read, then translate)

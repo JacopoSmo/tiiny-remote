@@ -29,6 +29,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.52" to listOf(
+            Item("⏳", "Working: on what", "A tap on ⏳ now says what the app's own jobs are for and how far they are (image, video, 3D, speech, Translate), and shows a NAS job with its progress.", "models", "Models"),
+            Item("🧊", "3D: Hunyuan3D-2.1's export gets the model", "5.8.51 handed it the texture stage's material by mistake."),
+        ),
         "5.8.51" to listOf(
             Item("🧊", "3D: a face limit no longer stops Hunyuan3D-2.1", "Its simplify stage got no model to work on; the app now hands it on, and the log says what each stage passes to the next.", "create", "Create"),
         ),

@@ -373,7 +373,18 @@ internal fun StudioViewModel.pageAllowed(id: String, url: String): Boolean {
 }
 
 /** Runs one tool call for the chat model; returns (result or null, text for the model). */
+/** A chat's tool as one job of the app, so ⏳ says what the Tiiny makes and for what ("Chat: create image: a cat…"). */
 internal fun StudioViewModel.runTool(
+    id: String, c: DeviceClient, name: String, args: JSONObject, models: List<ModelInfo>, p: Progress,
+    chatModel: String? = null, anyway: Boolean = false,
+): Pair<ResultEntry?, String> {
+    if (name == "find_models") return runToolNow(id, c, name, args, models, p, chatModel, anyway)
+    val about = listOf("prompt", "instruction", "text", "tags", "description").firstNotNullOfOrNull { k -> args.optString(k).takeIf { it.isNotBlank() } }.orEmpty()
+    val said = Progress({ m, pct -> Work.step(m); p.update(m, pct) }, p.cancelled)
+    return Work.job("", workTitle("Chat: ${name.replace('_', ' ')}", about)) { runToolNow(id, c, name, args, models, said, chatModel, anyway) }
+}
+
+internal fun StudioViewModel.runToolNow(
     id: String, c: DeviceClient, name: String, args: JSONObject, models: List<ModelInfo>, p: Progress,
     /** The model answering in this chat: it stays loaded while "Keep the chat model loaded" is on. */
     chatModel: String? = null,

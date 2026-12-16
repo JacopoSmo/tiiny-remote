@@ -10,6 +10,24 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.52
+
+- **⏳ working says on what.** The app only knew what its chat-style requests were for. A video or 3D model was
+  listed for the seconds of its start, not while it rendered; an image with preview not at all; so the window
+  repeated the Tiiny's own entry ("a program without a name: API", "tiinyremote"). Now every job the app starts
+  (Create's tools, a chat's tools, Translate, dictation and the other helpers) is listed for its whole run with
+  what it's for and how far it is: "This app: Video: Singing cat on a sofa · rendering, 50% · for 3 min 55 s".
+  Chat, Code and the tests said theirs already.
+- **A NAS job shows with its progress** also when the Tiiny lists its work without a name (the agent's video,
+  image and 3D requests carry none): the window asks the NAS for its running job.
+- **⏳ shows at once** when the app starts work on a model; before it waited for the Tiiny's report, which came up
+  to a minute late for an image.
+- **3D with Hunyuan3D-2.1:** 5.8.51 handed the export stage the newest result of any name, which after the texture
+  stage was the material: the export failed with "Is a directory". It now gets the model (the simplify or shape
+  result). Shape, simplify and texture ran in a log; export is untested with this fix.
+- Not in this build: automations that run on the phone still show with a general word ("a chat request").
+- The NAS agent stays at 2.9.16.
+
 ## What's new in 5.8.51
 
 - **3D with a face limit (Hunyuan3D-2.1):** the simplify stage was refused with "Missing stage input 'mesh'": the

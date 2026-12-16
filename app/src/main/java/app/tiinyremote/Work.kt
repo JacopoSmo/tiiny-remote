@@ -18,11 +18,56 @@ object Work {
     const val IMAGE_APP_ID = "tiinyremote"
 
     /** A request of this app the Tiiny is working on: for which model, what for, since when. */
-    data class Running(val model: String, val what: String, val since: Long)
+    /** [step]: how far a long job is ("rendering, 50%"), as the job itself last said. */
+    data class Running(val model: String, val what: String, val since: Long, val step: String = "")
 
     private val label = ThreadLocal<String?>()
     private val running = ConcurrentHashMap<Long, Running>()
     private val ids = AtomicLong()
+    /** The long job this thread runs ([job]): its requests belong to it and aren't listed on their own. */
+    private val held = ThreadLocal<Long?>()
+    /** Counts up whenever the app's work starts, ends or moves to another model: what shows ⏳ follows it. */
+    val changes = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    /**
+     * Runs [block] as one job of the app, listed for its whole run with what it's for (5.8.52). Before, only single
+     * requests were listed: a video or 3D model showed for the seconds of its start and not while it rendered, and an
+     * image with preview not at all, so ⏳ said "a program without a name". [model] may be blank until [model] says it.
+     * A job inside a job counts as the outer one. [block] must stay on this thread (no suspending inside).
+     */
+    fun <T> job(model: String, what: String, block: () -> T): T {
+        if (held.get() != null) return block()
+        val id = ids.incrementAndGet()
+        running[id] = Running(model, what, System.currentTimeMillis())
+        held.set(id)
+        changes.value++
+        try {
+            return labelled(what, block)
+        } finally {
+            held.set(null)
+            running.remove(id)
+            changes.value++
+        }
+    }
+
+    /** How far this thread's job is, in the job's own words. */
+    fun step(text: String) {
+        val id = held.get() ?: return
+        running.computeIfPresent(id) { _, r -> r.copy(step = text) }
+    }
+
+    /** The model this thread's job works with (known once it's chosen or loaded). */
+    fun model(modelId: String) {
+        val id = held.get() ?: return
+        if (modelId.isBlank() || running[id]?.model == modelId) return
+        running.computeIfPresent(id) { _, r -> r.copy(model = modelId) }
+        changes.value++
+    }
+
+    /** True while the app itself has work on [modelId]: ⏳ shows at once, before the Tiiny reports it. */
+    fun busy(modelId: String): Boolean = running.values.any { it.model.isNotBlank() && same(it.model, modelId) }
+
+    private fun same(a: String, b: String) = a == b || a.substringAfterLast('/') == b.substringAfterLast('/')
 
     /** Runs [block] with the app's requests in it labelled [what] (they run on this thread, as all requests here do). */
     fun <T> labelled(what: String, block: () -> T): T {
@@ -43,18 +88,25 @@ object Work {
     /** Notes a request to [path] for the model in [body] while [block] runs. */
     fun <T> track(path: String, body: JSONObject?, block: () -> T): T {
         val model = body?.optString("model").orEmpty()
+        // Inside a job: the request is part of it (and tells it its model, if the job didn't know yet).
+        if (held.get() != null) {
+            this.model(model)
+            return block()
+        }
         val id = ids.incrementAndGet()
         running[id] = Running(model, label.get() ?: whatOf(path), System.currentTimeMillis())
+        changes.value++
         try {
             return block()
         } finally {
             running.remove(id)
+            changes.value++
         }
     }
 
     /** The app's requests at work now, for [modelId] (all of them when blank), oldest first. */
     fun now(modelId: String = ""): List<Running> =
-        running.values.filter { modelId.isBlank() || it.model.isBlank() || it.model == modelId }.sortedBy { it.since }
+        running.values.filter { modelId.isBlank() || it.model.isBlank() || same(it.model, modelId) }.sortedBy { it.since }
 
     internal fun whatOf(path: String): String = when {
         "chat/completions" in path -> "a chat request (a helper job, or a tool)"

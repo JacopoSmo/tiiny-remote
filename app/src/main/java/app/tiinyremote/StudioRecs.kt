@@ -111,8 +111,15 @@ fun StudioViewModel.reviewRecommendationsTonight(store: List<StoreModel>, models
     }
 }
 
+/** A job's line for ⏳: its task and the start of what it's made from ("Image: Singing cat on a sofa…"). */
+internal fun workTitle(task: String, about: String): String {
+    val a = about.trim().replace(Regex("\\s+"), " ")
+    return if (a.isEmpty()) task else "$task: " + if (a.length > 40) a.take(40).trimEnd() + "…" else a
+}
+
 /** Runs a tool in the background; its result lands in the library. */
-fun StudioViewModel.run(tool: String, block: (DeviceClient, ResultStore, Progress, RemoteJob) -> ResultEntry) {
+/** [about]: what it's made from (the start of the prompt or text), said when ⏳ is tapped. */
+fun StudioViewModel.run(tool: String, about: String = "", block: (DeviceClient, ResultStore, Progress, RemoteJob) -> ResultEntry) {
     // A job writes its result on the Tiiny first: under 2 GB free it can fail half-way (as Tiiny Studio checks).
     Stats.freeGb?.let { free ->
         if (free < 2.0) {
@@ -134,12 +141,17 @@ fun StudioViewModel.run(tool: String, block: (DeviceClient, ResultStore, Progres
     _job.value = JobUi(tool, true, "Starting…")
     viewModelScope.launch {
         val progress = Progress(
-            update = { m, pct -> _job.update { it?.copy(message = m, percent = pct ?: it.percent) } },
+            update = { m, pct ->
+                Work.step(if (pct != null) "$m, $pct%" else m)
+                _job.update { it?.copy(message = m, percent = pct ?: it.percent) }
+            },
             cancelled = { cancelled.get() },
         )
         try {
             // The result is stored right where it's made, so it's kept even if the screen goes away meanwhile.
-            val entry = withContext(Dispatchers.IO) { block(client(), store, progress, rj).also { store.add(it) } }
+            val entry = withContext(Dispatchers.IO) {
+                Work.job("", workTitle(toolTitle(tool), about)) { block(client(), store, progress, rj).also { store.add(it) } }
+            }
             LoadAhead.note(getApplication(), entry.model, entry.model.substringAfterLast('/'))
             _results.value = store.all()
             _job.value = JobUi(tool, false, "Done", 100, null, entry)
