@@ -408,6 +408,19 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The Gallery's marked results saved to the phone (5.8.50): their files; a result that is only text has none. */
+    fun saveManyToPhone(list: List<ResultEntry>) {
+        val names = list.flatMap { it.files }
+        if (names.isEmpty()) {
+            note("These results are text: use Share or Copy.")
+            return
+        }
+        viewModelScope.launch {
+            val where = withContext(Dispatchers.IO) { names.mapNotNull { store.saveToPhone(it) } }
+            note(if (where.isNotEmpty()) "Saved ${where.size} of ${names.size} to ${where.distinct().joinToString(" and ")}" else "Saving needs Android 10 or newer: use Share instead.")
+        }
+    }
+
     fun share(e: ResultEntry) = store.share(e)
 
     fun shareMany(list: List<ResultEntry>) = store.shareMany(list)

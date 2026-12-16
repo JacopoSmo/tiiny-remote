@@ -97,6 +97,37 @@ internal fun sizeLabels(canvases: List<String>): List<Pair<String, String>> {
     return l.map { (c, n) -> c to if ((count[n] ?: 0) > 1) "$n · ${c.replace("x", " × ")}" else n }
 }
 
+/** A size's format: Square, Tall or Wide ("832x480" → Wide). */
+internal fun videoFormat(c: String): String {
+    val (w, h) = c.split("x").map { it.toIntOrNull() ?: 0 }.let { it.getOrElse(0) { 0 } to it.getOrElse(1) { 0 } }
+    return if (w == h) "Square" else if (w > h) "Wide" else "Tall"
+}
+
+/** A size's resolution: its shorter side ("832x480" → 480). */
+internal fun videoRes(c: String): Int = c.split("x").mapNotNull { it.toIntOrNull() }.minOrNull() ?: 0
+
+/** The formats the model's sizes come in, A to Z. */
+internal fun videoFormats(canvases: List<String>): List<String> = canvases.map { videoFormat(it) }.distinct().sorted()
+
+/** The resolutions of one format, smallest first: size → "480p"; two sizes with one resolution get their pixels added. */
+internal fun videoResolutions(canvases: List<String>, format: String): List<Pair<String, String>> {
+    val l = canvases.filter { videoFormat(it) == format }.distinct().sortedBy { videoRes(it) }
+    val count = l.groupingBy { videoRes(it) }.eachCount()
+    return l.map { c -> c to if ((count[videoRes(c)] ?: 0) > 1) "${videoRes(c)}p · ${c.replace("x", " × ")}" else "${videoRes(c)}p" }
+}
+
+/** The size for a format: the one at [res] if the format has it, else the format's smallest. */
+internal fun videoPick(canvases: List<String>, format: String, res: Int): String {
+    val l = canvases.filter { videoFormat(it) == format }.sortedBy { videoRes(it) }
+    return l.firstOrNull { videoRes(it) == res } ?: l.firstOrNull() ?: canvases.first()
+}
+
+/** A frame count as seconds, to one decimal and without a needless ".0" (124 at 24 → "5.2", 192 → "8"). */
+internal fun videoSecondsLabel(frames: Int, fps: Int): String {
+    val tenths = Math.round(frames * 10.0 / fps.coerceAtLeast(1))
+    return if (tenths % 10 == 0L) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}"
+}
+
 internal fun videoLengths(saved: Int): List<Int> = (listOf(2, 3, 5, 7) + saved).filter { it > 0 }.distinct().sorted()
 
 internal fun videoEstimate(size: String, seconds: Int, steps: Int): Double {
@@ -170,20 +201,28 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     }
     ImagePickerRow(images, 1, st) { images = it }
 
-    Text("Size", style = MaterialTheme.typography.labelLarge)
-    Chips(sizeLabels(canvases), sz) { size = it; st.setSetting("video.size", it) }
+    // Format, then Resolution (5.8.50): the size in pixels follows from the two and is shown, not picked from a list.
+    val format = videoFormat(sz)
+    Text("Format", style = MaterialTheme.typography.labelLarge)
+    Chips(videoFormats(canvases).map { it to it }, format) { f -> videoPick(canvases, f, videoRes(sz)).let { size = it; st.setSetting("video.size", it) } }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Resolution", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        Text(sz.replace("x", " × ") + " pixels", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Chips(videoResolutions(canvases, format), sz) { size = it; st.setSetting("video.size", it) }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(if (frames != null) "Length in frames" else "Length", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        Text("Length", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
         // The frame rate only when the model states it (24 was shown for every model, said or not).
-        Text(listOfNotNull("$fps fps".takeIf { info?.fpsSaid == true }, "with sound".takeIf { audio }).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(listOfNotNull("$fps frames a second".takeIf { info?.fpsSaid == true }, "with sound".takeIf { audio }).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (frames != null && rule != null) {
-        // The model counts its length in frames and says which counts it takes: those, nothing else.
-        Chips(allowed.map { "$it" to "$it" }, "$frames") { framesSel = it; st.setSetting("video.frames", it) }
+        // The model counts its length in frames and says which counts it takes: those, each with its seconds.
+        val said = info?.fpsSaid == true
+        Chips(allowed.map { "$it" to "${if (said) "" else "~"}${videoSecondsLabel(it, fps)} s · $it frames" }, "$frames") { framesSel = it; st.setSetting("video.frames", it) }
         Text(
-            "${model?.name ?: "This model"} counts a clip's length in frames and takes ${rule.min} to ${rule.max} at this size, in steps of ${rule.step} " +
-                "(about ${videoSecondsBeside(rule.min)} to ${videoSecondsBeside(allowed.last())} s if it plays 24 a second; it doesn't say).",
+            "${model?.name ?: "This model"} counts a clip's length in frames and takes ${rule.min} to ${allowed.last()} at this size, in steps of ${rule.step}. " +
+                if (said) "The seconds follow from its $fps frames a second." else "It doesn't say how many it plays a second: the seconds are reckoned at 24.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {

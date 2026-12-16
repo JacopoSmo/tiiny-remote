@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.50" to listOf(
+            Item("🎬", "Videos show their picture", "MiniMax-H3-Turbo's clips played black with sound. The app has its own player now: tap a video to pause or play it.", "gallery", "Gallery"),
+            Item("🎬", "Video: Format, Resolution, Length", "Choose Square, Tall or Wide, then 480p or 768p; Length shows seconds and frames.", "create", "Create"),
+            Item("⤓", "Save to phone in the Gallery", "In a result's full view, and for several marked ones at once.", "gallery", "Gallery"),
+        ),
         "5.8.49" to listOf(
             Item("🎬", "Video length in frames", "MiniMax-H3-Turbo counts a clip in frames; Length offers the counts it lists, and the app finds out how the Tiiny wants them named.", "create", "Create"),
             Item("📌", "flux-3-image-klein counted at 36%", "It takes more of the NPU than it registers; the app now makes enough room before the first try."),

@@ -44,4 +44,31 @@ class VideoRuleTest {
             sizeLabels(listOf("1280x768", "832x480", "1344x768")),
         )
     }
+
+    /** 5.8.50: Format, then Resolution; the size follows. */
+    @Test fun formatAndResolution() {
+        val c = listOf("832x480", "480x832", "1344x768", "768x1344", "640x640")
+        assertEquals(listOf("Square", "Tall", "Wide"), videoFormats(c))
+        assertEquals("Wide", videoFormat("832x480"))
+        assertEquals("Tall", videoFormat("480x832"))
+        assertEquals(480, videoRes("480x832"))
+        assertEquals(listOf("832x480" to "480p", "1344x768" to "768p"), videoResolutions(c, "Wide"))
+        assertEquals("768x1344", videoPick(c, "Tall", 768))
+        assertEquals("640x640", videoPick(c, "Square", 768)) // no 768p square: the format's smallest
+        assertEquals(
+            listOf("1280x768" to "768p · 1280 × 768", "1344x768" to "768p · 1344 × 768"),
+            videoResolutions(listOf("1280x768", "1344x768"), "Wide"),
+        )
+    }
+
+    @Test fun secondsBesideFrames() {
+        assertEquals("5.2", videoSecondsLabel(124, 24))
+        assertEquals("8", videoSecondsLabel(192, 24))
+        assertEquals("6.6", videoSecondsLabel(158, 24))
+    }
+
+    @Test fun meshRefusal() {
+        assertEquals(true, meshWantsExport("1 validation error for Trellis2TextureRequest\n  Value error, export_options and geometry_artifact require export=true"))
+        assertEquals(false, meshWantsExport("model not loaded"))
+    }
 }
