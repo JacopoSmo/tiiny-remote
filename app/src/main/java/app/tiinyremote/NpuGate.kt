@@ -18,6 +18,17 @@ object NpuGate {
     @Volatile
     var testing = false
 
+    /**
+     * Chat is making something beside the chat model, or keeps the model for more of it (5.8.46): nothing loads by
+     * itself meanwhile, not the helper, not the decision model, not the always-ready models. They made room, and a
+     * model loaded back before the image is made takes that room again (the image then fails on a full NPU).
+     */
+    @Volatile
+    var creating = false
+
+    /** A test or a creation has the NPU: the app loads nothing by itself. */
+    val held get() = testing || creating
+
     /** How many requests are writing right now (2 or more: models working side by side). */
     val count get() = working.get()
 

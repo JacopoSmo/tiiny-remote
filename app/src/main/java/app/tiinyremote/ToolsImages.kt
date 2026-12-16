@@ -15,6 +15,13 @@ import app.tiinyremote.Tools.MeshOptions
 
 // Tools: images (make, edit, describe, read text).
 
+/**
+ * Why the Tiiny's detailed image route refused the last image (5.8.46). The plain route only says "Request failed";
+ * this one names the cause ("upload TCIM tensor failed…" on a full NPU), which the app showed nowhere.
+ */
+@Volatile
+private var imageWhy: String? = null
+
 internal fun Tools.imageStreamed(c: DeviceClient, body: JSONObject, steps0: Int?, every: Int, p: Progress, again: Boolean = true): String? {
     val steps = steps0 ?: modelSteps[body.optString("model")]
     val (w, h) = body.optString("size").split("x").mapNotNull { it.trim().toIntOrNull() }.let { if (it.size == 2) it[0] to it[1] else return null }
@@ -63,6 +70,7 @@ internal fun Tools.imageStreamed(c: DeviceClient, body: JSONObject, steps0: Int?
     // Whatever went wrong with the live route (just loaded: "backend fail"; something it doesn't take), the normal
     // route still makes the image, only without previews.
     failed?.let { f ->
+        if (!Regex("steps \\((\\d+)\\)").containsMatchIn(f)) imageWhy = f
         // Without a step count the previews were guessed; the answer names the model's own: once more with it.
         Regex("steps \\((\\d+)\\)").find(f)?.groupValues?.get(1)?.toIntOrNull()?.let { n ->
             if (steps0 == null && again && modelSteps[body.optString("model")] != n) {
@@ -102,6 +110,8 @@ fun Tools.image(
     for (i in 0 until n) {
         seed?.let { body.put("seed", it + i) }
         var got: String? = null
+        imageWhy = null
+        var asked = false
         if (previewEvery > 0) try {
             p.update(if (n == 1) "$verb the image" else "$verb image ${i + 1} of $n", if (n > 1) i * 100 / n else null)
             got = imageStreamed(c, body, steps, previewEvery, p)
@@ -124,7 +134,15 @@ fun Tools.image(
             // A freshly loaded image model answers "backend fail" for a while: wait and try again.
             if (!r.error().contains("backend fail") || attempt == 6) {
                 if (files.isNotEmpty()) break // keep the images that did come out
-                throw MediaException(r.error())
+                // The plain route gives no reason: asked once over the detailed one, which names it (or makes the image).
+                if (imageWhy == null && !asked && previewEvery == 0 && r.code >= 500) {
+                    asked = true
+                    got = runCatching { imageStreamed(c, body, steps, 4, p) }
+                        .onFailure { if (imageWhy == null && it.message != r.error()) imageWhy = it.message }
+                        .getOrNull().also { livePreview.value = null }
+                    if (got != null) break
+                }
+                throw MediaException(r.error() + (imageWhy?.let { " (the Tiiny's reason: $it)" } ?: ""))
             }
             Thread.sleep(10_000)
         }

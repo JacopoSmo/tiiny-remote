@@ -225,6 +225,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     internal val deviceBusy = AtomicBoolean(false)
     /** Per chat: what couldn't be made beside the chat model (Keep the chat model loaded), for "Make it anyway". */
     internal val noRoomAsk = MutableStateFlow<Map<String, NoRoomAsk>>(emptyMap())
+    /** "Make more with it?": the creation model kept loaded after a creation in Chat, and what made room for it. */
+    internal val makeHold = MutableStateFlow<MakeHold?>(null)
+    internal var holdJob: kotlinx.coroutines.Job? = null
     @Volatile
     internal var remote = RemoteJob()
 
@@ -1605,7 +1608,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                     // Said in the log too (5.8.26): only the model heard of a failed tool, so a news
                                     // or search failure couldn't be seen in Activity, nor by Analyse.
                                     ApiLog.add("${call.name.replace('_', ' ')} failed: ${e.message}", if (call.name in WEB_TOOLS) "Search" else "Chat", isProblem = true)
-                                    null to "That didn't work: ${e.message}"
+                                    // No more tries by the model (5.8.46: four in a row for a fault that wasn't the prompt's).
+                                    null to "That didn't work: ${e.message}. Tell the user exactly what the Tiiny said. Don't call this tool again in this answer, and don't guess at causes."
                                 }
                             }
                             val answers = arrayOfNulls<Pair<ResultEntry?, String>>(done.calls.size)

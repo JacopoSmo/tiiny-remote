@@ -12,7 +12,7 @@ internal fun MainViewModel.autoHelper() {
     val s = _state.value
     val st = s.settings
     if (!st.autoHelper || !st.helperOn || st.helperModel.isBlank() || s.device != DeviceState.ONLINE) return
-    if (s.unlocking || s.working.isNotEmpty() || NpuGate.testing || s.models.any { it.status == "loading" }) return
+    if (s.unlocking || s.working.isNotEmpty() || NpuGate.held || s.models.any { it.status == "loading" }) return
     val helper = s.models.firstOrNull { it.id == st.helperModel && it.isChat } ?: return
     if (helper.running) { helperNoRoomFor = null; return }
     val chats = s.models.filter { it.running && it.isChat && it.id != helper.id }
@@ -146,7 +146,7 @@ internal object HelperPause {
  * helper's id when it was loaded here (so this answer can use it already).
  */
 internal fun helperFirst(app: android.app.Application, c: DeviceClient, st: AppSettings, mainId: String, status: (String) -> Unit): String? {
-    if (!st.autoHelper || !st.helperOn || st.helperModel.isBlank() || st.helperModel == mainId || NpuGate.testing) return null
+    if (!st.autoHelper || !st.helperOn || st.helperModel.isBlank() || st.helperModel == mainId || NpuGate.held) return null
     val models = runCatching { TiinyApi(st.tiinyUrl, st.apiKey).catalog().models }.getOrNull() ?: return null
     val helper = models.firstOrNull { it.id == st.helperModel && it.isChat } ?: return null
     if (helper.running || models.any { it.status == "loading" }) return null
@@ -193,7 +193,7 @@ internal fun helperFirst(app: android.app.Application, c: DeviceClient, st: AppS
 internal fun loadFirst(c: DeviceClient, st: AppSettings, model: ModelInfo?, why: String, status: (String) -> Unit = {}): Boolean {
     if (model == null) return false
     if (model.running) return true
-    if (NpuGate.testing) return false
+    if (NpuGate.held) return false
     val models = runCatching { TiinyApi(st.tiinyUrl, st.apiKey).catalog().models }.getOrNull() ?: return false
     val now = models.firstOrNull { it.id == model.id } ?: return false
     if (now.running) return true

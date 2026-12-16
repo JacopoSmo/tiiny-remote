@@ -311,7 +311,9 @@ internal fun NoRoomCard(ask: NoRoomAsk, busy: Boolean, onMake: () -> Unit, onDro
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SignText(
-                "📌 The ${ask.what} wasn't made: no model for it fits beside $chat, which stays loaded (Chat options → Keep chat model). " +
+                (if (ask.why.isBlank()) "📌 The ${ask.what} wasn't made: no model for it fits beside $chat, which stays loaded (Chat options → Keep chat model). "
+                else "📌 The ${ask.what} wasn't made beside $chat" + (if (ask.second) ", also on the second try with the other models unloaded" else "") +
+                    ". The Tiiny's reason: ${ask.why}. ") +
                     "Make it anyway uses ${ask.model.substringAfterLast('/')}: $chat is unloaded for it and loaded back afterwards, and reads the conversation again.",
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -320,6 +322,35 @@ internal fun NoRoomCard(ask: NoRoomAsk, busy: Boolean, onMake: () -> Unit, onDro
                     BtnLabel("Make it anyway", symbol = "🛠", note = "Make it with Create's model; the chat model makes room and is loaded back afterwards")
                 }
                 TextButton(onClick = onDrop) { BtnLabel("Not now", symbol = "✕", note = "Leave it; the chat model stays loaded") }
+            }
+        }
+    }
+}
+
+/**
+ * ♻ Make more with it? (5.8.46): models were unloaded for what the chat just made. Asked before they swap back, so a
+ * second image doesn't load everything twice. Yes: the model stays for the next one, then this asks again. No, or no
+ * answer in five minutes: it is unloaded and the others are loaded back.
+ */
+@Composable
+internal fun MakeMoreCard(hold: MakeHold, onYes: () -> Unit, onNo: () -> Unit) {
+    val name = hold.model.substringAfterLast('/')
+    val out = hold.unloaded.joinToString(", ") { it.substringAfterLast('/') }
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SignText(
+                if (hold.kept) "♻ $name stays loaded for more. Unloaded meanwhile: $out. Ask for the next one; without one for $HOLD_KEPT_MIN minutes it all swaps back."
+                else "♻ Make more with $name? Unloaded for it: $out. Yes keeps it loaded for the next one; No unloads it and loads those back. " +
+                    "No answer in $HOLD_ASK_MIN minutes counts as No.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onNo) {
+                    BtnLabel(if (hold.kept) "Done" else "No", symbol = "✕", note = "Unload $name and load the others back")
+                }
+                if (!hold.kept) OutlinedButton(onClick = onYes) {
+                    BtnLabel("Yes", symbol = "♻", note = "Keep $name loaded for the next one; the others stay unloaded until then")
+                }
             }
         }
     }
