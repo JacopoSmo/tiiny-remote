@@ -18,7 +18,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   version, and delete models from the Tiiny.
 - **Status bar:** online/offline, models loaded, helper on/off, NPU and CPU load (colour-coded), NPU memory and RAM
   in GB, power and temperature (temperatures via the NAS agent); tap it for the full panel (main and helper model,
-  Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt; the app's own jobs say what for and how far, 5.8.52).
+  Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt; the app's own jobs say what for and how far, with ↗ Go to job, 5.8.53).
 - **Test:** the **speed test** with the fast helper model it's about (a small chat model beside the main one that names
   chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; ⚡ in the chat's
   options switches it): alone vs. at once, the main model writing code (speculative decoding makes code faster than

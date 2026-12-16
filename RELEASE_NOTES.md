@@ -10,6 +10,20 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.53
+
+- **↗ Go to job** under each job in the window a tap on ⏳ opens: it opens the page that job runs on (Create, the
+  chat, Code, Translate, Test, Automate, or the night queue for a job of the NAS) and closes the window.
+- **Agents and processes that run on the phone** show there by kind and name: "Agent: Morning briefing is running",
+  "Process: News is running", with the step they are at. (5.8.52 left them as "a chat request".)
+- **Translate: choose the models.** Translating model, and Reading model for a photo, Listening model for speech.
+  Automatic is how it chose before; a model chosen here that isn't loaded is loaded for the job and your models go
+  back afterwards.
+- The ⏳ window's title no longer cuts a long model name in mid-word: it wraps after the name's hyphens.
+- Confirmed in a log: Hunyuan3D-2.1 with a face limit and texture runs through (5.8.52's export fix).
+- Not in this build: a NAS job's line doesn't say whether it is an agent or a process.
+- The NAS agent stays at 2.9.16.
+
 ## What's new in 5.8.52
 
 - **⏳ working says on what.** The app only knew what its chat-style requests were for. A video or 3D model was

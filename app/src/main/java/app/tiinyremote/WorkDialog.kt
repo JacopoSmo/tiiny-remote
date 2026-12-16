@@ -29,7 +29,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
-    var lines by remember { mutableStateOf(listOf("Asking the Tiiny…")) }
+    var lines by remember { mutableStateOf(listOf(WorkText.Line("Asking the Tiiny…"))) }
     LaunchedEffect(model.id) {
         while (isActive) {
             lines = withContext(Dispatchers.IO) { WorkText.lines(ctx, model, settings) }
@@ -38,10 +38,17 @@ fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit,
     }
     ScaledAlertDialog(
         onDismissRequest = onClose,
-        title = { ClosableTitle(onClose) { Text("What ${model.name.substringAfterLast('/')} is doing") } },
+        // The name may break after its hyphens and dots: a long one was cut in mid-word ("Uncensore / d").
+        title = { ClosableTitle(onClose) { Text("What ${WorkText.breakable(model.name.substringAfterLast('/'))} is doing") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (l in lines) Text(l, style = MaterialTheme.typography.bodyMedium)
+                for (l in lines) {
+                    Text(l.text, style = MaterialTheme.typography.bodyMedium)
+                    // Where that job runs: its page opens and this window closes.
+                    if (l.go.isNotBlank()) TextButton(onClick = { Nav.request.value = l.go; onClose() }) {
+                        BtnLabel("Go to job", symbol = "↗", note = "Open the page this job runs on")
+                    }
+                }
                 // Stuck? Ends every task on the Tiiny (whoever asked); the models stay loaded. Asks with a second tap.
                 DangerButton("Interrupt", onClick = { onInterrupt(); onClose() }, symbol = "■", twice = true,
                     asks = "Tap again: end every task on the Tiiny (chats, tests, NAS jobs)", note = "Stuck? Ends every task on the Tiiny; the models stay loaded. Tap twice")
@@ -69,10 +76,26 @@ object WorkText {
     internal fun kindSaid(t: Work.Task): String? =
         t.kind.takeIf { it.isNotBlank() && it != "work" && !it.equals("API", ignoreCase = true) && !it.equals(t.app, ignoreCase = true) && !it.equals(Work.IMAGE_APP_ID, ignoreCase = true) }
 
-    /** This app's line for one of its jobs: what for, how far, since when. */
-    internal fun own(m: Work.Running, since: String) = "This app: ${m.what}" + (if (m.step.isNotBlank() && m.step != m.what) " · ${m.step}" else "") + since
+    /** One line of the window; [go]: the page its job runs on ("Go to job"), or blank. */
+    data class Line(val text: String, val go: String = "")
 
-    fun lines(ctx: android.content.Context, model: ModelInfo, settings: AppSettings): List<String> {
+    /** A model's name that may wrap after "-", "." and "_" (zero-width spaces), never in mid-word. */
+    internal fun breakable(name: String) = name.replace(Regex("([-._])(?=\\S)"), "$1\u200B")
+
+    /** The page a job of the app runs on: the one it named, else by how its line begins (chats, Code, the tests). */
+    internal fun goOf(m: Work.Running): String = m.go.ifBlank {
+        when {
+            m.what.startsWith("Chat:") -> "chat"
+            m.what.startsWith("Code:") -> "code"
+            listOf("Quality test", "Speed test", "Temperature test", "Decision test", "Writing a new Quality set", "Reviewing the recommended").any { m.what.startsWith(it) } -> "test"
+            else -> ""
+        }
+    }
+
+    /** The line for one of the app's jobs: whose, what for, how far, since when. */
+    internal fun own(m: Work.Running, since: String) = "${m.who}: ${m.what}" + (if (m.step.isNotBlank() && m.step != m.what) " · ${m.step}" else "") + since
+
+    fun lines(ctx: android.content.Context, model: ModelInfo, settings: AppSettings): List<Line> {
         val c = DeviceClient(settings.tiinyUrl, settings.apiKey)
         val tasks = try {
             val r = c.request("GET", "/api/v1/npu/status", null, 5, log = false)
@@ -81,11 +104,11 @@ object WorkText {
             null
         }
         val mine = Work.now(model.id)
-        val out = ArrayList<String>()
+        val out = ArrayList<Line>()
         val now = System.currentTimeMillis()
         fun since(t: Long?) = t?.let { " · for " + ago(now - it) }.orEmpty()
         // This app's own work first: it knows what for.
-        for (m in mine) out.add(own(m, since(m.since)))
+        for (m in mine) out.add(Line(own(m, since(m.since)), goOf(m)))
         // The Tiiny's list, without the app's own tasks (already said above, with what for): one unnamed task of the
         // Tiiny's for each of the app's jobs is that job (video, 3D and image requests carry no name the Tiiny shows).
         var hide = mine.size
@@ -101,8 +124,8 @@ object WorkText {
                 null
             }
             if (job != null) {
-                out.add("NAS agent: ${job.title}" + (if (job.progress.isNotBlank()) " · ${job.progress}" else "") +
-                    (if (job.started > 0) since(job.started) else ""))
+                out.add(Line("NAS agent: ${job.title}" + (if (job.progress.isNotBlank()) " · ${job.progress}" else "") +
+                    (if (job.started > 0) since(job.started) else ""), "nightqueue"))
                 // That job is the NAS's task here, or one of the nameless ones.
                 if (nasTasks.isNotEmpty()) others.removeAll(nasTasks.toSet()) else nameless.firstOrNull()?.let { others.remove(it) }
             }
@@ -114,15 +137,15 @@ object WorkText {
                 "API" -> "A program that doesn't give its name (another app, or an older Tiiny Remote or NAS agent)"
                 else -> t.app
             }
-            out.add(who + (kindSaid(t)?.let { ": $it" } ?: ": the Tiiny doesn't say what") + since(t.since) + if (t.waiting > 0) " · ${t.waiting} more waiting" else "")
+            out.add(Line(who + (kindSaid(t)?.let { ": $it" } ?: ": the Tiiny doesn't say what") + since(t.since) + if (t.waiting > 0) " · ${t.waiting} more waiting" else ""))
         }
-        if (out.isEmpty()) out.add(
+        if (out.isEmpty()) out.add(Line(
             when {
                 tasks == null -> "The Tiiny didn't say (no answer to its status)."
                 model.busy -> "The Tiiny reports it busy, but doesn't say for whom. It may be Tiiny's own apps on your PC (TiinyOS), or a request that has just ended."
                 else -> "Nothing right now: it's loaded and waiting."
             }
-        )
+        ))
         return out
     }
 

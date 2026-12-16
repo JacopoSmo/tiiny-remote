@@ -19,7 +19,8 @@ object Work {
 
     /** A request of this app the Tiiny is working on: for which model, what for, since when. */
     /** [step]: how far a long job is ("rendering, 50%"), as the job itself last said. */
-    data class Running(val model: String, val what: String, val since: Long, val step: String = "")
+    /** [who]: whose line it is ("This app", or "Agent" / "Process" for an automation); [go]: the page it runs on, for "Go to job". */
+    data class Running(val model: String, val what: String, val since: Long, val step: String = "", val who: String = "This app", val go: String = "")
 
     private val label = ThreadLocal<String?>()
     private val running = ConcurrentHashMap<Long, Running>()
@@ -35,10 +36,10 @@ object Work {
      * image with preview not at all, so ⏳ said "a program without a name". [model] may be blank until [model] says it.
      * A job inside a job counts as the outer one. [block] must stay on this thread (no suspending inside).
      */
-    fun <T> job(model: String, what: String, block: () -> T): T {
+    fun <T> job(model: String, what: String, go: String = "", block: () -> T): T {
         if (held.get() != null) return block()
         val id = ids.incrementAndGet()
-        running[id] = Running(model, what, System.currentTimeMillis())
+        running[id] = Running(model, what, System.currentTimeMillis(), go = go)
         held.set(id)
         changes.value++
         try {
@@ -48,6 +49,32 @@ object Work {
             running.remove(id)
             changes.value++
         }
+    }
+
+    /** Jobs that aren't tied to one thread ([hold]): an automation on the phone, which changes threads as it runs. */
+    private val ambient = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+
+    /**
+     * Lists a job that changes threads until [release] (5.8.53: an agent or process running on the phone). While one
+     * is held, the app's requests that say nothing of their own belong to it and aren't listed beside it.
+     */
+    fun hold(who: String, what: String, go: String = ""): Long {
+        val id = ids.incrementAndGet()
+        running[id] = Running("", what, System.currentTimeMillis(), who = who, go = go)
+        ambient.add(id)
+        changes.value++
+        return id
+    }
+
+    fun release(id: Long) {
+        ambient.remove(id)
+        running.remove(id)
+        changes.value++
+    }
+
+    /** How far a held job is. */
+    fun stepOf(id: Long, text: String) {
+        running.computeIfPresent(id) { _, r -> r.copy(step = text) }
     }
 
     /** How far this thread's job is, in the job's own words. */
@@ -91,6 +118,15 @@ object Work {
         // Inside a job: the request is part of it (and tells it its model, if the job didn't know yet).
         if (held.get() != null) {
             this.model(model)
+            return block()
+        }
+        // A request that says nothing of its own while an automation runs is that automation's.
+        val of = if (label.get() == null) ambient.firstOrNull() else null
+        if (of != null) {
+            if (model.isNotBlank() && running[of]?.model != model) {
+                running.computeIfPresent(of) { _, r -> r.copy(model = model) }
+                changes.value++
+            }
             return block()
         }
         val id = ids.incrementAndGet()

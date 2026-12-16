@@ -381,7 +381,7 @@ internal fun StudioViewModel.runTool(
     if (name == "find_models") return runToolNow(id, c, name, args, models, p, chatModel, anyway)
     val about = listOf("prompt", "instruction", "text", "tags", "description").firstNotNullOfOrNull { k -> args.optString(k).takeIf { it.isNotBlank() } }.orEmpty()
     val said = Progress({ m, pct -> Work.step(m); p.update(m, pct) }, p.cancelled)
-    return Work.job("", workTitle("Chat: ${name.replace('_', ' ')}", about)) { runToolNow(id, c, name, args, models, said, chatModel, anyway) }
+    return Work.job("", workTitle("Chat: ${name.replace('_', ' ')}", about), "chat") { runToolNow(id, c, name, args, models, said, chatModel, anyway) }
 }
 
 internal fun StudioViewModel.runToolNow(

@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.53" to listOf(
+            Item("↗", "Go to job", "Under each job in the ⏳ window: opens the page it runs on.", "models", "Models"),
+            Item("🌐", "Translate: choose the models", "A model each for translating, reading a photo and listening; Automatic stays as before.", "translate", "Translate"),
+            Item("⏳", "Agents and processes by name", "One running on the phone shows in the ⏳ window as \"Agent: name is running\" or \"Process: …\"."),
+        ),
         "5.8.52" to listOf(
             Item("⏳", "Working: on what", "A tap on ⏳ now says what the app's own jobs are for and how far they are (image, video, 3D, speech, Translate), and shows a NAS job with its progress.", "models", "Models"),
             Item("🧊", "3D: Hunyuan3D-2.1's export gets the model", "5.8.51 handed it the texture stage's material by mistake."),
