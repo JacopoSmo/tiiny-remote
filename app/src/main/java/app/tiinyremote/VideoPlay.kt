@@ -87,10 +87,23 @@ internal fun ResultVideo(file: java.io.File, id: String, modifier: Modifier = Mo
                 ApiLog.add("Video player: ${file.name} didn't play: $detail", "Create", isProblem = true)
             }
         }
-        // Which decoder the phone used, once per video: what tells a format the phone lacks from a fault of the app.
+        // Which decoder the phone used and for which format, once per video: what tells a format the phone lacks
+        // from a fault of the app. The two come in either order, so the line waits for both.
         val seen = object : AnalyticsListener {
+            var decoder: String? = null
+            var mime: String? = null
+            fun say() {
+                val d = decoder ?: return
+                val m = mime ?: return
+                if (VideoSeen.add(file.name)) ApiLog.add("Video player: ${file.name} ($m) plays with the phone's decoder $d", "Create")
+            }
             override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
-                if (VideoSeen.add(file.name)) ApiLog.add("Video player: ${file.name} (${player.videoFormat?.sampleMimeType ?: "format unknown"}) plays with the phone's decoder $decoderName", "Create")
+                decoder = decoderName
+                say()
+            }
+            override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: androidx.media3.common.Format, decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?) {
+                mime = format.sampleMimeType ?: format.codecs ?: "format not named"
+                say()
             }
         }
         player.addListener(listener)
