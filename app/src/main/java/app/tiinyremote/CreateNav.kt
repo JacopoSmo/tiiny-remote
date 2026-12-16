@@ -175,6 +175,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
         ) {
         Text("${marked.size} marked", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         TextButton(onClick = { selected = shown.map { it.id }.toSet() }) { BtnLabel("All", symbol = "☑", note = "Mark everything shown") }
+        if (marked.any { it.files.isNotEmpty() }) TextButton(onClick = { st.saveManyToPhone(marked) }) { BtnLabel("Save to phone", symbol = "⤓", note = "Save copies of the marked ones where the phone's own apps find them") }
         TextButton(onClick = { st.shareMany(marked) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the marked ones to another app") }
         // Deleted at once; the Undo bar brings them back.
         TextButton(onClick = { st.deleteMany(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete the marked ones (Undo brings them back)") }

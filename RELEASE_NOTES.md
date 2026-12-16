@@ -10,6 +10,24 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.50
+
+- **Videos show their picture.** MiniMax-H3-Turbo's clips (stored as AV1) played black with their sound in the app,
+  while the phone's own gallery showed them. The app now plays videos with its own player (Media3) and its own
+  buttons: a video starts by itself, silent; a tap on it pauses it or plays it on, as do ⏸ Pause and ▶ Play at its
+  bottom left; 🔇 switches the sound on. A tap no longer closes the full view: ✕ does. If a phone can't play a
+  video's format the app says so, and the log names the decoder used. The .apk grows by the player.
+- **Video: Format, then Resolution, then Length.** Square, Tall or Wide as the model offers them, then 480p or
+  768p; the size in pixels follows and is shown. Length shows seconds with the frame count ("5.2 s · 124 frames"),
+  from the 24 frames a second the model states.
+- **Save to phone in the Gallery:** in a result's full view, and for several marked results at once. It was only
+  on the result under Create.
+- **3D with texture (TRELLIS.2-4B, its package of 9 Dec):** the Tiiny refused the texture stage ("export_options
+  and geometry_artifact require export=true"). The app now asks again in the two ways that message allows (without
+  the shape's geometry; then texture and export in one) and logs which one the Tiiny takes, with what the model
+  lists for the stage. Untested on a Tiiny: if both are refused, the log holds the answers.
+- The NAS agent stays at 2.9.16.
+
 ## What's new in 5.8.49
 
 - **Video: the length as a frame count.** MiniMax-H3-Turbo (its package of 11 Dec) counts a clip in frames and

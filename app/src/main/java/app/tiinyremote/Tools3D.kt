@@ -28,6 +28,9 @@ internal fun Tools.stageField(input: String) = when (input) {
     else -> input
 }
 
+/** The Tiiny's refusal that names export=true as what the stage lacks (TRELLIS.2, package of 9 Dec 2026). */
+internal fun meshWantsExport(error: String) = error.contains("require export=true", ignoreCase = true)
+
 internal fun Tools.weight(stage: String) = when (stage) {
     "shape" -> 45.0
     "texture" -> 42.0
@@ -167,8 +170,10 @@ fun Tools.mesh(
     var done = 0.0
     val last = plan.last()
 
+    var exported = false // texture and export were done in one request
     for (stage in plan) {
         check(p)
+        if (stage == "export" && exported && have["mesh"] != null) { done += weight(stage); continue }
         val params = JSONObject()
         when (stage) {
             "simplify" -> params.put("target_faces", opts.faces)
@@ -188,17 +193,40 @@ fun Tools.mesh(
         val names = caps.optJSONObject("inputs")?.optJSONArray(stage)
             ?.let { a -> (0 until a.length()).map { a.optString(it) } }
             ?.takeIf { it.isNotEmpty() } ?: stageInputs(stage)
-        val files = ArrayList<DeviceClient.Part>()
-        val inrefs = JSONObject()
-        for (name in names) {
-            val field = stageField(name)
-            val ref = refs.optJSONObject(name)
-            if (useRefs && ref != null) inrefs.put(name, ref)
-            else have[name]?.let { a -> if (files.none { it.field == field }) files.add(DeviceClient.Part(field, a.name, a.mime, a.data)) }
+        // One start of this stage. [dropGeometry]: without the shape's geometry; [exportToo]: export=true in its settings.
+        fun start(dropGeometry: Boolean, exportToo: Boolean): Reply {
+            val files = ArrayList<DeviceClient.Part>()
+            val inrefs = JSONObject()
+            for (name in names) {
+                if (dropGeometry && name.startsWith("geometry")) continue
+                val field = stageField(name)
+                val ref = refs.optJSONObject(name)
+                if (useRefs && ref != null) inrefs.put(name, ref)
+                else have[name]?.let { a -> if (files.none { it.field == field }) files.add(DeviceClient.Part(field, a.name, a.mime, a.data)) }
+            }
+            val sent = if (exportToo) JSONObject(params.toString()).put("export", true) else params
+            val fields = mutableListOf("stage" to stage, "params" to sent.toString())
+            if (inrefs.length() > 0) fields.add("input_refs" to inrefs.toString())
+            return c.multipart("/v1/3d/tasks$q", fields, files, 3600)
         }
-        val fields = mutableListOf("stage" to stage, "params" to params.toString())
-        if (inrefs.length() > 0) fields.add("input_refs" to inrefs.toString())
-        val r = c.multipart("/v1/3d/tasks$q", fields, files, 3600)
+        var r = start(dropGeometry = false, exportToo = false)
+        // TRELLIS.2's package of 9 Dec 2026 refuses the texture stage as it was asked before ("export_options and
+        // geometry_artifact require export=true"). Its two readings are tried in turn and the one it takes is logged:
+        // the texture without the shape's geometry (export stays its own stage), then texture and export in one.
+        if (r.code == 400 && meshWantsExport(r.error())) {
+            ApiLog.add("3D $stage: the Tiiny refused it as asked (${r.error().take(300)}); what it lists for this stage: " +
+                "inputs ${caps.optJSONObject("inputs")?.opt(stage)}, settings ${caps.optJSONObject("stage_specs")?.optJSONObject(stage)?.toString()?.take(1200)}", "Create")
+            r = start(dropGeometry = true, exportToo = false)
+            if (r.code < 300) ApiLog.add("3D $stage: taken without the shape's geometry", "Create")
+            else {
+                ApiLog.add("3D $stage without the shape's geometry: HTTP ${r.code}: ${r.error().take(300)}", "Create")
+                r = start(dropGeometry = false, exportToo = true)
+                if (r.code < 300) {
+                    exported = true
+                    ApiLog.add("3D $stage: taken with export=true (texture and export in one)", "Create")
+                }
+            }
+        }
         if (r.code >= 300) throw MediaException("$stage: ${r.error()}")
         val tid = r.json().optJSONObject("data")?.opt("task_id")?.toString()
             ?: throw MediaException("$stage: the Tiiny didn't start the task.")
