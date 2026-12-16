@@ -31,7 +31,7 @@ object WhatsNew {
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.45" to listOf(
             Item("📌", "Chat keeps its model loaded", "An image, an edit or a song made in a chat no longer unloads the chat model; if nothing fits, the chat says so.", "chat", "Chat"),
-            Item("🎛", "Apply temperature settings", "One button sets the tested values for every ticked model that gains, with Undo.", "test", "Test"),
+            Item("🎛", "Apply temperature settings", "One button sets the tested values for every ticked model the split works for, with Undo.", "test", "Test"),
             Item("✕", "The tests' model lists stay open", "Clear no longer closes them; ✕ at the top right does."),
         ),
         "5.8.44" to listOf(

@@ -357,7 +357,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             .ifEmpty { candidates.filter { it.running }.take(1).map { it.id } })
     }
     val chosen = candidates.filter { it.id in picked }
-    // Who gains from a result (5.8.45): the split works for the model on this TiinyOS, and it has no Sampling values
+    // Who can take a result over (5.8.45; marked "split works", not "gains": it says nothing about speed): the split works for the model on this TiinyOS, and it has no Sampling values
     // of its own yet, so its long tasks still run with the model card's one temperature. [applied] redraws after Apply.
     var applied by remember { mutableStateOf(0) }
     val worksHere = remember(history, osNow) {
@@ -381,7 +381,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
                 picked = candidates.filter { it.id !in tested }.take(TempTest.MAX_MODELS).map { it.id }; t.setTemperatureSet(picked)
             })
             DropdownMenuItem(
-                text = { Text("Those that gain from the settings (${gains.size})") }, enabled = gains.isNotEmpty(),
+                text = { Text("Those the split works for (${gains.size})") }, enabled = gains.isNotEmpty(),
                 modifier = Modifier.whyOff(off(gains.isEmpty() to "None: no model with a split that works is still without Sampling values of its own.")),
                 onClick = { picked = candidates.filter { it.id in gains }.take(TempTest.MAX_MODELS).map { it.id }; t.setTemperatureSet(picked) },
             )
@@ -389,14 +389,14 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
                 val on = m.id in picked
                 val own = Sampling.own(m.id)
                 WideMenuItem(
-                    text = { MarkedModel(m.id in tested, on, (if (m.running) "● " else "") + m.name + if (own != null) " · own values" else if (m.id in gains) " · 🎛 gains" else "") },
+                    text = { MarkedModel(m.id in tested, on, (if (m.running) "● " else "") + m.name + if (own != null) " · own values" else if (m.id in gains) " · 🎛 split works" else "") },
                     onClick = {
                         if (!on && picked.size >= TempTest.MAX_MODELS) WhyOff.say(ctx, "Up to ${TempTest.MAX_MODELS} models at a time.")
                         else { picked = if (on) picked - m.id else picked + m.id; t.setTemperatureSet(picked) }
                     },
                 )
             }
-            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { MarksKey("✓" to "tested on this TiinyOS", "?" to "not yet", "☑" to "chosen", "●" to "loaded", "🎛 gains" to "the split works and it has no values of its own: Apply temperature settings sets them") }
+            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { MarksKey("✓" to "tested on this TiinyOS", "?" to "not yet", "☑" to "chosen", "●" to "loaded", "🎛 split works" to "on this TiinyOS, and it has no Sampling values of its own: Apply temperature settings sets them") }
         }
     }
     Text(
@@ -430,7 +430,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
         }
     }
     TonightButton(onClick = { t.temperatureOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty())
-    // Apply temperature settings (5.8.45): the long-task profile for every ticked model that gains from it, at once
+    // Apply temperature settings (5.8.45): the long-task profile for every ticked model marked "split works", at once
     // (before: model by model under Models → ⓘ → Sampling). Models with values of their own are left alone.
     val toSet = chosen.filter { it.id in gains }
     androidx.compose.foundation.layout.FlowRow() {
@@ -444,8 +444,8 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
                 scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { NasAgent.push(ctx.applicationContext) } }
             },
             enabled = toSet.isNotEmpty(),
-            modifier = Modifier.whyOff(off(toSet.isEmpty() to "Tick models marked \"🎛 gains\" in the list first: the split works for them and they have no Sampling values of their own.")),
-        ) { BtnLabel("Apply temperature settings" + if (toSet.isEmpty()) "" else ": " + count(toSet.size, "model"), symbol = "🎛", note = "Set thinking 0.93 and answer 0.7 for long tasks on every ticked model that gains; Undo follows") }
+            modifier = Modifier.whyOff(off(toSet.isEmpty() to "Tick models marked \"🎛 split works\" in the list first: they have no Sampling values of their own.")),
+        ) { BtnLabel("Apply temperature settings" + if (toSet.isEmpty()) "" else ": " + count(toSet.size, "model"), symbol = "🎛", note = "Set thinking 0.93 and answer 0.7 for long tasks on every ticked model marked \"split works\"; Undo follows") }
         if (undo.isNotEmpty()) TextButton(onClick = {
             for (id in undo) if (Sampling.own(id) == Sampling.LONG) Sampling.set(id, null)
             ApiLog.add("Temperature settings taken back for ${undo.size} model(s): the model card's values again", "Test")
@@ -454,8 +454,9 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { NasAgent.push(ctx.applicationContext) } }
         }) { BtnLabel("Undo", symbol = "↶", note = "Take the settings just applied back: the model card's values again") }
     }
-    Explain("Apply temperature settings: for each ticked model marked \"🎛 gains\" the long-task profile is set (thinking 0.93 · answer 0.7, " +
+    Explain("Apply temperature settings: for each ticked model marked \"🎛 split works\" the long-task profile is set (thinking 0.93 · answer 0.7, " +
             "for Automate, Code's Build and jobs on the NAS; chats keep the model card's values). Models with values of their own stay as they are. " +
+            "The profile is there to keep long tasks from going round in circles, not to save time: 📊 Statistics shows what the split cost or saved per model. " +
             "One model at a time: Models → ⓘ → Sampling.")
     if (nas) Explain("On the NAS: each model loads in turn; your models come back at the end. The phone can sleep meanwhile.")
     if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())

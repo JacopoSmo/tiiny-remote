@@ -20,8 +20,8 @@ Download the .apk below on your phone and open it to install or update (or in th
   by the helper and the decision model first and only then by the always-ready models; all come back afterwards.
   A chosen voice that is loaded stays too. When nothing fits, the app says so under the answer and offers **Make
   it anyway**, which uses Create's model and unloads the chat model for it. Switched off, Chat behaves as before.
-- **Temperature test → 🎛 Apply temperature settings:** the model list marks the models that gain (the split works
-  for them on this TiinyOS and they have no Sampling values of their own); "Those that gain from the settings"
+- **Temperature test → 🎛 Apply temperature settings:** the model list marks the models with "split works" (it works
+  for them on this TiinyOS and they have no Sampling values of their own); "Those the split works for"
   ticks them, and the button sets the long-task profile (thinking 0.93 · answer 0.7, for Automate, Code's Build
   and NAS jobs; chats keep the model card's values) for all ticked ones at once, with ↶ Undo. Models with values
   of their own are left alone. Before: model by model under Models → ⓘ → Sampling.
