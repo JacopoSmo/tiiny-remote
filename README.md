@@ -74,7 +74,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   Sort automations (newest, A–Z, type, last or next run) and results (also by type, From: one automation); 🔍 Search both.
 - **Translate:** typed text, a photo (or any image) or speech.
 - **Create:** 3D · Audio · Image · Text · Video, each with its choices: images (create, edit, describe, read text), voice (built-in, described or cloned; with TiinyOS 0.1.61 heard while it's spoken), transcription, loops and
-  songs, video, 3D models, text embedding, reranking and classification. Results are kept in the Gallery (search,
+  songs, video (in the lengths the model takes, 5.8.48), 3D models, text embedding, reranking and classification. Results are kept in the Gallery (search,
   filters, grouped by day, month or year) and can be saved to the phone or shared. What you write stays while you're on
   other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift
   without loading the model.

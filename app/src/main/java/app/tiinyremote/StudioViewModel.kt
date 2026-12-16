@@ -293,13 +293,33 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("set_$key", value).apply()
     }
 
-    fun video(model: String, prompt: String, size: String, seconds: Int, steps: Int?, seed: Long?, image: String?) {
+    /** Counts up when a video model's rule was learnt: the Video page then shows the lengths it takes. */
+    val videoRulesSeen = MutableStateFlow(0)
+
+    /** What [model] takes at [size]: learnt from its own refusal, else what is known of it; null: nothing known. */
+    fun videoRule(model: String, size: String): VideoRule? =
+        VideoRule.of(setting("video.rule|$model|$size", "")) ?: KNOWN_VIDEO_RULES["${model.substringAfterLast('/')}|$size"]
+
+    /** The Tiiny said which frame counts the model takes: kept, and said with the way on. */
+    private fun learnVideo(model: String, size: String, e: MediaException): MediaException {
+        val (rule, forSize) = VideoRule.said(e.message.orEmpty()) ?: return e
+        setSetting("video.rule|$model|${forSize ?: size}", rule.text())
+        videoRulesSeen.value++
+        ApiLog.add("Video: ${model.substringAfterLast('/')} takes ${rule.min} to ${rule.max} frames in steps of ${rule.step} at ${forSize ?: size}; the Video page now offers those lengths", "Create")
+        return MediaException("${e.message}. The lengths on the Video page now show what this model takes at this size: choose one and start again.")
+    }
+
+    fun video(model: String, prompt: String, size: String, seconds: String, steps: Int?, seed: Long?, image: String?) {
         val title = "Video: " + prompt.ifBlank { "from an image" }.take(60)
         val details = "$size · $seconds s · ${steps?.let { "$it steps" } ?: "default steps"}" + (seed?.let { " · seed $it" } ?: "")
         run("video") { c, store, p, rj ->
             p.update("Sending the clip to the Tiiny", null)
             val started = System.currentTimeMillis()
-            val vid = Tools.videoStart(c, model, prompt, size, seconds, steps, seed, image)
+            val vid = try {
+                Tools.videoStart(c, model, prompt, size, seconds, steps, seed, image)
+            } catch (e: MediaException) {
+                throw learnVideo(model, size, e)
+            }
             // Cancelled while it was being sent: the Tiiny already has it, so it's taken back there too.
             if (cancelled.get()) {
                 runCatching { c.request("DELETE", "/v1/videos/${c.quote(vid)}", null, 30) }
@@ -309,7 +329,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 "pending_video",
                 JSONObject().put("id", vid).put("model", model).put("title", title).put("details", details).put("started", started).toString(),
             ).apply()
-            keepPendingOnLoss { Tools.videoFinish(c, store, model, vid, title, rj, p, details, started) }
+            try {
+                keepPendingOnLoss { Tools.videoFinish(c, store, model, vid, title, rj, p, details, started) }
+            } catch (e: MediaException) {
+                throw learnVideo(model, size, e)
+            }
         }
     }
 

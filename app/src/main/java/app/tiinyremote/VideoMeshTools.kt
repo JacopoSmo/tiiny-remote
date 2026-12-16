@@ -87,6 +87,16 @@ import kotlin.random.Random
 internal fun videoTimed(modelId: String?): Boolean = modelId == null || modelId.contains("MiniMax-H3", ignoreCase = true)
 
 /** The lengths offered, and the saved one among them when it is another: it is used, so it shows as chosen. */
+/** What is known of a model without asking: its name and size → the frames it takes (the Tiiny's own message, 16 Dec 2026). */
+internal val KNOWN_VIDEO_RULES = mapOf("MiniMax-H3-Turbo|832x480" to VideoRule(124, 192, 17))
+
+/** Sizes with their labels; two sizes that would read the same ("Wide 768p" twice) get their pixels added. */
+internal fun sizeLabels(canvases: List<String>): List<Pair<String, String>> {
+    val l = canvases.map { it to sizeLabel(it) }
+    val count = l.groupingBy { it.second }.eachCount()
+    return l.map { (c, n) -> c to if ((count[n] ?: 0) > 1) "$n · ${c.replace("x", " × ")}" else n }
+}
+
 internal fun videoLengths(saved: Int): List<Int> = (listOf(2, 3, 5, 7) + saved).filter { it > 0 }.distinct().sorted()
 
 internal fun videoEstimate(size: String, seconds: Int, steps: Int): Double {
@@ -108,7 +118,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         info = if (model?.running == true) withContext(Dispatchers.IO) { runCatching { Tools.videoInfo(st.client(), model.id) }.getOrNull() } else null
     }
     // MiniMax-H3-Turbo's values when the model doesn't say (or isn't loaded yet)
-    val canvases = info?.canvases?.takeIf { it.isNotEmpty() } ?: listOf("832x480", "480x832", "1344x768", "768x1344")
+    val canvases = info?.canvases?.distinct()?.takeIf { it.isNotEmpty() } ?: listOf("832x480", "480x832", "1344x768", "768x1344")
     val stepOptions = info?.steps?.takeIf { it.isNotEmpty() } ?: listOf(4, 5, 6, 7, 8)
     val defSteps = info?.defaultSteps ?: 7
     val fps = info?.fps ?: 24
@@ -126,7 +136,15 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     val sz = if (size in canvases) size else canvases.firstOrNull { it == "832x480" } ?: canvases.first()
     val stp = if (steps == "0" || steps.toIntOrNull()?.let { it in stepOptions } == true) steps else "0"
     val usedSteps = stp.toInt().takeIf { it > 0 } ?: defSteps
-    val secs = seconds.toIntOrNull() ?: 2
+    // The frames the model takes at this size, when it has said so (5.8.48): the lengths are then those.
+    val rulesSeen by st.videoRulesSeen.collectAsState()
+    val rule = remember(model?.id, sz, rulesSeen) { model?.let { st.videoRule(it.id, sz) } }
+    val allowed = rule?.frames.orEmpty()
+    var framesSel by remember { mutableStateOf(st.setting("video.frames", "0")) }
+    // The saved one if the model takes it; else a whole number of seconds (the surest to land on the frame count).
+    val frames = if (allowed.isEmpty()) null else framesSel.toIntOrNull()?.takeIf { it in allowed } ?: allowed.firstOrNull { it % fps.coerceAtLeast(1) == 0 } ?: allowed.first()
+    val secs = if (frames != null) Math.ceil(frames.toDouble() / fps.coerceAtLeast(1)).toInt() else seconds.toIntOrNull() ?: 2
+    val sendSecs = if (frames != null) videoSeconds(frames, fps) else "$secs"
     val est = videoEstimate(sz, secs, usedSteps)
     // The timings and the lengths are MiniMax-H3-Turbo's (5.8.44): for another video model no time is promised.
     val timed = videoTimed(model?.id)
@@ -137,7 +155,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     Field(prompt, { prompt = it }, "", lines = 4, placeholder = "e.g. A paper boat drifts down a rainy gutter, the camera follows it low and slow, raindrops splashing around it")
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
         Text(
-            if (timed) "Video is slow on the Tiiny: about ${Tools.fmtDuration(est.toLong())} for these settings (2 s at 480p with 4 steps took 7 minutes). " +
+            if (timed) "Video is slow on the Tiiny: about ${Tools.fmtDuration(est.toLong())} for these settings (measured on TiinyOS 0.1.38: 2 s at 480p with 4 steps took 7 minutes). " +
                 "The device does nothing else meanwhile; start small."
             else "Video is slow on the Tiiny, and there are no timings for ${model?.name ?: "this model"} yet: the lengths below were tested with MiniMax-H3-Turbo and may not all work with it. " +
                 "The device does nothing else meanwhile; start small.",
@@ -153,14 +171,24 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     ImagePickerRow(images, 1, st) { images = it }
 
     Text("Size", style = MaterialTheme.typography.labelLarge)
-    Chips(canvases.map { it to sizeLabel(it) }, sz) { size = it; st.setSetting("video.size", it) }
+    Chips(sizeLabels(canvases), sz) { size = it; st.setSetting("video.size", it) }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Length", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
         Text("$fps fps" + if (audio) " · with sound" else "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    // MiniMax-H3-Turbo is built for clips up to 7 s; longer ones fail at once
-    Chips(videoLengths(secs).map { "$it" to "$it s" }, "$secs") { seconds = it; st.setSetting("video.seconds", it) }
+    if (frames != null && rule != null) {
+        // What the model said it takes at this size; nothing else is offered (any other length fails at once).
+        Chips(allowed.map { "$it" to videoLengthLabel(it, fps) }, "$frames") { framesSel = it; st.setSetting("video.frames", it) }
+        Text(
+            "${model?.name ?: "This model"} takes ${rule.min} to ${rule.max} frames at this size (${videoLengthLabel(rule.min, fps)} to " +
+                "${videoLengthLabel(allowed.last(), fps)} at $fps fps), as the Tiiny says; other lengths fail at once.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        // Not known for this model and size: these four; if the Tiiny refuses one and says what it takes, those show instead.
+        Chips(videoLengths(secs).map { "$it" to "$it s" }, "$secs") { seconds = it; st.setSetting("video.seconds", it) }
+    }
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -224,7 +252,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         tonightReady = model != null && asked == null,
         tonight = { _ ->
             NightJob("video", "Video: ${prompt.trim().ifBlank { "from an image" }.take(50)}", JSONObject().put("model", model!!.id).put("body",
-                Tools.videoBody(model.id, prompt.trim(), sz, secs, stp.toInt().takeIf { it > 0 }, seed.toLongOrNull(), images.firstOrNull()?.dataUri)))
+                Tools.videoBody(model.id, prompt.trim(), sz, sendSecs, stp.toInt().takeIf { it > 0 }, seed.toLongOrNull(), images.firstOrNull()?.dataUri)))
         },
     ) {
         if (over && !longOk) {
@@ -232,7 +260,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
             return@RunPanel
         }
         longOk = false
-        st.video(model!!.id, prompt.trim(), sz, secs, stp.toInt().takeIf { it > 0 }, seed.toLongOrNull(), images.firstOrNull()?.dataUri)
+        st.video(model!!.id, prompt.trim(), sz, sendSecs, stp.toInt().takeIf { it > 0 }, seed.toLongOrNull(), images.firstOrNull()?.dataUri)
     }
 }
 

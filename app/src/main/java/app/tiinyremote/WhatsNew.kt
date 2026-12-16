@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.48" to listOf(
+            Item("🎬", "Video lengths the model takes", "MiniMax-H3-Turbo refused every length the app offered; Length now shows what a model takes at the chosen size.", "create", "Create"),
+        ),
         "5.8.47" to listOf(
             Item("🖼", "Chat images in the model's own sizes", "Landscape, portrait and wide are asked for in the sizes Create offers for the model; one model returned noise for 1024 × 768.", "chat", "Chat"),
             Item("✦", "A renewed Quality task rests", "Written anew, a task isn't rewritten again until the automatic renewal; the line under Writer names it.", "test", "Test"),
