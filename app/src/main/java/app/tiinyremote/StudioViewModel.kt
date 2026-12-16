@@ -223,6 +223,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
      * has to swap models. Only one at a time, so a chat can't unload the model a video is rendering with.
      */
     internal val deviceBusy = AtomicBoolean(false)
+    /** Per chat: what couldn't be made beside the chat model (Keep the chat model loaded), for "Make it anyway". */
+    internal val noRoomAsk = MutableStateFlow<Map<String, NoRoomAsk>>(emptyMap())
     @Volatile
     internal var remote = RemoteJob()
 
@@ -1597,7 +1599,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                     if (call.name == "read_attachment") null to readAttachment(id, longFile, args.optInt("from_line", 1), args.optInt("part", 0))
                                     else if (call.name in WEB_TOOLS) null to webTool(id, call.name, args, cfg, c, pageHelper, question)
                                     else if (webRead) null to "Not in this answer: after reading the web, only searching and reading pages are possible. Ask the user to request it in their next message."
-                                    else runTool(id, c, call.name, args, models, p)
+                                    else runTool(id, c, call.name, args, models, p, chatModel = model)
                                 } catch (e: Exception) {
                                     if (chatStop.get()) throw e
                                     // Said in the log too (5.8.26): only the model heard of a failed tool, so a news

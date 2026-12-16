@@ -142,9 +142,11 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             Text("Models: ${chosenList.size} of ${candidates.size}  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            MenuTop("Models for the test") { open = false }
+            DropdownMenuItem(text = { Text("Clear the list") }, onClick = { picked = emptyList(); t.setDecisionSet(picked) })
             DropdownMenuItem(
                 text = { Text("Only those that fit") },
-                onClick = { picked = candidates.filter { DecisionTest.fits(it.npuUsage) }.map { it.id }; t.setDecisionSet(picked); open = false },
+                onClick = { picked = candidates.filter { DecisionTest.fits(it.npuUsage) }.map { it.id }; t.setDecisionSet(picked) },
             )
             for (m in candidates) {
                 val on = m.id in picked

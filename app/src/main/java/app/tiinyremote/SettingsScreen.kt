@@ -80,13 +80,13 @@ import java.util.Locale
 /** The legend's topic for a sign (5.8.22): the topics show A to Z. */
 private fun legendTopic(sign: Any): String = when (sign) {
     Icons.Filled.PlayArrow, "■", "⤓", "⟳", "⏸", "🧭", "👍", "●", "○", "★", "☆", "▫", "⇄", "🕘", "⚡" -> "Models"
-    Icons.AutoMirrored.Filled.Send, MicIcon, SaveIcon, HistoryIcon, "🔒", "🔓", "🔍", "📝", "💭", "⏳", "🎚", "🔁", "◎", "🖼",
+    Icons.AutoMirrored.Filled.Send, MicIcon, SaveIcon, HistoryIcon, "🔒", "🔓", "🔍", "📝", "💭", "⏳", "🎚", "📌", "🔁", "◎", "🖼",
     "⏩", "↻", "⤒", "✎", "📄", "↓" -> "Chat"
     "⤴", "🐙", "🧹", "📚", "📁", "🌐" -> "Code"
     "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷" -> "Create and Gallery"
     "🐞", "✍", "🔬", "⚠", "📈" -> "Activity and log"
     "▶", "🔌", "🪙", "💬", "📜", "🔑", "⊘", "🌙" -> "Automate"
-    "📊", "🎓", "🔀", "🩺", "◆", "✱", "🏆", "⚙" -> "Tests"
+    "📊", "🎓", "🔀", "🩺", "◆", "✱", "🏆", "🎛", "⚙" -> "Tests"
     "🙈", "📦", "📅", "🔐", "🔎", "↺", "🧰", "🔋", "👋" -> "Settings and privacy"
     PowerIcon, Icons.Filled.Lock, "🌡", "🛡" -> "Status bar and the Tiiny"
     "✨", "🎨", "🎯", "📍", "📶", "🖥", "🗂", "🙂", "🪜", "✂", "✋", "❓", "📬", "📲", "↔", "▤", "↩" -> "Welcome tour and Start"
@@ -156,6 +156,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "↗" to "Shared from another app (Share → Tiiny Remote)",
         "↕" to "A to Z: lists in alphabetical order (What's new)",
         "🎚" to "Mode (Chat options): how the chat answers",
+        "📌" to "Keep chat model (Chat options): what the chat makes doesn't unload the chat model",
         "🧰" to "What you have besides the Tiiny (Settings, at the top): a NAS, a VPN",
         "🐞" to "Bug reporter (Activity): a GitHub issue, opened pre-filled in your browser",
         "🪙" to "Tokens the automations used, today and in 7 days (Automate → Results)",
@@ -193,6 +194,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⊘" to "Revoke or forget: the calendar access, a pinned certificate (Automate → Connectors); a site allowed for chats or previews (Settings → Privacy and backup); what Start learnt from use (Start settings); unload the other model first (fault warning)",
         "∞" to "Always: allow a site for every chat (the 🌐 question; ✓ This chat allows it for that chat only)",
         "🌐" to "Code → Preview: open the page in Chrome; a chat asks before reading a site outside its results (Settings → Privacy and backup: the sites allowed)",
+        "🎛" to "Temperature test: Apply temperature settings; in its model list, a model the split works for",
         "🌡" to "The Tiiny's hottest sensor (status bar; read by the NAS agent, Connectors → Set up temperatures); heat alert above your limit (Settings → In the background)",
         "🗃" to "Copies the Tiiny keeps of texts and chats (Chat's history, Create, Gallery)",
         "↩" to "Back (the tour)",

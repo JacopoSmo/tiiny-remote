@@ -123,7 +123,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val base = TiinyApi.normalize(s.settings.tiinyUrl)
                     NpuFeed.keep(base, s.settings.apiKey)
                     // The WebSocket look waits half a minute (5.8.21): the start needs only the models and the status.
-                    if (System.currentTimeMillis() - loopStart > 30_000) { WsProbe.once(app, base, s.settings.apiKey); netLookOnce() }
+                    if (System.currentTimeMillis() - loopStart > 30_000) WsProbe.once(app, base, s.settings.apiKey)
                 }
                 if (modelsKick.get() && System.currentTimeMillis() - modelsCheckedAt >= 2_000) {
                     modelsKick.set(false)
@@ -246,32 +246,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (Background.visible) autoVpn(reachable = ds != DeviceState.UNREACHABLE)
             if (ds == DeviceState.LOCKED) maybeAutoUnlock()
             connectedNote()
-        }
-    }
-
-    private var netLooked = false
-
-    /**
-     * Once per start (5.8.44): how the Tiiny describes its own network, into the log. A look only, to learn whether
-     * its second address can be filled in by itself; nothing is filled in. Sent where unlocking may send the login
-     * key (home, or through WireGuard), with the saved key only.
-     */
-    private fun netLookOnce() {
-        if (netLooked) return
-        netLooked = true
-        val st = settings
-        if (!unlockPlace().first) return
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching { DirectUnlock(st.tiinyUrl, store, "", passwordAllowed = false).networkLook() }
-                .onSuccess { r ->
-                    if (r != null) ApiLog.add(
-                        "Network look (how the Tiiny describes its own network; its form, with home addresses and interface names, other texts left out): " +
-                            if (r.first in 200..299) NetLook.form(r.second) + NetLook.addresses(r.second).let { a -> if (a.isEmpty()) "" else " | home addresses in it: " + a.joinToString(", ") }
-                            else "HTTP ${r.first}",
-                        "Device",
-                    )
-                }
-                .onFailure { ApiLog.add("Network look: no answer (${it.message})", "Device") }
         }
     }
 

@@ -53,6 +53,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -297,6 +298,31 @@ private fun ChatImagesRow(m: ChatMsg, live: Boolean, st: StudioViewModel, mine: 
             (if (onImage != null) " · tap one to attach it again" else ""),
         style = MaterialTheme.typography.bodySmall,
     )
+}
+
+/**
+ * 📌 Keep the chat model loaded (5.8.45): what the chat was asked to make didn't fit beside the chat model, so it
+ * wasn't made. Said here whatever the model writes; "Make it anyway" makes it with Create's choice, the chat model
+ * unloaded for it and loaded back afterwards.
+ */
+@Composable
+internal fun NoRoomCard(ask: NoRoomAsk, busy: Boolean, onMake: () -> Unit, onDrop: () -> Unit) {
+    val chat = ask.beside.substringAfterLast('/')
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SignText(
+                "📌 The ${ask.what} wasn't made: no model for it fits beside $chat, which stays loaded (Chat options → Keep chat model). " +
+                    "Make it anyway uses ${ask.model.substringAfterLast('/')}: $chat is unloaded for it and loaded back afterwards, and reads the conversation again.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onMake, enabled = !busy, modifier = Modifier.whyOff(off(busy to "Wait for the answer first."))) {
+                    BtnLabel("Make it anyway", symbol = "🛠", note = "Make it with Create's model; the chat model makes room and is loaded back afterwards")
+                }
+                TextButton(onClick = onDrop) { BtnLabel("Not now", symbol = "✕", note = "Leave it; the chat model stays loaded") }
+            }
+        }
+    }
 }
 
 /**

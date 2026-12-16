@@ -64,7 +64,13 @@ object NightShift {
         return sent.also {
             val (key, units) = JobTime.units(kind, spec)
             JobTime.sent(ctx, it.id, key, units)
-            ApiLog.add("NAS agent: \"$title\" sent (${if (whenToRun == "night") "for tonight" else "to run now"})", "Automate")
+            // "For tonight" only when it waits for it (5.8.45: it said so in the night shift's own hours, where the job starts at once).
+            val said = when {
+                whenToRun != "night" -> "to run now"
+                openNow(Store(ctx).load()) -> "for the night shift, whose hours are on now: it starts when the Tiiny is free"
+                else -> "for tonight"
+            }
+            ApiLog.add("NAS agent: \"$title\" sent ($said)", "Automate")
         }
     }
 

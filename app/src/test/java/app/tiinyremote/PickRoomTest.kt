@@ -27,4 +27,19 @@ class PickRoomTest {
         // More than both free: both, then the fewest of the rest.
         assertEquals(listOf("helper", "d3", "big"), Tools.pickRoom(loaded, 60.0, keep, keepFirst = true))
     }
+
+    /** Keep the chat model loaded (5.8.45): the helper and d3 first, then the others; never a protected model. */
+    @Test fun besideTheChatModel() {
+        val now = mapOf("chat" to 56.0, "helper" to 24.0, "d3" to 7.0, "ocr" to 4.0, "asr" to 5.0, "voice" to 2.0)
+        val support = setOf("helper", "d3")
+        val protect = setOf("chat", "voice")
+        assertEquals(listOf("d3"), Tools.pickRoomBeside(now, 6.0, support, protect))
+        assertEquals(listOf("helper"), Tools.pickRoomBeside(now, 20.0, support, protect))
+        // More than both: both, then the fewest of the always-ready ones.
+        assertEquals(listOf("helper", "d3", "ocr"), Tools.pickRoomBeside(now, 34.0, support, protect))
+        assertEquals(listOf("helper", "d3", "asr", "ocr"), Tools.pickRoomBeside(now, 39.0, support, protect))
+        // Only the chat model would free enough: not possible, nothing is named.
+        assertEquals(null, Tools.pickRoomBeside(now, 45.0, support, protect))
+        assertEquals(emptyList<String>(), Tools.pickRoomBeside(now, 0.0, support, protect))
+    }
 }

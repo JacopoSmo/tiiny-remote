@@ -108,6 +108,24 @@ object Tools {
         return if (freed >= need) out else emptyList()
     }
 
+    /** A creation in Chat doesn't fit beside the models that must stay loaded (the chat model): nothing was unloaded. */
+    class NoRoomBeside(message: String) : Exception(message)
+
+    /**
+     * Room beside models that stay loaded ([protect]: the chat model, a chosen voice; Chat options → Keep the chat
+     * model loaded, 5.8.45). First the helper and the d3 decision model ([support]), and only if they aren't enough
+     * the other loaded models as well (the always-ready ones, anything else): all of the support, then the fewest of
+     * the rest. Null: it can't be freed without a protected model.
+     */
+    fun pickRoomBeside(loaded: Map<String, Double>, need: Double, support: Set<String>, protect: Set<String>): List<String>? {
+        if (need <= 0) return emptyList()
+        val free = loaded.filterKeys { it !in protect }
+        val first = free.filterKeys { it in support }
+        pickRoom(first, need, emptySet()).takeIf { it.isNotEmpty() }?.let { return it }
+        val rest = pickRoom(free.filterKeys { it !in support }, need - first.values.sum(), emptySet())
+        return if (rest.isEmpty()) null else first.keys.toList() + rest
+    }
+
     /** Asks the Tiiny to load [id] (after any answer being written); [wait]: until it's loaded. */
     fun launch(c: DeviceClient, id: String, p: Progress, wait: Boolean = true) {
         NpuGate.awaitQuiet(id)
@@ -162,8 +180,12 @@ object Tools {
     /** Asks the Tiiny to unload [id]; returns whether it agreed. */
     fun stop(c: DeviceClient, id: String): Boolean = c.request("POST", "/api/v1/models/${c.quote(id)}/stop", null, 120).ok.also { TiinyApi.invalidate() }
 
-    /** Loads `target`, unloading what must go to make room (as little as possible). Returns what it unloaded. */
-    fun makeRoom(c: DeviceClient, target: String, p: Progress): List<String> {
+    /**
+     * Loads `target`, unloading what must go to make room (as little as possible). Returns what it unloaded.
+     * [protect]: models that must stay loaded; when the room can't be made without one of them, [NoRoomBeside] is
+     * thrown and what had made room so far is loaded back.
+     */
+    fun makeRoom(c: DeviceClient, target: String, p: Progress, protect: Set<String>? = null): List<String> {
         if (target in runningIds(c)) return emptyList()
         val unloaded = ArrayList<String>()
         for (round in 0 until 4) {
@@ -184,7 +206,15 @@ object Tools {
             } catch (e: Exception) {
                 emptyMap()
             }
-            val victims = (if (!need.isNaN()) pickRoom(loaded, need) else emptyList()).ifEmpty {
+            fun noRoom(): Nothing {
+                if (unloaded.isNotEmpty()) runCatching { loadBack(c, unloaded, "No room for ${short(target)}") }
+                throw NoRoomBeside("${short(target)} doesn't fit beside ${protect.orEmpty().joinToString(", ") { short(it) }}")
+            }
+            val victims = if (protect != null) {
+                // The Tiiny's own suggestion isn't taken here: it may name the very model that has to stay.
+                if (need.isNaN()) noRoom()
+                pickRoomBeside(loaded, need, KeepLoaded.ids, protect) ?: noRoom()
+            } else (if (!need.isNaN()) pickRoom(loaded, need) else emptyList()).ifEmpty {
                 o.optJSONArray("model_id")?.let { a -> (0 until a.length()).map { a.optString(it) } }
                     ?: listOfNotNull(o.optJSONObject("candidate")?.optString("model_id"))
             }
@@ -195,7 +225,7 @@ object Tools {
             }
         }
         try {
-            loadWithRetry(c, target, p, unloaded)
+            loadWithRetry(c, target, p, unloaded, protect.orEmpty())
         } catch (e: Exception) {
             // The load failed or was stopped after models made room: they come back, best effort, before the failure is
             // passed on (5.8.28: the caller never learnt which they were, so they stayed unloaded).
@@ -209,7 +239,7 @@ object Tools {
         return unloaded
     }
 
-    private fun loadWithRetry(c: DeviceClient, target: String, p: Progress, unloaded: MutableList<String>) {
+    private fun loadWithRetry(c: DeviceClient, target: String, p: Progress, unloaded: MutableList<String>, protect: Set<String> = emptySet()) {
         p.update("Loading ${short(target)}", null)
         launch(c, target, p, wait = false)
         try {
@@ -222,7 +252,7 @@ object Tools {
                 val list = c.request("GET", "/api/v1/models/running", null, 15, log = false).json()
                     .optJSONObject("instances")?.optJSONArray("running") ?: JSONArray()
                 (0 until list.length()).mapNotNull { list.optJSONObject(it) }
-                    .filter { it.optString("model_id").let { id -> id.isNotBlank() && id != target } && it.optString("status") == "running" }
+                    .filter { it.optString("model_id").let { id -> id.isNotBlank() && id != target && id !in protect } && it.optString("status") == "running" }
                     .maxByOrNull { it.optDouble("npu_usage", 0.0) }?.optString("model_id")
             } catch (x: Exception) {
                 null

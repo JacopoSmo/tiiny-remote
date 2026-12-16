@@ -206,6 +206,23 @@ fun ScaledDropdownMenu(
     AppScale { scope.content() }
 }
 
+/**
+ * The top line of a menu that stays open while you tick things in it (the tests' model lists, 5.8.45): what the list
+ * is, and ✕ at the right to close it. A tap beside the menu closes it too.
+ */
+@Composable
+fun MenuTop(title: String, onClose: () -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().padding(start = 12.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+        androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close the list")) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close the list")
+        }
+    }
+}
+
 /** Screen layouts the user can pick in Settings → Display. */
 val LAYOUTS = listOf(
     "auto" to "Auto",

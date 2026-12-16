@@ -109,7 +109,9 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             )
         }
         ScaledDropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
-            DropdownMenuItem(text = { Text("Clear the list") }, onClick = { chosen = emptyList(); t.setQualitySet(chosen); pick = false })
+            MenuTop("Models for the test") { pick = false }
+            // The list stays open (5.8.45: it closed, and had to be opened again to choose anew).
+            DropdownMenuItem(text = { Text("Clear the list") }, onClick = { chosen = emptyList(); t.setQualitySet(chosen) })
             HorizontalDivider()
             for (m in chatModels) {
                 val on = m.id in chosen

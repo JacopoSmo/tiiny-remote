@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.45" to listOf(
+            Item("📌", "Chat keeps its model loaded", "An image, an edit or a song made in a chat no longer unloads the chat model; if nothing fits, the chat says so.", "chat", "Chat"),
+            Item("🎛", "Apply temperature settings", "One button sets the tested values for every ticked model the split works for, with Undo.", "test", "Test"),
+            Item("✕", "The tests' model lists stay open", "Clear no longer closes them; ✕ at the top right does."),
+        ),
         "5.8.44" to listOf(
             Item("🔌", "The Tiiny's second address, sooner", "Tried at once when the VPN or the network changes; at home with a VPN on, over the Wi-Fi itself; 🔎 finds it, and you can prefer one.", "settings", "Settings"),
             Item("🐞", "A bug report you can edit", "It shows exactly what is posted: tap a log line to leave it out; home-network addresses are replaced.", "activity", "Activity"),
