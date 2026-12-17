@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.59" to listOf(
+            Item("👁", "Read text: PP-OCRv6-Medium recommended", "It read right beside loaded chat models where GLM-OCR returned nonsense; 1% of the NPU. Install it from the Store.", "models", "Models"),
+        ),
         "5.8.58" to listOf(
             Item("↻", "Make room: a tidy window", "A short text and two buttons (the button was called Make room and load). No other page loads meanwhile, and a failed swap isn't offered again.", "models", "Models"),
             Item("🌐", "Nonsense isn't translated", "A reading that is the same few syllables over and over is said as that, with what helps: Unload all, then translate again.", "translate", "Translate"),
