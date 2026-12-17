@@ -98,7 +98,11 @@ object Recs {
             Rec("q_background", "fal/FLUX.2-klein-4B-Background-Remove", "trained for exactly this"),
             Rec("q_background", "Qwen/Qwen-Image-2.1", "general editor: removes by instruction; 52% NPU"),
             Rec("q_zoom", "fal/FLUX.2-klein-4B-Zoom", "trained for exactly this"),
-            Rec("ocr", "zai-org/GLM-OCR", "OmniDocBench 94.6, #1; 4% NPU"),
+            // First since 5.8.59. On 17 Dec 2026 GLM-OCR, loaded beside a chat model, answered photos with thousands of
+            // characters of one syllable (or not at all at 99% full) and read correctly only alone on an empty NPU;
+            // PP-OCRv6-Medium read the same photo in 5 s beside DaisyRose-27B-Turbo, at 72% and at 96% full.
+            Rec("ocr", "PaddlePaddle/PP-OCRv6-Medium", "reads right beside loaded chat models (tried 17 Dec 2026), also away from home; 1% NPU"),
+            Rec("ocr", "zai-org/GLM-OCR", "OmniDocBench 94.6, #1; 4% NPU; on TiinyOS 0.1.62 it read right only when loaded alone, first"),
             Rec("ocr", "baidu/Unlimited-Ocr", "long documents: 40+ pages in one pass"),
             Rec("transcribe", "nvidia/Parakeet-TDT-0.6B-V3", "25 languages incl. German, WER 6.34; 5% keeps room"),
             Rec("transcribe", "Qwen/Qwen3-ASR-1.7B", "most accurate, 52 languages; 24%: too big kept loaded"),

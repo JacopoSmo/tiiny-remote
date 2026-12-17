@@ -10,6 +10,15 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.17** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.59
+
+- **Read text: PP-OCRv6-Medium is the recommended model** (before: GLM-OCR). On 17 Dec GLM-OCR, loaded beside a
+  chat model, answered photos with thousands of characters of one syllable, or not at all on a full NPU; it read
+  correctly only when loaded alone into an empty NPU. PP-OCRv6-Medium read the same photo in 5 seconds beside the
+  loaded models, at 72% and at 96% full, and takes 1% of the NPU. Install it from the Store; Always ready and
+  Translate's Automatic then take it where the recommended model is used. A choice of your own stays.
+- The NAS agent stays at 2.9.17.
+
 ## What's new in 5.8.58
 
 - **↻ Make room, the window:** a short text of its own (what was dropped, how full the NPU was, which model makes
