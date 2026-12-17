@@ -10,6 +10,17 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.18** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.61
+
+- **Translate says the translation aloud** (a third step, for Photo, Speech and Text): a new row "Speaking model"
+  with Off (as before, and the setting it starts with), Automatic (a loaded Read aloud model, else the recommended
+  small one) and your Read aloud models. After the translation appears it is said, up to 3,000 characters, in the
+  voice saved in Create → Voice where the model takes it, else the model's own. ■ Stop ends it; ▶ Play again under
+  the translation repeats it. A model that doesn't speak the language (MOSS-TTS-Nano's list has no Dutch, Hindi or
+  Ukrainian) says nothing, and a line under the translation says why. The spoken file is not put
+  into the Gallery.
+- The NAS agent stays at 2.9.18.
+
 ## What's new in 5.8.60
 
 - **Update the NAS agent to 2.9.18** (Automate → Connectors → Set up NAS, step 5).

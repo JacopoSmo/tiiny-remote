@@ -81,7 +81,16 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
     // Kept also when this page isn't on the screen as the translation arrives.
     val startedIn = mode
     val startedInto = to
-    val done: (Pair<String, String>) -> Unit = { (src, text) -> TranslateKept.results[startedIn] = Triple(text, src, startedInto); detected = src; result = text }
+    val modelsNow = s.models
+    val done: (Pair<String, String>) -> Unit = { (src, text) ->
+        TranslateKept.results[startedIn] = Triple(text, src, startedInto); detected = src; result = text
+        // The third step (5.8.61): said aloud, unless Speaking model is Off. Played here once, unless it was
+        // already heard as the Tiiny spoke it.
+        st.speakTranslation(text, startedInto, modelsNow, startedIn) { said ->
+            TranslateKept.spoken[startedIn] = said
+            if (said.file.isNotBlank() && !said.live) runCatching { Player.stop(); Player.toggle(st.translateSaidFile(startedIn)) }
+        }
+    }
     // Asked from outside (Quick Settings tile, widget, shortcut): the copied text goes in, ready to translate.
     // Text shared from another app (Shared): in the box.
     val sharedText by Nav.translateText.collectAsState()
@@ -123,6 +132,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
     var translator by remember { mutableStateOf(st.setting("translate.model", "")) }
     var reader by remember { mutableStateOf(st.setting("translate.reader", "")) }
     var listener by remember { mutableStateOf(st.setting("translate.listener", "")) }
+    var speaker by remember { mutableStateOf(st.setting("translate.speaker", TranslateSpeak.OFF)) }
     // Automatic with no chat model loaded: one is loaded for the job (the recommended one), so any installed one will do.
     val chatReady = s.models.any { it.isChat && it.id !in s.unavailable }
     val visionReady = s.models.any { it.isChat && it.seesImages && (it.running || it.id == reader) }
@@ -148,6 +158,12 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         if (mode == "photo") SettingDropdown("Reading model", menu(s.models.filter { it.isOcr || (it.isChat && it.seesImages) }), reader) { reader = it; st.setSetting("translate.reader", it) }
         if (mode == "voice") SettingDropdown("Listening model", menu(s.models.filter { it.isAsr }), listener) { listener = it; st.setSetting("translate.listener", it) }
         SettingDropdown("Translating model", menu(s.models.filter { it.isChat }), translator) { translator = it; st.setSetting("translate.model", it) }
+        // The third step (5.8.61): Off first (as it was before), then Automatic and the installed speaking models.
+        SettingDropdown("Speaking model", listOf(TranslateSpeak.OFF to "Off") + menu(s.models.filter { it.isSpeech }), speaker) { speaker = it; st.setSetting("translate.speaker", it) }
+        if (speaker != TranslateSpeak.OFF && s.models.none { it.isSpeech && it.id !in s.unavailable })
+            Text("For speaking, install a Read aloud model, e.g. MOSS-TTS-Nano (Models → Store). Until then the translation is shown, not said.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        Explain("Speaking model: the translation is said aloud after it appears (up to 3,000 characters), in the voice saved in Create → Voice where the model takes it, " +
+            "else in the model's own. Off: shown only. Automatic: a loaded Read aloud model, else the recommended small one. A model that doesn't speak the language says nothing, and a line under the translation says so.")
         Explain("● loaded, ○ not. Automatic: a loaded chat model translates; if none is loaded, the recommended one is loaded for it" + (if (mode == "photo") ". A loaded Read text model reads the photo, else a loaded chat model that sees images" else if (mode == "voice") ". A Transcribe model listens" else "") + ". A model that isn't loaded is loaded for the job and your models go back afterwards; While another job has the Tiiny, a translation waits its turn (⏩ Translate now starts it anyway, after asking: beside a running job it may time out, and slows that job).")
         // From → To, with a swap.
         // Side by side where both fit; on a narrow phone or with big text, From (with ⇄) above To (5.8.41: each was
@@ -227,6 +243,8 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
             result = null
             error = null
             into = to
+            TranslateKept.spoken.remove(mode)
+            Player.stop()
             when (mode) {
                 "photo" -> photo?.let { st.translatePhoto(it.dataUri, to, s.models, done) }
                 "voice" -> audio?.let { st.translateSpeech(it, to, s.models, done) }
@@ -250,7 +268,8 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         busy?.let {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.padding(end = 8.dp).size(16.dp), strokeWidth = 2.dp)
-                Text(it, style = MaterialTheme.typography.bodySmall)
+                Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                if (it.startsWith("Speaking")) TextButton(onClick = { st.stopTranslateSpeaking() }) { BtnLabel("Stop", symbol = "■", note = "Stop saying it; the translation stays") }
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -273,6 +292,16 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                             }
                         }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the translation to another app") }
                     }
+                    // Said aloud (5.8.61): heard again, or why it wasn't said.
+                    TranslateKept.spoken[mode]?.let { said ->
+                        if (said.why.isNotBlank()) Text("🗣 ${said.why}", style = MaterialTheme.typography.bodySmall)
+                        else if (said.file.isNotBlank()) {
+                            val playing = Player.playing == said.file
+                            TextButton(onClick = { runCatching { Player.toggle(st.translateSaidFile(mode)) } }) {
+                                BtnLabel(if (playing) "Stop" else "Play again", symbol = if (playing) "■" else "▶", note = "Hear the translation again, or stop it")
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -282,5 +311,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
 /** Translate's results while the app runs: Photo, Speech or Text → (the translation, the language found, the language it is in). */
 internal object TranslateKept {
     val results = androidx.compose.runtime.mutableStateMapOf<String, Triple<String, String, String>>()
+    /** What was said aloud of each (5.8.61): the file to hear again, or why nothing was said. */
+    val spoken = androidx.compose.runtime.mutableStateMapOf<String, TranslateSpeak.Said>()
 }
 

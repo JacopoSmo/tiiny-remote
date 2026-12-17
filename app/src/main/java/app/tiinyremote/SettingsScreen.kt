@@ -83,7 +83,7 @@ private fun legendTopic(sign: Any): String = when (sign) {
     Icons.AutoMirrored.Filled.Send, MicIcon, SaveIcon, HistoryIcon, "🔒", "🔓", "🔍", "📝", "💭", "⏳", "🎚", "📌", "♻", "🔁", "◎", "🖼",
     "⏩", "↻", "⤒", "✎", "📄", "↓" -> "Chat"
     "⤴", "🐙", "🧹", "📚", "📁", "🌐" -> "Code"
-    "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷" -> "Create and Gallery"
+    "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷", "🗣" -> "Create and Gallery"
     "🐞", "✍", "🔬", "⚠", "📈" -> "Activity and log"
     "▶", "🔌", "🪙", "💬", "📜", "🔑", "⊘", "🌙" -> "Automate"
     "📊", "🎓", "🔀", "🩺", "◆", "✱", "⋯", "🏆", "🎛", "⚙" -> "Tests"
@@ -149,6 +149,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🔍" to "Search (Chat options), Find a project (Code)",
         "📝" to "Summarise (Chat options)",
         "💭" to "Thinking: a model that thinks first (Show thinking shows it)",
+        "🗣" to "Said aloud: Translate's Speaking model (the line under a translation that wasn't said), Create → Voice",
         "⇄" to "Swap the languages (Translate); Unload & load (Models); pull request (Code → GitHub): a branch's changes into the main branch, on github.com",
         "⏳" to "Waiting: the message goes once the Tiiny answers again, or once the test, job or answer that's running is done; Send after (Chat, Code); Keep waiting (the question before ⏩ starts something beside a running job)",
         "🔑" to "New key for the NAS agent (Automate → Connectors): a new token and certificate",

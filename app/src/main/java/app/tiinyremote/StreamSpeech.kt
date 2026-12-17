@@ -17,6 +17,8 @@ import java.net.URI
 object StreamSpeech {
     /** False once the channel didn't work this session: the usual way only, until the app starts again. */
     @Volatile private var works: Boolean? = null
+    /** True after a text was played as it came (5.8.61: Translate doesn't play it a second time). Set false before asking. */
+    @Volatile var playedLive = false
     private const val PATH = "/services/tts/v1/synthesize/ws"
 
     /** The WAV it spoke (also played as it came), or null: use the usual way. [stopped] ends it on the Tiiny too. */
@@ -112,6 +114,7 @@ object StreamSpeech {
             }
             // Let what was written play out before the player goes (stop() in stream mode plays what's buffered).
             player?.let { t -> runCatching { t.stop(); Thread.sleep((pcm.size() * 1000L / (rate * channels * 2)).coerceAtMost(3_000)) } }
+            playedLive = true
             return Wav.build(pcm.toByteArray(), rate, channels)
         } catch (e: MediaException) {
             throw e

@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.61" to listOf(
+            Item("🗣", "Translate says it aloud", "A third step, Speaking model: Off, Automatic or one of your Read aloud models. For Photo, Speech and Text; ▶ Play again repeats it.", "translate", "Translate"),
+        ),
         "5.8.60" to listOf(
             Item("🧩", "The NAS reads a tool call that comes as text", "With NAS agent 2.9.18 an agent's or Chat job's tool call that arrives as words is carried out; unreadable arguments are said to the model.", "automations", "Automate"),
             Item("⋯", "A mark for answers that stopped at the length limit", "In the Quality results, on phone and NAS: graded as it was, and now marked, so half an answer can be told from a poor one.", "tests", "Test"),
