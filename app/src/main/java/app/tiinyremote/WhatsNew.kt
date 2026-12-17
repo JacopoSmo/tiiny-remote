@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.56" to listOf(
+            Item("🎛", "Temperature test: one row", "Apply temperature settings and 🌙 Tonight stand side by side, A to Z.", "test", "Test"),
+        ),
         "5.8.55" to listOf(
             Item(SIGN_MODELS, "Loading reckons with the real share", "Also by hand: a model that takes more than it registers shows \"really about …\", and nothing loads by itself into room being made.", "models", "Models"),
             Item("■", "A full NPU is said", "A dropped load on a nearly full NPU tells you to Unload all and load again; the log sets the measured memory beside the registered fill.", "models", "Models"),

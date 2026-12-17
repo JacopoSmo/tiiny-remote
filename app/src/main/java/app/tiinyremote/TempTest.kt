@@ -429,11 +429,11 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             Icon(Icons.Filled.Info, contentDescription = "What the temperature test does and asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    TonightButton(onClick = { t.temperatureOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty())
     // Apply temperature settings (5.8.45): the long-task profile for every ticked model marked "split works", at once
     // (before: model by model under Models → ⓘ → Sampling). Models with values of their own are left alone.
     val toSet = chosen.filter { it.id in gains }
-    androidx.compose.foundation.layout.FlowRow() {
+    // One row, A to Z (5.8.56): Apply, Tonight, Undo. Tonight stood on a line of its own above.
+    androidx.compose.foundation.layout.FlowRow(verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
         OutlinedButton(
             onClick = {
                 val ids = toSet.map { it.id }
@@ -446,6 +446,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             enabled = toSet.isNotEmpty(),
             modifier = Modifier.whyOff(off(toSet.isEmpty() to "Tick models marked \"🎛 split works\" in the list first: they have no Sampling values of their own.")),
         ) { BtnLabel("Apply temperature settings" + if (toSet.isEmpty()) "" else ": " + count(toSet.size, "model"), symbol = "🎛", note = "Set thinking 0.93 and answer 0.7 for long tasks on every ticked model marked \"split works\"; Undo follows") }
+        TonightButton(onClick = { t.temperatureOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty())
         if (undo.isNotEmpty()) TextButton(onClick = {
             for (id in undo) if (Sampling.own(id) == Sampling.LONG) Sampling.set(id, null)
             ApiLog.add("Temperature settings taken back for ${undo.size} model(s): the model card's values again", "Test")
