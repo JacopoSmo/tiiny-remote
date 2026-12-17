@@ -56,6 +56,8 @@ data class Automation(
     val model: String = "",
     /** Load the model if it isn't (never unloads another one). */
     val loadModel: Boolean = true,
+    /** May unload other models to load its own, and loads them back afterwards (5.8.54; off: it never unloads one). */
+    val mayUnload: Boolean = false,
     /** What to do with the input (process), or the goal (agent). */
     val instruction: String = "",
     val notify: Boolean = true,
@@ -67,7 +69,7 @@ data class Automation(
         .put("id", id).put("name", name).put("kind", kind).put("where", where).put("enabled", enabled)
         .put("time", time).put("days", JSONArray(days.sorted())).put("source", source).put("source_arg", sourceArg)
         .put("unread_only", unreadOnly).put("tools", JSONArray(tools.sorted())).put("model", model)
-        .put("load_model", loadModel).put("instruction", instruction).put("notify", notify).put("max_steps", maxSteps)
+        .put("load_model", loadModel).put("may_unload", mayUnload).put("instruction", instruction).put("notify", notify).put("max_steps", maxSteps)
 
     /** "Daily 07:00", "Mon–Fri 18:30", "When you tap Run". */
     fun whenText(): String {
@@ -101,6 +103,7 @@ data class Automation(
                 tools = strs("tools") ?: emptySet(),
                 model = o.optString("model", ""),
                 loadModel = o.optBoolean("load_model", true),
+                mayUnload = o.optBoolean("may_unload", false),
                 instruction = o.optString("instruction", ""),
                 notify = o.optBoolean("notify", true),
                 maxSteps = o.optInt("max_steps", 6).coerceIn(1, 12),

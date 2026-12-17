@@ -418,7 +418,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         val (main, helper) = chatRoles(s, studio)
                         // ⏳ → what the model is doing (who asked, what for, how long).
                         var workOf by remember { mutableStateOf<ModelInfo?>(null) }
-                        workOf?.let { m -> WorkDialog(m, s.settings, onInterrupt = { vm.interruptAll() }) { workOf = null } }
+                        workOf?.let { m -> WorkDialog(m, s.settings, onInterrupt = { vm.interruptAll() }, onGo = onClose) { workOf = null } }
                         for ((idx, m) in running.withIndex()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(10.dp).background(modelColor(idx), CircleShape))

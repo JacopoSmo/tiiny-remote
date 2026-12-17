@@ -10,6 +10,28 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.54
+
+- **Translate keeps its result** for each of Photo, Speech and Text when you look at another page and come back,
+  and a translation that finishes while you are elsewhere is kept too.
+- **Translate, Automatic:** loaded models are used: a chat model translates, a loaded Read text model reads a
+  photo (else a loaded chat model that sees images), a Transcribe model listens. With no chat model loaded, the
+  recommended one is loaded for the job. A photo in which the model finds no text says so, and the log notes how
+  much the reader returned.
+- **Translate beside another job:** with its models loaded, a translation starts at once beside a running job.
+  Only one that has to load a model waits for the job to end (a load during another model's work upset the NPU
+  on 16 Dec).
+- **Model menus in Translate** mark loaded models ● and the others ○, as Chat and Code do.
+- **May unload other models:** a switch on each agent and process with a model of its own. On: it makes room for
+  its model and loads yours back when it's done. Off (as before): it fails and says so. For automations that run
+  on the phone; on the NAS it needs NAS agent 2.9.17, which is not out yet.
+- **⏳ and the NAS:** the model a NAS job is using gets ⏳ from the job's own progress line (a model being tested
+  showed none, its grader did); an automation the app started on the NAS shows as "NAS agent: Agent: name is
+  running" instead of "the Tiiny doesn't say what".
+- **↗ Go to job** sits left of ■ Interrupt and also closes the status menu, which stayed open over the page.
+- A queued video counted in frames shows its length ("5.2 s · 124 frames") in the night queue.
+- The NAS agent stays at 2.9.16.
+
 ## What's new in 5.8.53
 
 - **↗ Go to job** under each job in the window a tap on ⏳ opens: it opens the page that job runs on (Create, the

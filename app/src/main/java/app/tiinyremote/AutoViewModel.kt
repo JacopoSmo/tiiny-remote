@@ -191,6 +191,8 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
                 // Shown on its card while the NAS works; its result appears under Results by itself (checked every 10 s,
                 // at most 16 minutes: an automation's own limit is 15).
                 _running.update { it + (a.id to "Running on the NAS…") }
+                // For ⏳: said by kind and name, its model marked (the Tiiny lists the NAS's work without saying what).
+                val noted = Work.note("NAS agent", "${if (a.kind == "agent") "Agent" else "Process"}: ${a.name.ifBlank { "unnamed" }} is running", "automations", a.model)
                 try {
                     repeat(96) {
                         kotlinx.coroutines.delay(10_000)
@@ -203,6 +205,7 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
                         if (runs.any { it.automationId == a.id && it.id !in before }) return@launch
                     }
                 } finally {
+                    Work.release(noted)
                     _running.update { it - a.id }
                 }
             }

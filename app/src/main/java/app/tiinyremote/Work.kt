@@ -72,6 +72,26 @@ object Work {
         changes.value++
     }
 
+    /** What the NAS is working on now, as its running job says it (title, progress, models): names the models in use. */
+    val nasNow = kotlinx.coroutines.flow.MutableStateFlow("")
+
+    /** True when the NAS's running job names this model (5.8.54: a model the NAS tested showed no ⏳, its grader did). */
+    fun nasUses(modelId: String, text: String = nasNow.value): Boolean {
+        val short = modelId.substringAfterLast('/')
+        return short.length >= 4 && text.contains(short, ignoreCase = true)
+    }
+
+    /**
+     * Lists work the app started elsewhere (an automation on the NAS) until [release]: said by kind and name, with
+     * its model marked. Unlike [hold] it claims none of the app's own requests.
+     */
+    fun note(who: String, what: String, go: String, model: String): Long {
+        val id = ids.incrementAndGet()
+        running[id] = Running(model, what, System.currentTimeMillis(), who = who, go = go)
+        changes.value++
+        return id
+    }
+
     /** How far a held job is. */
     fun stepOf(id: Long, text: String) {
         running.computeIfPresent(id) { _, r -> r.copy(step = text) }

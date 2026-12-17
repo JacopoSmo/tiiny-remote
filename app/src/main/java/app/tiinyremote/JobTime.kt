@@ -26,7 +26,7 @@ object JobTime {
         }
         "temperature", "decision" -> kind to (spec.optJSONArray("models")?.length() ?: 1).toDouble()
         "image" -> "image" to spec.optInt("count", 1).toDouble()
-        "video" -> "video" to (spec.optJSONObject("body")?.optString("seconds")?.toDoubleOrNull() ?: 5.0)
+        "video" -> "video" to (spec.optJSONObject("body")?.let { b -> b.optInt("frames", b.optInt("num_frames", 0)).takeIf { it > 0 }?.let { it / 24.0 } ?: b.optString("seconds").toDoubleOrNull() } ?: 5.0)
         "music" -> "music" to spec.optInt("seconds", 60).toDouble()
         else -> kind to 1.0
     }

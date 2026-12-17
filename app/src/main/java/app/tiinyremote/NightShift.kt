@@ -125,7 +125,9 @@ object NightShift {
                 listOfNotNull(
                     "Model: ${short(spec.optString("model"))}",
                     b.optString("size").ifBlank { null }?.let { "Size: $it" },
-                    if (kind == "video") b.optString("seconds").ifBlank { null }?.let { "Length: $it s" } else null,
+                    // A model that counts in frames (MiniMax-H3-Turbo) has no seconds in its request: its frames, with their seconds at 24 a second.
+                    if (kind == "video") (b.optInt("frames", b.optInt("num_frames", 0)).takeIf { it > 0 }?.let { "Length: ${videoSecondsLabel(it, 24)} s · $it frames" }
+                        ?: b.optString("seconds").ifBlank { null }?.let { "Length: $it s" }) else null,
                     if (kind == "image" && spec.optInt("count", 1) > 1) "Images: ${spec.optInt("count")}" else null,
                     if (edits > 0) "From $edits image${if (edits != 1) "s" else ""} you gave" else null,
                     "Prompt:\n" + prompt(b.optString("prompt")),
