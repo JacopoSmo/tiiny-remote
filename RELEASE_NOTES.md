@@ -10,6 +10,11 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.56
+
+- **Temperature test:** 🎛 Apply temperature settings and 🌙 Tonight stand in one row, A to Z (Tonight was on a
+  line of its own above). The NAS agent stays at 2.9.16.
+
 ## What's new in 5.8.55
 
 - **Loading by hand reckons with the real share.** Since 5.8.49 the app's own loading counts
