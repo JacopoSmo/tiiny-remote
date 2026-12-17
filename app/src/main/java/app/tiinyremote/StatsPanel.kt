@@ -360,7 +360,10 @@ private fun Meter(label: String, v: Double?, modifier: Modifier, sub: String) {
 @Composable
 private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: StudioViewModel, onClose: () -> Unit) {
     val running = s.models.withOwnWork().filter { it.running }.sortedBy { it.name.lowercase() } // A–Z
-    val used = running.sumOf { it.npuUsage ?: 0.0 }
+    // By what the models really take where that is known to be more than they register (5.8.55): with
+    // flux-3-image-klein loaded the panel said "85% used · 15% free" while about 1% was free.
+    fun real(m: ModelInfo) = RealShare.of(m.id, m.npuUsage) ?: 0.0
+    val used = running.sumOf { real(it) }
     Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
         val on = s.device == DeviceState.ONLINE
         val loadedN = running.size
@@ -406,12 +409,12 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                             Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(track),
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            val total = running.sumOf { it.npuUsage ?: 0.0 }.coerceAtLeast(100.0)
+                            val total = used.coerceAtLeast(100.0)
                             for ((i, m) in running.withIndex()) {
-                                val part = m.npuUsage ?: 0.0
+                                val part = real(m)
                                 if (part > 0) Box(Modifier.weight((part / total).toFloat()).fillMaxHeight().background(modelColor(i)))
                             }
-                            val free = (1 - running.sumOf { it.npuUsage ?: 0.0 } / total).toFloat()
+                            val free = (1 - used / total).toFloat()
                             if (free > 0.001f) Spacer(Modifier.weight(free))
                         }
                         if (running.isEmpty()) Text("Nothing loaded", style = MaterialTheme.typography.bodySmall)
@@ -444,10 +447,20 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                                         )
                                     }
                                 }
-                                Text(fmt(m.npuUsage, "%", 1), style = MaterialTheme.typography.labelMedium)
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(fmt(m.npuUsage, "%", 1), style = MaterialTheme.typography.labelMedium)
+                                    // What it registers, and under it what it really takes (counted in the total and the bar).
+                                    RealShare.note(m.id, m.npuUsage)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Color(0xFFE65100), maxLines = 1) }
+                                }
                                 TextButton(onClick = { vm.unload(m) }, enabled = m.id !in s.working, modifier = Modifier.whyOff(off((m.id in s.working) to WhyOff.WORKING))) { BtnLabel("Unload", symbol = "■", note = "Take this model off the NPU; it stays installed") }
                             }
                         }
+                        // Said where it shows (5.8.55): what "really about" under a share means.
+                        if (running.any { RealShare.note(it.id, it.npuUsage) != null }) Text(
+                            "\"really about …\": this model takes more of the NPU than it registers (Tiiny support measured it); the total and the bar above count the real share. " +
+                                "Deleting it and installing it again from the Store can make the Tiiny register the real share.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         // Several loaded: all off in one go (TiinyOS's "unload all"); "Always ready" ones wait until you load one, or 10 minutes.
                         if (running.size > 1) {
                             DangerButton("Unload all", onClick = { vm.unloadAll() }, enabled = s.working.isEmpty(), modifier = Modifier.whyOff(off(s.working.isNotEmpty() to WhyOff.WORKING)), symbol = "■", twice = true, note = "Take every model off the NPU; tap twice",

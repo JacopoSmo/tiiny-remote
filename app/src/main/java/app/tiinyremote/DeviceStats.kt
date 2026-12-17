@@ -38,6 +38,10 @@ object Stats {
     @Volatile
     var freeGb: Double? = null
 
+    /** The NPU's memory as the Tiiny last measured it (used, total; MB), or null: beside the registered shares in the log. */
+    @Volatile
+    var npuMem: Pair<Double, Double>? = null
+
     /** The models on the NPU as the app last saw them ("A 49% + B 29%"), for the log when a fault happens. */
     @Volatile
     var onNpu: String = ""
@@ -221,6 +225,7 @@ object Stats {
                     ramUsedGb = o.optJSONObject("memory")?.gb("used"),
                     ramTotalGb = o.optJSONObject("memory")?.gb("total"),
                 )
+                Stats.npuMem = s.npuMemUsedMb?.let { u -> s.npuMemTotalMb?.takeIf { it > 0 }?.let { u to it } }
             }
         } catch (e: Exception) {
         }

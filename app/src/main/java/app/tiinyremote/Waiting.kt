@@ -8,7 +8,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -62,9 +65,12 @@ internal fun waitReason(st: StudioViewModel, chat: String? = null, code: Boolean
 /**
  * The line above the input while a message waits: what for, [nowText] (send it anyway; left out with [canNow] false:
  * a chat can't take a second message while its own answer is being written) and ✕ (take it back).
+ * [nowText] asks first (5.8.55): beside a running job a request may get no answer in time, and it slows that job
+ * (17 Dec: a translation beside an image timed out after 10 minutes, and the image wasn't done after 17).
  */
 @Composable
 internal fun WaitingLine(why: String, what: String = "It goes out", nowText: String = "Send now", canNow: Boolean = true, onNow: () -> Unit, onCancel: () -> Unit) {
+    var ask by remember { mutableStateOf(false) }
     Column(Modifier.padding(top = 4.dp)) {
         SignText(
             "⏳ Waiting for: $why. $what when that's done (while the app is open).",
@@ -72,7 +78,18 @@ internal fun WaitingLine(why: String, what: String = "It goes out", nowText: Str
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onCancel) { BtnLabel("Cancel", symbol = "✕", note = "Stop waiting; your text stays in the box") }
-            if (canNow) TextButton(onClick = onNow) { BtnLabel(nowText, symbol = "⏩", note = "Don't wait: do it now, beside what's running (both get slower, and a test's times are off)") }
+            if (canNow) TextButton(onClick = { ask = true }) { BtnLabel(nowText, symbol = "⏩", note = "Don't wait: do it now, beside what's running (asks first: it may time out, both get slower, and a test's times are off)") }
         }
     }
+    if (ask) ScaledAlertDialog(
+        onDismissRequest = { ask = false },
+        title = { Text("Start beside what's running?") },
+        text = { Text(waitNowWarning(why)) },
+        confirmButton = { TextButton(onClick = { ask = false; onNow() }) { BtnLabel(nowText, symbol = "⏩", note = "Start it now, beside what's running") } },
+        dismissButton = { TextButton(onClick = { ask = false }) { BtnLabel("Keep waiting", symbol = "⏳", note = "It starts by itself when that's done") } },
+    )
 }
+
+/** The warning before a request starts beside [why] (what has the Tiiny now, in words). */
+internal fun waitNowWarning(why: String): String =
+    "The Tiiny is busy with ${why.trim().trimEnd('.')}. Started now, this may get no answer in time and fail, and it slows that work too; a test's times would be off. Waiting is the safe choice: it starts by itself when that's done."

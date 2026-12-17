@@ -185,6 +185,9 @@ object RealShare {
     /** How much more than it registers ([said]) the model takes; 0 for every model not known to take more. */
     fun extra(id: String, said: Double?): Double = ((of(id, said) ?: 0.0) - (said ?: 0.0)).coerceAtLeast(0.0)
 
+    /** "really about 36%" for a model known to take more than the [said] it registers; null for every other (5.8.55). */
+    fun note(id: String, said: Double?): String? = if (extra(id, said) > 0) "really about ${Math.round(of(id, said) ?: 0.0)}%" else null
+
     /** The extra of all of [loaded] (id → registered share) together. */
     fun extra(loaded: Map<String, Double>): Double = loaded.entries.sumOf { extra(it.key, it.value) }
 }
@@ -205,6 +208,35 @@ data class Plan(
     /** npuAvailable already has NPU_MARGIN taken off (the Tiiny said it fits, but only to the last percent). */
     val marginTaken: Boolean = false,
 )
+
+/**
+ * [this] plan reckoned with what the models really take beyond what they register ([more], see [RealShare]; 5.8.55:
+ * loading by hand went by the registered shares alone, and let Qwen-Image load beside flux-3-image-klein into an NPU
+ * about 111% full). Always with NPU_MARGIN to spare, as [TiinyApi.plan].
+ */
+fun Plan.withReal(more: Double): Plan {
+    val need = npuRequired
+    val had = npuAvailable
+    if (more <= 0 || need == null || had == null) return this
+    val free = had - more
+    val short = if (marginTaken) free < need else free - need < NPU_MARGIN
+    if (!short) return copy(npuAvailable = free)
+    return copy(unloadRequired = true, npuAvailable = if (marginTaken) free else free - NPU_MARGIN, marginTaken = true)
+}
+
+/**
+ * Room is being made for a load (5.8.55): nothing loads by itself meanwhile. Between the unloading and the load the
+ * NPU looks free, and Always ready put d3-lite back into the room just made for another model (17 Dec: the model
+ * asked for then didn't load, and had to be loaded a second time).
+ */
+object RoomHold {
+    @Volatile private var until = 0L
+
+    /** Hold for [ms] from now (the load shows as "loading" well within that; it then holds by itself). */
+    fun hold(ms: Long = 45_000L) { until = System.currentTimeMillis() + ms }
+
+    fun on(now: Long = System.currentTimeMillis()) = now < until
+}
 
 /**
  * One line of the unified log: when, which kind (see ApiLog.TYPES), the text, and whether it reports a problem. [id] is
