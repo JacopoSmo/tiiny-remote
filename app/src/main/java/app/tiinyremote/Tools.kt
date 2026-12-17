@@ -139,6 +139,7 @@ object Tools {
 
     /** Asks the Tiiny to load [id] (after any answer being written); [wait]: until it's loaded. */
     fun launch(c: DeviceClient, id: String, p: Progress, wait: Boolean = true) {
+        RoomHold.awaitSwap() // not into models being rearranged by ↻ Make room (5.8.58)
         NpuGate.awaitQuiet(id)
         val r = c.request("POST", "/api/v1/models/${c.quote(id)}/launch", JSONObject().put("model_id", id), 120)
         TiinyApi.invalidate()

@@ -29,6 +29,13 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.58" to listOf(
+            Item("↻", "Make room: a tidy window", "A short text and two buttons (the button was called Make room and load). No other page loads meanwhile, and a failed swap isn't offered again.", "models", "Models"),
+            Item("🌐", "Nonsense isn't translated", "A reading that is the same few syllables over and over is said as that, with what helps: Unload all, then translate again.", "translate", "Translate"),
+            Item("👁", "Read text: the right route at once", "Noted the moment the Tiiny names it, and asked only once."),
+            Item("📊", "A colour for every loaded model", "Twelve colours in the NPU memory bar, so no two loaded models look alike."),
+            Item("🌙", "The NAS waits for readings too", "A translation or a reading counts as using the Tiiny: the NAS starts no job under it."),
+        ),
         "5.8.57" to listOf(
             Item(SIGN_AGENT, "May unload other models, on the NAS", "With NAS agent 2.9.17 the switch works for automations on the NAS too; update the agent (Set up NAS, step 5).", "automations", "Automate"),
             Item("⏳", "NAS images and videos by name", "The agent names its image and video requests, so ⏳ shows them as the NAS agent's (if the Tiiny takes the name)."),

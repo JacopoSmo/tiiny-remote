@@ -372,7 +372,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     readyRounds[id] = round
                     // One line a round, and after the second round no more tries by the clock (it was a line every 30 minutes, without end).
                     if (round == 1) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (loaded last into a nearly full NPU, a model can be dropped although it fits; " +
-                        "↻ Make room and load lets it in first); tried again in 30 minutes, or once a model is unloaded", "Models", isProblem = true)
+                        "↻ Make room lets it in first); tried again in 30 minutes, or once a model is unloaded", "Models", isProblem = true)
                     else if (round == 2) ApiLog.add("Always ready: ${m.name} didn't load after the 30 minutes either: waiting until a model is unloaded, " +
                         "the Tiiny restarts or you load it yourself", "Models", isProblem = true)
                     ReadyWaiting.ids.value = readyRounds.filterValues { it >= 1 }.keys.toSet()
@@ -524,6 +524,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val m = models.firstOrNull { it.id == id } ?: continue // deleted meanwhile
             if (m.running || m.onNpu) continue
             if (now - (stoppedByApp[id] ?: 0L) < 60_000 || now - (stoppedByApp["*"] ?: 0L) < 60_000) continue
+            if (id in swapIds) continue // ↻ Make room is moving it: it reports its own outcome
             if (NpuGate.held || NasNow.running != null) continue
             // Nearly full (5.8.55): said, with the way out. Before, it read as if the model couldn't run on this Tiiny.
             val began = loadStart.remove(id)
@@ -533,12 +534,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val before = NpuRoom.loadedBefore(app, (began?.third ?: beside.map { it.id }) + id)
             val said = NpuRoom.dropped(m.name, fill, mem, before)
             ApiLog.add(said, "Models", isProblem = true)
-            // The window with ↻ Make room and load (5.8.57): once per model until it has loaded, not at every retry of
+            // The window with ↻ Make room (5.8.57): once per model until it has loaded, not at every retry of
             // Always ready. Else the short note, as before.
             if (NpuRoom.nearlyFull(fill, mem) && droppedShown.add(id) && _state.value.dropped == null) {
                 val shares = models.filter { it.running && it.npuUsage != null }.associate { it.id to it.npuUsage!! }
                 val way = NpuRoom.givesWay(shares, id, settings.helperModel)?.let { w -> models.firstOrNull { it.id == w } }
-                _state.update { it.copy(dropped = DroppedLoad(m, said, way)) }
+                _state.update { it.copy(dropped = DroppedLoad(m, said, way, fill, mem)) }
             } else toast(NpuRoom.droppedShort(m.name, fill, mem))
         }
         loadStart.keys.retainAll(loading)
@@ -549,13 +550,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val loadStart = HashMap<String, Triple<Double, Pair<Double, Double>?, List<String>>>()
     /** Models whose dropped load has shown its window and that haven't loaded since. */
     private val droppedShown = HashSet<String>()
+    /** The two models ↻ Make room is moving right now. */
+    @Volatile private var swapIds: Set<String> = emptySet()
 
     fun dismissDropped() {
         _state.update { it.copy(dropped = null) }
     }
 
     /**
-     * ↻ Make room and load (5.8.57): the model that gives way is unloaded, the dropped one loaded and waited for, then
+     * ↻ Make room (5.8.57): the model that gives way is unloaded, the dropped one loaded and waited for, then
      * the first loaded back. What the user did by hand on 17 Dec, eleven times in an afternoon. Nothing loads by itself
      * meanwhile (RoomHold). If the dropped one is dropped again, the other still comes back, and that is said.
      */
@@ -567,40 +570,51 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             setWorking(d.model.id, true)
             setWorking(way.id, true)
             RoomHold.hold(15 * 60_000L)
+            RoomHold.swapping = true
+            swapIds = setOf(d.model.id, way.id)
+            // No window for either while this runs or after it failed (5.8.58): on 17 Dec each failed swap offered the
+            // next one, and two models changed places twice. They may show again once they have loaded.
+            droppedShown.add(d.model.id); droppedShown.add(way.id)
             val quiet = Progress({ _, _ -> }, { false })
             var loaded = false
             try {
-                ApiLog.add("Make room and load: ${way.name} makes way for ${d.model.name} and is loaded back after it", "Models")
+                ApiLog.add("Make room: ${way.name} makes way for ${d.model.name} and is loaded back after it", "Models")
                 toast("Unloading ${way.name}, then loading ${d.model.name}…")
                 // What the app does here isn't a load the Tiiny gave up: not said as one.
                 stoppedByApp[way.id] = System.currentTimeMillis()
                 stoppedByApp[d.model.id] = System.currentTimeMillis()
                 loaded = withContext(Dispatchers.IO) {
                     val c = DeviceClient(settings.tiinyUrl, settings.apiKey)
-                    if (!Tools.stop(c, way.id)) throw MediaException("Couldn't unload ${way.name}")
-                    Tools.launch(c, d.model.id, quiet, wait = false)
-                    loadedOrDropped(d.model.id)
+                    RoomHold.asSwap {
+                        if (!Tools.stop(c, way.id)) throw MediaException("Couldn't unload ${way.name}")
+                        Tools.launch(c, d.model.id, quiet, wait = false)
+                        loadedOrDropped(d.model.id)
+                    }
                 }
                 stoppedByApp[d.model.id] = System.currentTimeMillis()
                 if (loaded) toast("${d.model.name} is loaded; loading ${way.name} back…")
-                else ApiLog.add("Make room and load: the Tiiny dropped ${d.model.name} again, with ${way.name} unloaded too; ${way.name} is loaded back", "Models", isProblem = true)
+                else ApiLog.add("Make room: the Tiiny dropped ${d.model.name} again, with ${way.name} unloaded too; ${way.name} is loaded back", "Models", isProblem = true)
                 val back = withContext(Dispatchers.IO) {
                     val c = DeviceClient(settings.tiinyUrl, settings.apiKey)
-                    Tools.launch(c, way.id, quiet, wait = false)
-                    loadedOrDropped(way.id)
+                    RoomHold.asSwap {
+                        Tools.launch(c, way.id, quiet, wait = false)
+                        loadedOrDropped(way.id)
+                    }
                 }
                 when {
-                    loaded && back -> { ApiLog.add("Make room and load: ${d.model.name} and ${way.name} are both loaded", "Models"); toast("${d.model.name} and ${way.name} are both loaded") }
-                    loaded -> { ApiLog.add("Make room and load: ${d.model.name} is loaded, but ${way.name} didn't load back; load it in Models when there's room", "Models", isProblem = true)
-                        toast("${d.model.name} is loaded, but ${way.name} didn't load back") }
-                    back -> toast("The Tiiny dropped ${d.model.name} again; ${way.name} is loaded back")
-                    else -> { ApiLog.add("Make room and load: ${way.name} didn't load back either; load it in Models", "Models", isProblem = true)
-                        toast("Neither ${d.model.name} nor ${way.name} loaded: load them in Models") }
+                    loaded && back -> { ApiLog.add("Make room: ${d.model.name} and ${way.name} are both loaded", "Models"); toast("${d.model.name} and ${way.name} are both loaded") }
+                    loaded -> { ApiLog.add("Make room: ${d.model.name} is loaded, but the Tiiny dropped ${way.name} on its way back. ${NpuRoom.SWAP_FAILED_WAY}", "Models", isProblem = true)
+                        toast("${d.model.name} is loaded, but ${way.name} didn't load back. ${NpuRoom.SWAP_FAILED_WAY}") }
+                    back -> toast("The Tiiny dropped ${d.model.name} again; ${way.name} is loaded back. ${NpuRoom.SWAP_FAILED_WAY}")
+                    else -> { ApiLog.add("Make room: neither ${d.model.name} nor ${way.name} loaded. ${NpuRoom.SWAP_FAILED_WAY}", "Models", isProblem = true)
+                        toast("Neither ${d.model.name} nor ${way.name} loaded. ${NpuRoom.SWAP_FAILED_WAY}") }
                 }
             } catch (e: Exception) {
-                ApiLog.add("Make room and load failed: ${e.message}", "Models", isProblem = true)
-                toast(e.message ?: "Make room and load failed")
+                ApiLog.add("Make room failed: ${e.message}", "Models", isProblem = true)
+                toast(e.message ?: "Make room failed")
             } finally {
+                RoomHold.swapping = false
+                swapIds = emptySet()
                 RoomHold.release()
                 setWorking(d.model.id, false)
                 setWorking(way.id, false)
@@ -690,6 +704,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return
             }
         }
+        // Not into a swap (5.8.58): two loads at once are what the Tiiny drops.
+        if (RoomHold.swapping) { toast("↻ Make room is still moving models: load ${model.name} when it's done"); return }
         // Loading a model yourself ends Always ready's pause after Unload all.
         if (readyPausedUntil > System.currentTimeMillis()) { readyPausedUntil = 0L; ApiLog.add("Always ready: on again (you loaded ${model.name})", "Models") }
         viewModelScope.launch {

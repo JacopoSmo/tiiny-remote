@@ -239,6 +239,26 @@ object RoomHold {
 
     /** The load is through: the room is no longer held. */
     fun release() { until = 0L }
+
+    /**
+     * ↻ Make room is rearranging models (5.8.58): no other page loads one meanwhile. On 17 Dec Translate's Automatic
+     * started its model in the very second the swap loaded DaisyRose back, and the Tiiny dropped DaisyRose again.
+     */
+    @Volatile var swapping = false
+    private val own = ThreadLocal<Boolean>()
+
+    /** Runs the swap's own loads: they pass [awaitSwap]. */
+    fun <T> asSwap(block: () -> T): T {
+        own.set(true)
+        try { return block() } finally { own.set(false) }
+    }
+
+    /** Called before a load: waits (at most 15 minutes) while a swap is under way, unless this is the swap itself. */
+    fun awaitSwap() {
+        if (!swapping || own.get() == true) return
+        val until = System.currentTimeMillis() + 15 * 60_000L
+        while (swapping && System.currentTimeMillis() < until) Thread.sleep(500)
+    }
 }
 
 /**

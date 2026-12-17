@@ -225,7 +225,10 @@ fun StudioViewModel.translatePhoto(image: String, to: String, models: List<Model
         // After this helper has finished: one helper runs at a time.
         viewModelScope.launch {
             ApiLog.add("Translate: the photo's reader returned ${text.trim().length} characters", "Chat")
-            if (text.isBlank()) note("The model found no text in the photo. Try another Reading model, or a sharper photo.") else translateFull(text, "", to, models, onDone)
+            if (text.isBlank()) note("The model found no text in the photo. Try another Reading model, or a sharper photo.")
+            // Not translated (5.8.58): the translator could only answer that it makes no sense.
+            else if (looksLikeNonsense(text)) note("The reading model returned nonsense: the same few syllables over and over, not the photo's text. What helps: $READ_AGAIN_WAY.")
+            else translateFull(text, "", to, models, onDone)
         }
     }
     helperWish = reader?.id.orEmpty() to "translate"

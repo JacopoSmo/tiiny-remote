@@ -618,14 +618,14 @@ fun AppRoot(vm: MainViewModel) {
     s.dropped?.let { d ->
         ScaledAlertDialog(
             onDismissRequest = { vm.dismissDropped() },
-            title = { Text("The Tiiny dropped ${d.model.name}") },
+            title = { Text("${d.model.name.substringAfterLast('/')} was dropped") },
+            // Its own short text (5.8.58), scrolling if it must; no signs in it: they are on the two buttons.
             text = {
-                Text(d.said + (d.giveWay?.let { w ->
-                    "\n\n↻ Make room and load: ${w.name} is unloaded" + (if (w.id == s.settings.helperModel) " (the helper, so your main chat model stays)" else " (the largest loaded model)") +
-                        ", ${d.model.name} is loaded, then ${w.name} is loaded back. Nothing else loads by itself meanwhile."
-                } ?: "\n\n↻ Make room and load: nothing else is loaded, so ${d.model.name} is simply loaded again."))
+                androidx.compose.foundation.layout.Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+                    Text(NpuRoom.window(d.model.name.substringAfterLast('/'), d.fill, d.mem, d.giveWay?.name?.substringAfterLast('/'), d.giveWay?.id == s.settings.helperModel))
+                }
             },
-            confirmButton = { TextButton(onClick = { vm.makeRoomAndLoad() }) { BtnLabel("Make room and load", symbol = "↻", note = "Unload the model named in the text, load the dropped one, then load the other back") } },
+            confirmButton = { TextButton(onClick = { vm.makeRoomAndLoad() }) { BtnLabel("Make room", symbol = "↻", note = "Unload the model named in the text, load the dropped one, then load the other back") } },
             dismissButton = { TextButton(onClick = { vm.dismissDropped() }) { BtnLabel("Not now", symbol = "✕", note = "Leave the models as they are") } },
         )
     }
