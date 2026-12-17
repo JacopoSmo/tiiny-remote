@@ -7,8 +7,24 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.17** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.18** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.60
+
+- **Update the NAS agent to 2.9.18** (Automate → Connectors → Set up NAS, step 5).
+- **The NAS reads a tool call that comes as text** (agent 2.9.18; the phone since 5.8.43): now and then the Tiiny
+  passes a model's request for a tool on as words (`<tool_call>…`) instead of as a call. An agent on the NAS, and a
+  Chat job's lookups, now carry such a call out; before, the run ended with the call as its answer. Only a complete
+  call of a tool that was offered counts; anything else stays as it came.
+- **Unreadable tool arguments are said to the model** (agent 2.9.18): it is asked to send the call again. Before,
+  the tool ran with nothing and the model was told about a missing search term.
+- **⋯ marks a Quality answer that stopped at the task's length limit**, on the phone and on the NAS: a model that
+  doesn't think, or one asked again without thinking, has only the task's own room. Such an answer is graded as it
+  is (as before); the mark tells half an answer from a poor one. Under the table, in the shared text and in the
+  legend. Results from before carry no mark.
+- **Emails on the NAS: the sender's name against its address** (agent 2.9.18): the NAS's agents and processes now
+  get the same sentence as the phone's (since 5.8.44): say where a name and its address don't fit.
 
 ## What's new in 5.8.59
 

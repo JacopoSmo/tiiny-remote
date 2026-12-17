@@ -86,7 +86,7 @@ private fun legendTopic(sign: Any): String = when (sign) {
     "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷" -> "Create and Gallery"
     "🐞", "✍", "🔬", "⚠", "📈" -> "Activity and log"
     "▶", "🔌", "🪙", "💬", "📜", "🔑", "⊘", "🌙" -> "Automate"
-    "📊", "🎓", "🔀", "🩺", "◆", "✱", "🏆", "🎛", "⚙" -> "Tests"
+    "📊", "🎓", "🔀", "🩺", "◆", "✱", "⋯", "🏆", "🎛", "⚙" -> "Tests"
     "🙈", "📦", "📅", "🔐", "🔎", "↺", "🧰", "🔋", "👋" -> "Settings and privacy"
     PowerIcon, Icons.Filled.Lock, "🌡", "🛡" -> "Status bar and the Tiiny"
     "✨", "🎨", "🎯", "📍", "📶", "🖥", "🗂", "🙂", "🪜", "✂", "✋", "❓", "📬", "📲", "↔", "▤", "↩" -> "Welcome tour and Start"
@@ -131,6 +131,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🩺" to "The system test: every connection and setting checked at once (Test → System test; also offered after an error)",
         "◆" to "A quality grade answered only with twice the room to think",
         "✱" to "A quality grade answered without thinking (its thinking ran out of room twice)",
+        "⋯" to "A quality grade for an answer that stopped at the task's length limit and was graded as it was",
         "🌙" to "Tonight: into the NAS's night queue (Settings → Night shift); greyed without the NAS agent or the night shift, a tap says which. With a number in the status bar (shown while the NAS agent is set up, also 🌙 0): jobs on the NAS (tap for the queue, the agent and the night shift)",
         "🛡" to "The VPN: in the status bar it's on (tap to switch it off); set it up, allow it, turn it on or off",
         "🕘" to "Load ahead: the model you usually use around now",

@@ -208,4 +208,20 @@ class QualityMathTest {
         assertEquals(r.judges, back.judges)
         assertEquals(r.judges2, back.judges2)
     }
+
+    /** 5.8.60: an answer that stopped at the task's length limit keeps its mark through the trip, in answers and records. */
+    @Test fun aCutAnswerKeepsItsMark() {
+        val raw = QualityRaw("J", listOf(
+            QualityAnswer("summary", "A", "half an ans", 3.0, cut = true),
+            QualityAnswer("logic", "A", "whole", 3.0),
+            QualityAnswer("summary", "B", "", 3.0, cut = true),
+        ), emptyMap(), emptyMap())
+        val back = QualityMath.raw(QualityMath.rawJson(raw))
+        assertEquals(raw.answers, back.answers)
+        assertEquals(setOf("summary"), QualityMath.cutTasks(back, "A"))
+        assertTrue(QualityMath.cutTasks(back, "B").isEmpty())   // no answer: nothing to mark
+        val rec = QualityRecord(1, "A", "J", 5.0, 3.0, mapOf("summary" to 5.0), cut = setOf("summary"))
+        assertEquals(rec.cut, QualityRecord.from(rec.json()).cut)
+        assertTrue(QualityRecord.from(QualityRecord(1, "A", "J", 5.0, 3.0, emptyMap()).json()).cut.isEmpty())
+    }
 }

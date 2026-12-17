@@ -459,6 +459,7 @@ def quality_job(j, say):
                     info = {}
                     text, secs = chat_streamed_retry(jid, m["id"], body, lambda _m: None, info=info)
                     no_think = double = False
+                    info3 = None
                     # Ran out of room (no answer, or one cut off at the cap; 2.7.9): twice the room first, then without
                     # thinking (2.5.8), each marked, as the app does.
                     if thinks and (not text or info.get("finish") == "length") and room < 2 * THINK_ROOM:
@@ -472,13 +473,21 @@ def quality_job(j, say):
                         log(f"Quality test: {m['name']}, {t['title']}: the thinking used up all its room; asked again without thinking")
                         again = dict(body, max_tokens=base)
                         thinking_off(again, m["id"])
-                        text, secs2 = chat_streamed_retry(jid, m["id"], again, lambda _m: None)
+                        info3 = {}
+                        text, secs2 = chat_streamed_retry(jid, m["id"], again, lambda _m: None, info=info3)
                         secs += secs2
                         no_think, double = True, False
                     if not text:
                         raise RuntimeError("an empty answer" + (", also without thinking" if no_think else ""))
+                    # Stopped at the task's own length limit, with no more room to give (2.9.18): a model that doesn't
+                    # think, or one asked again without thinking. Graded as it is, and marked, so a low grade for half
+                    # an answer can be told from a poor one. (Answer now ends an answer too; that isn't this.)
+                    cut = (info3 if no_think else info).get("finish") == "length" and (no_think or not thinks)
+                    if cut:
+                        log(f"Quality test: {m['name']}, {t['title']}: the answer was cut off at the task's room ({base} tokens); graded as it is")
                     answers.append({"task": t["id"], "model": m["name"], "text": text, "secs": secs,
-                                    **({"no_think": True} if no_think else {}), **({"double_room": True} if double else {})})
+                                    **({"no_think": True} if no_think else {}), **({"double_room": True} if double else {}),
+                                    **({"cut": True} if cut else {})})
                 except (Stopped, NightOver):
                     raise
                 except Exception as e:

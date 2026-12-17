@@ -28,10 +28,12 @@ data class QualityTask(
  * One model's answer to one task, and the seconds it took (thinking included). An empty text: no answer (an error).
  * [noThink]: its thinking used up all its room without an answer, so it was asked once more with thinking off.
  * [doubleRoom]: its thinking ran out of room (no answer, or one cut off), and with twice the room it answered.
+ * [cut]: the answer stopped at the task's own length limit, with no more room to give (a model that doesn't think,
+ * or one asked again without thinking); it is graded as it is (5.8.60; the NAS agent 2.9.18 marks it the same way).
  */
 data class QualityAnswer(
     val task: String, val model: String, val text: String, val secs: Double, val noThink: Boolean = false,
-    val doubleRoom: Boolean = false,
+    val doubleRoom: Boolean = false, val cut: Boolean = false,
 )
 
 /**
@@ -84,6 +86,8 @@ data class QualityRecord(
     /** The tasks whose answer is word for word the one it gave the last time ([same]) or another one ([differ]); 5.8.28. */
     val same: Set<String> = emptySet(),
     val differ: Set<String> = emptySet(),
+    /** The tasks whose answer stopped at the task's length limit and was graded as it was (5.8.60). */
+    val cut: Set<String> = emptySet(),
 ) {
     fun json(): JSONObject = JSONObject().put("at", at).put("model", model).put("judge", judge).putNum("average", average)
         .putNum("secs", secs).put("by", by).put("set", set).apply { if (note.isNotBlank()) put("note", note) }
@@ -92,6 +96,7 @@ data class QualityRecord(
         .apply { if (doubleRoom.isNotEmpty()) put("double_room", JSONArray(doubleRoom.toList())) }
         .apply { if (same.isNotEmpty()) put("same", JSONArray(same.toList())) }
         .apply { if (differ.isNotEmpty()) put("differ", JSONArray(differ.toList())) }
+        .apply { if (cut.isNotEmpty()) put("cut", JSONArray(cut.toList())) }
 
     companion object {
         fun from(o: JSONObject): QualityRecord {
@@ -104,6 +109,7 @@ data class QualityRecord(
                 o.optJSONArray("double_room")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 o.optJSONArray("same")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 o.optJSONArray("differ")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
+                o.optJSONArray("cut")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
             )
         }
     }
@@ -435,7 +441,7 @@ object QualityMath {
     // How the NAS agent hands back what it got.
     fun rawJson(r: QualityRaw): JSONObject = JSONObject().put("judge", r.judgeName).put("set", r.set)
         .put("answers", JSONArray(r.answers.map {
-            JSONObject().put("task", it.task).put("model", it.model).put("text", it.text).putNum("secs", it.secs).apply { if (it.noThink) put("no_think", true); if (it.doubleRoom) put("double_room", true) }
+            JSONObject().put("task", it.task).put("model", it.model).put("text", it.text).putNum("secs", it.secs).apply { if (it.noThink) put("no_think", true); if (it.doubleRoom) put("double_room", true); if (it.cut) put("cut", true) }
         }))
         .put("order", JSONObject().apply { r.order.forEach { (k, v) -> put(k, JSONArray(v)) } })
         .put("verdicts", JSONObject().apply { r.verdicts.forEach { (k, v) -> put(k, v) } })
@@ -452,7 +458,7 @@ object QualityMath {
         val ver = o.optJSONObject("verdicts") ?: JSONObject()
         return QualityRaw(
             o.optString("judge"),
-            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { QualityAnswer(it.optString("task"), it.optString("model"), it.optString("text"), it.optDouble("secs"), it.optBoolean("no_think"), it.optBoolean("double_room")) } },
+            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { QualityAnswer(it.optString("task"), it.optString("model"), it.optString("text"), it.optDouble("secs"), it.optBoolean("no_think"), it.optBoolean("double_room"), it.optBoolean("cut")) } },
             ord.keys().asSequence().associateWith { k -> ord.optJSONArray(k)?.let { l -> (0 until l.length()).map { l.optString(it) } } ?: emptyList() },
             ver.keys().asSequence().associateWith { ver.optString(it) },
             o.optString("set", REFERENCE_1).ifBlank { REFERENCE_1 },
@@ -475,6 +481,10 @@ object QualityMath {
     /** The tasks [model] answered without thinking (its thinking ran out of room; asked again with it off). */
     fun noThinkTasks(raw: QualityRaw, model: String): Set<String> =
         raw.answers.filter { it.model == model && it.noThink && it.text.isNotBlank() }.map { it.task }.toSet()
+
+    /** The tasks whose answer by [model] stopped at the task's length limit and was graded as it was. */
+    fun cutTasks(raw: QualityRaw, model: String): Set<String> =
+        raw.answers.filter { it.model == model && it.cut && it.text.isNotBlank() }.map { it.task }.toSet()
 
     /** The tasks [model] answered only with twice the room to think. */
     fun doubleRoomTasks(raw: QualityRaw, model: String): Set<String> =

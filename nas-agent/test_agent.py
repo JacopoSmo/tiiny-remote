@@ -2627,3 +2627,79 @@ class Agent2917(unittest.TestCase):
             agent.ALT_ACTIVE.clear()
             srv.shutdown()
             srv.server_close()
+
+
+class Agent2918(unittest.TestCase):
+    """2.9.18: a tool call that came as text is read; unreadable arguments are said; the sender rule for emails."""
+
+    ISSUE_12 = ("I'll look that up.\n<tool_call>\n<function=web_search>\n<parameter=query>\nTiiny AI news\n</parameter>\n"
+                "</function>\n</tool_call>")
+
+    def test_a_call_in_the_models_own_notation_is_read(self):
+        calls, before, after = agent.text_tool_calls(self.ISSUE_12, {"web_search"})
+        self.assertEqual(calls, [{"name": "web_search", "args": json.dumps({"query": "Tiiny AI news"})}])
+        self.assertEqual((before, after), ("I'll look that up.", ""))
+
+    def test_the_json_form_and_two_calls(self):
+        text = '<tool_call>{"name": "news", "arguments": {"topic": "CES"}}</tool_call>\n<tool_call>{"name": "web_search", "arguments": "{\\"query\\": \\"x\\"}"}</tool_call> done'
+        calls, before, after = agent.text_tool_calls(text, {"news", "web_search"})
+        self.assertEqual([c["name"] for c in calls], ["news", "web_search"])
+        self.assertEqual(json.loads(calls[0]["args"]), {"topic": "CES"})
+        self.assertEqual(json.loads(calls[1]["args"]), {"query": "x"})
+        self.assertEqual(after, "done")
+
+    def test_the_closing_mark_may_be_missing_at_the_end(self):
+        calls, _, _ = agent.text_tool_calls("<tool_call>\n<function=news>\n<parameter=topic>\nAI\n</parameter>\n</function>", {"news"})
+        self.assertEqual(json.loads(calls[0]["args"]), {"topic": "AI"})
+
+    def test_anything_else_is_left_as_it_came(self):
+        self.assertIsNone(agent.text_tool_calls(self.ISSUE_12, {"news"}))            # not a tool that was offered
+        self.assertIsNone(agent.text_tool_calls(self.ISSUE_12, set()))                # no tools offered
+        self.assertIsNone(agent.text_tool_calls("Write <tool_call> like this.", {"web_search"}))
+        self.assertIsNone(agent.text_tool_calls('<tool_call>{"name": "news", "arguments": {broken</tool_call>', {"news"}))
+        self.assertIsNone(agent.text_tool_calls("No call here.", {"news"}))
+
+    def test_an_agent_carries_out_a_call_that_came_as_text(self):
+        replies = [{"content": self.ISSUE_12}, {"content": "Here is the news."}]
+        sent = []
+
+        def chat(model, messages, tools=None, max_tokens=3000):
+            sent.append([dict(m) for m in messages])
+            return replies[len(sent) - 1]
+        with mock.patch.object(agent, "chat", chat), mock.patch.object(agent, "log", lambda *_: None), \
+                mock.patch.object(agent, "search", return_value=([("Title", "https://x.example/a", "snippet")], "searx")):
+            out = agent.agent({"name": "News", "instruction": "news", "tools": ["web"]}, "Q/M", [], time.time())
+        self.assertEqual(out, "Here is the news.")
+        second = sent[1]
+        self.assertEqual(second[-2]["tool_calls"][0]["function"]["name"], "web_search")
+        self.assertEqual(second[-2]["content"], "I'll look that up.")
+        self.assertEqual(second[-1]["role"], "tool")
+        self.assertIn("https://x.example/a", second[-1]["content"])
+
+    def test_unreadable_arguments_are_said_to_the_model(self):
+        replies = [{"content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "web_search", "arguments": "{query: news"}}]},
+                   {"content": "Done."}]
+        sent = []
+
+        def chat(model, messages, tools=None, max_tokens=3000):
+            sent.append([dict(m) for m in messages])
+            return replies[len(sent) - 1]
+        with mock.patch.object(agent, "chat", chat), mock.patch.object(agent, "search") as search:
+            agent.agent({"name": "News", "instruction": "news", "tools": ["web"]}, "Q/M", [], time.time())
+            search.assert_not_called()
+        self.assertEqual(sent[1][-1]["content"], agent.BAD_ARGUMENTS)
+
+    def test_emails_come_with_the_sender_rule(self):
+        seen = []
+
+        def chat(model, messages, tools=None, max_tokens=3000):
+            seen.append(messages)
+            return {"content": "Summary."}
+        with mock.patch.object(agent, "chat", chat), mock.patch.object(agent, "read_email", return_value="#1 From: Bank <x@y.example>"):
+            agent.process({"instruction": "Summarise", "source": "email", "source_arg": "24"}, "Q/M", [])
+            agent.agent({"name": "Mail", "instruction": "mail", "tools": ["email"]}, "Q/M", [], time.time())
+            agent.agent({"name": "Web", "instruction": "web", "tools": ["web"]}, "Q/M", [], time.time())
+        self.assertIn(agent.SENDER_RULE, seen[0][1]["content"])
+        self.assertIn(agent.SENDER_RULE, seen[1][0]["content"])
+        self.assertNotIn(agent.SENDER_RULE, seen[2][0]["content"])
+        self.assertIn("where a name and its address don't fit", agent.SENDER_RULE)

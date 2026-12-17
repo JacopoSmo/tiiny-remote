@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.17
+# Tiiny Remote NAS agent 2.9.18
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -68,12 +68,23 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.17#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.18#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.17 adds and repairs (with app 5.8.57):
+What 2.9.18 adds and repairs (with app 5.8.60):
+- **A tool call that comes as text is read:** now and then the Tiiny passes a model's request for a tool on as words
+  (`<tool_call>…`, in the model's own notation or as JSON) instead of as a call. An agent, and a Chat job's lookups,
+  carry such a call out. Only a complete call of a tool that was offered counts; anything else stays as it came.
+- **Unreadable arguments are said to the model:** it is asked to send the call again; the tool doesn't run with
+  nothing.
+- **Quality test: a cut answer is marked** (`cut` in the answers): the answer of a model that doesn't think, or of
+  one asked again without thinking, that stopped at the task's length limit. Graded as it is; the app shows ⋯.
+- **Emails: the sender's name against its address:** agents and processes that read email get the app's sentence
+  (say where a name and its address don't fit).
+
+What 2.9.17 added and repaired (with app 5.8.57):
 - **May unload other models:** an agent or process with this switch on (set in the app) makes room for its model as
   a night job does, and what was loaded before is loaded back when it's done, also when it fails. Off, as before: it
   fails and says which switch. Nothing is unloaded while the phone holds the Tiiny or its NPU is working for
