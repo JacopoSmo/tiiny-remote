@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.57" to listOf(
+            Item(SIGN_AGENT, "May unload other models, on the NAS", "With NAS agent 2.9.17 the switch works for automations on the NAS too; update the agent (Set up NAS, step 5).", "automations", "Automate"),
+            Item("⏳", "NAS images and videos by name", "The agent names its image and video requests, so ⏳ shows them as the NAS agent's (if the Tiiny takes the name)."),
+            Item("■", "A dropped load: the way out", "Unload the largest model, let the dropped one load, then load the large one again. Nothing is left behind in memory; the order matters.", "models", "Models"),
+        ),
         "5.8.56" to listOf(
             Item("🎛", "Temperature test: one row", "Apply temperature settings and 🌙 Tonight stand side by side, A to Z.", "test", "Test"),
         ),

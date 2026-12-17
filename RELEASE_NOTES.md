@@ -7,8 +7,25 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.17** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.57
+
+- **Update the NAS agent to 2.9.17** (Automate → Connectors → Set up NAS, step 5).
+- **May unload other models, on the NAS too** (agent 2.9.17): an agent or process with the switch on makes room
+  for its model and loads yours back when it's done, also when it fails. Nothing is unloaded while the phone or
+  an answer has the Tiiny; that run fails and says so.
+- **The agent names its image and video requests,** so the ⏳ window can show them as the NAS agent's. Whether the
+  Tiiny takes the name on these routes is not documented: if it refuses, the agent sends them without, as before.
+- **"The Tiiny's NPU restarted"** is what the agent's note says when only the NPU restarted after a fault; "The
+  Tiiny restarted", with its hint about a locked Tiiny, is kept for a Tiiny that was away.
+- **The Tiiny's other address is tried after 8 seconds** when the first doesn't take the connection, not after the
+  request's whole time limit.
+- **A dropped load on a nearly full NPU: the way out is the order.** Measured on 17 Dec: nothing stays behind in
+  the NPU's memory. A model loaded last into a nearly full NPU can be dropped although it fits (d3-lite, 3.1 GB,
+  five times with 5.3 GB free); the same models load with the small one first and the large one last. The message
+  now says that: unload the largest model, let the dropped one load, then load the large one again.
 
 ## What's new in 5.8.56
 

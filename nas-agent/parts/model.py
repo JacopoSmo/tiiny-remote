@@ -138,13 +138,51 @@ def pick_model(a, started):
     q = urllib.parse.quote(want, safe="")
     plan = tiiny(f"/api/v1/models/{q}/unload_candidate", timeout=30)
     if plan.get("unload_required"):
-        raise RuntimeError(f"{want} needs more NPU room than is free; automations never unload your other models.")
+        # "May unload other models" on this automation (2.9.17; the app's switch since 5.8.54, on the phone only until
+        # now): room is made as for a night job, and run() loads the models back afterwards.
+        if not a.get("may_unload"):
+            raise RuntimeError(f"{want} needs more NPU room than is free; this automation may not unload other models "
+                               f"(its switch \"May unload other models\" is off).")
+        if tiiny_in_use():
+            raise RuntimeError(f"{want} needs other models unloaded, but the Tiiny is in use right now (the phone, or an "
+                               f"answer being written): nothing is unloaded meanwhile, so this run didn't happen.")
+        name = a.get("name", "") or "an automation"
+        log(f"{name}: making room for {want.split('/')[-1]} (it may unload other models)")
+        make_room(None, want, lambda m: log(f"{name}: {m}"))
+        return want
     tiiny(f"/api/v1/models/{q}/launch", {"model_id": want}, timeout=120)
     while time.time() - started < 6 * 60:
         time.sleep(5)
         if want in running_ids():
             return want
     raise RuntimeError(f"{want} didn't finish loading.")
+
+
+def tiiny_in_use():
+    """The phone holds the Tiiny, or its NPU is working for someone right now: nothing is unloaded then. A Tiiny that
+    doesn't say counts as free (the unloading itself would fail and say so)."""
+    if held():
+        return True
+    try:
+        return tiiny_busy()
+    except Exception:
+        return False
+
+
+def put_back_after(a, before):
+    """After an automation that may unload other models: what was loaded [before] it is loaded again, and its own
+    model goes if it wasn't among them. Only when something of before is missing: a model loaded into free room
+    stays, as it always did."""
+    if before is None:
+        return
+    try:
+        if not before - running_ids():
+            return
+        name = a.get("name", "") or "an automation"
+        log(f"{name}: loading back what made room for its model")
+        load_back(sorted(before), lambda m: log(f"{name}: {m}"))
+    except Exception as e:
+        log(f"Models back after {a.get('name', '')}: {e}")
 
 
 def clean(t):
@@ -417,13 +455,23 @@ def run(a, app="normal"):
             cur = next((j for j in jobs_all() if j.get("id") == CURRENT_JOB["id"]), None)
             behind = f'the job "{cur.get("title") or cur.get("kind")}"' if cur else "another automation"
             raise RuntimeError(f"It waited 15 minutes behind {behind}, which kept the Tiiny busy; this run didn't happen.")
+        before = None
         try:
             started = time.time()
+            # What is loaded now, for an automation that may unload (2.9.17): put back when it's done, also when it fails.
+            if a.get("may_unload") and a.get("model"):
+                try:
+                    before = set(running_ids())
+                except Exception:
+                    before = None
             model = pick_model(a, started)
             text = agent(a, model, steps, started) if a.get("kind") == "agent" else process(a, model, steps)
             ok = True
         finally:
-            RUN_LOCK.release()
+            try:
+                put_back_after(a, before)
+            finally:
+                RUN_LOCK.release()
     except RuntimeError as e:  # expected (Tiiny away, model missing…): the message says it all
         text, ok = str(e), False
     except Exception as e:

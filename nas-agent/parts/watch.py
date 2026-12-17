@@ -115,9 +115,11 @@ def tiiny_watch_tick():
         except (TypeError, ValueError):
             at = 0.0
         why = ""
+        npu_fault = ""  # the new fault in the Tiiny's words, when that is what was seen
         fault = at if isinstance(reason, dict) and at else 0.0
         if prev["fault"] is not None and fault > prev["fault"]:
-            why = "its NPU reported a fault (" + " ".join(str(x) for x in (reason.get("code"), reason.get("message")) if x) + ")"
+            npu_fault = " ".join(str(x) for x in (reason.get("code"), reason.get("message")) if x)
+            why = "its NPU reported a fault (" + npu_fault + ")"
             fault_keep(fault, reason, prev["models"])
         elif prev["fault"] is None and fault:
             # The fault standing in the status when the agent starts: kept too (the models then aren't known), once.
@@ -130,9 +132,16 @@ def tiiny_watch_tick():
         prev["fault"] = max(prev["fault"] or 0.0, fault)
         if why:
             gone = ", ".join(sorted(m.split("/")[-1] for m in prev["models"])) or "none"
-            log(f"The Tiiny seems to have restarted: {why}. Loaded before: {gone}.")
-            tell_all("The Tiiny restarted", f"The Tiiny seems to have restarted by itself: {why}. Loaded before: {gone}. "
-                     "If it's locked now, Tiiny Remote unlocks it when it next connects at home.")
+            # A fault of the NPU alone (2.9.17): the Tiiny itself kept answering, so it is said as that. Before, it read
+            # "The Tiiny restarted … if it's locked now", though only the NPU had restarted and nothing was locked.
+            if npu_fault and prev["up"] is not False:
+                log(f"The Tiiny's NPU restarted after a fault ({npu_fault}); the Tiiny itself kept answering. Loaded before: {gone}.")
+                tell_all("The Tiiny's NPU restarted", f"The Tiiny's NPU reported a fault ({npu_fault}) and restarted. The Tiiny "
+                         f"itself kept answering. Loaded before: {gone}; models may have to be loaded again.")
+            else:
+                log(f"The Tiiny seems to have restarted: {why}. Loaded before: {gone}.")
+                tell_all("The Tiiny restarted", f"The Tiiny seems to have restarted by itself: {why}. Loaded before: {gone}. "
+                         "If it's locked now, Tiiny Remote unlocks it when it next connects at home.")
         prev.update(up=True, models=ids, misses=0)
 
 

@@ -181,7 +181,26 @@ class KeyStaysHome(urllib.request.HTTPRedirectHandler):
 HTTP_OPENER = urllib.request.build_opener(KeyStaysHome)
 
 
+CONNECT_S = 8  # how long the Tiiny may take to accept a connection before its other address is tried
+
+
+def reach(url, seconds):
+    """Can [url]'s host be connected to within [seconds]? If not, the same error a refused connection gives (2.9.17).
+    urllib has one time limit for connecting and for the answer: a request allowed 10 minutes for its answer also
+    waited 10 minutes at an address nothing answers at (a cable pulled, the Wi-Fi address from another network)
+    before the Tiiny's other address was tried."""
+    u = urllib.parse.urlsplit(url)
+    try:
+        socket.create_connection((u.hostname, u.port or (443 if u.scheme == "https" else 80)), timeout=seconds).close()
+    except (OSError, ValueError, TypeError) as e:
+        raise urllib.error.URLError(e)
+
+
 def http(url, data=None, headers=None, timeout=30, method=None, max_bytes=3_000_000):
+    # For the Tiiny (tiiny() sets it): connecting gets its own short limit, the answer keeps the long one.
+    quick = getattr(CTX, "connect_s", None)
+    if quick and timeout > quick:
+        reach(url, quick)
     req = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": UA, **(headers or {})})
     with HTTP_OPENER.open(req, timeout=timeout) as r:
         return r.status, r.headers.get("Content-Type", ""), r.read(max_bytes)
@@ -239,7 +258,11 @@ def tiiny(path, body=None, timeout=60, method=None, retries=True, _other=False):
     # answer for the phone) are tried again after 5, 10 and 20 s (Story Lantern and Tiiny's API notes on TiinyVerse).
     for wait in ((5, 10, 20, None) if retries else (None,)):
         try:
-            _, _, raw = http(url + path, data, headers, timeout, method)
+            CTX.connect_s = CONNECT_S
+            try:
+                _, _, raw = http(url + path, data, headers, timeout, method)
+            finally:
+                CTX.connect_s = None
             text = raw.decode("utf-8", "replace").strip()
             if wait and text.startswith("{") and BUSY_CODE.search(text) and '"choices"' not in text:
                 log(f"The Tiiny is busy; trying again in {wait} s")
@@ -258,7 +281,9 @@ def tiiny(path, body=None, timeout=60, method=None, retries=True, _other=False):
                                    f"starting, or busy with something long." + (f" It said: {said}" if said else ""))
             raise RuntimeError(f"The Tiiny answered HTTP {e.code}: {detail[:300]}")
         except OSError as e:
-            # Not reached (as opposed to slow or busy): once at its other address, if the app gave one.
+            # Not reached (as opposed to slow or busy): once at its other address, if the app gave one. An address
+            # that doesn't take the connection within CONNECT_S counts as not reached (2.9.17, see reach); an answer
+            # that is slow in coming doesn't, so a long request is never sent twice.
             if not _other and not isinstance(e, TimeoutError) and other_address(t.get("url", "")):
                 return tiiny(path, body, timeout, method, retries, _other=True)
             raise RuntimeError(f"The Tiiny can't be reached from the NAS ({e}).")

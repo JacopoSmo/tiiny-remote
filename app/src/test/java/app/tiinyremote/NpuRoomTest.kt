@@ -62,8 +62,11 @@ class NpuRoomTest {
     @Test fun droppedOnAFullNpuSaysToClearTheMemory() {
         val said = NpuRoom.dropped("DaisyRose-27B-Turbo", 99.0, 47206.0 to 49152.0, before = true)
         assertTrue(said, "The NPU was nearly full (99% registered with it; the Tiiny measured 46.1 of 48.0 GB (96%) used)." in said)
-        assertTrue(said, "loaded together before" in said)
-        assertTrue(said, "■ Unload all, then load the models again" in said)
+        assertTrue(said, "loaded together before, so it isn't the set" in said)
+        assertTrue(said, "Unload the largest model, let this one load, then load the large one again" in said)
+        assertTrue(said, "■ Unload all and load the models again, the small ones first" in said)
+        // Nothing stays behind (measured 17 Dec): the message no longer says so.
+        assertFalse(said, "left behind" in said)
         assertFalse(said, "may not run on this Tiiny" in said)
         assertFalse("loaded together before" in NpuRoom.dropped("DaisyRose-27B-Turbo", 99.0, null, before = false))
     }

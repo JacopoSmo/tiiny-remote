@@ -285,6 +285,28 @@ def call_json(method, path, body=None, timeout=600):
         return code, {"error": raw.decode("utf-8", "replace")[:300]}
 
 
+NAME_REFUSED = set()  # routes on which the Tiiny refused the agent's name (app_id): sent without it from then on
+
+
+def call_named(method, path, body=None, timeout=600):
+    """call_json with the agent's name (app_id) in the body, so the Tiiny lists the work as the NAS agent's (2.9.17:
+    image and video requests carried none, and the app's ⏳ window read "a program that doesn't give its name").
+    Chat requests have carried it since 2.4. Whether the Tiiny takes the field on these routes isn't written down
+    anywhere: a 400 or 422 to the named request is asked once more without the name, and if that goes through, the
+    route goes unnamed from then on. Such a refusal comes before any work, so nothing is made twice."""
+    route = path.split("?")[0]
+    if not isinstance(body, dict) or "app_id" in body or route in NAME_REFUSED:
+        return call_json(method, path, body, timeout)
+    code, o = call_json(method, path, dict(body, app_id=APP_ID), timeout)
+    if code not in (400, 422):
+        return code, o
+    code2, o2 = call_json(method, path, body, timeout)
+    if code2 < 300:
+        NAME_REFUSED.add(route)
+        log(f"The Tiiny refused the agent's name on {route} ({error_text(o)[:120]}): sent without it from now on")
+    return code2, o2
+
+
 def error_text(o):
     e = o.get("error") if isinstance(o, dict) else None
     if isinstance(e, dict):
