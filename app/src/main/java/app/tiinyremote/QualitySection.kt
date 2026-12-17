@@ -480,7 +480,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol<QualityRecord>("Model", { it.model.substringAfterLast('/') }, cap = NAME_CAP),
                             StatCol("Grade", { g(it.average) }, { it.average }),
                         ) + set.tasks.map { t ->
-                            StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + (if (t.id in it.noThink) " ✱" else if (t.id in it.doubleRoom) " ◆" else "") + if (t.id in it.same) " =" else if (t.id in it.differ) " ≠" else "" }, { it.perTask[t.id] })
+                            StatCol<QualityRecord>(t.title, { g(it.perTask[t.id]) + (if (t.id in it.noThink) " ✱" else if (t.id in it.doubleRoom) " ◆" else "") + (if (t.id in it.cut) " ⋯" else "") + if (t.id in it.same) " =" else if (t.id in it.differ) " ≠" else "" }, { it.perTask[t.id] })
                         } + listOf(
                             StatCol("s per answer", { if (it.secs.isNaN()) "—" else SpeedMath.f(it.secs) }, { it.secs }, higherBetter = false),
                             StatCol("Graded by", { it.judge.substringAfterLast('/') }, cap = NAME_CAP),
@@ -518,14 +518,17 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                 MarksKey(
                     "🏆" to "the best of a column", "—" to "not answered or not graded", "=" to "the same answer as last time",
                     "≠" to "another answer than last time", "◆" to "answered only with twice the room to think",
-                    "✱" to "answered without thinking", "⚠" to "an NPU fault or a hot Tiiny during the test",
+                    "✱" to "answered without thinking", "⋯" to "the answer stopped at the task's length limit and was graded as it was",
+                    "⚠" to "an NPU fault or a hot Tiiny during the test",
                 )
                 Explain("Grade: 1–10, the average of the tasks. — not answered or not graded (a failed request in a task " +
                         "the app checks is \"not answered\", not a 1: it's offered again under the test; an answer lost to an NPU fault " +
                         "is asked once more by itself). = the same answer as last time, word " +
                         "for word; ≠ another one (every answer is asked with the same seed, so a model should repeat itself: ≠ after a " +
                         "model or TiinyOS update is expected). ◆ answered only with twice the room to think; ✱ answered without thinking: the model's " +
-                        "thinking ran out of room twice, so it was asked once more with thinking off. Grades compare only within one set of tasks and " +
+                        "thinking ran out of room twice, so it was asked once more with thinking off. ⋯ the answer stopped at the task's length limit (a model " +
+                        "that doesn't think, or one asked again without thinking, has only that room) and was graded as it was: a low grade there may be half an answer, not a poor one. " +
+                        "Grades compare only within one set of tasks and " +
                         "with the same grader. The grader sees each task's answers side by side as A, B, C… in a shuffled order, not who " +
                         "wrote them; tasks with one right answer are checked by the app's code instead. One test is a small sample: " +
                         "differences under about one point are within chance. A grader that is also among the tested models may favour " +
@@ -555,7 +558,7 @@ internal fun qualityText(st: StudioViewModel, all: List<QualityRecord>): String 
             append(r.model).append(": ").append(SpeedMath.f(r.average)).append(" · ${SpeedMath.f(r.secs)} s per answer · ${gradedBy(r.judge)}")
                 .append(if (r.note.isNotBlank()) " · ⚠ ${r.note}" else "").append('\n')
             append("   ").append(set.tasks.joinToString(" · ") { t ->
-                "${t.title} ${r.perTask[t.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" + if (t.id in r.noThink) " ✱ (without thinking)" else if (t.id in r.doubleRoom) " ◆ (twice the room)" else ""
+                "${t.title} ${r.perTask[t.id]?.takeIf { !it.isNaN() }?.let { SpeedMath.f(it) } ?: "—"}" + (if (t.id in r.noThink) " ✱ (without thinking)" else if (t.id in r.doubleRoom) " ◆ (twice the room)" else "") + (if (t.id in r.cut) " ⋯ (stopped at the length limit)" else "")
             }).append('\n')
         }
         append('\n')

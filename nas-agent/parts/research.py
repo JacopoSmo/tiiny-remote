@@ -329,6 +329,13 @@ def review_round(jid, s, prompt, names, n, said):
             think = False
             continue
         calls = [c for _, c in sorted((info.get("calls") or {}).items()) if c.get("name")]
+        if not calls and tools_on:
+            # A lookup that came as text is read as the call it is (2.9.18, see text_tool_calls).
+            read = text_tool_calls(clean(got), {t["function"]["name"] for t in LOOKUP_TOOLS})
+            if read:
+                calls = [{"id": "", "name": c["name"], "args": c["args"]} for c in read[0]]
+                got = "\n\n".join(x for x in (read[1], read[2]) if x)
+                log(f"Chat job, round {n + 1}: a lookup came as text ({', '.join(c['name'] for c in calls)}); read as the call it is")
         if calls and tools_on:
             for k, c in enumerate(calls):
                 c["id"] = c["id"] or f"call_{used + k}"
@@ -336,14 +343,16 @@ def review_round(jid, s, prompt, names, n, said):
                 {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["args"] or "{}"}}
                 for c in calls]})
             for c in calls:
+                bad = False
                 try:
                     args = json.loads(c["args"] or "{}")
-                    args = args if isinstance(args, dict) else {}
+                    if not isinstance(args, dict):
+                        raise ValueError("not an object")
                 except ValueError:
-                    args = {}
+                    args, bad = {}, True
                 check_stop(jid)
                 try:
-                    res = lookup(c["name"], args, names, found) if used < most else "No more lookups in this round: answer now."
+                    res = BAD_ARGUMENTS if bad else lookup(c["name"], args, names, found) if used < most else "No more lookups in this round: answer now."
                 except Exception as e:
                     res = f"That didn't work: {e}"
                 used += 1

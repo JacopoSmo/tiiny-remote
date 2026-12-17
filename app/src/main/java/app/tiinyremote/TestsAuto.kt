@@ -308,6 +308,7 @@ fun Tests.keepQuality(
     prefs.edit().putString("quality_answer_marks", marks.toString()).apply()
     var recs = QualityMath.records(raw, at, by, tasks).map {
         it.copy(note = note, noThink = QualityMath.noThinkTasks(raw, it.model), doubleRoom = QualityMath.doubleRoomTasks(raw, it.model),
+            cut = QualityMath.cutTasks(raw, it.model),
             same = sameAs[it.model].orEmpty(), differ = differs[it.model].orEmpty())
     }
     val graded = recs.associate { it.model to it.perTask }
@@ -322,6 +323,7 @@ fun Tests.keepQuality(
                 judge = if (last.judge == r.judge) r.judge else QualityMath.PER_TASK,
                 noThink = (last.noThink - gaps) + r.noThink,
                 doubleRoom = (last.doubleRoom - gaps) + r.doubleRoom,
+                cut = (last.cut - gaps) + r.cut,
                 same = (last.same - gaps) + r.same, differ = (last.differ - gaps) + r.differ,
                 note = listOf(last.note, note, if (redo.isNotEmpty() && open.isEmpty()) "asked again with more room to think" else "renewed tasks answered anew").filter { it.isNotBlank() }.distinct().joinToString(" · "),
             )
@@ -412,7 +414,7 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thi
         if (text.isBlank()) throw MediaException("an empty answer")
         // Said (5.8.44): a model that doesn't think has only the task's own room; what is cut off is graded as it is.
         if (short0 && !qualityStop) ApiLog.add("Quality test: ${task.title}: the answer was cut off at the task's room (${task.maxTokens} tokens); graded as it is", "Test")
-        return QualityAnswer(task.id, "", text, secs)
+        return QualityAnswer(task.id, "", text, secs, cut = short0 && !qualityStop)
     }
     val (first, short) = ask(body(thinkRoom), "")
     if (!short || qualityStop) return if (first.isNotBlank()) QualityAnswer(task.id, "", first, secs) else throw MediaException("an empty answer")
@@ -427,7 +429,7 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thi
     val (third, short3) = ask(Tools.thinking(body(0), mode, on = false), " without thinking")
     if (third.isBlank()) throw MediaException("an empty answer, also without thinking")
     if (short3 && !qualityStop) ApiLog.add("Quality test: ${task.title}: without thinking the answer was cut off at the task's room (${task.maxTokens} tokens); graded as it is", "Test")
-    return QualityAnswer(task.id, "", third, secs, noThink = true)
+    return QualityAnswer(task.id, "", third, secs, noThink = true, cut = short3 && !qualityStop)
 }
 
 /**
