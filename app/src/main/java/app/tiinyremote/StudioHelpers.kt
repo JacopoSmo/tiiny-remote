@@ -170,7 +170,9 @@ fun StudioViewModel.translateFull(text: String, from: String, to: String, models
     val parts = translateParts(text)
     val label = "Translating into $to…"
     // Translate's own choice (5.8.53), loaded for the job if it isn't; without one, a loaded chat model as before.
-    val chosen = setting("translate.model", "").takeIf { id -> models.any { it.id == id && it.isChat } }.orEmpty()
+    // Automatic: a loaded chat model; with none loaded, the recommended one is loaded for it (5.8.54).
+    val own = setting("translate.model", "").takeIf { id -> models.any { it.id == id && it.isChat } }.orEmpty()
+    val chosen = own.ifBlank { if (models.none { it.isChat && it.running }) (bestRecommended("translate", models.filter { it.isChat }) ?: models.firstOrNull { it.isChat })?.id.orEmpty() else "" }
     helperWish = chosen to "translate"
     helperRun(label, "chat", models, { it.isChat && (it.running || it.id == chosen) }, { c, m ->
         var lang = from
@@ -215,11 +217,15 @@ internal fun translateParts(text: String, most: Int = 6_000): List<String> {
 fun StudioViewModel.translatePhoto(image: String, to: String, models: List<ModelInfo>, onDone: (Pair<String, String>) -> Unit) {
     // Translate's own reader (5.8.53): a read-text model, or a chat model that sees images.
     val reader = models.firstOrNull { it.id == setting("translate.reader", "") && (it.isOcr || (it.isChat && it.seesImages)) }
-    val vision = if (reader != null) !reader.isOcr else models.any { it.isChat && it.seesImages && it.running }
+    // Automatic (5.8.54): a loaded Read text model first (it is made for this), then a loaded chat model that sees
+    // images, then a Read text model loaded for it.
+    val ocrLoaded = models.any { it.isOcr && it.running }
+    val vision = if (reader != null) !reader.isOcr else !ocrLoaded && models.any { it.isChat && it.seesImages && it.running }
     val next: (String) -> Unit = { text ->
         // After this helper has finished: one helper runs at a time.
         viewModelScope.launch {
-            if (text.isBlank()) note("No text found in the photo.") else translateFull(text, "", to, models, onDone)
+            ApiLog.add("Translate: the photo's reader returned ${text.trim().length} characters", "Chat")
+            if (text.isBlank()) note("The model found no text in the photo. Try another Reading model, or a sharper photo.") else translateFull(text, "", to, models, onDone)
         }
     }
     helperWish = reader?.id.orEmpty() to "translate"

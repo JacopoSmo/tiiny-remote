@@ -118,4 +118,21 @@ class WorkTest {
         assertEquals("Qwen-\u200BImage-\u200B2.\u200B1-\u200BUncensored", WorkText.breakable("Qwen-Image-2.1-Uncensored"))
         assertEquals("d3-\u200Blite", WorkText.breakable("d3-lite"))
     }
+
+    /** 5.8.54: the model the NAS's running job names is marked; a NAS automation is listed by kind and name. */
+    @Test fun nasWork() {
+        assertEquals(true, Work.nasUses("RadixArk/DaisyRose-27B-Turbo", "Gaps · renewed: Summary DaisyRose-27B-Turbo grades task 1 of 1"))
+        assertEquals(false, Work.nasUses("Qwen/Qwen3.8-27B", "Gaps · renewed: Summary DaisyRose-27B-Turbo grades task 1 of 1"))
+        assertEquals(false, Work.nasUses("org/d3", "d3-lite answers")) // too short a name to go by
+        val id = Work.note("NAS agent", "Agent: New agent is running", "automations", "org/chat-model")
+        try {
+            val line = Work.now("org/chat-model").single()
+            assertEquals("NAS agent: Agent: New agent is running · for 2 s", WorkText.own(line, " · for 2 s"))
+            assertEquals(true, Work.busy("org/chat-model"))
+            // It claims none of the app's own requests.
+            assertEquals(2, Work.track("/v1/chat/completions", JSONObject().put("model", "org/chat-model")) { Work.now("org/chat-model").size })
+        } finally {
+            Work.release(id)
+        }
+    }
 }

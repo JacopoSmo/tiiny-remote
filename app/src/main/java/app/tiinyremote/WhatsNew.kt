@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.54" to listOf(
+            Item("🌐", "Translate keeps its result", "Also after a look at another page. Automatic uses loaded models, ● marks them, and a translation runs beside another job when its models are loaded.", "translate", "Translate"),
+            Item(SIGN_AGENT, "May unload other models", "A switch on each agent and process: it makes room for its model and loads yours back. On the NAS from agent 2.9.17.", "automations", "Automate"),
+            Item("⏳", "NAS work shows better", "⏳ on the model the NAS is using; a NAS automation by kind and name; Go to job closes the status menu.", "models", "Models"),
+        ),
         "5.8.53" to listOf(
             Item("↗", "Go to job", "Under each job in the ⏳ window: opens the page it runs on.", "models", "Models"),
             Item("🌐", "Translate: choose the models", "A model each for translating, reading a photo and listening; Automatic stays as before.", "translate", "Translate"),

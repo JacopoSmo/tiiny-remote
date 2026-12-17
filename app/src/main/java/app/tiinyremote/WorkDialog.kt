@@ -8,6 +8,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,7 +29,7 @@ import kotlinx.coroutines.withContext
  * own requests to it with what they're for, and the NAS agent's running job. Read again every 3 seconds while open.
  */
 @Composable
-fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit, onClose: () -> Unit) {
+fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit, onGo: () -> Unit = {}, onClose: () -> Unit) {
     val ctx = LocalContext.current
     var lines by remember { mutableStateOf(listOf(WorkText.Line("Asking the Tiiny…"))) }
     LaunchedEffect(model.id) {
@@ -42,16 +44,25 @@ fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit,
         title = { ClosableTitle(onClose) { Text("What ${WorkText.breakable(model.name.substringAfterLast('/'))} is doing") } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Where a job runs: its page opens, and this window and the status menu close (5.8.54: the menu stayed
+                // open over the page). The first job's button sits left of Interrupt; a further job with another
+                // page keeps its own under its line.
+                val go: (String) -> Unit = { page -> Nav.request.value = page; onClose(); onGo() }
+                val first = lines.firstOrNull { it.go.isNotBlank() }
                 for (l in lines) {
                     Text(l.text, style = MaterialTheme.typography.bodyMedium)
-                    // Where that job runs: its page opens and this window closes.
-                    if (l.go.isNotBlank()) TextButton(onClick = { Nav.request.value = l.go; onClose() }) {
+                    if (l.go.isNotBlank() && l.go != first?.go) TextButton(onClick = { go(l.go) }) {
                         BtnLabel("Go to job", symbol = "↗", note = "Open the page this job runs on")
                     }
                 }
-                // Stuck? Ends every task on the Tiiny (whoever asked); the models stay loaded. Asks with a second tap.
-                DangerButton("Interrupt", onClick = { onInterrupt(); onClose() }, symbol = "■", twice = true,
-                    asks = "Tap again: end every task on the Tiiny (chats, tests, NAS jobs)", note = "Stuck? Ends every task on the Tiiny; the models stay loaded. Tap twice")
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (first != null) TextButton(onClick = { go(first.go) }) {
+                        BtnLabel("Go to job", symbol = "↗", note = "Open the page this job runs on")
+                    }
+                    // Stuck? Ends every task on the Tiiny (whoever asked); the models stay loaded. Asks with a second tap.
+                    DangerButton("Interrupt", onClick = { onInterrupt(); onClose() }, symbol = "■", twice = true,
+                        asks = "Tap again: end every task on the Tiiny (chats, tests, NAS jobs)", note = "Stuck? Ends every task on the Tiiny; the models stay loaded. Tap twice")
+                }
             }
         },
         confirmButton = {},
@@ -65,7 +76,8 @@ fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit,
 @Composable
 internal fun List<ModelInfo>.withOwnWork(): List<ModelInfo> {
     val tick by Work.changes.collectAsState()
-    return remember(this, tick) { map { if (!it.busy && it.running && Work.busy(it.id)) it.copy(busy = true) else it } }
+    val nas by Work.nasNow.collectAsState()
+    return remember(this, tick, nas) { map { if (!it.busy && it.running && (Work.busy(it.id) || Work.nasUses(it.id, nas))) it.copy(busy = true) else it } }
 }
 
 object WorkText {
@@ -113,6 +125,8 @@ object WorkText {
         // Tiiny's for each of the app's jobs is that job (video, 3D and image requests carry no name the Tiiny shows).
         var hide = mine.size
         val others = tasks.orEmpty().filter { t -> if (hide > 0 && unnamed(t)) { hide--; false } else true }.toMutableList()
+        // An automation the app started on the NAS is said above by kind and name: the Tiiny's NAS entries are that one.
+        if (mine.any { it.who == "NAS agent" }) others.removeAll { it.app == Work.NAS_APP_ID }
         val nasTasks = others.filter { it.app == Work.NAS_APP_ID }
         // The NAS agent's running job, with its own progress line: asked for whenever the Tiiny lists work of the NAS
         // or work without a name (the agent's video, image and 3D requests carry none), or lists nothing at all.

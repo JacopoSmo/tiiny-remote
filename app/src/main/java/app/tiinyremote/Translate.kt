@@ -70,16 +70,22 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
     // A document for Text (5.8.24): a short one goes into the box; a long one is kept here whole and translated in parts.
     var doc by remember { mutableStateOf<Pair<String, String>?>(null) }
     var reading by remember { mutableStateOf(false) }
-    var result by rememberSaveable(saver = longTextSaver("translate.result")) { mutableStateOf<String?>(null) }
-    var detected by rememberSaveable { mutableStateOf("") }
+    // The result is kept for each of Photo, Speech and Text while the app runs (5.8.54: it was gone after a look at
+    // another page or another of the three, and a translation that finished meanwhile was lost).
+    var result by remember(mode) { mutableStateOf(TranslateKept.results[mode]?.first) }
+    var detected by remember(mode) { mutableStateOf(TranslateKept.results[mode]?.second.orEmpty()) }
     // The language the shown result is in (5.8.44: its heading followed the To menu, also after you changed it).
-    var into by rememberSaveable { mutableStateOf("") }
+    var into by remember(mode) { mutableStateOf(TranslateKept.results[mode]?.third.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
-    val done: (Pair<String, String>) -> Unit = { (src, text) -> detected = src; result = text }
+    androidx.compose.runtime.SideEffect { result.let { r -> if (r != null) TranslateKept.results[mode] = Triple(r, detected, into) else TranslateKept.results.remove(mode) } }
+    // Kept also when this page isn't on the screen as the translation arrives.
+    val startedIn = mode
+    val startedInto = to
+    val done: (Pair<String, String>) -> Unit = { (src, text) -> TranslateKept.results[startedIn] = Triple(text, src, startedInto); detected = src; result = text }
     // Asked from outside (Quick Settings tile, widget, shortcut): the copied text goes in, ready to translate.
     // Text shared from another app (Shared): in the box.
     val sharedText by Nav.translateText.collectAsState()
-    LaunchedEffect(sharedText) { sharedText?.let { t -> Nav.translateText.value = null; mode = "text"; inputKept = t; doc = null; result = null; error = null } }
+    LaunchedEffect(sharedText) { sharedText?.let { t -> Nav.translateText.value = null; TranslateKept.results.remove("text"); mode = "text"; inputKept = t; doc = null; result = null; error = null } }
     val clip by Nav.translateClip.collectAsState()
     LaunchedEffect(clip) {
         if (clip) {
@@ -117,12 +123,13 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
     var translator by remember { mutableStateOf(st.setting("translate.model", "")) }
     var reader by remember { mutableStateOf(st.setting("translate.reader", "")) }
     var listener by remember { mutableStateOf(st.setting("translate.listener", "")) }
-    val chatReady = s.models.any { it.isChat && (it.running || it.id == translator) }
+    // Automatic with no chat model loaded: one is loaded for the job (the recommended one), so any installed one will do.
+    val chatReady = s.models.any { it.isChat && it.id !in s.unavailable }
     val visionReady = s.models.any { it.isChat && it.seesImages && (it.running || it.id == reader) }
     val hasOcr = s.models.any { it.isOcr }
     val hasAsr = s.models.any { it.isAsr }
     val needs = when {
-        !chatReady -> "Load a chat model first (Models): it does the translating."
+        !chatReady -> "Translating needs a chat model on the Tiiny: download one in Models → Store."
         mode == "photo" && !visionReady && !hasOcr -> "For photos, load a chat model that sees images, or install a Read text (OCR) model."
         mode == "voice" && !hasAsr -> "For speech, install a Transcribe (ASR) model, e.g. Qwen3-ASR."
         else -> null
@@ -135,12 +142,13 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         ) { mode = it; st.setSetting("translate.mode", it); result = null; error = null }
         // The models this translation uses (5.8.53), fitting the source; "Automatic" is how it chose before.
         // A model that isn't loaded is loaded for the job, and your models go back afterwards.
+        // ● loaded, ○ not, as in Chat's and Code's model menus.
         fun menu(of: List<ModelInfo>) = listOf("" to "Automatic") + of.filter { it.id !in s.unavailable }.sortedBy { it.name.lowercase() }
-            .map { it.id to it.name.substringAfterLast('/') + if (it.running) " · loaded" else "" }
+            .map { it.id to (if (it.running) "● " else "○ ") + it.name.substringAfterLast('/') }
         if (mode == "photo") SettingDropdown("Reading model", menu(s.models.filter { it.isOcr || (it.isChat && it.seesImages) }), reader) { reader = it; st.setSetting("translate.reader", it) }
         if (mode == "voice") SettingDropdown("Listening model", menu(s.models.filter { it.isAsr }), listener) { listener = it; st.setSetting("translate.listener", it) }
         SettingDropdown("Translating model", menu(s.models.filter { it.isChat }), translator) { translator = it; st.setSetting("translate.model", it) }
-        Explain("Automatic: a loaded chat model translates" + (if (mode == "photo") ", and a loaded chat model that sees images reads the photo, else a Read text (OCR) model" else if (mode == "voice") ", and a Transcribe (ASR) model listens" else "") + ". A model chosen here that isn't loaded is loaded for the job; your models go back afterwards.")
+        Explain("● loaded, ○ not. Automatic: a loaded chat model translates; if none is loaded, the recommended one is loaded for it" + (if (mode == "photo") ". A loaded Read text model reads the photo, else a loaded chat model that sees images" else if (mode == "voice") ". A Transcribe model listens" else "") + ". A model that isn't loaded is loaded for the job and your models go back afterwards; while another job runs, that waits until the job is done. With its models loaded, a translation runs beside the other job.")
         // From → To, with a swap.
         // Side by side where both fit; on a narrow phone or with big text, From (with ⇄) above To (5.8.41: each was
         // left 71 dp and read "From: Det…").
@@ -211,7 +219,9 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
             else -> doc != null || input.isNotBlank()
         }
         // As in Chat (5.8.28): while a test, a job or an answer has the Tiiny, the translation waits by default.
-        val waitWhy = waitReason(st)
+        // Only a translation that has to load a model waits (5.8.54): with its models loaded it runs beside the job.
+        val mustLoad = translateMustLoad(mode, s.models, translator, reader, listener)
+        val waitWhy = if (mustLoad) waitReason(st) else null
         var waitQueued by remember { mutableStateOf(false) }
         fun go() {
             result = null
@@ -266,5 +276,24 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 }
             }
         }
+    }
+}
+
+/** Translate's results while the app runs: Photo, Speech or Text → (the translation, the language found, the language it is in). */
+internal object TranslateKept {
+    val results = androidx.compose.runtime.mutableStateMapOf<String, Triple<String, String, String>>()
+}
+
+/**
+ * True when a translation would have to load a model first: its translating model, or the one that reads the photo or
+ * listens. Only then does it wait for a running job (a load during another model's work upset the NPU on 16 Dec).
+ */
+internal fun translateMustLoad(mode: String, models: List<ModelInfo>, translator: String, reader: String, listener: String): Boolean {
+    fun loaded(id: String, fits: (ModelInfo) -> Boolean) = if (id.isNotBlank() && models.any { it.id == id && fits(it) }) models.any { it.id == id && it.running } else models.any { fits(it) && it.running }
+    val text = loaded(translator) { it.isChat }
+    return when (mode) {
+        "photo" -> !text || !loaded(reader) { it.isOcr || (it.isChat && it.seesImages) }
+        "voice" -> !text || !loaded(listener) { it.isAsr }
+        else -> !text
     }
 }

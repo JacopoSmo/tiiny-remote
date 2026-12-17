@@ -465,9 +465,21 @@ private fun AutomationEditor(
                     a.model,
                 ) { a = a.copy(model = it) }
                 if (a.model.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Load it if needed (never unloads another model)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text("Load it if needed", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(10.dp))
                     Switch(checked = a.loadModel, onCheckedChange = { a = a.copy(loadModel = it) })
+                }
+                // 5.8.54: this automation may make room for its model itself.
+                if (a.model.isNotBlank() && a.loadModel) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("May unload other models", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(10.dp))
+                        Switch(checked = a.mayUnload, onCheckedChange = { a = a.copy(mayUnload = it) })
+                    }
+                    Explain(
+                        "Off: if its model doesn't fit beside the loaded ones, this ${a.kind} fails and says so. On: it unloads what is in the way, and loads it back when it's done." +
+                            if (a.where == "nas") " On the NAS this needs NAS agent 2.9.17 or newer; until then it runs as if off." else ""
+                    )
                 }
                 // 4. Task
                 Text(if (a.kind == "agent") "Goal" else "What to do with it", style = MaterialTheme.typography.titleMedium)

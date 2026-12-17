@@ -41,6 +41,15 @@ object AutoRunner {
         try {
             return runNow(ctx, a) { step -> Work.stepOf(held, step); progress(step) }
         } finally {
+            madeRoom.remove(a.id)?.let { (c, model, unloaded) ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
+                    try {
+                        Tools.putBack(c, model, unloaded, Progress({ msg, _ -> Work.stepOf(held, msg); progress(msg) }, { false }))
+                    } catch (e: Exception) {
+                        ApiLog.add("${a.name}: loading your models back failed: ${e.message}", "Automate", isProblem = true)
+                    }
+                }
+            }
             Work.release(held)
         }
     }
@@ -58,7 +67,7 @@ object AutoRunner {
             val api = TiinyApi(s.tiinyUrl, s.apiKey)
             val c = DeviceClient(s.tiinyUrl, s.apiKey).also { client = it }
             progress("Checking the model…")
-            model = pickModel(api, a, progress, started)
+            model = pickModel(api, a, progress, started, c)
             val text = if (a.kind == "agent") agent(app, c, s, conn, model, a, steps, progress, started)
             else process(app, c, s, conn, model, a, steps, progress, started)
             AutoRun(Automation.newId(), a.id, a.name, System.currentTimeMillis(), true, text, "phone", model.substringAfterLast('/'), steps, c.tokensUsed)
@@ -78,7 +87,10 @@ object AutoRunner {
     }
 
     /** The chosen model, loaded if needed and allowed (never unloading another), or any loaded chat model. */
-    private fun pickModel(api: TiinyApi, a: Automation, progress: (String) -> Unit, started: Long): String {
+    /** Models an automation unloaded to make room (May unload other models), to load back when it's done. */
+    private val madeRoom = java.util.concurrent.ConcurrentHashMap<String, Triple<DeviceClient, String, List<String>>>()
+
+    private fun pickModel(api: TiinyApi, a: Automation, progress: (String) -> Unit, started: Long, c: DeviceClient): String {
         val cat = api.catalog()
         if (a.model.isBlank()) {
             return cat.models.firstOrNull { it.running && it.isChat }?.id
@@ -88,7 +100,13 @@ object AutoRunner {
         if (m.running) return m.id
         if (!a.loadModel) throw MediaException("${m.name} isn't loaded, and loading it is turned off for this automation.")
         val plan = api.plan(m.id)
-        if (plan.unloadRequired) throw MediaException("${m.name} needs more NPU room than is free; automations never unload your other models.")
+        if (plan.unloadRequired) {
+            if (!a.mayUnload) throw MediaException("${m.name} needs more NPU room than is free, and this ${a.kind} may not unload other models (its switch \"May unload other models\" is off).")
+            // Allowed for this one: room is made as for a job in Create, and the models go back when it's done.
+            val unloaded = Tools.makeRoom(c, m.id, Progress({ msg, _ -> progress(msg) }, { false }))
+            madeRoom[a.id] = Triple(c, m.id, unloaded)
+            return m.id
+        }
         progress("Loading ${m.name}…")
         api.launch(m.id)
         while (System.currentTimeMillis() - started < 6 * 60_000L) {

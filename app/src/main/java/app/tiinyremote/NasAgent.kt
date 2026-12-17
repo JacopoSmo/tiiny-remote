@@ -566,7 +566,10 @@ object NasAgent {
 
     fun jobs(c: Connectors, log: Boolean = true): List<NasJob> {
         val a = JSONObject(call(c, "GET", "/jobs", log = log).second).optJSONArray("jobs") ?: JSONArray()
-        return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> NasJob.from(o) } }
+        val list = (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> NasJob.from(o) } }
+        // The running job's own words name the model it is using: ⏳ follows them.
+        Work.nasNow.value = list.firstOrNull { it.status == "running" }?.let { "${it.title} ${it.progress}" }.orEmpty()
+        return list
     }
 
     fun jobResult(c: Connectors, id: String): JSONObject = JSONObject(call(c, "GET", "/jobs/$id/result", timeoutSec = 60).second)
