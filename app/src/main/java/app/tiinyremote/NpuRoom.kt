@@ -48,16 +48,31 @@ object NpuRoom {
         return "$start $full A model loaded last into a nearly full NPU can be dropped although it fits.$why $DROP_WAY_OUT"
     }
 
+    /**
+     * The window's text (5.8.58), short: what was full, and what one tap would do. 5.8.57 put the whole log line into
+     * the window: too long for it, cut off, with loose signs. [way]: the model that makes way; [isHelper]: it is the helper.
+     */
+    fun window(name: String, registeredWith: Double, mem: Pair<Double, Double>?, way: String?, isHelper: Boolean): String {
+        val full = "The NPU was nearly full: ${Math.round(registeredWith)}% registered" + (measured(mem)?.let { ", $it used" } ?: "") +
+            ". Loaded last into a nearly full NPU, a model can be dropped although it fits."
+        val tap = if (way == null) "Make room: nothing else is loaded, so $name is simply loaded again."
+        else "Make room: $way (" + (if (isHelper) "the helper, so your main chat model stays" else "the largest loaded model") + ") is unloaded, $name is loaded, then $way is loaded back."
+        return "$full\n\n$tap"
+    }
+
+    /** After a swap that didn't end with both loaded: no second swap is offered; the sure way is said. */
+    const val SWAP_FAILED_WAY = "Use ■ Unload all and load the models again."
+
     /** The short form for the toast. */
     fun droppedShort(name: String, registeredWith: Double, mem: Pair<Double, Double>?): String =
         if (nearlyFull(registeredWith, mem)) "The Tiiny stopped loading $name: the NPU was nearly full. Unload the largest model, load this one, then the large one again."
         else "The Tiiny stopped loading $name without giving a reason"
 
     /** What worked on 17 Dec: the dropped model in first, the large one after it. */
-    const val DROP_WAY_OUT = "Unload the largest model (or the helper), let this one load, then load that one again: ↻ Make room and load does it in one tap. Or ■ Unload all and load the models again."
+    const val DROP_WAY_OUT = "Unload the largest model (or the helper), let this one load, then load that one again: ↻ Make room does it in one tap. Or ■ Unload all and load the models again."
 
     /**
-     * Which loaded model makes way for a dropped one (5.8.57, ↻ Make room and load): the helper when it is loaded, so
+     * Which loaded model makes way for a dropped one (5.8.57, ↻ Make room): the helper when it is loaded, so
      * the main chat model stays for Chat and Code; else the largest loaded model, by what it really takes. Never the
      * dropped model itself. [loaded]: id → share of the NPU. Null: nothing else is loaded.
      */

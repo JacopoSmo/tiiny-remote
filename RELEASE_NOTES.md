@@ -10,6 +10,24 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.17** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.58
+
+- **↻ Make room, the window:** a short text of its own (what was dropped, how full the NPU was, which model makes
+  way) that scrolls if it must, and two buttons. 5.8.57 put the whole log line into it: too long, cut off, with
+  loose signs. The button was called "Make room and load".
+- **No second swap after a failed one.** If the Tiiny drops one of the two models again, the app says so and names
+  the sure way (■ Unload all, then load again). On 17 Dec each failed swap offered the next, and two models changed
+  places twice.
+- **No other page loads a model during the swap.** Translate's Automatic started its model in the second the swap
+  loaded the large model back, and the Tiiny dropped that one. Such a load now waits until the swap is done; a load
+  by hand says so.
+- **A reading of nonsense isn't translated.** After several dropped loads on a full NPU, GLM-OCR answered photos
+  with about 9,000 characters of the same syllables. Read text and Translate now say the reading model returned
+  nonsense, and what helps: unload it and load it again, or ■ Unload all.
+- **Read text notes a model's route as soon as the Tiiny names it,** and asks a noted model only once. In 5.8.57 it
+  was noted only after the answer, so a reading that got none asked the wrong route again.
+- The NAS agent stays at 2.9.17.
+
 ## What's new in 5.8.57
 
 - **Update the NAS agent to 2.9.17** (Automate → Connectors → Set up NAS, step 5).

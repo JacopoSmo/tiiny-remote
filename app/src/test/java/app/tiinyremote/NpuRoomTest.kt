@@ -63,7 +63,7 @@ class NpuRoomTest {
         val said = NpuRoom.dropped("DaisyRose-27B-Turbo", 99.0, 47206.0 to 49152.0, before = true)
         assertTrue(said, "The NPU was nearly full (99% registered with it; the Tiiny measured 46.1 of 48.0 GB (96%) used)." in said)
         assertTrue(said, "loaded together before, so it isn't the set" in said)
-        assertTrue(said, "↻ Make room and load does it in one tap" in said)
+        assertTrue(said, "↻ Make room does it in one tap" in said)
         assertTrue(said, "■ Unload all and load the models again" in said)
         // Nothing stays behind (measured 17 Dec): the message no longer says so.
         assertFalse(said, "left behind" in said)
@@ -145,5 +145,47 @@ class NpuRoomTest {
         assertTrue(Learnt.ocrByChat("ocr/New"))
         Learnt.setOcrByChat("ocr/New", false)
         assertFalse(Learnt.ocrByChat("ocr/New"))
+    }
+
+    /** The window's own text: short, no signs in it, and it names who makes way. */
+    @Test fun theWindowIsShort() {
+        val w = NpuRoom.window("d3-lite", 99.0, 43622.0 to 49050.0, "Qwen3.5-9B-Turbo", true)
+        assertTrue(w, w.startsWith("The NPU was nearly full: 99% registered, 42.6 of 47.9 GB (89%) used."))
+        assertTrue(w, "Make room: Qwen3.5-9B-Turbo (the helper, so your main chat model stays) is unloaded, d3-lite is loaded, then Qwen3.5-9B-Turbo is loaded back." in w)
+        assertFalse(w, "↻" in w || "■" in w)
+        assertTrue(w.length < 420)
+        assertTrue("(the largest loaded model)" in NpuRoom.window("d3-lite", 99.0, null, "DaisyRose-27B-Turbo", false))
+        assertTrue("simply loaded again" in NpuRoom.window("d3-lite", 99.0, null, null, false))
+    }
+
+    /** 17 Dec, 17:53: GLM-OCR's "reading" of a photo. */
+    @Test fun nonsenseIsSeen() {
+        val bu = "ibu bu bu aniquinaen, 顿时 ubani huol ray ub, 顿时 " + "bu ".repeat(900)
+        assertTrue(looksLikeNonsense(bu))
+        assertTrue(looksLikeNonsense("顿时, ".repeat(80)))
+        val menu = (1..120).joinToString("\n") { "Dish number $it with rice and vegetables, CHF ${10 + it}.50" }
+        assertFalse(looksLikeNonsense(menu))
+        val letter = "Dear Ms Keller, thank you for your letter of 3 March. We have looked into the matter and can confirm that the invoice was paid on time. " +
+            "The reminder you received was sent in error, for which we apologise. You need not do anything further. Should you have any questions, " +
+            "please call us on weekdays between eight and five; our staff will be glad to help you. With kind regards, the accounts department of the municipal utilities."
+        assertFalse(looksLikeNonsense(letter))
+        assertFalse(looksLikeNonsense("no no no")) // too short to judge
+    }
+
+    /** A load from another page waits while a swap moves models; the swap's own loads pass. */
+    @Test fun aSwapHoldsOtherLoads() {
+        RoomHold.swapping = true
+        try {
+            val began = System.currentTimeMillis()
+            RoomHold.asSwap { RoomHold.awaitSwap() }
+            assertTrue(System.currentTimeMillis() - began < 400)
+            val t = Thread { Thread.sleep(700); RoomHold.swapping = false }
+            t.start()
+            RoomHold.awaitSwap()
+            assertTrue(System.currentTimeMillis() - began >= 600)
+            t.join()
+        } finally {
+            RoomHold.swapping = false
+        }
     }
 }

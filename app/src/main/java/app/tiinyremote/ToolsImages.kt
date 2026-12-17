@@ -177,11 +177,16 @@ fun Tools.image(
 /** Reads the text in a picture with an OCR model (Image-to-Text). */
 fun Tools.ocr(c: DeviceClient, store: ResultStore, model: String, image: String, p: Progress): ResultEntry {
     p.update("Reading the text", null)
-    // A model known to answer through the chat route is asked there at once (5.8.57); if that fails, the usual way.
+    // A model known to answer through the chat route is asked there at once (5.8.57), and only there (5.8.58): a
+    // timeout or a model that isn't loaded is that route's answer, and asking the other route first would only add
+    // its refusal and a second wait. Only "this model doesn't do chat" sends it back to the usual way.
     if (Learnt.ocrByChat(model)) {
-        val known = runCatching { ocrByChat(c, model, image) }.getOrNull()
-        if (known != null) return ResultEntry(store.newId(), "ocr", "Text from image", emptyList(), known.trim(), model, System.currentTimeMillis())
-        Learnt.setOcrByChat(model, false)
+        try {
+            return ResultEntry(store.newId(), "ocr", "Text from image", emptyList(), readable(ocrByChat(c, model, image), model).trim(), model, System.currentTimeMillis())
+        } catch (e: MediaException) {
+            if (!e.message.orEmpty().contains("does not support", ignoreCase = true)) throw e
+            Learnt.setOcrByChat(model, false)
+        }
     }
     val r = c.request(
         "POST", "/v1/ocr?model=${c.quote(model)}",
@@ -192,15 +197,39 @@ fun Tools.ocr(c: DeviceClient, store: ResultStore, model: String, image: String,
         text = r.json().optJSONArray("data")?.optJSONObject(0)?.optString("text")
     } else if (r.code == 400 && "chat/completions" in r.error()) {
         // TiinyOS 1.1.0: GLM-OCR answers through the chat route (/v1/ocr says so), over USB too.
-        text = ocrByChat(c, model, image)
+        // Noted as soon as the Tiiny names the route (5.8.58), not after the answer: on 17 Dec the answer never came,
+        // nothing was noted, and the next photo asked /v1/ocr again.
         Learnt.setOcrByChat(model, true)
+        text = ocrByChat(c, model, image)
     } else if (r.error().contains("endpoint not found", ignoreCase = true)) {
         // GLM-OCR isn't routed by the gateway: ask its own container (Wi-Fi/LAN only), as Tiiny Studio does.
         text = ocrDirect(c, model, image)
     }
     if (text == null) throw MediaException(r.error())
     val id = store.newId()
-    return ResultEntry(id, "ocr", "Text from image", emptyList(), text.trim(), model, System.currentTimeMillis())
+    return ResultEntry(id, "ocr", "Text from image", emptyList(), readable(text, model).trim(), model, System.currentTimeMillis())
+}
+
+/**
+ * A reading that is the same few syllables over and over is not a text (5.8.58). On 17 Dec GLM-OCR, after several
+ * dropped loads and reloads on a full NPU, answered three photos with about 9,000 characters of "bu bu bu", each
+ * after minutes; the app passed that on to be translated. A fresh load on an empty NPU read the same photo in 8 s.
+ * True from 60 words on when one word is a third of them or more. In a real text the commonest word ("the", a
+ * currency in a price list) stays near a tenth; in the three readings of 17 Dec it was 76 to 95%.
+ */
+internal fun looksLikeNonsense(text: String): Boolean {
+    val words = text.split(Regex("[\\s,;.]+")).filter { it.isNotBlank() }
+    if (words.size < 60) return false
+    val counts = words.groupingBy { it.lowercase() }.eachCount()
+    return counts.values.max() * 3 >= words.size
+}
+
+/** [text] as read, or the reason it can't be used: nonsense is said as that, with what helped. */
+internal fun readable(text: String, model: String): String {
+    if (!looksLikeNonsense(text)) return text
+    ApiLog.add("Read text: ${model.substringAfterLast('/')} returned ${text.trim().length} characters of the same few syllables over and over (\"${text.trim().take(60)}…\"): not used", "Create", isProblem = true)
+    throw MediaException("${model.substringAfterLast('/')} returned nonsense: the same few syllables over and over, not the text in the image. " +
+        "Its copy on the NPU has probably gone wrong (seen after dropped loads on a full NPU): unload it and load it again, or ■ Unload all and load the models again, then try once more.")
 }
 
 /** Reads a PDF's rendered pages one by one into one text, with page markers. */
