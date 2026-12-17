@@ -29,6 +29,13 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.57" to listOf(
+            Item(SIGN_AGENT, "May unload other models, on the NAS", "With NAS agent 2.9.17 the switch works for automations on the NAS too; update the agent (Set up NAS, step 5).", "automations", "Automate"),
+            Item("⏳", "NAS images and videos by name", "The agent names its image and video requests, so ⏳ shows them as the NAS agent's (if the Tiiny takes the name)."),
+            Item("↻", "Make room and load", "When the Tiiny drops a load on a nearly full NPU, a window offers it in one tap: the helper (else the largest model) makes way and comes back after it.", "models", "Models"),
+            Item("🎯", "Always ready: largest first", "Its models load from the largest down to the smallest; loaded last, the mid-sized ones were the ones dropped.", "settings", "Settings"),
+            Item("👁", "Fewer refused requests", "Read text remembers which route a model wants, and the image preview keeps a model's step count across starts."),
+        ),
         "5.8.56" to listOf(
             Item("🎛", "Temperature test: one row", "Apply temperature settings and 🌙 Tonight stand side by side, A to Z.", "test", "Test"),
         ),

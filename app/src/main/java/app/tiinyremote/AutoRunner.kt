@@ -102,6 +102,10 @@ object AutoRunner {
         val plan = api.plan(m.id)
         if (plan.unloadRequired) {
             if (!a.mayUnload) throw MediaException("${m.name} needs more NPU room than is free, and this ${a.kind} may not unload other models (its switch \"May unload other models\" is off).")
+            // Not under work in progress (5.8.57, as the NAS agent 2.9.17): unloading a model that is writing an answer
+            // or making something breaks that work.
+            if (NpuGate.busy || NpuGate.held || cat.models.any { it.running && it.busy })
+                throw MediaException("${m.name} needs other models unloaded, but the Tiiny is in use right now (an answer being written, or something being made): nothing is unloaded meanwhile, so this run didn't happen.")
             // Allowed for this one: room is made as for a job in Create, and the models go back when it's done.
             val unloaded = Tools.makeRoom(c, m.id, Progress({ msg, _ -> progress(msg) }, { false }))
             madeRoom[a.id] = Triple(c, m.id, unloaded)

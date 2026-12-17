@@ -2476,3 +2476,154 @@ class Agent2911(unittest.TestCase):
         finally:
             agent.TELEMETRY.update(rows=None, pruned=0, fails=0, pause=0)
             agent.TEMPS.update(state="starting", at=0, now={})
+
+
+class Agent2917(unittest.TestCase):
+    """2.9.17: "May unload other models" on the NAS, the agent's name on image and video requests, an NPU-only
+    restart said as that, and a short limit for connecting to the Tiiny."""
+
+    PLAN_FULL = {"unload_required": True, "npu_required": 56, "npu_available": 1}
+
+    def test_an_automation_that_may_not_unload_says_which_switch(self):
+        with mock.patch.object(agent, "running_ids", return_value={"Q/Small"}), \
+                mock.patch.object(agent, "tiiny", lambda path, *a, **k: self.PLAN_FULL), \
+                mock.patch.object(agent, "make_room") as room:
+            with self.assertRaises(RuntimeError) as e:
+                agent.pick_model({"model": "Q/Big"}, time.time())
+            self.assertIn('its switch "May unload other models" is off', str(e.exception))
+            room.assert_not_called()
+
+    def test_an_automation_that_may_unload_makes_room(self):
+        with mock.patch.object(agent, "running_ids", return_value={"Q/Small"}), \
+                mock.patch.object(agent, "tiiny", lambda path, *a, **k: self.PLAN_FULL), \
+                mock.patch.object(agent, "tiiny_in_use", return_value=False), \
+                mock.patch.object(agent, "log", lambda *_: None), \
+                mock.patch.object(agent, "make_room") as room:
+            self.assertEqual(agent.pick_model({"model": "Q/Big", "may_unload": True, "name": "News"}, time.time()), "Q/Big")
+            self.assertEqual(room.call_args[0][:2], (None, "Q/Big"))
+
+    def test_nothing_is_unloaded_while_the_tiiny_is_in_use(self):
+        with mock.patch.object(agent, "running_ids", return_value={"Q/Small"}), \
+                mock.patch.object(agent, "tiiny", lambda path, *a, **k: self.PLAN_FULL), \
+                mock.patch.object(agent, "tiiny_in_use", return_value=True), \
+                mock.patch.object(agent, "make_room") as room:
+            with self.assertRaises(RuntimeError) as e:
+                agent.pick_model({"model": "Q/Big", "may_unload": True}, time.time())
+            self.assertIn("in use right now", str(e.exception))
+            room.assert_not_called()
+
+    def test_what_made_room_is_loaded_back(self):
+        before = {"Q/Small", "Q/Mid"}
+        with mock.patch.object(agent, "log", lambda *_: None), mock.patch.object(agent, "load_back") as back:
+            # Something of before is missing: it comes back (and the automation's own model goes, as load_back does).
+            with mock.patch.object(agent, "running_ids", return_value={"Q/Small", "Q/Big"}):
+                agent.put_back_after({"name": "News"}, before)
+            self.assertEqual(back.call_args[0][0], ["Q/Mid", "Q/Small"])
+            back.reset_mock()
+            # Loaded into free room: nothing is touched, the model stays as it always did.
+            with mock.patch.object(agent, "running_ids", return_value={"Q/Small", "Q/Mid", "Q/Big"}):
+                agent.put_back_after({"name": "News"}, before)
+            # An automation without the switch: nothing was noted, nothing is done.
+            agent.put_back_after({"name": "News"}, None)
+            back.assert_not_called()
+
+    def test_images_and_videos_carry_the_agents_name(self):
+        sent = []
+
+        def call_json(method, path, body=None, timeout=600):
+            sent.append((path, dict(body)))
+            return 200, {"ok": True}
+        agent.NAME_REFUSED.clear()
+        with mock.patch.object(agent, "call_json", call_json):
+            self.assertEqual(agent.call_named("POST", "/v1/videos", {"model": "V"}, 120), (200, {"ok": True}))
+        self.assertEqual(sent, [("/v1/videos", {"model": "V", "app_id": agent.APP_ID})])
+
+    def test_a_refused_name_is_left_out_from_then_on(self):
+        sent = []
+
+        def call_json(method, path, body=None, timeout=600):
+            sent.append("app_id" in body)
+            if "app_id" in body:
+                return 422, {"error": {"message": "Extra inputs are not permitted: app_id"}}
+            return 200, {"data": [{"b64_json": PNG}]}
+        agent.NAME_REFUSED.clear()
+        try:
+            with mock.patch.object(agent, "call_json", call_json), mock.patch.object(agent, "log", lambda *_: None):
+                self.assertEqual(agent.call_named("POST", "/v1/images/generations", {"model": "I"})[0], 200)
+                self.assertEqual(sent, [True, False])
+                agent.call_named("POST", "/v1/images/generations", {"model": "I"})
+                self.assertEqual(sent, [True, False, False])
+        finally:
+            agent.NAME_REFUSED.clear()
+
+    def test_a_request_that_is_wrong_anyway_keeps_its_own_error(self):
+        def call_json(method, path, body=None, timeout=600):
+            return 400, {"error": {"message": "size is not supported"}}
+        agent.NAME_REFUSED.clear()
+        with mock.patch.object(agent, "call_json", call_json):
+            code, o = agent.call_named("POST", "/v1/images/generations", {"model": "I"})
+        self.assertEqual((code, agent.error_text(o)), (400, "size is not supported"))
+        self.assertEqual(agent.NAME_REFUSED, set())
+
+    def test_an_npu_fault_alone_is_not_the_tiiny_restarting(self):
+        agent.TIINY_SEEN.clear()
+        cfgs = {"normal": {"tiiny": {"url": "http://t"}, "ntfy_url": "https://n/x"}}
+        state = {"npu": {}}
+
+        def tiiny(path, *a, **k):
+            if path.endswith("/running"):
+                return {"instances": {"running": [{"model_id": "Q/Big"}], "pending": []}}
+            return {"npu": state["npu"]}
+        with mock.patch.object(agent, "configs", return_value=cfgs), mock.patch.object(agent, "tiiny", tiiny), \
+                mock.patch.object(agent, "log", lambda *_: None), mock.patch.object(agent, "fault_keep", lambda *a: None), \
+                mock.patch.object(agent, "tell_all") as told:
+            agent.tiiny_watch_tick()
+            state["npu"] = {"reason": {"code": "pcie_hdma_timeout", "message": "The NPU PCIe HDMA transfer timed out."}, "started_at": time.time()}
+            agent.tiiny_watch_tick()
+            title, text = told.call_args[0]
+            self.assertEqual(title, "The Tiiny's NPU restarted")
+            self.assertIn("pcie_hdma_timeout", text)
+            self.assertIn("The Tiiny itself kept answering", text)
+            self.assertNotIn("locked", text)
+            agent.tiiny_watch_tick()
+            self.assertEqual(told.call_count, 1)
+
+    def test_connecting_has_its_own_short_limit(self):
+        # An address nothing listens at: said at once as "not reached", whatever the request's own time limit.
+        with self.assertRaises(urllib.error.URLError):
+            agent.reach("http://127.0.0.1:9/x", 2)
+        asked = []
+        with mock.patch.object(agent, "reach", lambda url, s: asked.append((url, s))), \
+                mock.patch.object(agent.HTTP_OPENER, "open", side_effect=OSError("stop here")):
+            # Only for the Tiiny (tiiny() sets the limit), and only when the request may take longer than it.
+            for limit, timeout in ((None, 600), (agent.CONNECT_S, 5), (agent.CONNECT_S, 600)):
+                agent.CTX.connect_s = limit
+                try:
+                    with self.assertRaises(OSError):
+                        agent.http("http://127.0.0.1:9/x", timeout=timeout)
+                finally:
+                    agent.CTX.connect_s = None
+        self.assertEqual(asked, [("http://127.0.0.1:9/x", agent.CONNECT_S)])
+
+    def test_a_job_request_finds_the_tiiny_at_its_other_address(self):
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), FakeTiiny)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        dead, alive = "http://127.0.0.1:9", f"http://127.0.0.1:{srv.server_port}"
+        agent.save(agent.CONFIG_F, {"apps": {"normal": {"tiiny": {"url": dead, "url_alt": alive, "api_key": "k"}, "automations": []}}})
+        agent.ALT_ACTIVE.clear()
+        try:
+            with mock.patch.object(agent, "log", lambda *_: None):
+                code, _ = agent.call("GET", "/api/v1/models/running", timeout=3600)
+                self.assertEqual(code, 200)
+                self.assertEqual(agent.config()["tiiny"]["url"], alive)
+            # No other address: lost at once, not after the request's hour.
+            agent.ALT_ACTIVE.clear()
+            agent.save(agent.CONFIG_F, {"apps": {"normal": {"tiiny": {"url": dead, "api_key": "k"}, "automations": []}}})
+            began = time.time()
+            with self.assertRaises(agent.Lost):
+                agent.call("GET", "/api/v1/models/running", timeout=3600)
+            self.assertLess(time.time() - began, agent.CONNECT_S + 6)
+        finally:
+            agent.ALT_ACTIVE.clear()
+            srv.shutdown()
+            srv.server_close()

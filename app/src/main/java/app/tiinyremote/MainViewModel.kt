@@ -371,8 +371,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val round = (readyRounds[id] ?: 0) + 1
                     readyRounds[id] = round
                     // One line a round, and after the second round no more tries by the clock (it was a line every 30 minutes, without end).
-                    if (round == 1) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (the Tiiny's NPU memory may be too full beside the loaded models); " +
-                        "tried again in 30 minutes, or once a model is unloaded", "Models", isProblem = true)
+                    if (round == 1) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (loaded last into a nearly full NPU, a model can be dropped although it fits; " +
+                        "↻ Make room and load lets it in first); tried again in 30 minutes, or once a model is unloaded", "Models", isProblem = true)
                     else if (round == 2) ApiLog.add("Always ready: ${m.name} didn't load after the 30 minutes either: waiting until a model is unloaded, " +
                         "the Tiiny restarts or you load it yourself", "Models", isProblem = true)
                     ReadyWaiting.ids.value = readyRounds.filterValues { it >= 1 }.keys.toSet()
@@ -398,12 +398,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (st.keepTts) Triple("reading aloud", "speechfast") { m: ModelInfo -> m.isSpeech } else null,
             if (st.keepDecide) Triple("Thinking on Auto", "decide") { m: ModelInfo -> m.isDecider } else null,
         )
-        for ((what, task, kind) in wanted) {
-            if (models.any { it.running && kind(it) }) continue
-            // Your choice for the slot, else the recommended one (picked for a small NPU share), else the smallest of its
-            // kind, leaving the most room for the chat models.
-            val mine = models.filter { kind(it) && it.id !in _state.value.unavailable }
-            val m = keptModel(task, mine, st.keepPicks) ?: continue
+        // Each slot's model: your choice for the slot, else the recommended one (picked for a small NPU share), else the
+        // smallest of its kind, leaving the most room for the chat models. Then the largest of them first (5.8.57, see
+        // NpuRoom.largestFirst): loaded last into a nearly full NPU, the mid-sized ones are the ones the Tiiny drops.
+        val due = NpuRoom.largestFirst(wanted.mapNotNull { (what, task, kind) ->
+            if (models.any { it.running && kind(it) }) null
+            else keptModel(task, models.filter { kind(it) && it.id !in _state.value.unavailable }, st.keepPicks)?.let { what to it }
+        }) { RealShare.of(it.second.id, it.second.npuUsage) }
+        for ((what, m) in due) {
             if ((readyFails[m.id] ?: 0) >= 2) {
                 if ((readyRounds[m.id] ?: 0) >= 2) continue // until something changes (above)
                 if (now - (readyFailAt[m.id] ?: 0L) < 30 * 60_000L) continue
@@ -462,6 +464,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var lastOccupants: String? = null
+    private var memNote: kotlinx.coroutines.Job? = null
+    private val MEM_SETTLE_MS = 6_000L
 
     /**
      * Which models are on the NPU, logged each time that changes (also when Tiiny Studio loads or stops one), so the log
@@ -477,10 +481,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (text == lastOccupants) return
         lastOccupants = text
         val total = on.sumOf { it.npuUsage ?: 0.0 }
-        // The memory the Tiiny measures, beside what the models register (5.8.55): a gap that grows over a day of
-        // loading and unloading would be memory left behind.
-        val measured = NpuRoom.measured(Stats.npuMem)?.let { "; the Tiiny measures $it of the NPU's memory used" }.orEmpty()
-        ApiLog.add(if (on.isEmpty()) "On the NPU now: no model$measured." else "On the NPU now: $text (together ${Math.round(total)}% of the NPU$measured).", "Models")
+        ApiLog.add(if (on.isEmpty()) "On the NPU now: no model." else "On the NPU now: $text (together ${Math.round(total)}% of the NPU).", "Models")
+        // The memory the Tiiny measures, beside what the models register (5.8.55). In a line of its own a few seconds
+        // later (5.8.57), once nothing is loading: read at the moment of the change, the measurement was still the one
+        // from before it ("no model … 11.3 GB used", one second after the last unload).
+        memNote?.cancel()
+        if (on.none { it.status == "loading" }) memNote = viewModelScope.launch {
+            kotlinx.coroutines.delay(MEM_SETTLE_MS)
+            NpuRoom.measured(Stats.npuMem)?.let { ApiLog.add("NPU memory with " + (if (on.isEmpty()) "no model loaded" else "these ${on.size} loaded (${Math.round(total)}% registered)") + ": the Tiiny measures $it used.", "Models") }
+        }
         // A nearly full set that is loaded whole: remembered, so a later refusal of the same set can say it worked before.
         if (total >= NpuRoom.NEARLY_FULL && on.all { it.running }) NpuRoom.remember(app, on.map { it.id })
     }
@@ -503,19 +512,116 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun noteLoads(models: List<ModelInfo>) {
         val loading = models.filter { it.status == "loading" }.map { it.id }.toSet()
         val now = System.currentTimeMillis()
+        // How full the NPU was when each load began (5.8.57): judged at the drop, a model unloaded meanwhile made a
+        // full NPU look half empty, and the message said the model "may not run on this Tiiny".
+        for (id in loading - loadingBefore) {
+            val beside = models.filter { it.onNpu && it.id != id }
+            loadStart[id] = Triple(beside.sumOf { it.npuUsage ?: 0.0 } + (models.firstOrNull { it.id == id }?.npuUsage ?: 0.0), Stats.npuMem, beside.map { it.id })
+        }
+        // Loaded after all: its window may show again another time.
+        droppedShown.removeAll(models.filter { it.running }.map { it.id }.toSet())
         for (id in loadingBefore - loading) {
             val m = models.firstOrNull { it.id == id } ?: continue // deleted meanwhile
             if (m.running || m.onNpu) continue
             if (now - (stoppedByApp[id] ?: 0L) < 60_000 || now - (stoppedByApp["*"] ?: 0L) < 60_000) continue
             if (NpuGate.held || NasNow.running != null) continue
             // Nearly full (5.8.55): said, with the way out. Before, it read as if the model couldn't run on this Tiiny.
+            val began = loadStart.remove(id)
             val beside = models.filter { it.onNpu && it.id != id }
-            val fill = beside.sumOf { it.npuUsage ?: 0.0 } + (m.npuUsage ?: 0.0)
-            val before = NpuRoom.loadedBefore(app, beside.map { it.id } + id)
-            ApiLog.add(NpuRoom.dropped(m.name, fill, Stats.npuMem, before), "Models", isProblem = true)
-            toast(NpuRoom.droppedShort(m.name, fill, Stats.npuMem))
+            val fill = began?.first ?: (beside.sumOf { it.npuUsage ?: 0.0 } + (m.npuUsage ?: 0.0))
+            val mem = began?.second ?: Stats.npuMem
+            val before = NpuRoom.loadedBefore(app, (began?.third ?: beside.map { it.id }) + id)
+            val said = NpuRoom.dropped(m.name, fill, mem, before)
+            ApiLog.add(said, "Models", isProblem = true)
+            // The window with ↻ Make room and load (5.8.57): once per model until it has loaded, not at every retry of
+            // Always ready. Else the short note, as before.
+            if (NpuRoom.nearlyFull(fill, mem) && droppedShown.add(id) && _state.value.dropped == null) {
+                val shares = models.filter { it.running && it.npuUsage != null }.associate { it.id to it.npuUsage!! }
+                val way = NpuRoom.givesWay(shares, id, settings.helperModel)?.let { w -> models.firstOrNull { it.id == w } }
+                _state.update { it.copy(dropped = DroppedLoad(m, said, way)) }
+            } else toast(NpuRoom.droppedShort(m.name, fill, mem))
         }
+        loadStart.keys.retainAll(loading)
         loadingBefore = loading
+    }
+
+    /** id → (the registered fill with it, the measured memory, the models beside it) when its load began. */
+    private val loadStart = HashMap<String, Triple<Double, Pair<Double, Double>?, List<String>>>()
+    /** Models whose dropped load has shown its window and that haven't loaded since. */
+    private val droppedShown = HashSet<String>()
+
+    fun dismissDropped() {
+        _state.update { it.copy(dropped = null) }
+    }
+
+    /**
+     * ↻ Make room and load (5.8.57): the model that gives way is unloaded, the dropped one loaded and waited for, then
+     * the first loaded back. What the user did by hand on 17 Dec, eleven times in an afternoon. Nothing loads by itself
+     * meanwhile (RoomHold). If the dropped one is dropped again, the other still comes back, and that is said.
+     */
+    fun makeRoomAndLoad() {
+        val d = _state.value.dropped ?: return
+        _state.update { it.copy(dropped = null) }
+        val way = d.giveWay ?: run { load(d.model, force = true); return }
+        viewModelScope.launch {
+            setWorking(d.model.id, true)
+            setWorking(way.id, true)
+            RoomHold.hold(15 * 60_000L)
+            val quiet = Progress({ _, _ -> }, { false })
+            var loaded = false
+            try {
+                ApiLog.add("Make room and load: ${way.name} makes way for ${d.model.name} and is loaded back after it", "Models")
+                toast("Unloading ${way.name}, then loading ${d.model.name}…")
+                // What the app does here isn't a load the Tiiny gave up: not said as one.
+                stoppedByApp[way.id] = System.currentTimeMillis()
+                stoppedByApp[d.model.id] = System.currentTimeMillis()
+                loaded = withContext(Dispatchers.IO) {
+                    val c = DeviceClient(settings.tiinyUrl, settings.apiKey)
+                    if (!Tools.stop(c, way.id)) throw MediaException("Couldn't unload ${way.name}")
+                    Tools.launch(c, d.model.id, quiet, wait = false)
+                    loadedOrDropped(d.model.id)
+                }
+                stoppedByApp[d.model.id] = System.currentTimeMillis()
+                if (loaded) toast("${d.model.name} is loaded; loading ${way.name} back…")
+                else ApiLog.add("Make room and load: the Tiiny dropped ${d.model.name} again, with ${way.name} unloaded too; ${way.name} is loaded back", "Models", isProblem = true)
+                val back = withContext(Dispatchers.IO) {
+                    val c = DeviceClient(settings.tiinyUrl, settings.apiKey)
+                    Tools.launch(c, way.id, quiet, wait = false)
+                    loadedOrDropped(way.id)
+                }
+                when {
+                    loaded && back -> { ApiLog.add("Make room and load: ${d.model.name} and ${way.name} are both loaded", "Models"); toast("${d.model.name} and ${way.name} are both loaded") }
+                    loaded -> { ApiLog.add("Make room and load: ${d.model.name} is loaded, but ${way.name} didn't load back; load it in Models when there's room", "Models", isProblem = true)
+                        toast("${d.model.name} is loaded, but ${way.name} didn't load back") }
+                    back -> toast("The Tiiny dropped ${d.model.name} again; ${way.name} is loaded back")
+                    else -> { ApiLog.add("Make room and load: ${way.name} didn't load back either; load it in Models", "Models", isProblem = true)
+                        toast("Neither ${d.model.name} nor ${way.name} loaded: load them in Models") }
+                }
+            } catch (e: Exception) {
+                ApiLog.add("Make room and load failed: ${e.message}", "Models", isProblem = true)
+                toast(e.message ?: "Make room and load failed")
+            } finally {
+                RoomHold.release()
+                setWorking(d.model.id, false)
+                setWorking(way.id, false)
+                refresh()
+            }
+        }
+    }
+
+    /** Waits for a started load: true once the model runs, false when the Tiiny drops it or 7 minutes pass. */
+    private fun loadedOrDropped(id: String): Boolean {
+        val began = System.currentTimeMillis()
+        var gone = 0
+        while (System.currentTimeMillis() - began < 7 * 60_000L) {
+            Thread.sleep(3_000)
+            val m = runCatching { api().catalog().models.firstOrNull { it.id == id } }.getOrNull() ?: continue
+            if (m.running) return true
+            // Neither loading nor loaded, three readings running and not in the first 15 s: dropped.
+            gone = if (m.status == "loading" || m.onNpu) 0 else gone + 1
+            if (gone >= 3 && System.currentTimeMillis() - began > 15_000L) return false
+        }
+        return false
     }
 
     /** The NPU fault the status bar blinks for, once tapped: it stops blinking (the fault stays in the panel). */
@@ -705,6 +811,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(swap = null) }
     }
 
+    private val unloadingAll = java.util.concurrent.atomic.AtomicBoolean(false)
+
     fun unload(model: ModelInfo, sure: Boolean = false) {
         // A job on the NAS may be using it (5.8.28: a tap on Unload broke a running Quick check without a word).
         NasNow.running?.takeIf { !sure }?.let { job -> _state.update { it.copy(nasUnload = NasUnload(model, job)) }; return }
@@ -762,6 +870,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun unloadAll(sure: Boolean = false) {
         NasNow.running?.takeIf { !sure }?.let { job -> _state.update { it.copy(nasUnload = NasUnload(null, job)) }; return }
+        // One at a time (5.8.57): on 17 Dec it went out twice in the same second, and the second answer listed a
+        // model as failed that the first had already unloaded.
+        if (!unloadingAll.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
                 // Always ready doesn't load straight back what you just unloaded (it did, 4 s before Unload all, 9 Dec).
@@ -777,6 +888,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ApiLog.add("Unloading all failed: ${e.message}", "Models", isProblem = true)
                 toast(e.message ?: "Unloading all failed")
             } finally {
+                unloadingAll.set(false)
                 refresh()
             }
         }

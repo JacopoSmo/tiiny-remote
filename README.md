@@ -66,7 +66,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇄ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.16; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.17; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent
@@ -79,7 +79,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift
   without loading the model.
 - **NPU care:** no model is loaded while another one is writing; the log notes which models share the NPU, and a
-  new NPU fault makes the status bar pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, Read text (OCR), read aloud, reranker, Transcribe (ASR)), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back), and not while another model is loading or room is being made for one (5.8.55). Room is reckoned by what a model really takes where that is more than it registers (flux-3-image-klein: about 36%, shown as "really about 36%"); a load the Tiiny drops on a nearly full NPU says to Unload all and load again, and the log sets the measured NPU memory beside the registered fill.
+  new NPU fault makes the status bar pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, Read text (OCR), read aloud, reranker, Transcribe (ASR)), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back), and not while another model is loading or room is being made for one (5.8.55). Room is reckoned by what a model really takes where that is more than it registers (flux-3-image-klein: about 36%, shown as "really about 36%"); Always ready loads its largest model first; a load the Tiiny drops on a nearly full NPU opens a window with ↻ Make room and load (the helper, else the largest model, makes way and is loaded back after it), and the log sets the measured NPU memory beside the registered fill.
 - **Unlock:** after a restart the app unlocks the Tiiny with its password (or through the NAS over SSH).
 - **Tiiny power:** Restart and Power off from Settings (to switch it on again, press the Tiiny's power button).
   NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel; Activity →

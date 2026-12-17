@@ -108,7 +108,7 @@ def run_image(j, say):
             body["seed"] = int(seed) + i
         for attempt in range(7):
             say("making the image" if count == 1 else f"making image {i + 1} of {count}")
-            code, o = call_json("POST", "/v1/images/generations", body, 3600)
+            code, o = call_named("POST", "/v1/images/generations", body, 3600)
             data = o.get("data") if isinstance(o, dict) else None
             if code < 300 and data:
                 b64 = data[0].get("b64_json") or ""
@@ -129,7 +129,7 @@ def run_video(j, say):
     s, jid = j["spec"], j["id"]
     make_room(jid, s["model"], say)
     say("starting the video")
-    code, o = call_json("POST", "/v1/videos", s["body"], 120)
+    code, o = call_named("POST", "/v1/videos", s["body"], 120)
     vid = o.get("id") if isinstance(o, dict) else None
     if code >= 300 or not vid:
         raise RuntimeError(error_text(o) if code >= 300 else "The Tiiny didn't start the clip.")

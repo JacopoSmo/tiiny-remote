@@ -241,7 +241,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "↑" to "Move up; sort direction; the previous search match",
         "↓" to "Move down; the next search match; jump to the newest message",
         "⏩" to "Answer now, beside the thinking: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS); Send now, Start now, Translate now: don't wait for what's running (asks first: it may time out, and slows that work)",
-        "↻" to "Again with more room: a cut-off or early answer once more, with twice the room (Chat, Code)",
+        "↻" to "Again with more room: a cut-off or early answer once more, with twice the room (Chat, Code); Make room and load: a model the Tiiny dropped on a nearly full NPU is let in first (the window that says so)",
         "⤒" to "Up: to the start of this message, then message by message to the top (Chat)",
         "↶" to "Undo: a delete (the bar at the bottom), a Code round (Build or ⤓ Pull), a changed or deleted automation, a removed project file, an edited question",
         "📚" to "A big file (Code): the model reads it in parts",
@@ -831,7 +831,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Fold("set_ready", "Always ready", if (keptN == 0) "None kept loaded" else "$keptN small model${if (keptN != 1) "s" else ""} kept loaded", open = false,
                 modifier = Modifier.bringIntoViewRequester(readyAt), openNow = readyFocus == "ready") {
             Explain("Small models kept loaded whenever there's room on the NPU, so they start at once instead of loading first. " +
-                    "Nothing is unloaded for them; they come back by themselves once there's room again. Unloading a kept one yourself " +
+                    "Nothing is unloaded for them; they come back by themselves once there's room again, the largest first. Unloading a kept one yourself " +
                     "switches it off here; another of the same kind (loaded for one job) doesn't.")
             Explain("Tap a model's name to choose another: the 👍 ones are recommended (the first for the smallest NPU share, the " +
                     "second often better). The careful chat models need room beside all of them.")

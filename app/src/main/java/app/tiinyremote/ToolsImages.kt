@@ -23,7 +23,7 @@ import app.tiinyremote.Tools.MeshOptions
 private var imageWhy: String? = null
 
 internal fun Tools.imageStreamed(c: DeviceClient, body: JSONObject, steps0: Int?, every: Int, p: Progress, again: Boolean = true): String? {
-    val steps = steps0 ?: modelSteps[body.optString("model")]
+    val steps = steps0 ?: modelSteps[body.optString("model")] ?: Learnt.steps(body.optString("model"))
     val (w, h) = body.optString("size").split("x").mapNotNull { it.trim().toIntOrNull() }.let { if (it.size == 2) it[0] to it[1] else return null }
     val s = JSONObject(body.toString()).put("width", w).put("height", h).put("app_id", Work.IMAGE_APP_ID)
     s.remove("size"); s.remove("n"); s.remove("response_format")
@@ -49,7 +49,7 @@ internal fun Tools.imageStreamed(c: DeviceClient, body: JSONObject, steps0: Int?
                 val step = o.optInt("step")
                 // Each preview names the model's step count: shown with the step, kept for its next images.
                 val total = o.optInt("total_steps").takeIf { it > 0 } ?: steps
-                if (steps0 == null && total != null) modelSteps[body.optString("model")] = total
+                if (steps0 == null && total != null) { modelSteps[body.optString("model")] = total; Learnt.setSteps(body.optString("model"), total) }
                 o.optString("image").ifBlank { o.optString("preview") }.let { it.substringAfter("base64,", it) }.takeIf { it.length > 100 }
                     ?.let { try { livePreview.value = unb64(it) to step } catch (e: Exception) { } }
                 p.update("Step $step" + (total?.let { " of $it" } ?: ""), total?.let { step * 100 / it })
@@ -77,6 +77,7 @@ internal fun Tools.imageStreamed(c: DeviceClient, body: JSONObject, steps0: Int?
         Regex("steps \\((\\d+)\\)").find(f)?.groupValues?.get(1)?.toIntOrNull()?.let { n ->
             if (steps0 == null && again && modelSteps[body.optString("model")] != n) {
                 modelSteps[body.optString("model")] = n
+                Learnt.setSteps(body.optString("model"), n)
                 return imageStreamed(c, body, null, every, p, again = false)
             }
         }
@@ -176,6 +177,12 @@ fun Tools.image(
 /** Reads the text in a picture with an OCR model (Image-to-Text). */
 fun Tools.ocr(c: DeviceClient, store: ResultStore, model: String, image: String, p: Progress): ResultEntry {
     p.update("Reading the text", null)
+    // A model known to answer through the chat route is asked there at once (5.8.57); if that fails, the usual way.
+    if (Learnt.ocrByChat(model)) {
+        val known = runCatching { ocrByChat(c, model, image) }.getOrNull()
+        if (known != null) return ResultEntry(store.newId(), "ocr", "Text from image", emptyList(), known.trim(), model, System.currentTimeMillis())
+        Learnt.setOcrByChat(model, false)
+    }
     val r = c.request(
         "POST", "/v1/ocr?model=${c.quote(model)}",
         JSONObject().put("input", image).put("response_format", "json"), 300,
@@ -186,6 +193,7 @@ fun Tools.ocr(c: DeviceClient, store: ResultStore, model: String, image: String,
     } else if (r.code == 400 && "chat/completions" in r.error()) {
         // TiinyOS 1.1.0: GLM-OCR answers through the chat route (/v1/ocr says so), over USB too.
         text = ocrByChat(c, model, image)
+        Learnt.setOcrByChat(model, true)
     } else if (r.error().contains("endpoint not found", ignoreCase = true)) {
         // GLM-OCR isn't routed by the gateway: ask its own container (Wi-Fi/LAN only), as Tiiny Studio does.
         text = ocrDirect(c, model, image)

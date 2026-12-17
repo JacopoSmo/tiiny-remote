@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.16
+# Tiiny Remote NAS agent 2.9.17
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -68,10 +68,25 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.16#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.17#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.17 adds and repairs (with app 5.8.57):
+- **May unload other models:** an agent or process with this switch on (set in the app) makes room for its model as
+  a night job does, and what was loaded before is loaded back when it's done, also when it fails. Off, as before: it
+  fails and says which switch. Nothing is unloaded while the phone holds the Tiiny or its NPU is working for
+  someone: that run fails and says so.
+- **Its name on image and video requests** (`app_id`, as on chat requests since 2.4), so the Tiiny lists that work
+  as the NAS agent's. Whether the Tiiny takes the name on these routes isn't documented: a request it refuses for
+  it is sent once more without, and that route then goes unnamed (one log line says so).
+- **"The Tiiny's NPU restarted"** instead of "The Tiiny restarted" when the NPU reported a fault while the Tiiny
+  itself kept answering; the note no longer speaks of a locked Tiiny then.
+- **The Tiiny's other address sooner:** connecting has its own limit of 8 seconds. Before, a request allowed ten
+  minutes for its answer waited ten minutes at an address nothing answered at before the other one was tried.
+  A job's own requests (an image may take an hour) have the same limit now and try the other address as well;
+  they had neither.
 
 What 2.9.16 adds (with app 5.8.37): the temperatures are read every 20 seconds while the Tiiny's NPU works (the app
 says so, or the agent's own status reading shows 10% or more), and once a minute when it idles, as before.

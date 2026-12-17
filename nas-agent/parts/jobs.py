@@ -245,15 +245,30 @@ class Lost(RuntimeError):
     """The connection to the Tiiny broke (the Tiiny restarting, the network, or Stop now)."""
 
 
-def call(method, path, body=None, timeout=600, stream=False):
+def call(method, path, body=None, timeout=600, stream=False, _other=False):
     """One request, no retries. Returns (status, bytes); with stream=True (status, response) to read line by line
-    (the caller closes it). Lost on a broken connection."""
+    (the caller closes it). Lost on a broken connection.
+
+    Connecting has its own short limit (2.9.17, as tiiny() has): an image request allowed an hour for its answer also
+    waited an hour at an address nothing answers at. An address that doesn't take the connection is tried once at the
+    Tiiny's other address, if the app gave one; nothing has been sent by then, so nothing is made twice."""
     u, headers = tiiny_target()
     cls = httpclient.HTTPSConnection if u.scheme == "https" else httpclient.HTTPConnection
-    conn = cls(u.hostname, u.port or (443 if u.scheme == "https" else 80), timeout=timeout)
+    conn = cls(u.hostname, u.port or (443 if u.scheme == "https" else 80), timeout=min(timeout, CONNECT_S))
     with LOCK:
         JOB_CONNS.add(conn)
     try:
+        try:
+            conn.connect()
+        except OSError as e:
+            with LOCK:
+                JOB_CONNS.discard(conn)
+            conn.close()
+            if not _other and not_reached(u) and other_address((config().get("tiiny") or {}).get("url", "")):
+                return call(method, path, body, timeout, stream, _other=True)
+            raise Lost(f"Lost the connection to the Tiiny ({e}).")
+        if conn.sock is not None:
+            conn.sock.settimeout(timeout)  # the answer keeps the long limit
         data = json.dumps(named(path, body)).encode() if body is not None else None
         conn.request(method, (u.path.rstrip("/") or "") + path, body=data, headers={"User-Agent": UA, **headers})
         r = conn.getresponse()
@@ -274,6 +289,16 @@ def call(method, path, body=None, timeout=600, stream=False):
             conn.close()
 
 
+def not_reached(u):
+    """Is the address really not taking connections? Asked once more before the Tiiny's other address is tried: a
+    connection that Stop now closed from outside failed as well, and must not make the two addresses change places."""
+    try:
+        socket.create_connection((u.hostname, u.port or (443 if u.scheme == "https" else 80)), timeout=4).close()
+        return False
+    except (OSError, ValueError, TypeError):
+        return True
+
+
 def call_json(method, path, body=None, timeout=600):
     code, raw = call(method, path, body, timeout)
     try:
@@ -283,6 +308,28 @@ def call_json(method, path, body=None, timeout=600):
         return code, o
     except ValueError:
         return code, {"error": raw.decode("utf-8", "replace")[:300]}
+
+
+NAME_REFUSED = set()  # routes on which the Tiiny refused the agent's name (app_id): sent without it from then on
+
+
+def call_named(method, path, body=None, timeout=600):
+    """call_json with the agent's name (app_id) in the body, so the Tiiny lists the work as the NAS agent's (2.9.17:
+    image and video requests carried none, and the app's ⏳ window read "a program that doesn't give its name").
+    Chat requests have carried it since 2.4. Whether the Tiiny takes the field on these routes isn't written down
+    anywhere: a 400 or 422 to the named request is asked once more without the name, and if that goes through, the
+    route goes unnamed from then on. Such a refusal comes before any work, so nothing is made twice."""
+    route = path.split("?")[0]
+    if not isinstance(body, dict) or "app_id" in body or route in NAME_REFUSED:
+        return call_json(method, path, body, timeout)
+    code, o = call_json(method, path, dict(body, app_id=APP_ID), timeout)
+    if code not in (400, 422):
+        return code, o
+    code2, o2 = call_json(method, path, body, timeout)
+    if code2 < 300:
+        NAME_REFUSED.add(route)
+        log(f"The Tiiny refused the agent's name on {route} ({error_text(o)[:120]}): sent without it from now on")
+    return code2, o2
 
 
 def error_text(o):

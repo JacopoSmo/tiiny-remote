@@ -23,6 +23,12 @@ data class PendingSwap(
     val real: Double = 0.0,
 )
 
+/**
+ * A load the Tiiny dropped on a nearly full NPU (5.8.57): [said] is the message, [giveWay] the model that
+ * ↻ Make room and load would unload for it and load back after it (null: nothing else is loaded).
+ */
+data class DroppedLoad(val model: ModelInfo, val said: String, val giveWay: ModelInfo?)
+
 /** Unload [model] (null: all of them) while the NAS runs [job], which may be using it: asked first (5.8.28). */
 data class NasUnload(val model: ModelInfo?, val job: String)
 
@@ -45,6 +51,7 @@ data class UiState(
     /** Models with a load or unload request in flight. */
     val working: Set<String> = emptySet(),
     val swap: PendingSwap? = null,
+    val dropped: DroppedLoad? = null,
     /** Loading this model beside one it faulted the NPU with before: asked first (FaultLog). */
     val faultWarn: FaultWarn? = null,
     val nasUnload: NasUnload? = null,

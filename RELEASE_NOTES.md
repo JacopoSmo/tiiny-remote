@@ -7,8 +7,42 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.17** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.57
+
+- **Update the NAS agent to 2.9.17** (Automate → Connectors → Set up NAS, step 5).
+- **May unload other models, on the NAS too** (agent 2.9.17): an agent or process with the switch on makes room
+  for its model and loads yours back when it's done, also when it fails. Nothing is unloaded while the phone or
+  an answer has the Tiiny; that run fails and says so.
+- **The agent names its image and video requests,** so the ⏳ window can show them as the NAS agent's. Whether the
+  Tiiny takes the name on these routes is not documented: if it refuses, the agent sends them without, as before.
+- **"The Tiiny's NPU restarted"** is what the agent's note says when only the NPU restarted after a fault; "The
+  Tiiny restarted", with its hint about a locked Tiiny, is kept for a Tiiny that was away.
+- **The Tiiny's other address is tried after 8 seconds** when the first doesn't take the connection, not after the
+  request's whole time limit.
+- **A dropped load on a nearly full NPU: the way out is the order.** Measured on 17 Dec: nothing stays behind in
+  the NPU's memory. A model loaded last into a nearly full NPU can be dropped although it fits: the mid-sized
+  helpers (d3-lite 3.1 GB, Parakeet 2.0 GB, GLM-OCR 1.7 GB) five times out of six, the tiny ones and the large
+  chat models never. The same models load when the dropped one goes in first.
+- **↻ Make room and load:** a dropped load on a nearly full NPU opens a window with that one button. The helper
+  makes way if it is loaded (your main chat model stays), else the largest loaded model; the dropped model is
+  loaded, then the other one is loaded back. Once per model until it has loaded; ✕ Not now leaves everything.
+- **Always ready loads its largest model first,** down to the one that takes next to nothing, so the ones the
+  Tiiny drops when they come last go in while there is room.
+- **The message judges the NPU as it was when the load began.** A model unloaded before the drop was noticed made
+  a full NPU look half empty, and the app said the model "may not run on this Tiiny".
+- **The measured memory has a line of its own,** a few seconds after each change. Read at the moment of the change
+  it was still the old reading ("no model … 11.3 GB used").
+- **Read text remembers the route a model wants.** GLM-OCR refused the first route on every photo before the app
+  asked the right one; now it is asked there at once.
+- **The image preview keeps a model's step count across starts,** so the first image after a start is no longer
+  refused once and asked again.
+- **■ Unload all goes out once.** A second request while the first was under way listed a model as failed.
+- **May unload other models, on the phone:** nothing is unloaded while an answer is being written or something is
+  being made; that run fails and says so (as on the NAS).
+- **Night jobs find the Tiiny's other address too** (agent 2.9.17): connecting has the same 8 seconds there.
 
 ## What's new in 5.8.56
 
