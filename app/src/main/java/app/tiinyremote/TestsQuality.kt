@@ -187,7 +187,7 @@ fun Tests.freshSay(judge: ModelInfo, models: List<ModelInfo> = knownModels): Str
 fun Tests.freshNothing(models: List<ModelInfo> = knownModels): String? {
     val pick = freshWriter(models)
     if (pick != null && freshWhole()) return null
-    return freshIdle(freshPlan(models, pick).map { it.writer.name to it.tasks.map { t -> t.title } }, restSay())
+    return freshIdle(freshPlan(models, pick)?.map { it.writer.name to it.tasks.map { t -> t.title } }, restSay())
 }
 
 /** "Summary rests until the automatic renewal (about 15 Jan)", or blank: no task rests. */
