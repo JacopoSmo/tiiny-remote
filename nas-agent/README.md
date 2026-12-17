@@ -85,6 +85,8 @@ What 2.9.17 adds and repairs (with app 5.8.57):
   itself kept answering; the note no longer speaks of a locked Tiiny then.
 - **The Tiiny's other address sooner:** connecting has its own limit of 8 seconds. Before, a request allowed ten
   minutes for its answer waited ten minutes at an address nothing answered at before the other one was tried.
+  A job's own requests (an image may take an hour) have the same limit now and try the other address as well;
+  they had neither.
 
 What 2.9.16 adds (with app 5.8.37): the temperatures are read every 20 seconds while the Tiiny's NPU works (the app
 says so, or the agent's own status reading shows 10% or more), and once a minute when it idles, as before.

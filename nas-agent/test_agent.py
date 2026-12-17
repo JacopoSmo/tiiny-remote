@@ -2604,3 +2604,26 @@ class Agent2917(unittest.TestCase):
                 finally:
                     agent.CTX.connect_s = None
         self.assertEqual(asked, [("http://127.0.0.1:9/x", agent.CONNECT_S)])
+
+    def test_a_job_request_finds_the_tiiny_at_its_other_address(self):
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), FakeTiiny)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        dead, alive = "http://127.0.0.1:9", f"http://127.0.0.1:{srv.server_port}"
+        agent.save(agent.CONFIG_F, {"apps": {"normal": {"tiiny": {"url": dead, "url_alt": alive, "api_key": "k"}, "automations": []}}})
+        agent.ALT_ACTIVE.clear()
+        try:
+            with mock.patch.object(agent, "log", lambda *_: None):
+                code, _ = agent.call("GET", "/api/v1/models/running", timeout=3600)
+                self.assertEqual(code, 200)
+                self.assertEqual(agent.config()["tiiny"]["url"], alive)
+            # No other address: lost at once, not after the request's hour.
+            agent.ALT_ACTIVE.clear()
+            agent.save(agent.CONFIG_F, {"apps": {"normal": {"tiiny": {"url": dead, "api_key": "k"}, "automations": []}}})
+            began = time.time()
+            with self.assertRaises(agent.Lost):
+                agent.call("GET", "/api/v1/models/running", timeout=3600)
+            self.assertLess(time.time() - began, agent.CONNECT_S + 6)
+        finally:
+            agent.ALT_ACTIVE.clear()
+            srv.shutdown()
+            srv.server_close()

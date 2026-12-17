@@ -63,8 +63,8 @@ class NpuRoomTest {
         val said = NpuRoom.dropped("DaisyRose-27B-Turbo", 99.0, 47206.0 to 49152.0, before = true)
         assertTrue(said, "The NPU was nearly full (99% registered with it; the Tiiny measured 46.1 of 48.0 GB (96%) used)." in said)
         assertTrue(said, "loaded together before, so it isn't the set" in said)
-        assertTrue(said, "Unload the largest model, let this one load, then load the large one again" in said)
-        assertTrue(said, "■ Unload all and load the models again, the small ones first" in said)
+        assertTrue(said, "↻ Make room and load does it in one tap" in said)
+        assertTrue(said, "■ Unload all and load the models again" in said)
         // Nothing stays behind (measured 17 Dec): the message no longer says so.
         assertFalse(said, "left behind" in said)
         assertFalse(said, "may not run on this Tiiny" in said)
@@ -107,5 +107,43 @@ class NpuRoomTest {
         assertTrue(RoomHold.on())
         assertFalse(RoomHold.on(System.currentTimeMillis() + 20_000L))
         RoomHold.hold(0L)
+    }
+
+    private val loaded = mapOf("RadixArk/DaisyRose-27B-Turbo" to 56.0, "Qwen/Qwen3.5-9B-Turbo" to 24.0, "zai-org/GLM-OCR" to 4.0, "vllm-sr/d3-lite" to 7.0)
+
+    /** The helper makes way when it is loaded: the main chat model stays for Chat and Code. */
+    @Test fun theHelperMakesWayFirst() =
+        assertEquals("Qwen/Qwen3.5-9B-Turbo", NpuRoom.givesWay(loaded, "vllm-sr/d3-lite", "Qwen/Qwen3.5-9B-Turbo"))
+
+    @Test fun elseTheLargestLoadedModel() {
+        assertEquals("RadixArk/DaisyRose-27B-Turbo", NpuRoom.givesWay(loaded, "vllm-sr/d3-lite", ""))
+        // A helper that isn't loaded doesn't count.
+        assertEquals("RadixArk/DaisyRose-27B-Turbo", NpuRoom.givesWay(loaded, "vllm-sr/d3-lite", "Qwen/Qwen3-4B-Instruct-2507"))
+        // By what it really takes: flux-3-image-klein registers 22% and takes about 36%.
+        assertEquals("black-forest-labs/flux-3-image-klein", NpuRoom.givesWay(mapOf("black-forest-labs/flux-3-image-klein" to 22.0, "Qwen/Qwen3.5-9B-Turbo" to 24.0), "x", ""))
+    }
+
+    @Test fun neverTheDroppedModelItself() {
+        assertEquals("zai-org/GLM-OCR", NpuRoom.givesWay(mapOf("vllm-sr/d3-lite" to 7.0, "zai-org/GLM-OCR" to 4.0), "vllm-sr/d3-lite", "vllm-sr/d3-lite"))
+        assertNull(NpuRoom.givesWay(mapOf("vllm-sr/d3-lite" to 7.0), "vllm-sr/d3-lite", ""))
+    }
+
+    /** Always ready: d3-lite, Parakeet, GLM-OCR, Reranker, Embedding, MOSS. */
+    @Test fun alwaysReadyLoadsTheLargestFirst() {
+        val kept = listOf("Parakeet" to 5.0, "GLM-OCR" to 4.0, "Embedding" to 1.0, "Reranker" to 2.0, "MOSS" to 0.0, "d3-lite" to 7.0)
+        assertEquals(listOf("d3-lite", "Parakeet", "GLM-OCR", "Reranker", "Embedding", "MOSS"), NpuRoom.largestFirst(kept) { it.second }.map { it.first })
+        // A share that isn't known counts as large.
+        assertEquals(listOf("?", "a"), NpuRoom.largestFirst(listOf<Pair<String, Double?>>("a" to 3.0, "?" to null)) { it.second }.map { it.first })
+    }
+
+    @Test fun whatTheTiinySaidIsKept() {
+        assertNull(Learnt.steps("img/New"))
+        Learnt.setSteps("img/New", 16)
+        assertEquals(16, Learnt.steps("img/New"))
+        assertFalse(Learnt.ocrByChat("ocr/New"))
+        Learnt.setOcrByChat("ocr/New", true)
+        assertTrue(Learnt.ocrByChat("ocr/New"))
+        Learnt.setOcrByChat("ocr/New", false)
+        assertFalse(Learnt.ocrByChat("ocr/New"))
     }
 }

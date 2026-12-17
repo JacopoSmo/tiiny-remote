@@ -614,6 +614,22 @@ fun AppRoot(vm: MainViewModel) {
         )
     }
 
+    // A load the Tiiny dropped on a nearly full NPU (5.8.57): the message, and the way out in one tap.
+    s.dropped?.let { d ->
+        ScaledAlertDialog(
+            onDismissRequest = { vm.dismissDropped() },
+            title = { Text("The Tiiny dropped ${d.model.name}") },
+            text = {
+                Text(d.said + (d.giveWay?.let { w ->
+                    "\n\n↻ Make room and load: ${w.name} is unloaded" + (if (w.id == s.settings.helperModel) " (the helper, so your main chat model stays)" else " (the largest loaded model)") +
+                        ", ${d.model.name} is loaded, then ${w.name} is loaded back. Nothing else loads by itself meanwhile."
+                } ?: "\n\n↻ Make room and load: nothing else is loaded, so ${d.model.name} is simply loaded again."))
+            },
+            confirmButton = { TextButton(onClick = { vm.makeRoomAndLoad() }) { BtnLabel("Make room and load", symbol = "↻", note = "Unload the model named in the text, load the dropped one, then load the other back") } },
+            dismissButton = { TextButton(onClick = { vm.dismissDropped() }) { BtnLabel("Not now", symbol = "✕", note = "Leave the models as they are") } },
+        )
+    }
+
     s.swap?.let { sw ->
         val victimText = if (sw.victims.isNotEmpty()) sw.victims.joinToString(" and ") { "${it.name} (${pct(it.npuUsage)})" }
         else (sw.plan.candidateName ?: "another model") + (sw.plan.candidateNpu?.let { " (${pct(it)})" } ?: "")

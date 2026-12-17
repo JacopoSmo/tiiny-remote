@@ -54,7 +54,26 @@ object NpuRoom {
         else "The Tiiny stopped loading $name without giving a reason"
 
     /** What worked on 17 Dec: the dropped model in first, the large one after it. */
-    const val DROP_WAY_OUT = "Unload the largest model, let this one load, then load the large one again; or ■ Unload all and load the models again, the small ones first."
+    const val DROP_WAY_OUT = "Unload the largest model (or the helper), let this one load, then load that one again: ↻ Make room and load does it in one tap. Or ■ Unload all and load the models again."
+
+    /**
+     * Which loaded model makes way for a dropped one (5.8.57, ↻ Make room and load): the helper when it is loaded, so
+     * the main chat model stays for Chat and Code; else the largest loaded model, by what it really takes. Never the
+     * dropped model itself. [loaded]: id → share of the NPU. Null: nothing else is loaded.
+     */
+    fun givesWay(loaded: Map<String, Double>, dropped: String, helper: String): String? {
+        val others = loaded.filterKeys { it != dropped }
+        if (helper.isNotBlank() && helper in others) return helper
+        return others.entries.sortedWith(compareByDescending<Map.Entry<String, Double>> { RealShare.of(it.key, it.value) ?: 0.0 }.thenBy { it.key }).firstOrNull()?.key
+    }
+
+    /**
+     * Always ready's order (5.8.57): the largest first, down to the one that registers 0%. Measured on 17 Dec: of a
+     * full set, the mid-sized helpers (d3-lite 3.1 GB, Parakeet 2.0 GB, GLM-OCR 1.7 GB) were dropped five times out
+     * of six when loaded last, while the tiny ones (Reranker, Embedding, MOSS, under 0.5 GB) loaded every time. So
+     * the delicate ones go in while there is room. A share that isn't known counts as large.
+     */
+    fun <T> largestFirst(items: List<T>, share: (T) -> Double?): List<T> = items.sortedByDescending { share(it) ?: Double.MAX_VALUE }
 
     private const val PREFS = "npu_room"
     private const val KEY = "full_sets"

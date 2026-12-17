@@ -477,8 +477,8 @@ private fun AutomationEditor(
                         Switch(checked = a.mayUnload, onCheckedChange = { a = a.copy(mayUnload = it) })
                     }
                     Explain(
-                        "Off: if its model doesn't fit beside the loaded ones, this ${a.kind} fails and says so. On: it unloads what is in the way, and loads it back when it's done." +
-                            if (a.where == "nas") " On the NAS this needs NAS agent 2.9.17 or newer (until then it runs as if off), and nothing is unloaded while the phone or an answer has the Tiiny: that run then fails and says so." else ""
+                        "Off: if its model doesn't fit beside the loaded ones, this ${a.kind} fails and says so. On: it unloads what is in the way, and loads it back when it's done; not while an answer is being written or something is being made (that run then fails and says so)." +
+                            if (a.where == "nas") " On the NAS this needs NAS agent 2.9.17 or newer; until then it runs as if off." else ""
                     )
                 }
                 // 4. Task

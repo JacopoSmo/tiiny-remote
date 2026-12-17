@@ -236,6 +236,9 @@ object RoomHold {
     fun hold(ms: Long = 45_000L) { until = System.currentTimeMillis() + ms }
 
     fun on(now: Long = System.currentTimeMillis()) = now < until
+
+    /** The load is through: the room is no longer held. */
+    fun release() { until = 0L }
 }
 
 /**
