@@ -46,10 +46,16 @@ import java.util.Locale
 private fun fmt(v: Double?, unit: String, digits: Int = 0): String =
     if (v == null) "—" else String.format(Locale.ROOT, "%.${digits}f", v) + unit
 
-/** The colour of the n-th loaded model in the NPU memory bar and before its name. */
-private fun modelColor(n: Int): Color = listOf(
+/**
+ * The colour of the n-th loaded model in the NPU memory bar and before its name. Twelve that tell apart on the dark
+ * panel (5.8.58): with six, the seventh model started over, and with eight loaded two were blue and two purple.
+ */
+internal val MODEL_COLORS = listOf(
     Color(0xFF42A5F5), Color(0xFFAB47BC), Color(0xFF26A69A), Color(0xFFFFCA28), Color(0xFFEC407A), Color(0xFF8D6E63),
-)[n % 6]
+    Color(0xFF9CCC65), Color(0xFFFF7043), Color(0xFF5C6BC0), Color(0xFF26C6DA), Color(0xFFBDBDBD), Color(0xFFD4E157),
+)
+
+private fun modelColor(n: Int): Color = MODEL_COLORS[n % MODEL_COLORS.size]
 
 /** Utilisation colours: up to 50 % green, 51–75 % orange, 76 % and more red. */
 @Composable
