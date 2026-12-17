@@ -9,7 +9,14 @@ class FreshLineTest {
         assertEquals("A tap now: Arete would write the whole set anew.", freshLine(null, "Arete", 5))
 
     @Test fun nothingToWrite() =
-        assertEquals("A tap now: nothing would be written. Every task's writer is still the best at it.", freshLine(emptyList(), "Arete", 5))
+        assertEquals("Nothing to write now: every task's writer is still the best at it. For a whole new set, pick a Writer and switch on Whole set.", freshLine(emptyList(), "Arete", 5))
+
+    /** The buttons' reason is the same sentence, and there is none while something would be written (5.8.55). */
+    @Test fun greyedOnlyWhenNothing() {
+        assertEquals(freshLine(emptyList(), "Arete", 5), freshIdle(emptyList()))
+        assertEquals(null, freshIdle(null))
+        assertEquals(null, freshIdle(listOf("A" to listOf("Code"))))
+    }
 
     @Test fun oneTaskOfFive() =
         assertEquals("A tap now: Qwen4-35B-A3B would rewrite Summary; 4 tasks stay.", freshLine(listOf("Qwen4-35B-A3B" to listOf("Summary")), "Arete", 5))
@@ -22,7 +29,7 @@ class FreshLineTest {
 
     @Test fun restingTaskNamed() {
         val rest = "Summary rests until the automatic renewal (about 15 Jan)"
-        assertEquals("A tap now: nothing would be written. $rest; the other tasks' writers are still the best at them.", freshLine(emptyList(), "Arete", 5, rest))
+        assertEquals("Nothing to write now: $rest; the other tasks' writers are still the best at them. For a whole new set, pick a Writer and switch on Whole set.", freshLine(emptyList(), "Arete", 5, rest))
         assertEquals("A tap now: A would rewrite Code; 4 tasks stay. $rest.", freshLine(listOf("A" to listOf("Code")), "Arete", 5, rest))
     }
 

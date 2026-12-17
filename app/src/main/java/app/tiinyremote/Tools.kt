@@ -236,6 +236,7 @@ object Tools {
             }
             for (v in victims.filter { it.isNotBlank() }) {
                 p.update("Unloading ${short(v)} to make room", null)
+                RoomHold.hold() // the room is the target's: Always ready and the helper don't take it meanwhile (5.8.55)
                 if (!stop(c, v)) throw MediaException("Couldn't unload ${short(v)}")
                 unloaded.add(v)
             }

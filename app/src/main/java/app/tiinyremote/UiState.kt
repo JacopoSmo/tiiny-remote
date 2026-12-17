@@ -17,7 +17,11 @@ import kotlinx.coroutines.withContext
 enum class DeviceState { NOT_CONFIGURED, CHECKING, ONLINE, LOCKED, UNAUTHORIZED, UNREACHABLE, ERROR }
 
 /** A load that needs room: [victims] are the models to unload (chosen by the app; empty: the Tiiny's own suggestion). */
-data class PendingSwap(val targetId: String, val targetName: String, val plan: Plan, val victims: List<ModelInfo> = emptyList())
+data class PendingSwap(
+    val targetId: String, val targetName: String, val plan: Plan, val victims: List<ModelInfo> = emptyList(),
+    /** What the models really take beyond what they register (percent of the NPU), already off the plan's free room. */
+    val real: Double = 0.0,
+)
 
 /** Unload [model] (null: all of them) while the NAS runs [job], which may be using it: asked first (5.8.28). */
 data class NasUnload(val model: ModelInfo?, val job: String)

@@ -56,7 +56,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and a jump-to-newest button.
   🔍 Search (Chat options) and History; 🔁 Another model under an answer; an error offers its next step as a button.
-  Share to the app from others (text, images, documents); a message sent while the Tiiny can't be reached waits (⏳ Queued), and one sent while a test, a NAS job or another answer has the Tiiny waits for that (⏳ Waiting for: …; ⏩ Send now sends it anyway), in Chat, Code and Translate.
+  Share to the app from others (text, images, documents); a message sent while the Tiiny can't be reached waits (⏳ Queued), and one sent while a test, a NAS job or another answer has the Tiiny waits for that (⏳ Waiting for: …; ⏩ Send now sends it anyway, after asking once more, since beside a running job it may time out), in Chat, Code and Translate.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; images and
   files attached as in Chat; the same Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room
   to think (Ask, Learn 8k–64k; Build 16k–128k) is learnt per model and depth from its own answers (shown in the thinking
@@ -79,7 +79,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift
   without loading the model.
 - **NPU care:** no model is loaded while another one is writing; the log notes which models share the NPU, and a
-  new NPU fault makes the status bar pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, Read text (OCR), read aloud, reranker, Transcribe (ASR)), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back).
+  new NPU fault makes the status bar pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, Read text (OCR), read aloud, reranker, Transcribe (ASR)), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back), and not while another model is loading or room is being made for one (5.8.55). Room is reckoned by what a model really takes where that is more than it registers (flux-3-image-klein: about 36%, shown as "really about 36%"); a load the Tiiny drops on a nearly full NPU says to Unload all and load again, and the log sets the measured NPU memory beside the registered fill.
 - **Unlock:** after a restart the app unlocks the Tiiny with its password (or through the NAS over SSH).
 - **Tiiny power:** Restart and Power off from Settings (to switch it on again, press the Tiiny's power button).
   NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel; Activity →

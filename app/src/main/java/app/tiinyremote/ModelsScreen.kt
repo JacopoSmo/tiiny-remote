@@ -295,7 +295,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                                 listOfNotNull(
                                     m.id + (if (m.id in favs) " ★" else "") + (if (m.id in recIds) " 👍" else ""),
                                     m.typeShown.takeIf { it.isNotBlank() },
-                                    m.npuUsage?.let { "${Math.round(it)}% NPU" },
+                                    m.npuUsage?.let { "${Math.round(it)}% NPU" + (RealShare.note(m.id, it)?.let { r -> " ($r)" } ?: "") },
                                     m.sizeBytes.takeIf { it > 0 }?.let { gbSize(it) },
                                     m.loadTimeSec?.let { "loads in ~$it s" },
                                     if (m.running) "loaded" else "not loaded",
@@ -460,7 +460,7 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
                     m.abilities.takeIf { it.isNotEmpty() }?.let { "In this app" to it.joinToString(" · ") },
                     if (m.isMoE) "Architecture" to "Mixture of experts" + (m.activeParams?.let { ": about $it active per word" } ?: "") +
                         ", so it writes much faster than a dense model of its size" else null,
-                    m.npuUsage?.let { "NPU" to "${pct(it)} of the NPU when loaded" },
+                    m.npuUsage?.let { "NPU" to "${pct(it)} of the NPU when loaded" + (RealShare.note(m.id, it)?.let { r -> " as the Tiiny registers it; $r from its first image on (measured by Tiiny support), and the app reckons with that. Deleting the model and installing it again from the Store can make the Tiiny register the real share" } ?: "") },
                     m.loadTimeSec?.let { "Loading" to "about ${fmtSec(it)}" },
                     if (m.thinks) "Thinking" to (if (m.alwaysThinks) "always reasons; depth Low to High on the chat's Thinking slider" else "Off to Max on the chat's Thinking slider") else null,
                     "Status" to when (m.status) {
@@ -575,7 +575,7 @@ internal fun ModelCard(
                 }
                 val meta = listOfNotNull(
                     m.typeShown.takeIf { it.isNotBlank() },
-                    m.npuUsage?.let { "${pct(it)} NPU" },
+                    m.npuUsage?.let { "${pct(it)} NPU" + (RealShare.note(m.id, it)?.let { r -> " ($r)" } ?: "") },
                     m.loadTimeSec?.let { "loads in ~${fmtSec(it)}" },
                     m.sizeBytes.takeIf { it > 0 }?.let { gbSize(it) },
                 ).joinToString(" · ")

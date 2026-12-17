@@ -148,7 +148,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         if (mode == "photo") SettingDropdown("Reading model", menu(s.models.filter { it.isOcr || (it.isChat && it.seesImages) }), reader) { reader = it; st.setSetting("translate.reader", it) }
         if (mode == "voice") SettingDropdown("Listening model", menu(s.models.filter { it.isAsr }), listener) { listener = it; st.setSetting("translate.listener", it) }
         SettingDropdown("Translating model", menu(s.models.filter { it.isChat }), translator) { translator = it; st.setSetting("translate.model", it) }
-        Explain("● loaded, ○ not. Automatic: a loaded chat model translates; if none is loaded, the recommended one is loaded for it" + (if (mode == "photo") ". A loaded Read text model reads the photo, else a loaded chat model that sees images" else if (mode == "voice") ". A Transcribe model listens" else "") + ". A model that isn't loaded is loaded for the job and your models go back afterwards; while another job runs, that waits until the job is done. With its models loaded, a translation runs beside the other job.")
+        Explain("● loaded, ○ not. Automatic: a loaded chat model translates; if none is loaded, the recommended one is loaded for it" + (if (mode == "photo") ". A loaded Read text model reads the photo, else a loaded chat model that sees images" else if (mode == "voice") ". A Transcribe model listens" else "") + ". A model that isn't loaded is loaded for the job and your models go back afterwards; While another job has the Tiiny, a translation waits its turn (⏩ Translate now starts it anyway, after asking: beside a running job it may time out, and slows that job).")
         // From → To, with a swap.
         // Side by side where both fit; on a narrow phone or with big text, From (with ⇄) above To (5.8.41: each was
         // left 71 dp and read "From: Det…").
@@ -219,9 +219,9 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
             else -> doc != null || input.isNotBlank()
         }
         // As in Chat (5.8.28): while a test, a job or an answer has the Tiiny, the translation waits by default.
-        // Only a translation that has to load a model waits (5.8.54): with its models loaded it runs beside the job.
-        val mustLoad = translateMustLoad(mode, s.models, translator, reader, listener)
-        val waitWhy = if (mustLoad) waitReason(st) else null
+        // Always (5.8.55), also with its models loaded: 5.8.54 let such a translation start beside a running job, and
+        // on 17 Dec one beside an image got no answer for 10 minutes while the image, 6 minutes alone, wasn't done after 17.
+        val waitWhy = waitReason(st)
         var waitQueued by remember { mutableStateOf(false) }
         fun go() {
             result = null
@@ -284,16 +284,3 @@ internal object TranslateKept {
     val results = androidx.compose.runtime.mutableStateMapOf<String, Triple<String, String, String>>()
 }
 
-/**
- * True when a translation would have to load a model first: its translating model, or the one that reads the photo or
- * listens. Only then does it wait for a running job (a load during another model's work upset the NPU on 16 Dec).
- */
-internal fun translateMustLoad(mode: String, models: List<ModelInfo>, translator: String, reader: String, listener: String): Boolean {
-    fun loaded(id: String, fits: (ModelInfo) -> Boolean) = if (id.isNotBlank() && models.any { it.id == id && fits(it) }) models.any { it.id == id && it.running } else models.any { fits(it) && it.running }
-    val text = loaded(translator) { it.isChat }
-    return when (mode) {
-        "photo" -> !text || !loaded(reader) { it.isOcr || (it.isChat && it.seesImages) }
-        "voice" -> !text || !loaded(listener) { it.isAsr }
-        else -> !text
-    }
-}

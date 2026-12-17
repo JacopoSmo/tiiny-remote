@@ -35,6 +35,7 @@ internal fun Tools.imageStreamed(c: DeviceClient, body: JSONObject, steps0: Int?
     s.put("stream_return_steps", JSONArray(shown))
     var image: String? = null
     var failed: String? = null
+    var final = false // the Tiiny marked the error as the end of it ("terminal": true)
     val seen = LinkedHashMap<String, Int>() // what the stream sent, for the log: kind → count
     val fields = HashMap<String, String>() // kind → the fields of its first event
     val r = c.sse("/v1/image/generate/stream", s, 3600, { p.cancelled() }) { event0, data ->
@@ -56,6 +57,7 @@ internal fun Tools.imageStreamed(c: DeviceClient, body: JSONObject, steps0: Int?
             event == "completed" -> image = o.optString("image").let { it.substringAfter("base64,", it) }.takeIf { it.length > 100 }
             event == "error" || o.optString("status") == "error" -> {
                 ApiLog.add("image/generate/stream error: ${data.take(300)}", "Create")
+                final = o.optBoolean("terminal", false)
                 failed = o.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: o.optString("error").takeIf { it.isNotBlank() && !it.startsWith("{") }
                     ?: o.optString("message").ifBlank { o.optString("detail").ifBlank { "unknown" } }
@@ -78,10 +80,24 @@ internal fun Tools.imageStreamed(c: DeviceClient, body: JSONObject, steps0: Int?
                 return imageStreamed(c, body, null, every, p, again = false)
             }
         }
+        // The Tiiny called it final (5.8.55): said at once with its reason. Before, the plain route was asked as well,
+        // which took 6 minutes to fail for the same reason, twice on 17 Dec. A freshly loaded model's "backend fail"
+        // still goes to the plain route, which waits for the model to warm up.
+        if (final && !f.contains("backend fail", ignoreCase = true)) throw MediaException(imageFailSaid(f))
         return null
     }
     return image
 }
+
+/**
+ * The Tiiny's reason for a failed image, with what to do where the reason is known to come from a full NPU:
+ * "upload TCIM tensor failed" (Tiiny support, 16 Dec 2026) and "load hmm model failed" (17 Dec: Qwen-Image beside
+ * flux-3-image-klein at 97% registered, about 111% really; fine once klein was unloaded).
+ */
+internal fun imageFailSaid(reason: String): String =
+    if (listOf("upload TCIM tensor failed", "load hmm model failed").any { reason.contains(it, ignoreCase = true) })
+        "$reason. The NPU's memory was probably too full for this image: unload a model, or ■ Unload all and load the models again, then try once more."
+    else reason
 
 /** The image request (one image; the seed is added per image), the same on the phone and for the night shift. */
 fun Tools.imageBody(model: String, prompt: String, negative: String, size: String, steps: Int?, guidance: Double?, sources: List<String>): JSONObject {
@@ -142,7 +158,7 @@ fun Tools.image(
                         .getOrNull().also { livePreview.value = null }
                     if (got != null) break
                 }
-                throw MediaException(r.error() + (imageWhy?.let { " (the Tiiny's reason: $it)" } ?: ""))
+                throw MediaException(r.error() + (imageWhy?.let { " (the Tiiny's reason: ${imageFailSaid(it)})" } ?: ""))
             }
             Thread.sleep(10_000)
         }

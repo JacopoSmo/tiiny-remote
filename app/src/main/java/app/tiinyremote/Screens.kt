@@ -623,7 +623,10 @@ fun AppRoot(vm: MainViewModel) {
             text = {
                 Text(
                     "${sw.targetName} needs ${pct(sw.plan.npuRequired)} of the NPU, but only " +
-                        "${pct(sw.plan.npuAvailable)} is free. Unload $victimText to make room?"
+                        "${pct(sw.plan.npuAvailable)} is free" +
+                        // Said, or the figures don't add up against the list (5.8.55).
+                        (if (sw.real > 0) " (reckoned with ${pct(sw.real)} more than the Tiiny registers: flux-3-image-klein takes about 36%, not 22%)" else "") +
+                        ". Unload $victimText to make room?"
                 )
             },
             confirmButton = { TextButton(onClick = { vm.confirmSwap() }) { BtnLabel("Unload & load", symbol = "⇄", note = "Unload what the Tiiny named, then load the new model") } },

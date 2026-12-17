@@ -152,9 +152,15 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     )
     // The Quality set is written by the best model by quality (not the fastest).
     val writer = remember(history, s.models) { t.bestModel(s.models) }
+    // Greyed out while a tap would write nothing (5.8.55), with the reason on a long press; lit again when a task is due
+    // or a Writer with Whole set is chosen (picked counts those choices, made further down).
+    var picked by remember { mutableStateOf(0) }
+    val nothing = remember(history, s.models, picked) { t.freshNothing(s.models) }
     if (writer != null) Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { t.makeFreshSet(writer, night = false) }, enabled = !writing && !testing, modifier = Modifier.whyOff(off(writing to "Writing a set already…", testing to WhyOff.TESTING))) { BtnLabel("New Quality set", symbol = "✦", note = "A model writes fresh tasks, so the test doesn't wear out") }
-        TonightButton(onClick = { t.makeFreshSet(writer, night = true) }, enabled = !writing)
+        TextButton(onClick = { t.makeFreshSet(writer, night = false) }, enabled = !writing && !testing && nothing == null,
+            modifier = Modifier.whyOff(off(writing to "Writing a set already…", testing to WhyOff.TESTING, (nothing != null) to (nothing ?: "")))) { BtnLabel("New Quality set", symbol = "✦", note = "A model writes fresh tasks, so the test doesn't wear out") }
+        TonightButton(onClick = { t.makeFreshSet(writer, night = true) }, enabled = !writing && nothing == null,
+            modifier = Modifier.whyOff(off(writing to "Writing a set already…", (nothing != null) to (nothing ?: ""))))
     }
     // Who writes the next set: automatic (task by task), or a model at 1st or 2nd place (3rd when close), for the whole set or only for ties.
     val ranked = remember(history, s.models) { t.freshRanked(s.models) }
@@ -170,17 +176,17 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                 }
                 ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                     WideMenuItem(text = { Text((if (chosen == null) "● " else "○ ") + "Automatic (task by task)", maxLines = 1, softWrap = false) },
-                        onClick = { chosen = null; t.setFreshWriter(""); open = false })
+                        onClick = { chosen = null; t.setFreshWriter(""); picked++; open = false })
                     // Tied models share their place's number.
                     for ((m, place) in ranked) WideMenuItem(
                         text = { Text((if (chosen?.id == m.id) "● " else "○ ") + "$place. ${m.name}", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                        onClick = { chosen = m; t.setFreshWriter(m.id); open = false },
+                        onClick = { chosen = m; t.setFreshWriter(m.id); picked++; open = false },
                     )
                 }
             }
             Spacer(Modifier.width(8.dp))
             Text("Whole set", style = MaterialTheme.typography.bodySmall)
-            Switch(checked = whole && chosen != null, enabled = chosen != null, modifier = Modifier.whyOff(off((chosen == null) to "Pick the writer first.")), onCheckedChange = { whole = it; t.setFreshWhole(it) })
+            Switch(checked = whole && chosen != null, enabled = chosen != null, modifier = Modifier.whyOff(off((chosen == null) to "Pick the writer first.")), onCheckedChange = { whole = it; t.setFreshWhole(it); picked++ })
         }
         Text(
             when {

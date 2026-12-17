@@ -57,11 +57,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             // Not beside the load before an answer (5.8.30), and not for a helper that is loaded or loading by now.
             if (_state.value.models.any { it.id == model.id && (it.running || it.status == "loading") }) return@launch
+            // Room being made for another load isn't the helper's (5.8.55).
+            if (RoomHold.on()) { helperTriedFor = null; return@launch }
             if (!HelperNas.loading.compareAndSet(false, true)) return@launch
             ApiLog.add("Helper: loading ${model.name} beside ${main.name} (the speed test found it at least 25% faster)", "Models")
             setWorking(model.id, true)
             try {
-                val plan = withContext(Dispatchers.IO) { api().plan(model.id) }
+                val plan = withContext(Dispatchers.IO) { api().plan(model.id) }.let { it.withReal(realExtra(model.id, it)) }
+                stoppedByApp.remove(model.id) // loaded anew: if the Tiiny drops it, that is said (5.8.55)
                 if (plan.unloadRequired) {
                     ApiLog.add("Helper: ${model.name} would need another model unloaded: not loaded by itself.", "Models")
                     return@launch
@@ -381,9 +384,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Loaded by hand meanwhile: no longer waiting.
         if (readyRounds.keys.any { it in loadedNow }) { readyRounds.keys.removeAll(loadedNow); readyFails.keys.removeAll(loadedNow); ReadyWaiting.ids.value = readyRounds.keys.toSet() }
         if (now - readyTried < (if (lastDone) 3_000 else 60_000) || NpuGate.busy || NpuGate.held || models.any { it.status == "loading" }) return
+        // Room being made for a load by hand, or that load being started (5.8.55): it isn't Always ready's to take.
+        if (RoomHold.on(now) || _state.value.working.isNotEmpty() || _state.value.swap != null) return
         // Not to the last percent: filled to exactly 100%, a load hangs (MOSS was tried every minute beside Arete).
         // By what the loaded models really take where that is known to be more than they register (5.8.49).
-        val free = 100 - NPU_MARGIN - models.filter { it.running }.sumOf { RealShare.of(it.id, it.npuUsage) ?: 0.0 }
+        val free = 100 - NPU_MARGIN - models.filter { it.running || it.status == "loading" }.sumOf { RealShare.of(it.id, it.npuUsage) ?: 0.0 }
         // What, its recommendation task (kept loaded: picked for a small NPU share), and which models are of its kind.
         val wanted = listOfNotNull(
             if (st.keepAsr) Triple("Transcribe (ASR)", "transcribe") { m: ModelInfo -> m.isAsr } else null,
@@ -472,8 +477,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (text == lastOccupants) return
         lastOccupants = text
         val total = on.sumOf { it.npuUsage ?: 0.0 }
-        ApiLog.add(if (on.isEmpty()) "On the NPU now: no model." else "On the NPU now: $text (together ${Math.round(total)}% of the NPU).", "Models")
+        // The memory the Tiiny measures, beside what the models register (5.8.55): a gap that grows over a day of
+        // loading and unloading would be memory left behind.
+        val measured = NpuRoom.measured(Stats.npuMem)?.let { "; the Tiiny measures $it of the NPU's memory used" }.orEmpty()
+        ApiLog.add(if (on.isEmpty()) "On the NPU now: no model$measured." else "On the NPU now: $text (together ${Math.round(total)}% of the NPU$measured).", "Models")
+        // A nearly full set that is loaded whole: remembered, so a later refusal of the same set can say it worked before.
+        if (total >= NpuRoom.NEARLY_FULL && on.all { it.running }) NpuRoom.remember(app, on.map { it.id })
     }
+
+    /** What [id] and the loaded models take beyond what they register (see [RealShare]), for a plan to load [id]. */
+    private fun realExtra(id: String, plan: Plan): Double =
+        RealShare.extra(id, plan.npuRequired) +
+            RealShare.extra(_state.value.models.filter { it.running && it.id != id && it.npuUsage != null }.associate { it.id to it.npuUsage!! })
 
     private var loadingBefore: Set<String> = emptySet()
     /** What the app itself unloaded lately (a model's id, or "*" for all): such a load didn't stop by itself. */
@@ -493,9 +508,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (m.running || m.onNpu) continue
             if (now - (stoppedByApp[id] ?: 0L) < 60_000 || now - (stoppedByApp["*"] ?: 0L) < 60_000) continue
             if (NpuGate.held || NasNow.running != null) continue
-            ApiLog.add("The Tiiny stopped loading ${m.name} without giving a reason: it accepted the load, then dropped the model. " +
-                "If that happens each time, the model may not run on this Tiiny; loading it in TiinyOS may say why.", "Models", isProblem = true)
-            toast("The Tiiny stopped loading ${m.name} without giving a reason")
+            // Nearly full (5.8.55): said, with the way out. Before, it read as if the model couldn't run on this Tiiny.
+            val beside = models.filter { it.onNpu && it.id != id }
+            val fill = beside.sumOf { it.npuUsage ?: 0.0 } + (m.npuUsage ?: 0.0)
+            val before = NpuRoom.loadedBefore(app, beside.map { it.id } + id)
+            ApiLog.add(NpuRoom.dropped(m.name, fill, Stats.npuMem, before), "Models", isProblem = true)
+            toast(NpuRoom.droppedShort(m.name, fill, Stats.npuMem))
         }
         loadingBefore = loading
     }
@@ -571,16 +589,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             setWorking(model.id, true)
             try {
-                val plan = withContext(Dispatchers.IO) { api().plan(model.id) }
+                val asked = withContext(Dispatchers.IO) { api().plan(model.id) }
+                // By what the models really take (5.8.55), as the app's own loading does since 5.8.49.
+                val more = realExtra(model.id, asked)
+                val plan = asked.withReal(more)
+                if (more > 0 && plan.unloadRequired && !asked.unloadRequired) ApiLog.add(
+                    "${model.name}: reckoned with ${Math.round(more)}% more of the NPU than the Tiiny registers (flux-3-image-klein takes about 36%, not 22%, says Tiiny support): it doesn't fit as it is", "Models")
                 if (plan.unloadRequired) {
                     val room = roomFor(model.id, plan)
                     if (plan.candidateId != null || room.isNotEmpty()) {
-                        _state.update { it.copy(swap = PendingSwap(model.id, model.name, plan, room)) }
+                        _state.update { it.copy(swap = PendingSwap(model.id, model.name, plan, room, more)) }
                         return@launch
                     }
                 }
                 if (NpuGate.busy) toast("${model.name} loads once the answer being written is finished")
                 LoadAhead.note(getApplication(), model.id, model.name)
+                stoppedByApp.remove(model.id) // loaded anew: if the Tiiny drops it, that is said (5.8.55)
+                RoomHold.hold(20_000L) // until it shows as loading: the room is this model's
                 withContext(Dispatchers.IO) { api().launch(model.id) }
                 toast("Loading ${model.name}…")
             } catch (e: TiinyException) {
@@ -660,6 +685,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (victims.isEmpty()) return
         viewModelScope.launch {
             setWorking(swap.targetId, true)
+            RoomHold.hold() // the room made here is the target's: nothing loads by itself into it (5.8.55)
             try {
                 withContext(Dispatchers.IO) { for (v in victims) api().stop(v) }
             } catch (e: TiinyException) {

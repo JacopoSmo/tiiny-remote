@@ -180,6 +180,16 @@ fun Tests.freshSay(judge: ModelInfo, models: List<ModelInfo> = knownModels): Str
     return freshLine(plan?.map { it.writer.name to it.tasks.map { t -> t.title } }, (pick ?: judge).name, all, restSay())
 }
 
+/**
+ * Why a tap on New Quality set would write nothing right now, or null when it would write (5.8.55): the two buttons
+ * are greyed out with this as their reason. Before, they stayed lit and a tap only brought the same sentence.
+ */
+fun Tests.freshNothing(models: List<ModelInfo> = knownModels): String? {
+    val pick = freshWriter(models)
+    if (pick != null && freshWhole()) return null
+    return freshIdle(freshPlan(models, pick)?.map { it.writer.name to it.tasks.map { t -> t.title } }, restSay())
+}
+
 /** "Summary rests until the automatic renewal (about 15 Jan)", or blank: no task rests. */
 internal fun Tests.restSay(): String {
     val base = freshBase() ?: return ""
@@ -194,14 +204,23 @@ internal fun Tests.restSay(): String {
 /** [plan]: writer → its tasks' titles; null: the whole set by [whole]. [all]: the tasks a model can write. */
 internal fun freshLine(plan: List<Pair<String, List<String>>>?, whole: String, all: Int, rest: String = ""): String = when {
     plan == null -> "A tap now: $whole would write the whole set anew."
-    plan.isEmpty() && rest.isNotBlank() -> "A tap now: nothing would be written. $rest; the other tasks' writers are still the best at them."
-    plan.isEmpty() -> "A tap now: nothing would be written. Every task's writer is still the best at it."
+    plan.isEmpty() -> freshIdle(plan, rest)!!
     else -> {
         val n = plan.sumOf { it.second.size }
         val stay = (all - n).coerceAtLeast(0)
         "A tap now: " + plan.joinToString("; ") { (w, t) -> "$w would rewrite ${t.joinToString(", ")}" } + "; " +
             (if (stay == 1) "1 task stays" else "$stay tasks stay") + "." + (if (rest.isBlank()) "" else " $rest.")
     }
+}
+
+/** How to get a whole new set while nothing is due. */
+internal const val FRESH_WHOLE_HINT = "For a whole new set, pick a Writer and switch on Whole set."
+
+/** The one sentence for "nothing to write" (the line under Writer, and the greyed buttons' reason); null: something would be written. */
+internal fun freshIdle(plan: List<Pair<String, List<String>>>?, rest: String = ""): String? = when {
+    plan == null || plan.isNotEmpty() -> null
+    rest.isNotBlank() -> "Nothing to write now: $rest; the other tasks' writers are still the best at them. $FRESH_WHOLE_HINT"
+    else -> "Nothing to write now: every task's writer is still the best at it. $FRESH_WHOLE_HINT"
 }
 
 /**
@@ -214,10 +233,9 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
     val whole = pick != null && freshWhole()
     val plan = if (whole) null else freshPlan(models, pick)
     if (plan != null && plan.isEmpty()) {
-        _fresh.value = restSay().let { r ->
-            if (r.isBlank()) "Every task was written by the model that's best at it: the Quality set stays as it is."
-            else "Nothing to write now: $r; the other tasks' writers are still the best at them."
-        }
+        // The buttons are greyed out for this since 5.8.55 (the reason is on them, and in the line under Writer); if it
+        // is reached all the same, nothing is said twice.
+        _fresh.value = null
         return
     }
     val parts = plan ?: listOf(FreshPart(pick ?: judge, emptyList()))

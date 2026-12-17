@@ -10,6 +10,33 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.16** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.55
+
+- **Loading by hand reckons with the real share.** Since 5.8.49 the app's own loading counts
+  flux-3-image-klein at about 36% of the NPU, not the 22% it registers; loading on the Models page did not. So
+  Qwen-Image could be loaded beside it into an NPU about 111% full, and its images failed ("load hmm model
+  failed"). The swap question now counts the real share and says so.
+- **The lists show the real share:** a model that takes more than it registers reads "22% · really about 36%" on
+  its card and in the status panel, whose total and bar count the real share. (A copy installed anew from the
+  Store may register 36% by itself; then nothing is added.)
+- **Nothing loads into room being made.** Always ready and the helper wait while a model is loading or while room
+  is being made for one. Before, Always ready put its model back in the second the room was free, and the model
+  you asked for then didn't load.
+- **A dropped load on a nearly full NPU is said as that:** "clear the memory: Unload all, then load the models
+  again", and that the same models loaded together before, when they did. Before, it read as if the model might
+  not run on this Tiiny. A helper model the Tiiny drops is now reported too.
+- **Measured memory in the log:** each "On the NPU now" line has the memory the Tiiny measures beside the
+  registered fill, so memory left behind by unloaded models would show.
+- **A final image error is shown at once,** with the Tiiny's reason and, where it points to a full NPU, what to
+  do. Before, the app asked a second way, which took six minutes to fail for the same reason.
+- **Translate waits its turn again** while another job has the Tiiny, also with its models loaded (as before
+  5.8.54). Started beside an image, a translation got no answer for 10 minutes and the image suffered too.
+- **⏩ asks first:** Send now, Start now and Translate now open a short question before starting beside a running
+  job (it may time out, and slows that job); ⏳ Keep waiting leaves it in the line.
+- **✦ New Quality set and 🌙 Tonight are greyed out** while a tap would write nothing; a long press says why, and
+  the line under Writer says it once. They light up when a task is due, or with a Writer and Whole set chosen.
+- The NAS agent stays at 2.9.16.
+
 ## What's new in 5.8.54
 
 - **Translate keeps its result** for each of Photo, Speech and Text when you look at another page and come back,

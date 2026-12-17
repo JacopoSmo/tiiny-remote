@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.55" to listOf(
+            Item(SIGN_MODELS, "Loading reckons with the real share", "Also by hand: a model that takes more than it registers shows \"really about …\", and nothing loads by itself into room being made.", "models", "Models"),
+            Item("■", "A full NPU is said", "A dropped load on a nearly full NPU tells you to Unload all and load again; the log sets the measured memory beside the registered fill.", "models", "Models"),
+            Item("⏩", "Now asks first", "Translate waits behind a running job again; ⏩ Send, Start or Translate now asks before it starts beside one (it may time out).", "translate", "Translate"),
+            Item("✦", "Quality set buttons", "✦ and 🌙 are greyed out while nothing would be written; a long press says why.", "test", "Test"),
+        ),
         "5.8.54" to listOf(
             Item("🌐", "Translate keeps its result", "Also after a look at another page. Automatic uses loaded models, ● marks them, and a translation runs beside another job when its models are loaded.", "translate", "Translate"),
             Item(SIGN_AGENT, "May unload other models", "A switch on each agent and process: it makes room for its model and loads yours back. On the NAS from agent 2.9.17.", "automations", "Automate"),
