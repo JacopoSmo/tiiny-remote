@@ -23,7 +23,8 @@ Download the .apk below on your phone and open it to install or update (or in th
   by hand says so.
 - **A reading of nonsense isn't translated.** After several dropped loads on a full NPU, GLM-OCR answered photos
   with about 9,000 characters of the same syllables. Read text and Translate now say the reading model returned
-  nonsense, and what helps: unload it and load it again, or ■ Unload all.
+  nonsense, and what helps: ■ Unload all, then try again, so the reading model loads first into an empty NPU
+  (loading it again beside the other models did not help).
 - **Read text notes a model's route as soon as the Tiiny names it,** and asks a noted model only once. In 5.8.57 it
   was noted only after the answer, so a reading that got none asked the wrong route again.
 - The NAS agent stays at 2.9.17.

@@ -224,12 +224,19 @@ internal fun looksLikeNonsense(text: String): Boolean {
     return counts.values.max() * 3 >= words.size
 }
 
+/**
+ * The way out of a reading model that returns nonsense, as the user found it by trying on 17 Dec: with the model
+ * loaded beside the others (also with room freed, also with only one chat model left) the result stayed nonsense;
+ * with everything unloaded, the reading model loaded first and read correctly, and the chat model loaded after it.
+ */
+internal const val READ_AGAIN_WAY = "■ Unload all, then try again: the reading model is then loaded first, into an empty NPU, and reads before the others come back"
+
 /** [text] as read, or the reason it can't be used: nonsense is said as that, with what helped. */
 internal fun readable(text: String, model: String): String {
     if (!looksLikeNonsense(text)) return text
     ApiLog.add("Read text: ${model.substringAfterLast('/')} returned ${text.trim().length} characters of the same few syllables over and over (\"${text.trim().take(60)}…\"): not used", "Create", isProblem = true)
     throw MediaException("${model.substringAfterLast('/')} returned nonsense: the same few syllables over and over, not the text in the image. " +
-        "Its copy on the NPU has probably gone wrong (seen after dropped loads on a full NPU): unload it and load it again, or ■ Unload all and load the models again, then try once more.")
+        "Its copy on the NPU has gone wrong. What helped on 17 Dec, and the only thing that did: $READ_AGAIN_WAY. Unloading other models, or loading this one again beside them, didn't.")
 }
 
 /** Reads a PDF's rendered pages one by one into one text, with page markers. */

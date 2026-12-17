@@ -31,7 +31,7 @@ object WhatsNew {
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.58" to listOf(
             Item("↻", "Make room: a tidy window", "A short text and two buttons (the button was called Make room and load). No other page loads meanwhile, and a failed swap isn't offered again.", "models", "Models"),
-            Item("🌐", "Nonsense isn't translated", "A reading that is the same few syllables over and over is said as that, with what helps: unload the reading model and load it again.", "translate", "Translate"),
+            Item("🌐", "Nonsense isn't translated", "A reading that is the same few syllables over and over is said as that, with what helps: Unload all, then translate again.", "translate", "Translate"),
             Item("👁", "Read text: the right route at once", "Noted the moment the Tiiny names it, and asked only once."),
         ),
         "5.8.57" to listOf(
