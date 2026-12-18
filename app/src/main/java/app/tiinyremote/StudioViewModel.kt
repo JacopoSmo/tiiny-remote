@@ -799,6 +799,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     internal val _helper = MutableStateFlow<String?>(null) // what a helper is doing, while it runs
     /** For the next helper only: the model its caller chose, and the page "Go to job" leads to. */
     internal var helperWish: Pair<String, String> = "" to ""
+    /** Models that stay loaded while the next helper's model is let in; taken by that one run (5.8.64). */
+    internal var helperStay: Set<String> = emptySet()
     /** Translate's speaking: set by its Stop (5.8.61). */
     internal val translateSpeakStop = java.util.concurrent.atomic.AtomicBoolean(false)
     val helper: StateFlow<String?> = _helper.asStateFlow()

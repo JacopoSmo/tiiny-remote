@@ -15,15 +15,21 @@ import java.net.URI
  * file is asked for the usual way. Pieces the phone plays as they come: WAV or raw 16-bit PCM.
  */
 object StreamSpeech {
-    /** False once the channel didn't work this session: the usual way only, until the app starts again. */
-    @Volatile private var works: Boolean? = null
+    /**
+     * The voice models the channel didn't work for this session: the usual way for those, until the app starts again.
+     * Per model since 5.8.64: one switch for all meant a model that doesn't fit the channel took live speech away from
+     * the ones that do (OmniVoice speaks live, 18 Dec 10:58).
+     */
+    private val failed: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    @Volatile private var current = ""
     /** True after a text was played as it came (5.8.61: Translate doesn't play it a second time). Set false before asking. */
     @Volatile var playedLive = false
     private const val PATH = "/services/tts/v1/synthesize/ws"
 
     /** The WAV it spoke (also played as it came), or null: use the usual way. [stopped] ends it on the Tiiny too. */
     fun speak(c: DeviceClient, key: String, model: String, text: String, voice: String?, language: String, p: Progress): ByteArray? {
-        if (works == false || text.isBlank()) return null
+        if (model in failed || text.isBlank()) return null
+        current = model
         val u = runCatching { URI(c.base) }.getOrNull() ?: return null
         // Plain TCP only: an https address would send the key unencrypted on port 80.
         if (u.scheme != "http") return null
@@ -113,7 +119,7 @@ object StreamSpeech {
                 if (pcm.size() == 0) return give("no audio came")
                 // Cut off (no end said, the channel went quiet or closed): the whole file the usual way instead.
                 if (!done) return give("the audio stopped without an end (${got} pieces)")
-                works = true
+                failed.remove(model)
             }
             // Let what was written play out before the player goes (stop() in stream mode plays what's buffered).
             player?.let { t -> runCatching { t.stop(); Thread.sleep((pcm.size() * 1000L / (rate * channels * 2)).coerceAtMost(3_000)) } }
@@ -132,10 +138,10 @@ object StreamSpeech {
 
     private val DONE = setOf("done", "end", "complete", "completed", "finished", "synthesis_complete", "audio_end")
 
-    /** Falls back: said once in the log, and the usual way for the rest of the session (not for "no model": [keep]). */
+    /** Falls back: said once in the log, and the usual way for this model for the rest of the session (not for "no model": [keep]). */
     private fun give(why: String, keep: Boolean = false): ByteArray? {
-        ApiLog.add("Streamed speech: $why; the whole file comes the usual way instead", "Create")
-        if (!keep) works = false
+        ApiLog.add("Streamed speech (${current.substringAfterLast('/')}): $why; the whole file comes the usual way instead" + (if (!keep) ", for this model until the app starts again" else ""), "Create")
+        if (!keep) failed.add(current)
         return null
     }
 

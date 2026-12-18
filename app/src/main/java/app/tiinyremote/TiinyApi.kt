@@ -207,6 +207,8 @@ data class Plan(
     val candidateNpu: Double?,
     /** npuAvailable already has NPU_MARGIN taken off (the Tiiny said it fits, but only to the last percent). */
     val marginTaken: Boolean = false,
+    /** What the Tiiny says the model is right now ("downloaded", "loading", "running"), from the same answer. */
+    val targetStatus: String? = null,
 )
 
 /**
@@ -677,6 +679,7 @@ class TiinyApi(url: String, private val key: String) {
                 ?.substringAfterLast('/'),
             candidateNpu = cand?.optDouble("npu_usage")?.takeIf { !it.isNaN() },
             marginTaken = tight,
+            targetStatus = p.optJSONObject("target_model")?.optString("status")?.takeIf { it.isNotBlank() },
         )
     }
 
