@@ -316,7 +316,7 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
         },
         confirmButton = {
             val waiting = rows.filter { it.needUpdate && it.id !in downloads && it.id !in inLine }
-            if (waiting.size > 1) TextButton(onClick = { waiting.forEach { vm.updateModel(it) } }) { BtnLabel("Update all (${waiting.size})", symbol = "⟳", tag = "${waiting.size}", note = "Download every waiting update, one after the other") }
+            if (waiting.size > 1) TextButton(onClick = { waiting.forEach { vm.updateModel(it) } }) { BtnLabel(/* shown beside: the ⟳ badge on Models and this window's rows */ "Update all (${waiting.size})", symbol = "⟳", note = "Download every waiting update, one after the other") }
         },
     )
 }

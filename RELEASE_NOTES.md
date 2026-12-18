@@ -10,6 +10,24 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.18** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.62
+
+- **🗣 Say aloud under every translation**: says the translation that is there, without translating again, with the
+  Speaking model chosen at that moment, so the model can be changed and the same text heard again. With Speaking
+  model on Off it speaks as Automatic does: Off now means "not by itself".
+- **A refused saved voice no longer stops the speaking**: MOSS-TTS-Nano says it clones, but refuses the saved
+  recording ("voice_clone requires only reference audio…", 18 Dec). Such a model now speaks in its own voice, a 🗣
+  line under the translation says so, and the app remembers it for that model. In Translate and in the chat's speak.
+- **Live speech is read as TiinyOS 0.1.62 sends it** (pieces named `audio_data`): until now no piece was ever played,
+  the app waited the whole speaking out (36 s on 18 Dec) and then asked for the file again. Now it should be heard
+  while it's spoken; the whole-file way stays as the fallback. Only the channel's first message was seen in a log,
+  so this is tried on the next use.
+- **The log**: the live channel's first answer is logged by its fields' names only (with values, the spoken text and
+  a piece of audio were in it); why a translation wasn't said is logged too.
+- **Models → Update all** shows no number beside ⟳ any more with pictograms only: the ⟳ badge and the window's rows
+  already say it.
+- The NAS agent stays at 2.9.18.
+
 ## What's new in 5.8.61
 
 - **Translate says the translation aloud** (a third step, for Photo, Speech and Text): a new row "Speaking model"

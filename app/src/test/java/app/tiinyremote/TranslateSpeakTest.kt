@@ -44,7 +44,17 @@ class TranslateSpeakTest {
     }
 
     @Test fun whatCameOfItSurvivesTheTrip() {
-        for (s in listOf(TranslateSpeak.Said("a.wav"), TranslateSpeak.Said("a.wav", live = true), TranslateSpeak.Said(why = "Not said aloud: x | y")))
+        for (s in listOf(TranslateSpeak.Said("a.wav"), TranslateSpeak.Said("a.wav", live = true), TranslateSpeak.Said(why = "Not said aloud: x | y"),
+            TranslateSpeak.Said("a.wav", note = "Said in X's own voice: it doesn't take your saved voice.")))
             assertEquals(s, TranslateSpeak.unpack(TranslateSpeak.pack(s)))
+    }
+
+    /** 5.8.62: only a refusal of the request sends the model to its own voice; a fault while speaking or a Stop doesn't. */
+    @Test fun aRefusedVoiceIsToldFromAFault() {
+        assertTrue(TranslateSpeak.refused("HTTP 400: {\"error\":{\"message\":\"voice_clone requires only reference audio\"}}"))
+        assertTrue(TranslateSpeak.refused("HTTP 422: unprocessable"))
+        assertFalse(TranslateSpeak.refused("HTTP 500: The upstream TTS model failed."))
+        assertFalse(TranslateSpeak.refused("Stopped"))
+        assertFalse(TranslateSpeak.refused(null))
     }
 }

@@ -10,12 +10,15 @@ import java.util.concurrent.ConcurrentHashMap
  *   refused ("stream_return_steps must be between 1 and steps (16)") and asked again;
  * - that a Read text model answers through the chat route: every photo was first sent to /v1/ocr, which GLM-OCR
  *   refuses ("does not support /v1/ocr. Use /v1/chat/completions with an image"), four times on 17 Dec.
+ * - that a voice model refuses a cloned voice although it says it clones (5.8.62: MOSS-TTS-Nano answers "voice_clone
+ *   requires only reference audio…"): it then speaks in its own voice, without being asked for the clone first.
  * A fact that no longer holds (a model updated) is corrected the same way it was learnt.
  */
 object Learnt {
     private var prefs: android.content.SharedPreferences? = null
     private val steps = ConcurrentHashMap<String, Int>()
     private val chatOcr = ConcurrentHashMap<String, Boolean>()
+    private val cloneRefused = ConcurrentHashMap<String, Boolean>()
 
     fun init(ctx: Context) {
         prefs = ctx.applicationContext.getSharedPreferences("learnt", Context.MODE_PRIVATE)
@@ -32,6 +35,15 @@ object Learnt {
 
     /** True once this Read text model sent the app to the chat route. */
     fun ocrByChat(model: String): Boolean = chatOcr[model] ?: (prefs?.getBoolean("ocrchat|$model", false) ?: false).also { chatOcr[model] = it }
+
+    /** True once this voice model refused the saved (cloned) voice. */
+    fun noClone(model: String): Boolean = cloneRefused[model] ?: (prefs?.getBoolean("noclone|$model", false) ?: false).also { cloneRefused[model] = it }
+
+    fun setNoClone(model: String, yes: Boolean) {
+        if (model.isBlank() || noClone(model) == yes) return
+        cloneRefused[model] = yes
+        prefs?.edit()?.putBoolean("noclone|$model", yes)?.apply()
+    }
 
     fun setOcrByChat(model: String, yes: Boolean) {
         if (model.isBlank() || ocrByChat(model) == yes) return

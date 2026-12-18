@@ -65,15 +65,42 @@ object TranslateSpeak {
             ?: large.firstNotNullOfOrNull { id -> all.firstOrNull { it.id == id } } ?: all.minByOrNull { it.name.lowercase() }
     }
 
-    /** What came of it: the file to play ([live]: it was already heard as it was spoken), or why nothing was said. */
-    data class Said(val file: String = "", val live: Boolean = false, val why: String = "")
+    /**
+     * What came of it: the file to play ([live]: it was already heard as it was spoken), or [why] nothing was said.
+     * [note]: something to say beside a spoken translation (the model's own voice instead of the saved one).
+     */
+    data class Said(val file: String = "", val live: Boolean = false, val why: String = "", val note: String = "")
 
-    internal fun pack(s: Said) = if (s.why.isNotBlank()) "why|${s.why}" else "${if (s.live) "live" else "file"}|${s.file}"
-    internal fun unpack(s: String): Said = when (s.substringBefore('|')) {
-        "why" -> Said(why = s.substringAfter('|'))
-        "live" -> Said(s.substringAfter('|'), live = true)
-        else -> Said(s.substringAfter('|'))
+    internal fun pack(s: Said): String = org.json.JSONObject().put("file", s.file).put("live", s.live).put("why", s.why).put("note", s.note).toString()
+    internal fun unpack(s: String): Said = runCatching { org.json.JSONObject(s) }.getOrNull()
+        ?.let { Said(it.optString("file"), it.optBoolean("live"), it.optString("why"), it.optString("note")) } ?: Said(why = "Not said aloud.")
+
+    /** A refusal of the request itself (the voice sent along), not a fault while speaking. */
+    fun refused(message: String?) = message != null && Regex("HTTP 4(00|22)\\b").containsMatchIn(message)
+}
+
+/**
+ * Speaks [text] in the voice saved in Create → Voice where the model takes it, else in the model's own (5.8.62).
+ * [speaker]: a built-in voice to use (then nothing else is tried). A model that says it clones but refuses the saved
+ * recording (MOSS-TTS-Nano) speaks in its own voice instead, and that is remembered for it. The second value: true
+ * when the saved voice was wanted and the model's own was used.
+ */
+fun StudioViewModel.speakSaved(c: DeviceClient, model: String, text: String, caps: Tools.VoiceCaps?, speaker: String?, lang: String, p: Progress): Pair<ResultEntry, Boolean> {
+    if (speaker != null) return Tools.speech(c, store, model, text, speaker, null, null, null, lang, "", p) to false
+    val clip = savedClip()
+    val wanted = clip != null && (caps == null || caps.clone)
+    if (clip != null && wanted && !Learnt.noClone(model)) {
+        try {
+            return Tools.speech(c, store, model, text, null, null, clip.first, clip.second, lang, "", p) to false
+        } catch (e: MediaException) {
+            if (!TranslateSpeak.refused(e.message)) throw e
+            Learnt.setNoClone(model, true)
+            ApiLog.add("${model.substringAfterLast('/')} refused the saved voice (${e.message?.take(160)}): it speaks in its own voice, now and from here on", "Create")
+        }
     }
+    // The model's own voice: its first built-in one, or none named (some speak without).
+    val own = caps?.speakers?.firstOrNull()
+    return Tools.speech(c, store, model, text, own, null, null, null, lang, "", p) to wanted
 }
 
 /**
@@ -82,9 +109,12 @@ object TranslateSpeak {
  * the reason, when the model doesn't speak [to] or the text is too long. The spoken file is kept out of the results
  * (the Gallery): one per [slot] (Photo, Speech, Text) among the app's temporary files, replaced by the next.
  */
-fun StudioViewModel.speakTranslation(text: String, to: String, models: List<ModelInfo>, slot: String, onDone: (TranslateSpeak.Said) -> Unit) {
-    val choice = setting("translate.speaker", TranslateSpeak.OFF)
+fun StudioViewModel.speakTranslation(text: String, to: String, models: List<ModelInfo>, slot: String, asked: Boolean = false, done: (TranslateSpeak.Said) -> Unit) {
+    // Off: not by itself. Asked for with 🗣 Say aloud, Off speaks as Automatic does (5.8.62).
+    val choice = setting("translate.speaker", TranslateSpeak.OFF).let { if (it == TranslateSpeak.OFF && asked) "" else it }
     if (choice == TranslateSpeak.OFF) return
+    // Why nothing was said goes to the log too (5.8.62: only the screen had it).
+    val onDone: (TranslateSpeak.Said) -> Unit = { s -> if (s.why.isNotBlank()) ApiLog.add("Translate: ${s.why}", "Chat"); done(s) }
     val say = TranslateSpeak.plain(text)
     if (say.isBlank()) return
     if (say.length > TranslateSpeak.MOST) {
@@ -106,22 +136,16 @@ fun StudioViewModel.speakTranslation(text: String, to: String, models: List<Mode
             ?: return@helperRun TranslateSpeak.pack(TranslateSpeak.Said(why = "Not said aloud: $name doesn't speak $to. Pick another Speaking model for it."))
         val (speaker, fits) = TranslateSpeak.speaker(to, caps?.speakers.orEmpty(), prefs.getString("voice_speaker", null))
         if (!fits) return@helperRun TranslateSpeak.pack(TranslateSpeak.Said(why = "Not said aloud: $name has no voice for $to. Pick another Speaking model for it."))
-        val clip = savedClip()
         val p = Progress(update = { msg, _ -> Work.step(msg); _helper.value = msg }, cancelled = { translateSpeakStop.get() })
         StreamSpeech.playedLive = false
-        val e = when {
-            speaker != null -> Tools.speech(c, store, m, say, speaker, null, null, null, lang, "", p)
-            clip != null && (caps == null || caps.clone) -> Tools.speech(c, store, m, say, null, null, clip.first, clip.second, lang, "", p)
-            caps != null && caps.speakers.isNotEmpty() -> Tools.speech(c, store, m, say, caps.speakers.first(), null, null, null, lang, "", p)
-            // The model's own voice (MOSS-TTS-Nano speaks without one).
-            else -> Tools.speech(c, store, m, say, null, null, null, null, lang, "", p)
-        }
-        ApiLog.add("Translate: said in $to by $name (${say.length} characters" + (if (StreamSpeech.playedLive) ", heard as it was spoken" else "") + ")", "Chat")
+        val (e, ownVoice) = speakSaved(c, m, say, caps, speaker, lang, p)
+        ApiLog.add("Translate: said in $to by $name (${say.length} characters" + (if (StreamSpeech.playedLive) ", heard as it was spoken" else "") +
+            (if (ownVoice) ", in its own voice" else "") + ")", "Chat")
         val made = e.mainFile?.let { store.file(it) } ?: throw MediaException("The voice model sent no audio back.")
         val kept = translateSaidFile(slot)
         made.copyTo(kept, overwrite = true)
         made.delete()
-        TranslateSpeak.pack(TranslateSpeak.Said(kept.name, StreamSpeech.playedLive))
+        TranslateSpeak.pack(TranslateSpeak.Said(kept.name, StreamSpeech.playedLive, note = if (ownVoice) "Said in $name's own voice: it doesn't take your saved voice." else ""))
     }) { out -> onDone(TranslateSpeak.unpack(out)) }
 }
 

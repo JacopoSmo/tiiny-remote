@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.62" to listOf(
+            Item("🗣", "Say aloud, whenever you like", "Under every translation: says the one that is there, without translating again. With Speaking model on Off it speaks as Automatic does.", "translate", "Translate"),
+            Item("🗣", "A refused voice no longer stops it", "A model that doesn't take your saved voice (MOSS-TTS-Nano) speaks in its own; a line says so. In Translate and in the chat's speak."),
+            Item("🎧", "Heard while it's spoken", "The live speech channel is now read as TiinyOS 0.1.62 sends it; before, its audio was never played and the wait was lost."),
+        ),
         "5.8.61" to listOf(
             Item("■", "The recording time shows everywhere", "\"■ 0:12\" while recording, in Chat, Translate and Create, with pictograms only too."),
             Item("🏷", "Signs that say which", "With pictograms only, six buttons now show what their word carried: how many updates or downloads, which branch, address or page, and ↻ ×2 for twice the room."),
