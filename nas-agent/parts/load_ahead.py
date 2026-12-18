@@ -13,7 +13,7 @@ PRELOAD_PATIENCE_S = 8 * 60
 
 
 def preload_tick():
-    """Every 30 s. One model a tick, the smallest first, and none while another is still loading (2.9.12: all of an
+    """Every 30 s. One model a tick, in the one load order (back_order, 2.9.19), and none while another is still loading (2.9.12: all of an
     hour's models were started at once, and a small one started into a nearly full NPU never loaded)."""
     if held():
         return  # the phone is using the Tiiny: no loading beside it now
@@ -47,7 +47,7 @@ def preload_tick():
                 PRELOAD_SLOW.pop(m, None)
             if waited:
                 continue  # one after the other: the next model at a later tick, when this one is ready
-            model = smallest_first(due)[0]
+            model = back_order(due)[0]
             if model not in loaded:
                 # Only into free room: never unloads anything (the app's rule for Automatic).
                 code, plan = call_json("GET", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/unload_candidate", timeout=30)

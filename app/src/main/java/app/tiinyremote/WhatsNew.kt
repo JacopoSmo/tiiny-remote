@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.65" to listOf(
+            Item("⇅", "One order for making room", "The helper first, the decision model after it, the other small ones the largest first, the main chat model last. Loaded back: small ones, main, helper last. Everywhere, with NAS agent 2.9.19 too.", "models", "Models"),
+            Item("🗣", "Chat speaks with the loaded voice model", "And a model without voices of its own to name speaks in its own voice, as in Translate.", "chat", "Chat"),
+            Item("🔍", "A failed read says what is known", "The Tiiny's answer and the memory measured just then. The chat try of 5.8.64 is gone."),
+            Item("🏠", "Update the NAS agent to 2.9.19", "Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
+        ),
         "5.8.64" to listOf(
             Item("▤", "Registered and measured, each by its name", "The status panel says \"NPU, registered\" for the models' shares, with the measured memory under the bar. Some Create models take memory only while they work."),
             Item("↻", "A dropped load, said as it is known", "No cause is claimed any more: the Tiiny gives none. The two figures are named (registered with the model, measured before its load)."),
@@ -51,7 +57,7 @@ object WhatsNew {
         ),
         "5.8.60" to listOf(
             Item("🧩", "The NAS reads a tool call that comes as text", "With NAS agent 2.9.18 an agent's or Chat job's tool call that arrives as words is carried out; unreadable arguments are said to the model.", "automations", "Automate"),
-            Item("⋯", "A mark for answers that stopped at the length limit", "In the Quality results, on phone and NAS: graded as it was, and now marked, so half an answer can be told from a poor one.", "tests", "Test"),
+            Item("⋯", "A mark for answers that stopped at the length limit", "In the Quality results, on phone and NAS: graded as it was, and now marked, so half an answer can be told from a poor one.", "test", "Test"),
             Item("✉", "Emails on the NAS: name against address", "The NAS's agents and processes say where a sender's name and address don't fit, as the phone's do."),
             Item("🏠", "Update the NAS agent to 2.9.18", "Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
@@ -167,7 +173,7 @@ object WhatsNew {
         ),
         "5.8.36" to listOf(
             Item("⚠", "NPU faults in the Telemetry graph", "A ⚠ on the time scale where the NPU faulted; tap it for the values then, the fault's name and the models loaded (NAS agent 2.9.15)."),
-            Item("🔬", "A fault isn't the model's failure", "Quality test on the NAS: answers lost to an NPU fault are asked once more.", "tests", "Test"),
+            Item("🔬", "A fault isn't the model's failure", "Quality test on the NAS: answers lost to an NPU fault are asked once more.", "test", "Test"),
             Item("🌡", "Heat colours, one scale", "Orange from 70 °C, red from 80 °C, in the status bar and the panel alike."),
         ),
         "5.8.35" to listOf(

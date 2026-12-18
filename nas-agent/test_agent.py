@@ -609,7 +609,12 @@ class LoadsPending(unittest.TestCase):
 
 
 class ModelsBack(unittest.TestCase):
-    """2.9.12: one after the other, the smallest first; one that doesn't come is said plainly and not tried for ever."""
+    """One after the other (2.9.12), in the one load order (2.9.19: the small ones the largest first, then the main models,
+    the helper last); one that doesn't come is said plainly and not tried for ever."""
+
+    # The fake Tiiny names no kinds, so a model of 20% or more counts as a main one: the small one first, then the
+    # main ones, the largest first.
+    ORDER = ["Q/Small", "Q/Big", "Q/Mid"]
 
     def setUp(self):
         setup_app()
@@ -620,22 +625,22 @@ class ModelsBack(unittest.TestCase):
     def tearDown(self):
         FakeTiiny.never = None
 
-    def test_smallest_first(self):
+    def test_the_one_load_order(self):
         said = []
         agent.load_back(["Q/Big", "Q/Small", "Q/Mid"], said.append)
-        self.assertEqual(FakeTiiny.launched, ["Q/Small", "Q/Mid", "Q/Big"])
-        self.assertEqual(said, ["Loading back 1 of 3: Small", "Loading back 2 of 3: Mid", "Loading back 3 of 3: Big"])
+        self.assertEqual(FakeTiiny.launched, self.ORDER)
+        self.assertEqual(said, [f"Loading back {i + 1} of 3: {m.split('/')[-1]}" for i, m in enumerate(self.ORDER)])
 
-    def test_only_loaded_takes_the_small_one_first(self):
+    def test_only_loaded_takes_the_same_order(self):
         agent.only_loaded("j", ["Q/Big", "Q/Small"], lambda m: None)
-        self.assertEqual(FakeTiiny.launched, ["Q/Small", "Q/Big"])
+        self.assertEqual(FakeTiiny.launched, [m for m in self.ORDER if m != "Q/Mid"])
 
     def test_one_that_never_loads_is_skipped_and_not_tried_for_ever(self):
         FakeTiiny.never = "Q/Mid"
         lines = []
         with mock.patch.object(agent, "LOAD_BACK_WAIT_S", 0), mock.patch.object(agent, "log", lines.append):
             agent.load_back(["Q/Big", "Q/Small", "Q/Mid"])
-            self.assertEqual(FakeTiiny.launched, ["Q/Small", "Q/Mid", "Q/Big"])      # went on past the stuck one
+            self.assertEqual(FakeTiiny.launched, self.ORDER)                         # the stuck one didn't hold the others up
             text = "\n".join(lines)
             self.assertIn("Mid didn't load (not ready after", text)
             self.assertIn("the Tiiny reports status loading, 40%", text)
@@ -1088,23 +1093,51 @@ class Decision(unittest.TestCase):
 
 
 class PickRoom(unittest.TestCase):
-    """As the app: the smallest model that frees enough; the app's helper and d3 last (2.7.7)."""
-    shares = {"big": 49.0, "bigger": 56.0, "helper": 24.0, "d3": 7.0, "ocr": 4.0}
+    """2.9.19, as the app 5.8.65: the one room order. With the shares of 18 Dec 2026 10:05 from the app's log."""
+    shares = {"R/Daisy": 56.0, "O/MOSS": 0.0, "k/Omni": 2.0, "P/PP-OCR": 1.0, "n/Parakeet": 5.0, "Q/Emb": 1.0, "Q/Rer": 2.0,
+              "Q/Helper": 24.0, "vllm-sr/d3-lite": 7.0}
+    who = dict(helper="Q/Helper", deciders={"vllm-sr/d3-lite"}, mains={"R/Daisy"})
 
-    def test_smallest_that_frees_enough(self):
-        self.assertEqual(["bigger"], agent.pick_room(self.shares, 50))
-        self.assertEqual(["helper"], agent.pick_room(self.shares, 20))
+    def test_the_helper_first_then_the_decision_model(self):
+        self.assertEqual(["Q/Helper"], agent.room_order(self.shares, 6, **self.who))
+        self.assertEqual(["Q/Helper", "vllm-sr/d3-lite"], agent.room_order(self.shares, 30, **self.who))
+        self.assertEqual(["Q/Helper", "vllm-sr/d3-lite", "n/Parakeet"], agent.room_order(self.shares, 33, **self.who))
 
-    def test_helper_and_d3_last(self):
-        keep = {"helper", "d3"}
-        self.assertEqual(["big"], agent.pick_room(self.shares, 20, keep))
-        self.assertEqual(["ocr"], agent.pick_room(self.shares, 3, keep))
-        self.assertEqual(["bigger", "big", "helper"], agent.pick_room(self.shares, 120, keep))
+    def test_without_a_helper_the_decision_model_after_the_small_ones(self):
+        now = {k: v for k, v in self.shares.items() if k != "Q/Helper"}
+        who = dict(self.who, helper="")
+        self.assertEqual(["n/Parakeet"], agent.room_order(now, 5, **who))
+        self.assertNotIn("vllm-sr/d3-lite", agent.room_order(now, 11, **who))
+        self.assertIn("vllm-sr/d3-lite", agent.room_order(now, 13, **who))
 
-    def test_keep_from_the_app(self):
-        with mock.patch.object(agent, "configs", return_value={"normal": {"keep": {"ids": ["Q/Helper"], "prefixes": ["vllm-sr/d3"]}}}), \
-                mock.patch.object(agent, "running_ids", return_value={"vllm-sr/d3-lite", "Q/Big"}):
+    def test_the_main_model_last_and_then_without_the_small_ones(self):
+        self.assertEqual(["Q/Helper", "R/Daisy"], agent.room_order(self.shares, 60, **self.who))
+        self.assertEqual([], agent.room_order(self.shares, 120, **self.who))
+        self.assertEqual([], agent.room_order(self.shares, 0, **self.who))
+
+    def test_what_the_job_needs_only_when_nothing_else_is_enough(self):
+        self.assertEqual(["Q/Helper"], agent.room_order(self.shares, 6, stay={"R/Daisy"}, **self.who))
+        self.assertNotIn("R/Daisy", agent.room_order(self.shares, 42, stay={"R/Daisy"}, **self.who))
+        self.assertIn("R/Daisy", agent.room_order(self.shares, 45, stay={"R/Daisy"}, **self.who))
+
+    def test_loaded_back_small_ones_largest_first_then_main_then_helper(self):
+        ids = ["Q/Helper", "Q/Emb", "R/Daisy", "vllm-sr/d3-lite", "n/Parakeet", "x/Unknown"]
+        role = ("Q/Helper", {"vllm-sr/d3-lite"}, {"R/Daisy"})
+        self.assertEqual(["vllm-sr/d3-lite", "n/Parakeet", "Q/Emb", "x/Unknown", "R/Daisy", "Q/Helper"], agent.back_order(ids, self.shares, role))
+
+    def test_roles_from_the_app_and_the_tiiny(self):
+        listed = {"data": [{"id": "R/Daisy", "type": "Image-Text-to-Text"}, {"id": "Q/Helper", "type": "Text Generation"},
+                           {"id": "vllm-sr/d3-lite", "type": "Text Generation"}, {"id": "n/Parakeet", "type": "Automatic Speech Recognition"}]}
+        cfg = {"normal": {"keep": {"helper": "Q/Helper", "ids": ["Q/Helper"], "prefixes": ["vllm-sr/d3"]}}}
+        with mock.patch.object(agent, "configs", return_value=cfg), mock.patch.object(agent, "tiiny", return_value=listed), \
+                mock.patch.object(agent, "running_ids", return_value={"vllm-sr/d3-lite", "R/Daisy", "Q/Helper"}):
             self.assertEqual({"Q/Helper", "vllm-sr/d3-lite"}, agent.keep_ids())
+            self.assertEqual(("Q/Helper", {"vllm-sr/d3-lite"}, {"R/Daisy"}), agent.roles())
+        # An app before 5.8.65 names no helper: it counts with the decision models; a Tiiny that names no kinds: by share.
+        old = {"normal": {"keep": {"ids": ["Q/Helper"], "prefixes": []}}}
+        with mock.patch.object(agent, "configs", return_value=old), mock.patch.object(agent, "tiiny", return_value={"data": [{"id": "R/Daisy"}]}), \
+                mock.patch.object(agent, "running_ids", return_value=set()):
+            self.assertEqual(("", {"Q/Helper"}, {"R/Daisy"}), agent.roles({"R/Daisy": 56.0, "Q/Helper": 24.0, "n/Parakeet": 5.0}))
 
 
 class SearxRest(unittest.TestCase):

@@ -81,61 +81,81 @@ object Tools {
         throw MediaException("${short(model)} didn't finish loading.")
     }
 
-    /** Models that make room last (the helper and the d3 decision model while in use); kept up to date by MainViewModel. */
+    /**
+     * Who is who among the loaded models, kept up to date by MainViewModel: the helper (while on), the decision
+     * models kept ready (d3-lite), and the chat models. [ids]: the helper and the decision models together.
+     */
     object KeepLoaded {
         @Volatile var ids: Set<String> = emptySet()
+        @Volatile var helper: String? = null
+        @Volatile var deciders: Set<String> = emptySet()
+        @Volatile var chat: Set<String> = emptySet()
+    }
+
+    /** The roles the one room order goes by. */
+    data class Roles(val helper: String? = null, val deciders: Set<String> = emptySet(), val chat: Set<String> = emptySet())
+
+    fun roles() = Roles(KeepLoaded.helper, KeepLoaded.deciders, KeepLoaded.chat)
+
+    /**
+     * The one order in which models make room for a job's model (5.8.65, the user's rule of 18 Dec 2026; before, three
+     * orders answered the same question: helper and d3 last, helper and d3 first, and the smallest that frees enough):
+     *
+     *  1. the helper (while on, and not needed by the job);
+     *  2. the decision model, d3-lite: only when the helper goes out before it. Its reload was dropped 3 of 3 times on
+     *     18 Dec when it went back in beside the loaded helper, and worked 7 of 7 times with the helper out and loaded
+     *     after it. Without a helper to go out first, it comes after the other small models;
+     *  3. the other models that aren't a main chat model, the largest first;
+     *  4. the main chat models, the largest first;
+     *  5. [stay], the models the job itself needs for a later step or has just used (Translate's translating, reading
+     *     and listening models): only when all of the above isn't enough.
+     *
+     * [never] aren't unloaded at all (Chat options → Keep the chat model loaded). Taken in that order until [need]
+     * percent of the NPU is free; then any that aren't needed after all stay loaded (the smallest first), so the
+     * decision model never goes while the helper stays. Empty: nothing to free, or even all of them aren't enough.
+     */
+    fun roomOrder(loaded: Map<String, Double>, need: Double, roles: Roles = roles(), stay: Set<String> = emptySet(), never: Set<String> = emptySet()): List<String> {
+        if (need <= 0) return emptyList()
+        val free = loaded.filterKeys { it !in never }
+        val bySize = compareByDescending<String> { free[it] ?: 0.0 }.thenBy { it }
+        val helper = roles.helper?.takeIf { it in free && it !in stay }
+        val deciders = free.keys.filter { it in roles.deciders && it != helper && it !in stay }.sortedWith(bySize)
+        val mains = free.keys.filter { it in roles.chat && it != helper && it !in roles.deciders && it !in stay }.sortedWith(bySize)
+        val small = free.keys.filter { it != helper && it !in deciders && it !in mains && it !in stay }.sortedWith(bySize)
+        val last = free.keys.filter { it in stay }.sortedWith(bySize)
+        val order = listOfNotNull(helper) + (if (helper != null) deciders + small else small + deciders) + mains + last
+        val picked = ArrayList<String>()
+        var freed = 0.0
+        for (id in order) {
+            if (freed >= need) break
+            picked += id
+            freed += free[id] ?: 0.0
+        }
+        if (freed < need) return emptyList()
+        // What isn't needed after all stays loaded, the smallest first: so nothing small goes beside a main model that
+        // frees enough by itself, and the decision model never goes while the helper stays.
+        for (id in picked.sortedBy { free[it] ?: 0.0 }) {
+            val share = free[id] ?: 0.0
+            if (freed - share >= need) { picked -= id; freed -= share }
+        }
+        return picked
     }
 
     /**
-     * What to unload to free [need] percent of the NPU, from the loaded models' shares (id → %): the smallest single
-     * model that frees enough, else the fewest together (largest first); empty when even all of them aren't enough.
-     * The Tiiny's own suggestion is one model at a time, often too small: models were unloaded for nothing.
+     * The one order in which models are loaded (back) (5.8.65, the user's rule): the small ones the largest first, so
+     * the decision model before the tiny ones; then the main chat models; the helper last. Before, loading back went
+     * the smallest first (5.8.31) while Always ready loaded the largest first (5.8.57). Unknown sizes after the known.
      */
-    fun pickRoom(loaded: Map<String, Double>, need: Double, keep: Set<String> = KeepLoaded.ids, keepFirst: Boolean = false): List<String> {
-        if (need <= 0) return emptyList()
-        // Create first (5.8.21): for a Create model, the helper and d3 make room before the others (they come back
-        // by themselves afterwards: Always ready, and the helper's automatic loading).
-        if (keepFirst && keep.isNotEmpty()) {
-            val support = loaded.filterKeys { it in keep }
-            if (support.isNotEmpty()) {
-                pickRoom(support, need, emptySet()).takeIf { it.isNotEmpty() }?.let { return it }
-                val rest = pickRoom(loaded.filterKeys { it !in keep }, need - support.values.sum(), emptySet())
-                if (rest.isNotEmpty() || need - support.values.sum() <= 0) return support.keys.toList() + rest
-            }
-        }
-        // The helper and the d3 decision model stay while Chat and Code use them: the others make room first, and
-        // they go only when nothing else frees enough.
-        if (keep.isNotEmpty() && loaded.keys.any { it in keep }) {
-            pickRoom(loaded.filterKeys { it !in keep }, need, emptySet()).takeIf { it.isNotEmpty() }?.let { return it }
-        }
-        loaded.filter { it.value >= need }.minByOrNull { it.value }?.let { return listOf(it.key) }
-        val out = ArrayList<String>()
-        var freed = 0.0
-        for ((id, npu) in loaded.entries.sortedByDescending { it.value }) {
-            if (freed >= need) break
-            out.add(id)
-            freed += npu
-        }
-        return if (freed >= need) out else emptyList()
+    fun backOrder(ids: Collection<String>, shares: Map<String, Double>, roles: Roles = roles()): List<String> {
+        val bySize = compareBy<String>({ shares[it] == null }, { -(shares[it] ?: 0.0) }, { it })
+        val all = ids.distinct()
+        val helper = all.filter { it == roles.helper }
+        val mains = all.filter { it in roles.chat && it !in helper && it !in roles.deciders }.sortedWith(bySize)
+        return all.filter { it !in helper && it !in mains }.sortedWith(bySize) + mains + helper
     }
 
     /** A creation in Chat doesn't fit beside the models that must stay loaded (the chat model): nothing was unloaded. */
     class NoRoomBeside(message: String) : Exception(message)
-
-    /**
-     * Room beside models that stay loaded ([protect]: the chat model, a chosen voice; Chat options → Keep the chat
-     * model loaded, 5.8.45). First the helper and the d3 decision model ([support]), and only if they aren't enough
-     * the other loaded models as well (the always-ready ones, anything else): all of the support, then the fewest of
-     * the rest. Null: it can't be freed without a protected model.
-     */
-    fun pickRoomBeside(loaded: Map<String, Double>, need: Double, support: Set<String>, protect: Set<String>): List<String>? {
-        if (need <= 0) return emptyList()
-        val free = loaded.filterKeys { it !in protect }
-        val first = free.filterKeys { it in support }
-        pickRoom(first, need, emptySet()).takeIf { it.isNotEmpty() }?.let { return it }
-        val rest = pickRoom(free.filterKeys { it !in support }, need - first.values.sum(), emptySet())
-        return if (rest.isEmpty()) null else first.keys.toList() + rest
-    }
 
     /** Asks the Tiiny to load [id] (after any answer being written); [wait]: until it's loaded. */
     fun launch(c: DeviceClient, id: String, p: Progress, wait: Boolean = true) {
@@ -156,19 +176,16 @@ object Tools {
         emptyMap()
     }
 
-    /** The order every load takes (5.8.31): the smallest model first, the largest last; one of unknown size after those. */
-    fun smallestFirst(ids: Collection<String>, shares: Map<String, Double>): List<String> =
-        ids.distinct().sortedWith(compareBy({ shares[it] == null }, { shares[it] ?: 0.0 }, { it }))
-
     /**
-     * Loads [ids] back one after the other, the smallest first, each waited for (5.8.31, as the NAS agent 2.9.12). They
+     * Loads [ids] back one after the other in the one order ([backOrder]: the small ones the largest first, then the
+     * main chat models, the helper last; 5.8.65), each waited for (5.8.31, as the NAS agent). They
      * were all started at once, and a small model started into a nearly full NPU never loaded (GLM-OCR failed 14 times
      * at 95% full and loaded in 14 s into an empty NPU, 12 Dec). One that doesn't load is logged with the Tiiny's reason
      * and the next one is tried. [what] names the job for the log ("Speed test"); returns the ones that didn't load.
      */
     fun loadBack(c: DeviceClient, ids: Collection<String>, what: String, say: (String) -> Unit = {}): List<String> {
         if (ids.isEmpty()) return emptyList()
-        val order = smallestFirst(ids, npuShares(c))
+        val order = backOrder(ids, npuShares(c))
         val quiet = Progress({ _, _ -> }, { false })
         val failed = ArrayList<String>()
         for ((i, id) in order.withIndex()) {
@@ -182,7 +199,7 @@ object Tools {
             }
         }
         if (order.size > 1) ApiLog.add(
-            "$what: ${order.size - failed.size} of ${order.size} models loaded back, the smallest first" +
+            "$what: ${order.size - failed.size} of ${order.size} models loaded back (small ones the largest first, then the main model, the helper last)" +
                 if (failed.isNotEmpty()) "; not loaded: ${failed.joinToString(", ") { short(it) }}" else "",
             "Models", isProblem = failed.isNotEmpty(),
         )
@@ -194,10 +211,11 @@ object Tools {
 
     /**
      * Loads `target`, unloading what must go to make room (as little as possible). Returns what it unloaded.
-     * [protect]: models that must stay loaded; when the room can't be made without one of them, [NoRoomBeside] is
-     * thrown and what had made room so far is loaded back.
+     * What goes, and in which order: [roomOrder], the same for every job. [protect]: models that must stay loaded
+     * whatever happens; when the room can't be made without one of them, [NoRoomBeside] is thrown and what had made
+     * room so far is loaded back. [stay]: models the job needs itself; they go only when nothing else is enough.
      */
-    fun makeRoom(c: DeviceClient, target: String, p: Progress, protect: Set<String>? = null): List<String> {
+    fun makeRoom(c: DeviceClient, target: String, p: Progress, protect: Set<String>? = null, stay: Set<String> = emptySet()): List<String> {
         Work.model(target) // the job this belongs to works with this model from here on
         if (target in runningIds(c)) return emptyList()
         val unloaded = ArrayList<String>()
@@ -230,8 +248,8 @@ object Tools {
             val victims = if (protect != null) {
                 // The Tiiny's own suggestion isn't taken here: it may name the very model that has to stay.
                 if (need.isNaN()) noRoom()
-                pickRoomBeside(loaded, need, KeepLoaded.ids, protect) ?: noRoom()
-            } else (if (!need.isNaN()) pickRoom(loaded, need) else emptyList()).ifEmpty {
+                if (need <= 0) emptyList() else roomOrder(loaded, need, never = protect).ifEmpty { noRoom() }
+            } else (if (!need.isNaN()) roomOrder(loaded, need, stay = stay) else emptyList()).ifEmpty {
                 o.optJSONArray("model_id")?.let { a -> (0 until a.length()).map { a.optString(it) } }
                     ?: listOfNotNull(o.optJSONObject("candidate")?.optString("model_id"))
             }
@@ -294,7 +312,7 @@ object Tools {
         var failed: String? = null
         p.update("Unloading ${short(target)}", null)
         stop(c, target)
-        // One after the other, the smallest first (5.8.31). One that fails doesn't keep the others from coming back;
+        // One after the other, in the one order (5.8.65). One that fails doesn't keep the others from coming back;
         // the failure is said at the end.
         val not = loadBack(c, unloaded, "After ${short(target)}") { p.update(it.replaceFirstChar { ch -> ch.uppercase() }, null) }
         if (not.isNotEmpty()) failed = "Couldn't load back ${not.joinToString(", ") { short(it) }}"

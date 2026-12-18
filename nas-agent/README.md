@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.18
+# Tiiny Remote NAS agent 2.9.19
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -68,12 +68,22 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.18#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.19#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.18 adds and repairs (with app 5.8.60):
+What 2.9.19 changes (with app 5.8.65):
+- **One order for making room, the app's:** the helper first (the app names it, 5.8.65), the decision model after it
+  (only when the helper goes out before it; without one, after the other small models), the other small models the
+  largest first, the main chat model last. Until 2.9.18: the smallest model that frees enough, the helper and the
+  decision model last. With an app before 5.8.65 no helper is named; it then counts with the decision models.
+- **One order for loading (back):** the small models the largest first, then the main chat models, the helper last
+  (2.9.12 to 2.9.18: the smallest first). For models loaded back after a job, for a test's own models and for Load
+  ahead. Which models are main chat models comes from the Tiiny's list; when it names no kinds, a model with 20% of
+  the NPU or more counts as one.
+
+What 2.9.18 added and repaired (with app 5.8.60):
 - **A tool call that comes as text is read:** now and then the Tiiny passes a model's request for a tool on as words
   (`<tool_call>…`, in the model's own notation or as JSON) instead of as a call. An agent, and a Chat job's lookups,
   carry such a call out. Only a complete call of a tool that was offered counts; anything else stays as it came.

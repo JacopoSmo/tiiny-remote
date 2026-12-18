@@ -9,8 +9,8 @@ are shared as when the agent was one file. Run agent.py, not this.
 
 def make_room(jid, model, say):
     """[model] loaded, unloading only what must go for it: how much the Tiiny says (unload_candidate), which as the app
-    chooses (pick_room: the smallest that frees enough, the app's helper and d3 last; the Tiiny's own pick if that
-    can't say). Small models kept ready beside it stay. Tests instead use only_loaded (a clean slate)."""
+    chooses (room_order, 2.9.19: the helper first, the decision model after it, the other small ones the largest first,
+    the main chat model last; the Tiiny's own pick if that can't say). Tests instead use only_loaded (a clean slate)."""
     if model in running_ids():
         return
     for _ in range(4):  # as the app does: ask again after each round, in case one unload wasn't enough
@@ -29,11 +29,12 @@ def make_room(jid, model, say):
             spare = float(o.get("npu_available")) - float(o.get("npu_required"))
         except (TypeError, ValueError):
             spare = NPU_MARGIN
-        # What goes, chosen as the app does (2.7.7): the smallest model that frees enough, the app's helper and d3 last.
+        # What goes, in the app's one order (2.9.19; before: the smallest that frees enough, the helper and d3 last).
         # The Tiiny's own pick is the fallback (it names one at a time, often too small).
         if o.get("unload_required") or spare < NPU_MARGIN:
             try:
-                picked = pick_room(shares_other(model), -spare + NPU_MARGIN, keep_ids())
+                others = shares_other(model)
+                picked = room_order(others, -spare + NPU_MARGIN, *roles(others))
             except Exception:
                 picked = []
             if picked:

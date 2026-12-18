@@ -204,19 +204,16 @@ fun Tools.ocr(c: DeviceClient, store: ResultStore, model: String, image: String,
     } else if (r.error().contains("endpoint not found", ignoreCase = true)) {
         // GLM-OCR isn't routed by the gateway: ask its own container (Wi-Fi/LAN only), as Tiiny Studio does.
         text = ocrDirect(c, model, image)
-    } else if (r.code >= 500) {
-        // /v1/ocr failed on the Tiiny's side without saying why (5.8.64; MiniCPM-OCR-1.0 on 17 Dec: HTTP 500 "Request
-        // failed", twice): the chat route is tried once, which until now happened only when the Tiiny named it. Whether
-        // such a model reads there wasn't known; the log says which route answered. If it doesn't, the first error stands.
-        text = try {
-            ocrByChat(c, model, image).also {
-                Learnt.setOcrByChat(model, true)
-                ApiLog.add("${short(model)}: /v1/ocr failed (HTTP ${r.code}: ${r.error().take(80)}); it read through the chat route, which is used for it from here on", "Create")
-            }
-        } catch (e: MediaException) {
-            ApiLog.add("${short(model)}: /v1/ocr failed (HTTP ${r.code}: ${r.error().take(80)}), and the chat route didn't read either (${e.message?.take(120)})", "Create", isProblem = true)
-            null
-        }
+    }
+    // A fault of the Tiiny's without a reason (HTTP 5xx, "Request failed"): said with what is known (5.8.65). Reading
+    // models answered so with the NPU's memory nearly full (MiniCPM-OCR-1.0 at 45.5 of 47.9 GB on 17 Dec, Unlimited-Ocr
+    // at 44.7 on 18 Dec, twice each) and read with more free (Unlimited-Ocr with DaisyRose unloaded, MiniCPM-OCR-1.0 at
+    // 43.6). The chat route tried here in 5.8.64 is gone: neither of them reads there.
+    if (text == null && r.code >= 500) {
+        val mem = Stats.npuMem
+        val pct = NpuRoom.measuredPct(mem)
+        throw MediaException(r.error() + " (HTTP ${r.code} from /v1/ocr" + (NpuRoom.measured(mem)?.let { "; the Tiiny measured $it used just then" } ?: "") + ")." +
+            if (pct != null && pct >= 90) " Reading models have failed like this with the NPU's memory nearly full and read with more free: unload a model, then try again." else "")
     }
     if (text == null) throw MediaException(r.error())
     val id = store.newId()
