@@ -3,59 +3,79 @@ package app.tiinyremote
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Making room: the smallest model that frees enough; the helper and d3 go last. */
+/**
+ * The one order in which models make room and are loaded back (5.8.65, the user's rule of 18 Dec 2026). Before, three
+ * orders answered the same question (helper and d3 last; helper and d3 first; the smallest that frees enough), and
+ * loading back went the smallest first while Always ready loaded the largest first.
+ */
 class PickRoomTest {
-    private val loaded = mapOf("big" to 49.0, "bigger" to 56.0, "helper" to 24.0, "d3" to 7.0, "ocr" to 4.0)
+    /** The models and shares of 18 Dec 2026 10:05, from the app's log. */
+    private val daisy = "RadixArk/DaisyRose-27B-Turbo"
+    private val helper = "Qwen/Qwen3.5-9B-Turbo"
+    private val d3 = "vllm-sr/d3-lite"
+    private val parakeet = "nvidia/Parakeet-TDT-0.6B-V3"
+    private val loaded = mapOf(
+        daisy to 56.0, "OpenMOSS-Team/MOSS-TTS-Nano-100M" to 0.0, "k2-fsa/OmniVoice" to 2.0, "PaddlePaddle/PP-OCRv6-Medium" to 1.0,
+        parakeet to 5.0, "Qwen/Qwen3-Embedding-0.6B" to 1.0, "Qwen/Qwen3-Reranker-0.6B" to 2.0, helper to 24.0, d3 to 7.0,
+    )
+    private val roles = Tools.Roles(helper, setOf(d3), setOf(daisy, helper))
+    private val noHelper = Tools.Roles(null, setOf(d3), setOf(daisy, helper))
 
-    @Test fun smallestThatFreesEnough() {
-        assertEquals(listOf("bigger"), Tools.pickRoom(loaded, 50.0, emptySet()))
-        assertEquals(listOf("helper"), Tools.pickRoom(loaded, 20.0, emptySet()))
+    @Test fun theHelperGoesFirst() {
+        // Unlimited-Ocr needed 6%: the helper, not DaisyRose (5.8.63) and not the decision model (5.8.64).
+        assertEquals(listOf(helper), Tools.roomOrder(loaded, 6.0, roles))
+        assertEquals(listOf(helper), Tools.roomOrder(loaded, 24.0, roles))
     }
 
-    @Test fun helperAndD3Last() {
-        val keep = setOf("helper", "d3")
-        assertEquals(listOf("big"), Tools.pickRoom(loaded, 20.0, keep))     // not the helper, though it's smaller
-        assertEquals(listOf("ocr"), Tools.pickRoom(loaded, 3.0, keep))      // not d3
-        // Only with them does it fit: then they may go.
-        assertEquals(listOf("bigger", "big", "helper"), Tools.pickRoom(loaded, 120.0, keep))
+    @Test fun theDecisionModelOnlyAfterTheHelper() {
+        assertEquals(listOf(helper, d3), Tools.roomOrder(loaded, 30.0, roles))
+        // More than both: the other small ones, the largest first; what isn't needed after all stays.
+        assertEquals(listOf(helper, d3, parakeet), Tools.roomOrder(loaded, 33.0, roles))
     }
 
-    @Test fun createTakesHelperAndD3First() {
-        val keep = setOf("helper", "d3")
-        assertEquals(listOf("helper"), Tools.pickRoom(loaded, 20.0, keep, keepFirst = true))   // the helper, not "big"
-        assertEquals(listOf("d3"), Tools.pickRoom(loaded, 5.0, keep, keepFirst = true))
-        // More than both free: both, then the fewest of the rest.
-        assertEquals(listOf("helper", "d3", "big"), Tools.pickRoom(loaded, 60.0, keep, keepFirst = true))
+    @Test fun withoutAHelperTheDecisionModelComesAfterTheSmallOnes() {
+        val now = loaded - helper
+        assertEquals(listOf(parakeet), Tools.roomOrder(now, 5.0, noHelper))
+        assertEquals(listOf(parakeet, "Qwen/Qwen3-Reranker-0.6B"), Tools.roomOrder(now, 6.0, noHelper))
+        // All the small ones together free 11%: for 13% the decision model has to go too. Then not all the small ones
+        // are needed, and the smallest stay loaded.
+        assertEquals(setOf(parakeet, "k2-fsa/OmniVoice", d3), Tools.roomOrder(now, 13.0, noHelper).toSet())
+        assertEquals(false, d3 in Tools.roomOrder(now, 11.0, noHelper))
     }
 
-    /** Keep the chat model loaded (5.8.45): the helper and d3 first, then the others; never a protected model. */
-    @Test fun besideTheChatModel() {
-        val now = mapOf("chat" to 56.0, "helper" to 24.0, "d3" to 7.0, "ocr" to 4.0, "asr" to 5.0, "voice" to 2.0)
-        val support = setOf("helper", "d3")
-        val protect = setOf("chat", "voice")
-        assertEquals(listOf("d3"), Tools.pickRoomBeside(now, 6.0, support, protect))
-        assertEquals(listOf("helper"), Tools.pickRoomBeside(now, 20.0, support, protect))
-        // More than both: both, then the fewest of the always-ready ones.
-        assertEquals(listOf("helper", "d3", "ocr"), Tools.pickRoomBeside(now, 34.0, support, protect))
-        assertEquals(listOf("helper", "d3", "asr", "ocr"), Tools.pickRoomBeside(now, 39.0, support, protect))
-        // Only the chat model would free enough: not possible, nothing is named.
-        assertEquals(null, Tools.pickRoomBeside(now, 45.0, support, protect))
-        assertEquals(emptyList<String>(), Tools.pickRoomBeside(now, 0.0, support, protect))
+    @Test fun theMainModelLastAndThenWithoutTheSmallOnes() {
+        // 60% is more than helper, d3 and the small ones free (42%): the main model has to go, and with it the helper
+        // is enough, so the decision model and the small ones stay.
+        assertEquals(listOf(helper, daisy), Tools.roomOrder(loaded, 60.0, roles))
+        assertEquals(emptyList<String>(), Tools.roomOrder(loaded, 120.0, roles))
+        assertEquals(emptyList<String>(), Tools.roomOrder(loaded, 0.0, roles))
     }
 
-    /**
-     * 5.8.64, with the shares of 18 Dec 2026 10:05 (from the app's log): Unlimited-Ocr needed 7% with 2% free, so 6%
-     * with the margin. The usual rule took DaisyRose (the one model that frees enough, the helper and d3 kept), which
-     * translated right after. With the translating model staying, the decision model makes way instead.
-     */
-    @Test fun theTranslatingModelStaysWhileAReaderIsLetIn() {
-        val loaded = mapOf(
-            "RadixArk/DaisyRose-27B-Turbo" to 56.0, "OpenMOSS-Team/MOSS-TTS-Nano-100M" to 0.0, "k2-fsa/OmniVoice" to 2.0,
-            "PaddlePaddle/PP-OCRv6-Medium" to 1.0, "nvidia/Parakeet-TDT-0.6B-V3" to 5.0, "Qwen/Qwen3-Embedding-0.6B" to 1.0,
-            "Qwen/Qwen3-Reranker-0.6B" to 2.0, "Qwen/Qwen3.5-9B-Turbo" to 24.0, "vllm-sr/d3-lite" to 7.0,
-        )
-        val kept = setOf("Qwen/Qwen3.5-9B-Turbo", "vllm-sr/d3-lite")
-        assertEquals(listOf("RadixArk/DaisyRose-27B-Turbo"), Tools.pickRoom(loaded, 6.0, kept))
-        assertEquals(listOf("vllm-sr/d3-lite"), Tools.pickRoomBeside(loaded, 6.0, kept, setOf("RadixArk/DaisyRose-27B-Turbo")))
+    @Test fun whatTheJobNeedsGoesOnlyWhenNothingElseIsEnough() {
+        val stay = setOf(daisy, "PaddlePaddle/PP-OCRv6-Medium")
+        assertEquals(listOf(helper), Tools.roomOrder(loaded, 6.0, roles, stay = stay))
+        // helper 24 + d3 7 + small ones 10 (PP-OCR stays) = 41%: at 41 all of those, the job's own models still loaded.
+        assertEquals(false, Tools.roomOrder(loaded, 41.0, roles, stay = stay).any { it in stay })
+        // At 45% they aren't enough: the translating model goes, as a last resort.
+        assertEquals(true, daisy in Tools.roomOrder(loaded, 45.0, roles, stay = stay))
+    }
+
+    @Test fun neverMeansNever() {
+        // Chat options → Keep the chat model loaded: it doesn't go, whatever is needed.
+        assertEquals(listOf(helper), Tools.roomOrder(loaded, 20.0, roles, never = setOf(daisy)))
+        assertEquals(emptyList<String>(), Tools.roomOrder(loaded, 45.0, roles, never = setOf(daisy)))
+    }
+
+    @Test fun theHelperStaysWhenTheJobNeedsIt() {
+        val got = Tools.roomOrder(loaded, 6.0, roles, stay = setOf(helper))
+        // Then the small ones, the largest first; the decision model behind them (no helper goes out before it).
+        assertEquals(listOf(parakeet, "Qwen/Qwen3-Reranker-0.6B"), got)
+    }
+
+    @Test fun loadedBackTheSmallOnesLargestFirstThenTheMainThenTheHelper() {
+        val ids = listOf(helper, "Qwen/Qwen3-Embedding-0.6B", daisy, d3, parakeet, "unknown/size")
+        assertEquals(listOf(d3, parakeet, "Qwen/Qwen3-Embedding-0.6B", "unknown/size", daisy, helper), Tools.backOrder(ids, loaded, roles))
+        // The decision model before the helper: 7 of 7 such reloads held on 17 and 18 Dec; beside the loaded helper 0 of 3.
+        assertEquals(listOf(d3, helper), Tools.backOrder(listOf(helper, d3), loaded, roles))
     }
 }

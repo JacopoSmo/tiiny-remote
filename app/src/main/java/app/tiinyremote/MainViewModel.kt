@@ -759,14 +759,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * enough, else the fewest models together (largest first). The Tiiny's own suggestion is just one model, often too
      * small, so it took several questions and unloaded models for nothing. Empty when the shares aren't known.
      */
-    /** The helper (when on) and the d3 decision model (Thinking on Auto kept loaded): unloaded last to make room. */
+    /**
+     * The helper (when on) and the d3 decision model (Thinking on Auto kept loaded), and with them the roles the one
+     * room order goes by (5.8.65): who the helper is, which are decision models, which are chat models.
+     */
     private fun keepIds(): Set<String> {
         val st = settings
         val models = _state.value.models
-        return buildSet {
-            if (st.helperOn && st.helperModel.isNotBlank()) add(st.helperModel)
-            if (st.keepDecide) models.filter { it.running && it.isDecider }.forEach { add(it.id) }
-        }
+        val helper = st.helperModel.takeIf { st.helperOn && it.isNotBlank() }
+        val deciders = if (st.keepDecide) models.filter { it.running && it.isDecider }.map { it.id }.toSet() else emptySet()
+        Tools.KeepLoaded.helper = helper
+        Tools.KeepLoaded.deciders = deciders
+        Tools.KeepLoaded.chat = models.filter { it.isChat && !it.isDecider }.map { it.id }.toSet()
+        return setOfNotNull(helper) + deciders
     }
 
     private fun roomFor(targetId: String, plan: Plan): List<ModelInfo> {
@@ -775,10 +780,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val need = (plan.npuRequired ?: return emptyList()) - (plan.npuAvailable ?: return emptyList()) +
             (if (plan.marginTaken) 0.0 else NPU_MARGIN)
         val loaded = _state.value.models.filter { it.running && it.id != targetId && it.npuUsage != null }
-        // A Create model (image, video, 3D, sound): the helper and d3 go first (5.8.21).
-        val target = _state.value.models.firstOrNull { it.id == targetId }
-        val create = target != null && !target.isChat && !target.isDecider && !target.isEmbedder && !target.isReranker && !target.isAsr && !target.isOcr
-        val ids = Tools.pickRoom(loaded.associate { it.id to it.npuUsage!! }, need, keepFirst = create)
+        // The one order, whatever is loaded (5.8.65): the helper, the decision model after it, the other small ones the
+        // largest first, the main chat model last. (Before: helper and d3 first for a Create model, last for any other.)
+        val ids = Tools.roomOrder(loaded.associate { it.id to it.npuUsage!! }, need)
         return ids.mapNotNull { id -> loaded.firstOrNull { it.id == id } }
     }
 
@@ -1124,12 +1128,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (s.settings.loadAhead != "auto" || s.device != DeviceState.ONLINE) return
         if (AutoStore(app).connectors().nasReady) return
         if (NpuGate.busy || NpuGate.held || s.working.isNotEmpty()) return
-        // One after the other, the smallest first, each waited for (5.8.31): all of an hour's models were started at
-        // once, and a small one started into a nearly full NPU never loaded.
-        val due = LoadAhead.dueNow(app).mapNotNull { slot ->
+        // One after the other, each waited for (5.8.31), in the one load order (5.8.65): the small ones the largest
+        // first, then the main chat model, the helper last.
+        Tools.KeepLoaded.ids = keepIds()
+        val found = LoadAhead.dueNow(app).mapNotNull { slot ->
             LoadAhead.dismiss(app, slot.model)
             s.models.firstOrNull { it.id == slot.model }
-        }.filter { !it.onNpu }.distinctBy { it.id }.sortedBy { it.npuUsage ?: Double.MAX_VALUE }
+        }.filter { !it.onNpu }.distinctBy { it.id }
+        val due = Tools.backOrder(found.map { it.id }, found.mapNotNull { m -> m.npuUsage?.let { m.id to it } }.toMap()).mapNotNull { id -> found.firstOrNull { it.id == id } }
         for (m in due) {
             try {
                 val plan = withContext(Dispatchers.IO) { api().plan(m.id) }

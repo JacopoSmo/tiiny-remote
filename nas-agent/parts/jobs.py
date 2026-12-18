@@ -510,17 +510,6 @@ def npu_sizes():
         return {}
 
 
-def smallest_first(models):
-    """The order every load takes (2.9.12): the smallest model first, the largest last; one of unknown size after those.
-    Why: GLM-OCR failed 14 times started into a 95% full NPU and loaded in 14 s into an empty one, while a 56% model
-    loaded fine into the last 57% (12 Dec)."""
-    models = list(dict.fromkeys(models))
-    if len(models) < 2:
-        return models
-    sizes = npu_sizes()
-    return sorted(models, key=lambda m: (not sizes.get(m), sizes.get(m) or 0, m))
-
-
 def npu_memory_words():
     """"NPU memory 21.4 of 24.0 GB in use", or "" when the Tiiny doesn't say."""
     try:
@@ -555,13 +544,13 @@ def instance_words(model):
 
 
 def only_loaded(jid, models, say):
-    """Only these models on the Tiiny: the others unloaded, the missing ones loaded one after the other, the smallest
-    first (and each waited for)."""
+    """Only these models on the Tiiny: the others unloaded, the missing ones loaded one after the other in the one
+    load order (back_order; each waited for)."""
     give_way(jid, say)
     for m in running_ids() - set(models):
         say(f"unloading {m.split('/')[-1]}")
         call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
-    for m in smallest_first(models):
+    for m in back_order(models):
         if m not in running_ids():
             say(f"loading {m.split('/')[-1]}")
             code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/launch", {"model_id": m}, timeout=120)
@@ -575,8 +564,8 @@ BACK_STUCK = {}            # the Tiiny's address -> (the models that failed twic
 
 
 def load_back(models, say=None, jid=None):
-    """Loads [models] back (best effort): after a test, or when the night shift ends. One after the other, the smallest
-    first, each waited for (2.9.12; all at once before, and a small model started into a nearly full NPU never loaded).
+    """Loads [models] back (best effort): after a test, or when the night shift ends. One after the other, each waited
+    for (2.9.12), in the one load order (2.9.19: the small ones the largest first, the main model, the helper last).
     One that doesn't come is logged with what the Tiiny reports and left for a second round; after that it isn't tried
     again until something has changed. While the phone holds the Tiiny (a chat right now), nothing it may be using is
     stopped: only missing models are loaded. [jid]: a job that waits for this and can be stopped meanwhile."""
@@ -587,7 +576,7 @@ def load_back(models, say=None, jid=None):
             log("Models back: the phone is using the Tiiny, so nothing is unloaded now")
         for m in (set() if held() else now - set(models)):
             call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
-        missing = smallest_first(set(models) - now)
+        missing = back_order(set(models) - now)
         if not missing:
             return
         key = (config().get("tiiny") or {}).get("url", "")
@@ -641,7 +630,7 @@ def load_back(models, say=None, jid=None):
                 f"; not loaded: {', '.join(m.split('/')[-1] for m in still)}. Not tried again until something changes "
                 "(a model unloaded, the Tiiny restarted, or loaded by hand).")
         else:
-            log(f"Models back: {len(back)} of {len(missing)} loaded, the smallest first ({', '.join(back)})")
+            log(f"Models back: {len(back)} of {len(missing)} loaded" + (": the small ones the largest first, then the main model, the helper last" if len(missing) > 1 else "") + f" ({', '.join(back)})")
     except (Stopped, NightOver):
         raise
     except Exception as e:

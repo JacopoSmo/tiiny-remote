@@ -29,15 +29,20 @@ import app.tiinyremote.StudioViewModel.ChatSpeed
 // StudioViewModel: helpers (tags, lyrics, transcription, translation), "Edit this" and continuing songs.
 
 /**
- * The model that translates next and so stays loaded while a reading, listening or speaking model is let in (5.8.64):
- * the one chosen under Translate if it is loaded, else the largest loaded chat model. On 18 Dec 10:05 the reading
- * model needed 6% of the NPU; the rule (one model that frees enough, before two small ones) unloaded DaisyRose, 56%,
- * which translated 70 seconds later and had to be loaded again.
+ * Translate's own models, which make room last while one of its steps lets a model in (5.8.64, 5.8.65): the one that
+ * translates (chosen under Translate if it is loaded, else the largest loaded chat model that isn't the helper), and
+ * the reading and listening models chosen there, used a moment ago or about to be. They go only when the helper, the
+ * decision model and everything else aren't enough. On 18 Dec 10:05 a reading model that needed 6% of the NPU unloaded
+ * DaisyRose, 56%, which translated 70 seconds later and had to be loaded again.
  */
 internal fun StudioViewModel.translateStays(models: List<ModelInfo>): Set<String> {
     val chosen = setting("translate.model", "")
-    val m = models.firstOrNull { it.id == chosen && it.running } ?: models.filter { it.isChat && it.running }.maxByOrNull { it.npuUsage ?: 0.0 }
-    return setOfNotNull(m?.id)
+    val helper = Tools.KeepLoaded.helper
+    val translator = models.firstOrNull { it.id == chosen && it.running }
+        ?: models.filter { it.isChat && it.running && it.id != helper }.maxByOrNull { it.npuUsage ?: 0.0 }
+        ?: models.filter { it.isChat && it.running }.maxByOrNull { it.npuUsage ?: 0.0 }
+    val steps = listOf(setting("translate.reader", ""), setting("translate.listener", "")).filter { id -> models.any { it.id == id && it.running } }
+    return setOfNotNull(translator?.id) + steps
 }
 
 /**
@@ -94,14 +99,9 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
                 val c = client()
                 val p = Progress(update = { m, _ -> Work.step(m); _helper.value = m }, cancelled = { false })
                 Work.job(model.id, label.trimEnd('…', '.', ' '), goTo) {
-                    val beside = stay - model.id
-                    val unloaded = if (beside.isEmpty()) Tools.makeRoom(c, model.id, p) else try {
-                        Tools.makeRoom(c, model.id, p, protect = beside)
-                    } catch (e: Tools.NoRoomBeside) {
-                        // Not beside it: then as before, whichever makes room.
-                        ApiLog.add("${e.message}: room is made the usual way", "Models")
-                        Tools.makeRoom(c, model.id, p)
-                    }
+                    // The job's own models go only when nothing else is enough (5.8.65; 5.8.64 kept them by unloading
+                    // the decision model first, whose reload the Tiiny then dropped 3 of 3 times).
+                    val unloaded = Tools.makeRoom(c, model.id, p, stay = stay - model.id)
                     try {
                         _helper.value = label
                         block(c, model.id)

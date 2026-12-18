@@ -366,9 +366,12 @@ object NasAgent {
             // The night shift's hours, and the models to load ahead (Settings → Night shift, and In the background).
             .put("night", JSONObject().put("on", s.nightShift).put("from", s.nightFrom).put("to", s.nightTo))
             .put("preload", JSONObject().put("on", s.loadAhead == "auto").put("plan", LoadAhead.plan(ctx)))
-            // Unloaded last when a NAS job needs room (agent 2.7.7): the helper while on, and the decision model kept
-            // ready (the one chosen in Test → Decision test; none chosen: a d3 model, by its name).
+            // The helper while on, and the decision model kept ready (the one chosen in Test → Decision test; none
+            // chosen: a d3 model, by its name). Agent 2.9.19 makes room in the app's one order with them ("helper" says
+            // which of the ids is the helper: it goes first, the decision model after it, and it is loaded back last);
+            // agents before unloaded both last.
             .put("keep", JSONObject()
+                .put("helper", s.helperModel.takeIf { s.helperOn && it.isNotBlank() }.orEmpty())
                 .put("ids", JSONArray(listOfNotNull(
                     s.helperModel.takeIf { s.helperOn && it.isNotBlank() },
                     s.decisionModel.takeIf { s.keepDecide && it.isNotBlank() },
@@ -387,23 +390,28 @@ object NasAgent {
                     }
                 }
             })
-        // The same config again within a minute (Save, then Test) isn't sent twice; a change always is.
+        // The same config again within a minute (Save, then Test) isn't sent twice; a change always is. Checked and
+        // sent under one lock (5.8.65): two callers at the same moment both passed the check, and the config went
+        // twice in one second (18 Dec 13:36:42).
         val sum = cfg.toString().hashCode()
-        if (sum == lastSent && System.currentTimeMillis() - lastSentAt < 60_000) return
-        try {
-            call(c, "PUT", "/config", cfg, 20)
-        } catch (e: MediaException) {
-            // HTTP 409 "empty": the phone has no NAS automations but the NAS has some, and they weren't removed here.
-            if (e.message?.contains("The NAS agent: empty") == true) throw MediaException(
-                "The NAS still has automations that this app doesn't know (after a new install, say), so it kept them. " +
-                    "Restore a backup to get them here, or remove them on purpose: add one NAS automation and delete it again.",
-            )
-            throw e
+        synchronized(sendLock) {
+            if (sum == lastSent && System.currentTimeMillis() - lastSentAt < 60_000) return
+            try {
+                call(c, "PUT", "/config", cfg, 20)
+            } catch (e: MediaException) {
+                // HTTP 409 "empty": the phone has no NAS automations but the NAS has some, and they weren't removed here.
+                if (e.message?.contains("The NAS agent: empty") == true) throw MediaException(
+                    "The NAS still has automations that this app doesn't know (after a new install, say), so it kept them. " +
+                        "Restore a backup to get them here, or remove them on purpose: add one NAS automation and delete it again.",
+                )
+                throw e
+            }
+            lastSent = sum
+            lastSentAt = System.currentTimeMillis()
         }
-        lastSent = sum
-        lastSentAt = System.currentTimeMillis()
     }
 
+    private val sendLock = Any()
     @Volatile private var lastSent = 0
     @Volatile private var lastSentAt = 0L
 
@@ -477,7 +485,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.18"
+    const val NEWEST = "2.9.19"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)

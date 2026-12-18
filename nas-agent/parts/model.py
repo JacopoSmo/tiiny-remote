@@ -53,25 +53,79 @@ def keep_ids():
     return ids
 
 
-def pick_room(shares, need, keep=frozenset()):
-    """As the app (Tools.pickRoom): to free [need] % of the NPU, the smallest loaded model that frees enough on its own,
-    else the fewest together (biggest first); [keep] only when nothing else frees enough. [] if even all can't."""
+CHAT_KINDS = ("Text Generation", "Image-Text-to-Text")
+NOT_MAIN = re.compile(r"(?i)\bd3\b|d3-|-pe-|classif|knowline")
+MAIN_FROM = 20.0  # a model of unknown kind counts as a main model from this share of the NPU on
+
+
+def roles(shares=None):
+    """Who is who among the loaded models, for the one room order (2.9.19): (helper, deciders, mains). The helper as the
+    app names it ("keep.helper", app 5.8.65; an older app names none, and its helper then counts with the decision
+    models). The decision models: the rest of what the app keeps ready. The main models: the chat models by the Tiiny's
+    own list; when that can't be asked, any other model with [MAIN_FROM] % of the NPU or more."""
+    helper = ""
+    for c in configs().values():
+        h = ((c or {}).get("keep") or {}).get("helper")
+        if isinstance(h, str) and h:
+            helper = h
+    deciders = keep_ids() - {helper}
+    try:
+        kinds = {str(x.get("id") or x.get("model_id") or ""): str(x.get("type") or "")
+                 for x in tiiny("/api/v1/models", timeout=30).get("data") or [] if isinstance(x, dict)}
+    except Exception:
+        kinds = {}
+    if any(kinds.values()):
+        mains = {k for k, v in kinds.items() if v in CHAT_KINDS and not NOT_MAIN.search(k)}
+    else:  # a Tiiny that names no kinds, or can't be asked
+        mains = {k for k, v in (shares or {}).items() if v >= MAIN_FROM}
+    return helper, deciders, mains - {helper} - deciders
+
+
+def room_order(shares, need, helper="", deciders=frozenset(), mains=frozenset(), stay=frozenset()):
+    """As the app (Tools.roomOrder, 5.8.65; the user's rule of 18 Dec 2026): the one order in which models make room.
+    1 the helper; 2 the decision model (d3-lite), only when the helper goes out before it (its reload was dropped 3 of
+    3 times beside the loaded helper and held 7 of 7 times with the helper loaded after it); without a helper to go
+    first it comes after the other small models; 3 the other models that aren't a main chat model, the largest first;
+    4 the main chat models; 5 [stay], what the job itself needs, only when all of that isn't enough. Taken in that order
+    until [need] % is free; then what isn't needed after all stays loaded, the smallest first. [] if nothing is to be
+    freed, or even all can't. (Until 2.9.18: the smallest that frees enough, the helper and d3 last.)"""
     if need <= 0:
         return []
-    if keep and any(k in keep for k in shares):
-        rest = pick_room({k: v for k, v in shares.items() if k not in keep}, need)
-        if rest:
-            return rest
-    one = [k for k, v in shares.items() if v >= need]
-    if one:
-        return [min(one, key=lambda k: shares[k])]
-    out, freed = [], 0.0
-    for k in sorted(shares, key=shares.get, reverse=True):
+    by_size = lambda k: (-shares[k], k)  # noqa: E731
+    h = helper if helper in shares and helper not in stay else ""
+    dec = sorted((k for k in shares if k in deciders and k != h and k not in stay), key=by_size)
+    main = sorted((k for k in shares if k in mains and k != h and k not in deciders and k not in stay), key=by_size)
+    small = sorted((k for k in shares if k != h and k not in dec and k not in main and k not in stay), key=by_size)
+    last = sorted((k for k in shares if k in stay), key=by_size)
+    order = ([h] if h else []) + (dec + small if h else small + dec) + main + last
+    picked, freed = [], 0.0
+    for k in order:
         if freed >= need:
             break
-        out.append(k)
+        picked.append(k)
         freed += shares[k]
-    return out if freed >= need else []
+    if freed < need:
+        return []
+    for k in sorted(picked, key=lambda k: shares[k]):
+        if freed - shares[k] >= need:
+            picked.remove(k)
+            freed -= shares[k]
+    return picked
+
+
+def back_order(models, sizes=None, role=None):
+    """As the app (Tools.backOrder, 5.8.65): the one order in which models are loaded (back). The small ones the largest
+    first (so the decision model before the tiny ones), then the main chat models, the helper last; one of unknown size
+    after the known. (2.9.12 to 2.9.18: the smallest first.)"""
+    models = list(dict.fromkeys(models))
+    if len(models) < 2:
+        return models
+    sizes = npu_sizes() if sizes is None else sizes
+    helper, deciders, mains = role if role is not None else roles(sizes)
+    by_size = lambda m: (not sizes.get(m), -(sizes.get(m) or 0), m)  # noqa: E731
+    last = [m for m in models if m == helper]
+    main = sorted((m for m in models if m in mains and m not in last and m not in deciders), key=by_size)
+    return sorted((m for m in models if m not in last and m not in main), key=by_size) + main + last
 
 
 def biggest_other(model):

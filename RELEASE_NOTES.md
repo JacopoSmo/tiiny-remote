@@ -7,8 +7,36 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.18** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.19** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.65
+
+- **Update the NAS agent to 2.9.19** (Automate → Connectors → Set up NAS, step 5).
+- **One order for making room, everywhere** (your rule of 18 Dec). Until now three orders answered the same question:
+  the helper and the decision model last (most jobs, the NAS), first (loading a Create model, a creation in Chat), and
+  "the smallest that frees enough". Now, for every job on the phone and on the NAS (agent 2.9.19):
+  1. the helper (while on, and not the job's own model);
+  2. the decision model, d3-lite, but only when the helper goes out before it; without a helper to go first, it comes
+     after the other small models;
+  3. the other small models, the largest first;
+  4. the main chat model;
+  5. what the job itself needs (in Translate: the translating, reading and listening models), only when all of that
+     isn't enough. With Chat options → Keep chat model on, the chat model still never goes.
+  What isn't needed after all stays loaded. Why the decision model follows the helper: its reload was dropped 3 of 3
+  times on 18 Dec when it went back in beside the loaded helper (5.8.64 had unloaded it for Translate's reading
+  model), and held 7 of 7 times with the helper out and loaded after it.
+- **One order for loading (back):** the small models the largest first (so the decision model before the tiny
+  ones), then the main chat model, the helper last. Loading back went the smallest first since 5.8.31, while Always
+  ready loaded the largest first; the phone's Load ahead and the NAS agent's follow the same order now.
+- **Chat's speak uses a voice model that is loaded:** the one chosen in Create → Voice if it is loaded, else any
+  loaded one; only with none loaded the chosen one is loaded. And a model with neither built-in voices nor cloning
+  speaks in its own voice, as in Translate (Chat answered "no saved voice" for OmniVoice on 18 Dec 14:10).
+- **A failed read says what is known:** the Tiiny's answer, and the memory measured just then. Reading models answered
+  HTTP 500 "Request failed" with the NPU's memory nearly full (MiniCPM-OCR-1.0 at 45.5 of 47.9 GB, Unlimited-Ocr at
+  44.7) and read with more free; five readings fit that, it isn't proven. The chat route tried after such a failure
+  in 5.8.64 is gone: neither model reads there.
+- **The config goes to the NAS once**, not twice in the same second.
 
 ## What's new in 5.8.64
 

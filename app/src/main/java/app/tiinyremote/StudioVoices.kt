@@ -105,10 +105,16 @@ internal fun StudioViewModel.lastImage(id: String): String? {
     return null
 }
 
-/** Which installed model a tool uses: the one picked in that tool, else a loaded one, else the first. */
+/**
+ * Which installed model a tool uses: the one picked in that tool, else a loaded one, else the first. For speaking
+ * (5.8.65): the one picked in Create → Voice only if it is loaded; else any loaded voice model; only with none loaded
+ * the picked one, which is then loaded. On 18 Dec 14:09 Chat loaded OmniVoice to speak while MOSS-TTS-Nano was loaded.
+ */
 internal fun StudioViewModel.modelFor(tool: String, models: List<ModelInfo>, fits: (ModelInfo) -> Boolean): String? {
     val ok = models.filter(fits)
-    return ok.firstOrNull { it.id == pick(tool) }?.id ?: ok.firstOrNull { it.running }?.id ?: ok.firstOrNull()?.id
+    val picked = ok.firstOrNull { it.id == pick(tool) }
+    if (tool == "speech") return (picked?.takeIf { it.running } ?: ok.firstOrNull { it.running } ?: picked ?: ok.firstOrNull())?.id
+    return picked?.id ?: ok.firstOrNull { it.running }?.id ?: ok.firstOrNull()?.id
 }
 
 /**
@@ -181,7 +187,7 @@ fun StudioViewModel.makeMore(yes: Boolean) {
     }
 }
 
-/** The kept model goes, what made room comes back (the smallest first), and the app loads by itself again. */
+/** The kept model goes, what made room comes back (in the one load order), and the app loads by itself again. */
 internal suspend fun StudioViewModel.endHold(why: String) {
     val h = makeHold.value ?: return
     makeHold.value = null
@@ -445,15 +451,14 @@ internal fun StudioViewModel.runToolNow(
         "speak" -> {
             val caps = Tools.voiceCaps(c, model)
             val savedSpeaker = prefs.getString("voice_speaker", null)
-            val clip = savedClip()
             val text = args.optString("text")
             when {
                 caps != null && savedSpeaker != null && savedSpeaker in caps.speakers ->
                     Tools.speech(c, store, model, text, savedSpeaker, null, null, null, "", "", p)
                 // The saved voice where the model takes it; refused (MOSS-TTS-Nano), the model's own instead (5.8.62).
-                (clip != null && (caps == null || caps.clone)) || (caps != null && caps.speakers.isNotEmpty()) ->
-                    speakSaved(c, model, text, caps, null, "", p).first
-                else -> null
+                // A model with neither built-in voices nor cloning speaks in its own voice too (5.8.65), as it does in
+                // Translate: Chat answered "no saved voice" for OmniVoice, which had just spoken there (18 Dec 14:10).
+                else -> speakSaved(c, model, text, caps, null, "", p).first
             }
         }
         "make_loop" -> {
