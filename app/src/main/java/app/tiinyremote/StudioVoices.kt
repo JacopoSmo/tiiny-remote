@@ -450,10 +450,9 @@ internal fun StudioViewModel.runToolNow(
             when {
                 caps != null && savedSpeaker != null && savedSpeaker in caps.speakers ->
                     Tools.speech(c, store, model, text, savedSpeaker, null, null, null, "", "", p)
-                clip != null && (caps == null || caps.clone) ->
-                    Tools.speech(c, store, model, text, null, null, clip.first, clip.second, "", "", p)
-                caps != null && caps.speakers.isNotEmpty() ->
-                    Tools.speech(c, store, model, text, caps.speakers.first(), null, null, null, "", "", p)
+                // The saved voice where the model takes it; refused (MOSS-TTS-Nano), the model's own instead (5.8.62).
+                (clip != null && (caps == null || caps.clone)) || (caps != null && caps.speakers.isNotEmpty()) ->
+                    speakSaved(c, model, text, caps, null, "", p).first
                 else -> null
             }
         }

@@ -78,13 +78,16 @@ object StreamSpeech {
                     val o = if (m.first) runCatching { JSONObject(m.second.toString(Charsets.UTF_8)) }.getOrNull() else null
                     if (first) {
                         first = false
-                        ApiLog.add("Streamed speech: the Tiiny answered " + (o?.let { WsProbe.greeting(m.second) } ?: "${m.second.size} bytes of binary"), "Create")
+                        // The fields' names and kinds only (5.8.62): with values, the spoken text and a piece of audio were in the log.
+                        ApiLog.add("Streamed speech: the Tiiny answered " + (o?.let { "JSON " + WsProbe.shape(it, 0).take(500) } ?: "${m.second.size} bytes of binary"), "Create")
                     }
                     if (o?.optString("type") == "error") return give(o.optString("error_code").ifBlank { o.optString("error") })
                     val bytes = when {
                         !m.first -> m.second
                         o == null -> continue
-                        else -> listOf("audio", "data", "chunk", "audio_base64", "payload").firstNotNullOfOrNull { k ->
+                        // "audio_data" is what TiinyOS 0.1.62 sends (seen 18 Dec 2026: {type: audio, audio_data, chunk_index, is_final,
+                        // sample_rate, channels, text}); until 5.8.62 it wasn't among these, so no piece was ever played.
+                        else -> listOf("audio_data", "audio", "data", "chunk", "audio_base64", "payload").firstNotNullOfOrNull { k ->
                             o.optString(k).takeIf { it.length > 16 }?.let { b -> runCatching { android.util.Base64.decode(b, android.util.Base64.DEFAULT) }.getOrNull() }
                         }
                     }
