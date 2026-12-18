@@ -103,6 +103,9 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
                     // the decision model first, whose reload the Tiiny then dropped 3 of 3 times).
                     val unloaded = Tools.makeRoom(c, model.id, p, stay = stay - model.id)
                     try {
+                        // The load is over: "Loading …" no longer stands beside the job (5.8.66; on 19 Dec it read
+                        // "Reading the photo · Loading Unlimited-Ocr · for 1 min 36 s" with the model long loaded).
+                        Work.step("")
                         _helper.value = label
                         block(c, model.id)
                     } finally {

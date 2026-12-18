@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.66" to listOf(
+            Item("🔍", "Unlimited-Ocr reads only short texts", "The Tiiny ends a read after about 97 seconds; Unlimited-Ocr needed 43 to 62 for about 100 characters. A failed read now says how long it took. Memory wasn't the cause, as 5.8.65 said.", "translate", "Translate"),
+            Item("⏳", "\"Loading …\" goes when the model is loaded", "What a model is doing no longer says Loading for the whole job."),
+            Item("🔀", "The helper waits for a running job", "It isn't loaded by itself in the middle of a Translate or Create step, and the log no longer says it wasn't loaded while it was loading."),
+        ),
         "5.8.65" to listOf(
             Item("⇅", "One order for making room", "The helper first, the decision model after it, the other small ones the largest first, the main chat model last. Loaded back: small ones, main, helper last. Everywhere, with NAS agent 2.9.19 too.", "models", "Models"),
             Item("🗣", "Chat speaks with the loaded voice model", "And a model without voices of its own to name speaks in its own voice, as in Translate.", "chat", "Chat"),

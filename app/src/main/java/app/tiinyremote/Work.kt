@@ -27,6 +27,8 @@ object Work {
     private val ids = AtomicLong()
     /** The long job this thread runs ([job]): its requests belong to it and aren't listed on their own. */
     private val held = ThreadLocal<Long?>()
+    /** How many [job]s run now. */
+    private val jobs = java.util.concurrent.atomic.AtomicInteger()
     /** Counts up whenever the app's work starts, ends or moves to another model: what shows ⏳ follows it. */
     val changes = kotlinx.coroutines.flow.MutableStateFlow(0)
 
@@ -41,10 +43,12 @@ object Work {
         val id = ids.incrementAndGet()
         running[id] = Running(model, what, System.currentTimeMillis(), go = go)
         held.set(id)
+        jobs.incrementAndGet()
         changes.value++
         try {
             return labelled(what, block)
         } finally {
+            jobs.decrementAndGet()
             held.set(null)
             running.remove(id)
             changes.value++
@@ -110,6 +114,12 @@ object Work {
         running.computeIfPresent(id) { _, r -> r.copy(model = modelId) }
         changes.value++
     }
+
+    /**
+     * True while a job of the app runs ([job]) or one is held ([hold]): a Translate or Create step, an automation on
+     * the phone. Work started elsewhere ([note]) and single requests don't count.
+     */
+    fun jobRunning(): Boolean = jobs.get() > 0 || ambient.isNotEmpty()
 
     /** True while the app itself has work on [modelId]: ⏳ shows at once, before the Tiiny reports it. */
     fun busy(modelId: String): Boolean = running.values.any { it.model.isNotBlank() && same(it.model, modelId) }

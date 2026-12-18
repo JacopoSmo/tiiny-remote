@@ -10,6 +10,21 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.19** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.66
+
+- **Unlimited-Ocr reads only short texts in time.** The Tiiny ends a read on `/v1/ocr` with HTTP 500 "Request
+  failed" after about 97 seconds (96 and 97 s measured), while the model goes on working on the CPU. Unlimited-Ocr
+  needed at most 62 and 43 s for 105 and 92 characters and never finished a photo of about 600; it failed the same
+  alone on an empty NPU (3.0 of 47.9 GB used). So the cause 5.8.65 named, nearly full memory, was wrong, and that
+  sentence is gone. A failed read now says how long it took, and after 90 s or more what is known about the limit.
+  The recommendation list, Translate's note and its "?" page say the same. PP-OCRv6-Medium stays the recommended
+  reading model (the 600-character photo in 8 s).
+- **"Loading …" goes once the model is loaded:** what a model is doing said "Reading the photo · Loading
+  Unlimited-Ocr" for the whole read.
+- **The helper waits for a running job:** it isn't loaded by itself in the middle of a Translate or Create step
+  (the step puts it back itself), and the log no longer says "would need another model unloaded: not loaded by
+  itself" about a helper that was loading.
+
 ## What's new in 5.8.65
 
 - **Update the NAS agent to 2.9.19** (Automate → Connectors → Set up NAS, step 5).

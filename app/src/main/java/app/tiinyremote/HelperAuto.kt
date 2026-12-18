@@ -13,6 +13,9 @@ internal fun MainViewModel.autoHelper() {
     val st = s.settings
     if (!st.autoHelper || !st.helperOn || st.helperModel.isBlank() || s.device != DeviceState.ONLINE) return
     if (s.unlocking || s.working.isNotEmpty() || NpuGate.held || s.models.any { it.status == "loading" }) return
+    // Not while a job of the app runs (5.8.66): a Translate step that took the helper out for its reading model puts
+    // it back itself. On 18 Dec 23:57 and 19 Dec 00:03 this wrote "doesn't fit … not loaded" into the middle of one.
+    if (Work.jobRunning()) return
     val helper = s.models.firstOrNull { it.id == st.helperModel && it.isChat } ?: return
     if (helper.running) { helperNoRoomFor = null; return }
     val chats = s.models.filter { it.running && it.isChat && it.id != helper.id }
