@@ -61,9 +61,13 @@ class NpuRoomTest {
     /** 17 Dec, 11:25: DaisyRose into 43% registered made 99%; the Tiiny dropped it twice. */
     @Test fun droppedOnAFullNpuSaysToClearTheMemory() {
         val said = NpuRoom.dropped("DaisyRose-27B-Turbo", 99.0, 47206.0 to 49152.0, before = true)
-        assertTrue(said, "The NPU was nearly full (99% registered with it; the Tiiny measured 46.1 of 48.0 GB (96%) used)." in said)
-        assertTrue(said, "loaded together before, so it isn't the set" in said)
-        assertTrue(said, "↻ Make room does it in one tap" in said)
+        // 5.8.64: the two figures each named (registered with the model, measured before its load), and no cause claimed.
+        assertTrue(said, "With it the NPU would have been 99% registered; before the load the Tiiny measured 46.1 of 48.0 GB (96%) used." in said)
+        assertTrue(said, "isn't known" in said)
+        assertFalse(said, "order they are loaded in matters" in said)
+        assertFalse(said, "nearly full (" in said)
+        assertTrue(said, "loaded together before, so the set itself fits" in said)
+        assertTrue(said, "What has helped: ↻ Make room" in said)
         assertTrue(said, "■ Unload all and load the models again" in said)
         // Nothing stays behind (measured 17 Dec): the message no longer says so.
         assertFalse(said, "left behind" in said)
@@ -150,7 +154,7 @@ class NpuRoomTest {
     /** The window's own text: short, no signs in it, and it names who makes way. */
     @Test fun theWindowIsShort() {
         val w = NpuRoom.window("d3-lite", 99.0, 43622.0 to 49050.0, "Qwen3.5-9B-Turbo", true)
-        assertTrue(w, w.startsWith("The NPU was nearly full: 99% registered, 42.6 of 47.9 GB (89%) used."))
+        assertTrue(w, w.startsWith("With it the NPU would be 99% registered; before the load the Tiiny measured 42.6 of 47.9 GB (89%) used. The Tiiny gave no reason."))
         assertTrue(w, "Make room: Qwen3.5-9B-Turbo (the helper, so your main chat model stays) is unloaded, d3-lite is loaded, then Qwen3.5-9B-Turbo is loaded back." in w)
         assertFalse(w, "↻" in w || "■" in w)
         assertTrue(w.length < 420)

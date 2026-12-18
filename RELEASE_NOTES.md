@@ -10,6 +10,32 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.18** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.64
+
+Corrections after reading the logs of 17 and 18 Dec again, and the code behind each earlier explanation.
+
+- **Registered and measured, each by its name.** The status panel's "NPU memory · 96% used" was the sum of the
+  models' registered shares, not memory; beside it the status bar measured 6.2 of 48 GB. The panel now says "NPU,
+  registered · 96% registered · 4% left", with "Measured memory: …" under the bar and a line on why they differ:
+  Qwen-Image-2.1 and MiniMax-H3-Turbo measured 0.0 GB while loaded and idle (18 Dec 12:04), so some Create models take
+  their memory only while they work. The Tiiny lets a model load by the registered share, so "left" is what still fits.
+- **A dropped load is said as it is known.** The text no longer says "loaded last into a nearly full NPU… the order
+  matters": last-in loads at 96 to 99% also succeeded, and ↻ Make room worked 4 of 4 times for d3-lite and 0 of 2 for
+  DaisyRose. It now says the Tiiny gave no reason, that why isn't known, and what has helped. Its two figures are
+  named: registered with the model, measured before its load (they read as one: "nearly full (99%…; 41% used)").
+- **A drop is said at once when you load again.** When the Tiiny reports a model as not loading that the app still
+  shows as loading, the log and a note say it dropped the load (17 Dec 22:30: three loads of d3-lite in 40 seconds,
+  each gone again, said only after 51 seconds).
+- **Translate: the translating model stays** while a reading, listening or speaking model is let in. On 18 Dec 10:05
+  a 7% reading model unloaded DaisyRose (56%), which translated 70 seconds later. Now the decision model or the helper
+  makes way first, then the small ones; if nothing else frees enough, room is made as before.
+- **A reading model that fails on /v1/ocr** with a fault of the Tiiny's (HTTP 5xx, as MiniCPM-OCR-1.0 did) is asked
+  once through the chat route; the log says which one read. Before, that route was tried only when the Tiiny named it.
+- **Live speech is switched off per model**, not for all, when the live channel doesn't fit one model.
+- **The log names who failed**: "Speaking (MOSS-TTS-Nano-100M) failed: …" instead of "helper failed: …". System test:
+  "NAS: night check: the agent didn't say what it can do" now gives the reason.
+- The NAS agent stays at 2.9.18.
+
 ## What's new in 5.8.63
 
 - **The refused saved voice, repaired**: 5.8.62's fallback to the model's own voice never ran. It looked for

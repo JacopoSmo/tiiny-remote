@@ -371,8 +371,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val round = (readyRounds[id] ?: 0) + 1
                     readyRounds[id] = round
                     // One line a round, and after the second round no more tries by the clock (it was a line every 30 minutes, without end).
-                    if (round == 1) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (loaded last into a nearly full NPU, a model can be dropped although it fits; " +
-                        "↻ Make room lets it in first); tried again in 30 minutes, or once a model is unloaded", "Models", isProblem = true)
+                    if (round == 1) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (the Tiiny dropped it without a reason, as it sometimes does with the NPU nearly full by its registered shares; " +
+                        "↻ Make room has helped); tried again in 30 minutes, or once a model is unloaded", "Models", isProblem = true)
                     else if (round == 2) ApiLog.add("Always ready: ${m.name} didn't load after the 30 minutes either: waiting until a model is unloaded, " +
                         "the Tiiny restarts or you load it yourself", "Models", isProblem = true)
                     ReadyWaiting.ids.value = readyRounds.filterValues { it >= 1 }.keys.toSet()
@@ -704,7 +704,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return
             }
         }
-        // Not into a swap (5.8.58): two loads at once are what the Tiiny drops.
+        // Not into a swap (5.8.58), so the swap's own outcome stays readable. (Two loads at once aren't dropped as such:
+        // on 17 Dec two at once loaded at 18:09:16 and 18:30:35, and one of two was dropped at 17:56:30 and 18:30:59.)
         if (RoomHold.swapping) { toast("↻ Make room is still moving models: load ${model.name} when it's done"); return }
         // Loading a model yourself ends Always ready's pause after Unload all.
         if (readyPausedUntil > System.currentTimeMillis()) { readyPausedUntil = 0L; ApiLog.add("Always ready: on again (you loaded ${model.name})", "Models") }
@@ -712,6 +713,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             setWorking(model.id, true)
             try {
                 val asked = withContext(Dispatchers.IO) { api().plan(model.id) }
+                // Shown as loading here, but the Tiiny reports it as not loading (5.8.64): it dropped the load without a
+                // word and the list hasn't caught up. On 17 Dec 22:30 d3-lite was launched three times in 40 s this
+                // way, each load gone again, and the app said "dropped" only after 51 s.
+                if (model.status == "loading" && asked.targetStatus != null && asked.targetStatus !in setOf("loading", "running")) {
+                    val said = "The Tiiny no longer loads ${model.name} (it reports it as \"${asked.targetStatus}\"), though it accepted the load: dropped without a reason. Loading it again."
+                    ApiLog.add(said, "Models", isProblem = true)
+                    toast("The Tiiny dropped ${model.name} without a reason; loading it again")
+                }
                 // By what the models really take (5.8.55), as the app's own loading does since 5.8.49.
                 val more = realExtra(model.id, asked)
                 val plan = asked.withReal(more)

@@ -204,6 +204,19 @@ fun Tools.ocr(c: DeviceClient, store: ResultStore, model: String, image: String,
     } else if (r.error().contains("endpoint not found", ignoreCase = true)) {
         // GLM-OCR isn't routed by the gateway: ask its own container (Wi-Fi/LAN only), as Tiiny Studio does.
         text = ocrDirect(c, model, image)
+    } else if (r.code >= 500) {
+        // /v1/ocr failed on the Tiiny's side without saying why (5.8.64; MiniCPM-OCR-1.0 on 17 Dec: HTTP 500 "Request
+        // failed", twice): the chat route is tried once, which until now happened only when the Tiiny named it. Whether
+        // such a model reads there wasn't known; the log says which route answered. If it doesn't, the first error stands.
+        text = try {
+            ocrByChat(c, model, image).also {
+                Learnt.setOcrByChat(model, true)
+                ApiLog.add("${short(model)}: /v1/ocr failed (HTTP ${r.code}: ${r.error().take(80)}); it read through the chat route, which is used for it from here on", "Create")
+            }
+        } catch (e: MediaException) {
+            ApiLog.add("${short(model)}: /v1/ocr failed (HTTP ${r.code}: ${r.error().take(80)}), and the chat route didn't read either (${e.message?.take(120)})", "Create", isProblem = true)
+            null
+        }
     }
     if (text == null) throw MediaException(r.error())
     val id = store.newId()

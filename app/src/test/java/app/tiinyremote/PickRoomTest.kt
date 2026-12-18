@@ -42,4 +42,20 @@ class PickRoomTest {
         assertEquals(null, Tools.pickRoomBeside(now, 45.0, support, protect))
         assertEquals(emptyList<String>(), Tools.pickRoomBeside(now, 0.0, support, protect))
     }
+
+    /**
+     * 5.8.64, with the shares of 18 Dec 2026 10:05 (from the app's log): Unlimited-Ocr needed 7% with 2% free, so 6%
+     * with the margin. The usual rule took DaisyRose (the one model that frees enough, the helper and d3 kept), which
+     * translated right after. With the translating model staying, the decision model makes way instead.
+     */
+    @Test fun theTranslatingModelStaysWhileAReaderIsLetIn() {
+        val loaded = mapOf(
+            "RadixArk/DaisyRose-27B-Turbo" to 56.0, "OpenMOSS-Team/MOSS-TTS-Nano-100M" to 0.0, "k2-fsa/OmniVoice" to 2.0,
+            "PaddlePaddle/PP-OCRv6-Medium" to 1.0, "nvidia/Parakeet-TDT-0.6B-V3" to 5.0, "Qwen/Qwen3-Embedding-0.6B" to 1.0,
+            "Qwen/Qwen3-Reranker-0.6B" to 2.0, "Qwen/Qwen3.5-9B-Turbo" to 24.0, "vllm-sr/d3-lite" to 7.0,
+        )
+        val kept = setOf("Qwen/Qwen3.5-9B-Turbo", "vllm-sr/d3-lite")
+        assertEquals(listOf("RadixArk/DaisyRose-27B-Turbo"), Tools.pickRoom(loaded, 6.0, kept))
+        assertEquals(listOf("vllm-sr/d3-lite"), Tools.pickRoomBeside(loaded, 6.0, kept, setOf("RadixArk/DaisyRose-27B-Turbo")))
+    }
 }

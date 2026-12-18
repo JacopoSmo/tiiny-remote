@@ -175,7 +175,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
             val mt = st?.npuMemTotalMb
             // TiinyOS 0.1.39 doesn't report the NPU's own memory: then show the share the loaded models take.
             val budget = s.models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
-            val memText = "Mem " + if (mu != null && mt != null) "${gbText(mu / 1024)} / ${gbText(mt / 1024)} GB" else "48 GB · ${fmt(budget, "%")} used"
+            val memText = "Mem " + if (mu != null && mt != null) "${gbText(mu / 1024)} / ${gbText(mt / 1024)} GB" else "48 GB · ${fmt(budget, "%")} registered"
             val ru = st?.ramUsedGb
             val rt = st?.ramTotalGb
             // The CPU's own memory (32 GB, the system and the apps); the models live in the NPU's 48 GB.
@@ -406,8 +406,11 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("NPU memory", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                            Text("${fmt(used, "%")} used · ${fmt((100 - used).coerceAtLeast(0.0), "%")} free", style = MaterialTheme.typography.labelLarge)
+                            // Named for what it is (5.8.64): the models' registered shares, which the Tiiny goes by when it lets
+                            // a model load. As "NPU memory … used" it stood against the measured memory: 96% beside 6.2 of 48 GB
+                            // on 18 Dec, with Qwen-Image-2.1 and MiniMax-H3-Turbo loaded and idle.
+                            Text("NPU, registered", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                            Text("${fmt(used, "%")} registered · ${fmt((100 - used).coerceAtLeast(0.0), "%")} left", style = MaterialTheme.typography.labelLarge)
                         }
                         // One bar, split per loaded model in its own colour (the dot before each name below), the rest free.
                         val track = MaterialTheme.colorScheme.surfaceVariant
@@ -424,6 +427,11 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                             if (free > 0.001f) Spacer(Modifier.weight(free))
                         }
                         if (running.isEmpty()) Text("Nothing loaded", style = MaterialTheme.typography.bodySmall)
+                        // The measured memory beside it, and why the two can differ.
+                        NpuRoom.measured(st?.npuMemUsedMb?.let { u -> st.npuMemTotalMb?.let { t -> u to t } })?.let { Text("Measured memory: $it used", style = MaterialTheme.typography.bodySmall) }
+                        Explain("Registered: the share of the NPU each loaded model claims; the Tiiny goes by it when it lets a model load, so \"left\" is what still fits. " +
+                            "Measured: the memory in use right now (the status bar's Mem). Some Create models (Qwen-Image-2.1, MiniMax-H3-Turbo) take their memory only while they work, " +
+                            "so the measured memory can be far below the registered share.")
                         val (main, helper) = chatRoles(s, studio)
                         // ⏳ → what the model is doing (who asked, what for, how long).
                         var workOf by remember { mutableStateOf<ModelInfo?>(null) }

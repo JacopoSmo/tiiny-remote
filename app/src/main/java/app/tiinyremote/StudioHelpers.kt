@@ -29,6 +29,18 @@ import app.tiinyremote.StudioViewModel.ChatSpeed
 // StudioViewModel: helpers (tags, lyrics, transcription, translation), "Edit this" and continuing songs.
 
 /**
+ * The model that translates next and so stays loaded while a reading, listening or speaking model is let in (5.8.64):
+ * the one chosen under Translate if it is loaded, else the largest loaded chat model. On 18 Dec 10:05 the reading
+ * model needed 6% of the NPU; the rule (one model that frees enough, before two small ones) unloaded DaisyRose, 56%,
+ * which translated 70 seconds later and had to be loaded again.
+ */
+internal fun StudioViewModel.translateStays(models: List<ModelInfo>): Set<String> {
+    val chosen = setting("translate.model", "")
+    val m = models.firstOrNull { it.id == chosen && it.running } ?: models.filter { it.isChat && it.running }.maxByOrNull { it.npuUsage ?: 0.0 }
+    return setOfNotNull(m?.id)
+}
+
+/**
  * Runs a helper with a model of the given kind: a loaded one if there is one, else the one picked for that tool,
  * loaded for the job (making room) with your models put back afterwards, like Tiiny Studio does.
  */
@@ -36,6 +48,9 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
     // What the caller wished for this one run (Translate's own model menus, and where "Go to job" leads).
     val (prefer, goTo) = helperWish
     helperWish = "" to ""
+    // Models that stay loaded while this one's model is let in (5.8.64): Translate's translating model, needed next.
+    val stay = helperStay
+    helperStay = emptySet()
     if (_helper.value != null) { note("Wait a moment: ${_helper.value}"); return }
     val fitting = models.filter(fits)
     // Writing helpers use the fast helper model when it's loaded.
@@ -79,7 +94,14 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
                 val c = client()
                 val p = Progress(update = { m, _ -> Work.step(m); _helper.value = m }, cancelled = { false })
                 Work.job(model.id, label.trimEnd('…', '.', ' '), goTo) {
-                    val unloaded = Tools.makeRoom(c, model.id, p)
+                    val beside = stay - model.id
+                    val unloaded = if (beside.isEmpty()) Tools.makeRoom(c, model.id, p) else try {
+                        Tools.makeRoom(c, model.id, p, protect = beside)
+                    } catch (e: Tools.NoRoomBeside) {
+                        // Not beside it: then as before, whichever makes room.
+                        ApiLog.add("${e.message}: room is made the usual way", "Models")
+                        Tools.makeRoom(c, model.id, p)
+                    }
                     try {
                         _helper.value = label
                         block(c, model.id)
@@ -93,7 +115,8 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
             free()
             onDone(out)
         } catch (e: Exception) {
-            ApiLog.add("helper failed: ${e.message}")
+            // Who failed (5.8.64): "helper failed: …" named neither the job nor the model.
+            ApiLog.add("${label.trimEnd('…', '.', ' ')} (${model.name}) failed: ${e.message}")
             note(e.message ?: e.toString())
         } finally {
             free()
@@ -233,6 +256,7 @@ fun StudioViewModel.translatePhoto(image: String, to: String, models: List<Model
         }
     }
     helperWish = reader?.id.orEmpty() to "translate"
+    helperStay = translateStays(models)
     if (vision) helperRun("Reading the photo…", "describe", models, { it.isChat && it.seesImages && (it.running || it.id == reader?.id) }, { c, m ->
         Tools.describe(c, store, m, image, "Write out all the text in this image exactly as it is, line by line, keeping the layout " +
             "(e.g. a menu's dishes with their prices). Only the text, no comments.", Progress({ _, _ -> }, { false })).text
@@ -245,6 +269,7 @@ fun StudioViewModel.translatePhoto(image: String, to: String, models: List<Model
 /** Speech for Translate: transcribed by the ASR model (loaded if needed, your models put back), then translated. */
 fun StudioViewModel.translateSpeech(audio: PickedAudio, to: String, models: List<ModelInfo>, onDone: (Pair<String, String>) -> Unit) {
     helperWish = setting("translate.listener", "").takeIf { id -> models.any { it.id == id && it.isAsr } }.orEmpty() to "translate"
+    helperStay = translateStays(models)
     helperRun("Listening…", "transcribe", models, { it.isAsr }, { c, m ->
         audio.noted(Tools.transcribe(c, store, m, audio.bytes, audio.mime, audio.name, "", Progress({ _, _ -> }, { false })).text)
     }) { text ->

@@ -506,13 +506,18 @@ object NasAgent {
      * The agent's features ("wait", "rotate"…); empty for an older agent, null when it couldn't be reached now. A
      * refused token or a changed certificate is thrown (the caller waits longer then).
      */
+    /** Why the last [features] came back with nothing (5.8.64: the reason was thrown away), or null. */
+    @Volatile var featuresWhy: String? = null
+        private set
+
     fun features(c: Connectors): Set<String>? {
         val key = c.nasUrl.trim()
         known[key]?.let { (f, at) -> if (System.currentTimeMillis() - at < 10 * 60_000) return f }
         val f = runCatching {
             val a = JSONObject(call(c, "GET", "/status", log = false).second).optJSONArray("features") ?: JSONArray()
             (0 until a.length()).map { a.optString(it) }.toSet()
-        }.getOrElse { e -> if (e.message == REFUSED || e.message == CHANGED) throw e else return null }
+        }.getOrElse { e -> if (e.message == REFUSED || e.message == CHANGED) throw e else { featuresWhy = e.message ?: e.javaClass.simpleName; return null } }
+        featuresWhy = null
         known[key] = f to System.currentTimeMillis()
         return f
     }

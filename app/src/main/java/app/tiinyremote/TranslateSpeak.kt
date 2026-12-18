@@ -128,6 +128,7 @@ fun StudioViewModel.speakTranslation(text: String, to: String, models: List<Mode
     }
     translateSpeakStop.set(false)
     helperWish = model.id to "translate"
+    helperStay = translateStays(models)
     helperRun("Speaking…", "speech", models, { it.id == model.id }, { c, m ->
         val name = m.substringAfterLast('/')
         val caps = Tools.voiceCaps(c, m)

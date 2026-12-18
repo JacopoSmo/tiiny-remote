@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.64" to listOf(
+            Item("▤", "Registered and measured, each by its name", "The status panel says \"NPU, registered\" for the models' shares, with the measured memory under the bar. Some Create models take memory only while they work."),
+            Item("↻", "A dropped load, said as it is known", "No cause is claimed any more: the Tiiny gives none. The two figures are named (registered with the model, measured before its load)."),
+            Item("🗣", "The translating model stays", "While a reading, listening or speaking model is let in for Translate, the model that translates next isn't unloaded for it.", "translate", "Translate"),
+            Item("🔍", "A reading model that fails on /v1/ocr", "The chat route is tried once; the log says which one read."),
+        ),
         "5.8.63" to listOf(
             Item("🗣", "The refused voice, repaired", "In 5.8.62 the model's own voice never took over: the app looked for \"HTTP 400\" in the Tiiny's words, which don't hold it. It now goes by the answer's status.", "translate", "Translate"),
             Item("▤", "One row under a translation", "Copy, ▶ Play again, 🗣 Say aloud and Share stand in one row, A to Z."),
