@@ -189,7 +189,9 @@ fun Tools.speech(
                     "Supertonic-3 work there; or try again on the home Wi-Fi, where the app uses the model's own port.",
             )
         }
-        throw MediaException(if (noVoice) "$e (No voice was chosen: if this model has no voice of its own, give it a speaker, a voice description or a clip.)" else e)
+        val said = if (noVoice) "$e (No voice was chosen: if this model has no voice of its own, give it a speaker, a voice description or a clip.)" else e
+        // A refusal of the request itself keeps its status (5.8.63): a caller with another voice to offer goes by it.
+        throw if (RefusedRequest.isOne(r.code)) RefusedRequest(r.code, said) else MediaException(said)
     }
     val id = store.newId()
     val file = store.saveFile(id, "speech.wav", Wav.join(wavs))

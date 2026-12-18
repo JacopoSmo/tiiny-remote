@@ -285,8 +285,23 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                         color = MaterialTheme.colorScheme.primary,
                     )
                     SelectionContainer { MarkdownText(r) }
-                    Row {
+                    // One row, A to Z (5.8.63): Copy, Play again (once something was said), Say aloud, Share; it wraps
+                    // where it doesn't fit.
+                    androidx.compose.foundation.layout.FlowRow {
                         TextButton(onClick = { clipboard.setText(AnnotatedString(r)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy the translation") }
+                        TranslateKept.spoken[mode]?.takeIf { it.file.isNotBlank() }?.let { said ->
+                            val playing = Player.playing == said.file
+                            TextButton(onClick = { runCatching { Player.toggle(st.translateSaidFile(mode)) } }) {
+                                BtnLabel(if (playing) "Stop" else "Play again", symbol = if (playing) "■" else "▶", note = "Hear what was said again, or stop it")
+                            }
+                        }
+                        // 🗣 Say aloud (5.8.62): the translation that is here, by the Speaking model chosen now (Off: as
+                        // Automatic), without translating again.
+                        val intoNow = TranslateKept.results[mode]?.third ?: to
+                        TextButton(
+                            onClick = { Player.stop(); TranslateKept.spoken.remove(mode); st.speakTranslation(r, intoNow, s.models, mode, asked = true) { said -> heard(mode, said) } },
+                            enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING)),
+                        ) { BtnLabel("Say aloud", symbol = "🗣", note = "Say this translation aloud with the Speaking model chosen above (Off: as Automatic); nothing is translated again") }
                         TextButton(onClick = {
                             runCatching {
                                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
@@ -295,22 +310,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                             }
                         }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the translation to another app") }
                     }
-                    // Said aloud (5.8.61): heard again, or why it wasn't said.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // 🗣 Say aloud (5.8.62): the translation that is here, by the Speaking model chosen now (Off: as
-                        // Automatic), without translating again.
-                        val intoNow = TranslateKept.results[mode]?.third ?: to
-                        TextButton(
-                            onClick = { Player.stop(); TranslateKept.spoken.remove(mode); st.speakTranslation(r, intoNow, s.models, mode, asked = true) { said -> heard(mode, said) } },
-                            enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING)),
-                        ) { BtnLabel("Say aloud", symbol = "🗣", note = "Say this translation aloud with the Speaking model chosen above (Off: as Automatic); nothing is translated again") }
-                        TranslateKept.spoken[mode]?.takeIf { it.file.isNotBlank() }?.let { said ->
-                            val playing = Player.playing == said.file
-                            TextButton(onClick = { runCatching { Player.toggle(st.translateSaidFile(mode)) } }) {
-                                BtnLabel(if (playing) "Stop" else "Play again", symbol = if (playing) "■" else "▶", note = "Hear what was said again, or stop it")
-                            }
-                        }
-                    }
+                    // Said aloud (5.8.61): why it wasn't said, or in whose voice.
                     TranslateKept.spoken[mode]?.let { said ->
                         if (said.why.isNotBlank()) Text("🗣 ${said.why}", style = MaterialTheme.typography.bodySmall)
                         else if (said.note.isNotBlank()) Text("🗣 ${said.note}", style = MaterialTheme.typography.bodySmall)

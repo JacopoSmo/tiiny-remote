@@ -49,12 +49,20 @@ class TranslateSpeakTest {
             assertEquals(s, TranslateSpeak.unpack(TranslateSpeak.pack(s)))
     }
 
-    /** 5.8.62: only a refusal of the request sends the model to its own voice; a fault while speaking or a Stop doesn't. */
-    @Test fun aRefusedVoiceIsToldFromAFault() {
-        assertTrue(TranslateSpeak.refused("HTTP 400: {\"error\":{\"message\":\"voice_clone requires only reference audio\"}}"))
-        assertTrue(TranslateSpeak.refused("HTTP 422: unprocessable"))
-        assertFalse(TranslateSpeak.refused("HTTP 500: The upstream TTS model failed."))
-        assertFalse(TranslateSpeak.refused("Stopped"))
-        assertFalse(TranslateSpeak.refused(null))
+    /**
+     * 5.8.63, with the Tiiny's real answer (MOSS-TTS-Nano-100M, POST /v1/audio/speech with a saved voice, 18 Dec 2026
+     * 10:57, from the app's log): the error's words hold no status, so a refusal is told by the status itself.
+     */
+    @Test fun aRefusedVoiceIsToldByItsStatusNotItsWords() {
+        val real = "{\"error\":{\"message\":\"voice_clone requires only reference audio; continuation accepts text alone or both prompt text and audio\",\"type\":\"invalid_request\"}}"
+        val reply = Reply(400, real.toByteArray())
+        assertEquals("voice_clone requires only reference audio; continuation accepts text alone or both prompt text and audio", reply.error())
+        assertFalse(reply.error().contains("400"))
+        assertTrue(RefusedRequest.isOne(reply.code))
+        assertTrue(RefusedRequest.isOne(422))
+        assertFalse(RefusedRequest.isOne(500)) // a fault while speaking: no other voice is tried
+        assertFalse(RefusedRequest.isOne(200))
+        // Still a MediaException: everything that catches those keeps working.
+        assertTrue((RefusedRequest(400, reply.error()) as Exception) is MediaException)
     }
 }

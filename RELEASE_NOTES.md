@@ -10,6 +10,17 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.18** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.63
+
+- **The refused saved voice, repaired**: 5.8.62's fallback to the model's own voice never ran. It looked for
+  "HTTP 400" in the error's text; the app's error reader gives the Tiiny's own words where the answer has some
+  ("voice_clone requires only reference audio…"), and those hold no status. The speech request now keeps the status
+  it got, and the fallback goes by that (400 or 422). The check's test uses the Tiiny's real answer of 18 Dec 10:57.
+  In Translate and in the chat's speak.
+- **One row under a translation**, A to Z: Copy, ▶ Play again (once something was said), 🗣 Say aloud, Share. In
+  5.8.62 the last two stood in a second row below.
+- The NAS agent stays at 2.9.18.
+
 ## What's new in 5.8.62
 
 - **🗣 Say aloud under every translation**: says the translation that is there, without translating again, with the
