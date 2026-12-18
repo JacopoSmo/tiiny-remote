@@ -219,6 +219,9 @@ object Wav {
     }
 }
 
+/** A recording's running time as minutes and seconds, "0:12" (5.8.61: the same in Chat and everywhere else). */
+fun recClock(seconds: Double): String = "%d:%02d".format(java.util.Locale.ROOT, (seconds / 60).toInt(), (seconds % 60).toInt())
+
 /** Plays one file at a time. `playing` is screen state, so every Play/Stop button shows the truth. */
 object Player {
     private var mp: MediaPlayer? = null

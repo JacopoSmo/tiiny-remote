@@ -243,7 +243,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "↑" to "Move up; sort direction; the previous search match",
         "↓" to "Move down; the next search match; jump to the newest message",
         "⏩" to "Answer now, beside the thinking: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS); Send now, Start now, Translate now: don't wait for what's running (asks first: it may time out, and slows that work)",
-        "↻" to "Again with more room: a cut-off or early answer once more, with twice the room (Chat, Code); Make room: a model the Tiiny dropped on a nearly full NPU is let in first; another makes way and is loaded back (the window that says so)",
+        "↻" to "Again with more room: a cut-off or early answer once more, with twice the room (Chat, Code; with pictograms only it shows as ↻ ×2, and Ask again as plain ↻); Make room: a model the Tiiny dropped on a nearly full NPU is let in first; another makes way and is loaded back (the window that says so)",
         "⤒" to "Up: to the start of this message, then message by message to the top (Chat)",
         "↶" to "Undo: a delete (the bar at the bottom), a Code round (Build or ⤓ Pull), a changed or deleted automation, a removed project file, an edited question",
         "📚" to "A big file (Code): the model reads it in parts",
@@ -540,7 +540,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             // The Tiiny is being moved to another network and the second address is still in the old one.
             Moved.altInNewNet(url, urlAlt, cur.tiinyUrl)?.let { moved ->
                 Text("The second address is still in the network the first one had.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { urlAlt = moved }) { BtnLabel("Move it: ${Moved.hostOf(moved)}", symbol = SIGN_REFRESH, note = "Put the second address into the first one's network, with the same last number; check it against the Tiiny's own before you save") }
+                TextButton(onClick = { urlAlt = moved }) { BtnLabel("Move it: ${Moved.hostOf(moved)}", symbol = SIGN_REFRESH, tag = Moved.hostOf(moved), note = "Put the second address into the first one's network, with the same last number; check it against the Tiiny's own before you save") }
             }
             Explain("Second address: a Tiiny on Wi-Fi and on a network cable has two addresses. They may be in two different networks (a Wi-Fi router of its own behind the firewall); a Wi-Fi with either address counts as home. When the first doesn't answer and the second does, with the same API key, the app (and the NAS agent) uses the second and exchanges the two here. At home with a VPN still on, an address in this Wi-Fi's own range that the VPN doesn't reach is asked over the Wi-Fi itself, past the VPN. 🔎 beside it looks for an address on this Wi-Fi that isn't the first.")
             SecretField(key, { key = it }, "API key (TiinyOS → Settings → API Key)")

@@ -347,7 +347,7 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
             },
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
             modifier = Modifier.hint("Stop recording; what you said is written into the box"),
-        ) { Text("■ ${seconds}s") }
+        ) { Text("■ ${recClock(seconds.toDouble())}") }
     } else {
         IconButton(
             onClick = {

@@ -194,7 +194,7 @@ internal fun ChatBubble(
                         ctx.startActivity(android.content.Intent.createChooser(send, "Share"))
                     }
                     // A to Z (5.8.22): ↻ Again with more room, 🔁 Another model, ⧉ Copy, Share, Translate.
-                    if (onMoreRoom != null) TextButton(onClick = onMoreRoom) { BtnLabel(moreRoomLabel, symbol = "↻", note = "The same question once more, with twice the room to think") }
+                    if (onMoreRoom != null) TextButton(onClick = onMoreRoom) { BtnLabel(moreRoomLabel, symbol = "↻", tag = "×2".takeIf { moreRoomLabel != "Ask again" }, note = "The same question once more, with twice the room to think") }
                     if (onAnother != null) TextButton(onClick = onAnother) { BtnLabel("Another model", symbol = "🔁", note = "Ask a model you pick the same question; its answer comes at the end") }
                     // Copy and Share offer the same two (5.8.26): Answer, Question and answer.
                     Box {

@@ -30,6 +30,8 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.61" to listOf(
+            Item("■", "The recording time shows everywhere", "\"■ 0:12\" while recording, in Chat, Translate and Create, with pictograms only too."),
+            Item("🏷", "Signs that say which", "With pictograms only, six buttons now show what their word carried: how many updates or downloads, which branch, address or page, and ↻ ×2 for twice the room."),
             Item("🗣", "Translate says it aloud", "A third step, Speaking model: Off, Automatic or one of your Read aloud models. For Photo, Speech and Text; ▶ Play again repeats it.", "translate", "Translate"),
         ),
         "5.8.60" to listOf(
@@ -398,7 +400,7 @@ fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -
                     for (i in list) {
                         SignText("${i.sign} ${i.title}", style = MaterialTheme.typography.titleSmall)
                         SignText(i.text, style = MaterialTheme.typography.bodySmall)
-                        i.go?.let { g -> TextButton(onClick = { Nav.request.value = g; onClose() }) { BtnLabel("Open ${i.label}", symbol = "→", note = "Go to the page where this is") } }
+                        i.go?.let { g -> TextButton(onClick = { Nav.request.value = g; onClose() }) { BtnLabel("Open ${i.label}", symbol = "→", tag = i.label, note = "Go to the page where this is") } }
                     }
                     HorizontalDivider()
                 }
