@@ -29,6 +29,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.63" to listOf(
+            Item("🗣", "The refused voice, repaired", "In 5.8.62 the model's own voice never took over: the app looked for \"HTTP 400\" in the Tiiny's words, which don't hold it. It now goes by the answer's status.", "translate", "Translate"),
+            Item("▤", "One row under a translation", "Copy, ▶ Play again, 🗣 Say aloud and Share stand in one row, A to Z."),
+        ),
         "5.8.62" to listOf(
             Item("🗣", "Say aloud, whenever you like", "Under every translation: says the one that is there, without translating again. With Speaking model on Off it speaks as Automatic does.", "translate", "Translate"),
             Item("🗣", "A refused voice no longer stops it", "A model that doesn't take your saved voice (MOSS-TTS-Nano) speaks in its own; a line says so. In Translate and in the chat's speak."),

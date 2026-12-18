@@ -75,8 +75,6 @@ object TranslateSpeak {
     internal fun unpack(s: String): Said = runCatching { org.json.JSONObject(s) }.getOrNull()
         ?.let { Said(it.optString("file"), it.optBoolean("live"), it.optString("why"), it.optString("note")) } ?: Said(why = "Not said aloud.")
 
-    /** A refusal of the request itself (the voice sent along), not a fault while speaking. */
-    fun refused(message: String?) = message != null && Regex("HTTP 4(00|22)\\b").containsMatchIn(message)
 }
 
 /**
@@ -92,10 +90,11 @@ fun StudioViewModel.speakSaved(c: DeviceClient, model: String, text: String, cap
     if (clip != null && wanted && !Learnt.noClone(model)) {
         try {
             return Tools.speech(c, store, model, text, null, null, clip.first, clip.second, lang, "", p) to false
-        } catch (e: MediaException) {
-            if (!TranslateSpeak.refused(e.message)) throw e
+        } catch (e: RefusedRequest) {
+            // By the status the request itself got (400 or 422), not by the error's wording: until 5.8.63 this looked for
+            // "HTTP 400" in the message, which the Tiiny's own words never hold, so the fallback never ran.
             Learnt.setNoClone(model, true)
-            ApiLog.add("${model.substringAfterLast('/')} refused the saved voice (${e.message?.take(160)}): it speaks in its own voice, now and from here on", "Create")
+            ApiLog.add("${model.substringAfterLast('/')} refused the saved voice (HTTP ${e.code}: ${e.message?.take(160)}): it speaks in its own voice, now and from here on", "Create")
         }
     }
     // The model's own voice: its first built-in one, or none named (some speak without).

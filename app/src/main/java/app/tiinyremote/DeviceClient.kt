@@ -33,7 +33,18 @@ class Reply(val code: Int, val bytes: ByteArray) {
     }
 }
 
-class MediaException(message: String) : Exception(message)
+open class MediaException(message: String) : Exception(message)
+
+/**
+ * The Tiiny refused the request as it was sent (HTTP 400 or 422), with the status kept (5.8.63). The message alone
+ * doesn't say it: Reply.error() gives the Tiiny's own words where the answer has some ("voice_clone requires only
+ * reference audio…"), and "HTTP 400" stands in it only when it has none.
+ */
+class RefusedRequest(val code: Int, message: String) : MediaException(message) {
+    companion object {
+        fun isOne(code: Int) = code == 400 || code == 422
+    }
+}
 
 /** False once a Tiiny refused app_id on /v1/systemone (then those requests go without it). */
 @Volatile private var systemOneNamed = true
