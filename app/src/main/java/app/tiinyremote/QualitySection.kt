@@ -336,7 +336,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
     if (missing.isEmpty() && selfGraded) {
         if (second != null && grader != null) Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { if (nas) t.qualityOnNas(emptyList(), grader, night = false, again = lq, judge2 = second) else t.phoneStart("The grading") { t.qualityTest(emptyList(), grader, lq, second) } }) {
-                BtnLabel("Grade them by ${second.name}", symbol = SIGN_REFRESH, note = "The grader's own answers, graded by a second model")
+                BtnLabel(/* shown beside: the line above names it */ "Grade them by ${second.name}", symbol = SIGN_REFRESH, note = "The grader's own answers, graded by a second model")
             }
             TonightButton(onClick = { t.qualityOnNas(emptyList(), grader, night = true, again = lq, judge2 = second) })
         }

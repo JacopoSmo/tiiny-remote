@@ -167,7 +167,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                if (missing.isNotEmpty()) OutlinedButton(onClick = { ask = missing }) { BtnLabel("Download missing (${missing.size})", symbol = "⤓", note = "Download the recommended models you don't have yet; asks first") }
+                if (missing.isNotEmpty()) OutlinedButton(onClick = { ask = missing }) { BtnLabel("Download missing (${missing.size})", symbol = "⤓", tag = "${missing.size}", note = "Download the recommended models you don't have yet; asks first") }
                 Explain("Update with the Tiiny's AI: " + (reviewer?.let { "${it.name} reads the Store's list and decides anew, in the background (several minutes; other models are put back afterwards), or 🌙 tonight on the NAS (the phone needn't stay on)." }
                         ?: "needs a chat model on the Tiiny."), modifier = Modifier.padding(top = 6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -590,7 +590,7 @@ fun AppRoot(vm: MainViewModel) {
             },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = { vm.answerFaultWarn("first") }) { BtnLabel("Unload ${w.other.name} first", symbol = "⊘", note = "The safe way: they then work one after the other") }
+                    TextButton(onClick = { vm.answerFaultWarn("first") }) { BtnLabel(/* shown beside: the window's text names it */ "Unload ${w.other.name} first", symbol = "⊘", note = "The safe way: they then work one after the other") }
                     TextButton(onClick = { vm.answerFaultWarn("anyway") }) { BtnLabel("Load anyway", symbol = "▶", note = "Load both, though this pair faulted together before") }
                     TextButton(onClick = { vm.answerFaultWarn("silence") }) { BtnLabel("Don't warn again", symbol = "✓", note = "Load both, and stop asking about this pair") }
                 }

@@ -274,7 +274,7 @@ internal fun AudioInput(
                     val wav = recorder.stop()
                     recording = false
                     onAudio(PickedAudio(wav, "audio/wav", "recording.wav", wav.size / 32000.0))
-                }, text = "Stop (%.0f s)".format(java.util.Locale.ENGLISH, seconds), note = "Stop recording and use what was recorded")
+                }, text = "Stop (${recClock(seconds)})", note = "Stop recording and use what was recorded", tag = recClock(seconds)) // the time shows with pictograms only too (5.8.61)
                 Explain("A recording can be 20 minutes long; it stops by itself there.")
             } else {
                 // A–Z: File, Gallery, Record.

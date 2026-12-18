@@ -150,7 +150,7 @@ fun DangerButton(
 
 /** The one red Stop, for everything that makes or fetches something: chat, results, code, tests, downloads. */
 @Composable
-fun StopButton(onClick: () -> Unit, modifier: Modifier = Modifier, text: String = "Stop", note: String? = null) {
+fun StopButton(onClick: () -> Unit, modifier: Modifier = Modifier, text: String = "Stop", note: String? = null, tag: String? = null) {
     androidx.compose.material3.TextButton(
         onClick = onClick,
         modifier = modifier,
@@ -158,7 +158,7 @@ fun StopButton(onClick: () -> Unit, modifier: Modifier = Modifier, text: String 
             containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
             contentColor = MaterialTheme.colorScheme.error,
         ),
-    ) { BtnLabel(text, symbol = "■", note = note) }
+    ) { BtnLabel(text, symbol = "■", note = note, tag = tag) } // tag: what must show with pictograms only too (a recording's time)
 }
 
 /**
