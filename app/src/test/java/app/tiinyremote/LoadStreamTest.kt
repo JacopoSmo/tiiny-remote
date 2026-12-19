@@ -83,7 +83,8 @@ class LoadStreamTest {
     @Test fun theDroppedLoadsMessageCarriesTheReason() {
         val plain = NpuRoom.dropped("d3-lite", 50.0, null, false)
         assertTrue(plain.startsWith("The Tiiny stopped loading d3-lite without giving a reason"))
-        assertTrue(plain, "one that is still loading goes first" in plain)
+        // On a nearly full NPU the message also says how the Tiiny makes room (NpuRoomTest has that case).
+        assertTrue(NpuRoom.dropped("d3-lite", 99.0, null, false), "one that is still loading goes first" in NpuRoom.dropped("d3-lite", 99.0, null, false))
         val said = NpuRoom.dropped("d3-lite", 50.0, null, false, "another load pushed it out")
         assertTrue(said, said.startsWith("The Tiiny stopped loading d3-lite: it accepted the load, then dropped the model. Why: another load pushed it out."))
         assertEquals("The Tiiny stopped loading d3-lite: x.", NpuRoom.droppedShort("d3-lite", 50.0, null, "x"))
