@@ -343,6 +343,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val readyFailAt = HashMap<String, Long>()
     /** How often a model went through two failed loads in a row: after the second such round it waits until something changes. */
     private val readyRounds = HashMap<String, Int>()
+    /** A start that failed for lack of memory: when, beside which loaded models, with how much free NPU memory. */
+    private class StartFailed(val at: Long, val beside: Set<String>, val freeGb: Double?, var said: Boolean = false)
+    private val startFailed = HashMap<String, StartFailed>()
     private var readyFailedBeside = emptySet<String>()
     /** The models "no room" was said for: once each, until there's room for it again (not every minute). */
     private val readyNoRoom = HashSet<String>()
@@ -413,6 +416,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else keptModel(task, models.filter { kind(it) && it.id !in _state.value.unavailable }, st.keepPicks)?.let { what to it }
         }) { RealShare.of(it.second.id, it.second.npuUsage) }
         for ((what, m) in due) {
+            // Its start just failed for lack of memory, whoever asked for it (5.8.75): not again until a model is
+            // unloaded or more memory is free. On 19 Dec Always ready loaded d3-lite 30 s after two such failures
+            // from the Models page, and it failed a third time.
+            LoadStream.failedStartAt(m.id)?.let { at ->
+                if (at > (startFailed[m.id]?.at ?: 0L)) startFailed[m.id] = StartFailed(at, loadedNow, NpuRoom.freeGb(Stats.npuMem))
+            } ?: startFailed.remove(m.id)
+            startFailed[m.id]?.let { f ->
+                if (NpuRoom.retryStart(f.beside, loadedNow, f.freeGb, NpuRoom.freeGb(Stats.npuMem))) { startFailed.remove(m.id); LoadStream.forgetFailedStart(m.id); return@let }
+                if (!f.said) {
+                    f.said = true
+                    ApiLog.add("Always ready: not loading ${m.name} again now: its start just failed for lack of free NPU memory. It loads once a model is unloaded or more memory is free.", "Models", isProblem = true)
+                }
+            }
+            if (startFailed.containsKey(m.id)) continue
             if ((readyFails[m.id] ?: 0) >= 2) {
                 if ((readyRounds[m.id] ?: 0) >= 2) continue // until something changes (above)
                 if (now - (readyFailAt[m.id] ?: 0L) < 30 * 60_000L) continue
@@ -543,7 +560,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val said = NpuRoom.dropped(m.name, fill, mem, before, reason)
             ApiLog.add(said, "Models", isProblem = true)
             // What the Tiiny's own model log says about it (5.8.73), a few seconds later, in the log.
-            ModelLogs.afterDrop(DeviceClient(settings.tiinyUrl, settings.apiKey), id)
+            ModelLogs.afterDrop(DeviceClient(settings.tiinyUrl, settings.apiKey), id, LoadStream.startupOf(id))
             // The window with ↻ Make room (5.8.57): once per model until it has loaded, not at every retry of
             // Always ready. Else the short note, as before.
             if (NpuRoom.nearlyFull(fill, mem) && droppedShown.add(id) && _state.value.dropped == null) {
@@ -730,6 +747,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val said = "The Tiiny no longer loads ${model.name} (it reports it as \"${asked.targetStatus}\"), though it accepted the load: " + (LoadStream.reason(model.id) ?: "it gave no reason") + ". Loading it again."
                     ApiLog.add(said, "Models", isProblem = true)
                     toast("The Tiiny dropped ${model.name}; loading it again")
+                }
+                // Already loaded or loading by the Tiiny's own word (5.8.75): said, and no load sent. A second tap on
+                // 19 Dec sent a load for a running model.
+                NpuRoom.alreadyThere(model.name, asked.targetStatus)?.let { said ->
+                    ApiLog.add("$said: no load sent", "Models")
+                    toast(said)
+                    TiinyApi.invalidate()
+                    return@launch
                 }
                 // By what the models really take (5.8.55), as the app's own loading does since 5.8.49.
                 val more = realExtra(model.id, asked)

@@ -192,4 +192,23 @@ class NpuRoomTest {
             RoomHold.swapping = false
         }
     }
+
+    /** 19 Dec 2026: d3-lite failed to start with 6.4 GB free beside seven models; Always ready tried again 30 s later. */
+    @Test fun afterAFailedStartNoRetryUntilSomethingChanges() {
+        val beside = setOf("daisy", "helper", "parakeet")
+        assertFalse(NpuRoom.retryStart(beside, beside, 6.4, 6.4))
+        assertFalse(NpuRoom.retryStart(beside, beside + "other", 6.4, 7.9))
+        assertTrue(NpuRoom.retryStart(beside, setOf("daisy", "parakeet"), 6.4, 6.4))   // the helper was unloaded
+        assertTrue(NpuRoom.retryStart(beside, beside, 6.4, 8.4))                        // 2 GB more free
+        assertFalse(NpuRoom.retryStart(beside, beside, null, 30.0))                     // not known then: only an unload counts
+        assertTrue(NpuRoom.retryStart(emptySet(), emptySet(), 40.0, 40.0))              // nothing was loaded: it wasn't the others
+        assertEquals(6.4, NpuRoom.freeGb(42496.0 to 49049.6)!!, 0.01)
+    }
+
+    @Test fun aTapOnAModelThatIsThereSaysSo() {
+        assertEquals("d3-lite is already loaded", NpuRoom.alreadyThere("d3-lite", "running"))
+        assertEquals("d3-lite is loading already", NpuRoom.alreadyThere("d3-lite", "loading"))
+        assertNull(NpuRoom.alreadyThere("d3-lite", "downloaded"))
+        assertNull(NpuRoom.alreadyThere("d3-lite", null))
+    }
 }

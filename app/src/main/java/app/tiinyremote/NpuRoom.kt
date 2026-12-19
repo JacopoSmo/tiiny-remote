@@ -34,6 +34,24 @@ object NpuRoom {
     fun nearlyFull(registeredWith: Double, mem: Pair<Double, Double>?): Boolean =
         registeredWith >= NEARLY_FULL || (measuredPct(mem) ?: 0.0) >= NEARLY_FULL
 
+    /** Free NPU memory in GB from the Tiiny's (used, total) in MB; null unknown. */
+    fun freeGb(mem: Pair<Double, Double>?): Double? = mem?.let { (used, total) -> (total - used) / 1024.0 }
+
+    /**
+     * After a start that failed for lack of memory: is another try by itself worth it? Yes once one of the models
+     * loaded then ([beside]) is gone, or at least 2 GB more are free than then. (Nothing was loaded then: yes, it
+     * wasn't the others.)
+     */
+    fun retryStart(beside: Set<String>, loadedNow: Set<String>, freeThen: Double?, freeNow: Double?): Boolean =
+        beside.isEmpty() || beside.any { it !in loadedNow } || (freeThen != null && freeNow != null && freeNow >= freeThen + 2.0)
+
+    /** A tap on Load for a model the Tiiny reports as running or loading: what to say instead of loading; else null. */
+    fun alreadyThere(name: String, tiinyStatus: String?): String? = when (tiinyStatus) {
+        "running" -> "$name is already loaded"
+        "loading" -> "$name is loading already"
+        else -> null
+    }
+
     /** One set of models, whatever their order. */
     fun setKey(ids: Collection<String>): String = ids.map { it.substringAfterLast('/') }.distinct().sorted().joinToString("|")
 

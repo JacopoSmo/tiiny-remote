@@ -87,7 +87,7 @@ object LoadStream {
     }
 
     /** How a load ended on the stream. [success] null: the stream broke before "done". [words]: why it failed, "" unknown. */
-    class End(val at: Long, val success: Boolean?, val words: String)
+    class End(val at: Long, val success: Boolean?, val words: String, val startup: String = "")
 
     private val ends = ConcurrentHashMap<String, End>()
     private val saidFull = AtomicBoolean(false)
@@ -98,6 +98,15 @@ object LoadStream {
      * Why the load of [id] failed, in words, when its stream said so in the last 10 minutes; null when it worked,
      * is still going on, or the stream broke without a word. The next load of the same model starts afresh.
      */
+    /** The Tiiny's own id of the load of [id] that the stream last ended for ("startup_session_id"); "" unknown. */
+    fun startupOf(id: String): String = ends[id]?.takeIf { System.currentTimeMillis() - it.at < 600_000 }?.startup.orEmpty()
+
+    /** When a start of [id] last failed (a failed start, not a refusal or a push-out), by this phone's clock; null: none, or it has loaded since. */
+    fun failedStartAt(id: String): Long? = ends[id]?.takeIf { it.success == false && it.words.startsWith(FAILED_START) }?.at
+
+    /** The failed start of [id] is dealt with (something changed since): [failedStartAt] no longer holds it. */
+    fun forgetFailedStart(id: String) { ends.remove(id) }
+
     fun reason(id: String): String? = ends[id]?.takeIf { System.currentTimeMillis() - it.at < 600_000 && it.success == false && it.words.isNotBlank() }?.words
 
     /** How a start went: [streamed] false = load by the plain route; [refused] the Tiiny's reason when it said no at once. */
@@ -181,14 +190,15 @@ object LoadStream {
                     d.interrupted -> interruptedWords(d.reason)
                     else -> lastError?.let { errorWords(it) } ?: errorWords(d)
                 }
-                ends[id] = End(System.currentTimeMillis(), ok, words)
+                val startup = (d ?: last)?.o?.takeIf { !it.isNull("startup_session_id") }?.optString("startup_session_id").orEmpty()
+                ends[id] = End(System.currentTimeMillis(), ok, words, startup)
                 TiinyApi.invalidate()
                 when (ok) {
                     true -> ApiLog.add("Load stream, $name: loaded in $secs s ($events events).", "Models", isProblem = false)
                     false -> {
                         ApiLog.add("Load stream, $name: not loaded after $secs s: $words.", "Models", isProblem = true)
                         // What the Tiiny's own model log says (5.8.73); not for an unload someone asked for.
-                        if (d?.reason != "explicit_unload") ModelLogs.afterDrop(c, id)
+                        if (d?.reason != "explicit_unload") ModelLogs.afterDrop(c, id, startup)
                     }
                     null -> ApiLog.add("Load stream, $name: the stream ended after $secs s without \"done\"" + (broke?.let { " (the connection broke: ${it.message})" } ?: "") +
                         "; whether the model loads shows in the model list. Its last event in full: ${last?.raw}", "Models", isProblem = true)
