@@ -93,6 +93,8 @@ def tiiny_watch_tick():
         prev = TIINY_SEEN.setdefault(url, {"up": None, "models": frozenset(), "misses": 0, "fault": None})
         try:
             st = tiiny("/api/v1/npu/status", timeout=10, retries=False)
+            # Handed to the telemetry row of this same round (2.9.22), so the Tiiny isn't asked twice in a second.
+            WATCH_STATUS.update(app=app, s=st, at=time.monotonic())
             r = tiiny("/api/v1/models/running", timeout=15, retries=False)
             inst = r.get("instances") or {}
             # Loading counts as loaded: a model the phone is swapping in isn't a restart.
@@ -328,6 +330,19 @@ def run_check(app, push=False):
     return r
 
 
+# The status the watcher just read, for the telemetry row that follows it: {"app", "s", "at" (monotonic)}.
+WATCH_STATUS = {"app": None, "s": None, "at": 0.0}
+
+
+def watch_status_fresh():
+    """The watcher's status reading of the last 5 s for the Tiiny the telemetry asks (the normal app's first), or None."""
+    cs = configs()
+    app = next((a for a in sorted(cs, key=lambda a: (a != "normal", a)) if ((cs[a] or {}).get("tiiny") or {}).get("url")), None)
+    if app is not None and WATCH_STATUS["app"] == app and isinstance(WATCH_STATUS["s"], dict) and time.monotonic() - WATCH_STATUS["at"] < 5:
+        return WATCH_STATUS["s"]
+    return None
+
+
 def watch_loop():
     while True:
         try:
@@ -340,7 +355,7 @@ def watch_loop():
             log(f"Night check: {e}")
         try:
             # Once a minute, whatever this loop's own pace (every 15 s while the NPU is busy: temps_loop asks then).
-            telemetry_round()
+            telemetry_round(status=watch_status_fresh())
         except Exception as e:  # noqa: BLE001
             log(f"Telemetry: {e}")
         time.sleep(WATCH_EVERY_S)
@@ -361,18 +376,19 @@ TELEMETRY_COLS = ("t", "hot", "npu", "npu_mem", "cpu", "ram", "models", "w")
 TELEMETRY_DUE_LOCK = threading.Lock()
 
 
-def telemetry_round(now=None):
+def telemetry_round(now=None, status=None):
     """A row when one is due (2.9.21): every 15 s while the NPU is busy, once a minute when it idles. "Busy" is the rule
     the temperatures are read by (temp_pause), so every curve of the graph has the pace of the readings. Asked by the
     watcher's loop (once a minute) and the temperatures' loop (at their pace); whichever comes first writes the row.
-    True when a row was asked for."""
+    [status]: the Tiiny's status the caller has just read (2.9.22), used instead of asking again. True when a row was
+    asked for."""
     now = time.time() if now is None else now
     need = TEMP_BUSY_S - 3 if temp_pause() <= TEMP_BUSY_S else 55
     with TELEMETRY_DUE_LOCK:
         if now - TELEMETRY.get("last", 0) < need:
             return False
         TELEMETRY["last"] = now
-    telemetry_tick()
+    telemetry_tick(status) if status is not None else telemetry_tick()
     return True
 
 
@@ -397,13 +413,14 @@ def telemetry_rows():
         return TELEMETRY["rows"]
 
 
-def telemetry_sample():
-    """One reading of the Tiiny's own status (read-only, one short request) with the temperatures already read."""
+def telemetry_sample(status=None):
+    """One reading of the Tiiny's own status (read-only, one short request) with the temperatures already read.
+    [status]: a reading the caller made a moment ago; the Tiiny isn't asked again then."""
     t = int(time.time())
     hot = None
     if TEMPS["state"] == "ready" and t - TEMPS["at"] < 3 * TEMP_EVERY_S and TEMPS["now"]:
         hot = max(TEMPS["now"].values())
-    s = tiiny("/api/v1/npu/status", timeout=8, retries=False)
+    s = status if isinstance(status, dict) else tiiny("/api/v1/npu/status", timeout=8, retries=False)
     dev = (s.get("devices") or [{}])[0] if isinstance(s.get("devices"), list) and s.get("devices") else {}
 
     def num(v):
@@ -425,7 +442,7 @@ def telemetry_sample():
             num((s.get("memory") or {}).get("usage_percent")), models, num(dev.get("power_w"))]
 
 
-def telemetry_tick():
+def telemetry_tick(status=None):
     """Called when a row is due (telemetry_round). Off without a Tiiny, or when the app's setup says "telemetry": false. A miss costs that
     minute's row and nothing more (2.9.12): it rested an hour after three misses, and a Tiiny that restarted or was
     locked for three minutes left an hour's gap in the graph. One short request a minute to a Tiiny that is off is
@@ -439,7 +456,7 @@ def telemetry_tick():
         return
     now = time.time()
     try:
-        row = telemetry_sample()
+        row = telemetry_sample(status)
     except Exception as e:  # noqa: BLE001 (the Tiiny off, locked or busy: no row for this minute)
         TELEMETRY["fails"] += 1
         if TELEMETRY["fails"] == 3:
@@ -673,7 +690,8 @@ def alert_tell(title, text):
 
 def alert_tick(now=None):
     """One round: heat from the temperatures just read, the NPU's load from the Tiiny's status (one short read-only
-    request, only when an NPU mark is set). Off, or no Tiiny: nothing is asked."""
+    request, only when an NPU mark is set). Off, or no Tiiny: nothing is asked. Returns the status it read, if any,
+    for the telemetry row of the same round (2.9.22)."""
     now = time.time() if now is None else now
     cs = configs()
     app = next((a for a in sorted(cs, key=lambda a: (a != "normal", a)) if ((cs[a] or {}).get("tiiny") or {}).get("url")), None)
@@ -720,7 +738,7 @@ def alert_tick(now=None):
     dev = (s.get("devices") or [{}])[0] if isinstance(s.get("devices"), list) and s.get("devices") else {}
     util = dev.get("util_percent")
     if not isinstance(util, (int, float)) or isinstance(util, bool):
-        return  # no reading (the Tiiny restarting): neither busy nor quiet
+        return None  # no reading (the Tiiny restarting): neither busy nor quiet
     ALERT["util"], ALERT["util_at"], ALERT["why"] = float(util), now, ""
     # Whose work: the agent's own job, the app's (it said so in the last 90 s), or every task the Tiiny lists carries
     # one of their names. A task without a name (another program, or Tiiny's own apps) makes it somebody else's.
@@ -742,3 +760,4 @@ def alert_tick(now=None):
                        f"The NPU went quiet at {alert_clock(since)} (now {value:.0f} %).")
     if ALERT["above_row"] is not None and util > (ALERT["above_row"].get("peak") or 0):
         ALERT["above_row"]["peak"] = round(float(util), 1)
+    return s

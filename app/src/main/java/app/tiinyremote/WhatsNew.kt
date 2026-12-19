@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.70" to listOf(
+            Item("🏠", "A lighter NAS agent", "Agent 2.9.22 asks the Tiiny for its status once per round, not two or three times in a second, and asks for the model list without a detour. Update: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
+            Item("▤", "Notes in the status panel", "A long press on a button in the status panel shows its note at the top of the panel."),
+            Item("🪙", "How much of a long prompt was reused", "For a prompt of 4,000 tokens or more the log says how many the Tiiny reused from the request before.", "activity", "Activity"),
+        ),
         "5.8.69" to listOf(
             Item("📈", "Telemetry at the pace of the load", "While the NPU is busy the NAS agent keeps a reading every 15 seconds for every curve, not one a minute. Needs agent 2.9.21.", "activity", "Activity"),
             Item("⛶", "Notes in front of the full view", "A long press on a button in the full view of a result, the 3D view, Edit a part of an image or Code's preview shows its note there, not behind the window."),

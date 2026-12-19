@@ -81,15 +81,33 @@ fun NoteInline() {
  */
 @Composable
 fun NoteInFullScreen() {
-    DisposableEffect(Unit) {
-        NoteLayer.fullScreen.value++
-        onDispose { NoteLayer.fullScreen.value-- }
-    }
+    NoteWindowOpen()
     val n by NoteLayer.current.collectAsState()
     val note = n ?: return
     Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 72.dp), contentAlignment = Alignment.BottomCenter) {
         Bubble(note, Modifier.widthIn(max = 520.dp))
     }
+}
+
+/** While this is shown, a window shows the bubble itself and the page's copy stays away. */
+@Composable
+private fun NoteWindowOpen() {
+    DisposableEffect(Unit) {
+        NoteLayer.fullScreen.value++
+        onDispose { NoteLayer.fullScreen.value-- }
+    }
+}
+
+/**
+ * The bubble at the top of the status panel (5.8.70): the panel drops from the status bar over up to 85% of the
+ * screen's height, and the page's bubble at the bottom could lie under it.
+ */
+@Composable
+fun NoteInPanel() {
+    NoteWindowOpen()
+    val n by NoteLayer.current.collectAsState()
+    val note = n ?: return
+    Bubble(note, Modifier.fillMaxWidth().padding(8.dp))
 }
 
 /** The bubble on the page: at the bottom, above the system's bar. Not while one of the app's windows shows it. */

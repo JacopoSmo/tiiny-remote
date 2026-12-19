@@ -288,15 +288,16 @@ def temps_loop():
         except Exception as e:
             log(f"Temperatures: {e}")
         # The alerts (2.9.20), at the same pace: heat from the reading just made, the NPU's load from its status.
+        seen = None
         try:
-            alert_tick()
+            seen = alert_tick()
         except Exception as e:  # noqa: BLE001 (said once per kind of failure; the next round tries again)
             if ALERT.get("why") != str(e)[:120]:
                 ALERT["why"] = str(e)[:120]
                 log(f"Alerts: {str(e)[:200]}")
         # The graph's row at the same pace (2.9.21): every 15 s while the NPU is busy, once a minute otherwise.
         try:
-            telemetry_round()
+            telemetry_round(status=seen)
         except Exception as e:  # noqa: BLE001 (the watcher's loop asks again within the minute)
             log(f"Telemetry: {e}")
         # In steps of 5 s, so a Tiiny that starts working is read sooner than the minute just begun.
