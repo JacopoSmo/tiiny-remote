@@ -3,7 +3,7 @@ package app.tiinyremote
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** ⤒ ⇓ on a page that scrolls as one piece (5.8.67): where one press goes. */
+/** ⤒ ⤓ on a page that scrolls as one piece (5.8.67): where one press goes. */
 class JumpMathTest {
     private val marks = listOf(0, 400, 1500, 2600)
 

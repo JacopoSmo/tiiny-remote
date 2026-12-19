@@ -359,7 +359,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
             }
         }
     }
-    JumpButtons(modelList, "model") // ⤒ ⇓ (5.8.67): one model up or down; twice quickly, top or end
+    JumpButtons(modelList, "model") // ⤒ ⤓ (5.8.67): one model up or down; twice quickly, top or end
     }
     deleteM?.let { m ->
         ScaledAlertDialog(

@@ -93,14 +93,14 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
             TextButton(enabled = !tooBig, modifier = Modifier.whyOff(off(tooBig to DownloadRoom.WHY_OFF)), onClick = {
                 ids.forEach { shop.download(it, shop.nameOf(it)) }
                 onClose()
-            }) { BtnLabel("Download", symbol = "⤓", note = "Start: the Tiiny downloads it over its own Wi-Fi") }
+            }) { BtnLabel("Download", symbol = "⇓", note = "Start: the Tiiny downloads it over its own Wi-Fi") }
         },
         dismissButton = { TextButton(onClick = onClose) { BtnLabel("Cancel", symbol = "✕") } },
     )
 }
 
 /**
- * The recommended set as a table: one row per task, the model, why, and ✓ (on the Tiiny), ⤓ (downloadable) or …
+ * The recommended set as a table: one row per task, the model, why, and ✓ (on the Tiiny), ⇓ (downloadable) or …
  * (downloading). Download all missing; and Update with the Tiiny's AI, which reviews the Store anew in the background.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,7 +129,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
         NoteInline()
             Column(Modifier.weight(1f, fill = false).heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
                 Text(
-                    "As of ${set.asOf} · by ${set.by}. ✓ on your Tiiny · ⤓ tap to download · … downloading.",
+                    "As of ${set.asOf} · by ${set.by}. ✓ on your Tiiny · ⇓ tap to download · … downloading.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 for (t in Recs.TASKS) {
@@ -160,14 +160,14 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                             when {
                                 have -> Text("✓", color = MaterialTheme.colorScheme.primary)
                                 loading -> Text("…")
-                                shop?.storeModel(r.id) != null -> TextButton(onClick = { ask = listOf(r.id) }, modifier = Modifier.hint("Download")) { Text("⤓") }
+                                shop?.storeModel(r.id) != null -> TextButton(onClick = { ask = listOf(r.id) }, modifier = Modifier.hint("Download")) { Text("⇓") }
                                 else -> Text("–", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                if (missing.isNotEmpty()) OutlinedButton(onClick = { ask = missing }) { BtnLabel("Download missing (${missing.size})", symbol = "⤓", tag = "${missing.size}", note = "Download the recommended models you don't have yet; asks first") }
+                if (missing.isNotEmpty()) OutlinedButton(onClick = { ask = missing }) { BtnLabel("Download missing (${missing.size})", symbol = "⇓", tag = "${missing.size}", note = "Download the recommended models you don't have yet; asks first") }
                 Explain("Update with the Tiiny's AI: " + (reviewer?.let { "${it.name} reads the Store's list and decides anew, in the background (several minutes; other models are put back afterwards), or 🌙 tonight on the NAS (the phone needn't stay on)." }
                         ?: "needs a chat model on the Tiiny."), modifier = Modifier.padding(top = 6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -336,7 +336,7 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                         (m?.sizeBytes?.takeIf { it > 0 } ?: store?.sizeBytes?.takeIf { it > 0 })?.let { "%.1f GB".format(java.util.Locale.ROOT, it / 1e9) },
                         m?.loadTimeSec?.let { "loads in about $it s" },
                         (m?.versionLabel ?: store?.versionLabel)?.ifBlank { null }?.let { "version $it" },
-                    ).joinToString(" · ") + "." + if (m == null) " Not on your Tiiny yet (⤓ in the list downloads it)." else "",
+                    ).joinToString(" · ") + "." + if (m == null) " Not on your Tiiny yet (⇓ in the list downloads it)." else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 onAll?.let { TextButton(onClick = it) { BtnLabel("All recommended models", symbol = "👍", note = "The whole list of recommendations, and why each was picked") } }

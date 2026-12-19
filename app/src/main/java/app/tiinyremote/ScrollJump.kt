@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /**
- * Where ⤒ and ⇓ go in a page that scrolls as one piece (5.8.67): to the section start above or below, by the starts
+ * Where ⤒ and ⤓ go in a page that scrolls as one piece (5.8.67): to the section start above or below, by the starts
  * the page knows ([marks], in scroll pixels); without any, nine tenths of a screen.
  */
 object JumpMath {
@@ -44,7 +44,7 @@ object JumpMath {
 }
 
 /**
- * ⤒ ⇓ at the bottom right of a long page (5.8.67; Chat alone had such buttons before, each with one press). One press:
+ * ⤒ ⤓ at the bottom right of a long page (5.8.67; Chat alone had such buttons before, each with one press). One press:
  * one section up or down ([what] names it in the long-press note). Two quick presses: to the top or to the end. Each
  * shows only while there is something in its direction. To tell two presses from one, a single press acts after the
  * double-press time (about 0.3 s).
@@ -58,7 +58,7 @@ fun BoxScope.JumpButtons(
     val scope = rememberCoroutineScope()
     Column(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp + lift), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (canUp) JumpButton("⤒", "Up: one $what. Press twice quickly: to the top", { scope.launch { onUp() } }, { scope.launch { onTop() } })
-        if (canDown) JumpButton("⇓", "Down: one $what. Press twice quickly: to the end", { scope.launch { onDown() } }, { scope.launch { onBottom() } })
+        if (canDown) JumpButton("⤓", "Down: one $what. Press twice quickly: to the end", { scope.launch { onDown() } }, { scope.launch { onBottom() } })
     }
 }
 

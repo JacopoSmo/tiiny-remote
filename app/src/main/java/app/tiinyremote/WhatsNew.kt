@@ -29,10 +29,15 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.68" to listOf(
+            Item("📟", "A console for Code's preview", "📟 Console in the preview shows what the page's JavaScript wrote: console.log, warnings, errors and uncaught exceptions with file and line. ↳ puts the errors into the request box.", "code", "Code"),
+            Item("⤓", "⤒ ⤓ for long pages, a cloud for Download", "Down a long page is now ⤓, the mirror of ⤒. Download, save to the phone and Pull show a cloud with an arrow: ⇓.", "activity", "Activity"),
+            Item("❓", "The ? pages read more easily", "The models they name stand in bold, and the long sentences are split into shorter ones."),
+        ),
         "5.8.67" to listOf(
             Item("🔔", "Alerts for the NPU", "Beside heat: a notification when the NPU has been above a mark, or below one, for a time you set. Both start off. Your own work is left out unless you want it.", "settings", "Settings"),
             Item("🏠", "The NAS agent watches", "With agent 2.9.20 and ntfy, alerts come with the app closed, and 📈 Telemetry marks each alarm on its graph.", "activity", "Activity"),
-            Item("⤒", "Up and down long pages", "⤒ and ⇓ at the bottom right of Chat, Code, the log, Translate, results, Automate and the models: one press moves one message or entry, two quick presses go to the top or the end.", "activity", "Activity"),
+            Item("⤒", "Up and down long pages", "⤒ and ⤓ at the bottom right of Chat, Code, the log, Translate, results, Automate and the models: one press moves one message or entry, two quick presses go to the top or the end.", "activity", "Activity"),
             Item("🔍", "Memory for two reading models", "GLM-OCR wants 13 GB of NPU memory free when it is loaded, MiniCPM-OCR-1.0 about 4.5 GB. Translate's ? page says what was measured.", "translate", "Translate"),
             Item("📅", "NAS calendar: cancelled and declined", "The agent leaves cancelled events out and marks the ones you declined, as the phone does."),
             Item("🏠", "Update the NAS agent to 2.9.20", "Automate → Connectors → Set up NAS, step 5, has the command."),
@@ -120,7 +125,7 @@ object WhatsNew {
         "5.8.50" to listOf(
             Item("🎬", "Videos show their picture", "MiniMax-H3-Turbo's clips played black with sound. The app has its own player now: tap a video to pause or play it.", "gallery", "Gallery"),
             Item("🎬", "Video: Format, Resolution, Length", "Choose Square, Tall or Wide, then 480p or 768p; Length shows seconds and frames.", "create", "Create"),
-            Item("⤓", "Save to phone in the Gallery", "In a result's full view, and for several marked ones at once.", "gallery", "Gallery"),
+            Item("⇓", "Save to phone in the Gallery", "In a result's full view, and for several marked ones at once.", "gallery", "Gallery"),
         ),
         "5.8.49" to listOf(
             Item("🎬", "Video length in frames", "MiniMax-H3-Turbo counts a clip in frames; Length offers the counts it lists, and the app finds out how the Tiiny wants them named.", "create", "Create"),
@@ -148,7 +153,7 @@ object WhatsNew {
             Item("🔌", "The Tiiny's second address, sooner", "Tried at once when the VPN or the network changes; at home with a VPN on, over the Wi-Fi itself; 🔎 finds it, and you can prefer one.", "settings", "Settings"),
             Item("🐞", "A bug report you can edit", "It shows exactly what is posted: tap a log line to leave it out; home-network addresses are replaced.", "activity", "Activity"),
             Item("🔇", "Videos start silent", "🔇 switches a video's sound on; only the one opened last plays.", "gallery", "Gallery"),
-            Item("⤓", "One rule for downloads", "Too big: not started. Under 5 GB left after it: a warning. A failed one is tried again once.", "models", "Models"),
+            Item("⇓", "One rule for downloads", "Too big: not started. Under 5 GB left after it: a warning. A failed one is tried again once.", "models", "Models"),
             Item("🧰", "Calendar and email in What you have", "The set-up checklist lists only what you have; Start settings shows it again.", "settings", "Settings"),
             Item("🔒", "More is sealed, more is checked", "Automations' results with App lock on; a preview address per project; a sender's name with its address."),
             Item("✕", "One ✕ per window", "Where a window had a ✕ at the top and one at the bottom, the bottom one stays."),
@@ -248,7 +253,7 @@ object WhatsNew {
             Item("💭", "Sampling per model", "Models → ⓘ → Sampling: a temperature for thinking and one for the answer; a profile for long tasks.", "models", "Models"),
             Item("💭", "Temperature test", "Test: can your Tiiny split thinking and answer, and what does it cost?", "systemtest", "Test"),
             Item("🎓", "A new Reference", "Quality test: 13 tasks, 9 checked by the app (code, a tool call, a long text…). Every model owes it once.", "systemtest", "Test"),
-            Item("⤓", "Code: files from the phone", "⋮ → Add files, and ⋮ → Project from a .zip (the opposite of Share as .zip).", "code", "Code"),
+            Item("⇓", "Code: files from the phone", "⋮ → Add files, and ⋮ → Project from a .zip (the opposite of Share as .zip).", "code", "Code"),
             Item("📰", "NAS agent 2.9.8", "News without a topic works in agent automations on the NAS too. Update: Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
         "5.8.26" to listOf(
@@ -281,7 +286,7 @@ object WhatsNew {
             Item("⤒", "Step up", "⤒ goes to the start of the message you're in, then message by message to the top, also in a long thinking."),
             Item("⏩", "Answer now in the 💭 line", "Beside the thinking it cuts short, with its word; the timer keeps counting when you scroll away."),
             Item("📶", "Stay connected", "Starts again when Android ends the app; a check every 15 minutes at least.", "settings", "Settings"),
-            Item("🐙", "⤓ Pull from GitHub", "What changed on GitHub comes into the project; a file changed on both sides is yours to choose. Big files are written in parts."),
+            Item("🐙", "⇓ Pull from GitHub", "What changed on GitHub comes into the project; a file changed on both sides is yours to choose. Big files are written in parts."),
             Item("📄", "Long files, faster", "Reading on without thinking, straight to the part asked about, with \"part 4 of 12\"."),
             Item("🌐", "Sites allowed", "Settings → Privacy and backup lists them, each with ⊘ Revoke.", "settings", "Settings"),
             Item("🖼", "Several images at once", "From the phone, or long-press in the Gallery: up to 3."),
@@ -324,7 +329,7 @@ object WhatsNew {
         "5.8.15" to listOf(
             Item("📊", "A model's statistics", "Models: 📊 beside ✎ shows how a model did here: chats, tests, NPU faults, use.", "models", "Models"),
             Item("🐞", "Bug reporter", "Activity: a GitHub issue for the developer, filled in with your text and the log's issues.", "activity", "Activity"),
-            Item("⤓", "Beta", "Settings → App updates: new versions a day early, in this same app.", "settings", "Settings"),
+            Item("⇓", "Beta", "Settings → App updates: new versions a day early, in this same app.", "settings", "Settings"),
             Item("🧰", "What you have", "Settings, at the top: no NAS or VPN? Their settings stay out of the way."),
         ),
         "5.8.14" to listOf(

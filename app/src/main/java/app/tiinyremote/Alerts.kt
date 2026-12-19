@@ -138,6 +138,22 @@ object Alerts {
         Notifier.alert(ctx, id, title, text)
     }
 
+    private var sending: kotlinx.coroutines.Job? = null
+
+    /**
+     * Sends the marks to the NAS agent once they have rested for 3 s (5.8.68). Before, every slider let go and every
+     * switch sent the whole setup at once: 17 times in five minutes on 19 Dec while the marks were being set.
+     */
+    @Synchronized
+    fun sendSoon(ctx: Context) {
+        sending?.cancel()
+        val app = ctx.applicationContext
+        sending = AppScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            kotlinx.coroutines.delay(3_000)
+            runCatching { NasAgent.push(app) }
+        }
+    }
+
     @Volatile private var askedAt = 0L
 
     /**

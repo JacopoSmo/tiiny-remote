@@ -193,7 +193,7 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                     if (name != null) TextButton(onClick = { onClose(); st.editThis(name) }) {
                         BtnLabel("Edit", symbol = "✎", note = "Open this image in Edit image")
                     }
-                    if (e.files.isNotEmpty()) TextButton(onClick = { st.saveToPhone(e) }) { BtnLabel("Save to phone", symbol = "⤓", note = "Save a copy where the phone's own apps find it") }
+                    if (e.files.isNotEmpty()) TextButton(onClick = { st.saveToPhone(e) }) { BtnLabel("Save to phone", symbol = "⇓", note = "Save a copy where the phone's own apps find it") }
                     if (name != null) TextButton(onClick = { onClose(); st.sendToChat(e, name) }) {
                         BtnLabel("Send to chat", androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send, note = "Attach it in Chat, ready to ask about")
                     } else if (e.kind != "image" && st.canSendToChat(e)) TextButton(onClick = { onClose(); st.sendToChat(e) }) {
@@ -244,7 +244,7 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                         Box(Modifier.fillMaxSize().verticalScroll(textScroll).padding(16.dp)) {
                             if (e.kind == "description" || e.kind == "ocr" || e.kind == "answer") MarkdownText(e.text) else Text(e.text)
                         }
-                        JumpButtons(textScroll, "screen") // ⤒ ⇓ (5.8.67): a screen up or down; twice quickly, top or end
+                        JumpButtons(textScroll, "screen") // ⤒ ⤓ (5.8.67): a screen up or down; twice quickly, top or end
                         }
                     }
                 }

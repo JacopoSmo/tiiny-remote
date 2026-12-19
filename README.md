@@ -61,7 +61,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   files attached as in Chat; the same Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room
   to think (Ask, Learn 8k–64k; Build 16k–128k) is learnt per model and depth from its own answers (shown in the thinking
   menu, with Reset); Auto never thinks less than Medium there; files to
-  edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser), Add files and Project from a .zip (from the phone), Share as .zip and GitHub (import, push, new private
+  edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser; 📟 Console shows what its JavaScript wrote, errors with file and line), Add files and Project from a .zip (from the phone), Share as .zip and GitHub (import, push, new private
   repository).
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇄ Pull request after a push.
@@ -87,7 +87,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   **NPU faults** keeps them across restarts per pair of models, with the temperature then (loading such a pair asks first).
   Activity → **Telemetry** draws the Tiiny's heat and load over the last hour, day or week in one graph, as the NAS
   agent read them once a minute (kept 7 days on the NAS), with a chip per curve and the readings or a summary to share.
-  Long pages (Chat, Code, the log, Translate, results, Automate, the models) have ⤒ and ⇓ at the bottom right: one
+  Long pages (Chat, Code, the log, Translate, results, Automate, the models) have ⤒ and ⤓ at the bottom right: one
   press moves one message, entry or result, two quick presses go to the top or the end.
   **Alerts** (Settings → In the background): heat above a mark, and the NPU above or below a mark for a set time
   (work started, work ended), your own work left out unless you want it. The NAS agent (2.9.20) watches and tells by
@@ -105,7 +105,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
 - **Undo and second chances:** ↶ Undo for every Code Build round, automations and project files; ⏩ Answer now while
   a model thinks; ↻ Again with more room after a cut-off or early answer; ✎ Edit the newest question and ask again;
-  ⤓ Pull from GitHub with a copy kept first (conflicts: 👁 Compare, then keep or take, one by one or all at once); a set-up checklist on Start (only what you have: Settings → What you have).
+  ⇓ Pull from GitHub with a copy kept first (conflicts: 👁 Compare, then keep or take, one by one or all at once); a set-up checklist on Start (only what you have: Settings → What you have).
 - **Help:** a welcome tour at the first start and a ? beside every page's title. A greyed-out control says why when
   tapped; a long press on any button says what it does, without doing it.
 - **Updates:** Settings → App updates; with Beta on, each version a day before everyone (same app). Problems go to

@@ -40,8 +40,11 @@ internal const val ZIP_TOTAL = 200_000_000L
 /** A round's own notes, kept apart from the project's files in its copy (5.8.22). */
 internal const val ROUND_META = ".tiiny-round"
 
-/** The request a ⤓ Pull's copy is kept under (↶ Undo puts GitHub's record back only for these). */
-internal const val PULL_ROUND = "⤓ Pull from GitHub"
+/** The request a ⇓ Pull's copy is kept under (↶ Undo puts GitHub's record back only for these). */
+internal const val PULL_ROUND = "⇓ Pull from GitHub"
+
+/** The same before 5.8.68, when Download's sign was the character ⤓: rounds kept under it are Pull rounds too. */
+internal const val PULL_ROUND_OLD = "⤓ Pull from GitHub"
 
 /** The round an undo leaves behind: the project as it was just before it, so the undo can be taken back. */
 internal const val BEFORE_UNDO = "The project as it was before ↶ Undo"
@@ -61,7 +64,7 @@ data class CodeFile(val path: String, val size: Long)
 /** Where a project goes on GitHub, and which files were last in sync there (only those are ever deleted there). */
 data class GitTarget(
     val owner: String, val repo: String, val branch: String, val known: Set<String> = emptySet(), val default: String? = null,
-    /** The files as they were at the last import, push or pull (path → git's id of its content): what ⤓ Pull compares with (5.8.22). */
+    /** The files as they were at the last import, push or pull (path → git's id of its content): what ⇓ Pull compares with (5.8.22). */
     val base: Map<String, String> = emptyMap(),
     /** The branch's commit at that moment: Push checks GitHub hasn't moved on since. */
     val head: String? = null,
@@ -69,7 +72,7 @@ data class GitTarget(
     val skip: Set<String> = emptySet(),
 )
 
-/** ⤓ Pull: a file changed both here and on GitHub since the last sync; you choose which stays. */
+/** ⇓ Pull: a file changed both here and on GitHub since the last sync; you choose which stays. */
 data class PullConflict(val path: String, val remoteSha: String?, val mineGone: Boolean, val theirsGone: Boolean)
 
 /**
@@ -533,7 +536,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val fresh = File(meta(p), "undo_tmp").apply { deleteRecursively(); mkdirs() }
         // Read now: the copy of "before this undo" taken below keeps the newest ten rounds, which can push this one out.
         val undone = undoDir(p).listFiles()?.filter { it.isDirectory && (it.name.toLongOrNull() ?: 0) >= name.toLong() }.orEmpty()
-        val pullUndone = undone.any { roundRequest(it) == PULL_ROUND }
+        val pullUndone = undone.any { roundRequest(it) == PULL_ROUND || roundRequest(it) == PULL_ROUND_OLD }
         val githubThen = listOf(File(roundMeta(from), "github.json"), File(from, ".github.json")).firstOrNull { it.isFile }?.readBytes()
         var before: String? = null
         try {
@@ -1236,11 +1239,11 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val remote = remoteItems.associate { it.optString("path") to it.optString("sha") }
         // A file's mode as GitHub has it (an executable gradlew or .sh stays executable, 5.8.22).
         val modes = remoteItems.associate { it.optString("path") to it.optString("mode", "100644") }
-        // GitHub has changes the project doesn't (5.8.22): pushing would undo them there. ⤓ Pull first.
+        // GitHub has changes the project doesn't (5.8.22): pushing would undo them there. ⇓ Pull first.
         if (t.head != null && t.head != head && t.base.isNotEmpty()) {
             val theirs = (remote.keys + t.base.keys).count { remote[it] != t.base[it] }
             if (theirs > 0) return@github "GitHub has newer changes on ${t.branch} ($theirs file${if (theirs == 1) "" else "s"}) that this project doesn't. " +
-                "⤓ Pull them first (🐙 GitHub → Pull), then push."
+                "⇓ Pull them first (🐙 GitHub → Pull), then push."
         }
         // A project attached by hand to a repository it never met (no Pull, no push yet): files of the same name there
         // would be replaced without a word. Asked once; a second Push goes through.
@@ -1251,7 +1254,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             if (over.isNotEmpty() && pushOverAsked != key) {
                 pushOverAsked = key
                 return@github "GitHub already has ${over.size} of these files in another form (${over.take(3).joinToString(", ")}${if (over.size > 3) "…" else ""}). " +
-                    "Pushing replaces them there. ⤓ Pull first (🐙 GitHub → Pull) to see GitHub's, or push again to replace them."
+                    "Pushing replaces them there. ⇓ Pull first (🐙 GitHub → Pull) to see GitHub's, or push again to replace them."
             }
         }
         pushOverAsked = null
@@ -1319,12 +1322,12 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             t.skip.mapNotNull { k -> remote[k]?.let { k to it } }
 
     private val _conflicts = MutableStateFlow<List<PullConflict>>(emptyList())
-    /** ⤓ Pull's files changed on both sides: shown, and you choose for each (mine or GitHub's). */
+    /** ⇓ Pull's files changed on both sides: shown, and you choose for each (mine or GitHub's). */
     val conflicts: StateFlow<List<PullConflict>> = _conflicts.asStateFlow()
     @Volatile private var pullHead: String? = null
 
     /**
-     * ⤓ Pull from GitHub (5.8.22): what changed on GitHub since the last import, push or pull comes into the project.
+     * ⇓ Pull from GitHub (5.8.22): what changed on GitHub since the last import, push or pull comes into the project.
      * The project is copied aside first (↶ Undo a round brings it back). A file changed here too isn't
      * overwritten: it's listed, and you choose.
      */
@@ -1401,7 +1404,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
             known = t.known - deleted + written, skip = t.skip - written - deleted + skippedNow + quietSkip.keys))
         pullHead = head
         _conflicts.value = clash
-        ApiLog.add("Code: ⤓ pulled ${t.owner}/${t.repo} (${t.branch}): $got changed, $gone deleted, ${clash.size} in conflict" +
+        ApiLog.add("Code: ⇓ pulled ${t.owner}/${t.repo} (${t.branch}): $got changed, $gone deleted, ${clash.size} in conflict" +
             if (skipped > 0) ", $skipped left out (large or binary)" else "", "Code")
         "Pulled from ${t.owner}/${t.repo}: $got file${if (got == 1) "" else "s"} changed" + (if (gone > 0) ", $gone deleted" else "") +
             (if (skipped > 0) ", $skipped left out (large or binary)" else "") +
@@ -1410,7 +1413,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Files of a ⤓ Pull conflict decided, one or several at once (5.8.25): [theirs] takes GitHub's, else this project's
+     * Files of a ⇓ Pull conflict decided, one or several at once (5.8.25): [theirs] takes GitHub's, else this project's
      * stay (and go with the next push). A file that can't be fetched stays in conflict; the others are done.
      */
     fun resolve(cs: List<PullConflict>, theirs: Boolean) = github(
@@ -1438,7 +1441,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val left = _conflicts.value.filter { it.path !in done }
         _conflicts.value = left
         saveTarget(p, t.copy(base = base, head = if (left.isEmpty()) pullHead ?: t.head else t.head))
-        if (done.isNotEmpty()) ApiLog.add("Code: ⤓ pull conflict ${done.joinToString()}: ${if (theirs) "took GitHub's" else "kept this project's"}", "Code")
+        if (done.isNotEmpty()) ApiLog.add("Code: ⇓ pull conflict ${done.joinToString()}: ${if (theirs) "took GitHub's" else "kept this project's"}", "Code")
         val what = done.singleOrNull() ?: "${done.size} files"
         (if (done.isEmpty()) "" else if (theirs) "$what: GitHub's version now." else "$what: this project's version stays; the next push sends it.") +
             if (failed.isEmpty()) "" else " Couldn't get from GitHub (large or binary): ${failed.joinToString()}."
@@ -1549,7 +1552,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 e = z.nextEntry
             }
         }
-        // What was copied, as it was: ⤓ Pull later brings what changed on GitHub since (5.8.22). The files left out are
+        // What was copied, as it was: ⇓ Pull later brings what changed on GitHub since (5.8.22). The files left out are
         // marked: Push never touches them, Pull doesn't count them as changes.
         saveTarget(p, GitTarget(owner, name, br, got, base = localShas(p), head = headSha, skip = leftOut))
         withContext(Dispatchers.Main) {

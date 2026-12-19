@@ -182,7 +182,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
             }
         }
     }
-    JumpButtons(av.scroll, "screen") // ⤒ ⇓ (5.8.67): a screen up or down; twice quickly, top or end
+    JumpButtons(av.scroll, "screen") // ⤒ ⤓ (5.8.67): a screen up or down; twice quickly, top or end
     }
     editing?.let { e -> AutomationEditor(e, s.models, conn, onSave = { av.save(it); editing = null }, onDelete = { av.delete(it); editing = null }) { editing = null } }
     if (agentInfo) AgentInfo { agentInfo = false }

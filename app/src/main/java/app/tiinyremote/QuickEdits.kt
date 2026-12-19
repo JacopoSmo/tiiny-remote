@@ -102,7 +102,7 @@ internal fun QuickEdits(st: StudioViewModel, models: List<ModelInfo>, source: Pi
     LabelRow("Quick edits", "one tap, a model made for each")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (q in QUICK_EDITS) AssistChip(
-            enabled = source != null || modelFor(q) == null, modifier = Modifier.whyOff(off((source == null && modelFor(q) != null) to "Pick an image first.")).hint("One tap, with a model made for it (⤓: offers to download that model first)"),
+            enabled = source != null || modelFor(q) == null, modifier = Modifier.whyOff(off((source == null && modelFor(q) != null) to "Pick an image first.")).hint("One tap, with a model made for it (⇓: offers to download that model first)"),
             onClick = {
                 when {
                     modelFor(q) == null -> missing = q
@@ -112,7 +112,7 @@ internal fun QuickEdits(st: StudioViewModel, models: List<ModelInfo>, source: Pi
                     else -> start(q, source.preview)
                 }
             },
-            label = { Text(q.label + if (modelFor(q) == null) " ⤓" else "") },
+            label = { Text(q.label + if (modelFor(q) == null) " ⇓" else "") },
         )
     }
     // Not on the Tiiny yet: download it from here (asked once, with the size); once it's there, the same tap edits.

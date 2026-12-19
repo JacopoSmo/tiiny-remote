@@ -178,9 +178,16 @@ fun SignText(
     maxLines: Int = Int.MAX_VALUE,
     overflow: androidx.compose.ui.text.style.TextOverflow = androidx.compose.ui.text.style.TextOverflow.Clip,
     fontWeight: androidx.compose.ui.text.font.FontWeight? = null,
+    /** Words set in bold wherever they stand in the text (5.8.68: the models a "?" page names). */
+    bold: List<String> = emptyList(),
 ) {
     // The stand-in signs always; colour emoji too when Settings → Display → Pictograms is "Line icons".
-    val annotated = iconized(text, SIGN_ICONS, lines = LocalLineIcons.current)
+    val drawn = iconized(text, SIGN_AND_ALWAYS, lines = LocalLineIcons.current)
+    val spans = if (bold.isEmpty()) emptyList() else androidx.compose.runtime.remember(text, bold) { boldRanges(text, bold) }
+    // A drawn sign takes its character's place, so the places in the text hold in the annotated one too.
+    val annotated = if (spans.isEmpty()) drawn else androidx.compose.ui.text.AnnotatedString.Builder(drawn ?: androidx.compose.ui.text.AnnotatedString(text)).apply {
+        for (r in spans) addStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), r.first, r.last + 1)
+    }.toAnnotatedString()
     if (annotated == null) {
         androidx.compose.material3.Text(text, modifier = modifier, style = style, color = color, maxLines = maxLines, overflow = overflow, fontWeight = fontWeight)
         return
@@ -191,6 +198,25 @@ fun SignText(
         // Web search's sign is blue among colourful pictograms; with line icons in the style's colour it's that colour.
         inlineContent = iconContentTinted(annotated, SIGN_ICONS, tint, 1.25f) { k -> if (k == SIGN_WEB) WEB_BLUE else null },
     )
+}
+
+/**
+ * Where [names] stand in [text], as whole words: the longest name wins where two start at the same place
+ * ("Qwen-Image-2.1-PE-T2I" before "Qwen-Image"), and a name inside a longer word or name isn't marked ("MOSS-TTS-Nano" in
+ * "MOSS-TTS-Nano-100M" isn't: a letter, a digit or "-" straight before or after makes it part of something longer).
+ */
+fun boldRanges(text: String, names: List<String>): List<IntRange> {
+    val out = ArrayList<IntRange>()
+    val sorted = names.filter { it.isNotBlank() }.sortedByDescending { it.length }
+    fun part(c: Char) = c.isLetterOrDigit() || c == '-'
+    var i = 0
+    while (i < text.length) {
+        val hit = if (i > 0 && part(text[i - 1])) null else sorted.firstOrNull { n ->
+            text.startsWith(n, i) && (i + n.length >= text.length || !part(text[i + n.length]))
+        }
+        if (hit != null) { out += i until i + hit.length; i += hit.length } else i++
+    }
+    return out
 }
 
 /** Each stand-in character and the pictogram SignText draws for it. */
@@ -210,6 +236,9 @@ val SIGN_ICONS: Map<String, androidx.compose.ui.graphics.vector.ImageVector> by 
         SIGN_MODELS to i.Home, SIGN_CREATE to i.Create, SIGN_CHAT to SIGN_ICONS_CHAT, SIGN_ACTIVITY to SIGN_ICONS_LIST,
     )
 }
+
+/** What SignText draws in both pictogram styles: the stand-in signs and Download's cloud. */
+private val SIGN_AND_ALWAYS by lazy { SIGN_ICONS + ALWAYS_DRAWN }
 
 private val SIGN_ICONS_CHAT get() = androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send
 private val SIGN_ICONS_LIST get() = androidx.compose.material.icons.Icons.AutoMirrored.Filled.List

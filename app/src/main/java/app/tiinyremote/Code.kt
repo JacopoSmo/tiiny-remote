@@ -128,7 +128,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     // Screenshots are blocked only while a file that looks secret is open (5.8.22; in 5.8.21 always in Code): FileEditor.
     var confirmClear by remember { mutableStateOf(false) }
     var undoOpen by remember { mutableStateOf(false) }
-    // ↶ Undo a round (5.8.21; ⤓ Pull rounds too, 5.8.22): the project as it was before it; later rounds are undone with it.
+    // ↶ Undo a round (5.8.21; ⇓ Pull rounds too, 5.8.22): the project as it was before it; later rounds are undone with it.
     if (undoOpen) {
         val rounds by androidx.compose.runtime.produceState(emptyList<Triple<String, Long, String>>()) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cv.undoRounds() }
@@ -142,7 +142,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             title = { ClosableTitle({ undoOpen = false }) { Text("↶ Undo a round") } },
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    Text("Puts the project's files back as they were before that round (a Build or a ⤓ Pull). Rounds after it are undone too. What you undo isn't lost: the project as it is now becomes a round of its own. The last 10 rounds are kept." +
+                    Text("Puts the project's files back as they were before that round (a Build or a ⇓ Pull). Rounds after it are undone too. What you undo isn't lost: the project as it is now becomes a round of its own. The last 10 rounds are kept." +
                         if (rounds.isEmpty()) "\n\nNo round to undo yet." else "", style = MaterialTheme.typography.bodySmall)
                     for ((name, at, req) in rounds) Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -215,7 +215,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         )
                         if (projects.isNotEmpty()) HorizontalDivider()
                         DropdownMenuItem(text = { Text("＋ New project") }, onClick = { newProject = true; projMenu = false })
-                        DropdownMenuItem(text = { Text("⤓ From GitHub…") }, onClick = { github = true; projMenu = false })
+                        DropdownMenuItem(text = { Text("⇓ From GitHub…") }, onClick = { github = true; projMenu = false })
                     }
                 }
                 // The project's actions: in the row (at its right edge, taps on the ⋮ button got lost).
@@ -261,7 +261,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                             Act("📄 New file", current != null, note = "Write a file into this project yourself") { editing = "" }
                             Act("$SIGN_ADD New project", note = "An empty project with its own files and chat") { newProject = true }
                             Act("$SIGN_PLAY Preview (web page)", cv.previewFile() != null, note = "Show the project's web page (index.html) here") { preview = true }
-                            Act("⤓ Project from a .zip", busy == null, note = "A new project from a .zip on the phone (the opposite of Share as .zip)") {
+                            Act("⇓ Project from a .zip", busy == null, note = "A new project from a .zip on the phone (the opposite of Share as .zip)") {
                                 pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
                             }
                             Act("$SIGN_SHARE Share as .zip", files.isNotEmpty() && busy == null, note = "Pack the project's files and send them to another app") {
@@ -334,7 +334,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 CodeBubble(m, live = busy != null && i == msgs.lastIndex, onAnswerNow = { cv.answerNow() })
             }
         }
-        // ⤒ ⇓ (5.8.67): message by message; twice quickly, to the top or the end. After ⤒ a streaming answer no longer
+        // ⤒ ⤓ (5.8.67): message by message; twice quickly, to the top or the end. After ⤒ a streaming answer no longer
         // pulls the page down (held), until you are back at the end.
         JumpButtons(scroll, "message", marks = { msgTop.filterKeys { it < msgs.size }.values.sorted() }, onMoved = { up -> if (up) held = true })
         }
@@ -506,7 +506,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         )
     }
     editing?.let { path -> FileEditor(cv, path) { editing = null } }
-    if (preview) cv.previewFile()?.let { f -> WebPreview(f) { preview = false } }
+    if (preview) cv.previewFile()?.let { f -> WebPreview(f, onToBox = { t -> if (t.isNotEmpty()) input = t + input; preview = false }) { preview = false } }
     if (github) GitHubDialog(cv, current) { github = false }
 }
 
@@ -622,8 +622,13 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
  * folder; the internet too, for libraries it loads from a CDN).
  */
 @Composable
-private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
+private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
+    // What the page's JavaScript wrote (5.8.68): kept while the preview is open, shown under the page on 📟 Console.
+    val console = remember { androidx.compose.runtime.mutableStateListOf<ConsoleLine>() }
+    var consoleDropped by remember { mutableStateOf(0) }
+    var consoleOpen by remember { mutableStateOf(false) }
+    val ownHost = remember(file) { PreviewOrigin.host(file.parentFile!!.canonicalFile) }
     // A page's <input type="file">: the phone's picker (the page's accept types), its choice handed back to the page.
     var chooser by remember { mutableStateOf<android.webkit.ValueCallback<Array<android.net.Uri>>?>(null) }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
@@ -639,6 +644,11 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Preview: ${file.name}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(8.dp))
+                    val consoleErrors = ConsoleMath.errors(console)
+                    TextButton(onClick = { consoleOpen = !consoleOpen }) {
+                        BtnLabel("Console", symbol = SIGN_CONSOLE, note = "What the page's JavaScript wrote: console.log, warnings, errors and uncaught exceptions with file and line. The red number counts the errors. Tap again to hide it")
+                        if (consoleErrors > 0) Text(" $consoleErrors", color = MaterialTheme.colorScheme.error, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
                     // Everything a browser offers (the camera, the microphone…): the page in Chrome, served only to this phone.
                     TextButton(onClick = {
                         try {
@@ -662,7 +672,7 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                     Text("This page wants to load from: ${waiting.sorted().joinToString(", ")}. Nothing is loaded from a site until you allow it (once per site).",
                         style = MaterialTheme.typography.bodySmall)
                     Row {
-                        TextButton(onClick = { SiteConsent.allow(ctx, "preview", waiting); SiteConsent.clearWaiting(); reload++ }) { BtnLabel("Allow these", symbol = "✓", note = "Let the preview load from these sites; asked once per site") }
+                        TextButton(onClick = { SiteConsent.allow(ctx, "preview", waiting); SiteConsent.clearWaiting(); console.clear(); consoleDropped = 0; reload++ }) { BtnLabel("Allow these", symbol = "✓", note = "Let the preview load from these sites; asked once per site") }
                         TextButton(onClick = { SiteConsent.clearWaiting() }) { BtnLabel("Not now", symbol = "✕", note = "Nothing is loaded from them") }
                     }
                 }
@@ -684,6 +694,13 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                             fun inside(path: String?) = java.io.File(path ?: "").canonicalPath.let { it == folder || it.startsWith(folder + java.io.File.separator) }
                             webChromeClient = object : android.webkit.WebChromeClient() {
+                                // The page's console (5.8.68): console.log and its kin, and what the browser view
+                                // reports itself (an uncaught exception). Called on the main thread; true: taken here.
+                                override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                                    consoleDropped += ConsoleMath.add(console, ConsoleLine(
+                                        ConsoleMath.level(m.messageLevel()?.name ?: ""), ConsoleMath.cut(m.message() ?: ""), m.sourceId() ?: "", m.lineNumber()))
+                                    return true
+                                }
                                 override fun onShowFileChooser(
                                     view: android.webkit.WebView, callback: android.webkit.ValueCallback<Array<android.net.Uri>>, params: FileChooserParams,
                                 ): Boolean {
@@ -800,10 +817,12 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().weight(1f).navigationBarsPadding(),
+                    // With the console open under it, the console keeps clear of the navigation bar instead.
+                    modifier = Modifier.fillMaxWidth().weight(1f).then(if (consoleOpen) Modifier else Modifier.navigationBarsPadding()),
                     // Closed: the page stops (its timers, sounds and fetches), and the view is let go.
                     onRelease = { it.stopLoading(); it.destroy() },
                 ) }
+                if (consoleOpen) PreviewConsole(console, consoleDropped, ownHost, file.name, onToBox)
             }
     }
 }
@@ -865,21 +884,21 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                         else -> null
                     }
                     pushOff?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                    // A to Z, wrapping on narrow screens (5.8.22): ＋ New private repository, ⤓ Pull, ⤴ Push.
+                    // A to Z, wrapping on narrow screens (5.8.22): ＋ New private repository, ⇓ Pull, ⤴ Push.
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(onClick = { cv.setGithubToken(token); cv.createRepo() }, enabled = busy == null && token.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, token.isBlank() to "Needs the GitHub token (the field at the top)."))) { BtnLabel("New private repository", symbol = SIGN_ADD, note = "Make a private repository on GitHub with this project's name") }
-                        // ⤓ Pull (5.8.22): what changed on GitHub since the last import, push or pull.
+                        // ⇓ Pull (5.8.22): what changed on GitHub since the last import, push or pull.
                         OutlinedButton(
                             onClick = { if (token.isNotBlank()) cv.setGithubToken(token); if (cv.setGitTarget(owner, repo, branch)) cv.pull() },
                             enabled = busy == null && owner.isNotBlank() && repo.isNotBlank(),
                             modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, (owner.isBlank() || repo.isBlank()) to "Needs the owner and the repository.")),
-                        ) { BtnLabel("Pull", symbol = "⤓", note = "Bring in what changed on GitHub; the project is copied aside first") }
+                        ) { BtnLabel("Pull", symbol = "⇓", note = "Bring in what changed on GitHub; the project is copied aside first") }
                         Button(
                             onClick = { cv.setGithubToken(token); if (cv.setGitTarget(owner, repo, branch)) cv.push(message) },
                             enabled = busy == null && owner.isNotBlank() && repo.isNotBlank() && token.isNotBlank(), modifier = Modifier.whyOff(pushOff),
                         ) { BtnLabel("Push", symbol = "⤴", note = "Send the project's files to GitHub in one commit") }
                     }
-                    // ⤓ Pull's conflicts: changed here and on GitHub. Per file: 👁 Compare, Keep mine, Take GitHub's; with
+                    // ⇓ Pull's conflicts: changed here and on GitHub. Per file: 👁 Compare, Keep mine, Take GitHub's; with
                     // several, mark some (or All) and decide them together (5.8.25).
                     val clashes by cv.conflicts.collectAsState()
                     var marked by remember { mutableStateOf(setOf<String>()) }
@@ -894,7 +913,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                             BtnLabel("Keep mine", symbol = "✓", note = "For the marked files: this project's versions stay; the next push sends them")
                         }
                         TextButton(onClick = { cv.resolve(chosen, theirs = true); marked = emptySet() }, enabled = none == null, modifier = Modifier.whyOff(none)) {
-                            BtnLabel("Take GitHub's", symbol = "⤓", note = "For the marked files: GitHub's versions replace this project's (↶ Undo a round brings them back)")
+                            BtnLabel("Take GitHub's", symbol = "⇓", note = "For the marked files: GitHub's versions replace this project's (↶ Undo a round brings them back)")
                         }
                     }
                     for (c in clashes) Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
@@ -915,7 +934,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                                 BtnLabel("Keep mine", symbol = "✓", note = "This project's version stays; the next push sends it")
                             }
                             TextButton(onClick = { cv.resolve(listOf(c), theirs = true) }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) {
-                                BtnLabel("Take GitHub's", symbol = "⤓", note = "GitHub's version replaces this project's")
+                                BtnLabel("Take GitHub's", symbol = "⇓", note = "GitHub's version replaces this project's")
                             }
                         }
                     }
@@ -962,7 +981,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                 }
                 Text("Copy a repository into a new project", style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(value = from, onValueChange = { from = it }, singleLine = true, label = { Text("owner/repository or its link") }, modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = { if (token.isNotBlank()) cv.setGithubToken(token); cv.importRepo(from, "") }, enabled = busy == null && from.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, from.isBlank() to "Enter owner/repository or its link first."))) { BtnLabel("Copy it here", symbol = "⤓", note = "Copy the repository's text files into a new project") }
+                OutlinedButton(onClick = { if (token.isNotBlank()) cv.setGithubToken(token); cv.importRepo(from, "") }, enabled = busy == null && from.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, from.isBlank() to "Enter owner/repository or its link first."))) { BtnLabel("Copy it here", symbol = "⇓", note = "Copy the repository's text files into a new project") }
                 Explain("Text files up to 300 KB (at most 400); images and other binary files are left out.")
                 busy?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             }
