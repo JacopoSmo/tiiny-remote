@@ -79,9 +79,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.material3.SmallFloatingActionButton
 
 // ---------------- chat ----------------
 
@@ -655,36 +653,12 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
           } }
         }
-            // Scrolled up by more than about a screen: a button back down to the newest message.
-            val farUp by remember { derivedStateOf { val v = list.layoutInfo.viewportEndOffset - list.layoutInfo.viewportStartOffset; belowEnd() > v * 1.2f } }
-            val jumpScope = rememberCoroutineScope()
-            if (farUp) {
-                SmallFloatingActionButton(
-                    onClick = { jumpScope.launch { toEnd(animated = true) } },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).hint("Down to the newest message"),
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                ) { Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = "Jump to the newest message") }
-            }
-            // ⤒ Steps up (5.8.22): partway down a message (a long thinking, a long answer), to where it starts; at a
-            // message's start, to the one before; press again and again up to the top. It stays while there's more above.
-            val canUp by remember { derivedStateOf { list.canScrollBackward } }
-            if (canUp && msgs.isNotEmpty()) {
-                SmallFloatingActionButton(
-                    onClick = {
-                        jumpScope.launch {
-                            val first = list.layoutInfo.visibleItemsInfo.firstOrNull() ?: return@launch
-                            // A few pixels' slack: an item just landed on counts as "at its start".
-                            val to = if (first.offset < -8) first.index else (first.index - 1).coerceAtLeast(0)
-                            held = true // reading higher up: a streaming answer doesn't pull the chat down again
-                            list.animateScrollToItem(to)
-                        }
-                    },
-                    // Bottom right (5.8.30), above the button down when that shows: bottom left it lay over the start
-                    // of the last line (the status of an answer starting, a short message).
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = if (farUp) 56.dp else 8.dp).hint("Up: to the start of this message, then the ones before"),
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                ) { Text("⤒", style = MaterialTheme.typography.titleMedium) }
-            }
+            // ⤒ ⇓ (5.8.67: the app's one pair, as in Code, the log and the other long pages; before, ↓ to the newest
+            // message and ⤒ up, one press each). One press: to where this message starts, then the one before; or
+            // to the next one down. Twice quickly: the top, or the newest message. After ⤒ a streaming answer doesn't
+            // pull the chat down again (held). ⇓ shows once the end is more than a fifth of a screen below.
+            val below by remember { derivedStateOf { val v = list.layoutInfo.viewportEndOffset - list.layoutInfo.viewportStartOffset; belowEnd() > v / 5 } }
+            if (msgs.isNotEmpty()) JumpButtons(list, "message", canDown = below, onMoved = { up -> if (up) held = true }, toBottom = { toEnd(animated = true) })
         }
         // In a project: its name and files, above the message; tap for the project, ✕ takes this chat out of it.
         val proj by st.currentProject.collectAsState()

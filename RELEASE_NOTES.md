@@ -22,6 +22,19 @@ Download the .apk below on your phone and open it to install or update (or in th
   twice. Without it the phone watches: heat as before, the NPU only while the app is open. Settings says which.
 - **📈 Telemetry marks alarms:** a "🔔 Alarms" chip; each alarm is a band over the time it lasted, in its curve's
   colour, listed under the graph and in Share summary and Share readings.
+- **⤒ ⇓ on long pages:** at the bottom right of Chat, Code, the log, Translate, the results (under a tool, in the
+  Gallery, and a long text opened full screen), Automate and the models. One press: one message, entry or result up
+  or down (a screen where a page has no parts). Two quick presses: to the top, or to the end. Each shows only while
+  there is something in its direction. Chat had ↓ (newest message) and ⤒ with one press each; it now has the same
+  pair. A single press acts about a third of a second later, so two presses can be told from one. In Code, after ⤒
+  an answer being written no longer pulls the page down.
+- **Memory for two reading models,** from the logs of 17 to 19 Dec: GLM-OCR read right when loaded alone or with
+  12.8 GB of NPU memory free, and nonsense when loaded with 2.2 GB free, which it kept up after other models were
+  unloaded, until it was loaded again; so "load it with at least 13 GB free" (nothing was tried in between).
+  MiniCPM-OCR-1.0 read with 4.3 GB free and failed with 2.4 GB; "about 4.5 GB". In the recommendation list and
+  Translate's "?" page.
+- **System test:** "NAS: night check: the agent didn't say what it can do (NetworkOnMainThreadException)" is fixed:
+  the app asked the agent on its main thread whenever its last answer was older than 10 minutes (since 5.8.28).
 - **NAS calendar:** cancelled events are left out and declined ones marked, as on the phone; a list cut at 120
   events says so.
 - **Update the NAS agent to 2.9.20** (Automate → Connectors → Set up NAS, step 5).

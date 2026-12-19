@@ -111,6 +111,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
     val nasNews by NasEvents.runs.collectAsState()
     LaunchedEffect(nasNews) { if (nasNews > 0) av.refresh(force = true) }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().verticalScroll(av.scroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // ↶ Undo the last change or deletion (5.8.21).
         val listUndo by av.listUndo.collectAsState()
@@ -180,6 +181,8 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
                 }
             }
         }
+    }
+    JumpButtons(av.scroll, "screen") // ⤒ ⇓ (5.8.67): a screen up or down; twice quickly, top or end
     }
     editing?.let { e -> AutomationEditor(e, s.models, conn, onSave = { av.save(it); editing = null }, onDelete = { av.delete(it); editing = null }) { editing = null } }
     if (agentInfo) AgentInfo { agentInfo = false }

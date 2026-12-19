@@ -87,6 +87,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   **NPU faults** keeps them across restarts per pair of models, with the temperature then (loading such a pair asks first).
   Activity → **Telemetry** draws the Tiiny's heat and load over the last hour, day or week in one graph, as the NAS
   agent read them once a minute (kept 7 days on the NAS), with a chip per curve and the readings or a summary to share.
+  Long pages (Chat, Code, the log, Translate, results, Automate, the models) have ⤒ and ⇓ at the bottom right: one
+  press moves one message, entry or result, two quick presses go to the top or the end.
   **Alerts** (Settings → In the background): heat above a mark, and the NPU above or below a mark for a set time
   (work started, work ended), your own work left out unless you want it. The NAS agent (2.9.20) watches and tells by
   ntfy, also with the app closed, and Telemetry marks each alarm; without it the phone watches while the app is open.

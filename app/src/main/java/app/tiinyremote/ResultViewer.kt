@@ -239,8 +239,12 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                         if (view3d) MeshViewer(e.title, st.store.file(n), st.store.renderOf(e)) { view3d = false }
                     }
                     else -> SelectionContainer(Modifier.weight(1f).then(if (swipe != null) Modifier.swipeBetween(e.id, swipe) else Modifier)) {
-                        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                        val textScroll = rememberScrollState()
+                        Box(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxSize().verticalScroll(textScroll).padding(16.dp)) {
                             if (e.kind == "description" || e.kind == "ocr" || e.kind == "answer") MarkdownText(e.text) else Text(e.text)
+                        }
+                        JumpButtons(textScroll, "screen") // ⤒ ⇓ (5.8.67): a screen up or down; twice quickly, top or end
                         }
                     }
                 }

@@ -309,7 +309,9 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                 )
                 // The agent's own night check (agent 2.9.5), run now: what the NAS reaches.
                 // The line is always there (5.8.28: with no answer to "what can you do" it was missing without a word).
-                val feats = runCatching { NasAgent.features(conn) }.getOrNull()
+                // Asked off the main thread (5.8.67): with no answer of the last 10 minutes kept it asks the agent, and
+                // on 19 Dec 09:22 the line read "the agent didn't say what it can do (NetworkOnMainThreadException)".
+                val feats = withContext(Dispatchers.IO) { runCatching { NasAgent.features(conn) }.getOrNull() }
                 if (feats == null) add(SysCheck("NAS: night check", "skip", "the agent didn't say what it can do" + (NasAgent.featuresWhy?.let { " (${it.take(140)})" } ?: "")))
                 else if ("check" !in feats) add(SysCheck("NAS: night check", "skip", "needs NAS agent 2.9.5 or newer"))
                 else check("NAS: night check") {

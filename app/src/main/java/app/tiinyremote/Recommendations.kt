@@ -102,7 +102,11 @@ object Recs {
             // characters of one syllable (or not at all at 99% full) and read correctly only alone on an empty NPU;
             // PP-OCRv6-Medium read the same photo in 5 s beside DaisyRose-27B-Turbo, at 72% and at 96% full.
             Rec("ocr", "PaddlePaddle/PP-OCRv6-Medium", "reads right beside loaded chat models (tried 17 Dec 2026), also away from home; 1% NPU"),
-            Rec("ocr", "zai-org/GLM-OCR", "OmniDocBench 94.6, #1; 4% NPU; on TiinyOS 0.1.62 it read right only when loaded alone, first"),
+            // 5.8.67: "it read right only when loaded alone, first" before. What counts is the memory when it is loaded:
+            // the copies loaded on 17 Dec with 45.7 of 47.9 GB used (2.2 GB free) read nonsense and went on doing so
+            // with 8.2 GB used; the ones loaded alone (twice) and with 35.1 GB used (12.8 GB free, 19 Dec) read right.
+            // Nothing was tried between 2.2 and 12.8 GB free.
+            Rec("ocr", "zai-org/GLM-OCR", "OmniDocBench 94.6, #1; 4% NPU; on TiinyOS 0.1.62 load it with at least 13 GB of NPU memory free: loaded with 2 GB free it read nonsense until loaded again (tried 17 and 19 Dec 2026)"),
             // 5.8.66: "long documents: 40+ pages in one pass" before. On TiinyOS 0.1.62 it read 105 and 92 characters in
             // at most 62 and 43 s and never a photo of about 600 (10 reads ended by the Tiiny, 18 and 19 Dec 2026).
             Rec("ocr", "baidu/Unlimited-Ocr", "short texts only on TiinyOS 0.1.62: about 100 characters took 43 to 62 s, and the Tiiny ends a read after about 97 s (tried 19 Dec 2026)"),

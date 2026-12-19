@@ -127,8 +127,11 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
             ).then(if (descending) byKey.reversed() else byKey)
         )
 
+    val modelList = androidx.compose.foundation.lazy.rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        state = modelList,
         contentPadding = PaddingValues(if (LocalUi.current.compact) 10.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -355,6 +358,8 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
             }
             }
         }
+    }
+    JumpButtons(modelList, "model") // ⤒ ⇓ (5.8.67): one model up or down; twice quickly, top or end
     }
     deleteM?.let { m ->
         ScaledAlertDialog(

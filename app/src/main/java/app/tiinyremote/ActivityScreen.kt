@@ -222,7 +222,9 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         // While choosing: what to do now (always). Otherwise an explanation (Settings → Display → Explanations).
         if (pickedEntries.isNotEmpty()) Text("Tap entries to add or remove them. Analyse, Share and Copy use only the chosen ones.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val logList = androidx.compose.foundation.lazy.rememberLazyListState()
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+        LazyColumn(Modifier.fillMaxSize(), state = logList, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (list.isEmpty()) item { Text("Nothing here yet.", style = MaterialTheme.typography.bodyMedium) }
             items(list, key = { it.id }) { e ->
                 val k = e.id
@@ -233,6 +235,9 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     onChoose = { picked = if (k in picked) picked - k else picked + k },
                 )
             }
+        }
+        // ⤒ ⇓ (5.8.67): one entry up or down; twice quickly, to the newest entry at the top or the oldest at the end.
+        JumpButtons(logList, "entry")
         }
     }
 }

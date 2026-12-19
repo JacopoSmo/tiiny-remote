@@ -32,6 +32,8 @@ object WhatsNew {
         "5.8.67" to listOf(
             Item("🔔", "Alerts for the NPU", "Beside heat: a notification when the NPU has been above a mark, or below one, for a time you set. Both start off. Your own work is left out unless you want it.", "settings", "Settings"),
             Item("🏠", "The NAS agent watches", "With agent 2.9.20 and ntfy, alerts come with the app closed, and 📈 Telemetry marks each alarm on its graph.", "activity", "Activity"),
+            Item("⤒", "Up and down long pages", "⤒ and ⇓ at the bottom right of Chat, Code, the log, Translate, results, Automate and the models: one press moves one message or entry, two quick presses go to the top or the end.", "activity", "Activity"),
+            Item("🔍", "Memory for two reading models", "GLM-OCR wants 13 GB of NPU memory free when it is loaded, MiniCPM-OCR-1.0 about 4.5 GB. Translate's ? page says what was measured.", "translate", "Translate"),
             Item("📅", "NAS calendar: cancelled and declined", "The agent leaves cancelled events out and marks the ones you declined, as the phone does."),
             Item("🏠", "Update the NAS agent to 2.9.20", "Automate → Connectors → Set up NAS, step 5, has the command."),
         ),
