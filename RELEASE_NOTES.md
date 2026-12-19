@@ -10,6 +10,24 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.24** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.74
+
+Fixes after the first test of 5.8.73 on a Tiiny (19 Dec, three dropped loads of d3-lite at 96% registered).
+
+- **A failed start is said as one.** The Tiiny's own log showed that d3-lite was not pushed out by another load:
+  it failed to start ("Failed to load model from memory"), though the Tiiny had just said it fits, and loaded at
+  once with the helper unloaded. All 36 failed loads the Tiiny still had from 7 days were failed starts.
+  - The message gives the reason in one line (it was cut mid-sentence after 300 characters of container text) and
+    no longer adds that the Tiiny unloads a model that is still loading; that stays for a load really pushed out.
+  - The Guide says it too: on a nearly full NPU a model can need more free memory to start than its share says,
+    so load small models like d3-lite before the big ones.
+- **The Tiiny's model log, once per drop:** only a session that has ended is written, each once. A second drop in
+  a row got no lines, because the app had taken the still-running second try for the first.
+- **"The newest 200 model sessions looked at"** instead of "200 model session(s)": 200 is one page, not all.
+- **Off looks off:** a switched-off button's pictogram is grey, also when it has a colour of its own (the 🌙
+  beside a greyed ✦ New Quality set looked active with "pictograms only").
+- The NAS agent stays 2.9.24.
+
 ## What's new in 5.8.73 (with NAS agent 2.9.24)
 
 Tiiny's developer pages (dev.tiiny.ai, read on 19 Dec 2026) describe what the app had worked out from logs. Where

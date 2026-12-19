@@ -328,6 +328,12 @@ fun iconContent(text: AnnotatedString, extra: Map<String, ImageVector>, tint: Co
     }
     }
 
+/** Is this the text colour of a switched-off control? Material draws those at 38%; the app's own greys do too. */
+fun offColour(tint: Color) = offAlpha(tint.alpha)
+
+/** [offColour] by the colour's opacity alone. */
+fun offAlpha(alpha: Float) = alpha < 0.5f
+
 /** [iconContent], each pictogram tinted as Settings → Display → Pictograms says. */
 @Composable
 fun iconContentTinted(text: AnnotatedString, extra: Map<String, ImageVector>, tint: Color, size: Float = 1.2f, special: (String) -> Color? = { null }): Map<String, InlineTextContent> {
@@ -336,6 +342,9 @@ fun iconContentTinted(text: AnnotatedString, extra: Map<String, ImageVector>, ti
     val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     return iconContent(text, extra, tint, size) { k ->
         when {
+            // A switched-off control (5.8.74): its pictogram is grey with it. 🌙 kept its amber beside a greyed ✦,
+            // and with "pictograms only" nothing showed that the button was off.
+            offColour(tint) -> tint
             lines && !colourful -> accent // line icons in the style's colour: every pictogram, the web sign too
             else -> special(k) ?: if (lines) LINE_COLOURS[k] ?: tint else tint
         }

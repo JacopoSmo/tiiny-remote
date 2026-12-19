@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.74" to listOf(
+            Item(SIGN_PLAY, "A failed start, said as it is", "When a model fails to start on a nearly full NPU, the app says so in one line. It no longer adds that another load pushed it out: your test on 19 Dec showed d3-lite failing to start, not being pushed out. Load small models before the big ones.", "models", "Models"),
+            Item(SIGN_ACTIVITY, "The Tiiny's model log, once per drop", "Each dropped load gets its lines once it has ended; a second drop in a row no longer goes without.", "activity", "Activity"),
+            Item("🌙", "Off looks off", "A switched-off button's pictogram is grey, also when it has a colour of its own. The 🌙 beside a greyed ✦ New Quality set looked active."),
+        ),
         "5.8.73" to listOf(
             Item(SIGN_PLAY, "A refused load says why", "The load stream is now read as Tiiny's developer pages describe it. A load the Tiiny refuses is said at once with its reason; in 5.8.72 it stayed silent until the wait ran out. A dropped load says whether another load pushed it out.", "models", "Models"),
             Item(SIGN_ACTIVITY, "The Tiiny's own model log", "After a dropped load, the app reads the Tiiny's model log and writes the stop reason and its last lines to the log. Twice a day at most, it lists the loads of the last 7 days that failed to start or were pushed out.", "activity", "Activity"),
