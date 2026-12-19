@@ -40,8 +40,10 @@ object NpuRoom {
      * What to say when the Tiiny dropped a load. Nearly full: clear the memory and load again ([before]: this very
      * set loaded together before, so it isn't the models). Else as before: it may not run on this Tiiny.
      */
-    fun dropped(name: String, registeredWith: Double, mem: Pair<Double, Double>?, before: Boolean): String {
-        val start = "The Tiiny stopped loading $name without giving a reason: it accepted the load, then dropped the model."
+    fun dropped(name: String, registeredWith: Double, mem: Pair<Double, Double>?, before: Boolean, reason: String? = null): String {
+        // The Tiiny's own reason (5.8.72, from its load stream) where it gave one.
+        val start = if (reason.isNullOrBlank()) "The Tiiny stopped loading $name without giving a reason: it accepted the load, then dropped the model."
+            else "The Tiiny stopped loading $name: it accepted the load, then dropped the model. The Tiiny says: $reason"
         if (!nearlyFull(registeredWith, mem)) return "$start If that happens each time, the model may not run on this Tiiny; loading it in TiinyOS may say why."
         // Two different figures, each named (5.8.64): the registered share counts the model in, the measured memory is
         // from before its load. Read as one, they gave "nearly full (99%…; 19.5 of 47.9 GB (41%) used)" on 17 Dec.
@@ -57,9 +59,9 @@ object NpuRoom {
      * The window's text (5.8.58), short: what was full, and what one tap would do. 5.8.57 put the whole log line into
      * the window: too long for it, cut off, with loose signs. [way]: the model that makes way; [isHelper]: it is the helper.
      */
-    fun window(name: String, registeredWith: Double, mem: Pair<Double, Double>?, way: String?, isHelper: Boolean): String {
+    fun window(name: String, registeredWith: Double, mem: Pair<Double, Double>?, way: String?, isHelper: Boolean, reason: String? = null): String {
         val full = "With it the NPU would be ${Math.round(registeredWith)}% registered" + (measured(mem)?.let { "; before the load the Tiiny measured $it used" } ?: "") +
-            ". The Tiiny gave no reason. This has helped:"
+            (if (reason.isNullOrBlank()) ". The Tiiny gave no reason." else ". The Tiiny says: $reason") + " This has helped:"
         val tap = if (way == null) "Make room: nothing else is loaded, so $name is simply loaded again."
         else "Make room: $way (" + (if (isHelper) "the helper, so your main chat model stays" else "the largest loaded model") + ") is unloaded, $name is loaded, then $way is loaded back."
         return "$full\n\n$tap"
@@ -69,8 +71,9 @@ object NpuRoom {
     const val SWAP_FAILED_WAY = "Use ■ Unload all and load the models again."
 
     /** The short form for the toast. */
-    fun droppedShort(name: String, registeredWith: Double, mem: Pair<Double, Double>?): String =
-        if (nearlyFull(registeredWith, mem)) "The Tiiny stopped loading $name without a reason; the NPU was nearly full by its registered shares. Make room or Unload all has helped."
+    fun droppedShort(name: String, registeredWith: Double, mem: Pair<Double, Double>?, reason: String? = null): String =
+        if (!reason.isNullOrBlank()) "The Tiiny stopped loading $name. It says: $reason"
+        else if (nearlyFull(registeredWith, mem)) "The Tiiny stopped loading $name without a reason; the NPU was nearly full by its registered shares. Make room or Unload all has helped."
         else "The Tiiny stopped loading $name without giving a reason"
 
     /** What has helped (17 and 18 Dec): the dropped model in first and the other after it, or all out and in again. */

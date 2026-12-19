@@ -10,6 +10,22 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.19** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.72
+
+- **Loading by the Tiiny's streaming route:** every load the app starts (the Models page, Always ready, jobs,
+  Make room) goes by `launch/stream`. Six looks on 19 Dec showed what it sends: events "init", "progress" and
+  "done" with a status, a percentage and the fields startup_stage, startup_message and startup_error.
+  - When the Tiiny drops a load, the message and its window carry the Tiiny's own reason where it gives one
+    ("without giving a reason" until now).
+  - A job waiting for its model stops at once when the stream ended without the model running and the Tiiny said
+    why; it waited the full 7 minutes.
+  - Every event that isn't ordinary progress goes to the log in full, and the first and last event of the first
+    load after each start of the app, so the fields are on record. What a dropped load sends hasn't been seen yet.
+  - A Tiiny that refuses the route, or isn't reached before its first event, is loaded by the plain route as
+    before. The stream has a connection of its own, which "Cancel now" doesn't break.
+- **The log keeps 1,000 entries across a restart** (500 before), to hold a busy day.
+- **Test → Load stream look is removed:** it was for finding out, and has.
+
 ## What's new in 5.8.71 (with NAS agent 2.9.23)
 
 - **Translate, Automatic speaking model:** when the model Automatic picked doesn't speak the language, it tries

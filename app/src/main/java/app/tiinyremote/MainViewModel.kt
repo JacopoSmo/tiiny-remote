@@ -537,15 +537,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val fill = began?.first ?: (beside.sumOf { it.npuUsage ?: 0.0 } + (m.npuUsage ?: 0.0))
             val mem = began?.second ?: Stats.npuMem
             val before = NpuRoom.loadedBefore(app, (began?.third ?: beside.map { it.id }) + id)
-            val said = NpuRoom.dropped(m.name, fill, mem, before)
+            val reason = LoadStream.reason(id)
+            val said = NpuRoom.dropped(m.name, fill, mem, before, reason)
             ApiLog.add(said, "Models", isProblem = true)
             // The window with ↻ Make room (5.8.57): once per model until it has loaded, not at every retry of
             // Always ready. Else the short note, as before.
             if (NpuRoom.nearlyFull(fill, mem) && droppedShown.add(id) && _state.value.dropped == null) {
                 val shares = models.filter { it.running && it.npuUsage != null }.associate { it.id to it.npuUsage!! }
                 val way = NpuRoom.givesWay(shares, id, settings.helperModel)?.let { w -> models.firstOrNull { it.id == w } }
-                _state.update { it.copy(dropped = DroppedLoad(m, said, way, fill, mem)) }
-            } else toast(NpuRoom.droppedShort(m.name, fill, mem))
+                _state.update { it.copy(dropped = DroppedLoad(m, said, way, fill, mem, reason)) }
+            } else toast(NpuRoom.droppedShort(m.name, fill, mem, reason))
         }
         loadStart.keys.retainAll(loading)
         loadingBefore = loading

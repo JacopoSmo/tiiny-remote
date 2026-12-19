@@ -90,11 +90,6 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             DecisionSection(s, vm, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        val look by LoadStreamLook.state.collectAsState()
-        Fold("loadstream", "Load stream look", look.summary, open = false) {
-            LoadStreamSection(s, st)
-        }
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
         Fold("quality", "Quality test", listOfNotNull(
             qualityLog.maxOfOrNull { it.at }?.let { "last ${fmt.format(java.util.Date(it))}" } ?: "Nothing tested yet",
             incomplete.size.takeIf { it > 0 }?.let { "$it to finish" },

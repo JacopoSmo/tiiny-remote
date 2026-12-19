@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.72" to listOf(
+            Item(SIGN_PLAY, "Why the Tiiny dropped a load", "Models are loaded by the Tiiny's streaming route. When it drops a load, the app says the Tiiny's own reason where it gives one, and a job no longer waits minutes for a load that has failed.", "models", "Models"),
+            Item(SIGN_ACTIVITY, "A longer log", "The newest 1,000 entries stay after a restart (500 before), enough for a busy day.", "activity", "Activity"),
+            Item("🩺", "The load stream look is gone", "Test → Load stream look did its job on 19 Dec and is removed."),
+        ),
         "5.8.71" to listOf(
             Item("🗣", "Automatic finds a model that speaks the language", "When Translate's Automatic speaking model doesn't speak the language, it tries your next Read aloud model, and remembers which model doesn't speak what.", "translate", "Translate"),
             Item("📟", "Code's preview: the title on its own line", "On a narrow phone the title was squeezed beside the buttons.", "code", "Code"),
