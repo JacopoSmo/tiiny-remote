@@ -58,13 +58,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Not beside the load before an answer (5.8.30), and not for a helper that is loaded or loading by now.
             if (_state.value.models.any { it.id == model.id && (it.running || it.status == "loading") }) return@launch
             // Room being made for another load isn't the helper's (5.8.55).
-            if (RoomHold.on()) { helperTriedFor = null; return@launch }
+            if (RoomHold.on() || Work.jobRunning()) { helperTriedFor = null; return@launch }
             if (!HelperNas.loading.compareAndSet(false, true)) return@launch
             ApiLog.add("Helper: loading ${model.name} beside ${main.name} (the speed test found it at least 25% faster)", "Models")
             setWorking(model.id, true)
             try {
                 val plan = withContext(Dispatchers.IO) { api().plan(model.id) }.let { it.withReal(realExtra(model.id, it)) }
                 stoppedByApp.remove(model.id) // loaded anew: if the Tiiny drops it, that is said (5.8.55)
+                // Loading or loaded by now (5.8.66): a job put it back in the same second. On 18 Dec 23:59:27 the Tiiny
+                // answered "already running or loading", and the line below was written about a helper loading fine.
+                if (plan.targetStatus == "loading" || plan.targetStatus == "running") return@launch
                 if (plan.unloadRequired) {
                     ApiLog.add("Helper: ${model.name} would need another model unloaded: not loaded by itself.", "Models")
                     return@launch

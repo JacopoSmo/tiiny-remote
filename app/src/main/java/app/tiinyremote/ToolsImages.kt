@@ -174,6 +174,9 @@ fun Tools.image(
     return ResultEntry(id, "image", "$mode: ${prompt.take(60)}", files, "$prompt\n$details".trim(), model, System.currentTimeMillis())
 }
 
+/** A read the Tiiny ended with HTTP 5xx after at least this many seconds counts as given up on (96 and 97 s measured). */
+internal const val OCR_GAVE_UP_S = 90
+
 /** Reads the text in a picture with an OCR model (Image-to-Text). */
 fun Tools.ocr(c: DeviceClient, store: ResultStore, model: String, image: String, p: Progress): ResultEntry {
     p.update("Reading the text", null)
@@ -188,6 +191,7 @@ fun Tools.ocr(c: DeviceClient, store: ResultStore, model: String, image: String,
             Learnt.setOcrByChat(model, false)
         }
     }
+    val asked = System.currentTimeMillis()
     val r = c.request(
         "POST", "/v1/ocr?model=${c.quote(model)}",
         JSONObject().put("input", image).put("response_format", "json"), 300,
@@ -205,15 +209,17 @@ fun Tools.ocr(c: DeviceClient, store: ResultStore, model: String, image: String,
         // GLM-OCR isn't routed by the gateway: ask its own container (Wi-Fi/LAN only), as Tiiny Studio does.
         text = ocrDirect(c, model, image)
     }
-    // A fault of the Tiiny's without a reason (HTTP 5xx, "Request failed"): said with what is known (5.8.65). Reading
-    // models answered so with the NPU's memory nearly full (MiniCPM-OCR-1.0 at 45.5 of 47.9 GB on 17 Dec, Unlimited-Ocr
-    // at 44.7 on 18 Dec, twice each) and read with more free (Unlimited-Ocr with DaisyRose unloaded, MiniCPM-OCR-1.0 at
-    // 43.6). The chat route tried here in 5.8.64 is gone: neither of them reads there.
+    // A fault of the Tiiny's without a reason (HTTP 5xx, "Request failed"): said with what is known, and with how long
+    // the read took (5.8.66). Unlimited-Ocr answered so 10 times on 18 and 19 Dec 2026, at 6% to 93% of the NPU's memory,
+    // also alone on an empty NPU: the two reads whose start the log holds ended after 96 and 97 s, the model still
+    // busy on the CPU afterwards. It read two short texts (105 and 92 characters) in at most 62 and 43 s, and never
+    // the photo the other readers returned 592 to 650 characters for (PP-OCRv6-Medium in 8 s). The sentence about
+    // nearly full memory (5.8.65) is gone: those failures were this limit. MiniCPM-OCR-1.0's two HTTP 500 of 17 Dec
+    // stand unexplained; their length wasn't logged.
     if (text == null && r.code >= 500) {
-        val mem = Stats.npuMem
-        val pct = NpuRoom.measuredPct(mem)
-        throw MediaException(r.error() + " (HTTP ${r.code} from /v1/ocr" + (NpuRoom.measured(mem)?.let { "; the Tiiny measured $it used just then" } ?: "") + ")." +
-            if (pct != null && pct >= 90) " Reading models have failed like this with the NPU's memory nearly full and read with more free: unload a model, then try again." else "")
+        val took = (System.currentTimeMillis() - asked) / 1000
+        throw MediaException(r.error() + " (HTTP ${r.code} from /v1/ocr after $took s" + (NpuRoom.measured(Stats.npuMem)?.let { "; the Tiiny measured $it used just then" } ?: "") + ")." +
+            if (took >= OCR_GAVE_UP_S) " The Tiiny has ended reads after about 97 seconds while the model was still working: seen with Unlimited-Ocr, which read only short texts in time. A faster reading model (PP-OCRv6-Medium) read the same photo in seconds." else "")
     }
     if (text == null) throw MediaException(r.error())
     val id = store.newId()

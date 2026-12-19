@@ -103,7 +103,9 @@ object Recs {
             // PP-OCRv6-Medium read the same photo in 5 s beside DaisyRose-27B-Turbo, at 72% and at 96% full.
             Rec("ocr", "PaddlePaddle/PP-OCRv6-Medium", "reads right beside loaded chat models (tried 17 Dec 2026), also away from home; 1% NPU"),
             Rec("ocr", "zai-org/GLM-OCR", "OmniDocBench 94.6, #1; 4% NPU; on TiinyOS 0.1.62 it read right only when loaded alone, first"),
-            Rec("ocr", "baidu/Unlimited-Ocr", "long documents: 40+ pages in one pass"),
+            // 5.8.66: "long documents: 40+ pages in one pass" before. On TiinyOS 0.1.62 it read 105 and 92 characters in
+            // at most 62 and 43 s and never a photo of about 600 (10 reads ended by the Tiiny, 18 and 19 Dec 2026).
+            Rec("ocr", "baidu/Unlimited-Ocr", "short texts only on TiinyOS 0.1.62: about 100 characters took 43 to 62 s, and the Tiiny ends a read after about 97 s (tried 19 Dec 2026)"),
             Rec("transcribe", "nvidia/Parakeet-TDT-0.6B-V3", "25 languages incl. German, WER 6.34; 5% keeps room"),
             Rec("transcribe", "Qwen/Qwen3-ASR-1.7B", "most accurate, 52 languages; 24%: too big kept loaded"),
             Rec("meetings", "OpenMOSS-Team/MOSS-Transcribe-Diarize", "won MLC-SLM 2026: speakers and times"),
