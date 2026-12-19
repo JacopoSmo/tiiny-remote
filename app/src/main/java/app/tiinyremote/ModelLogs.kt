@@ -64,6 +64,10 @@ object ModelLogs {
             (if (event.isNotBlank()) " $event" else "") + ": " + s(o, "message").take(240) + (if (details.length > 2) " " + details.take(240) else "")
     }
 
+    /** Of a model's newest sessions: those to write to the log now. Ended, failed to start or pushed out, and [fresh]. */
+    fun toSay(newest: List<JSONObject>, fresh: (String) -> Boolean): List<JSONObject> =
+        newest.filter { s(it, "ended_at").isNotBlank() && unusual(it) && s(it, "session_id").isNotBlank() && fresh(s(it, "session_id")) }
+
     private fun get(c: DeviceClient, path: String): JSONObject? {
         if (System.currentTimeMillis() < offUntil) return null
         val r = c.request("GET", BASE + path, null, 15, log = false)
@@ -75,6 +79,10 @@ object ModelLogs {
         return null
     }
 
+    private const val PAGE = 200
+    /** How many sessions the look covered: one page of [PAGE], which may not be all the Tiiny keeps. */
+    fun shown(n: Int) = if (n >= PAGE) "the newest $PAGE model sessions looked at" else "$n model session(s)"
+
     private fun items(o: JSONObject?): List<JSONObject> = o?.optJSONArray("items")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
 
     /**
@@ -85,12 +93,22 @@ object ModelLogs {
         Thread({
             runCatching {
                 Thread.sleep(4000)
-                val newest = items(get(c, "/sessions?model_id=" + URLEncoder.encode(id, "UTF-8") + "&session_type=model&limit=1")).firstOrNull() ?: return@runCatching
-                val sid = s(newest, "session_id")
-                if (sid.isBlank() || !said.add(sid)) return@runCatching
-                val lines = items(get(c, "/sessions/" + URLEncoder.encode(sid, "UTF-8") + "/entries?order=desc&limit=12")).reversed().map { entryLine(it) }
-                ApiLog.add("The Tiiny's model log, " + sessionLine(newest) + "." +
-                    (if (lines.isEmpty()) " No lines came with it." else " Its last ${lines.size} line(s):\n" + lines.joinToString("\n")), "Models", isProblem = true)
+                // Only a session that has ended, and each once (5.8.74). On 19 Dec the next try of the same model was
+                // already running when the app looked: it wrote that one ("still running") and then took it for
+                // said, so the second drop got no lines. Up to three looks, 4 s apart, while the newest still runs.
+                for (look in 1..3) {
+                    val newest = items(get(c, "/sessions?model_id=" + URLEncoder.encode(id, "UTF-8") + "&session_type=model&limit=3"))
+                    val due = toSay(newest) { it !in said }
+                    for (o in due.reversed()) {
+                        val sid = s(o, "session_id")
+                        if (!said.add(sid)) continue
+                        val lines = items(get(c, "/sessions/" + URLEncoder.encode(sid, "UTF-8") + "/entries?order=desc&limit=12")).reversed().map { entryLine(it) }
+                        ApiLog.add("The Tiiny's model log, " + sessionLine(o) + "." +
+                            (if (lines.isEmpty()) " No lines came with it." else " Its last ${lines.size} line(s):\n" + lines.joinToString("\n")), "Models", isProblem = true)
+                    }
+                    if (newest.none { s(it, "ended_at").isBlank() && s(it, "status") == "active" }) break
+                    Thread.sleep(4000)
+                }
             }.onFailure { ApiLog.add("The Tiiny's model log for ${id.substringAfterLast('/')} couldn't be read: ${it.message}", "Models", isProblem = false) }
         }, "model-log").apply { isDaemon = true }.start()
     }
@@ -107,13 +125,13 @@ object ModelLogs {
         if (prefs.getString("base", "") == base && now - prefs.getLong("reviewed", 0L) < REVIEW_EVERY_MS) return
         Thread({
             runCatching {
-                val all = items(get(DeviceClient(base, key), "/sessions?session_type=model&limit=200"))
+                val all = items(get(DeviceClient(base, key), "/sessions?session_type=model&limit=$PAGE"))
                 if (all.isEmpty() && System.currentTimeMillis() < offUntil) return@runCatching
                 prefs.edit().putString("base", base).putLong("reviewed", System.currentTimeMillis()).apply()
                 val bad = all.filter { unusual(it) }
                 bad.forEach { said.add(s(it, "session_id")) }
-                if (bad.isEmpty()) ApiLog.add("The Tiiny's model log (it keeps 7 days): ${all.size} model session(s), none that failed to start or was pushed out.", "Models", isProblem = false)
-                else ApiLog.add("The Tiiny's model log (it keeps 7 days): ${all.size} model session(s), ${bad.size} that failed to start or were pushed out" +
+                if (bad.isEmpty()) ApiLog.add("The Tiiny's model log (it keeps 7 days; ${shown(all.size)}): none that failed to start or was pushed out.", "Models", isProblem = false)
+                else ApiLog.add("The Tiiny's model log (it keeps 7 days; ${shown(all.size)}): ${bad.size} that failed to start or were pushed out" +
                     (if (bad.size > 40) " (the newest 40)" else "") + ":\n" + bad.take(40).joinToString("\n") { sessionLine(it) }, "Models", isProblem = false)
             }.onFailure { ApiLog.add("The Tiiny's model log couldn't be read: ${it.message}", "Models", isProblem = false) }
         }, "model-log-review").apply { isDaemon = true }.start()

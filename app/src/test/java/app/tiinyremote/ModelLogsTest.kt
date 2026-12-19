@@ -45,5 +45,24 @@ class ModelLogsTest {
         assertEquals("10:43:21 container/error: out of memory", ModelLogs.entryLine(bare, zurich))
     }
 
+    /** 19 Dec 2026 21:04:42: the second try was running when the app looked; it was written and taken for said. */
+    @Test fun onlyAnEndedFailedSessionIsWrittenAndEachOnce() {
+        val failed = JSONObject(session.toString()).put("session_id", "first").put("status", "failed").put("stop_reason", "startup_failed")
+        val running = JSONObject(session.toString()).put("session_id", "second").put("status", "active").put("ended_at", JSONObject.NULL).put("stop_reason", JSONObject.NULL)
+        assertEquals(listOf("first"), ModelLogs.toSay(listOf(running, failed, session)) { true }.map { it.getString("session_id") })
+        assertTrue(ModelLogs.toSay(listOf(running, failed)) { it != "first" }.isEmpty())
+    }
+
+    @Test fun aFullPageIsNotCalledAll() {
+        assertEquals("the newest 200 model sessions looked at", ModelLogs.shown(200))
+        assertEquals("37 model session(s)", ModelLogs.shown(37))
+    }
+
+    @Test fun aSwitchedOffControlsColourIsRecognised() {
+        assertTrue(offAlpha(0.38f))
+        assertFalse(offAlpha(1f))
+        assertFalse(offAlpha(0.6f))
+    }
+
     @Test fun aTimeThatCannotBeReadStaysAsItCame() = assertEquals("soon", ModelLogs.time("soon", zurich))
 }

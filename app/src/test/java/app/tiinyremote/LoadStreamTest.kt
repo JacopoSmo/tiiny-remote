@@ -58,6 +58,13 @@ class LoadStreamTest {
     @Test fun aStartThatFailsSaysTheStartupErrorOfTheErrorEventOnly() {
         assertEquals("it failed to start: container exited with code 137",
             LoadStream.errorWords(LoadStream.event("error", """{"startup_error": "container exited with code 137", "result": {"status": 409}}""")))
+        // The Tiiny's own, 19 Dec 2026 21:05:12 (d3-lite at 96% registered, 6.4 GB free): said in one line.
+        val real = """{"status": "loading", "error": "", "startup_stage": "cancelled", "startup_error": "Container exited before readiness: status=missing, error=Error: No such object: 4fa6b92ba9632cf0dcd1082d602277a62c48019e79e9677cea0f5312958caeb5; container log: [2026-12-19 20:05:10.308] [tid 10] [error] src/tcim_module_impl.cc:482:LoadModel: 'Init(option) ' values: 1 !=0 FAILED! | [2026-12-19 20:05:10.308] [tid 10] [error] Failed to load model from memory, status: 1 | Assertion failed: [REDACTED_ERROR_DETAIL]", "success": false, "toast": {"message": "Model loading failed. Please unload all models and reload."}}"""
+        val words = LoadStream.errorWords(LoadStream.event("error", real))
+        assertEquals("it failed to start: the Tiiny couldn't load it into NPU memory (\"Failed to load model from memory\")", words)
+        assertEquals(false, LoadStream.event("done", real).success)
+        assertEquals("it failed to start: Container exited before readiness: status=missing, error=Error: No such object: abc", LoadStream.startupWords("Container exited before readiness: status=missing, error=Error: No such object: abc; container log: x"))
+
         // A startup_error on another event can be from an earlier attempt: it decides nothing.
         assertEquals(true, opening("progress" to """{"status": "loading", "startup_error": "container exited with code 137"}""").first)
     }
@@ -84,7 +91,11 @@ class LoadStreamTest {
         val plain = NpuRoom.dropped("d3-lite", 50.0, null, false)
         assertTrue(plain.startsWith("The Tiiny stopped loading d3-lite without giving a reason"))
         // On a nearly full NPU the message also says how the Tiiny makes room (NpuRoomTest has that case).
-        assertTrue(NpuRoom.dropped("d3-lite", 99.0, null, false), "one that is still loading goes first" in NpuRoom.dropped("d3-lite", 99.0, null, false))
+        // 5.8.74: a failed start (or no reason) isn't explained as a load pushed out; a pushed-out load is.
+        assertTrue("needs more free memory to start than its share says" in NpuRoom.dropped("d3-lite", 99.0, null, false))
+        assertTrue("needs more free memory to start" in NpuRoom.dropped("d3-lite", 99.0, null, false, "it failed to start: x"))
+        assertTrue("one that is still loading goes first" in NpuRoom.dropped("d3-lite", 99.0, null, false, LoadStream.interruptedWords("scheduler_eviction")))
+        assertTrue("goes first" !in NpuRoom.dropped("d3-lite", 99.0, null, false, "it failed to start: x"))
         val said = NpuRoom.dropped("d3-lite", 50.0, null, false, "another load pushed it out")
         assertTrue(said, said.startsWith("The Tiiny stopped loading d3-lite: it accepted the load, then dropped the model. Why: another load pushed it out."))
         assertEquals("The Tiiny stopped loading d3-lite: x.", NpuRoom.droppedShort("d3-lite", 50.0, null, "x"))

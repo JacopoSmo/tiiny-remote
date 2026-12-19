@@ -50,12 +50,24 @@ object LoadStream {
         else -> "the load was interrupted ($reason)"
     }
 
+    const val FAILED_START = "it failed to start"
+    private const val NO_MEMORY = "Failed to load model from memory"
+
+    /**
+     * A failed start in a line (5.8.74). The Tiiny's `startup_error` is long container text (seen 19 Dec 2026, three
+     * failed starts of d3-lite); the whole of it is in the log with the event. Its telling line, when there:
+     * "Failed to load model from memory". Else its first clause.
+     */
+    fun startupWords(error: String): String =
+        if (NO_MEMORY in error) "$FAILED_START: the Tiiny couldn't load it into NPU memory (\"$NO_MEMORY\")"
+        else "$FAILED_START: " + error.substringBefore("; container log").substringBefore(" | ").trim().take(160)
+
     /**
      * Why a load was refused or failed, from an "error" event: `startup_error` when the start failed, else
      * `result.status` / `result.code` in plain words with what the Tiiny adds (the shares for 507), else its message.
      */
     fun errorWords(e: Event): String {
-        if (e.startupError.isNotBlank()) return "it failed to start: ${e.startupError.take(300)}"
+        if (e.startupError.isNotBlank()) return startupWords(e.startupError)
         val r = e.result
         val inner = r?.optJSONObject("error")
         fun pick(key: String) = listOf(r, inner, e.o).firstNotNullOfOrNull { o -> o?.takeIf { it.has(key) && !it.isNull(key) }?.opt(key)?.toString()?.takeIf { it.isNotBlank() } }

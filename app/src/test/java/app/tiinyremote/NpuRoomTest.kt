@@ -63,7 +63,7 @@ class NpuRoomTest {
         val said = NpuRoom.dropped("DaisyRose-27B-Turbo", 99.0, 47206.0 to 49152.0, before = true)
         // 5.8.64: the two figures each named (registered with the model, measured before its load), and no cause claimed.
         assertTrue(said, "With it the NPU would have been 99% registered; before the load the Tiiny measured 46.1 of 48.0 GB (96%) used." in said)
-        assertTrue(said, "one that is still loading goes first" in said)   // 5.8.73: Tiiny's developer pages
+        assertTrue(said, "needs more free memory to start than its share says" in said)   // 5.8.73: Tiiny's developer pages
         assertFalse(said, "order they are loaded in matters" in said)
         assertFalse(said, "nearly full (" in said)
         assertTrue(said, "loaded together before, so the set itself fits" in said)

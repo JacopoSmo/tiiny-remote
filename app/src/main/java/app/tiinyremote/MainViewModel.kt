@@ -378,7 +378,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val round = (readyRounds[id] ?: 0) + 1
                     readyRounds[id] = round
                     // One line a round, and after the second round no more tries by the clock (it was a line every 30 minutes, without end).
-                    if (round == 1) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (the Tiiny dropped it; short of NPU memory, a new load unloads a model that is still loading first, by Tiiny's developer pages; " +
+                    if (round == 1) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (the Tiiny dropped it; on a nearly full NPU a model can fail to start though its registered share fits; " +
                         "↻ Make room has helped); tried again in 30 minutes, or once a model is unloaded", "Models", isProblem = true)
                     else if (round == 2) ApiLog.add("Always ready: ${m.name} didn't load after the 30 minutes either: waiting until a model is unloaded, " +
                         "the Tiiny restarts or you load it yourself", "Models", isProblem = true)
