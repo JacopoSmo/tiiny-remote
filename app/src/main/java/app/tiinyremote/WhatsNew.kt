@@ -30,6 +30,7 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.68" to listOf(
+            Item("📟", "A console for Code's preview", "📟 Console in the preview shows what the page's JavaScript wrote: console.log, warnings, errors and uncaught exceptions with file and line. ↳ puts the errors into the request box.", "code", "Code"),
             Item("⤓", "⤒ ⤓ for long pages, a cloud for Download", "Down a long page is now ⤓, the mirror of ⤒. Download, save to the phone and Pull show a cloud with an arrow: ⇓.", "activity", "Activity"),
             Item("❓", "The ? pages read more easily", "The models they name stand in bold, and the long sentences are split into shorter ones."),
         ),

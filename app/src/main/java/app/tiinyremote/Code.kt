@@ -506,7 +506,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         )
     }
     editing?.let { path -> FileEditor(cv, path) { editing = null } }
-    if (preview) cv.previewFile()?.let { f -> WebPreview(f) { preview = false } }
+    if (preview) cv.previewFile()?.let { f -> WebPreview(f, onToBox = { t -> if (t.isNotEmpty()) input = t + input; preview = false }) { preview = false } }
     if (github) GitHubDialog(cv, current) { github = false }
 }
 
@@ -622,8 +622,13 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
  * folder; the internet too, for libraries it loads from a CDN).
  */
 @Composable
-private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
+private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
+    // What the page's JavaScript wrote (5.8.68): kept while the preview is open, shown under the page on 📟 Console.
+    val console = remember { androidx.compose.runtime.mutableStateListOf<ConsoleLine>() }
+    var consoleDropped by remember { mutableStateOf(0) }
+    var consoleOpen by remember { mutableStateOf(false) }
+    val ownHost = remember(file) { PreviewOrigin.host(file.parentFile!!.canonicalFile) }
     // A page's <input type="file">: the phone's picker (the page's accept types), its choice handed back to the page.
     var chooser by remember { mutableStateOf<android.webkit.ValueCallback<Array<android.net.Uri>>?>(null) }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
@@ -639,6 +644,11 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Preview: ${file.name}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(8.dp))
+                    val consoleErrors = ConsoleMath.errors(console)
+                    TextButton(onClick = { consoleOpen = !consoleOpen }) {
+                        BtnLabel("Console", symbol = SIGN_CONSOLE, note = "What the page's JavaScript wrote: console.log, warnings, errors and uncaught exceptions with file and line. The red number counts the errors. Tap again to hide it")
+                        if (consoleErrors > 0) Text(" $consoleErrors", color = MaterialTheme.colorScheme.error, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
                     // Everything a browser offers (the camera, the microphone…): the page in Chrome, served only to this phone.
                     TextButton(onClick = {
                         try {
@@ -662,7 +672,7 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                     Text("This page wants to load from: ${waiting.sorted().joinToString(", ")}. Nothing is loaded from a site until you allow it (once per site).",
                         style = MaterialTheme.typography.bodySmall)
                     Row {
-                        TextButton(onClick = { SiteConsent.allow(ctx, "preview", waiting); SiteConsent.clearWaiting(); reload++ }) { BtnLabel("Allow these", symbol = "✓", note = "Let the preview load from these sites; asked once per site") }
+                        TextButton(onClick = { SiteConsent.allow(ctx, "preview", waiting); SiteConsent.clearWaiting(); console.clear(); consoleDropped = 0; reload++ }) { BtnLabel("Allow these", symbol = "✓", note = "Let the preview load from these sites; asked once per site") }
                         TextButton(onClick = { SiteConsent.clearWaiting() }) { BtnLabel("Not now", symbol = "✕", note = "Nothing is loaded from them") }
                     }
                 }
@@ -684,6 +694,13 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                             fun inside(path: String?) = java.io.File(path ?: "").canonicalPath.let { it == folder || it.startsWith(folder + java.io.File.separator) }
                             webChromeClient = object : android.webkit.WebChromeClient() {
+                                // The page's console (5.8.68): console.log and its kin, and what the browser view
+                                // reports itself (an uncaught exception). Called on the main thread; true: taken here.
+                                override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                                    consoleDropped += ConsoleMath.add(console, ConsoleLine(
+                                        ConsoleMath.level(m.messageLevel()?.name ?: ""), ConsoleMath.cut(m.message() ?: ""), m.sourceId() ?: "", m.lineNumber()))
+                                    return true
+                                }
                                 override fun onShowFileChooser(
                                     view: android.webkit.WebView, callback: android.webkit.ValueCallback<Array<android.net.Uri>>, params: FileChooserParams,
                                 ): Boolean {
@@ -800,10 +817,12 @@ private fun WebPreview(file: java.io.File, onClose: () -> Unit) {
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().weight(1f).navigationBarsPadding(),
+                    // With the console open under it, the console keeps clear of the navigation bar instead.
+                    modifier = Modifier.fillMaxWidth().weight(1f).then(if (consoleOpen) Modifier else Modifier.navigationBarsPadding()),
                     // Closed: the page stops (its timers, sounds and fetches), and the view is let go.
                     onRelease = { it.stopLoading(); it.destroy() },
                 ) }
+                if (consoleOpen) PreviewConsole(console, consoleDropped, ownHost, file.name, onToBox)
             }
     }
 }

@@ -54,7 +54,7 @@ val LINE_COLOURS: Map<String, Color> by lazy {
         "🔐" to amber, "🔓" to amber, "⊘" to red, "✉" to blue, "⚙" to slate, "⏳" to amber, "👋" to amber, "❓" to red, "🔎" to blue,
         "✍" to brown, "🙂" to amber, "🎯" to red, "📶" to green, "📬" to blue, "📍" to red, "🎙" to slate, "🖌" to orange,
         "🎞" to slate, "🌐" to blue, "🌡" to red, "🔔" to amber, "🎲" to red, "📰" to slate, "🎧" to purple, "📝" to brown, "➰" to teal,
-        "🗑" to red, "🧹" to brown, "📜" to brown, "🎤" to slate, "🕘" to blue, "💾" to blue, "🌙" to amber, "🔍" to blue,
+        "🗑" to red, "🧹" to brown, "📟" to slate, "📜" to brown, "🎤" to slate, "🕘" to blue, "💾" to blue, "🌙" to amber, "🔍" to blue,
         "👤" to slate, "🔊" to blue, "🔇" to slate, "🎛" to teal, "📌" to red, "♻" to green, "✅" to green, "📚" to brown, "🏠" to orange, "🔘" to blue, "📂" to amber, "🎨" to pink, "✨" to amber, "🙋" to amber, "📦" to brown, "🗃" to brown, "📲" to green, "✋" to teal, "✂" to red, "👍" to green, "🏆" to amber, "🪜" to brown, "✗" to red, "⏻" to slate, "◎" to teal, "🔁" to blue, "↺" to slate, "🙈" to slate, "🩺" to red, "🛡" to green, "🔑" to amber, "☑" to green, "🔋" to green, "👆" to teal, "↗" to blue, "🔬" to teal, "🪙" to amber, "🐞" to red, "🧰" to brown, "🎚" to teal, "↕" to blue,
     )
 }
@@ -212,6 +212,8 @@ val LINE_ICONS: Map<String, ImageVector> by lazy {
         "ⓘ" to "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.1",
         // 5.8.22: these were the font's own glyphs, tiny beside the others (the legend, the answer's row).
         "↶" to "M4 9h11a5 5 0 0 1 0 10H9M8 5L4 9l4 4",
+        "↳" to "M6 4v8h12M14 8l4 4-4 4",
+        "📟" to "M3 5h18v14H3zM7 10l3 2-3 2M12 15h5",
         "⤒" to "M12 20V8M7 13l5-5 5 5M5 4h14",
         "↻" to "M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5",
         "⏩" to "M3 6l8 6-8 6zM12 6l8 6-8 6z",

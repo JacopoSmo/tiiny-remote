@@ -82,7 +82,7 @@ private fun legendTopic(sign: Any): String = when (sign) {
     Icons.Filled.PlayArrow, "■", "⇓", "⟳", "⏸", "🧭", "👍", "●", "○", "★", "☆", "▫", "⇄", "🕘", "⚡" -> "Models"
     Icons.AutoMirrored.Filled.Send, MicIcon, SaveIcon, HistoryIcon, "🔒", "🔓", "🔍", "📝", "💭", "⏳", "🎚", "📌", "♻", "🔁", "◎", "🖼",
     "⏩", "↻", "⤒", "⤓", "✎", "📄", "↓" -> "Chat"
-    "⤴", "🐙", "🧹", "📚", "📁", "🌐" -> "Code"
+    "⤴", "🐙", "🧹", "📚", "📁", "🌐", "📟", "↳" -> "Code"
     "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷", "🗣" -> "Create and Gallery"
     "🐞", "✍", "🔬", "⚠", "📈" -> "Activity and log"
     "▶", "🔌", "🪙", "💬", "📜", "🔑", "⊘", "🌙" -> "Automate"
@@ -212,7 +212,9 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🎵" to "Continue a song to its full length",
         "⛶" to "Full view of a result",
         "⤴" to "Push to GitHub (Code)",
-        "🧹" to "Clear this conversation (Code; asks first), or what you drew (Edit a part of an image)",
+        "🧹" to "Clear this conversation (Code; asks first), what you drew (Edit a part of an image), or the preview's console (Code)",
+        "📟" to "Console (Code's preview): what the page's JavaScript wrote, errors with file and line",
+        "↳" to "To the request (Code's preview): the console's errors into the request box",
         "📷" to "Camera: take a photo (Chat, Code, Create, Translate)",
         "👁" to "Show or hide (a password, a token)",
         "👋" to "The welcome tour again (Settings, at the bottom)",

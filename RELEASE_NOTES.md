@@ -21,6 +21,11 @@ Download the .apk below on your phone and open it to install or update (or in th
   message" (that button became ⤓ in 5.8.67), and in Translate, "loading it again beside the others didn't help"
   now says "into a nearly full NPU", as the logs of 17 and 19 Dec show.
 - **Alerts:** the marks go to the NAS agent once they have rested for 3 seconds, not at every slider let go.
+- **Code, a console for the preview** (suggested in issue #13): 📟 Console in the preview shows what the page's
+  JavaScript wrote: console.log, warnings, errors and uncaught exceptions, each with its file and line; a red
+  number counts the errors. Under the page: 🧹 Clear, ⧉ Copy, and ↳ To the request, which puts the errors and
+  warnings into Code's request box (nothing is sent until you send it). The newest 300 lines are kept, only while
+  the preview is open, and never in the log. 🌐 Open in Chrome has Chrome's own console, not this one.
 
 ## What's new in 5.8.67 (with NAS agent 2.9.20)
 
