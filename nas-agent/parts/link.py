@@ -294,6 +294,11 @@ def temps_loop():
             if ALERT.get("why") != str(e)[:120]:
                 ALERT["why"] = str(e)[:120]
                 log(f"Alerts: {str(e)[:200]}")
+        # The graph's row at the same pace (2.9.21): every 15 s while the NPU is busy, once a minute otherwise.
+        try:
+            telemetry_round()
+        except Exception as e:  # noqa: BLE001 (the watcher's loop asks again within the minute)
+            log(f"Telemetry: {e}")
         # In steps of 5 s, so a Tiiny that starts working is read sooner than the minute just begun.
         waited = 0
         while waited < temp_pause():

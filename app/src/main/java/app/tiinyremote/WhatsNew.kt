@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.69" to listOf(
+            Item("📈", "Telemetry at the pace of the load", "While the NPU is busy the NAS agent keeps a reading every 15 seconds for every curve, not one a minute. Needs agent 2.9.21.", "activity", "Activity"),
+            Item("⛶", "Notes in front of the full view", "A long press on a button in the full view of a result, the 3D view, Edit a part of an image or Code's preview shows its note there, not behind the window."),
+            Item("🏠", "Update the NAS agent to 2.9.21", "Automate → Connectors → Set up NAS, step 5, has the command."),
+        ),
         "5.8.68" to listOf(
             Item("📟", "A console for Code's preview", "📟 Console in the preview shows what the page's JavaScript wrote: console.log, warnings, errors and uncaught exceptions with file and line. ↳ puts the errors into the request box.", "code", "Code"),
             Item("⤓", "⤒ ⤓ for long pages, a cloud for Download", "Down a long page is now ⤓, the mirror of ⤒. Download, save to the phone and Pull show a cloud with an arrow: ⇓.", "activity", "Activity"),

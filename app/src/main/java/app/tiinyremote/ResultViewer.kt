@@ -157,7 +157,11 @@ fun FullView(entries: List<ResultEntry>, start: Int, st: StudioViewModel, onClos
 fun FullScreenDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Box(Modifier.fillMaxSize().safeDrawingPadding()) { content() }
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                content()
+                // A long press's note, in front of the window's content (5.8.69).
+                NoteInFullScreen()
+            }
         }
     }
 }

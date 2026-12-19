@@ -41,8 +41,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
- * 📈 Telemetry (5.8.30, NAS agent 2.9.11): the Tiiny's heat and load as the NAS agent read them once a minute, kept
- * there for 7 days. Read-only: one short status request to the Tiiny a minute, and the temperatures it reads anyway.
+ * 📈 Telemetry (5.8.30, NAS agent 2.9.11): the Tiiny's heat and load as the NAS agent read them, kept there for 7 days:
+ * once a minute, and every 15 s while the NPU is busy (agent 2.9.21). Read-only: one short status request to the
+ * Tiiny per reading, and the temperatures it reads anyway.
  */
 object Telemetry {
     /** One reading; NaN where the agent couldn't read it. */
@@ -60,7 +61,16 @@ object Telemetry {
      */
     class Alarm(val at: Long, val end: Long?, val kind: String, val limit: Double, val peak: Double)
 
-    class Data(val rows: List<Row>, val everySec: Int, val on: Boolean, val faults: List<Fault> = emptyList(), val alarms: List<Alarm> = emptyList())
+    class Data(val rows: List<Row>, val everySec: Int, val on: Boolean, val faults: List<Fault> = emptyList(), val alarms: List<Alarm> = emptyList(),
+        /** The agent's pace while the NPU is busy, in seconds (agent 2.9.21); 0 from an older agent: a minute always. */
+        val fastSec: Int = 0)
+
+    /** How often the readings of [d] came, in words. */
+    fun pace(d: Data): String = when {
+        d.everySec > 60 -> "one every ${d.everySec / 60} minutes (of each stretch the highest)"
+        d.fastSec in 1..59 -> "one every minute, every ${d.fastSec} seconds while the NPU is busy"
+        else -> "one every minute"
+    }
 
     /** The colour an alarm is marked in: its curve's (heat, NPU busy); grey for "the NPU went quiet". */
     fun alarmColour(kind: String): Long = when (kind) {
@@ -124,7 +134,7 @@ object Telemetry {
                     f.optDouble("limit", Double.NaN), if (f.isNull("peak")) Double.NaN else f.optDouble("peak", Double.NaN))
             }.sortedBy { it.at }
         } ?: emptyList()
-        return Data(out, o.optInt("every_s", 60), o.optBoolean("on", true), faults, alarms)
+        return Data(out, o.optInt("every_s", 60), o.optBoolean("on", true), faults, alarms, o.optInt("fast_s", 0))
     }
 
     /** Lowest, average and highest of [values] (NaN left out); null when there's none. */
@@ -227,7 +237,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                 why?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 data?.let { d ->
                     if (d.rows.isEmpty()) Text(
-                        if (on) "Nothing read yet in this time. The NAS agent reads once a minute while the Tiiny is on and unlocked." else "Telemetry is switched off.",
+                        if (on) "Nothing read yet in this time. The NAS agent reads once a minute (every 15 seconds while the NPU is busy) while the Tiiny is on and unlocked." else "Telemetry is switched off.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     ) else {
                         // One graph (5.8.31; five before): each curve switched on or off by its chip, your choice kept.
@@ -291,7 +301,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                             TextButton(onClick = { share(Telemetry.summary(d, hours)) }) { BtnLabel("Share summary", symbol = "📈", note = "Lowest, average and highest of each curve in the time shown") }
                         }
                         Text(
-                            "${d.rows.size} readings, one every " + (if (d.everySec <= 60) "minute" else "${d.everySec / 60} minutes (of each stretch the highest)") + ".",
+                            "${d.rows.size} readings, " + Telemetry.pace(d) + ".",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -302,11 +312,11 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                         on = it
                         Telemetry.setOn(ctx, it)
                         AppScope.launch(Dispatchers.IO) { runCatching { NasAgent.push(ctx) } }
-                    }, modifier = Modifier.hint("Have the NAS agent read the Tiiny's status once a minute"))
+                    }, modifier = Modifier.hint("Have the NAS agent read the Tiiny's status once a minute, and every 15 seconds while the NPU is busy"))
                 }
                 // What the agent itself says (it may not have got the phone's switch yet, e.g. when it was away).
                 data?.let { d -> if (!loading && d.on != on) Explain("The NAS agent still has it ${if (d.on) "on" else "off"}: your change reaches it when it next answers. Close and open this to check.") }
-                Explain("The NAS agent asks the Tiiny for its status once a minute (one short read-only request) and adds the hottest sensor from the temperatures it reads anyway. It keeps 7 days on the NAS, nowhere else. After three misses in a row (the Tiiny off or locked) it rests for an hour. Off: nothing more is read; what is there stays until it is 7 days old.")
+                Explain("The NAS agent asks the Tiiny for its status once a minute (one short read-only request) and adds the hottest sensor from the temperatures it reads anyway. While the NPU is busy it does both every 15 seconds (agent 2.9.21; a minute always before). It keeps 7 days on the NAS, nowhere else. While the Tiiny is off or locked those readings are missing, and the graph shows a gap. Off: nothing more is read; what is there stays until it is 7 days old.")
             }
         },
         // No Close at the foot (5.8.31): the ✕ in the title closes it.
