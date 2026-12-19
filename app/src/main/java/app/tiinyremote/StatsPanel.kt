@@ -173,7 +173,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
             // The two meters' figures, worked out once for the bar's one line or its second.
             val mu = st?.npuMemUsedMb
             val mt = st?.npuMemTotalMb
-            // TiinyOS 0.1.39 doesn't report the NPU's own memory: then show the share the loaded models take.
+            // TiinyOS service 0.1.39 doesn't report the NPU's own memory: then show the share the loaded models take.
             val budget = s.models.filter { it.running }.sumOf { it.npuUsage ?: 0.0 }
             val memText = "Mem " + if (mu != null && mt != null) "${gbText(mu / 1024)} / ${gbText(mt / 1024)} GB" else "48 GB · ${fmt(budget, "%")} registered"
             val ru = st?.ramUsedGb
@@ -280,7 +280,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     Meter("NPU", st?.npuUtil, Modifier.weight(1f), memText)
                     Meter("CPU", st?.cpuPct, Modifier.weight(1f), ramText)
                 }
-                // Power and temperature only when the Tiiny reports them (TiinyOS 0.1.39 doesn't).
+                // Power and temperature only when the Tiiny reports them (TiinyOS service 0.1.39 doesn't).
                 if (st?.npuPowerW != null) Text(
                     "⚡ " + fmt(st.npuPowerW, " W", 1),
                     style = MaterialTheme.typography.labelMedium,

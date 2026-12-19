@@ -106,10 +106,10 @@ object Recs {
             // the copies loaded on 17 Dec with 45.7 of 47.9 GB used (2.2 GB free) read nonsense and went on doing so
             // with 8.2 GB used; the ones loaded alone (twice) and with 35.1 GB used (12.8 GB free, 19 Dec) read right.
             // Nothing was tried between 2.2 and 12.8 GB free.
-            Rec("ocr", "zai-org/GLM-OCR", "OmniDocBench 94.6, #1; 4% NPU; on TiinyOS 0.1.62 load it with at least 13 GB of NPU memory free: loaded with 2 GB free it read nonsense until loaded again (tried 17 and 19 Dec 2026)"),
-            // 5.8.66: "long documents: 40+ pages in one pass" before. On TiinyOS 0.1.62 it read 105 and 92 characters in
+            Rec("ocr", "zai-org/GLM-OCR", "OmniDocBench 94.6, #1; 4% NPU; on TiinyOS service 0.1.62 load it with at least 13 GB of NPU memory free: loaded with 2 GB free it read nonsense until loaded again (tried 17 and 19 Dec 2026)"),
+            // 5.8.66: "long documents: 40+ pages in one pass" before. On TiinyOS service 0.1.62 it read 105 and 92 characters in
             // at most 62 and 43 s and never a photo of about 600 (10 reads ended by the Tiiny, 18 and 19 Dec 2026).
-            Rec("ocr", "baidu/Unlimited-Ocr", "short texts only on TiinyOS 0.1.62: about 100 characters took 43 to 62 s, and the Tiiny ends a read after about 97 s (tried 19 Dec 2026)"),
+            Rec("ocr", "baidu/Unlimited-Ocr", "short texts only on TiinyOS service 0.1.62: about 100 characters took 43 to 62 s, and the Tiiny ends a read after about 97 s (tried 19 Dec 2026)"),
             Rec("transcribe", "nvidia/Parakeet-TDT-0.6B-V3", "25 languages incl. German, WER 6.34; 5% keeps room"),
             Rec("transcribe", "Qwen/Qwen3-ASR-1.7B", "most accurate, 52 languages; 24%: too big kept loaded"),
             Rec("meetings", "OpenMOSS-Team/MOSS-Transcribe-Diarize", "won MLC-SLM 2026: speakers and times"),

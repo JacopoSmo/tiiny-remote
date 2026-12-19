@@ -29,6 +29,13 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.73" to listOf(
+            Item(SIGN_PLAY, "A refused load says why", "The load stream is now read as Tiiny's developer pages describe it. A load the Tiiny refuses is said at once with its reason; in 5.8.72 it stayed silent until the wait ran out. A dropped load says whether another load pushed it out.", "models", "Models"),
+            Item(SIGN_ACTIVITY, "The Tiiny's own model log", "After a dropped load, the app reads the Tiiny's model log and writes the stop reason and its last lines to the log. Twice a day at most, it lists the loads of the last 7 days that failed to start or were pushed out.", "activity", "Activity"),
+            Item("💬", "A cut answer is no longer taken as whole", "When the Tiiny breaks off an answer with an error in the stream, Chat, Code and the tools now treat it as cut.", "chat", "Chat"),
+            Item("🩺", "TiinyOS service", "The version the Tiiny reports (0.1.62) is the TiinyOS service version, as Tiiny calls it; TiinyOS on your computer has its own. The app's texts say so now.", "systemtest", "Test"),
+            Item("🏠", "NAS agent 2.9.24", "Its chat and research jobs run at low priority: your own chat breaks them off and they ask again. It also treats an answer the Tiiny breaks off as cut, and gives the decision model 60 s. Update: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
+        ),
         "5.8.72" to listOf(
             Item(SIGN_PLAY, "Why the Tiiny dropped a load", "Models are loaded by the Tiiny's streaming route. When it drops a load, the app says the Tiiny's own reason where it gives one, and a job no longer waits minutes for a load that has failed.", "models", "Models"),
             Item(SIGN_ACTIVITY, "A longer log", "The newest 1,000 entries stay after a restart (500 before), enough for a busy day.", "activity", "Activity"),
@@ -87,7 +94,7 @@ object WhatsNew {
         "5.8.62" to listOf(
             Item("🗣", "Say aloud, whenever you like", "Under every translation: says the one that is there, without translating again. With Speaking model on Off it speaks as Automatic does.", "translate", "Translate"),
             Item("🗣", "A refused voice no longer stops it", "A model that doesn't take your saved voice (MOSS-TTS-Nano) speaks in its own; a line says so. In Translate and in the chat's speak."),
-            Item("🎧", "Heard while it's spoken", "The live speech channel is now read as TiinyOS 0.1.62 sends it; before, its audio was never played and the wait was lost."),
+            Item("🎧", "Heard while it's spoken", "The live speech channel is now read as TiinyOS service 0.1.62 sends it; before, its audio was never played and the wait was lost."),
         ),
         "5.8.61" to listOf(
             Item("■", "The recording time shows everywhere", "\"■ 0:12\" while recording, in Chat, Translate and Create, with pictograms only too."),
@@ -261,7 +268,7 @@ object WhatsNew {
         "5.8.28" to listOf(
             Item("⏳", "The waiting line", "Send while a test, a NAS job or another answer has the Tiiny: the message waits above the box and goes out after. ⏩ Send now sends it anyway.", "chat", "Chat"),
             Item("🔀", "Decision test, asked anew", "Chat models rate the quoted question instead of answering it; ■ Stop and ⓘ are new. Run it again: earlier results stand apart.", "systemtest", "Test"),
-            Item("💭", "Temperature test, grown", "Up to 9 models, on the NAS or tonight, with statistics per model and TiinyOS version.", "systemtest", "Test"),
+            Item("💭", "Temperature test, grown", "Up to 9 models, on the NAS or tonight, with statistics per model and TiinyOS service version.", "systemtest", "Test"),
             Item("🎓", "Quality test", "Quick check in Tasks ▾; = marks the same answer as last time; a failed request is \"not answered\", not a 1.", "systemtest", "Test"),
             Item("⚠", "Out of date", "Each test says at its top when a model or TiinyOS was updated since its results.", "systemtest", "Test"),
             Item("💭", "Thinking loops", "Only thinking that truly repeats is stopped: quoting the same code a few times is no loop.", "code", "Code"),

@@ -39,7 +39,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.9.23"
+VERSION = "2.9.24"
 DATA = os.environ.get("DATA_DIR", "/data")
 # The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
 # AGENT_TOKEN from docker-compose.yml (2.9.0).
@@ -147,6 +147,37 @@ def count_tokens(o):
         if line and getattr(CTX, "reuse_said", None) != line:
             CTX.reuse_said = line
             log(line)
+
+
+def stream_error(o):
+    """The words of an error frame in a chat stream ({"error": {"message", "type", "code"}} without choices), or "".
+    Tiiny's developer pages: after a stream has begun, a failure (an interruption too: "Interrupted by user", code
+    499) arrives as such a frame, followed by [DONE]."""
+    if not isinstance(o, dict) or o.get("choices"):
+        return ""
+    e = o.get("error")
+    if isinstance(e, dict):
+        return str(e.get("message") or e.get("type") or e.get("code") or "error")[:300]
+    return str(e)[:300] if e else ""
+
+
+class Interrupted(RuntimeError):
+    """The Tiiny broke a chat answer off: a request of ordinary priority came while this one ran at low priority, or
+    someone called an interrupt endpoint. The connection is fine; the answer can be asked for again."""
+
+
+def stream_interrupted(o):
+    """Is this the frame of an interrupted chat stream? Tiiny's developer pages give it as
+    {"error": {"message": "Interrupted by user", "type": "interrupted", "code": 499}}."""
+    e = o.get("error") if isinstance(o, dict) and not o.get("choices") else None
+    return isinstance(e, dict) and (e.get("type") == "interrupted" or e.get("code") == 499 or e.get("message") == "Interrupted by user")
+
+
+# Background answers (chat and research jobs) run at low priority (2.9.24): by Tiiny's developer pages any chat request
+# of ordinary priority on the device, on any model, then breaks them off at once (not queued), and they are asked
+# again. The tests keep ordinary priority: a measurement shouldn't be broken off.
+LOW_PRIORITY = "low"
+INTERRUPTED_TRIES = 10
 
 
 REUSE_LOGGED_FROM = 4000

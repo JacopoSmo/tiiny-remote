@@ -13,7 +13,8 @@ import java.util.Locale
  * What the measurements showed the same afternoon (5.8.57): nothing stays behind. d3-lite (3.1 GB) was dropped five
  * times as the last model into 42.6 of 47.9 GB, with 5.3 GB free; the same eight models loaded when d3-lite went in
  * first and DaisyRose-27B-Turbo last (45.7 GB, the sum of their parts both times). So the order of loading matters,
- * and Unload all helped by changing it. Why the Tiiny drops the last one isn't known (asked of Tiiny support).
+ * and Unload all helped by changing it. Why (Tiiny's developer pages, 19 Dec 2026): short of NPU memory, a new load
+ * unloads other models itself, one still loading first, then idle ones, the least recently used first.
  */
 object NpuRoom {
     /** From this registered fill on (the dropped model counted in), a dropped load is put down to a full NPU. */
@@ -43,14 +44,15 @@ object NpuRoom {
     fun dropped(name: String, registeredWith: Double, mem: Pair<Double, Double>?, before: Boolean, reason: String? = null): String {
         // The Tiiny's own reason (5.8.72, from its load stream) where it gave one.
         val start = if (reason.isNullOrBlank()) "The Tiiny stopped loading $name without giving a reason: it accepted the load, then dropped the model."
-            else "The Tiiny stopped loading $name: it accepted the load, then dropped the model. The Tiiny says: $reason"
+            else "The Tiiny stopped loading $name: it accepted the load, then dropped the model. Why: $reason."
         if (!nearlyFull(registeredWith, mem)) return "$start If that happens each time, the model may not run on this Tiiny; loading it in TiinyOS may say why."
         // Two different figures, each named (5.8.64): the registered share counts the model in, the measured memory is
         // from before its load. Read as one, they gave "nearly full (99%…; 19.5 of 47.9 GB (41%) used)" on 17 Dec.
         val full = "With it the NPU would have been ${Math.round(registeredWith)}% registered" + (measured(mem)?.let { "; before the load the Tiiny measured $it used" } ?: "") + "."
         // Only what is known (5.8.64). "Loaded last… the order matters" said more than the logs of 17 and 18 Dec carry:
         // last-in loads at 96 to 99% also succeeded, and Make room worked 4 of 4 times for d3-lite, 0 of 2 for DaisyRose.
-        val why = " Why the Tiiny drops such a load isn't known: it has happened with the NPU nearly full by its registered shares, and the same models have loaded at other times." +
+        // What Tiiny's developer pages say (read 19 Dec 2026; "isn't known" until 5.8.72).
+        val why = " When NPU memory is short, the Tiiny makes room for a new load by unloading other models itself: one that is still loading goes first, then idle ones, the least recently used first." +
             if (before) " These models were loaded together before, so the set itself fits." else ""
         return "$start $full$why $DROP_WAY_OUT"
     }
@@ -61,7 +63,7 @@ object NpuRoom {
      */
     fun window(name: String, registeredWith: Double, mem: Pair<Double, Double>?, way: String?, isHelper: Boolean, reason: String? = null): String {
         val full = "With it the NPU would be ${Math.round(registeredWith)}% registered" + (measured(mem)?.let { "; before the load the Tiiny measured $it used" } ?: "") +
-            (if (reason.isNullOrBlank()) ". The Tiiny gave no reason." else ". The Tiiny says: $reason") + " This has helped:"
+            (if (reason.isNullOrBlank()) ". The Tiiny gave no reason." else ". Why: $reason.") + " This has helped:"
         val tap = if (way == null) "Make room: nothing else is loaded, so $name is simply loaded again."
         else "Make room: $way (" + (if (isHelper) "the helper, so your main chat model stays" else "the largest loaded model") + ") is unloaded, $name is loaded, then $way is loaded back."
         return "$full\n\n$tap"
@@ -72,7 +74,7 @@ object NpuRoom {
 
     /** The short form for the toast. */
     fun droppedShort(name: String, registeredWith: Double, mem: Pair<Double, Double>?, reason: String? = null): String =
-        if (!reason.isNullOrBlank()) "The Tiiny stopped loading $name. It says: $reason"
+        if (!reason.isNullOrBlank()) "The Tiiny stopped loading $name: $reason."
         else if (nearlyFull(registeredWith, mem)) "The Tiiny stopped loading $name without a reason; the NPU was nearly full by its registered shares. Make room or Unload all has helped."
         else "The Tiiny stopped loading $name without giving a reason"
 

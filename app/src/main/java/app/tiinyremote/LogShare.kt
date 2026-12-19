@@ -144,7 +144,7 @@ object StateLine {
         val first = listOfNotNull(
             "Tiiny Remote $version",
             "Android ${android.os.Build.VERSION.RELEASE}",
-            tiinyOs?.let { "TiinyOS $it" },
+            tiinyOs?.let { "TiinyOS service $it" },
             agent?.let { v -> "NAS agent $v" + if (NasAgent.older(v, NasAgent.NEWEST)) " (older than ${NasAgent.NEWEST})" else " (newest)" },
         ).joinToString(" · ")
         val where = when (s.vpn.onHome) { true -> "At home"; false -> "Away"; null -> "Network unknown" } +

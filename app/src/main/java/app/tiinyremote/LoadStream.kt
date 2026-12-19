@@ -7,73 +7,126 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Loading a model by the Tiiny's streaming route (5.8.72), `POST /api/v1/models/{id}/launch/stream`: the Tiiny reports
- * as it loads (events "init", "progress", "done"; each a JSON with "status", "progress", "startup_stage",
- * "startup_message", "startup_error" and more; seen in six loads on 19 Dec 2026). The plain route only says "start
- * loading", and when the Tiiny then drops the model the app could only say "without giving a reason". Here the
- * reason is kept for that message, and everything that isn't ordinary progress goes to the log in full. Not seen
- * yet: what a dropped load sends. A Tiiny that refuses the route is loaded by the plain one, as before.
+ * Loading a model by the Tiiny's streaming route, `POST /api/v1/models/{id}/launch/stream`, read as Tiiny's developer
+ * pages describe it (dev.tiiny.ai, Models & Inference → Load a model; read 19 Dec 2026):
+ *
+ *  - It always answers HTTP 200; the outcome is in the events: "init", then "progress", and "done" at the end.
+ *    Success is `done.success`.
+ *  - Refused or cancelled: an "error" event, then "done" with success false. The reason is in `result.code` (before
+ *    loading starts) and `result.status` (404 not on the device, 400 not downloaded, 409 being deleted or cancelled,
+ *    507 not enough NPU memory even after unloading other models).
+ *  - Cancelled by an unload or pushed out by another model: "done" with success false, interrupted true and a
+ *    `reason` (startup_interrupted, explicit_unload, scheduler_eviction); no "error" event.
+ *  - Failed to start: "error" with `startup_error`, then "done" with success false.
+ *  - Only success, interrupted, reason and result count: other startup fields can be from an earlier attempt.
+ *  - Closing the stream doesn't cancel the load.
+ *
+ * 5.8.72 read it from six successful loads alone and took the first event for "accepted": a refused load was silent.
+ * A Tiiny without the route (HTTP 404 or 405), or one not reached before its first event, is loaded by the plain route.
  */
 object LoadStream {
     /** One event of the stream; [raw] is its JSON as sent. */
-    class Event(val name: String, val raw: String, val status: String, val error: String, val stage: String, val message: String)
-
-    private val ORDINARY_NAMES = setOf("init", "progress", "done")
-    private val ORDINARY_STATUS = setOf("", "dispatching", "loading", "running")
-
-    fun event(name: String, data: String): Event {
-        val o = runCatching { JSONObject(data) }.getOrNull()
-        fun s(key: String) = o?.takeIf { !it.isNull(key) }?.optString(key).orEmpty()
-        return Event(name, data, s("status"), s("startup_error").ifBlank { s("error") }, s("startup_stage"), s("startup_message").ifBlank { s("message") })
+    class Event(val name: String, val raw: String, val o: JSONObject?) {
+        private fun s(key: String) = o?.takeIf { !it.isNull(key) }?.optString(key).orEmpty()
+        val status get() = s("status")
+        /** null when the event doesn't say. */
+        val success: Boolean? get() = o?.takeIf { it.has("success") && !it.isNull("success") }?.optBoolean("success")
+        val interrupted get() = o?.optBoolean("interrupted", false) ?: false
+        val reason get() = s("reason")
+        val startupError get() = s("startup_error")
+        val result: JSONObject? get() = o?.optJSONObject("result")
     }
 
-    /** Progress as seen so far: a known event, a known status, no error. Anything else is written out in full. */
-    fun ordinary(e: Event): Boolean = e.name in ORDINARY_NAMES && e.status in ORDINARY_STATUS && e.error.isBlank()
+    fun event(name: String, data: String) = Event(name, data, runCatching { JSONObject(data) }.getOrNull())
 
-    /** Why a load failed, in the Tiiny's words: its error, else its message at that moment; "" when it said neither. */
-    fun reasonOf(e: Event): String = e.error.ifBlank { if (ordinary(e)) "" else e.message }.trim().take(300)
+    private val KNOWN = setOf("init", "progress", "done", "error", "heartbeat")
 
-    /** How a load ended on the stream: [status] the Tiiny's last word; [reason] what it gave for a failure. */
-    class End(val at: Long, val status: String, val reason: String)
+    /** Why a load was cancelled or pushed out, from `done.reason`, in plain words; an unknown word as it came. */
+    fun interruptedWords(reason: String): String = when (reason) {
+        "scheduler_eviction" -> "another load pushed it out: when NPU memory is short, the Tiiny unloads a model that is still loading first"
+        "explicit_unload" -> "it was unloaded while it was loading"
+        "startup_interrupted" -> "its start was interrupted"
+        "" -> "the load was interrupted"
+        else -> "the load was interrupted ($reason)"
+    }
+
+    /**
+     * Why a load was refused or failed, from an "error" event: `startup_error` when the start failed, else
+     * `result.status` / `result.code` in plain words with what the Tiiny adds (the shares for 507), else its message.
+     */
+    fun errorWords(e: Event): String {
+        if (e.startupError.isNotBlank()) return "it failed to start: ${e.startupError.take(300)}"
+        val r = e.result
+        val inner = r?.optJSONObject("error")
+        fun pick(key: String) = listOf(r, inner, e.o).firstNotNullOfOrNull { o -> o?.takeIf { it.has(key) && !it.isNull(key) }?.opt(key)?.toString()?.takeIf { it.isNotBlank() } }
+        val status = pick("status")?.toDoubleOrNull()?.toInt()
+        val code = pick("code").orEmpty()
+        val shares = listOf(r, inner, e.o).firstOrNull { it?.has("npu_required") == true }?.let { o ->
+            // The Tiiny's own three figures as they come: their unit isn't in its pages.
+            " (the Tiiny's figures: needed ${o.opt("npu_required")}, available ${o.opt("npu_available")}, total ${o.opt("npu_total")})"
+        }.orEmpty()
+        return when {
+            status == 507 || code == "INSUFFICIENT_STORAGE" -> "not enough NPU memory, even after unloading other models$shares"
+            status == 404 -> "the model is not on the Tiiny"
+            status == 400 -> "the model is not downloaded"
+            status == 409 -> "the model is being deleted, an earlier cleanup failed, or the load was cancelled"
+            else -> (pick("message") ?: code.ifBlank { null } ?: status?.let { "code $it" } ?: "the Tiiny gave no reason").take(300)
+        }
+    }
+
+    /** How a load ended on the stream. [success] null: the stream broke before "done". [words]: why it failed, "" unknown. */
+    class End(val at: Long, val success: Boolean?, val words: String)
 
     private val ends = ConcurrentHashMap<String, End>()
     private val saidFull = AtomicBoolean(false)
-    /** 404 or 405 once: this TiinyOS has no such route; the plain one from then on (until the app restarts). */
+    /** 404 or 405 once: this Tiiny's service has no such route; the plain one from then on (until the app restarts). */
     @Volatile private var missing = false
 
     /**
-     * The Tiiny's own reason for a load of [id] whose stream ended in the last 10 minutes without the model running;
-     * null when it gave none, or the load worked. The next load of the same model starts afresh.
+     * Why the load of [id] failed, in words, when its stream said so in the last 10 minutes; null when it worked,
+     * is still going on, or the stream broke without a word. The next load of the same model starts afresh.
      */
-    fun reason(id: String): String? = ends[id]?.takeIf { System.currentTimeMillis() - it.at < 600_000 && it.reason.isNotBlank() && it.status != "running" }?.reason
+    fun reason(id: String): String? = ends[id]?.takeIf { System.currentTimeMillis() - it.at < 600_000 && it.success == false && it.words.isNotBlank() }?.words
 
-    /** How a start went: [accepted] the Tiiny took the load (events came); else its [code] and [text], or route unknown. */
-    class Start(val accepted: Boolean, val code: Int = 0, val text: String = "")
+    /** How a start went: [streamed] false = load by the plain route; [refused] the Tiiny's reason when it said no at once. */
+    class Start(val streamed: Boolean, val refused: String? = null)
+
+    /** What the events so far say about the start: true loading has begun, false refused (see [why]), null not yet. */
+    internal class Opening {
+        var why = ""
+        private var lastError: Event? = null
+        fun take(e: Event): Boolean? = when (e.name) {
+            "progress" -> true
+            "error" -> { lastError = e; null }
+            "done" -> if (e.success == false) { why = if (e.interrupted) interruptedWords(e.reason) else lastError?.let { errorWords(it) } ?: errorWords(e); false } else true
+            else -> null
+        }
+    }
 
     /**
-     * Starts the load and returns once the Tiiny has taken it (its first event) or refused; the rest of the stream
-     * is read in the background to its end. Throws only before any event came (not reached): the caller then loads
-     * by the plain route, which says why in the words the app knows.
+     * Starts the load. Returns once loading has begun (the first "progress"), the Tiiny has refused ("done" with
+     * success false before any progress), or 120 s have passed; the rest of the stream is read in the background.
+     * Throws only when the Tiiny wasn't reached before any event: the caller then uses the plain route.
      */
     fun start(from: DeviceClient, id: String): Start {
-        // Its own connection: "Cancel now" breaks off a job's requests, and whether a broken stream also ends the
-        // load on the Tiiny isn't known.
+        if (missing) return Start(false)
+        // A connection of its own: "Cancel now" breaks off a job's requests, and this one should run to its end.
         val c = from.apart()
-        if (missing) return Start(false, 404, "no streaming route")
         ends.remove(id)
         val name = id.substringAfterLast('/')
         val path = "/api/v1/models/${c.quote(id)}/launch/stream"
-        val first = CountDownLatch(1)
-        var refused: Start? = null
+        val decided = CountDownLatch(1)
+        val opening = Opening()
+        var began: Boolean? = null
         var broke: Exception? = null
         var events = 0
         val t0 = System.currentTimeMillis()
         Thread({
             var event = "message"
             val data = StringBuilder()
+            var lastError: Event? = null
+            var done: Event? = null
             var last: Event? = null
-            var done = false
-            var reason = ""
             fun take() {
                 if (data.isEmpty()) return
                 val e = event(event, data.toString())
@@ -81,15 +134,17 @@ object LoadStream {
                 event = "message"
                 events++
                 last = e
-                if (e.name == "done") done = true
-                reasonOf(e).takeIf { it.isNotBlank() }?.let { reason = it }
-                // The whole of an event the app hasn't seen the like of; and of the first load's first and last
-                // event after each start of the app, so the fields are on record.
-                if (!ordinary(e)) ApiLog.add("Load stream, $name: event \"${e.name}\" in full: ${e.raw}", "Models", isProblem = true)
-                else if ((events == 1 || e.name == "done") && (events == 1 && !saidFull.get() || e.name == "done" && saidFull.compareAndSet(false, true))) {
-                    ApiLog.add("Load stream, $name: event \"${e.name}\" in full (once per start of the app): ${e.raw}", "Models", isProblem = false)
+                if (e.name == "error") lastError = e
+                if (e.name == "done") done = e
+                when {
+                    // Everything the app can't place, every error, and a "done" that isn't a success: in full.
+                    e.name !in KNOWN || e.name == "error" || e.name == "done" && e.success == false ->
+                        ApiLog.add("Load stream, $name: event \"${e.name}\" in full: ${e.raw}", "Models", isProblem = true)
+                    // The first load's first and last event after each start of the app, so the fields are on record.
+                    events == 1 && !saidFull.get() || e.name == "done" && saidFull.compareAndSet(false, true) ->
+                        ApiLog.add("Load stream, $name: event \"${e.name}\" in full (once per start of the app): ${e.raw}", "Models", isProblem = false)
                 }
-                first.countDown()
+                if (began == null) opening.take(e)?.let { began = it; decided.countDown() }
             }
             try {
                 val r = c.look(path, JSONObject().put("model_id", id), 420, { false }) { line ->
@@ -100,34 +155,42 @@ object LoadStream {
                     }
                 }
                 take()
-                if (r.code !in 200..299) {
-                    if (r.code == 404 || r.code == 405) missing = true
-                    refused = Start(false, r.code, r.error)
-                }
+                if (r.code == 404 || r.code == 405) missing = true
             } catch (e: Exception) {
                 broke = e
             }
             val secs = (System.currentTimeMillis() - t0) / 1000
             if (events > 0) {
-                val l = last
-                ends[id] = End(System.currentTimeMillis(), l?.status.orEmpty(), reason)
+                val d = done
+                // Judged by done.success, as the pages say; a "done" without it (an older service) by its status.
+                val ok = d?.let { it.success ?: (it.status == "running" || it.status == "using") }
+                val words = when {
+                    d == null || ok == true -> ""
+                    d.interrupted -> interruptedWords(d.reason)
+                    else -> lastError?.let { errorWords(it) } ?: errorWords(d)
+                }
+                ends[id] = End(System.currentTimeMillis(), ok, words)
                 TiinyApi.invalidate()
-                when {
-                    done && l?.status == "running" -> ApiLog.add("Load stream, $name: loaded in $secs s ($events events).", "Models", isProblem = false)
-                    else -> ApiLog.add("Load stream, $name: ended after $secs s without the model running" + (if (done) "" else " and without \"done\"") +
-                        (broke?.let { " (the connection broke: ${it.message})" } ?: "") + (if (reason.isBlank()) "; the Tiiny gave no reason" else "; the Tiiny says: $reason") +
-                        ". Its last event in full: ${l?.raw}", "Models", isProblem = true)
+                when (ok) {
+                    true -> ApiLog.add("Load stream, $name: loaded in $secs s ($events events).", "Models", isProblem = false)
+                    false -> {
+                        ApiLog.add("Load stream, $name: not loaded after $secs s: $words.", "Models", isProblem = true)
+                        // What the Tiiny's own model log says (5.8.73); not for an unload someone asked for.
+                        if (d?.reason != "explicit_unload") ModelLogs.afterDrop(c, id)
+                    }
+                    null -> ApiLog.add("Load stream, $name: the stream ended after $secs s without \"done\"" + (broke?.let { " (the connection broke: ${it.message})" } ?: "") +
+                        "; whether the model loads shows in the model list. Its last event in full: ${last?.raw}", "Models", isProblem = true)
                 }
             }
-            first.countDown()
+            decided.countDown()
         }, "load-stream").apply { isDaemon = true }.start()
         // The plain route answers within 120 s too.
-        if (!first.await(120, TimeUnit.SECONDS)) return Start(true)
+        if (!decided.await(120, TimeUnit.SECONDS)) return Start(events > 0)
         if (events == 0) {
             broke?.let { throw it }
-            return refused ?: Start(false, 0, "the stream ended before any event")
+            return Start(false)
         }
         ApiLog.add("POST $path -> HTTP 200 (streaming)", "Models", isProblem = false)
-        return Start(true)
+        return if (began == false) Start(true, opening.why.ifBlank { "the Tiiny refused the load" }) else Start(true)
     }
 }

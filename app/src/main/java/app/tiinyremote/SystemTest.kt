@@ -185,10 +185,10 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                         else -> SysCheck("Tiiny (address, API key)", "fail", r.error(), "Check the Tiiny is on and the address in Settings → Tiiny")
                     }
                 }
-                if (locked502) add(SysCheck("TiinyOS", "skip", lockedSkip))
-                else check("TiinyOS") {
+                if (locked502) add(SysCheck("TiinyOS service", "skip", lockedSkip))
+                else check("TiinyOS service") {
                     val r = DeviceClient(s.tiinyUrl, s.apiKey).request("GET", "/upgrade/api/v2/device", null, 10, log = false)
-                    if (r.code == 502) { locked502 = true; return@check SysCheck("TiinyOS", "fail", "locked after a restart", "Open Tiiny Remote at home: it unlocks the Tiiny") }
+                    if (r.code == 502) { locked502 = true; return@check SysCheck("TiinyOS service", "fail", "locked after a restart", "Open Tiiny Remote at home: it unlocks the Tiiny") }
                     // TiinyOS's own version is data.versions.current (as Activity's Tiiny stats read it); other
                     // "…version" values there belong to single packages, so only named when that one is missing.
                     val os = if (r.ok) runCatching { r.json().optJSONObject("data")?.optJSONObject("versions")?.optString("current") }.getOrNull()?.takeIf { it.isNotBlank() && it != "null" } else null
@@ -199,11 +199,11 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                             ?.json()?.optJSONObject("data")?.takeIf { it.optBoolean("update_available") }?.optString("available_version")
                     }.getOrNull()?.takeIf { it.isNotBlank() && it != "null" }
                     when {
-                        r.ok && os != null && newer != null -> SysCheck("TiinyOS", "new", "$os; $newer is available", "Install it from the TiinyOS app on your computer")
-                        r.ok && os != null -> SysCheck("TiinyOS", "ok", os)
-                        r.ok -> SysCheck("TiinyOS", "ok", "0.1.60 or newer" + (v?.let { (k, x) -> " (its $k: $x)" } ?: ""))
-                        r.code == 404 -> SysCheck("TiinyOS", "ok", "older than 0.1.60 (some live features need an update)")
-                        else -> SysCheck("TiinyOS", "fail", r.error(), "Check the Tiiny is on and reachable (at home, or the VPN)")
+                        r.ok && os != null && newer != null -> SysCheck("TiinyOS service", "new", "$os; $newer is available", "Install it from the TiinyOS app on your computer")
+                        r.ok && os != null -> SysCheck("TiinyOS service", "ok", os)
+                        r.ok -> SysCheck("TiinyOS service", "ok", "0.1.60 or newer" + (v?.let { (k, x) -> " (its $k: $x)" } ?: ""))
+                        r.code == 404 -> SysCheck("TiinyOS service", "ok", "older than 0.1.60 (some live features need an update)")
+                        else -> SysCheck("TiinyOS service", "fail", r.error(), "Check the Tiiny is on and reachable (at home, or the VPN)")
                     }
                 }
             }
@@ -227,7 +227,7 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                     if (vm.state.value.device == DeviceState.ONLINE && locked502) {
                         locked502 = false
                         add(SysCheck("Tiiny (address, API key)", "ok", "accepted, once unlocked"))
-                        add(SysCheck("TiinyOS", "skip", "was locked when asked; read at the next test"))
+                        add(SysCheck("TiinyOS service", "skip", "was locked when asked; read at the next test"))
                     }
                     add(
                         when {
@@ -426,7 +426,7 @@ private fun hintFor(name: String, why: String): String = when {
     name.startsWith("Email") -> "Automate → Connectors: check the address, port and SSL/TLS"
     name.startsWith("NAS agent") || name == "Temperatures" -> "Check the NAS is on; Automate → Connectors → NAS agent → Test"
     name.startsWith("Calendar") -> "Copy the private iCal link again from the calendar's settings"
-    name.startsWith("Tiiny") || name == "TiinyOS" || name == "Token count" || name == "Model Store" -> "Check the Tiiny is on and reachable (at home, or the VPN)"
+    name.startsWith("Tiiny") || name == "TiinyOS service" || name == "Token count" || name == "Model Store" -> "Check the Tiiny is on and reachable (at home, or the VPN)"
     name == "Web search" || name == "SearXNG" -> "Settings → Web search: Test search"
     name == "App updates" -> "Try again later: GitHub didn't answer"
     else -> ""
@@ -516,13 +516,13 @@ internal fun SystemTestInfo(onClose: () -> Unit) {
                     "unlocked, if unlocking by itself is on and the app is open. What isn't set up is skipped (–), not failed.", style = MaterialTheme.typography.bodyMedium)
                 for ((name, what) in listOf(
                     "Tiiny (address, API key)" to "The Tiiny answers at its address and takes your key. HTTP 502 means locked after a restart.",
-                    "TiinyOS" to "Its version, as the Tiiny reports it.",
+                    "TiinyOS service" to "Its version, as the Tiiny reports it (TiinyOS on your computer has a version of its own).",
                     "Unlock Tiiny" to "Locked or not; a locked one is unlocked here (see above), and the lines before it are set right afterwards.",
                     "Unlocking after a restart" to "Which way is set up: directly with the Tiiny's password, or through the NAS's login.",
                     "NAS login (unlocking)" to "The SSH login to the NAS works (only when it's the way used).",
                     "Token count" to "The Tiiny counts tokens for a short text (the chats' room is worked out with it).",
                     "Model Store" to "The Store's list can be read.",
-                    "Live NPU status, Live models" to "The Tiiny's live channels (TiinyOS 0.1.61) open and send.",
+                    "Live NPU status, Live models" to "The Tiiny's live channels (TiinyOS service 0.1.61) open and send.",
                     "Email" to "Each mailbox logs in (read-only).",
                     "Calendars (iCal)" to "Each calendar link answers with a calendar.",
                     "NAS agent" to "It answers over its pinned encrypted link, reaches the Tiiny, and is the version this app expects.",

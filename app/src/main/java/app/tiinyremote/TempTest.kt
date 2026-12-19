@@ -47,7 +47,7 @@ import org.json.JSONObject
  *
  * 5.8.28: up to [MAX_MODELS] models in turn (each loaded for it), on the phone, on the NAS (agent 2.9.9, which sends
  * the measurements back; the report is written here from them, the same way) or tonight; the results kept per
- * model and TiinyOS version (📊 Statistics).
+ * model and TiinyOS service version (📊 Statistics).
  */
 object TempTest {
     const val MAX_MODELS = 12  // 5.8.31 (9 before)
@@ -220,7 +220,7 @@ object TempTest {
 }
 
 /**
- * One model's temperature test on one TiinyOS version ([os]; "" unknown): the verdict ("works", "no", "none": not far
+ * One model's temperature test on one TiinyOS service version ([os]; "" unknown): the verdict ("works", "no", "none": not far
  * enough, "stopped"), the two yes/no, the seconds one request took and what the split added (short and long
  * conversation; NaN: not measured), the prompt tokens reused, and the full report.
  */
@@ -424,7 +424,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             modifier = Modifier.whyOff(off((!nas && s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first.")).weight(1f)
                 .hint("Asks one sum three ways, twice, and times them; a few minutes a model"),
         ) { BtnLabel("Temperature test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
-        TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All temperature results so far, by model and TiinyOS version") }
+        TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All temperature results so far, by model and TiinyOS service version") }
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the temperature test does and asks")) {
             Icon(Icons.Filled.Info, contentDescription = "What the temperature test does and asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -483,7 +483,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     if (info) TempInfo { info = false }
 }
 
-/** 📊 Temperature statistics: each model's newest result per TiinyOS version; "to test again" where the TiinyOS has changed since. */
+/** 📊 Temperature statistics: each model's newest result per TiinyOS service version; "to test again" where the TiinyOS has changed since. */
 @Composable
 internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val all0 by st.tests.tempHistory.collectAsState()
@@ -492,7 +492,7 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val ids = st.tests.knownIds()
     val all = all0.filter { !installedOnly.value || it.id in ids || on(it.name) }
     val osNow = StateLine.tiinyOs.orEmpty()
-    // One row per model and TiinyOS version: the newest with a verdict, else the newest.
+    // One row per model and TiinyOS service version: the newest with a verdict, else the newest.
     val rows = all.groupBy { it.id to it.os }.values.map { l -> l.filter { it.verdict in setOf("works", "no") }.maxByOrNull { it.at } ?: l.maxBy { it.at } }
         .sortedWith(compareBy<TempRecord> { it.name.lowercase() }.thenByDescending { it.at })
     val newestOf = rows.groupBy { it.id }.mapValues { (_, l) -> l.maxBy { it.at } }
@@ -513,10 +513,10 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (all.isEmpty()) Text("No temperature test yet: pick models above and tap Temperature test.", style = MaterialTheme.typography.bodyMedium)
                 else StatsTable(
-                    "By model and TiinyOS version", rows,
+                    "By model and TiinyOS service version", rows,
                     listOf(
                         StatCol<TempRecord>("Model", { it.name }, cap = NAME_CAP),
-                        StatCol("TiinyOS", { it.os.ifBlank { "?" } }),
+                        StatCol("Service", { it.os.ifBlank { "?" } }),
                         StatCol("Split works", { it.works }),
                         StatCol("Stops", { TempRecord.yn(it.stops) }),
                         StatCol("Continues", { TempRecord.yn(it.continues) }),
@@ -536,14 +536,14 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                 )
                 MarksKey(
                     "🏆" to "the best of a column", "—" to "not measured", "+" to "slower than one request", "−" to "faster than one request",
-                    "?" to "TiinyOS version not known",
+                    "?" to "TiinyOS service version not known",
                 )
-                Explain("One row per model and TiinyOS version. Split works: the Tiiny stops at the end of the thinking when asked " +
+                Explain("One row per model and TiinyOS service version. Split works: the Tiiny stops at the end of the thinking when asked " +
                         "(Stops) and goes on from a started answer without thinking again (Continues). One request: the short " +
                         "question asked as today. Split, short and long: what the two requests took more (+) or less (−) than one, " +
                         "after a short and a long conversation. Reused: prompt tokens the second request didn't have to read " +
                         "again. Temperatures: thinking / answer. Status \"to test again\": the TiinyOS has changed since, or the " +
-                        "test gave no verdict." + if (osNow.isBlank()) " The TiinyOS version isn't known right now." else " TiinyOS now: $osNow.")
+                        "test gave no verdict." + if (osNow.isBlank()) " The TiinyOS service version isn't known right now." else " TiinyOS service now: $osNow.")
             }
         },
         confirmButton = {
@@ -586,8 +586,8 @@ internal fun TempInfo(onClose: () -> Unit) {
                 Text("Whether the Tiiny stops at the end of the thinking when asked; whether it continues a started answer without " +
                     "thinking again; how many prompt tokens the second request reused; and the seconds each way took. \"The split " +
                     "works\" needs both yes. One sum says little about quality: the two yes and the times are what counts.", style = MaterialTheme.typography.bodyMedium)
-                Text("Kept per model and TiinyOS version", style = MaterialTheme.typography.titleMedium)
-                Text("Whether the split works depends on the Tiiny's software, so a result is kept with the TiinyOS version it was " +
+                Text("Kept per model and TiinyOS service version", style = MaterialTheme.typography.titleMedium)
+                Text("Whether the split works depends on the Tiiny's software, so a result is kept with the TiinyOS service version it was " +
                     "measured on. After a TiinyOS update the statistics mark it \"to test again\".", style = MaterialTheme.typography.bodyMedium)
             }
         },

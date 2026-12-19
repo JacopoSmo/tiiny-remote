@@ -76,7 +76,7 @@ internal fun Tools.speechDirect(c: DeviceClient, model: String): Pair<DeviceClie
 }
 
 /**
- * TiinyOS 0.1.60 or newer: its upgrade service v2 answers (404 before). It fixed the voice models' gateway; asked
+ * TiinyOS service 0.1.60 or newer: its upgrade service v2 answers (404 before). It fixed the voice models' gateway; asked
  * once per Tiiny address.
  */
 fun Tools.newTiinyOs(c: DeviceClient): Boolean = newOs.getOrPut(c.base) {
@@ -138,7 +138,7 @@ fun Tools.speech(
     }
     val noVoice = speaker.isNullOrBlank() && design.isNullOrBlank() && refAudio == null
     if (language.isNotBlank()) body.put("language", language)
-    // TiinyOS 0.1.61: streamed through the live speech channel, heard while it's spoken (a built-in voice or the
+    // TiinyOS service 0.1.61: streamed through the live speech channel, heard while it's spoken (a built-in voice or the
     // model's own; a clone or a designed voice the usual way). Anything that doesn't fit: the usual way below.
     if (refAudio == null && design.isNullOrBlank() && newTiinyOs(c)) {
         StreamSpeech.speak(c, c.apiKey, model, text, speaker, language, p)?.let { wav ->
@@ -149,10 +149,10 @@ fun Tools.speech(
     }
     val parts = chunks(text)
     val wavs = ArrayList<ByteArray>()
-    // Up to TiinyOS 0.1.39, the voice model's own port first, where this connection reaches it (home Wi-Fi or the
+    // Up to TiinyOS service 0.1.39, the voice model's own port first, where this connection reaches it (home Wi-Fi or the
     // VPN): through the gateway, MOSS-TTS-Nano, OmniVoice, VoxCPM2, Qwen3-TTS CustomVoice and VibeVoice-Realtime
     // answered 500 for many texts, and for others a WAV missing its last sentence (found by Tiiny Studio). Once the
-    // own port fails, the gateway takes the rest. TiinyOS 0.1.60 fixed the gateway: it's used alone there.
+    // own port fails, the gateway takes the rest. TiinyOS service 0.1.60 fixed the gateway: it's used alone there.
     val gatewayFixed = newTiinyOs(c)
     var direct = if (gatewayFixed) null else speechDirect(c, model)
     for ((i, part) in parts.withIndex()) {

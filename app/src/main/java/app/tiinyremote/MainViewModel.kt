@@ -137,6 +137,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     NpuFeed.keep(base, s.settings.apiKey)
                     // The WebSocket look waits half a minute (5.8.21): the start needs only the models and the status.
                     if (System.currentTimeMillis() - loopStart > 30_000) WsProbe.once(app, base, s.settings.apiKey)
+                    // The Tiiny's own model log (5.8.73): twice a day at most, the loads that failed or were pushed out.
+                    if (System.currentTimeMillis() - loopStart > 60_000) ModelLogs.review(app, base, s.settings.apiKey)
                 }
                 if (modelsKick.get() && System.currentTimeMillis() - modelsCheckedAt >= 2_000) {
                     modelsKick.set(false)
@@ -376,7 +378,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val round = (readyRounds[id] ?: 0) + 1
                     readyRounds[id] = round
                     // One line a round, and after the second round no more tries by the clock (it was a line every 30 minutes, without end).
-                    if (round == 1) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (the Tiiny dropped it without a reason, as it sometimes does with the NPU nearly full by its registered shares; " +
+                    if (round == 1) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (the Tiiny dropped it; short of NPU memory, a new load unloads a model that is still loading first, by Tiiny's developer pages; " +
                         "↻ Make room has helped); tried again in 30 minutes, or once a model is unloaded", "Models", isProblem = true)
                     else if (round == 2) ApiLog.add("Always ready: ${m.name} didn't load after the 30 minutes either: waiting until a model is unloaded, " +
                         "the Tiiny restarts or you load it yourself", "Models", isProblem = true)
@@ -540,6 +542,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val reason = LoadStream.reason(id)
             val said = NpuRoom.dropped(m.name, fill, mem, before, reason)
             ApiLog.add(said, "Models", isProblem = true)
+            // What the Tiiny's own model log says about it (5.8.73), a few seconds later, in the log.
+            ModelLogs.afterDrop(DeviceClient(settings.tiinyUrl, settings.apiKey), id)
             // The window with ↻ Make room (5.8.57): once per model until it has loaded, not at every retry of
             // Always ready. Else the short note, as before.
             if (NpuRoom.nearlyFull(fill, mem) && droppedShown.add(id) && _state.value.dropped == null) {
@@ -723,9 +727,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // word and the list hasn't caught up. On 17 Dec 22:30 d3-lite was launched three times in 40 s this
                 // way, each load gone again, and the app said "dropped" only after 51 s.
                 if (model.status == "loading" && asked.targetStatus != null && asked.targetStatus !in setOf("loading", "running")) {
-                    val said = "The Tiiny no longer loads ${model.name} (it reports it as \"${asked.targetStatus}\"), though it accepted the load: dropped without a reason. Loading it again."
+                    val said = "The Tiiny no longer loads ${model.name} (it reports it as \"${asked.targetStatus}\"), though it accepted the load: " + (LoadStream.reason(model.id) ?: "it gave no reason") + ". Loading it again."
                     ApiLog.add(said, "Models", isProblem = true)
-                    toast("The Tiiny dropped ${model.name} without a reason; loading it again")
+                    toast("The Tiiny dropped ${model.name}; loading it again")
                 }
                 // By what the models really take (5.8.55), as the app's own loading does since 5.8.49.
                 val more = realExtra(model.id, asked)

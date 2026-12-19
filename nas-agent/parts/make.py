@@ -256,6 +256,13 @@ def chat_streamed(jid, model, body, say, info=None):
                 d = ch.get("delta") or {}
             except (ValueError, AttributeError, IndexError):
                 continue
+            # A failure after the stream began comes as an error frame, then [DONE] (Tiiny's developer pages; 2.9.24).
+            # It was skipped, and the cut answer passed for a whole one. Not "Lost": the connection is fine.
+            failed = stream_error(o)
+            if failed and stream_interrupted(o):
+                raise Interrupted(f"The Tiiny broke off the answer of {model.split('/')[-1]}: another chat request came first.")
+            if failed:
+                raise RuntimeError(f"The Tiiny ended the answer of {model.split('/')[-1]} before its end: {failed}")
             if not begun:
                 begun = True
                 # The answer's own socket: http.client hands it to the response when the server closes at the end.
@@ -318,10 +325,22 @@ def interrupt_stuck():
 
 
 def chat_streamed_retry(jid, model, body, say, info=None):
-    """chat_streamed with two tries more on a 5xx (a just-loaded model, the Tiiny busy for a moment)."""
-    for retry in range(3):
+    """chat_streamed with two tries more on a 5xx (a just-loaded model, the Tiiny busy for a moment), and asked again
+    when the Tiiny broke the answer off for another chat request (2.9.24; up to INTERRUPTED_TRIES times, after 15 to
+    60 s each)."""
+    retry, broken = 0, 0
+    while True:
         try:
             return chat_streamed(jid, model, body, say, info)
+        except Interrupted as e:
+            broken += 1
+            if broken > INTERRUPTED_TRIES:
+                raise RuntimeError(f"{model.split('/')[-1]}: the Tiiny broke the answer off {broken} times for other chat requests; given up.")
+            wait = min(15 * broken, 60)
+            log(f"{e} Asking again in {wait} s ({broken} of {INTERRUPTED_TRIES}).")
+            check_stop(jid, step_ok=False)
+            time.sleep(wait)
+            continue
         except Lost as e:
             # Stuck once: asked again (the model reloaded if it's gone); stuck twice: given up, the test goes on.
             if "seems stuck" not in str(e) or retry >= 1:
@@ -335,6 +354,7 @@ def chat_streamed_retry(jid, model, body, say, info=None):
                 raise
         check_stop(jid, step_ok=False)
         time.sleep(10 * (retry + 1))
+        retry += 1
 
 
 def run_chat(j, say):
@@ -343,7 +363,7 @@ def run_chat(j, say):
     if isinstance(s.get("rounds"), list):
         return chat_rounds(jid, s, say)
     say("writing")
-    body = {"model": s["model"], "max_tokens": int(s.get("max_tokens", 4000)),
+    body = {"model": s["model"], "max_tokens": int(s.get("max_tokens", 4000)), "priority": LOW_PRIORITY,
             "messages": [{"role": "system", "content": s.get("system") or system()}, {"role": "user", "content": s["prompt"]}]}
     if s.get("thinking") == "off":
         thinking_off(body, s["model"])  # a long answer (a fresh set of tasks) that long thinking left no room for

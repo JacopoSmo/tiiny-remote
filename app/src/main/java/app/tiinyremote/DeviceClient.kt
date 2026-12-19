@@ -373,6 +373,7 @@ class DeviceClient(url: String, private val key: String) {
         var first = 0L
         var last = 0L
         var pieces = 0
+        var brokeOff = false
         var usage = 0
         var prompt = 0
         var cached = 0
@@ -437,6 +438,16 @@ class DeviceClient(url: String, private val key: String) {
                         JSONObject(data)
                     } catch (e: Exception) {
                         continue
+                    }
+                    // A failure after the stream began comes as an error frame, then [DONE] (Tiiny's pages; 5.8.73).
+                    // It was skipped, and the cut answer passed for a whole one. Now it counts as broken off.
+                    val failure = o.opt("error")
+                    if (failure != null && failure != JSONObject.NULL) {
+                        val words = ((failure as? JSONObject)?.optString("message").orEmpty().ifBlank { failure.toString() }).take(300)
+                        ApiLog.add("POST /v1/chat/completions: the Tiiny ended the stream with an error: ${data.take(400)}")
+                        if (pieces == 0 && !stop()) throw MediaException(words)
+                        brokeOff = true
+                        break
                     }
                     o.optJSONObject("usage")?.let { u ->
                         u.optInt("completion_tokens", 0).takeIf { it > 0 }?.let { usage = it }
@@ -528,7 +539,7 @@ class DeviceClient(url: String, private val key: String) {
             reasoning.toString(),
             fromText?.calls?.map { ToolCall(name = it.name, args = StringBuilder(it.args)) } ?: calls.values.toList(),
             finish, tokens.coerceAtLeast(0), (last - first) / 1e9, alone,
-            sawDone || finish.isNotBlank() || stop(), after(first), after(firstAnswer), prompt, cached.coerceAtMost(prompt),
+            (sawDone || finish.isNotBlank() || stop()) && (!brokeOff || stop()), after(first), after(firstAnswer), prompt, cached.coerceAtMost(prompt),
         ).also { reuseLine(prompt, cached)?.let { line -> ApiLog.add(line) } }
     }
 }

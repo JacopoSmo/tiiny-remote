@@ -82,7 +82,7 @@ import java.util.Locale
 import kotlin.random.Random
 
 // Create → Video and 3D.
-/** Tiiny Studio's estimate, measured on TiinyOS 0.1.38: ~5 min per clip, then ~1 min per second at 480p; more pixels and steps cost more. */
+/** Tiiny Studio's estimate, measured on TiinyOS service 0.1.38: ~5 min per clip, then ~1 min per second at 480p; more pixels and steps cost more. */
 /** The estimate is MiniMax-H3-Turbo's: said for it (and before a model is chosen), for no other video model. */
 internal fun videoTimed(modelId: String?): Boolean = modelId == null || modelId.contains("MiniMax-H3", ignoreCase = true)
 
@@ -186,7 +186,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     Field(prompt, { prompt = it }, "", lines = 4, placeholder = "e.g. A paper boat drifts down a rainy gutter, the camera follows it low and slow, raindrops splashing around it")
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
         Text(
-            if (timed) "Video is slow on the Tiiny: about ${Tools.fmtDuration(est.toLong())} for these settings (measured on TiinyOS 0.1.38: 2 s at 480p with 4 steps took 7 minutes). " +
+            if (timed) "Video is slow on the Tiiny: about ${Tools.fmtDuration(est.toLong())} for these settings (measured on TiinyOS service 0.1.38: 2 s at 480p with 4 steps took 7 minutes). " +
                 "The device does nothing else meanwhile; start small."
             else "Video is slow on the Tiiny, and there are no timings for ${model?.name ?: "this model"} yet: the lengths below were tested with MiniMax-H3-Turbo and may not all work with it. " +
                 "The device does nothing else meanwhile; start small.",

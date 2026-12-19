@@ -160,7 +160,7 @@ private val DOWNLOAD_STATE = Regex("download|pause|queue|pend|wait")
 
 /** A model the Tiiny is downloading (or has paused): status as the Tiiny says it, progress in %. */
 data class Download(val id: String, val name: String, val status: String, val progress: Double?) {
-    /** A paused download reads "download_stop" on TiinyOS 0.1.39 (Tiiny Studio's DEVICE-API). */
+    /** A paused download reads "download_stop" on TiinyOS service 0.1.39 (Tiiny Studio's DEVICE-API). */
     val paused get() = status.contains("pause", true) || status.equals("download_stop", true)
 
     /** Stopped by a problem, e.g. the Tiiny's own Wi-Fi without internet: "Retry" starts it again. */
@@ -769,7 +769,7 @@ class TiinyApi(private val url: String, private val key: String) {
 
     /**
      * Starts a model's update. The download route alone answers "already downloaded" for an installed model (tested
-     * on TiinyOS 0.1.39), and no update route is documented, so the likely ones are tried in turn; each answer is
+     * on TiinyOS service 0.1.39), and no update route is documented, so the likely ones are tried in turn; each answer is
      * logged. Returns which one started it, or throws when none did.
      */
     fun update(id: String): String {
@@ -841,8 +841,10 @@ class TiinyApi(private val url: String, private val key: String) {
         NpuGate.awaitQuiet(id) // not while a model is writing (see NpuGate)
         // By the streaming route (5.8.72): it gives the Tiiny's reason when a load fails. Refused, or not reached
         // before any event: the plain route, whose answer and errors the app knows.
-        val streamed = runCatching { LoadStream.start(DeviceClient(url, key), id).accepted }.getOrDefault(false)
-        if (!streamed) modelCall("POST", id, "/launch", JSONObject().put("model_id", id), timeoutSec = 120)
+        val start = runCatching { LoadStream.start(DeviceClient(url, key), id) }.getOrNull()
+        // A refusal is said at once (5.8.73: 5.8.72 took the stream's first event for "accepted").
+        start?.refused?.let { why -> invalidate(); throw TiinyException(TiinyException.Kind.HTTP, "${id.substringAfterLast('/')} wasn't loaded: $why.") }
+        if (start?.streamed != true) modelCall("POST", id, "/launch", JSONObject().put("model_id", id), timeoutSec = 120)
         invalidate()
     }
 

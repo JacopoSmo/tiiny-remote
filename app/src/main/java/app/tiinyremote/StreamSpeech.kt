@@ -7,7 +7,7 @@ import java.net.Socket
 import java.net.URI
 
 /**
- * Streamed speech through the Tiiny's live speech channel (TiinyOS 0.1.61, /services/tts/v1/synthesize/ws): the
+ * Streamed speech through the Tiiny's live speech channel (TiinyOS service 0.1.61, /services/tts/v1/synthesize/ws): the
  * voice model sends its audio in pieces while it speaks, so playback starts with the first piece, and Stop ends the
  * Tiiny's speaking too ("supports_mid_synthesis_stop"). The channel's message contract isn't documented (the API
  * says "defined by the service"): what it answers to the request is logged once, and whenever anything doesn't fit
@@ -91,7 +91,7 @@ object StreamSpeech {
                     val bytes = when {
                         !m.first -> m.second
                         o == null -> continue
-                        // "audio_data" is what TiinyOS 0.1.62 sends (seen 18 Dec 2026: {type: audio, audio_data, chunk_index, is_final,
+                        // "audio_data" is what TiinyOS service 0.1.62 sends (seen 18 Dec 2026: {type: audio, audio_data, chunk_index, is_final,
                         // sample_rate, channels, text}); until 5.8.62 it wasn't among these, so no piece was ever played.
                         else -> listOf("audio_data", "audio", "data", "chunk", "audio_base64", "payload").firstNotNullOfOrNull { k ->
                             o.optString(k).takeIf { it.length > 16 }?.let { b -> runCatching { android.util.Base64.decode(b, android.util.Base64.DEFAULT) }.getOrNull() }

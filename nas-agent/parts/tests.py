@@ -106,9 +106,13 @@ def first_word(jid, model, system_text, question):
             if data == "[DONE]":
                 break
             try:
-                d = ((json.loads(data).get("choices") or [{}])[0]).get("delta") or {}
-            except ValueError:
+                o = json.loads(data)
+                d = ((o.get("choices") or [{}])[0]).get("delta") or {}
+            except (ValueError, AttributeError, IndexError):
                 continue
+            failed = stream_error(o)  # an error frame in the stream (2.9.24), not a silent end
+            if failed:
+                raise RuntimeError(f"{model.split('/')[-1]}: the Tiiny ended the answer: {failed}")
             if d.get("content") or d.get("reasoning_content") or d.get("reasoning"):
                 return time.monotonic() - t0
         raise RuntimeError(f"{model.split('/')[-1]}: no answer in the repeated-start check")
