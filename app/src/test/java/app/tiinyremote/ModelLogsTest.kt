@@ -49,8 +49,18 @@ class ModelLogsTest {
     @Test fun onlyAnEndedFailedSessionIsWrittenAndEachOnce() {
         val failed = JSONObject(session.toString()).put("session_id", "first").put("status", "failed").put("stop_reason", "startup_failed")
         val running = JSONObject(session.toString()).put("session_id", "second").put("status", "active").put("ended_at", JSONObject.NULL).put("stop_reason", JSONObject.NULL)
-        assertEquals(listOf("first"), ModelLogs.toSay(listOf(running, failed, session)) { true }.map { it.getString("session_id") })
-        assertTrue(ModelLogs.toSay(listOf(running, failed)) { it != "first" }.isEmpty())
+        assertTrue(ModelLogs.toSay(listOf(running, failed, session), "") { true }.isEmpty())   // the newest still runs: nothing yet
+        assertEquals(listOf("first"), ModelLogs.toSay(listOf(failed, session), "") { true }.map { it.getString("session_id") })
+        assertTrue(ModelLogs.toSay(listOf(failed), "") { it != "first" }.isEmpty())
+    }
+
+    /** 19 Dec 2026 21:54:04, after an app restart: the failed load of 21:05:05 was written again beside the new one. */
+    @Test fun onlyTheLoadThatJustFailedByTheTiinysOwnId() {
+        fun failed(sid: String, startup: String) = JSONObject(session.toString()).put("session_id", sid).put("startup_session_id", startup).put("status", "failed").put("stop_reason", "startup_failed")
+        val now = failed("new", "dc9f8a93a27b4835936b33ef0d56ccc0")
+        val old = failed("old", "18cb11aaea894cf8aca969cc308b86b0")
+        assertEquals(listOf("new"), ModelLogs.toSay(listOf(now, old), "dc9f8a93a27b4835936b33ef0d56ccc0") { true }.map { it.getString("session_id") })
+        assertTrue(ModelLogs.toSay(listOf(old), "dc9f8a93a27b4835936b33ef0d56ccc0") { true }.isEmpty())   // not there yet: not the old one instead
     }
 
     @Test fun aFullPageIsNotCalledAll() {

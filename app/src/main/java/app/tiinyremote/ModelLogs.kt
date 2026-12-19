@@ -64,9 +64,15 @@ object ModelLogs {
             (if (event.isNotBlank()) " $event" else "") + ": " + s(o, "message").take(240) + (if (details.length > 2) " " + details.take(240) else "")
     }
 
-    /** Of a model's newest sessions: those to write to the log now. Ended, failed to start or pushed out, and [fresh]. */
-    fun toSay(newest: List<JSONObject>, fresh: (String) -> Boolean): List<JSONObject> =
-        newest.filter { s(it, "ended_at").isNotBlank() && unusual(it) && s(it, "session_id").isNotBlank() && fresh(s(it, "session_id")) }
+    /**
+     * Of a model's newest sessions (newest first): the one to write to the log now. The session of this very load,
+     * by the Tiiny's own id for it ([startup], the load stream's "startup_session_id"; the same id stood in the model
+     * log on 19 Dec 2026); without an id, the newest session alone. Only once ended, failed to start or pushed out,
+     * and [fresh]. (5.8.74 took the newest three: after an app restart a 49-minute-old session was written again.)
+     */
+    fun toSay(newest: List<JSONObject>, startup: String, fresh: (String) -> Boolean): List<JSONObject> =
+        (if (startup.isNotBlank()) newest.filter { s(it, "startup_session_id") == startup } else newest.take(1))
+            .filter { s(it, "ended_at").isNotBlank() && unusual(it) && s(it, "session_id").isNotBlank() && fresh(s(it, "session_id")) }
 
     private fun get(c: DeviceClient, path: String): JSONObject? {
         if (System.currentTimeMillis() < offUntil) return null
@@ -89,7 +95,7 @@ object ModelLogs {
      * After the Tiiny dropped the load of [id]: its newest session's line and last log lines go to the app's log,
      * once per session. In the background; a few seconds later, so the Tiiny has closed the session.
      */
-    fun afterDrop(c: DeviceClient, id: String) {
+    fun afterDrop(c: DeviceClient, id: String, startup: String = "") {
         Thread({
             runCatching {
                 Thread.sleep(4000)
@@ -97,8 +103,8 @@ object ModelLogs {
                 // already running when the app looked: it wrote that one ("still running") and then took it for
                 // said, so the second drop got no lines. Up to three looks, 4 s apart, while the newest still runs.
                 for (look in 1..3) {
-                    val newest = items(get(c, "/sessions?model_id=" + URLEncoder.encode(id, "UTF-8") + "&session_type=model&limit=3"))
-                    val due = toSay(newest) { it !in said }
+                    val newest = items(get(c, "/sessions?model_id=" + URLEncoder.encode(id, "UTF-8") + "&session_type=model&limit=5"))
+                    val due = toSay(newest, startup) { it !in said }
                     for (o in due.reversed()) {
                         val sid = s(o, "session_id")
                         if (!said.add(sid)) continue
@@ -106,7 +112,7 @@ object ModelLogs {
                         ApiLog.add("The Tiiny's model log, " + sessionLine(o) + "." +
                             (if (lines.isEmpty()) " No lines came with it." else " Its last ${lines.size} line(s):\n" + lines.joinToString("\n")), "Models", isProblem = true)
                     }
-                    if (newest.none { s(it, "ended_at").isBlank() && s(it, "status") == "active" }) break
+                    if (due.isNotEmpty() || newest.none { s(it, "ended_at").isBlank() }) break
                     Thread.sleep(4000)
                 }
             }.onFailure { ApiLog.add("The Tiiny's model log for ${id.substringAfterLast('/')} couldn't be read: ${it.message}", "Models", isProblem = false) }

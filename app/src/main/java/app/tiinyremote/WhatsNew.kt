@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.75" to listOf(
+            Item(SIGN_PLAY, "A second tap on Load", "A model that is already loaded or still loading says so; no second load is sent.", "models", "Models"),
+            Item("🎯", "Always ready waits after a failed start", "When a model's start failed for lack of free NPU memory, Always ready doesn't load it again until a model is unloaded or more memory is free. It had tried 30 s later and failed again.", "models", "Models"),
+            Item(SIGN_ACTIVITY, "The Tiiny's model log: this load only", "After an app restart an old failed load was written to the log again. Now only the load that just failed is.", "activity", "Activity"),
+        ),
         "5.8.74" to listOf(
             Item(SIGN_PLAY, "A failed start, said as it is", "When a model fails to start on a nearly full NPU, the app says so in one line. It no longer adds that another load pushed it out: your test on 19 Dec showed d3-lite failing to start, not being pushed out. Load small models before the big ones.", "models", "Models"),
             Item(SIGN_ACTIVITY, "The Tiiny's model log, once per drop", "Each dropped load gets its lines once it has ended; a second drop in a row no longer goes without.", "activity", "Activity"),

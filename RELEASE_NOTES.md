@@ -10,6 +10,20 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.24** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.75
+
+From the second test on a Tiiny (19 Dec, 21:53 to 21:55).
+
+- **A second tap on Load:** when the Tiiny reports the model as running or loading, the app says "already loaded"
+  or "loading already" and sends no load. A model the app shows as loading but the Tiiny has dropped is still
+  loaded again, as before.
+- **Always ready waits after a failed start:** it loaded d3-lite 30 s after two starts had failed for lack of free
+  NPU memory, and it failed a third time. Now, whoever asked for the failed load, Always ready doesn't try that
+  model again until one of the models loaded then is unloaded, or at least 2 GB more are free. One log line says so.
+- **The Tiiny's model log, this load only:** the lines written after a drop are those of the load that just
+  failed, found by the Tiiny's own id for it. After an app restart a 49-minute-old failed load was written again.
+- The NAS agent stays 2.9.24.
+
 ## What's new in 5.8.74
 
 Fixes after the first test of 5.8.73 on a Tiiny (19 Dec, three dropped loads of d3-lite at 96% registered).
