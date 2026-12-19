@@ -139,6 +139,7 @@ class DeviceClient(url: String, private val key: String) {
         val u = o?.optJSONObject("usage") ?: return
         val n = u.optInt("total_tokens").takeIf { it > 0 } ?: (u.optInt("prompt_tokens") + u.optInt("completion_tokens"))
         if (n > 0) synchronized(this) { tokensUsed += n }
+        reuseLine(u.optInt("prompt_tokens"), u.optJSONObject("prompt_tokens_details")?.optInt("cached_tokens", 0) ?: 0)?.let { ApiLog.add(it) }
     }
 
     /**
@@ -494,8 +495,22 @@ class DeviceClient(url: String, private val key: String) {
             fromText?.calls?.map { ToolCall(name = it.name, args = StringBuilder(it.args)) } ?: calls.values.toList(),
             finish, tokens.coerceAtLeast(0), (last - first) / 1e9, alone,
             sawDone || finish.isNotBlank() || stop(), after(first), after(firstAnswer), prompt, cached.coerceAtMost(prompt),
-        )
+        ).also { reuseLine(prompt, cached)?.let { line -> ApiLog.add(line) } }
     }
+}
+
+/** A prompt of this many tokens or more gets a line in the log saying how much of it the Tiiny reused. */
+const val REUSE_LOGGED_FROM = 4000
+
+/**
+ * The log's line on a long prompt (5.8.70): how many of its tokens the Tiiny reused from the request before, by its
+ * own count. Reused tokens aren't read again, so the answer starts sooner. Measured first: which requests reuse
+ * little is what a later change to the order of the prompts goes by. null for a short prompt or none reported.
+ */
+fun reuseLine(prompt: Int, cached: Int): String? {
+    if (prompt < REUSE_LOGGED_FROM) return null
+    val c = cached.coerceIn(0, prompt)
+    return "Prompt of ${"%,d".format(java.util.Locale.UK, prompt)} tokens: the Tiiny reused ${"%,d".format(java.util.Locale.UK, c)} of them (${c * 100 / prompt}%) from the request before."
 }
 
 /** The text under [key]; null when it's missing or JSON's null (optString turns that into the word "null"). */

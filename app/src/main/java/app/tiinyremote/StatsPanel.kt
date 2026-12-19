@@ -334,7 +334,8 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
                     shadowElevation = 8.dp,
                     modifier = Modifier.width(width).heightIn(max = (conf.screenHeightDp * 0.85f).dp),
                 ) {
-                    AppScale { StatsPanel(s, vm, st, studio, close) }
+                    // A long press's note inside the panel (5.8.70): the page's own could lie under it.
+                    AppScale { androidx.compose.foundation.layout.Column { NoteInPanel(); StatsPanel(s, vm, st, studio, close) } }
                 }
             }
         }

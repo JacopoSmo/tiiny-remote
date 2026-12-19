@@ -505,7 +505,7 @@ def npu_sizes():
     """Each model's share of the NPU as the Tiiny lists it; {} when it can't be asked."""
     try:
         return {x.get("id") or x.get("model_id"): float(x.get("npu_usage") or 0)
-                for x in tiiny("/api/v1/models", timeout=30).get("data") or [] if isinstance(x, dict)}
+                for x in tiiny("/api/v1/models/", timeout=30).get("data") or [] if isinstance(x, dict)}
     except Exception:
         return {}
 

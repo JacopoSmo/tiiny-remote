@@ -53,7 +53,7 @@ class FakeTiiny(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/v1/models":
             return self.send(200, {"data": self.models})
-        if self.path == "/api/v1/models":
+        if self.path == "/api/v1/models/":
             sizes = {"Q/Small": 5, "Q/Mid": 40, "Q/Big": 56}
             return self.send(200, {"data": [{"id": m, "npu_usage": sizes.get(m, 50)} for m in ("Q/Big", "Q/Mid", "Q/Small", "Q/Judge")]})
         if self.path == "/api/v1/models/running":
@@ -2414,7 +2414,7 @@ class Agent2910(unittest.TestCase):
         listed = {"data": [{"id": "nvidia/parakeet-tdt", "type": "ASR"}, {"id": "Q/Chat-9B", "type": "Text Generation"},
                            {"id": "Odd/Name-voice-chat", "type": "Text Generation"}, {"id": "vllm-sr/d3-lite", "type": "Text Generation"}]}
         chat = {"data": [{"id": "nvidia/parakeet-tdt"}, {"id": "vllm-sr/d3-lite"}, {"id": "Odd/Name-voice-chat"}, {"id": "Q/Chat-9B"}]}
-        tiiny = lambda path, **k: listed if path == "/api/v1/models" else chat  # noqa: E731
+        tiiny = lambda path, **k: listed if path == "/api/v1/models/" else chat  # noqa: E731
         with mock.patch.object(agent, "tiiny", tiiny), mock.patch.object(agent, "running_ids", return_value={"nvidia/parakeet-tdt", "Q/Chat-9B"}):
             self.assertEqual(agent.pick_model({}, time.time()), "Q/Chat-9B")
         # A chat model by the Tiiny's list is one, whatever its name; the decision model never is.
@@ -2426,7 +2426,7 @@ class Agent2910(unittest.TestCase):
                 agent.pick_model({}, time.time())
         # The Tiiny's list can't be read: by the name, as before.
         def no_list(path, **k):
-            if path == "/api/v1/models":
+            if path == "/api/v1/models/":
                 raise OSError("down")
             return chat
         with mock.patch.object(agent, "tiiny", no_list), mock.patch.object(agent, "running_ids", return_value={"nvidia/parakeet-tdt", "Q/Chat-9B"}):
@@ -2563,6 +2563,38 @@ class Agent2921TelemetryPace(unittest.TestCase):
         agent.TELEMETRY["last"] = 0
         got = [agent.telemetry_round(now=2000.0 + t) for t in (0, 5, 10, 15, 16, 30, 45, 60)]
         self.assertEqual(got, [True, False, False, True, False, True, True, True])
+
+    def test_a_status_just_read_is_used_and_the_tiiny_not_asked_again(self):
+        """2.9.22: the watcher and the alerts hand their reading to the row of the same round."""
+        agent.telemetry_tick = self.keep[0]
+        status = {"devices": [{"util_percent": 80, "mem_used_mb": 100, "mem_total_mb": 1000}], "cpu": {"total_percent": 5}, "memory": {"usage_percent": 6}}
+        asked = []
+
+        def tiiny(path, *a, **k):
+            asked.append(path)
+            return status
+        agent.save(agent.CONFIG_F, {"apps": {"normal": {"tiiny": {"url": "http://127.0.0.1:9", "api_key": "k"}, "automations": []}}})
+        rows_before = agent.TELEMETRY.get("rows")
+        agent.TELEMETRY.update(rows=[], pruned=time.time(), fails=0, last=0)
+        agent.temp_pause = lambda: agent.TEMP_EVERY_S
+        try:
+            with mock.patch.object(agent, "tiiny", tiiny), mock.patch.object(agent, "TELEMETRY_F", os.path.join(agent.DATA, "telemetry-test2.jsonl")), \
+                    mock.patch.object(agent, "running_ids", lambda max_age=0: {"a"}):
+                self.assertTrue(agent.telemetry_round(now=5000.0, status=status))
+                self.assertEqual(asked, [])
+                self.assertEqual(agent.TELEMETRY["rows"][-1][2:4], [80.0, 10.0])
+                self.assertTrue(agent.telemetry_round(now=5060.0))
+                self.assertEqual(asked, ["/api/v1/npu/status"])
+                # The watcher's reading counts for 5 s, and only for the Tiiny the telemetry asks.
+                agent.WATCH_STATUS.update(app="normal", s=status, at=time.monotonic())
+                self.assertIs(agent.watch_status_fresh(), status)
+                agent.WATCH_STATUS.update(at=time.monotonic() - 6)
+                self.assertIsNone(agent.watch_status_fresh())
+                agent.WATCH_STATUS.update(app="other", at=time.monotonic())
+                self.assertIsNone(agent.watch_status_fresh())
+        finally:
+            agent.TELEMETRY["rows"] = rows_before
+            agent.WATCH_STATUS.update(app=None, s=None, at=0.0)
 
     def test_a_busy_hour_does_not_crowd_out_a_quiet_day(self):
         now = int(time.time())

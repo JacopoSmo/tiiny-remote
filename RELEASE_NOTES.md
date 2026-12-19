@@ -10,6 +10,19 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.19** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.70 (with NAS agent 2.9.22)
+
+- **NAS agent 2.9.22, fewer requests to the Tiiny:** the watcher, the alerts and the telemetry row of one round
+  share one status reading (the Tiiny was asked two or three times within a second). The model list is asked for
+  with its closing slash: without it the Tiiny answered "moved" and every such request went out twice (38 a day in
+  the Tiiny's log of 15 Dec). Update: Automate → Connectors → Set up NAS, step 5.
+- **Notes in the status panel:** a long press on a button there shows its note at the top of the panel; the page's
+  note at the bottom could lie under a tall panel.
+- **The log says how much of a long prompt was reused:** for a prompt of 4,000 tokens or more, one line with the
+  Tiiny's own count of reused tokens. Nothing else changes; it is the measurement a later change to the prompts'
+  order needs.
+- **A check for the build:** a What's new button can only name a place the app can go to.
+
 ## What's new in 5.8.69 (with NAS agent 2.9.21)
 
 - **Telemetry at the pace of the load:** while the NPU is busy the NAS agent keeps a reading every 15 seconds for

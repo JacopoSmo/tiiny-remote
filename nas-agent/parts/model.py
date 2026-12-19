@@ -22,7 +22,7 @@ def shares_other(model):
     shares = {x.get("model_id"): float(x.get("npu_usage") or 0) for x in (r.get("instances") or {}).get("running") or []
               if isinstance(x, dict) and x.get("model_id") and x.get("model_id") != model}
     if shares and max(shares.values()) == 0:
-        listed = {x.get("id") or x.get("model_id"): float(x.get("npu_usage") or 0) for x in tiiny("/api/v1/models", timeout=30).get("data") or []
+        listed = {x.get("id") or x.get("model_id"): float(x.get("npu_usage") or 0) for x in tiiny("/api/v1/models/", timeout=30).get("data") or []
                   if isinstance(x, dict)}
         shares = {k: listed.get(k, 0) for k in shares}
     return shares
@@ -71,7 +71,7 @@ def roles(shares=None):
     deciders = keep_ids() - {helper}
     try:
         kinds = {str(x.get("id") or x.get("model_id") or ""): str(x.get("type") or "")
-                 for x in tiiny("/api/v1/models", timeout=30).get("data") or [] if isinstance(x, dict)}
+                 for x in tiiny("/api/v1/models/", timeout=30).get("data") or [] if isinstance(x, dict)}
     except Exception:
         kinds = {}
     if any(kinds.values()):
@@ -171,7 +171,7 @@ def pick_model(a, started):
                               r"parakeet|whisper|transcri|kokoro|supertonic|vibevoice|voxcpm|moss|classif|knowline|clef|d3\b|d3-|-pe-")
         special = re.compile(r"(?i)\bd3\b|d3-|-pe-|classif|knowline")
         try:
-            kinds = {x.get("id") or x.get("model_id"): str(x.get("type") or "") for x in tiiny("/api/v1/models", timeout=30).get("data") or [] if isinstance(x, dict)}
+            kinds = {x.get("id") or x.get("model_id"): str(x.get("type") or "") for x in tiiny("/api/v1/models/", timeout=30).get("data") or [] if isinstance(x, dict)}
         except Exception:
             kinds = {}
         chat = tiiny("/v1/models", timeout=30).get("data", [])
