@@ -57,23 +57,43 @@ object TranslateSpeak {
         .replace(Regex("[ \\t]+"), " ").replace(Regex("\\n{3,}"), "\n\n").trim()
 
     /** Automatic: a loaded speaking model (the recommended small one first), else the recommended small one, else any. */
-    fun automatic(models: List<ModelInfo>, small: List<String>, large: List<String>): ModelInfo? {
+    fun automatic(models: List<ModelInfo>, small: List<String>, large: List<String>): ModelInfo? = automaticOrder(models, small, large).firstOrNull()
+
+    /**
+     * Automatic's order through all the speaking models (5.8.71): the loaded ones first (the recommended small ones
+     * ahead), then the recommended small, the recommended large, and the rest by name. The first is Automatic's pick;
+     * the next ones are tried when the pick turns out not to speak the language.
+     */
+    fun automaticOrder(models: List<ModelInfo>, small: List<String>, large: List<String>): List<ModelInfo> {
         val all = models.filter { it.isSpeech }
         val loaded = all.filter { it.running }
-        return small.firstNotNullOfOrNull { id -> loaded.firstOrNull { it.id == id } } ?: loaded.firstOrNull()
-            ?: small.firstNotNullOfOrNull { id -> all.firstOrNull { it.id == id } }
-            ?: large.firstNotNullOfOrNull { id -> all.firstOrNull { it.id == id } } ?: all.minByOrNull { it.name.lowercase() }
+        return (small.mapNotNull { id -> loaded.firstOrNull { it.id == id } } + loaded +
+            small.mapNotNull { id -> all.firstOrNull { it.id == id } } + large.mapNotNull { id -> all.firstOrNull { it.id == id } } +
+            all.sortedBy { it.name.lowercase() }).distinctBy { it.id }
     }
+
+    /** The models of [order] not known to lack [language]; [silent]: model id to the languages it was found not to speak. */
+    fun mayYetSpeak(order: List<ModelInfo>, language: String, silent: (String) -> Set<String>): List<ModelInfo> =
+        order.filter { language !in silent(it.id) }
+
+    /** The remembered list of languages a model doesn't speak, as kept in the settings, and back. */
+    fun silentFrom(kept: String): Set<String> = kept.split('|').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    fun silentTo(languages: Set<String>): String = languages.sorted().joinToString("|")
+
+    /** How many more models Automatic tries after its pick turned out not to speak the language. */
+    const val MORE_TRIES = 2
 
     /**
      * What came of it: the file to play ([live]: it was already heard as it was spoken), or [why] nothing was said.
      * [note]: something to say beside a spoken translation (the model's own voice instead of the saved one).
      */
-    data class Said(val file: String = "", val live: Boolean = false, val why: String = "", val note: String = "")
+    data class Said(val file: String = "", val live: Boolean = false, val why: String = "", val note: String = "",
+        /** Nothing was said because this model doesn't speak the language (5.8.71): Automatic tries the next one. */
+        val silent: Boolean = false)
 
-    internal fun pack(s: Said): String = org.json.JSONObject().put("file", s.file).put("live", s.live).put("why", s.why).put("note", s.note).toString()
+    internal fun pack(s: Said): String = org.json.JSONObject().put("file", s.file).put("live", s.live).put("why", s.why).put("note", s.note).put("silent", s.silent).toString()
     internal fun unpack(s: String): Said = runCatching { org.json.JSONObject(s) }.getOrNull()
-        ?.let { Said(it.optString("file"), it.optBoolean("live"), it.optString("why"), it.optString("note")) } ?: Said(why = "Not said aloud.")
+        ?.let { Said(it.optString("file"), it.optBoolean("live"), it.optString("why"), it.optString("note"), it.optBoolean("silent")) } ?: Said(why = "Not said aloud.")
 
 }
 
@@ -108,7 +128,7 @@ fun StudioViewModel.speakSaved(c: DeviceClient, model: String, text: String, cap
  * the reason, when the model doesn't speak [to] or the text is too long. The spoken file is kept out of the results
  * (the Gallery): one per [slot] (Photo, Speech, Text) among the app's temporary files, replaced by the next.
  */
-fun StudioViewModel.speakTranslation(text: String, to: String, models: List<ModelInfo>, slot: String, asked: Boolean = false, done: (TranslateSpeak.Said) -> Unit) {
+fun StudioViewModel.speakTranslation(text: String, to: String, models: List<ModelInfo>, slot: String, asked: Boolean = false, tried: List<String> = emptyList(), done: (TranslateSpeak.Said) -> Unit) {
     // Off: not by itself. Asked for with 🗣 Say aloud, Off speaks as Automatic does (5.8.62).
     val choice = setting("translate.speaker", TranslateSpeak.OFF).let { if (it == TranslateSpeak.OFF && asked) "" else it }
     if (choice == TranslateSpeak.OFF) return
@@ -120,10 +140,17 @@ fun StudioViewModel.speakTranslation(text: String, to: String, models: List<Mode
         onDone(TranslateSpeak.Said(why = "Not said aloud: ${"%,d".format(java.util.Locale.UK, say.length)} characters; up to ${"%,d".format(java.util.Locale.UK, TranslateSpeak.MOST)} are spoken."))
         return
     }
-    val model = models.firstOrNull { it.id == choice && it.isSpeech }
-        ?: TranslateSpeak.automatic(models, Recs.forTasks(listOf("speechfast")).map { it.id }, Recs.forTasks(listOf("speech")).map { it.id })
+    val chosen = models.firstOrNull { it.id == choice && it.isSpeech }
+    // Automatic (5.8.71): a model found not to speak a language is remembered and passed over for it, and when the
+    // pick turns out not to speak this one, the next speaking model is tried (it stopped at "doesn't speak Dutch").
+    val order = if (chosen != null) emptyList() else TranslateSpeak.mayYetSpeak(
+        TranslateSpeak.automaticOrder(models, Recs.forTasks(listOf("speechfast")).map { it.id }, Recs.forTasks(listOf("speech")).map { it.id }), to,
+    ) { id -> TranslateSpeak.silentFrom(setting("translate.silent|$id", "")) }.filter { it.id !in tried }
+    val model = chosen ?: order.firstOrNull()
     if (model == null) {
-        onDone(TranslateSpeak.Said(why = "Not said aloud: no Read aloud model is installed (Models → Store, e.g. MOSS-TTS-Nano)."))
+        val any = models.any { it.isSpeech }
+        onDone(TranslateSpeak.Said(why = if (!any) "Not said aloud: no Read aloud model is installed (Models → Store, e.g. MOSS-TTS-Nano)."
+            else "Not said aloud: none of your Read aloud models is known to speak $to" + (if (tried.isEmpty()) "." else " (tried now: ${tried.joinToString(", ") { it.substringAfterLast('/') }}).")))
         return
     }
     translateSpeakStop.set(false)
@@ -133,9 +160,9 @@ fun StudioViewModel.speakTranslation(text: String, to: String, models: List<Mode
         val name = m.substringAfterLast('/')
         val caps = Tools.voiceCaps(c, m)
         val lang = TranslateSpeak.langCode(to, caps?.languages.orEmpty())
-            ?: return@helperRun TranslateSpeak.pack(TranslateSpeak.Said(why = "Not said aloud: $name doesn't speak $to. Pick another Speaking model for it."))
+            ?: return@helperRun TranslateSpeak.pack(TranslateSpeak.Said(why = "Not said aloud: $name doesn't speak $to. Pick another Speaking model for it.", silent = true))
         val (speaker, fits) = TranslateSpeak.speaker(to, caps?.speakers.orEmpty(), prefs.getString("voice_speaker", null))
-        if (!fits) return@helperRun TranslateSpeak.pack(TranslateSpeak.Said(why = "Not said aloud: $name has no voice for $to. Pick another Speaking model for it."))
+        if (!fits) return@helperRun TranslateSpeak.pack(TranslateSpeak.Said(why = "Not said aloud: $name has no voice for $to. Pick another Speaking model for it.", silent = true))
         val p = Progress(update = { msg, _ -> Work.step(msg); _helper.value = msg }, cancelled = { translateSpeakStop.get() })
         StreamSpeech.playedLive = false
         val (e, ownVoice) = speakSaved(c, m, say, caps, speaker, lang, p)
@@ -146,7 +173,18 @@ fun StudioViewModel.speakTranslation(text: String, to: String, models: List<Mode
         made.copyTo(kept, overwrite = true)
         made.delete()
         TranslateSpeak.pack(TranslateSpeak.Said(kept.name, StreamSpeech.playedLive, note = if (ownVoice) "Said in $name's own voice: it doesn't take your saved voice." else ""))
-    }) { out -> onDone(TranslateSpeak.unpack(out)) }
+    }) { out ->
+        val said = TranslateSpeak.unpack(out)
+        if (said.silent) {
+            // Remembered for this model, whoever picked it: Automatic passes it over for this language from now on.
+            val key = "translate.silent|${model.id}"
+            setSetting(key, TranslateSpeak.silentTo(TranslateSpeak.silentFrom(setting(key, "")) + to))
+        }
+        if (said.silent && chosen == null && tried.size < TranslateSpeak.MORE_TRIES && order.size > 1) {
+            ApiLog.add("Translate: ${model.id.substringAfterLast('/')} doesn't speak $to; Automatic tries ${order[1].id.substringAfterLast('/')}.", "Chat")
+            speakTranslation(text, to, models, slot, asked, tried + model.id, done)
+        } else onDone(said)
+    }
 }
 
 /** Where a slot's spoken translation is kept (a temporary file of the app). */

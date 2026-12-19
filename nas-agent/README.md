@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.22
+# Tiiny Remote NAS agent 2.9.23
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -68,10 +68,17 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.22#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.23#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.23 changes (with app 5.8.71):
+- **The status less often while nothing is loaded:** after 11 minutes with no model loaded and nothing running, once
+  in 5 minutes for the watcher, the alerts and the telemetry row together.
+- **The Tiiny's clock isn't trusted for NPU faults:** its stamp only tells one fault from another; times are the
+  agent's own (`npu_fault_seen.json` beside the other data keeps when each fault was first seen).
+- **Prompt reuse in the log:** one line for a prompt of 4,000 tokens or more.
 
 What 2.9.22 changes (with app 5.8.70):
 - **Fewer requests to the Tiiny:** the watcher, the alerts and the telemetry row of one round share one status

@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.71" to listOf(
+            Item("🗣", "Automatic finds a model that speaks the language", "When Translate's Automatic speaking model doesn't speak the language, it tries your next Read aloud model, and remembers which model doesn't speak what.", "translate", "Translate"),
+            Item("📟", "Code's preview: the title on its own line", "On a narrow phone the title was squeezed beside the buttons.", "code", "Code"),
+            Item("📡", "Load stream look", "Test → Load stream look loads one model by the Tiiny's streaming route and writes what it sends to the log. For finding out; the app doesn't use the route yet.", "test", "Test"),
+            Item("🏠", "NAS agent 2.9.23", "It asks the Tiiny's status every 5 minutes while nothing is loaded, no longer trusts the Tiiny's clock for NPU faults, and logs how much of a long prompt was reused. Update: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
+        ),
         "5.8.70" to listOf(
             Item("🏠", "A lighter NAS agent", "Agent 2.9.22 asks the Tiiny for its status once per round, not two or three times in a second, and asks for the model list without a detour. Update: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
             Item("▤", "Notes in the status panel", "A long press on a button in the status panel shows its note at the top of the panel."),

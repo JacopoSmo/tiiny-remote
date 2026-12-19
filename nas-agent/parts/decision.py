@@ -270,8 +270,20 @@ def npu_fault(since):
         n = st.get("npu") or {}
         reason = n.get("reason") or n.get("failure")
         at = float(n.get("started_at") or 0)
-        if isinstance(reason, dict) and at >= since:
-            return {"at": int(at * 1000), "code": reason.get("code", ""), "message": reason.get("message", ""),
+        if not isinstance(reason, dict) or at <= 0:
+            return None
+        # New since [since] by when the agent first saw it, on the agent's own clock (2.9.23): the Tiiny's stamp was
+        # compared with the agent's clock, and the Tiiny's clock is wrong right after a start. One the agent has
+        # never seen is new right now, once the watcher has looked at this Tiiny (it notes a standing one at once).
+        seen = fault_seen(at)
+        if seen is None:
+            watched = (TIINY_SEEN.get(_tiiny_url()) or {}).get("fault") is not None
+            if not watched and at < since:
+                return None  # the watcher hasn't looked yet: the old rule, for a fault dated before the job
+            seen = time.time()
+            fault_seen_note(at, seen)
+        if seen >= since:
+            return {"at": int(seen * 1000), "code": reason.get("code", ""), "message": reason.get("message", ""),
                     "models": sorted(running_ids()), "temp": hottest()}
     except Exception:
         pass

@@ -39,7 +39,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.9.22"
+VERSION = "2.9.23"
 DATA = os.environ.get("DATA_DIR", "/data")
 # The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
 # AGENT_TOKEN from docker-compose.yml (2.9.0).
@@ -140,6 +140,28 @@ def count_tokens(o):
             CTX.tokens += int(n)
         except (TypeError, ValueError):
             pass
+    # How much of a long prompt the Tiiny reused (2.9.23, as the app's log since 5.8.70): the measurement a later
+    # change to the order of the prompts goes by. A stream may carry its usage in more than one piece: said once.
+    if isinstance(u, dict):
+        line = reuse_line(u.get("prompt_tokens"), (u.get("prompt_tokens_details") or {}).get("cached_tokens") if isinstance(u.get("prompt_tokens_details"), dict) else 0)
+        if line and getattr(CTX, "reuse_said", None) != line:
+            CTX.reuse_said = line
+            log(line)
+
+
+REUSE_LOGGED_FROM = 4000
+
+
+def reuse_line(prompt, cached):
+    """The log's line on a prompt of 4,000 tokens or more: how many of them the Tiiny reused, by its own count."""
+    try:
+        prompt, cached = int(prompt or 0), int(cached or 0)
+    except (TypeError, ValueError):
+        return None
+    if prompt < REUSE_LOGGED_FROM:
+        return None
+    c = max(0, min(cached, prompt))
+    return f"Prompt of {prompt:,} tokens: the Tiiny reused {c:,} of them ({c * 100 // prompt}%) from the request before."
 APP_RE = re.compile(r"[a-z]{1,16}")
 CONFIG_F = os.path.join(DATA, "config.json")
 RUNS_F = os.path.join(DATA, "runs.json")

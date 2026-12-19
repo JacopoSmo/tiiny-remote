@@ -86,7 +86,7 @@ private fun legendTopic(sign: Any): String = when (sign) {
     "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷", "🗣" -> "Create and Gallery"
     "🐞", "✍", "🔬", "⚠", "📈" -> "Activity and log"
     "▶", "🔌", "🪙", "💬", "📜", "🔑", "⊘", "🌙" -> "Automate"
-    "📊", "🎓", "🔀", "🩺", "◆", "✱", "⋯", "🏆", "🎛", "⚙" -> "Tests"
+    "📊", "🎓", "🔀", "🩺", "◆", "✱", "⋯", "🏆", "🎛", "⚙", "📡" -> "Tests"
     "🙈", "📦", "📅", "🔐", "🔎", "↺", "🧰", "🔋", "👋" -> "Settings and privacy"
     PowerIcon, Icons.Filled.Lock, "🌡", "🛡" -> "Status bar and the Tiiny"
     "✨", "🎨", "🎯", "📍", "📶", "🖥", "🗂", "🙂", "🪜", "✂", "✋", "❓", "📬", "📲", "↔", "▤", "↩" -> "Welcome tour and Start"
@@ -128,6 +128,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🎓" to "Test: the quality test (and Student mode in Chat)",
         "⚡" to "The fast helper model (Test), switched on or off in the chat's options",
         "🔀" to "The decision test and the decision model (Test → Decision test); Easy questions to the helper",
+        "📡" to "Look at the load stream (Test): one model loaded by the Tiiny's streaming route, what it sends written to the log",
         "🩺" to "The system test: every connection and setting checked at once (Test → System test; also offered after an error)",
         "◆" to "A quality grade answered only with twice the room to think",
         "✱" to "A quality grade answered without thinking (its thinking ran out of room twice)",

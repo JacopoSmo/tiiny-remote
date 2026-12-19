@@ -91,16 +91,20 @@ def tiiny_watch_tick():
         seen_urls.add(url)
         CTX.app = app
         prev = TIINY_SEEN.setdefault(url, {"up": None, "models": frozenset(), "misses": 0, "fault": None})
+        st = None
         try:
-            st = tiiny("/api/v1/npu/status", timeout=10, retries=False)
-            # Handed to the telemetry row of this same round (2.9.22), so the Tiiny isn't asked twice in a second.
-            WATCH_STATUS.update(app=app, s=st, at=time.monotonic())
+            # The loaded models first (2.9.23): they say whether the status is asked at all this round.
             r = tiiny("/api/v1/models/running", timeout=15, retries=False)
             inst = r.get("instances") or {}
             # Loading counts as loaded: a model the phone is swapping in isn't a restart.
             ids = frozenset(m.get("model_id") if isinstance(m, dict) else m
                             for m in (inst.get("running") or []) + (inst.get("pending") or []) + (r.get("pending") or [])
                             if (m.get("model_id") if isinstance(m, dict) else m))
+            status_rest_note(url, bool(ids))
+            if status_due(url):
+                st = npu_status(10)
+                # Handed to the telemetry row of this same round (2.9.22), so the Tiiny isn't asked twice in a second.
+                WATCH_STATUS.update(app=app, s=st, at=time.monotonic())
         except RuntimeError as e:
             # Only "can't be reached" counts as away; a busy answer (502/503/504, the phone loading a model) doesn't.
             if "can't be reached" in str(e):
@@ -110,28 +114,40 @@ def tiiny_watch_tick():
             continue
         except Exception:
             continue
-        n = st.get("npu") or {}
+        why = ""
+        npu_fault = ""  # the new fault in the Tiiny's words, when that is what was seen
+        # No status this round (nothing loaded for a while, 2.9.23): what is known about faults stays as it is.
+        n = (st.get("npu") or {}) if isinstance(st, dict) else {}
         reason = n.get("reason") or n.get("failure")
         try:
             at = float(n.get("started_at") or 0)
         except (TypeError, ValueError):
             at = 0.0
-        why = ""
-        npu_fault = ""  # the new fault in the Tiiny's words, when that is what was seen
+        # The Tiiny's stamp tells one fault from another and nothing more (2.9.23): its clock is wrong right after a
+        # start (its log of 15 Dec), so "later than the last" could miss a fault, and its time isn't used as a time.
         fault = at if isinstance(reason, dict) and at else 0.0
-        if prev["fault"] is not None and fault > prev["fault"]:
+        now = time.time()
+        if st is None:
+            if prev["up"] is False and prev["models"] and not ids and not RUN_LOCK.locked() and CURRENT_JOB["id"] is None:
+                why = "it didn't answer for a while and came back with none of its models loaded"
+        elif prev["fault"] is not None and fault and fault != prev["fault"]:
             npu_fault = " ".join(str(x) for x in (reason.get("code"), reason.get("message")) if x)
             why = "its NPU reported a fault (" + npu_fault + ")"
-            fault_keep(fault, reason, prev["models"])
+            fault_seen_note(fault, now)
+            fault_keep(now, reason, prev["models"])
         elif prev["fault"] is None and fault:
             # The fault standing in the status when the agent starts: kept too (the models then aren't known), once.
-            fault_keep(fault, reason, None)
+            # When it happened isn't known (0), unless an earlier run of the agent saw it come.
+            if fault_seen(fault) is None:
+                fault_seen_note(fault, 0.0)
+            fault_keep(fault_seen(fault) or min(fault, now), reason, None)
         # Not reached twice in a row (a minute or more apart), then back with nothing loaded. A restart quicker than the
         # watch's minute isn't seen this way.
         elif prev["up"] is False and prev["models"] and not ids and not RUN_LOCK.locked() and CURRENT_JOB["id"] is None:
             why = "it didn't answer for a while and came back with none of its models loaded"
         # The first reading only sets where things stand: a fault from before the agent started isn't news.
-        prev["fault"] = max(prev["fault"] or 0.0, fault)
+        if st is not None:
+            prev["fault"] = fault if fault else (prev["fault"] or 0.0)
         if why:
             gone = ", ".join(sorted(m.split("/")[-1] for m in prev["models"])) or "none"
             # A fault of the NPU alone (2.9.17): the Tiiny itself kept answering, so it is said as that. Before, it read
@@ -164,6 +180,95 @@ def searx_age_days(url):
 
 NPU_FAULT_FRESH_S = 3600  # a fault older than this is an earlier one, still standing in the Tiiny's status
 
+# When the agent first saw each fault, on its own clock (2.9.23): {"<the Tiiny's stamp>": seconds, 0 = it stood there
+# before the agent watched}. Kept across restarts, the newest 20.
+FAULT_SEEN_F = os.path.join(DATA, "npu_fault_seen.json")
+FAULT_SEEN = {"map": None}
+FAULT_SEEN_LOCK = threading.Lock()
+
+
+def _fault_key(stamp):
+    return f"{float(stamp):.3f}"
+
+
+def _fault_map():
+    if FAULT_SEEN["map"] is None:
+        m = load(FAULT_SEEN_F, {})
+        FAULT_SEEN["map"] = {str(k): float(v) for k, v in m.items() if isinstance(v, (int, float))} if isinstance(m, dict) else {}
+    return FAULT_SEEN["map"]
+
+
+def fault_seen(stamp):
+    """When the agent first saw the fault with this stamp (its own clock); 0.0: it stood before the agent watched;
+    None: never seen."""
+    with FAULT_SEEN_LOCK:
+        return _fault_map().get(_fault_key(stamp))
+
+
+def fault_seen_note(stamp, seen):
+    """Notes when a fault was first seen; one already noted keeps its time."""
+    with FAULT_SEEN_LOCK:
+        m = _fault_map()
+        k = _fault_key(stamp)
+        if k in m:
+            return
+        m[k] = float(seen)
+        for old in list(m)[:-20]:
+            del m[old]
+        try:
+            save(FAULT_SEEN_F, m)
+        except OSError as e:
+            log(f"NPU faults: couldn't keep when the fault was seen ({e}).")
+
+
+# ---------- how often the Tiiny's status is asked (2.9.23) ----------
+# Every status request wakes the NPU's link for some seconds (the Tiiny's log of 15 Dec). While nothing is loaded and
+# nothing runs there is little to learn from it: after 11 minutes of that (longer than the longest alert time), the
+# watcher, the alerts and the telemetry row together ask once in 5 minutes. With a model loaded: once a minute, and
+# every 15 s while the NPU is busy, as before.
+STATUS_REST_AFTER_S = 660
+STATUS_REST_EVERY_S = 300
+STATUS_REST = {}                # the Tiiny's address -> {"loaded": bool, "seen": when the watcher last knew, "since": idle since}
+STATUS_ASKED = {}               # the Tiiny's address -> when its status was last asked
+
+
+def _tiiny_url():
+    return ((config().get("tiiny") or {}).get("url") or "").strip()
+
+
+def status_rest_note(url, loaded, now=None):
+    """The watcher's word, once a minute: is a model loaded (or loading) on this Tiiny?"""
+    STATUS_REST.setdefault(url, {"since": None}).update(loaded=bool(loaded), seen=time.time() if now is None else now)
+
+
+def status_rests(url, now=None):
+    """True while this Tiiny has had nothing loaded and nothing running for 11 minutes. Unknown (the watcher hasn't
+    said in the last 150 s) counts as not resting."""
+    now = time.time() if now is None else now
+    r = STATUS_REST.get(url)
+    idle = (r is not None and now - r.get("seen", 0) < 150 and not r.get("loaded") and not RUN_LOCK.locked()
+            and CURRENT_JOB["id"] is None and now >= TEMP_BUSY["until"])
+    if not idle:
+        if r is not None:
+            r["since"] = None
+        return False
+    if r.get("since") is None:
+        r["since"] = now
+    return now - r["since"] >= STATUS_REST_AFTER_S
+
+
+def status_due(url, now=None):
+    """May the status be asked now? Always, unless the Tiiny rests and was asked in the last 5 minutes."""
+    now = time.time() if now is None else now
+    return not status_rests(url, now) or now - STATUS_ASKED.get(url, 0) >= STATUS_REST_EVERY_S - 5
+
+
+def npu_status(timeout=8):
+    """The Tiiny's status for the watcher, the alerts and the telemetry row: one short read-only request, noted so
+    the three share the 5 minutes while the Tiiny rests."""
+    STATUS_ASKED[_tiiny_url()] = time.time()
+    return tiiny("/api/v1/npu/status", timeout=timeout, retries=False)
+
 
 def npu_check(n, now=None):
     """The night check's NPU line from the Tiiny's status: (ok, detail). TiinyOS keeps the last fault in its status
@@ -180,11 +285,19 @@ def npu_check(n, now=None):
     now = time.time() if now is None else now
     if at <= 0:
         return False, f"fault: {what}"
-    # In the phone's time zone, as everywhere else (2.9.14 used the container's clock: an hour early in Zurich).
-    when = dt.datetime.fromtimestamp(at, zone()).strftime("%d %b %H:%M").lstrip("0")
-    if now - at > NPU_FAULT_FRESH_S:
-        return True, f"no new fault; the last one ({what}) was on {when}, and the NPU restarted then"
-    return False, f"fault on {when}: {what}"
+
+    def clock(t):
+        # In the phone's time zone, as everywhere else (2.9.14 used the container's clock: an hour early in Zurich).
+        return dt.datetime.fromtimestamp(t, zone()).strftime("%d %b %H:%M").lstrip("0")
+    # How old it is goes by when the agent first saw it, on the agent's own clock (2.9.23): the Tiiny's stamp was
+    # compared with the agent's clock, and the Tiiny's clock is wrong right after a start.
+    seen = fault_seen(at)
+    if not seen:
+        # It stood in the status before the agent watched: not new. The Tiiny's own time for it is said as that.
+        return True, f"no new fault; the last one ({what}) stood in the Tiiny's status when the agent started (the Tiiny dates it {clock(at)})"
+    if now - seen > NPU_FAULT_FRESH_S:
+        return True, f"no new fault; the last one ({what}) was seen on {clock(seen)}, and the NPU restarted then"
+    return False, f"fault seen on {clock(seen)}: {what}"
 
 
 def night_check(app):
@@ -384,6 +497,15 @@ def telemetry_round(now=None, status=None):
     asked for."""
     now = time.time() if now is None else now
     need = TEMP_BUSY_S - 3 if temp_pause() <= TEMP_BUSY_S else 55
+    if status is None:
+        # Nothing loaded for a while (2.9.23): a row only when the status may be asked, once in 5 minutes.
+        try:
+            cs = configs()
+            app = next((a for a in sorted(cs, key=lambda a: (a != "normal", a)) if ((cs[a] or {}).get("tiiny") or {}).get("url")), None)
+            if app is not None and not status_due(((cs[app].get("tiiny") or {}).get("url") or "").strip(), now):
+                return False
+        except Exception:  # noqa: BLE001 (can't tell: as before)
+            pass
     with TELEMETRY_DUE_LOCK:
         if now - TELEMETRY.get("last", 0) < need:
             return False
@@ -420,7 +542,7 @@ def telemetry_sample(status=None):
     hot = None
     if TEMPS["state"] == "ready" and t - TEMPS["at"] < 3 * TEMP_EVERY_S and TEMPS["now"]:
         hot = max(TEMPS["now"].values())
-    s = status if isinstance(status, dict) else tiiny("/api/v1/npu/status", timeout=8, retries=False)
+    s = status if isinstance(status, dict) else npu_status(8)
     dev = (s.get("devices") or [{}])[0] if isinstance(s.get("devices"), list) and s.get("devices") else {}
 
     def num(v):
@@ -734,7 +856,10 @@ def alert_tick(now=None):
         ALERT["above_row"] = None
         ALERT["npu"] = {}
         return
-    s = tiiny("/api/v1/npu/status", timeout=8, retries=False)
+    # Nothing loaded for a while (2.9.23): asked once in 5 minutes, together with the watcher and the telemetry.
+    if not status_due(_tiiny_url(), now):
+        return None
+    s = npu_status(8)
     dev = (s.get("devices") or [{}])[0] if isinstance(s.get("devices"), list) and s.get("devices") else {}
     util = dev.get("util_percent")
     if not isinstance(util, (int, float)) or isinstance(util, bool):

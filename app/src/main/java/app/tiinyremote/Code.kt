@@ -642,8 +642,11 @@ private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: (
     // A plain full-screen window: an alert dialog measures its content in a way a web view can't answer, and showed nothing.
     FullScreenDialog(onClose) {
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Preview: ${file.name}", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(8.dp))
+                // The title on a line of its own (5.8.71): beside the buttons, with their words shown on a narrow
+                // phone, it was squeezed to three letters a line.
+                Text("Preview: ${file.name}", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     val consoleErrors = ConsoleMath.errors(console)
                     TextButton(onClick = { consoleOpen = !consoleOpen }) {
                         BtnLabel("Console", symbol = SIGN_CONSOLE, note = "What the page's JavaScript wrote: console.log, warnings, errors and uncaught exceptions with file and line. The red number counts the errors. Tap again to hide it")
