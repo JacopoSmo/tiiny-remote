@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.19
+# Tiiny Remote NAS agent 2.9.20
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -30,7 +30,7 @@ Works for Tiiny Remote around the clock, also when your phone is off or away:
 - **Load ahead** (Automatic): loads the model you usually use shortly before the hour, into free NPU room only.
 - **It doesn't get in your way** (agent 2.2.2): while the phone uses the Tiiny (a chat answer, Create, a translation or
   a reading, a test on the phone) the app asks it to hold its jobs; it also waits while the NPU is busy for something else.
-- **The Tiiny's temperatures** (agent 2.1): every 20 seconds while the NPU works, once a minute when it idles (2.9.16), shown in the app's status panel, noted with NPU faults and
+- **The Tiiny's temperatures** (agent 2.1): every 15 seconds while the NPU works (2.9.20; 20 since 2.9.16), once a minute when it idles, shown in the app's status panel, noted with NPU faults and
   with each job (agent 2.2).
 - **Backups**, encrypted on the phone before they arrive.
 
@@ -68,12 +68,26 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.19#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.20#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.19 changes (with app 5.8.65):
+What 2.9.20 changes (with app 5.8.67):
+- **Alerts:** the agent watches what the app sets under Settings → In the background → Alerts: heat above a mark,
+  and the NPU's load above or below a mark for a set time. It tells by ntfy (so set an ntfy address) and keeps each
+  alarm 7 days for the app's Telemetry graph (`alarms.jsonl` beside the other data). Work the app or the agent
+  started is left out of the NPU alerts unless "Also for my own work" is on: the agent knows it by its own running
+  job, by the names the Tiiny lists the tasks under, and by the app saying so while it works. For the NPU's load it
+  asks the Tiiny's status (one short read-only request) every 15 s while the NPU works or a job of its own runs,
+  and every minute otherwise, only while an NPU mark is set; the temperatures are read at the same pace (every 20 s
+  while busy until 2.9.19).
+- **Calendar:** a cancelled event (`STATUS:CANCELLED`) is left out, also one cancelled meeting of a series. An event
+  you declined is marked "(declined by the user)", where the link carries your own answer (an `ATTENDEE` line with
+  `PARTSTAT=DECLINED` under one of your email accounts' addresses, or under the calendar's name where that is an
+  address). A list cut at 120 events says so.
+
+What 2.9.19 changed (with app 5.8.65):
 - **One order for making room, the app's:** the helper first (the app names it, 5.8.65), the decision model after it
   (only when the helper goes out before it; without one, after the other small models), the other small models the
   largest first, the main chat model last. Until 2.9.18: the smallest model that frees enough, the helper and the
@@ -224,7 +238,7 @@ yourself, replace the `image:` line with `build: https://github.com/JacopoSmo/ti
 
 The Tiiny's web services don't hand out its temperature sensors, but any user on the Tiiny can read them. The agent makes
 its own key on first start (`/data/ssh`; the private part never leaves the NAS) and logs in to the Tiiny on its SSH port
-(3588) once a minute, every 20 seconds while the NPU works. You add the key to the Tiiny once: in the app, **Automate → Connectors → Set up temperatures**. The guide goes by
+(3588) once a minute, every 15 seconds while the NPU works. You add the key to the Tiiny once: in the app, **Automate → Connectors → Set up temperatures**. The guide goes by
 Tiiny's own SSH (`tiiny ssh enable` on your computer, with your own key; Tiiny's terms for SSH apply; read them before
 you enable it) and then gives one command that adds the agent's key line.
 

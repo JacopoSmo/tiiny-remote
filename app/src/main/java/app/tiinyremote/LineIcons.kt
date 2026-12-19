@@ -53,7 +53,7 @@ val LINE_COLOURS: Map<String, Color> by lazy {
         "🧩" to green, "💡" to amber, "🤔" to amber, "🔀" to slate, "🖥" to slate, "🐙" to purple, "🥇" to amber, "🗣" to orange, "🔒" to amber,
         "🔐" to amber, "🔓" to amber, "⊘" to red, "✉" to blue, "⚙" to slate, "⏳" to amber, "👋" to amber, "❓" to red, "🔎" to blue,
         "✍" to brown, "🙂" to amber, "🎯" to red, "📶" to green, "📬" to blue, "📍" to red, "🎙" to slate, "🖌" to orange,
-        "🎞" to slate, "🌐" to blue, "🌡" to red, "🎲" to red, "📰" to slate, "🎧" to purple, "📝" to brown, "➰" to teal,
+        "🎞" to slate, "🌐" to blue, "🌡" to red, "🔔" to amber, "🎲" to red, "📰" to slate, "🎧" to purple, "📝" to brown, "➰" to teal,
         "🗑" to red, "🧹" to brown, "📜" to brown, "🎤" to slate, "🕘" to blue, "💾" to blue, "🌙" to amber, "🔍" to blue,
         "👤" to slate, "🔊" to blue, "🔇" to slate, "🎛" to teal, "📌" to red, "♻" to green, "✅" to green, "📚" to brown, "🏠" to orange, "🔘" to blue, "📂" to amber, "🎨" to pink, "✨" to amber, "🙋" to amber, "📦" to brown, "🗃" to brown, "📲" to green, "✋" to teal, "✂" to red, "👍" to green, "🏆" to amber, "🪜" to brown, "✗" to red, "⏻" to slate, "◎" to teal, "🔁" to blue, "↺" to slate, "🙈" to slate, "🩺" to red, "🛡" to green, "🔑" to amber, "☑" to green, "🔋" to green, "👆" to teal, "↗" to blue, "🔬" to teal, "🪙" to amber, "🐞" to red, "🧰" to brown, "🎚" to teal, "↕" to blue,
     )
@@ -128,6 +128,8 @@ val LINE_ICONS: Map<String, ImageVector> by lazy {
         "🎞" to "M4 3h16v18H4zM8 3v18M16 3v18M4 7.5h4M4 12h4M4 16.5h4M16 7.5h4M16 12h4M16 16.5h4",
         "🌐" to "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18",
         "🌡" to "M10 4a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0zM12 9v8",
+        // A bell: its body on a base line, the clapper under it (5.8.67, Alerts).
+        "🔔" to "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0M12 3v2",
         "🎲" to "M4 4h16v16H4zM8.5 8.5v.1M15.5 8.5v.1M12 12v.1M8.5 15.5v.1M15.5 15.5v.1",
         "📰" to "M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12.5h7M7 16h4",
         "🎧" to "M4 15v-3a8 8 0 0 1 16 0v3M4 14h3v6H4zM17 14h3v6h-3z",

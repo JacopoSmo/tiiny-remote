@@ -53,7 +53,36 @@ object Telemetry {
     /** One NPU fault (agent 2.9.15): the Tiiny's name for it ("backend_failure"; blank when only the phone noted it) and the models loaded then. */
     class Fault(val at: Long, val code: String, val message: String, val models: List<String>)
 
-    class Data(val rows: List<Row>, val everySec: Int, val on: Boolean, val faults: List<Fault> = emptyList())
+    /**
+     * One alarm the NAS agent kept (agent 2.9.20, 🔔 Alerts): from [at] to [end] (null: still going on). [kind] is
+     * "heat", "npu_above" or "npu_below"; [limit] the mark it crossed, [peak] the highest reading in it (NaN: none).
+     * A "below" alarm lasts from the moment the NPU went quiet to the moment it was told.
+     */
+    class Alarm(val at: Long, val end: Long?, val kind: String, val limit: Double, val peak: Double)
+
+    class Data(val rows: List<Row>, val everySec: Int, val on: Boolean, val faults: List<Fault> = emptyList(), val alarms: List<Alarm> = emptyList())
+
+    /** The colour an alarm is marked in: its curve's (heat, NPU busy); grey for "the NPU went quiet". */
+    fun alarmColour(kind: String): Long = when (kind) {
+        "heat" -> 0xFFE5534B
+        "npu_above" -> 0xFF4C8DF6
+        else -> 0xFF8B949E
+    }
+
+    /** An alarm in words: "19 Dec 10:12 to 10:14 · NPU above 80 % (up to 99 %)". */
+    fun alarmLine(a: Alarm): String {
+        val day = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH)
+        val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH)
+        val time = day.format(java.util.Date(a.at)) + (a.end?.let { " to " + (if (it - a.at < 20 * 3_600_000L) clock else day).format(java.util.Date(it)) } ?: ", still going on")
+        // A whole number without ".0" ("80 %", "78.5 °C").
+        fun n(v: Double) = if (v == Math.rint(v)) String.format(java.util.Locale.ROOT, "%.0f", v) else SpeedMath.f(v)
+        return time + " · " + when (a.kind) {
+            "heat" -> "heat above ${n(a.limit)} °C" + (if (a.peak.isNaN()) "" else " (up to ${n(a.peak)} °C)")
+            "npu_above" -> "NPU above ${n(a.limit)} %" + (if (a.peak.isNaN()) "" else " (up to ${n(a.peak)} %)")
+            "npu_below" -> "NPU below ${n(a.limit)} %: it went quiet"
+            else -> a.kind
+        }
+    }
 
     /** The agent's faults, with those only the phone noted (no agent one within two minutes) added without a name. */
     fun withPhone(agent: List<Fault>, phone: List<NpuFault>, from: Long): List<Fault> =
@@ -86,7 +115,16 @@ object Telemetry {
                     f.optJSONArray("models")?.let { m -> (0 until m.length()).map { m.optString(it) } } ?: emptyList())
             }
         } ?: emptyList()
-        return Data(out, o.optInt("every_s", 60), o.optBoolean("on", true), faults)
+        val alarms = o.optJSONArray("alarms")?.let { a ->
+            (0 until a.length()).mapNotNull { i ->
+                val f = a.optJSONObject(i) ?: return@mapNotNull null
+                val t = f.optDouble("t", Double.NaN)
+                val end = if (f.isNull("end")) Double.NaN else f.optDouble("end", Double.NaN)
+                if (t.isNaN()) null else Alarm((t * 1000).toLong(), end.takeIf { !it.isNaN() }?.let { (it * 1000).toLong() }, f.optString("kind"),
+                    f.optDouble("limit", Double.NaN), if (f.isNull("peak")) Double.NaN else f.optDouble("peak", Double.NaN))
+            }.sortedBy { it.at }
+        } ?: emptyList()
+        return Data(out, o.optInt("every_s", 60), o.optBoolean("on", true), faults, alarms)
     }
 
     /** Lowest, average and highest of [values] (NaN left out); null when there's none. */
@@ -118,7 +156,8 @@ object Telemetry {
         }
         val most = d.rows.maxOfOrNull { it.models } ?: 0
         val faults = if (d.faults.isEmpty()) emptyList() else listOf("NPU faults: ${d.faults.size}") + d.faults.map { "  " + faultLine(it) }
-        return (listOf(head) + lines + "Models loaded: up to $most" + faults).joinToString("\n")
+        val alarms = if (d.alarms.isEmpty()) emptyList() else listOf("Alarms: ${d.alarms.size}") + d.alarms.map { "  " + alarmLine(it) }
+        return (listOf(head) + lines + "Models loaded: up to $most" + faults + alarms).joinToString("\n")
     }
 
     /** The readings to share, one line each, as a table other programs read (CSV); empty where nothing was read. */
@@ -129,7 +168,10 @@ object Telemetry {
             d.rows.joinToString("\n") { r -> listOf(fmt.format(java.util.Date(r.at)), n(r.hot), n(r.w), n(r.npu), n(r.npuMem), n(r.cpu), n(r.ram), r.models.toString()).joinToString(",") } +
             // The faults after the readings, as a table of their own (no commas inside a field).
             (if (d.faults.isEmpty()) "" else "\n\nnpu_fault_time,name,models_loaded\n" + d.faults.joinToString("\n") { f ->
-                listOf(fmt.format(java.util.Date(f.at)), f.code.replace(',', ' '), f.models.joinToString(" + ") { it.replace(',', ' ') }).joinToString(",") })
+                listOf(fmt.format(java.util.Date(f.at)), f.code.replace(',', ' '), f.models.joinToString(" + ") { it.replace(',', ' ') }).joinToString(",") }) +
+            // The alarms after them, the same way.
+            (if (d.alarms.isEmpty()) "" else "\n\nalarm_start,alarm_end,kind,mark,highest\n" + d.alarms.joinToString("\n") { a ->
+                listOf(fmt.format(java.util.Date(a.at)), a.end?.let { fmt.format(java.util.Date(it)) } ?: "", a.kind.replace(',', ' '), n(a.limit), n(a.peak)).joinToString(",") })
     }
 
     /** The curves hidden in the graph (your choice is kept). */
@@ -203,12 +245,26 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                                 onClick = { hidden = if ("faults" in hidden) hidden - "faults" else hidden + "faults"; Telemetry.setHidden(ctx, hidden) },
                                 label = { SignText("⚠ NPU faults", color = FAULT_COLOUR) }, modifier = Modifier.hint("Show a ⚠ on the time scale at each NPU fault; tap one for the values then and the fault's name"),
                             )
+                            // 🔔 Alarms (5.8.67): the time each lasted, marked on the graph (only when there is one in the time shown).
+                            if (d.alarms.isNotEmpty()) FilterChip(
+                                selected = "alarms" !in hidden,
+                                onClick = { hidden = if ("alarms" in hidden) hidden - "alarms" else hidden + "alarms"; Telemetry.setHidden(ctx, hidden) },
+                                label = { SignText("🔔 Alarms") }, modifier = Modifier.hint("Mark on the graph the time each alarm lasted, and list the alarms below it"),
+                            )
                         }
+                        val alarms = if ("alarms" in hidden) emptyList() else d.alarms
                         // A finger on the graph: the values at that moment show below, in place of low, average and high.
                         var pick by remember(hours) { mutableStateOf<TelemetryPick?>(null) }
-                        TelemetryGraph(d.rows, shown, hidden, hours, if ("faults" in hidden) emptyList() else faults) { pick = it }
+                        TelemetryGraph(d.rows, shown, hidden, hours, if ("faults" in hidden) emptyList() else faults, alarms) { pick = it }
                         Text("Hold a finger on the graph and move it: the values at that moment show below." + (if (faults.isNotEmpty() && "faults" !in hidden) " Tap a ⚠ for a fault; it stays until you touch the graph elsewhere." else ""),
                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // The alarms in words, newest first (the bands on the graph are these; the colour says which kind).
+                        if (alarms.isNotEmpty()) {
+                            Text("🔔 Alarms: a band over the time each lasted, in the colour of its curve (red heat, blue NPU above its mark; grey: the NPU went quiet).",
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            for (a in alarms.asReversed().take(ALARMS_LISTED)) Text(Telemetry.alarmLine(a), style = MaterialTheme.typography.bodySmall, color = Color(Telemetry.alarmColour(a.kind)))
+                            if (alarms.size > ALARMS_LISTED) Text("…and ${alarms.size - ALARMS_LISTED} earlier (Share summary lists them all).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         val at = pick
                         if (at != null) {
                             val stamp = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH)
@@ -266,7 +322,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
  * finger on the graph picks a moment ([onPick]: the time and its reading, null when lifted).
  */
 @Composable
-private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>, hidden: Set<String>, hours: Int, faults: List<Telemetry.Fault>, onPick: (TelemetryPick?) -> Unit) {
+private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>, hidden: Set<String>, hours: Int, faults: List<Telemetry.Fault>, alarms: List<Telemetry.Alarm> = emptyList(), onPick: (TelemetryPick?) -> Unit) {
     val grid = MaterialTheme.colorScheme.outlineVariant
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val line = MaterialTheme.colorScheme.onSurface
@@ -327,6 +383,18 @@ private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>
                 val x = size.width * i / 4f
                 drawLine(faint, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx() / 2)
             }
+            // 🔔 Each alarm: a faint band over the time it lasted with a solid bar along the top, under the curves. At
+            // least 2 dp wide, so a short one in a week's view still shows.
+            for (a in alarms) {
+                val from = maxOf(a.at, t0)
+                val to = minOf(a.end ?: t1, t1)
+                if (to < t0 || from > t1) continue
+                val x0 = ((from - t0).toFloat() / (t1 - t0).coerceAtLeast(1L)) * size.width
+                val w = maxOf(((to - from).toFloat() / (t1 - t0).coerceAtLeast(1L)) * size.width, 2.dp.toPx())
+                val colour = Color(Telemetry.alarmColour(a.kind))
+                drawRect(colour.copy(alpha = 0.14f), topLeft = Offset(x0, 0f), size = androidx.compose.ui.geometry.Size(w, size.height))
+                drawRect(colour, topLeft = Offset(x0, 0f), size = androidx.compose.ui.geometry.Size(w, 3.dp.toPx()))
+            }
             // Switched-off curves first, faint, so the ones that are on lie over them.
             for (c in all.sortedBy { it.key !in hidden }) {
                 val off = c.key in hidden
@@ -382,6 +450,9 @@ private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>
 
 /** The moment picked on the graph: its time, the reading there (null: none near it) and the NPU fault tapped (null: none). */
 internal class TelemetryPick(val at: Long, val row: Telemetry.Row?, val fault: Telemetry.Fault?)
+
+/** How many alarms are listed under the graph (the rest: Share summary). */
+private const val ALARMS_LISTED = 6
 
 /** The orange of ⚠ NPU faults in the graph. */
 private val FAULT_COLOUR = Color(0xFFFB8C00)

@@ -181,7 +181,9 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
         TextButton(onClick = { st.deleteMany(marked); selected = emptySet() }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete the marked ones (Undo brings them back)") }
         TextButton(onClick = { selected = emptySet() }) { BtnLabel("Done", symbol = "✕", note = "Done choosing: nothing stays marked") }
     }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val resultList = androidx.compose.foundation.lazy.rememberLazyListState()
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 10.dp), state = resultList, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -249,6 +251,8 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
         item {
             Spacer(Modifier.padding(8.dp))
         }
+    }
+    JumpButtons(resultList, "result") // ⤒ ⇓ (5.8.67): one result up or down; twice quickly, top or end
     }
     }
     // The full view swipes through the results in the order they're shown here (tiles first in each group).

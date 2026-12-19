@@ -1,5 +1,7 @@
 package app.tiinyremote
 
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.foundation.layout.Arrangement
@@ -147,7 +149,11 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         else -> null
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val pageScroll = rememberScrollState()
+    // Where the translation starts on the page (scroll pixels), for ⤒ ⤓; -1 before there is one.
+    var resultTop by remember { mutableStateOf(-1) }
+    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().verticalScroll(pageScroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Chips(
             listOf("photo" to choiceLabel("📷", "Photo"), "voice" to choiceLabel("👂", "Speech"), "text" to choiceLabel("Aa", "Text")),
             mode,
@@ -278,7 +284,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         result?.let { r ->
-            Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.fillMaxWidth().onGloballyPositioned { resultTop = it.positionInParent().y.toInt() }) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         (if (detected.isNotBlank()) "$detected → " else "") + into.ifBlank { to },
@@ -319,6 +325,9 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 }
             }
         }
+    }
+    // ⤒ ⇓ (5.8.67): between the top and the translation; twice quickly, to the top or the end of a long text.
+    JumpButtons(pageScroll, "part", marks = { listOfNotNull(0, resultTop.takeIf { it >= 0 && result != null }) })
     }
 }
 

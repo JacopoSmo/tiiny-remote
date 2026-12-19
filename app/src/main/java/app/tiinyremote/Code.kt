@@ -182,7 +182,15 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         kotlinx.coroutines.delay(300)
         fileHits = withContext(kotlinx.coroutines.Dispatchers.IO) { cv.searchFiles(query) }
     }
-    LaunchedEffect(msgs.size, msgs.lastOrNull()?.text?.length, msgs.lastOrNull()?.steps?.size) { scroll.animateScrollTo(scroll.maxValue) }
+    // ⤒ was pressed (5.8.67): the page stays where you are while an answer streams, until you're back at the end or a
+    // new message comes (before, every new word pulled it down again).
+    var held by remember { mutableStateOf(false) }
+    var heldCount by remember { mutableStateOf(0) }
+    LaunchedEffect(scroll.value, scroll.maxValue) { if (scroll.value >= scroll.maxValue - JumpMath.SLACK) held = false }
+    LaunchedEffect(msgs.size, msgs.lastOrNull()?.text?.length, msgs.lastOrNull()?.steps?.size) {
+        if (msgs.size != heldCount) { heldCount = msgs.size; held = false }
+        if (!held) scroll.animateScrollTo(scroll.maxValue)
+    }
 
     Column(Modifier.fillMaxSize().padding(horizontal = if (ui.compact) 8.dp else 12.dp)) {
         Spacer(Modifier.height(if (ui.compact) 4.dp else 8.dp))
@@ -306,7 +314,8 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 }
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (msgs.isEmpty()) {
                 SignText(
                     (MODE_HINTS[mode] ?: "") + "\n\nYour projects stay on this phone; the model runs on your Tiiny, so nothing leaves home " +
@@ -324,6 +333,10 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             ) {
                 CodeBubble(m, live = busy != null && i == msgs.lastIndex, onAnswerNow = { cv.answerNow() })
             }
+        }
+        // ⤒ ⇓ (5.8.67): message by message; twice quickly, to the top or the end. After ⤒ a streaming answer no longer
+        // pulls the page down (held), until you are back at the end.
+        JumpButtons(scroll, "message", marks = { msgTop.filterKeys { it < msgs.size }.values.sorted() }, onMoved = { up -> if (up) held = true })
         }
         busy?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
         // Under the newest answer, A to Z (5.8.22): ↻ Again with more room (cut off, out of room, or answered early) and
