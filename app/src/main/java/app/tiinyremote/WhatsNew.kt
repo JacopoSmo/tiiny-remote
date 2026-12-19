@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.67" to listOf(
+            Item("🔔", "Alerts for the NPU", "Beside heat: a notification when the NPU has been above a mark, or below one, for a time you set. Both start off. Your own work is left out unless you want it.", "settings", "Settings"),
+            Item("🏠", "The NAS agent watches", "With agent 2.9.20 and ntfy, alerts come with the app closed, and 📈 Telemetry marks each alarm on its graph.", "activity", "Activity"),
+            Item("📅", "NAS calendar: cancelled and declined", "The agent leaves cancelled events out and marks the ones you declined, as the phone does."),
+            Item("🏠", "Update the NAS agent to 2.9.20", "Automate → Connectors → Set up NAS, step 5, has the command."),
+        ),
         "5.8.66" to listOf(
             Item("🔍", "Unlimited-Ocr reads only short texts", "The Tiiny ends a read after about 97 seconds; Unlimited-Ocr needed 43 to 62 for about 100 characters. A failed read now says how long it took. Memory wasn't the cause, as 5.8.65 said.", "translate", "Translate"),
             Item("⏳", "\"Loading …\" goes when the model is loaded", "What a model is doing no longer says Loading for the whole job."),

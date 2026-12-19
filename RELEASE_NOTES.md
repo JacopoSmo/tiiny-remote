@@ -10,6 +10,22 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.19** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.67 (with NAS agent 2.9.20)
+
+- **Alerts for the NPU, beside heat** (Settings → In the background → 🔔 Alerts, "Heat alert" before): one switch,
+  three marks. "NPU above x %" tells you when the NPU has been over its mark for a set time without a break (work
+  has started); "NPU below y %" when it has been under its mark for that time after it was at or over it (work has
+  ended; an idle Tiiny says nothing). Both start switched off; they share one time (15 to 600 s, 60 to start with).
+  "Also for my own work" is off to start with: no NPU alert for work this app or the NAS agent started.
+- **The NAS agent watches** when it is 2.9.20, set up, and has an ntfy address: also with the app closed, every 15 s
+  while the NPU works and every minute otherwise, telling by ntfy. The phone then stays quiet, so nothing is told
+  twice. Without it the phone watches: heat as before, the NPU only while the app is open. Settings says which.
+- **📈 Telemetry marks alarms:** a "🔔 Alarms" chip; each alarm is a band over the time it lasted, in its curve's
+  colour, listed under the graph and in Share summary and Share readings.
+- **NAS calendar:** cancelled events are left out and declined ones marked, as on the phone; a list cut at 120
+  events says so.
+- **Update the NAS agent to 2.9.20** (Automate → Connectors → Set up NAS, step 5).
+
 ## What's new in 5.8.66
 
 - **Unlimited-Ocr reads only short texts in time.** The Tiiny ends a read on `/v1/ocr` with HTTP 500 "Request

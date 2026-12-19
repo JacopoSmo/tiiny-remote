@@ -198,7 +198,8 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "∞" to "Always: allow a site for every chat (the 🌐 question; ✓ This chat allows it for that chat only)",
         "🌐" to "Code → Preview: open the page in Chrome; a chat asks before reading a site outside its results (Settings → Privacy and backup: the sites allowed)",
         "🎛" to "Temperature test: Apply temperature settings; in its model list, a model the split works for",
-        "🌡" to "The Tiiny's hottest sensor (status bar; read by the NAS agent, Connectors → Set up temperatures); heat alert above your limit (Settings → In the background)",
+        "🌡" to "The Tiiny's hottest sensor (status bar; read by the NAS agent, Connectors → Set up temperatures)",
+        "🔔" to "Alerts: heat above its mark, the NPU above or below its own for a set time (Settings → In the background); Alarms: the time each lasted, marked in 📈 Telemetry",
         "🗃" to "Copies the Tiiny keeps of texts and chats (Chat's history, Create, Gallery)",
         "↩" to "Back (the tour)",
         "✎" to "Change an image (Create, Start); Edit and ask again (the newest question, Chat and Code)",
@@ -762,27 +763,62 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 "connected".takeIf { cur.stayConnected }, "keeps working".takeIf { cur.keepRunning }, "notifies".takeIf { cur.notifyDone },
                 "load ahead: ${cur.loadAhead}".takeIf { cur.loadAhead.isNotBlank() && cur.loadAhead != "off" },
             ).joinToString(" · ").ifBlank { "All off" }, open = false) {
-            // A–Z by name (the heat slider stays under its switch).
-            // 🌡 Heat alert
-            var heatOn by remember { mutableStateOf(HeatAlert.on(ctx)) }
-            var heatLimit by remember { mutableStateOf(HeatAlert.limit(ctx).toFloat()) }
+            // A–Z by name (the alerts' marks stay under their switch).
+            // 🔔 Alerts (5.8.67; "Heat alert" before): one switch, three marks at the same height, one time for the two
+            // NPU ones. A mark at its "off" end is off.
+            var alerts by remember { mutableStateOf(Alerts.setup(ctx)) }
+            val agentTells = remember(alerts.on) { Alerts.agentTells(ctx) }
+            fun keep(a: Alerts.Setup) {
+                alerts = a
+                Alerts.set(ctx, a)
+            }
+            // The NAS agent gets the marks when a slider is let go or a switch flipped (not at every step of a slider).
+            fun send() = AppScope.launch(Dispatchers.IO) { runCatching { NasAgent.push(ctx) } }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("🌡 Heat alert above ${heatLimit.toInt()} °C", style = MaterialTheme.typography.bodyLarge)
-                    Explain("A notification when the Tiiny's hottest sensor goes above it (needs its temperatures: the NAS agent reads them). " +
-                            "While the app is away, with Stay connected on, checked every 5 minutes. Create warns before a long job too.")
+                    SignText("🔔 Alerts", style = MaterialTheme.typography.bodyLarge)
+                    Explain("A notification when the Tiiny's hottest sensor goes above its mark (needs its temperatures: the NAS agent reads them), " +
+                            "or when the NPU has been above or below its mark for the time set. Create warns of heat before a long job too. " + Alerts.whoWatches(agentTells))
                 }
-                Switch(checked = heatOn, onCheckedChange = { heatOn = it; HeatAlert.set(ctx, it, heatLimit.toInt()); if (it) askIfNeeded() })
+                Switch(checked = alerts.on, onCheckedChange = { keep(alerts.copy(on = it)); send(); if (it) askIfNeeded() })
             }
-            // No tick marks (36 of them were a row of dots): the ends say the range, the title the value.
-            if (heatOn) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("60 °C", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                androidx.compose.material3.Slider(
-                    value = heatLimit, onValueChange = { heatLimit = Math.round(it).toFloat() }, valueRange = 60f..95f,
-                    onValueChangeFinished = { HeatAlert.set(ctx, heatOn, heatLimit.toInt()) },
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                )
-                Text("95 °C", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (alerts.on) {
+                // No tick marks (36 of them were a row of dots): the ends say the range, the line above the value.
+                @Composable
+                fun Mark(title: String, low: String, high: String, value: Float, range: ClosedFloatingPointRange<Float>, onValue: (Float) -> Unit) {
+                    Text(title, style = MaterialTheme.typography.bodyMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(low, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        androidx.compose.material3.Slider(
+                            value = value, onValueChange = { onValue(Math.round(it).toFloat()) }, valueRange = range,
+                            onValueChangeFinished = { Alerts.set(ctx, alerts); send() },
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                        )
+                        Text(high, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Mark("Alert: heat above ${alerts.heat} °C", "60 °C", "95 °C", alerts.heat.toFloat(), 60f..95f) { alerts = alerts.copy(heat = it.toInt()) }
+                // "Above 100 %" can't happen, so the top end is off; "below 0 %" neither, so the bottom end is.
+                Mark(alerts.above?.let { "Alert: NPU above $it %" } ?: "Alert: NPU above: off", "0 %", "off", (alerts.above ?: 100).toFloat(), 0f..100f) {
+                    alerts = alerts.copy(above = it.toInt().takeIf { v -> v < 100 })
+                }
+                Mark(alerts.below?.let { "Alert: NPU below $it %" } ?: "Alert: NPU below: off", "off", "50 %", (alerts.below ?: 0).toFloat(), 0f..50f) {
+                    alerts = alerts.copy(below = it.toInt().takeIf { v -> v > 0 })
+                }
+                if (alerts.above != null || alerts.below != null) {
+                    Mark("…for ${alerts.forS} s without a break", "15 s", "600 s", alerts.forS.toFloat(), 15f..600f) {
+                        // In steps of 15 s.
+                        alerts = alerts.copy(forS = (Math.round(it / 15f) * 15).coerceIn(15, 600))
+                    }
+                    Explain("Above: told once the NPU has been over its mark that long, for work that has started. Below: told once it has been under its mark that long after it was at or over it, for work that has ended (an idle Tiiny says nothing).")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Also for my own work", style = MaterialTheme.typography.bodyMedium)
+                            Explain("Off: no NPU alert for work this app or the NAS agent started, only for other programs' (Tiiny's own apps, other clients). Telemetry draws the load either way.")
+                        }
+                        Switch(checked = alerts.own, onCheckedChange = { keep(alerts.copy(own = it)); send() })
+                    }
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

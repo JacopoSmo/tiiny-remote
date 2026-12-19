@@ -221,9 +221,13 @@ class Handler(BaseHTTPRequestHandler):
             telemetry_rows()
             return self.reply(200, public_telemetry(hours))
         if path == "/temps":
-            # ?busy=1: the app sees the NPU working; the agent reads every 20 s for the next 90 s (2.9.16).
-            if "busy=1" in urllib.parse.urlsplit(self.path).query:
+            # ?busy=1: the app sees the NPU working; the agent reads every 15 s for the next 90 s (2.9.16).
+            # &mine=1 (2.9.20): the work is the app's own, so "NPU above / below" alerts leave it alone for those 90 s.
+            query = urllib.parse.urlsplit(self.path).query
+            if "busy=1" in query:
                 TEMP_BUSY["until"] = time.time() + 90
+            if "mine=1" in query:
+                ALERT["mine_until"] = time.time() + 90
             return self.reply(200, public_temps())
         if path == "/check":
             # The newest night check (2.9.5); ?now=1 runs one now (the app's Test page).

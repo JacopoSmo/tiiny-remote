@@ -17,17 +17,23 @@ SSH_KEY = os.path.join(SSH_DIR, "id_ed25519")
 SSH_HOSTS = os.path.join(SSH_DIR, "known_hosts")
 SSH_PORT = 3588
 TEMP_EVERY_S = 60
-# While the NPU works, the temperature moves within seconds: read every 20 s then (2.9.16), a minute when idle.
-TEMP_BUSY_S = 20
+# While the NPU works, the temperature moves within seconds: read every 15 s then (2.9.20; 20 s since 2.9.16), a
+# minute when idle. The NPU's load for the alerts is read at the same pace (alert_tick).
+TEMP_BUSY_S = 15
 TEMP_BUSY = {"until": 0.0}  # the app said the NPU is busy (GET /temps?busy=1): fast until then
 
 
 def temp_pause():
-    """Seconds until the next reading: 20 while the NPU is busy (the app said so in the last 90 s, or the agent's own
-    last status reading of the last two minutes shows 10% or more), else 60."""
+    """Seconds until the next reading: 15 while the NPU is busy (the app said so in the last 90 s, a job of the agent's
+    runs, or the agent's own last status reading of the last two minutes shows 10% or more), else 60."""
     now = time.time()
-    if now < TEMP_BUSY["until"]:
+    if now < TEMP_BUSY["until"] or RUN_LOCK.locked():
         return TEMP_BUSY_S
+    try:
+        if now - ALERT["util_at"] < 120 and ALERT["util"] is not None and ALERT["util"] >= 10:
+            return TEMP_BUSY_S
+    except Exception:  # noqa: BLE001
+        pass
     try:
         rows = TELEMETRY.get("rows") or []
         last = rows[-1] if rows else None
@@ -281,6 +287,13 @@ def temps_loop():
                         ssh_master_stop()
         except Exception as e:
             log(f"Temperatures: {e}")
+        # The alerts (2.9.20), at the same pace: heat from the reading just made, the NPU's load from its status.
+        try:
+            alert_tick()
+        except Exception as e:  # noqa: BLE001 (said once per kind of failure; the next round tries again)
+            if ALERT.get("why") != str(e)[:120]:
+                ALERT["why"] = str(e)[:120]
+                log(f"Alerts: {str(e)[:200]}")
         # In steps of 5 s, so a Tiiny that starts working is read sooner than the minute just begun.
         waited = 0
         while waited < temp_pause():

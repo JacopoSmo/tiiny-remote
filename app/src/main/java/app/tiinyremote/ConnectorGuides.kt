@@ -96,7 +96,7 @@ internal fun TempsGuide(c: Connectors, onClose: () -> Unit) {
             "below still work; the NAS starts reading once it's back."
         t == null -> "This needs NAS agent 2.1 or newer: update it first (Set up NAS, step 5), then open this again."
         t.state == "ready" && t.temps.isNotEmpty() ->
-            "✓ Set up: the NAS reads ${t.temps.size} sensors on the Tiiny (every 20 seconds while the NPU works, once a minute when it idles). Hottest now: " +
+            "✓ Set up: the NAS reads ${t.temps.size} sensors on the Tiiny (every 15 seconds while the NPU works with agent 2.9.20, every 20 before; once a minute when it idles). Hottest now: " +
                 "${t.temps.first().first.replace('_', ' ')}, ${Math.round(t.temps.first().second)} °C. They show in the status panel " +
                 "(tap the status bar at the top)."
         t.state == "error" && t.why.isNotBlank() -> "Not set up yet. Right now: ${t.why}"

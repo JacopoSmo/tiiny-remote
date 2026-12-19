@@ -181,7 +181,8 @@ object Notifier {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(WORK, "Working in the background", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel(DONE, "Finished jobs", NotificationManager.IMPORTANCE_DEFAULT))
-        nm.createNotificationChannel(NotificationChannel(HEAT, "Heat alerts", NotificationManager.IMPORTANCE_HIGH))
+        // "Heat alerts" before 5.8.67; the same channel (your sound and importance for it stay), now for all three.
+        nm.createNotificationChannel(NotificationChannel(HEAT, "Alerts", NotificationManager.IMPORTANCE_HIGH))
     }
 
     private fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
@@ -263,8 +264,8 @@ object Notifier {
         app.getSystemService(NotificationManager::class.java).notify(0x4000_0000 or (run.id.hashCode() and 0x3FFF_FFFF), n)
     }
 
-    /** 🌡 The Tiiny is hotter than the limit (HeatAlert): also while the app is open. */
-    fun heat(ctx: Context, title: String, text: String) {
+    /** 🔔 An alert (heat above its mark, the NPU's load above or below its own): also while the app is open. One notification per kind ([id]). */
+    fun alert(ctx: Context, id: Int, title: String, text: String) {
         val app = ctx.applicationContext
         if (!allowed(app)) return
         channels(app)
@@ -276,9 +277,9 @@ object Notifier {
             .setAutoCancel(true)
             .setContentIntent(openApp(app))
             .build()
-        app.getSystemService(NotificationManager::class.java).notify(HEAT_ID, n)
+        app.getSystemService(NotificationManager::class.java).notify(id, n)
     }
-    private const val HEAT_ID = 7501
+    const val HEAT_ID = 7501
 
     /** 🩺 The nightly System test found problems: tapping opens 🔬 Analyse with the night's log. */
     fun nightCheck(ctx: Context, title: String, text: String, at: Long) {

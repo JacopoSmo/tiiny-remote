@@ -341,6 +341,8 @@ object NasAgent {
             .put("searx_url", s.searxUrl)
             // 📈 Telemetry on the NAS (2.9.11): off means the agent reads nothing more.
             .put("telemetry", Telemetry.on(ctx))
+            // 🔔 Alerts (agent 2.9.20): what to watch. The agent tells them by ntfy when an address for it is set.
+            .put("alerts", Alerts.json(Alerts.setup(ctx)))
             // "Only SearXNG" holds on the NAS too (agent 2.9.9): its headlines then come from SearXNG alone.
             .put("search_mode", s.searchMode)
             // Every account; "imap" (the first) is for agents older than 2.6, which read only one.
@@ -455,9 +457,10 @@ object NasAgent {
      * The Tiiny's temperatures as the agent last read them (agent 2.1+), with what's needed to set that up: [NasTemps].
      * An older agent: null.
      */
-    fun temps(c: Connectors, log: Boolean = false, busy: Boolean = false): NasTemps? = try {
-        // busy: the phone sees the NPU working, so the agent reads every 20 s for a while (agent 2.9.16; older ones ignore it).
-        NasTemps.from(JSONObject(call(c, "GET", if (busy) "/temps?busy=1" else "/temps", log = log).second))
+    fun temps(c: Connectors, log: Boolean = false, busy: Boolean = false, mine: Boolean = false): NasTemps? = try {
+        // busy: the phone sees the NPU working, so the agent reads every 15 s for a while (agent 2.9.16; older ones ignore it).
+        // mine (agent 2.9.20): the work is the app's own, so the agent's NPU alerts leave it alone for 90 s.
+        NasTemps.from(JSONObject(call(c, "GET", if (busy) "/temps?busy=1" + (if (mine) "&mine=1" else "") else "/temps", log = log).second))
     } catch (e: MediaException) {
         if (e.message?.contains("HTTP 404") == true) null else throw e
     }
@@ -485,7 +488,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.19"
+    const val NEWEST = "2.9.20"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)

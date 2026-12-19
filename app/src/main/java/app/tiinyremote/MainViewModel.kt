@@ -113,6 +113,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else st
         }
         HeatAlert.check(app, _stats.value?.npuTempC)
+        // 🔔 The NPU's load above or below its mark (5.8.67): read here, so only while the app is open.
+        if (Background.visible) Alerts.check(app, _stats.value?.npuUtil)
     }
 
     /** Runs while the app is on screen, beside pollLoop. */
@@ -1066,7 +1068,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val every = if (locked) 1 else if (Pace.saver(app)) 15 else if (gone || !Pace.screenOn(app)) 5 else 1
                 if (!Background.visible && settings.stayConnected && tick % every == 0) refresh()
                 // 🌡 Heat alert while the app is away: the temperatures every 5 minutes.
-                if (!Background.visible && settings.stayConnected && tick % 5 == 0 && HeatAlert.on(app)) readStats()
+                // Not when the NAS agent tells the alerts (5.8.67): it reads the heat itself, also with the app closed.
+                if (!Background.visible && settings.stayConnected && tick % 5 == 0 && HeatAlert.on(app) && !Alerts.agentTells(app)) readStats()
+            }
+        }
+    }
+
+    init {
+        // 🔔 Whether the NAS agent tells the alerts is learnt once after the start (until then the phone tells them).
+        // While the app has work on the Tiiny, the NAS agent is told so every 20 s (only when it watches the NPU's
+        // load and "also for my own work" is off): its alerts leave that work alone.
+        viewModelScope.launch {
+            while (true) {
+                delay(20_000)
+                runCatching { Alerts.learnAgent(app) }
+                runCatching { Alerts.sayMine(app) }
             }
         }
     }

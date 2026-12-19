@@ -560,14 +560,15 @@ def private_run(a):
     return a.get("source") in PRIVATE_SOURCES or bool(PRIVATE_SOURCES & set(a.get("tools") or []))
 
 
-def notify(title, text, strict=False, private=False):
+def notify(title, text, strict=False, private=False, short=None):
     """Posts to the ntfy topic, if one is set. strict: raise instead of logging (the app's Test). The text goes only
     when the app allows it (ntfy_full) and the run read nothing private: on a public ntfy server anyone who guesses the
     topic can read a push, so a calendar or email summary never leaves as a push (agent 2.5.13)."""
     cfg = config()
     url = cfg.get("ntfy_url", "").strip()
     if private or not cfg.get("ntfy_full", True):
-        text = "Open Tiiny Remote → Automate → Results to read it."
+        # short (2.9.20): what an alert says instead, since there is no result to open for it.
+        text = short if short is not None else "Open Tiiny Remote → Automate → Results to read it."
     if not url:
         if strict:
             raise RuntimeError("No ntfy address is set.")
