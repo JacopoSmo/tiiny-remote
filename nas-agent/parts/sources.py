@@ -430,6 +430,9 @@ def ics_time(value, params, ZONE):
     return dt.datetime.strptime(value[:15], "%Y%m%dT%H%M%S").replace(tzinfo=tz).astimezone(ZONE), False
 
 
+CAL_MOST = 120  # events listed at most
+
+
 def read_calendar(rng="today"):
     """Every calendar link the app sent (one or several), merged into one list by time, each event with its calendar."""
     cfg = config()
@@ -441,13 +444,14 @@ def read_calendar(rng="today"):
     start, end = {"tomorrow": (today + dt.timedelta(days=1), today + dt.timedelta(days=2)),
                   "week": (today, today + dt.timedelta(days=7))}.get(rng, (today, today + dt.timedelta(days=1)))
     events, problems = [], []
+    mine = [b.get("user", "") for b in mailboxes()]
     for i, url in enumerate(urls[:10], 1):
         try:
             link = re.sub(r"^webcals?://", "https://", url.strip(), flags=re.I)  # webcal:// is the same link over https
             if not link.lower().startswith(("http://", "https://")):
                 raise RuntimeError("not a web address")  # never a file on the NAS (file://…)
             _, _, raw = http_owner_link(link, timeout=30, max_bytes=8_000_000)
-            name, found = parse_ics(raw, start, end, ZONE)
+            name, found = parse_ics(raw, start, end, ZONE, mine)
             name = name or f"Calendar {i}"
             events += [ev + (name,) for ev in found]
         except Exception as e:  # one calendar failing doesn't hide the others (the link itself isn't repeated: it's a secret)
@@ -461,9 +465,12 @@ def read_calendar(rng="today"):
         return f"No events {label}." + note
     several = len(urls) > 1
     out = []
-    for b, e, allday, title, loc, cal in events[:120]:
+    for b, e, allday, title, loc, cal in events[:CAL_MOST]:
         when = "all day" if allday else f"{b:%H:%M}" if e == b else f"{b:%H:%M}–{e:%H:%M}"
         out.append(f"{b:%a %d %b} {when}: {title}" + (f" @ {loc}" if loc else "") + (f" [{cal}]" if several else ""))
+    # Said when the list is cut (2.9.20; the phone says it at 80): before, events past the 120th were gone in silence.
+    if len(events) > CAL_MOST:
+        note = f"\n(Only the first {CAL_MOST} of {len(events)} events are listed.)" + note
     return f"Events {label}" + (" (from several calendars, each marked in brackets)" if several else "") + ":\n" + "\n".join(out) + note
 
 
@@ -522,11 +529,20 @@ def ics_text(value):
     return re.sub(r"\\([\\;,nN])", lambda m: " " if m.group(1) in "nN" else m.group(1), value)
 
 
-def parse_ics(raw, start, end, ZONE):
-    """The calendar's own name (X-WR-CALNAME, if it has one) and its events between start and end."""
+DECLINED = " (declined by the user)"  # the phone's words (MailCalendar.kt), so both calendars read alike
+
+
+def parse_ics(raw, start, end, ZONE, mine=()):
+    """The calendar's own name (X-WR-CALNAME, if it has one) and its events between start and end.
+
+    As the phone's calendar reads since app 5.8.44 (2.9.20): a cancelled event (STATUS:CANCELLED) is left out, and one
+    the user declined is marked. "Declined" is only known where the link carries the user's own answer: an ATTENDEE
+    line with PARTSTAT=DECLINED whose address is one of `mine` (the email accounts the app sent, and the calendar's
+    name where that is an address). Without such a line nothing is marked."""
     # Long lines are folded with a space or a tab at the start of the next one (2.9.12: the tab wasn't joined).
     lines = re.sub(r"\r?\n[ \t]", "", raw.decode("utf-8", "replace")).splitlines()
     cal_name = next((l.split(":", 1)[1].strip() for l in lines if l.startswith("X-WR-CALNAME") and ":" in l), "")
+    me = {a.strip().lower() for a in list(mine) + [cal_name] if isinstance(a, str) and "@" in a}
     found, ev = [], None
     for line in lines:
         if line == "BEGIN:VEVENT":
@@ -557,6 +573,12 @@ def parse_ics(raw, start, end, ZONE):
                 ev["rrule"] = value
             elif name == "UID":
                 ev["uid"] = value.strip()
+            elif name == "STATUS":
+                ev["cancelled"] = value.strip().upper() == "CANCELLED"
+            elif name == "ATTENDEE":
+                who = re.sub(r"^mailto:", "", value.strip(), flags=re.I).lower()
+                if who in me and re.search(r"(^|;)PARTSTAT=DECLINED($|;)", params, re.I):
+                    ev["declined"] = True
             elif name == "RECURRENCE-ID":
                 try:
                     ev["moved"] = ics_time(value, params, ZONE)[0]
@@ -576,11 +598,14 @@ def parse_ics(raw, start, end, ZONE):
             moved.setdefault(ev["uid"], []).append(ev["moved"])
     events = []
     for ev in found:
+        # Cancelled: not shown. One cancelled meeting of a series still takes its time out of the series (above).
+        if ev.get("cancelled"):
+            continue
         b, allday = ev["start"]
         # Without an end: an all-day event lasts its day, another one is a moment (both are shown).
         e = ev.get("end", (b + dt.timedelta(days=1) if allday else b, allday))[0]
         dur = e - b
         skip = list(ev.get("exdate", [])) + (moved.get(ev.get("uid"), []) if "moved" not in ev else [])
         for t in repeats(b, dur, "" if "moved" in ev else ev.get("rrule", ""), skip, start, end, ZONE):
-            events.append((t, t + dur, allday, ev.get("summary", "(no title)"), ev.get("location", "")))
+            events.append((t, t + dur, allday, ev.get("summary", "(no title)") + (DECLINED if ev.get("declined") else ""), ev.get("location", "")))
     return ics_text(cal_name), events

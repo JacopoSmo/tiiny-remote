@@ -851,6 +851,33 @@ class Hardening2912(unittest.TestCase):
         s2 = dt.datetime(2026, 12, 21, tzinfo=z)
         self.assertEqual([(f"{b:%H:%M}", t) for b, _, _, t, _ in agent.parse_ics(ics, s2, s2 + dt.timedelta(days=1), z)[1]], [("10:00", "Weekly")])
 
+    def test_cancelled_events_are_left_out_and_declined_ones_marked(self):
+        import datetime as dt
+        z = __import__("zoneinfo").ZoneInfo("Europe/Zurich")
+        def ev(uid, hour, title, extra=""):
+            return (f"BEGIN:VEVENT\nUID:{uid}\nDTSTART;TZID=Europe/Zurich:20261214T{hour:02d}0000\n"
+                    f"DTEND;TZID=Europe/Zurich:20261214T{hour + 1:02d}0000\nSUMMARY:{title}\n{extra}END:VEVENT\n")
+        ics = ("BEGIN:VCALENDAR\nX-WR-CALNAME:Me@Example.org\n"
+               + ev("a", 8, "Gone", "STATUS:CANCELLED\n")
+               + ev("b", 9, "Kept", "STATUS:CONFIRMED\n")
+               + ev("c", 10, "Said no", "ATTENDEE;CUTYPE=INDIVIDUAL;PARTSTAT=DECLINED;CN=Me:mailto:me@example.org\n")
+               + ev("d", 11, "Another said no", "ATTENDEE;PARTSTAT=DECLINED:mailto:other@example.org\nATTENDEE;PARTSTAT=ACCEPTED:mailto:me@example.org\n")
+               + ev("e", 12, "By my other address", "ATTENDEE;PARTSTAT=DECLINED;X-NUM-GUESTS=0:MAILTO:second@example.org\n")
+               # A weekly series, this week's meeting cancelled: neither the cancelled one nor the series' time shows.
+               + "BEGIN:VEVENT\nUID:w\nDTSTART;TZID=Europe/Zurich:20261207T150000\nDTEND;TZID=Europe/Zurich:20261207T160000\nRRULE:FREQ=WEEKLY;BYDAY=MO\nSUMMARY:Weekly\nEND:VEVENT\n"
+               + "BEGIN:VEVENT\nUID:w\nRECURRENCE-ID;TZID=Europe/Zurich:20261214T150000\nDTSTART;TZID=Europe/Zurich:20261214T150000\nSTATUS:CANCELLED\nSUMMARY:Weekly\nEND:VEVENT\n"
+               + "END:VCALENDAR\n").replace("\n", "\r\n").encode()
+        s = dt.datetime(2026, 12, 14, tzinfo=z)
+        _, got = agent.parse_ics(ics, s, s + dt.timedelta(days=1), z, ["second@example.org"])
+        self.assertEqual([(f"{b:%H}", t) for b, _, _, t, _ in sorted(got)],
+                         [("09", "Kept"), ("10", "Said no (declined by the user)"), ("11", "Another said no"), ("12", "By my other address (declined by the user)")])
+        # Without the user's addresses nothing can be told apart, so nothing is marked (the calendar has no name here).
+        _, bare = agent.parse_ics(ics.replace(b"X-WR-CALNAME:Me@Example.org\r\n", b""), s, s + dt.timedelta(days=1), z)
+        self.assertEqual([t for _, _, _, t, _ in sorted(bare)], ["Kept", "Said no", "Another said no", "By my other address"])
+        # The week after, the series is back.
+        s2 = dt.datetime(2026, 12, 21, tzinfo=z)
+        self.assertEqual([t for _, _, _, t, _ in agent.parse_ics(ics, s2, s2 + dt.timedelta(days=1), z)[1]], ["Weekly"])
+
     def test_a_topics_news_comes_from_the_phones_edition(self):
         setup_app()
         cfg = dict(agent.configs()["normal"], locale="de-CH", search_mode="auto")
