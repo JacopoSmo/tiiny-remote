@@ -173,7 +173,11 @@ object LoadStream {
                 TiinyApi.invalidate()
                 when (ok) {
                     true -> ApiLog.add("Load stream, $name: loaded in $secs s ($events events).", "Models", isProblem = false)
-                    false -> ApiLog.add("Load stream, $name: not loaded after $secs s: $words.", "Models", isProblem = true)
+                    false -> {
+                        ApiLog.add("Load stream, $name: not loaded after $secs s: $words.", "Models", isProblem = true)
+                        // What the Tiiny's own model log says (5.8.73); not for an unload someone asked for.
+                        if (d?.reason != "explicit_unload") ModelLogs.afterDrop(c, id)
+                    }
                     null -> ApiLog.add("Load stream, $name: the stream ended after $secs s without \"done\"" + (broke?.let { " (the connection broke: ${it.message})" } ?: "") +
                         "; whether the model loads shows in the model list. Its last event in full: ${last?.raw}", "Models", isProblem = true)
                 }

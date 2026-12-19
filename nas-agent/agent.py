@@ -161,6 +161,25 @@ def stream_error(o):
     return str(e)[:300] if e else ""
 
 
+class Interrupted(RuntimeError):
+    """The Tiiny broke a chat answer off: a request of ordinary priority came while this one ran at low priority, or
+    someone called an interrupt endpoint. The connection is fine; the answer can be asked for again."""
+
+
+def stream_interrupted(o):
+    """Is this the frame of an interrupted chat stream? Tiiny's developer pages give it as
+    {"error": {"message": "Interrupted by user", "type": "interrupted", "code": 499}}."""
+    e = o.get("error") if isinstance(o, dict) and not o.get("choices") else None
+    return isinstance(e, dict) and (e.get("type") == "interrupted" or e.get("code") == 499 or e.get("message") == "Interrupted by user")
+
+
+# Background answers (chat and research jobs) run at low priority (2.9.24): by Tiiny's developer pages any chat request
+# of ordinary priority on the device, on any model, then breaks them off at once (not queued), and they are asked
+# again. The tests keep ordinary priority: a measurement shouldn't be broken off.
+LOW_PRIORITY = "low"
+INTERRUPTED_TRIES = 10
+
+
 REUSE_LOGGED_FROM = 4000
 
 

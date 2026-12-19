@@ -31,9 +31,10 @@ object WhatsNew {
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.73" to listOf(
             Item(SIGN_PLAY, "A refused load says why", "The load stream is now read as Tiiny's developer pages describe it. A load the Tiiny refuses is said at once with its reason; in 5.8.72 it stayed silent until the wait ran out. A dropped load says whether another load pushed it out.", "models", "Models"),
+            Item(SIGN_ACTIVITY, "The Tiiny's own model log", "After a dropped load, the app reads the Tiiny's model log and writes the stop reason and its last lines to the log. Twice a day at most, it lists the loads of the last 7 days that failed to start or were pushed out.", "activity", "Activity"),
             Item("💬", "A cut answer is no longer taken as whole", "When the Tiiny breaks off an answer with an error in the stream, Chat, Code and the tools now treat it as cut.", "chat", "Chat"),
             Item("🩺", "TiinyOS service", "The version the Tiiny reports (0.1.62) is the TiinyOS service version, as Tiiny calls it; TiinyOS on your computer has its own. The app's texts say so now.", "systemtest", "Test"),
-            Item("🏠", "NAS agent 2.9.24", "It also treats an answer the Tiiny breaks off as cut, and gives the decision model 60 s. Update: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
+            Item("🏠", "NAS agent 2.9.24", "Its chat and research jobs run at low priority: your own chat breaks them off and they ask again. It also treats an answer the Tiiny breaks off as cut, and gives the decision model 60 s. Update: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
         "5.8.72" to listOf(
             Item(SIGN_PLAY, "Why the Tiiny dropped a load", "Models are loaded by the Tiiny's streaming route. When it drops a load, the app says the Tiiny's own reason where it gives one, and a job no longer waits minutes for a load that has failed.", "models", "Models"),

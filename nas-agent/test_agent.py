@@ -2701,6 +2701,70 @@ class Agent2923ReuseLine(unittest.TestCase):
             agent.log = keep
 
 
+class Agent2924LowPriority(unittest.TestCase):
+    """2.9.24: chat and research jobs run at low priority; an answer the Tiiny breaks off for another chat request
+    is asked again. The frame is the one in Tiiny's developer pages (none has been seen on a Tiiny yet)."""
+
+    FRAME = json.loads('{"error": {"message": "Interrupted by user", "type": "interrupted", "code": 499}}')
+
+    def test_the_documented_frame_is_an_interruption_and_another_error_is_not(self):
+        self.assertTrue(agent.stream_interrupted(self.FRAME))
+        self.assertTrue(agent.stream_interrupted({"error": {"code": 499}}))
+        self.assertFalse(agent.stream_interrupted({"error": {"message": "model crashed", "type": "error"}}))
+        self.assertFalse(agent.stream_interrupted({"error": "Interrupted by user"}))
+        self.assertFalse(agent.stream_interrupted({"choices": [{"delta": {"content": "x"}}]}))
+
+    def _run(self, outcomes):
+        calls, slept = [], []
+
+        def fake(jid, model, body, say, info=None):
+            calls.append(body)
+            o = outcomes[min(len(calls), len(outcomes)) - 1]
+            if isinstance(o, Exception):
+                raise o
+            return o
+        with mock.patch.object(agent, "chat_streamed", fake), mock.patch.object(agent, "check_stop", lambda *a, **k: None), \
+                mock.patch.object(agent.time, "sleep", slept.append), mock.patch.object(agent, "log", lambda *a, **k: None):
+            try:
+                return agent.chat_streamed_retry("j", "org/Model", {"model": "org/Model"}, lambda _m: None), calls, slept
+            except RuntimeError as e:
+                return e, calls, slept
+
+    def test_a_broken_off_answer_is_asked_again(self):
+        got, calls, slept = self._run([agent.Interrupted("x"), agent.Interrupted("x"), ("the answer", 3.0)])
+        self.assertEqual(got, ("the answer", 3.0))
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(slept, [15, 30])
+
+    def test_it_gives_up_after_the_tries(self):
+        got, calls, slept = self._run([agent.Interrupted("x")])
+        self.assertIsInstance(got, RuntimeError)
+        self.assertNotIsInstance(got, agent.Interrupted)
+        self.assertIn("11 times", str(got))
+        self.assertEqual(len(calls), agent.INTERRUPTED_TRIES + 1)
+        self.assertEqual(max(slept), 60)
+
+    def test_a_5xx_is_still_tried_three_times_and_another_error_not_at_all(self):
+        got, calls, slept = self._run([RuntimeError("Model: HTTP 502")])
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(slept, [10, 20])
+        got, calls, _ = self._run([RuntimeError("Model: the Tiiny ended the answer")])
+        self.assertEqual(len(calls), 1)
+
+    def test_the_chat_job_asks_at_low_priority(self):
+        seen = {}
+
+        def fake(jid, model, body, say, info=None):
+            seen.update(body)
+            return "text", 1.0
+        with mock.patch.object(agent, "chat_streamed_retry", fake), mock.patch.object(agent, "make_room", lambda *a, **k: None):
+            try:
+                agent.run_chat({"id": "j", "spec": {"model": "org/Model", "prompt": "p", "system": "s"}}, lambda _m: None)
+            except Exception:
+                pass  # what the job does with the text afterwards isn't this test's matter
+        self.assertEqual(seen.get("priority"), "low")
+
+
 class Agent2924StreamError(unittest.TestCase):
     """2.9.24: an error frame in a chat stream isn't skipped. The frame is the one in Tiiny's developer pages."""
 

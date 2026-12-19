@@ -137,6 +137,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     NpuFeed.keep(base, s.settings.apiKey)
                     // The WebSocket look waits half a minute (5.8.21): the start needs only the models and the status.
                     if (System.currentTimeMillis() - loopStart > 30_000) WsProbe.once(app, base, s.settings.apiKey)
+                    // The Tiiny's own model log (5.8.73): twice a day at most, the loads that failed or were pushed out.
+                    if (System.currentTimeMillis() - loopStart > 60_000) ModelLogs.review(app, base, s.settings.apiKey)
                 }
                 if (modelsKick.get() && System.currentTimeMillis() - modelsCheckedAt >= 2_000) {
                     modelsKick.set(false)
@@ -540,6 +542,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val reason = LoadStream.reason(id)
             val said = NpuRoom.dropped(m.name, fill, mem, before, reason)
             ApiLog.add(said, "Models", isProblem = true)
+            // What the Tiiny's own model log says about it (5.8.73), a few seconds later, in the log.
+            ModelLogs.afterDrop(DeviceClient(settings.tiinyUrl, settings.apiKey), id)
             // The window with ↻ Make room (5.8.57): once per model until it has loaded, not at every retry of
             // Always ready. Else the short note, as before.
             if (NpuRoom.nearlyFull(fill, mem) && droppedShown.add(id) && _state.value.dropped == null) {

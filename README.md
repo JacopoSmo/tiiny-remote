@@ -11,7 +11,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   Makes things, Mixture of experts, Sees images, Thinks, Translates, 👍 only the recommended), types, sorting (name, NPU
   load, recommended first, type; the Store also newest) and Share; favourites, your own short names and "About
   this model" (with Reinstall). Mixture-of-experts models (…-A3B, gpt-oss) are tagged "MoE". Load and unload, with a
-  swap offer when the NPU is full; a load that hangs is tried again once with the biggest other model unloaded. A load the Tiiny refuses, or accepts and then drops, is said with its reason (read from the Tiiny's load stream) in the log and in a short note.
+  swap offer when the NPU is full; a load that hangs is tried again once with the biggest other model unloaded. A load the Tiiny refuses, or accepts and then drops, is said with its reason (read from the Tiiny's load stream) in the log and in a short note; the Tiiny's own model log adds its stop reason and last lines.
   **Sampling** per chat model (ⓘ): Model card, Long tasks (thinking 0.93, answer 0.7, a gentle penalty after a
   thinking loop) or your own values; used by Chat, Code, Automate and the NAS agent.
 - **Store:** browse TiinyOS's Model Store, download models (at most 3 at a time, the rest wait in line; progress, pause, cancel), update models with a newer

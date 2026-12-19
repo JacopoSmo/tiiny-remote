@@ -74,6 +74,9 @@ file)? Build it again: `sudo docker compose up -d --build`. Optionally free spac
 nothing uses any more: `sudo docker image prune -f`.
 
 What 2.9.24 changes (with app 5.8.73):
+- **Jobs at low priority:** chat and research jobs send `"priority": "low"`, so an ordinary chat request on the
+  Tiiny breaks their answer off (Tiiny's developer pages). The agent waits 15 to 60 s and asks again, up to 10 times.
+  The tests keep ordinary priority.
 - **A cut answer is no longer taken as whole:** an error line the Tiiny sends in a chat stream ends the answer as
   cut: the step fails and says what the Tiiny sent (it passed for a whole answer before).
 - **The decision model gets 60 s** (30 before), as Tiiny's developer pages advise.

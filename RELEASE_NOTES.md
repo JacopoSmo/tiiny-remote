@@ -27,6 +27,11 @@ the app didn't fit them, it is rebuilt.
 - **Why the Tiiny drops loads** is no longer "not known". The pages say: short of NPU memory, a new load unloads
   other models itself, first one that is still loading, then idle ones (the least recently used first), then
   ones that are answering. The messages, the window and the Guide say so.
+- **The Tiiny's own model log.** The Tiiny keeps a log of every model start for 7 days, with the reason it
+  stopped. After a dropped load the app reads it and writes the stop reason and the last 12 lines to its log (so a
+  shared log and 🔬 Analyse have them). Twice a day at most, it lists the loads of the last 7 days that failed to
+  start or were pushed out. Read-only; the Tiiny masks request and answer text in these logs itself. What a real
+  drop's lines look like hasn't been seen yet.
 - **A cut answer is no longer taken as whole.** After a stream has begun, the Tiiny reports a failure as an error
   line in the stream. The app skipped that line, so a broken-off answer counted as finished. It now counts as cut,
   and the line is in the log.
@@ -34,7 +39,11 @@ the app didn't fit them, it is rebuilt.
   a video is made. Chat and Code keep their 5 s, after which they go on without a decision.
 - **"TiinyOS service".** The version the Tiiny reports (0.1.62) is the TiinyOS service version; TiinyOS on the
   computer has its own (1.x). The System test line, the temperature statistics and the texts say "TiinyOS service".
-- **NAS agent 2.9.24:** the same for cut answers in its jobs, its Decision test and its speed test, and 60 s for
+- **NAS agent 2.9.24, jobs at low priority:** its chat and research jobs send `"priority": "low"`. By Tiiny's
+  pages, any ordinary chat request on the Tiiny (yours from the phone or TiinyOS, on any model) then breaks the
+  job's answer off at once instead of running beside it; the agent waits 15 to 60 s and asks again, up to 10
+  times. Its tests stay at ordinary priority: a measurement shouldn't be broken off. Not seen on a Tiiny yet.
+- **NAS agent 2.9.24, the rest:** the same for cut answers in its jobs, its Decision test and its speed test, and 60 s for
   the decision model. Update: Automate → Connectors → Set up NAS, step 5.
 
 ## What's new in 5.8.72

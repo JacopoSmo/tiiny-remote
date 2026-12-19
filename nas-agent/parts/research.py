@@ -308,7 +308,7 @@ def review_round(jid, s, prompt, names, n, said):
         tools_on = used < most and think
         said(("thinking it over" if think else "writing the list") + (f" ({used} lookups)" if used else ""))
         room = int(s.get("think_tokens") or s.get("max_tokens", 8000)) if think else int(s.get("max_tokens", 8000))
-        body = {"model": s["model"], "max_tokens": min(room, 32000), "messages": msgs}
+        body = {"model": s["model"], "max_tokens": min(room, 32000), "messages": msgs, "priority": LOW_PRIORITY}
         if tools_on:
             body["tools"] = LOOKUP_TOOLS
         if not think:
