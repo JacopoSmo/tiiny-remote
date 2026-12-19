@@ -1244,16 +1244,75 @@ class NpuCheck(unittest.TestCase):
     def test_no_fault(self):
         self.assertEqual(agent.npu_check({}), (True, "no fault reported"))
 
+    def setUp(self):
+        self.keep = agent.FAULT_SEEN["map"]
+        agent.FAULT_SEEN["map"] = {}
+
+    def tearDown(self):
+        agent.FAULT_SEEN["map"] = self.keep
+
     def test_old_fault_is_fine_and_dated(self):
-        ok, detail = agent.npu_check({"reason": {"code": "backend_failure", "message": "The NPU backend failed."}, "started_at": 1000.0}, now=1000.0 + 5 * 3600)
+        agent.fault_seen_note(1000.0, 50_000.0)
+        ok, detail = agent.npu_check({"reason": {"code": "backend_failure", "message": "The NPU backend failed."}, "started_at": 1000.0}, now=50_000.0 + 5 * 3600)
         self.assertTrue(ok)
         self.assertIn("backend_failure", detail)
         self.assertIn("no new fault", detail)
 
     def test_fresh_fault_fails(self):
-        ok, detail = agent.npu_check({"failure": {"code": "x", "message": "y"}, "started_at": 1000.0}, now=1000.0 + 600)
+        agent.fault_seen_note(1000.0, 50_000.0)
+        ok, detail = agent.npu_check({"failure": {"code": "x", "message": "y"}, "started_at": 1000.0}, now=50_000.0 + 600)
         self.assertFalse(ok)
-        self.assertTrue(detail.startswith("fault on "))
+        self.assertTrue(detail.startswith("fault seen on "))
+
+    def test_the_tiinys_clock_is_not_trusted(self):
+        """2.9.23: a fault stamped by a Tiiny whose clock ran 7 h ahead is fresh for an hour after the agent saw it,
+        not for eight; and one stamped far in the past by a slow clock is still fresh when the agent has just seen it."""
+        now = 1_800_000_000.0
+        ahead = {"reason": {"code": "x", "message": "y"}, "started_at": now + 7 * 3600}
+        agent.fault_seen_note(ahead["started_at"], now)
+        self.assertFalse(agent.npu_check(ahead, now=now + 600)[0])
+        self.assertTrue(agent.npu_check(ahead, now=now + 3700)[0])
+        behind = {"reason": {"code": "x", "message": "y"}, "started_at": now - 9 * 3600}
+        agent.fault_seen_note(behind["started_at"], now)
+        self.assertFalse(agent.npu_check(behind, now=now + 60)[0])
+
+    def test_a_fault_that_stood_before_the_agent_watched_is_not_new(self):
+        n = {"reason": {"code": "pcie_hdma_timeout", "message": "t"}, "started_at": 1_797_423_113.9}
+        ok, detail = agent.npu_check(n, now=1_797_423_200.0)          # never seen: the night check before the watcher
+        self.assertTrue(ok)
+        self.assertIn("stood in the Tiiny's status when the agent started", detail)
+        agent.fault_seen_note(n["started_at"], 0.0)                    # the watcher's first look
+        self.assertTrue(agent.npu_check(n, now=1_797_423_200.0)[0])
+
+    def test_the_watcher_takes_a_different_stamp_as_a_new_fault_even_an_earlier_one(self):
+        keep = (agent.tiiny, agent.tell_all, agent.fault_keep, dict(agent.TIINY_SEEN), dict(agent.STATUS_REST), dict(agent.STATUS_ASKED))
+        agent.save(agent.CONFIG_F, {"apps": {"normal": {"tiiny": {"url": "http://127.0.0.1:9", "api_key": "k"}, "automations": []}}})
+        st = {"npu": {"reason": {"code": "a", "message": "b"}, "started_at": 5000.0}}
+        told, kept = [], []
+        agent.tiiny = lambda path, **k: st if path.endswith("/npu/status") else {"instances": {"running": [{"model_id": "x/Big"}]}}
+        agent.tell_all = lambda title, text: told.append(title)
+        agent.fault_keep = lambda at, reason, models: kept.append(at)
+        agent.TIINY_SEEN.clear()
+        try:
+            agent.tiiny_watch_tick()                    # standing at the start: no news
+            self.assertEqual(told, [])
+            self.assertEqual(agent.fault_seen(5000.0), 0.0)
+            st["npu"]["started_at"] = 4000.0            # the Tiiny's clock was put right: the next fault is stamped earlier
+            before = time.time()
+            agent.tiiny_watch_tick()
+            self.assertEqual(told, ["The Tiiny's NPU restarted"])
+            self.assertGreaterEqual(agent.fault_seen(4000.0), before)
+            self.assertGreaterEqual(kept[-1], before)   # the graph's mark at the agent's time, not the Tiiny's
+            agent.tiiny_watch_tick()                    # the same fault again: once
+            self.assertEqual(len(told), 1)
+            # A job that began before the agent saw it gets it; one that began after doesn't.
+            self.assertEqual(agent.npu_fault(before - 5)["code"], "a")
+            self.assertIsNone(agent.npu_fault(time.time() + 5))
+        finally:
+            agent.tiiny, agent.tell_all, agent.fault_keep = keep[0], keep[1], keep[2]
+            for d, k in ((agent.TIINY_SEEN, keep[3]), (agent.STATUS_REST, keep[4]), (agent.STATUS_ASKED, keep[5])):
+                d.clear()
+                d.update(k)
 
     def test_fault_without_time_fails(self):
         self.assertEqual(agent.npu_check({"reason": {"code": "x", "message": ""}}), (False, "fault: x"))
@@ -2615,6 +2674,130 @@ class Agent2921TelemetryPace(unittest.TestCase):
             self.assertEqual(hour["every_s"], 60)
         finally:
             agent.TELEMETRY["rows"] = keep
+
+
+class Agent2923ReuseLine(unittest.TestCase):
+    """2.9.23: the log says how much of a long prompt the Tiiny reused (the app's ReuseLineTest has the same cases)."""
+
+    def test_the_line(self):
+        self.assertIsNone(agent.reuse_line(3999, 3000))
+        self.assertEqual(agent.reuse_line(12345, 2100), "Prompt of 12,345 tokens: the Tiiny reused 2,100 of them (17%) from the request before.")
+        self.assertEqual(agent.reuse_line(4000, None), "Prompt of 4,000 tokens: the Tiiny reused 0 of them (0%) from the request before.")
+        self.assertEqual(agent.reuse_line(5000, 9000), "Prompt of 5,000 tokens: the Tiiny reused 5,000 of them (100%) from the request before.")
+        self.assertIsNone(agent.reuse_line("many", 1))
+
+    def test_a_chat_answer_is_logged_once(self):
+        said = []
+        keep = agent.log
+        agent.log = lambda line: said.append(line)
+        try:
+            agent.CTX.reuse_said = None
+            o = {"usage": {"prompt_tokens": 8000, "completion_tokens": 10, "prompt_tokens_details": {"cached_tokens": 6000}}}
+            agent.count_tokens(o)
+            agent.count_tokens(o)
+            agent.count_tokens({"usage": {"prompt_tokens": 100, "completion_tokens": 10}})
+            self.assertEqual(said, ["Prompt of 8,000 tokens: the Tiiny reused 6,000 of them (75%) from the request before."])
+        finally:
+            agent.log = keep
+
+
+class Agent2923StatusRest(unittest.TestCase):
+    """2.9.23: with nothing loaded and nothing running for 11 minutes, the status is asked once in 5 minutes."""
+
+    URL = "http://127.0.0.1:9"
+
+    def setUp(self):
+        self.keep = (dict(agent.STATUS_REST), dict(agent.STATUS_ASKED), agent.TEMP_BUSY["until"], agent.CURRENT_JOB["id"])
+        agent.STATUS_REST.clear()
+        agent.STATUS_ASKED.clear()
+        agent.TEMP_BUSY["until"] = 0.0
+        agent.CURRENT_JOB["id"] = None
+
+    def tearDown(self):
+        for d, k in ((agent.STATUS_REST, self.keep[0]), (agent.STATUS_ASKED, self.keep[1])):
+            d.clear()
+            d.update(k)
+        agent.TEMP_BUSY["until"], agent.CURRENT_JOB["id"] = self.keep[2], self.keep[3]
+
+    def minutes(self, loaded, start, n):
+        """The watcher's word once a minute; returns whether the Tiiny rests after each."""
+        out = []
+        for i in range(n):
+            now = start + 60.0 * i
+            agent.status_rest_note(self.URL, loaded, now)
+            out.append(agent.status_rests(self.URL, now))
+        return out
+
+    def test_it_rests_only_after_eleven_idle_minutes(self):
+        got = self.minutes(False, 10_000.0, 13)
+        self.assertEqual(got, [False] * 11 + [True, True])
+
+    def test_a_loaded_model_a_job_or_the_apps_work_ends_the_rest(self):
+        self.minutes(False, 10_000.0, 13)
+        agent.status_rest_note(self.URL, True, 10_780.0)
+        self.assertFalse(agent.status_rests(self.URL, 10_780.0))
+        self.assertEqual(self.minutes(False, 10_840.0, 2), [False, False])     # and the 11 minutes start again
+        self.minutes(False, 20_000.0, 13)
+        agent.CURRENT_JOB["id"] = "j1"
+        self.assertFalse(agent.status_rests(self.URL, 20_720.0))
+        agent.CURRENT_JOB["id"] = None
+        self.minutes(False, 30_000.0, 13)
+        agent.TEMP_BUSY["until"] = 30_800.0
+        self.assertFalse(agent.status_rests(self.URL, 30_720.0))
+
+    def test_not_knowing_counts_as_not_resting(self):
+        self.assertFalse(agent.status_rests(self.URL, 5.0))                    # the watcher never said
+        self.minutes(False, 10_000.0, 13)
+        self.assertFalse(agent.status_rests(self.URL, 10_720.0 + 151))         # nor in the last 150 s
+
+    def test_resting_the_status_is_due_once_in_five_minutes(self):
+        self.minutes(False, 10_000.0, 13)
+        agent.STATUS_ASKED[self.URL] = 10_720.0
+        self.assertFalse(agent.status_due(self.URL, 10_721.0))
+        agent.status_rest_note(self.URL, False, 10_900.0)
+        self.assertFalse(agent.status_due(self.URL, 10_900.0))
+        agent.status_rest_note(self.URL, False, 11_015.0)
+        self.assertTrue(agent.status_due(self.URL, 11_015.0))
+        # Not resting: always due.
+        agent.status_rest_note(self.URL, True, 11_016.0)
+        self.assertTrue(agent.status_due(self.URL, 11_016.0))
+
+    def test_the_watcher_the_alerts_and_the_row_share_the_one_request(self):
+        agent.save(agent.CONFIG_F, {"apps": {"normal": {"tiiny": {"url": self.URL, "api_key": "k"}, "automations": [],
+                   "alerts": {"on": True, "heat": 75, "npu_above": 80, "npu_below": 5, "for_s": 30, "own": False}}}})
+        asked = []
+        status = {"devices": [{"util_percent": 0, "mem_used_mb": 1, "mem_total_mb": 10}], "cpu": {"total_percent": 1}, "memory": {"usage_percent": 1}, "occupants": []}
+
+        def tiiny(path, *a, **k):
+            asked.append(path)
+            return status if path.endswith("/npu/status") else {"instances": {"running": []}}
+        keep = (agent.tiiny, agent.hottest, dict(agent.TIINY_SEEN), dict(agent.TELEMETRY), agent.temp_pause, agent.telemetry_tick)
+        agent.tiiny, agent.hottest, agent.temp_pause = tiiny, (lambda: 50.0), (lambda: agent.TEMP_EVERY_S)
+        ticks = []
+        agent.telemetry_tick = lambda status=None: ticks.append(status)
+        try:
+            now = time.time()
+            agent.STATUS_REST[self.URL] = {"loaded": False, "seen": now, "since": now - 700}
+            agent.STATUS_ASKED[self.URL] = now - 10
+            agent.CTX.app = "normal"
+            agent.tiiny_watch_tick()
+            self.assertIsNone(agent.alert_tick())
+            agent.TELEMETRY["last"] = 0
+            self.assertFalse(agent.telemetry_round())
+            self.assertEqual([p for p in asked if p.endswith("/npu/status")], [])           # asked 10 s ago: nobody asks
+            agent.STATUS_ASKED[self.URL] = now - 400
+            agent.tiiny_watch_tick()                                                         # the watcher asks…
+            self.assertTrue(agent.telemetry_round(status=agent.watch_status_fresh()))        # …the row takes its reading…
+            self.assertIsNone(agent.alert_tick())                                            # …and the alerts wait
+            self.assertEqual(len([p for p in asked if p.endswith("/npu/status")]), 1)
+            self.assertIs(ticks[-1], status)
+        finally:
+            agent.tiiny, agent.hottest, agent.temp_pause, agent.telemetry_tick = keep[0], keep[1], keep[4], keep[5]
+            agent.TIINY_SEEN.clear()
+            agent.TIINY_SEEN.update(keep[2])
+            agent.TELEMETRY.clear()
+            agent.TELEMETRY.update(keep[3])
+            agent.WATCH_STATUS.update(app=None, s=None, at=0.0)
 
 
 class Agent2917(unittest.TestCase):

@@ -65,4 +65,35 @@ class TranslateSpeakTest {
         // Still a MediaException: everything that catches those keeps working.
         assertTrue((RefusedRequest(400, reply.error()) as Exception) is MediaException)
     }
+
+    private fun tts(id: String, loaded: Boolean = false) =
+        ModelInfo(id = id, name = id.substringAfterLast('/'), type = "Text-to-Speech", npuUsage = 2.0, loadTimeSec = null, status = if (loaded) "running" else "stopped", busy = false)
+
+    @Test fun automaticsOrderGoesThroughEverySpeakingModel() {
+        val models = listOf(tts("z/Vibe"), tts("a/Omni", loaded = true), tts("m/Moss", loaded = true), tts("k/Kokoro"), tts("c/Cosy"))
+        val order = TranslateSpeak.automaticOrder(models, small = listOf("m/Moss", "k/Kokoro"), large = listOf("z/Vibe"))
+        // Loaded first (the recommended small one ahead), then recommended small, recommended large, the rest by name.
+        assertEquals(listOf("m/Moss", "a/Omni", "k/Kokoro", "z/Vibe", "c/Cosy"), order.map { it.id })
+        assertEquals("m/Moss", TranslateSpeak.automatic(models, listOf("m/Moss", "k/Kokoro"), listOf("z/Vibe"))?.id)
+        assertNull(TranslateSpeak.automatic(emptyList(), listOf("m/Moss"), emptyList()))
+    }
+
+    @Test fun aModelKnownNotToSpeakALanguageIsPassedOverForThatLanguageOnly() {
+        val order = listOf(tts("m/Moss", loaded = true), tts("a/Omni"), tts("k/Kokoro"))
+        val silent = mapOf("m/Moss" to setOf("Dutch", "Polish"), "k/Kokoro" to setOf("Dutch"))
+        assertEquals(listOf("a/Omni"), TranslateSpeak.mayYetSpeak(order, "Dutch") { silent[it].orEmpty() }.map { it.id })
+        assertEquals(listOf("m/Moss", "a/Omni", "k/Kokoro"), TranslateSpeak.mayYetSpeak(order, "English") { silent[it].orEmpty() }.map { it.id })
+    }
+
+    @Test fun whatIsRememberedGoesIntoTheSettingsAndBack() {
+        assertEquals(emptySet<String>(), TranslateSpeak.silentFrom(""))
+        assertEquals("Dutch|Polish", TranslateSpeak.silentTo(setOf("Polish", "Dutch")))
+        assertEquals(setOf("Dutch", "Polish"), TranslateSpeak.silentFrom("Dutch|Polish"))
+    }
+
+    @Test fun silentTravelsWithWhatWasSaid() {
+        val s = TranslateSpeak.unpack(TranslateSpeak.pack(TranslateSpeak.Said(why = "Not said aloud: X doesn't speak Dutch.", silent = true)))
+        assertTrue(s.silent)
+        assertFalse(TranslateSpeak.unpack(TranslateSpeak.pack(TranslateSpeak.Said(file = "a.wav"))).silent)
+    }
 }

@@ -316,7 +316,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                 }
                 // What the agent itself says (it may not have got the phone's switch yet, e.g. when it was away).
                 data?.let { d -> if (!loading && d.on != on) Explain("The NAS agent still has it ${if (d.on) "on" else "off"}: your change reaches it when it next answers. Close and open this to check.") }
-                Explain("The NAS agent asks the Tiiny for its status once a minute (one short read-only request) and adds the hottest sensor from the temperatures it reads anyway. While the NPU is busy it does both every 15 seconds (agent 2.9.21; a minute always before). It keeps 7 days on the NAS, nowhere else. While the Tiiny is off or locked those readings are missing, and the graph shows a gap. Off: nothing more is read; what is there stays until it is 7 days old.")
+                Explain("The NAS agent asks the Tiiny for its status once a minute (one short read-only request) and adds the hottest sensor from the temperatures it reads anyway. While the NPU is busy it does both every 15 seconds (agent 2.9.21; a minute always before). With nothing loaded and nothing running for 11 minutes it asks every 5 minutes (agent 2.9.23): each request wakes the NPU. It keeps 7 days on the NAS, nowhere else. While the Tiiny is off or locked those readings are missing, and the graph shows a gap. Off: nothing more is read; what is there stays until it is 7 days old.")
             }
         },
         // No Close at the foot (5.8.31): the ✕ in the title closes it.

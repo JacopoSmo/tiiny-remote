@@ -277,6 +277,38 @@ class DeviceClient(url: String, private val key: String) {
 
     private class Busy(msg: String) : Exception(msg)
 
+    /** What [look] found: the HTTP code, the answer's content type, and the error text when it wasn't 2xx. */
+    class Looked(val code: Int, val type: String, val error: String)
+
+    /**
+     * A POST whose answer is read line by line as it comes, whatever its form (5.8.71: to see what a route of the
+     * Tiiny's sends before the app relies on it). [onLine] gets every line as sent, empty ones too; [stop] ends the
+     * reading. Not logged here: the caller says what it saw.
+     */
+    fun look(path: String, body: JSONObject, timeoutSec: Int, stop: () -> Boolean, onLine: (String) -> Unit): Looked {
+        val conn = open("POST", path, timeoutSec)
+        try {
+            val bytes = body.toString().toByteArray(Charsets.UTF_8)
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setFixedLengthStreamingMode(bytes.size)
+            conn.outputStream.use { it.write(bytes) }
+            val code = conn.responseCode
+            val type = conn.contentType ?: ""
+            if (code !in 200..299) return Looked(code, type, String(conn.errorStream?.use { it.readBytes() } ?: ByteArray(0)).take(600))
+            conn.inputStream.bufferedReader().use { reader ->
+                while (!stop()) onLine(reader.readLine() ?: break)
+            }
+            return Looked(code, type, "")
+        } catch (e: MediaException) {
+            throw e
+        } catch (e: Exception) {
+            throw lost("POST", path, e)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     /**
      * A request answered with server-sent events (`event:` / `data:` blocks), e.g. image generation with previews.
      * onEvent(event, data) for each; the Reply is the error answer when it wasn't 2xx (then no events came), else

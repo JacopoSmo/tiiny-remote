@@ -10,6 +10,26 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.19** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.71 (with NAS agent 2.9.23)
+
+- **Translate, Automatic speaking model:** when the model Automatic picked doesn't speak the language, it tries
+  your next Read aloud model (up to two more) instead of stopping with "doesn't speak Dutch". Which model doesn't
+  speak which language is remembered, so the next time the pick is right at once. A model you chose yourself is
+  not replaced.
+- **Code's preview:** the title stands on a line of its own, the buttons under it. With the buttons' words shown on
+  a narrow phone the title was squeezed to three letters a line.
+- **Test → Load stream look (new, for finding out):** loads one model of your choice by the Tiiny's streaming load
+  route and writes what the Tiiny sends to the log, as it came. The route isn't documented; the app doesn't use it
+  for anything else yet.
+- **NAS agent 2.9.23:**
+  - With nothing loaded and nothing running for 11 minutes, the agent asks the Tiiny's status once in 5 minutes
+    (the watcher, the alerts and the telemetry row together); each request wakes the NPU. With a model loaded it
+    stays once a minute, every 15 seconds while the NPU is busy. Telemetry then has a row every 5 minutes.
+  - The Tiiny's clock is no longer trusted for NPU faults: its time stamp only tells one fault from another. How
+    old a fault is (the night check), where it stands on the Telemetry graph and whether it happened during a job
+    go by when the agent first saw it. A fault standing in the status when the agent starts is said as that.
+  - The agent's log says how much of a long prompt (4,000 tokens or more) the Tiiny reused, as the app's does.
+
 ## What's new in 5.8.70 (with NAS agent 2.9.22)
 
 - **NAS agent 2.9.22, fewer requests to the Tiiny:** the watcher, the alerts and the telemetry row of one round
