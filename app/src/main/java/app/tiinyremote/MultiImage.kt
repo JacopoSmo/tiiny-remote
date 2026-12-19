@@ -44,7 +44,7 @@ object MultiImage {
         val before = p.getString("os", "") ?: ""
         if (before.isNotEmpty() && before != now && p.getStringSet("one", emptySet())!!.isNotEmpty()) {
             p.edit().putStringSet("one", emptySet()).apply()
-            ApiLog.add("TiinyOS $before → $now: models marked as taking one image take up to $MAX again", "Chat")
+            ApiLog.add("TiinyOS service $before → $now: models marked as taking one image take up to $MAX again", "Chat")
         }
         p.edit().putString("os", now).apply()
     }

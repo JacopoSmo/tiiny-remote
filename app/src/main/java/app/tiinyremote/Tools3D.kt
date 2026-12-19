@@ -76,7 +76,7 @@ fun Tools.meshCaps(c: DeviceClient, model: String): MeshCaps {
     )
 }
 
-/** Tiiny Studio's time estimate for a 3D model, in seconds (measured on TiinyOS 0.1.38). */
+/** Tiiny Studio's time estimate for a 3D model, in seconds (measured on TiinyOS service 0.1.38). */
 fun Tools.meshEstimate(caps: MeshCaps, precision: String, quality: String, faces: Int, textured: Boolean, cutoutSecs: Int): Double {
     val qm = mapOf("fast" to 0.75, "balance" to 1.0, "quality" to 1.5)[quality] ?: 1.0
     val pm = mapOf("draft" to 1.0, "standard" to 1.75, "high" to 3.35)[precision] ?: 1.0

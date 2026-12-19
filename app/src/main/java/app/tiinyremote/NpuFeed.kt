@@ -12,7 +12,7 @@ import java.security.SecureRandom
 import java.util.Base64
 
 /**
- * A live channel of the Tiiny (TiinyOS 0.1.61, WebSockets on port 80; the key as the Tiiny takes it, which WsProbe
+ * A live channel of the Tiiny (TiinyOS service 0.1.61, WebSockets on port 80; the key as the Tiiny takes it, which WsProbe
  * found: on 6 Dec as the WebSocket subprotocol, a Bearer header was refused). While the app is on screen.
  *
  * The messages' form isn't documented ("defined by the service"): a message counts only if it has one of [keys]. If

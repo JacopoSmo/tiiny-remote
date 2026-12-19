@@ -11,7 +11,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   Makes things, Mixture of experts, Sees images, Thinks, Translates, 👍 only the recommended), types, sorting (name, NPU
   load, recommended first, type; the Store also newest) and Share; favourites, your own short names and "About
   this model" (with Reinstall). Mixture-of-experts models (…-A3B, gpt-oss) are tagged "MoE". Load and unload, with a
-  swap offer when the NPU is full; a load that hangs is tried again once with the biggest other model unloaded. A load the Tiiny gives up without a reason (it accepts it, then drops the model) is said in the log and in a short note.
+  swap offer when the NPU is full; a load that hangs is tried again once with the biggest other model unloaded. A load the Tiiny refuses, or accepts and then drops, is said with its reason (read from the Tiiny's load stream) in the log and in a short note.
   **Sampling** per chat model (ⓘ): Model card, Long tasks (thinking 0.93, answer 0.7, a gentle penalty after a
   thinking loop) or your own values; used by Chat, Code, Automate and the NAS agent.
 - **Store:** browse TiinyOS's Model Store, download models (at most 3 at a time, the rest wait in line; progress, pause, cancel), update models with a newer
@@ -29,7 +29,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   (a decision model stays loaded); the decision model is chosen there, with "Easy questions to the helper". The
   **system test** checks every connection and setting at once, read-only, with why and what to do for each ✗, and ⬆ where it works and an update is out (the day's first one also writes the models installed and the Store to the log; ■ Stop ends it at once). The
   **temperature test** measures whether thinking and answering as two requests (so each can have its own temperature)
-  costs time on your Tiiny, for up to 12 models in turn, on the phone or the NAS, with statistics per model and TiinyOS version.
+  costs time on your Tiiny, for up to 12 models in turn, on the phone or the NAS, with statistics per model and TiinyOS service version.
   Every test says at its top when its results are out of date (a model or TiinyOS updated since). The **quality test**: up to 12 models answer the same tasks (a stop keeps the answers and grades finished so far; a missing answer has no grade and is offered again), graded blind by the best
   model by quality so far (its own answers by the second best, also afterwards for an older test); tasks with one right answer are checked by the app's code; every answer and every grading is asked with a fixed seed, so results repeat (the statistics mark an answer that is word for word the one from last time); a model whose thinking runs out of room gets twice the room, then answers without thinking. Three levels: Quick check (the
   floor: 9 checked tasks, no grader), Reference (those 9 and 4 graded; fixed, comparable over months; renewed once in
@@ -66,7 +66,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇄ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.23; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.24; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent
@@ -74,7 +74,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   Sort automations (newest, A–Z, type, last or next run) and results (also by type, From: one automation); 🔍 Search both.
 - **Translate:** typed text, a photo (or any image) or speech; the translation can be said aloud by a Read aloud
   model (Speaking model: Off, Automatic or your choice; 🗣 Say aloud says a finished translation whenever you like).
-- **Create:** 3D · Audio · Image · Text · Video, each with its choices: images (create, edit, describe, read text), voice (built-in, described or cloned; with TiinyOS 0.1.61 heard while it's spoken), transcription, loops and
+- **Create:** 3D · Audio · Image · Text · Video, each with its choices: images (create, edit, describe, read text), voice (built-in, described or cloned; with TiinyOS service 0.1.61 heard while it's spoken), transcription, loops and
   songs, video (Format, Resolution and the lengths the model takes; played by the app's own player, 5.8.50), 3D models, text embedding, reranking and classification. Results are kept in the Gallery (search,
   filters, grouped by day, month or year) and can be saved to the phone or shared. What you write stays while you're on
   other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift

@@ -256,6 +256,11 @@ def chat_streamed(jid, model, body, say, info=None):
                 d = ch.get("delta") or {}
             except (ValueError, AttributeError, IndexError):
                 continue
+            # A failure after the stream began comes as an error frame, then [DONE] (Tiiny's developer pages; 2.9.24).
+            # It was skipped, and the cut answer passed for a whole one. Not "Lost": the connection is fine.
+            failed = stream_error(o)
+            if failed:
+                raise RuntimeError(f"The Tiiny ended the answer of {model.split('/')[-1]} before its end: {failed}")
             if not begun:
                 begun = True
                 # The answer's own socket: http.client hands it to the response when the server closes at the end.

@@ -48,7 +48,8 @@ object DecisionTest {
     data class Decision(val depth: String?, val easy: Double, val raw: String)
 
     /** d3's call for [q]. "Easy" (for the helper) is Low at [EASY] or more. */
-    fun decide(c: DeviceClient, model: String, q: String, timeoutSec: Int = 30): Decision {
+    // 60 s (5.8.73; 30 before): Tiiny's pages give 20 to 60 s for an answer while an image or a video is made.
+    fun decide(c: DeviceClient, model: String, q: String, timeoutSec: Int = 60): Decision {
         val body = JSONObject().put("model", model).put("state", "A user's message to a chat assistant:\n\n" + q.take(2000))
             .put("questions", JSONObject().put("depth", JSONObject().put("type", "choice")
                 .put("instructions", "How much should a careful assistant think before answering this message?")
@@ -82,7 +83,7 @@ object DecisionTest {
         else "(A follow-up to the user's earlier message: \"${earlier.trim().replace(Regex("\\s+"), " ").take(300)}\")\n\n$q"
 
     /** The d3 model's pick for [q] (with the unsure rule) and the raw answer. */
-    fun d3(c: DeviceClient, model: String, q: String, timeoutSec: Int = 30): Pair<String?, String> =
+    fun d3(c: DeviceClient, model: String, q: String, timeoutSec: Int = 60): Pair<String?, String> =
         decide(c, model, q, timeoutSec).let { it.depth to it.raw }
 
     fun helper(c: DeviceClient, model: String, q: String, timeoutSec: Int = 30): String? = helperRaw(c, model, q, timeoutSec).first

@@ -574,7 +574,7 @@ class Tests(
 
     // ---------- results gone stale (5.8.28): said at each test, whatever the automations do ----------
 
-    /** The TiinyOS version a kind of test last ran on ("speed", "quality", "decision"). */
+    /** The TiinyOS service version a kind of test last ran on ("speed", "quality", "decision"). */
     internal fun noteOs(kind: String) {
         val os = StateLine.tiinyOs?.takeIf { it.isNotBlank() } ?: return
         val o = json("test_os")
@@ -612,13 +612,13 @@ class Tests(
                 here.filter { r -> chats.first { it.id == r.id }.let { changed("temperature:${it.testKey}", it.versionLabel) } }.map { it.name }
                     .takeIf { it.isNotEmpty() }?.let { out += "Tested before the model was updated: ${names(it)}." }
                 if (osNow.isNotBlank()) here.filter { it.os.isNotBlank() && it.os != osNow }.takeIf { it.isNotEmpty() }?.let { l ->
-                    out += "TiinyOS was updated (now $osNow) since these were tested: ${names(l.map { it.name })}."
+                    out += "The TiinyOS service was updated (now $osNow) since these were tested: ${names(l.map { it.name })}."
                 }
             }
         }
         if (kind != "temperature") {
             val was = json("test_os").optString(kind)
-            if (was.isNotBlank() && osNow.isNotBlank() && was != osNow) out += "TiinyOS was updated ($was → $osNow) since this test last ran."
+            if (was.isNotBlank() && osNow.isNotBlank() && was != osNow) out += "The TiinyOS service was updated ($was → $osNow) since this test last ran."
         }
         return out
     }

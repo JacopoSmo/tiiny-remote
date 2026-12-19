@@ -7,8 +7,35 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.19** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.24** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.73 (with NAS agent 2.9.24)
+
+Tiiny's developer pages (dev.tiiny.ai, read on 19 Dec 2026) describe what the app had worked out from logs. Where
+the app didn't fit them, it is rebuilt.
+
+- **The load stream, read as documented.** It always answers HTTP 200; the outcome is in its events, and success
+  is the `success` of the last one, "done".
+  - A load the Tiiny refuses (not on the Tiiny, not downloaded, being deleted, not enough NPU memory) is said at
+    once with that reason. 5.8.72 took the stream's first event for "accepted", so a refusal stayed silent until
+    the 7-minute wait ran out.
+  - A dropped load says why: another load pushed it out, it was unloaded while loading, or it failed to start
+    (with the Tiiny's `startup_error`, read from the "error" event only: on other events it can be an old one).
+  - No refused or dropped load has been seen on the stream yet, and the pages show no example event. The app reads
+    the documented fields wherever the Tiiny puts them and logs every such event in full.
+- **Why the Tiiny drops loads** is no longer "not known". The pages say: short of NPU memory, a new load unloads
+  other models itself, first one that is still loading, then idle ones (the least recently used first), then
+  ones that are answering. The messages, the window and the Guide say so.
+- **A cut answer is no longer taken as whole.** After a stream has begun, the Tiiny reports a failure as an error
+  line in the stream. The app skipped that line, so a broken-off answer counted as finished. It now counts as cut,
+  and the line is in the log.
+- **The decision model gets 60 s** in the Decision test (30 before); the pages give up to 60 s while an image or
+  a video is made. Chat and Code keep their 5 s, after which they go on without a decision.
+- **"TiinyOS service".** The version the Tiiny reports (0.1.62) is the TiinyOS service version; TiinyOS on the
+  computer has its own (1.x). The System test line, the temperature statistics and the texts say "TiinyOS service".
+- **NAS agent 2.9.24:** the same for cut answers in its jobs, its Decision test and its speed test, and 60 s for
+  the decision model. Update: Automate → Connectors → Set up NAS, step 5.
 
 ## What's new in 5.8.72
 

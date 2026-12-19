@@ -57,7 +57,7 @@ class NpuFeedTest {
         for (i in 0 until 50) { o = NpuFeed.fresh(base); if (o != null) break; Thread.sleep(100) }
         assertNotNull(o)
         assertEquals(7, o!!.getJSONArray("devices").getJSONObject(0).getInt("util_percent"))
-        // The key as the subprotocol (TiinyOS 0.1.61 refused it as a Bearer header).
+        // The key as the subprotocol (TiinyOS service 0.1.61 refused it as a Bearer header).
         assertTrue(seen.contains("Sec-WebSocket-Protocol: bearer, secret-key"))
         assertTrue(seen.none { it.startsWith("Authorization") })
         assertTrue(seen.first().startsWith("GET ${NpuFeed.PATH} "))

@@ -148,7 +148,7 @@ object Stats {
             if (!sysRead) {
                 sysRead = true
                 if (System.currentTimeMillis() - sysMissingAt < 3_600_000L) return null
-                if (Tools.newTiinyOs(c)) return null // removed in TiinyOS 0.1.60: not asked at all
+                if (Tools.newTiinyOs(c)) return null // removed in TiinyOS service 0.1.60: not asked at all
                 sys = try {
                     val r = c.request("GET", "/api/v1/sys/status", null, 5, log = false)
                     if (r.code == 404) sysMissingAt = System.currentTimeMillis()
@@ -160,7 +160,7 @@ object Stats {
             return sys
         }
         try {
-            // The live feed's last message when it's open (TiinyOS 0.1.61), else asked now.
+            // The live feed's last message when it's open (TiinyOS service 0.1.61), else asked now.
             val live = NpuFeed.fresh(c.base)
             // Quiet, logged here once per answer: while the Tiiny restarts it answers 502 every 5 s, which filled the log.
             val r = if (live == null) c.request("GET", "/api/v1/npu/status", null, 5, log = false, quiet = true) else null
@@ -363,7 +363,7 @@ object TiinyInfo {
         } catch (e: Exception) {
             null
         }
-        // Removed in TiinyOS 0.1.60: the token counts alone, without asking.
+        // Removed in TiinyOS service 0.1.60: the token counts alone, without asking.
         if (Tools.newTiinyOs(c) && tokens != null) return tokens to false
         val r = c.request("GET", "/api/v1/sys/performance?limit=200&sort_by=error_count", null, 10, log = false)
         if (!r.ok) {

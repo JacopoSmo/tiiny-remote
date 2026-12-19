@@ -376,7 +376,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val round = (readyRounds[id] ?: 0) + 1
                     readyRounds[id] = round
                     // One line a round, and after the second round no more tries by the clock (it was a line every 30 minutes, without end).
-                    if (round == 1) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (the Tiiny dropped it without a reason, as it sometimes does with the NPU nearly full by its registered shares; " +
+                    if (round == 1) ApiLog.add("Always ready: ${m.name} didn't finish loading twice (the Tiiny dropped it; short of NPU memory, a new load unloads a model that is still loading first, by Tiiny's developer pages; " +
                         "↻ Make room has helped); tried again in 30 minutes, or once a model is unloaded", "Models", isProblem = true)
                     else if (round == 2) ApiLog.add("Always ready: ${m.name} didn't load after the 30 minutes either: waiting until a model is unloaded, " +
                         "the Tiiny restarts or you load it yourself", "Models", isProblem = true)
@@ -723,9 +723,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // word and the list hasn't caught up. On 17 Dec 22:30 d3-lite was launched three times in 40 s this
                 // way, each load gone again, and the app said "dropped" only after 51 s.
                 if (model.status == "loading" && asked.targetStatus != null && asked.targetStatus !in setOf("loading", "running")) {
-                    val said = "The Tiiny no longer loads ${model.name} (it reports it as \"${asked.targetStatus}\"), though it accepted the load: dropped without a reason. Loading it again."
+                    val said = "The Tiiny no longer loads ${model.name} (it reports it as \"${asked.targetStatus}\"), though it accepted the load: " + (LoadStream.reason(model.id) ?: "it gave no reason") + ". Loading it again."
                     ApiLog.add(said, "Models", isProblem = true)
-                    toast("The Tiiny dropped ${model.name} without a reason; loading it again")
+                    toast("The Tiiny dropped ${model.name}; loading it again")
                 }
                 // By what the models really take (5.8.55), as the app's own loading does since 5.8.49.
                 val more = realExtra(model.id, asked)

@@ -2701,6 +2701,19 @@ class Agent2923ReuseLine(unittest.TestCase):
             agent.log = keep
 
 
+class Agent2924StreamError(unittest.TestCase):
+    """2.9.24: an error frame in a chat stream isn't skipped. The frame is the one in Tiiny's developer pages."""
+
+    def test_the_frame_is_read(self):
+        frame = json.loads('{"error": {"message": "Interrupted by user", "type": "interrupted", "code": 499}}')
+        self.assertEqual(agent.stream_error(frame), "Interrupted by user")
+        self.assertEqual(agent.stream_error({"error": "model crashed"}), "model crashed")
+        self.assertEqual(agent.stream_error({"choices": [{"delta": {"content": "error"}}]}), "")
+        self.assertEqual(agent.stream_error({"choices": [{"delta": {}}], "error": None}), "")
+        self.assertEqual(agent.stream_error({"usage": {"prompt_tokens": 3}}), "")
+        self.assertEqual(agent.stream_error("text"), "")
+
+
 class Agent2923StatusRest(unittest.TestCase):
     """2.9.23: with nothing loaded and nothing running for 11 minutes, the status is asked once in 5 minutes."""
 

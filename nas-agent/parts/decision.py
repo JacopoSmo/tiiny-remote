@@ -13,7 +13,8 @@ def decide_depth(model, kind, q, s):
     if kind == "classify":
         body = {"model": model, "state": s.get("state_prefix", "") + q[:2000],
                 "questions": {"depth": {"type": "choice", "instructions": s.get("instructions", ""), "criteria": s.get("criteria", {})}}}
-        code, o = call_json("POST", "/v1/systemone", body, 30)
+        # 60 s (2.9.24; 30 before): Tiiny's pages give 20 to 60 s for an answer while an image or a video is made.
+        code, o = call_json("POST", "/v1/systemone", body, 60)
         if code >= 300:
             raise RuntimeError(error_text(o))
         a = ((o.get("answers") or {}).get("depth")) or {}
@@ -172,6 +173,10 @@ def temp_ask(jid, model, messages, temp, think, stop_at_think=False, more=None, 
                 d = ((o.get("choices") or [{}])[0]).get("delta") or {}
             except (ValueError, AttributeError, IndexError):
                 continue
+            failed = stream_error(o)  # an error frame in the stream (2.9.24): the answer was cut
+            if failed:
+                out["why"] = f"The Tiiny ended the answer before its end: {failed}"
+                break
             count_tokens(o)
             u = o.get("usage")
             if isinstance(u, dict):

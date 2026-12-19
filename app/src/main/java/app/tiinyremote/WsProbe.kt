@@ -9,7 +9,7 @@ import java.net.Socket
 import java.net.URI
 
 /**
- * A look at the Tiiny's WebSockets (TiinyOS 0.1.61), once per app version: which address and which way of passing
+ * A look at the Tiiny's WebSockets (TiinyOS service 0.1.61), once per app version: which address and which way of passing
  * the key each one takes, and the form of what it sends by itself in its first seconds, to build on them (NPU status,
  * running models, speech). Only the form goes into the log (keys, kinds, lengths: never a value), except the greeting
  * the speech and model-check channels send, which describes the channel itself (formats, supported calls): it's shown
@@ -23,7 +23,7 @@ object WsProbe {
         "speech" to listOf("/services/tts/v1/synthesize/ws"),
         "model check" to listOf("/services/model/v1/model/check/ws", "/v1/model/check/ws"),
     )
-    // The way TiinyOS 0.1.61 takes it first (the Bearer header gets a 403 there); the others for older or newer ones.
+    // The way TiinyOS service 0.1.61 takes it first (the Bearer header gets a 403 there); the others for older or newer ones.
     private val AUTHS = listOf(NpuFeed.AUTH_PROTOCOL to "key as subprotocol", NpuFeed.AUTH_HEADER to "key as Bearer", NpuFeed.AUTH_BOTH to "key both ways", 0 to "no key")
 
     @Volatile private var appliedFor = ""

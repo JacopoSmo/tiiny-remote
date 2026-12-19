@@ -39,7 +39,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.9.23"
+VERSION = "2.9.24"
 DATA = os.environ.get("DATA_DIR", "/data")
 # The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
 # AGENT_TOKEN from docker-compose.yml (2.9.0).
@@ -147,6 +147,18 @@ def count_tokens(o):
         if line and getattr(CTX, "reuse_said", None) != line:
             CTX.reuse_said = line
             log(line)
+
+
+def stream_error(o):
+    """The words of an error frame in a chat stream ({"error": {"message", "type", "code"}} without choices), or "".
+    Tiiny's developer pages: after a stream has begun, a failure (an interruption too: "Interrupted by user", code
+    499) arrives as such a frame, followed by [DONE]."""
+    if not isinstance(o, dict) or o.get("choices"):
+        return ""
+    e = o.get("error")
+    if isinstance(e, dict):
+        return str(e.get("message") or e.get("type") or e.get("code") or "error")[:300]
+    return str(e)[:300] if e else ""
 
 
 REUSE_LOGGED_FROM = 4000

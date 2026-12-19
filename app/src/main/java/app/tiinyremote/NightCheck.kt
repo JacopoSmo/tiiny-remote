@@ -70,7 +70,7 @@ object NightCheck {
 
     fun report(ctx: Context, r: SystemReport) {
         // A newer app version (⬆) isn't a fault: no notification every night for it. A newer TiinyOS is still said, as before.
-        val bad = r.checks.filter { it.state == "fail" || it.state == "new" && it.name == "TiinyOS" }
+        val bad = r.checks.filter { it.state == "fail" || it.state == "new" && it.name == "TiinyOS service" }
         if (bad.isEmpty()) return
         // Locked after a restart is the cause, not a fault: said as such (5.8.23).
         val lockedOnly = bad.size == 1 && bad[0].name == "Tiiny (address, API key)" && "locked after a restart" in bad[0].reason
