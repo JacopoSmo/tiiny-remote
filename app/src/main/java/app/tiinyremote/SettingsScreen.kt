@@ -79,9 +79,9 @@ import java.util.Locale
 
 /** The legend's topic for a sign (5.8.22): the topics show A to Z. */
 private fun legendTopic(sign: Any): String = when (sign) {
-    Icons.Filled.PlayArrow, "■", "⤓", "⟳", "⏸", "🧭", "👍", "●", "○", "★", "☆", "▫", "⇄", "🕘", "⚡" -> "Models"
+    Icons.Filled.PlayArrow, "■", "⇓", "⟳", "⏸", "🧭", "👍", "●", "○", "★", "☆", "▫", "⇄", "🕘", "⚡" -> "Models"
     Icons.AutoMirrored.Filled.Send, MicIcon, SaveIcon, HistoryIcon, "🔒", "🔓", "🔍", "📝", "💭", "⏳", "🎚", "📌", "♻", "🔁", "◎", "🖼",
-    "⏩", "↻", "⤒", "⇓", "✎", "📄", "↓" -> "Chat"
+    "⏩", "↻", "⤒", "⤓", "✎", "📄", "↓" -> "Chat"
     "⤴", "🐙", "🧹", "📚", "📁", "🌐" -> "Code"
     "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷", "🗣" -> "Create and Gallery"
     "🐞", "✍", "🔬", "⚠", "📈" -> "Activity and log"
@@ -104,7 +104,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "?" to "Help for this page; amber, before a model in Test's model lists: not tested yet",
         Icons.Filled.PlayArrow to "Load a model, resume or try a download again, use a model, run a night job now, preview a web page (Code), keep going (a download, a test)",
         "■" to "Unload a model; Stop (it asks first); Interrupt on the Tiiny (a stopped answer it still writes, tap twice)",
-        "⤓" to "Download, save to the phone; Pull from GitHub (Code); copy a repository here",
+        "⇓" to "Download, save to the phone; Pull from GitHub (Code); copy a repository here. Drawn as a cloud with an arrow; where nothing can be drawn (the shared log), the arrow ⇓ stands for it",
         "⟳" to "Update a model; Reinstall (About this model)",
         "⏸" to "Pause a download; pause a result's video; a speed test stops after this step",
         Icons.Filled.Close to "Cancel, remove, close; in a prompt's corner clear the text, beside a kept test forget it (tap twice, red the first time); in the NAS queue it asks first",
@@ -227,7 +227,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         // The welcome tour's and What's new's topics, one sign each (5.8.22: all in one row stacked into a tall column).
         "🎨" to "Tour: your look (Settings → Display)",
         "🎯" to "Tour: Always ready (Settings → In the background)",
-        "🐙" to "GitHub (Code): copy a repository, ⤓ Pull, ⤴ Push",
+        "🐙" to "GitHub (Code): copy a repository, ⇓ Pull, ⤴ Push",
         "📍" to "Tour: where to find it",
         "📶" to "Tour: Stay connected and In the background (Settings)",
         "🖥" to "Tour: Display (Settings)",
@@ -246,8 +246,8 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "⏩" to "Answer now, beside the thinking: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS); Send now, Start now, Translate now: don't wait for what's running (asks first: it may time out, and slows that work)",
         "↻" to "Again with more room: a cut-off or early answer once more, with twice the room (Chat, Code; with pictograms only it shows as ↻ ×2, and Ask again as plain ↻); Make room: a model the Tiiny dropped on a nearly full NPU is let in first; another makes way and is loaded back (the window that says so)",
         "⤒" to "Up a long page: one message, entry or result; twice quickly, to the top (bottom right in Chat, Code, the log, Translate, results, Automate, the models)",
-        "⇓" to "Down a long page: one message, entry or result; twice quickly, to the end (bottom right, beside ⤒)",
-        "↶" to "Undo: a delete (the bar at the bottom), a Code round (Build or ⤓ Pull), a changed or deleted automation, a removed project file, an edited question",
+        "⤓" to "Down a long page: one message, entry or result; twice quickly, to the end (bottom right, beside ⤒)",
+        "↶" to "Undo: a delete (the bar at the bottom), a Code round (Build or ⇓ Pull), a changed or deleted automation, a removed project file, an edited question",
         "📚" to "A big file (Code): the model reads it in parts",
         "📁" to "Code's projects; a chat's project (its name above the message)",
         "📅" to "Back up weekly by itself (Settings → Privacy and backup); Order (Gallery)",
@@ -773,8 +773,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 alerts = a
                 Alerts.set(ctx, a)
             }
-            // The NAS agent gets the marks when a slider is let go or a switch flipped (not at every step of a slider).
-            fun send() = AppScope.launch(Dispatchers.IO) { runCatching { NasAgent.push(ctx) } }
+            // The NAS agent gets the marks once they have rested for 3 s after a slider is let go or a switch flipped.
+            fun send() = Alerts.sendSoon(ctx)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     SignText("🔔 Alerts", style = MaterialTheme.typography.bodyLarge)
@@ -1009,7 +1009,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 Spacer(Modifier.width(8.dp))
                 if (release != null || AppUpdate.known(ctx) != null) {
                     Button(onClick = { release?.let { updateNow(it) } ?: checkNow { updateNow(it) } }, enabled = updBusy == null, modifier = Modifier.whyOff(off((updBusy != null) to WhyOff.WORKING))) {
-                        BtnLabel("Update app", symbol = "⤓", note = "Download the newer version; Android then asks to install it")
+                        BtnLabel("Update app", symbol = "⇓", note = "Download the newer version; Android then asks to install it")
                     }
                 }
             }

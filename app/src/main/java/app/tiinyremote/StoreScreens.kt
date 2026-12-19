@@ -349,7 +349,7 @@ internal fun StoreList(
                             when {
                                 m.id in downloading || m.id in waiting -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                                 have?.needUpdate == true -> Button(onClick = { vm.updateModel(have) }, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Update", symbol = "⟳", note = "Download the newer version of this model") }
-                                have == null -> Button(onClick = { confirm = m }, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Download", symbol = "⤓", note = "Download it to the Tiiny; asks first, with its size") }
+                                have == null -> Button(onClick = { confirm = m }, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Download", symbol = "⇓", note = "Download it to the Tiiny; asks first, with its size") }
                             }
                         }
                     }
@@ -377,7 +377,7 @@ internal fun StoreList(
             },
             confirmButton = {
                 Button(enabled = fit != DownloadRoom.Fit.TOO_BIG, modifier = Modifier.whyOff(off((fit == DownloadRoom.Fit.TOO_BIG) to DownloadRoom.WHY_OFF)),
-                    onClick = { vm.download(m.id, m.name); confirm = null }) { BtnLabel("Download", symbol = "⤓", note = "Start: the Tiiny downloads it over its own Wi-Fi") }
+                    onClick = { vm.download(m.id, m.name); confirm = null }) { BtnLabel("Download", symbol = "⇓", note = "Start: the Tiiny downloads it over its own Wi-Fi") }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { BtnLabel("Cancel", symbol = "✕") } },
         )

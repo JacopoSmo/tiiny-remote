@@ -236,7 +236,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 )
             }
         }
-        // ⤒ ⇓ (5.8.67): one entry up or down; twice quickly, to the newest entry at the top or the oldest at the end.
+        // ⤒ ⤓ (5.8.67): one entry up or down; twice quickly, to the newest entry at the top or the oldest at the end.
         JumpButtons(logList, "entry")
         }
     }

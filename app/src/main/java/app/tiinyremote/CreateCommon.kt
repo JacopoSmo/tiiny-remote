@@ -143,7 +143,7 @@ internal fun ModelMenu(
             DropdownMenuItem(
                 text = {
                     Column(Modifier.padding(vertical = 4.dp)) {
-                        Text("👍 " + (shop?.nameOf(r.id) ?: r.id) + if (loading) "  …" else "  ⤓", style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text("👍 " + (shop?.nameOf(r.id) ?: r.id) + if (loading) "  …" else "  ⇓", style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         Text(r.why + (shop?.sizeOf(r.id)?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 },
@@ -244,7 +244,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
             LaunchedEffect(Unit) { if (shop0.store == null) shop0.loadStore() }
             val loading = rec0.id in shop0.downloading
             OutlinedButton(enabled = !loading, modifier = Modifier.whyOff(off(loading to "Downloading already…")).hint("Download the recommended model for this tool; asks first"), onClick = { ask0 = true }) {
-                Text("👍 " + shop0.nameOf(rec0.id) + (if (loading) " · downloading…" else "  ⤓"), maxLines = 1)
+                Text("👍 " + shop0.nameOf(rec0.id) + (if (loading) " · downloading…" else "  ⇓"), maxLines = 1)
             }
             Hint(rec0.why + (shop0.sizeOf(rec0.id)?.let { " · $it" } ?: ""))
             if (ask0) DownloadAsk(listOf(rec0.id), "👍 " + rec0.why) { ask0 = false }

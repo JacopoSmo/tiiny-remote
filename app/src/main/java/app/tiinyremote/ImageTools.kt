@@ -312,7 +312,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                         ": it writes ${if (edit) "edit instructions" else "prompts"} the way Qwen-Image understands them best.",
                 )
             },
-            confirmButton = { TextButton(enabled = rec != null, modifier = Modifier.whyOff(off((rec == null) to "Not offered in the Store right now.")), onClick = { peOffer = false; peAsk = true }) { BtnLabel("Download it", symbol = "⤓", note = "Download the model made for writing Qwen-Image prompts") } },
+            confirmButton = { TextButton(enabled = rec != null, modifier = Modifier.whyOff(off((rec == null) to "Not offered in the Store right now.")), onClick = { peOffer = false; peAsk = true }) { BtnLabel("Download it", symbol = "⇓", note = "Download the model made for writing Qwen-Image prompts") } },
             dismissButton = { TextButton(onClick = { peOffer = false; improve() }) { BtnLabel("Use chat model", symbol = SIGN_CHAT, note = "Improve the prompt with a chat model that's already there") } },
         )
     }

@@ -118,7 +118,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val shop = LocalModelShop.current
         LaunchedEffect(Unit) { if (shop?.store == null) shop?.loadStore() }
         TextButton(onClick = { ask = true }, enabled = shop?.downloading?.contains(r.id) != true, modifier = Modifier.whyOff(off((shop?.downloading?.contains(r.id) == true) to "Downloading already…")).hint("Download the recommended helper model; asks first")) {
-            Text("👍 " + (shop?.nameOf(r.id) ?: r.id) + " · " + r.why + (shop?.sizeOf(r.id)?.let { " · $it" } ?: "") + "  ⤓")
+            Text("👍 " + (shop?.nameOf(r.id) ?: r.id) + " · " + r.why + (shop?.sizeOf(r.id)?.let { " · $it" } ?: "") + "  ⇓")
         }
         if (ask) DownloadAsk(listOf(r.id), "👍 " + r.why) { ask = false }
     }

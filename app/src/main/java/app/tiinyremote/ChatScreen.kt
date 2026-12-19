@@ -653,10 +653,10 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
           } }
         }
-            // ⤒ ⇓ (5.8.67: the app's one pair, as in Code, the log and the other long pages; before, ↓ to the newest
+            // ⤒ ⤓ (5.8.67: the app's one pair, as in Code, the log and the other long pages; before, ↓ to the newest
             // message and ⤒ up, one press each). One press: to where this message starts, then the one before; or
             // to the next one down. Twice quickly: the top, or the newest message. After ⤒ a streaming answer doesn't
-            // pull the chat down again (held). ⇓ shows once the end is more than a fifth of a screen below.
+            // pull the chat down again (held). ⤓ shows once the end is more than a fifth of a screen below.
             val below by remember { derivedStateOf { val v = list.layoutInfo.viewportEndOffset - list.layoutInfo.viewportStartOffset; belowEnd() > v / 5 } }
             if (msgs.isNotEmpty()) JumpButtons(list, "message", canDown = below, onMoved = { up -> if (up) held = true }, toBottom = { toEnd(animated = true) })
         }

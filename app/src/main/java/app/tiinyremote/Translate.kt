@@ -326,7 +326,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
             }
         }
     }
-    // ⤒ ⇓ (5.8.67): between the top and the translation; twice quickly, to the top or the end of a long text.
+    // ⤒ ⤓ (5.8.67): between the top and the translation; twice quickly, to the top or the end of a long text.
     JumpButtons(pageScroll, "part", marks = { listOfNotNull(0, resultTop.takeIf { it >= 0 && result != null }) })
     }
 }

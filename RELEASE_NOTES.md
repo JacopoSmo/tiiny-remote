@@ -10,6 +10,18 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.19** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.68
+
+- **Signs:** down a long page is ⤓ now, the mirror of ⤒ (⇓ in 5.8.67). Download, save to the phone and Pull from
+  GitHub show a cloud with an arrow down through its base. It is drawn in both pictogram styles; where nothing can
+  be drawn (the shared log, a notification) the character ⇓ stands for it. A Code round kept under the old name
+  "⤓ Pull from GitHub" is still known as a Pull.
+- **The "?" pages:** every model a page names stands in bold. The sentences over 260 characters are split into
+  shorter ones (about 75 of them), no fact dropped. Two were also put right: in Chat, "↓ jumps back to the newest
+  message" (that button became ⤓ in 5.8.67), and in Translate, "loading it again beside the others didn't help"
+  now says "into a nearly full NPU", as the logs of 17 and 19 Dec show.
+- **Alerts:** the marks go to the NAS agent once they have rested for 3 seconds, not at every slider let go.
+
 ## What's new in 5.8.67 (with NAS agent 2.9.20)
 
 - **Alerts for the NPU, beside heat** (Settings → In the background → 🔔 Alerts, "Heat alert" before): one switch,
@@ -22,7 +34,7 @@ Download the .apk below on your phone and open it to install or update (or in th
   twice. Without it the phone watches: heat as before, the NPU only while the app is open. Settings says which.
 - **📈 Telemetry marks alarms:** a "🔔 Alarms" chip; each alarm is a band over the time it lasted, in its curve's
   colour, listed under the graph and in Share summary and Share readings.
-- **⤒ ⇓ on long pages:** at the bottom right of Chat, Code, the log, Translate, the results (under a tool, in the
+- **⤒ ⤓ on long pages:** at the bottom right of Chat, Code, the log, Translate, the results (under a tool, in the
   Gallery, and a long text opened full screen), Automate and the models. One press: one message, entry or result up
   or down (a screen where a page has no parts). Two quick presses: to the top, or to the end. Each shows only while
   there is something in its direction. Chat had ↓ (newest message) and ⤒ with one press each; it now has the same
@@ -149,7 +161,7 @@ Corrections after reading the logs of 17 and 18 Dec again, and the code behind e
 - **The recording time shows everywhere, as "■ 0:12"**: in Chat (before "■ 12s") and in Translate → Speech, Create →
   Transcribe, both recordings of Create → Voice and the style reference of Create → Song. There the time stood in
   the button's word, so with Labels on "Pictograms only" only ■ was left.
-- **Six more buttons show what their word carried, with pictograms only**: Update all (⟳ 2), Download missing (⤓ 3),
+- **Six more buttons show what their word carried, with pictograms only**: Update all (⟳ 2), Download missing (⇓ 3),
   Pull request (⇄ and the branch), Move it (↻ and the address), What's new's Open (→ and the page), and under a chat
   answer ↻ ×2 for "Again with more room" against plain ↻ for "Ask again". With labels on, nothing changes. A new
   check in the build refuses a button with a sign whose word carries something changing without such a tag.
@@ -988,7 +1000,7 @@ temperature test on the NAS need it.
   "until 5.8.26"; every model owes the new one once (Test automations do it by themselves). The Quick check is the
   nine checked tasks; a new Quality set gets six harder checked tasks from the app (three before).
 - **Code, files from the phone:** ⋮ → ＋ Add files copies files into the project (a name already there gets -2, nothing
-  is overwritten); ⋮ → ⤓ Project from a .zip makes a new project from a .zip, the opposite of Share as .zip (up to
+  is overwritten); ⋮ → ⇓ Project from a .zip makes a new project from a .zip, the opposite of Share as .zip (up to
   2,000 files, 20 MB each; one folder around everything goes).
 - **Models on narrow screens:** a model's name keeps its line; its buttons move below it when there's no room beside
   (they had squeezed the name to one letter a line).
@@ -1042,7 +1054,7 @@ From a Slytherin run over the app's text, buttons and code:
 - **Every button says what it does:** hold a button for a short note, without it doing anything; done page by page,
   first Automate (with Connectors) and Activity, the chips and tools included (on Automate the grey line about agents
   and processes gave way to the notes on Agent and Process).
-- **Code → GitHub, conflicts after ⤓ Pull:** 👁 Compare shows both versions line by line before you choose (red −:
+- **Code → GitHub, conflicts after ⇓ Pull:** 👁 Compare shows both versions line by line before you choose (red −:
   only here, green +: only on GitHub). With several files in conflict, tick some or ☑ All, then Keep mine or Take
   GitHub's for all of them at once.
 - **Log, calmer:** when Android doesn't let the app show its background notice (the app was started in the
@@ -1098,7 +1110,7 @@ From a Slytherin run over the app's text, buttons and code:
   answer, a note says so, and after a minute ■ Interrupt on the Tiiny ends it there. The log notes each stop.
 - **Stay connected, also when Android ends the app:** the checks start with the app (not its screen), Android is
   asked to start the notice again, and its own scheduler wakes the app every 15 minutes for a check and the widgets.
-- **Code:** ⤓ Pull from GitHub (changes since the last copy, push or pull; a copy kept first; files changed on both
+- **Code:** ⇓ Pull from GitHub (changes since the last copy, push or pull; a copy kept first; files changed on both
   sides are yours to choose), and Push asks you to pull first when GitHub is newer. Big files are written in parts
   (append_file), no backup copies, and a broken tool call from the Tiiny ("Failed to parse tool call arguments") is
   answered instead of ending the work. Screenshots are blocked only while a file that looks secret is open; the
@@ -2666,7 +2678,7 @@ Everything from the 4.4.1–4.4.12 test builds, plus another review (programmer,
 
 **Recommended models**
 - **👍 in every model menu:** the recommended model for that task, with a few words why; one that isn't on the Tiiny is offered first, to download right there (asked once, with the size and the free space).
-- **Models → 👍:** the whole set as a table, one row per task, ✓ on your Tiiny or ⤓ to download; Download all missing.
+- **Models → 👍:** the whole set as a table, one row per task, ✓ on your Tiiny or ⇓ to download; Download all missing.
 - **✦ Update with the Tiiny's AI:** the most capable chat model on your Tiiny reads the Store's list and decides anew, in the background, nothing from outside; Back to the built-in set undoes it.
 - Settings → Display → Recommended models: shown or hidden.
 
@@ -2694,7 +2706,7 @@ Everything from the 4.3.1–4.3.13 test builds, tested on the phone, plus a full
 
 **Look (Settings → Display)**
 - **Style:** colours from your wallpaper (the standard) or a designed look: A · Ink & Paper, B · Graphite & Brass, C · Alpine Slate, each light and dark.
-- **Pictograms:** colourful emoji, line icons in colour, or line icons in the style's colour. With line icons, every pictogram in the app is one thin-line family: the bin, share, back, history, microphone, the buttons' signs (⟳, ✎, ⤓, ⏸, ■…), the bottom bar.
+- **Pictograms:** colourful emoji, line icons in colour, or line icons in the style's colour. With line icons, every pictogram in the app is one thin-line family: the bin, share, back, history, microphone, the buttons' signs (⟳, ✎, ⇓, ⏸, ■…), the bottom bar.
 - **Typefaces:** Phone's font, Designed pair (titles in the style's face, text in Inter), or Inter everywhere.
 - **One size scale everywhere**, five levels: page titles, section headings, card titles, body text, notes and captions. Every text sits on one of them.
 - **Status bar:** standard or quiet (one thin line).

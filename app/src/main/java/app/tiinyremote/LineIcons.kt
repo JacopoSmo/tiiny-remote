@@ -69,6 +69,15 @@ private fun line(name: String, d: String): ImageVector = ImageVector.Builder(nam
 }.build()
 
 /** Each colour emoji the app uses, and its line pictogram (drawn for this app). */
+/**
+ * Download, save to the phone, Pull from GitHub (5.8.68): the character that stands for the cloud pictogram in the
+ * app's texts. Unlike the other characters here it is drawn in both pictogram styles ([ALWAYS_DRAWN]).
+ */
+const val SIGN_DOWNLOAD = "⇓"
+
+/** The pictograms the app's Text and SignText draw whatever Settings → Display → Pictograms says. */
+val ALWAYS_DRAWN: Map<String, ImageVector> by lazy { mapOf(SIGN_DOWNLOAD to LINE_ICONS.getValue(SIGN_DOWNLOAD)) }
+
 val LINE_ICONS: Map<String, ImageVector> by lazy {
     mapOf(
         "🧊" to "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9",
@@ -176,7 +185,12 @@ val LINE_ICONS: Map<String, ImageVector> by lazy {
         "🩺" to "M6 3v5a4 4 0 0 0 8 0V3M10 12v3a4 4 0 0 0 8 0v-1M18 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
         "🛡" to "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4",
         "✎" to "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
+        // ⤓ down a long page (5.8.68: Download's sign until then), the mirror of ⤒ below.
         "⤓" to "M12 4v11M7 10l5 5 5-5M5 20h14",
+        // Download, save to the phone, Pull (5.8.68): a cloud, the arrow down through its base. Drawn in both
+        // pictogram styles ([ALWAYS_DRAWN]); the character ⇓ only stands in for it where nothing can be drawn
+        // (the shared log, a notification).
+        "⇓" to "M9 16H7a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 7.5a4.25 4.25 0 0 1 .5 8.47L15 16M12 10v10M8.5 16.5 12 20l3.5-3.5",
         "⧉" to "M8 8h12v12H8zM4 16V4h12",
         "▶" to "M7 4l13 8-13 8z",
         "⏸" to "M8.5 5v14M15.5 5v14",
@@ -351,7 +365,10 @@ fun Text(
 ) {
     // Remembered: every Text on screen did this scan (and built its pictograms) again at each redraw.
     val lines = LocalLineIcons.current
-    val icons = androidx.compose.runtime.remember(text, lines) { if (lines) iconized(text, lines = true) else null }
+    // With colour emoji only the always-drawn pictograms (Download's cloud, 5.8.68), and only where the text has one.
+    val icons = androidx.compose.runtime.remember(text, lines) {
+        if (lines) iconized(text, lines = true) else if (SIGN_DOWNLOAD in text) iconized(text, ALWAYS_DRAWN, lines = false) else null
+    }
     if (icons == null) {
         androidx.compose.material3.Text(
             text = text, modifier = modifier, color = color, fontSize = fontSize, fontStyle = fontStyle, fontWeight = fontWeight, fontFamily = fontFamily,
