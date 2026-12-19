@@ -390,7 +390,7 @@ object ApiLog {
  * The Tiiny's own HTTP API on port 80, called the same way Tiiny Studio calls it
  * (Bearer key; 502 on every route means the device is locked after a restart).
  */
-class TiinyApi(url: String, private val key: String) {
+class TiinyApi(private val url: String, private val key: String) {
     private val base = normalize(url)
 
     companion object {
@@ -839,7 +839,10 @@ class TiinyApi(url: String, private val key: String) {
     /** Starts loading; the device answers once the load is accepted and finishes in the background. */
     fun launch(id: String) {
         NpuGate.awaitQuiet(id) // not while a model is writing (see NpuGate)
-        modelCall("POST", id, "/launch", JSONObject().put("model_id", id), timeoutSec = 120)
+        // By the streaming route (5.8.72): it gives the Tiiny's reason when a load fails. Refused, or not reached
+        // before any event: the plain route, whose answer and errors the app knows.
+        val streamed = runCatching { LoadStream.start(DeviceClient(url, key), id).accepted }.getOrDefault(false)
+        if (!streamed) modelCall("POST", id, "/launch", JSONObject().put("model_id", id), timeoutSec = 120)
         invalidate()
     }
 

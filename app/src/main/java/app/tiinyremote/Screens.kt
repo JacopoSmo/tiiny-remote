@@ -622,7 +622,7 @@ fun AppRoot(vm: MainViewModel) {
             // Its own short text (5.8.58), scrolling if it must; no signs in it: they are on the two buttons.
             text = {
                 androidx.compose.foundation.layout.Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
-                    Text(NpuRoom.window(d.model.name.substringAfterLast('/'), d.fill, d.mem, d.giveWay?.name?.substringAfterLast('/'), d.giveWay?.id == s.settings.helperModel))
+                    Text(NpuRoom.window(d.model.name.substringAfterLast('/'), d.fill, d.mem, d.giveWay?.name?.substringAfterLast('/'), d.giveWay?.id == s.settings.helperModel, d.reason))
                 }
             },
             confirmButton = { TextButton(onClick = { vm.makeRoomAndLoad() }) { BtnLabel("Make room", symbol = "↻", note = "Unload the model named in the text, load the dropped one, then load the other back") } },

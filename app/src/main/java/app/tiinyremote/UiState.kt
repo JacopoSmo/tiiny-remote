@@ -31,6 +31,8 @@ data class DroppedLoad(
     val model: ModelInfo, val said: String, val giveWay: ModelInfo?,
     /** The registered fill with the model, and the measured memory (used, total; MB), as the load began. */
     val fill: Double = 0.0, val mem: Pair<Double, Double>? = null,
+    /** The Tiiny's own reason from its load stream (5.8.72); null: it gave none. */
+    val reason: String? = null,
 )
 
 /** Unload [model] (null: all of them) while the NAS runs [job], which may be using it: asked first (5.8.28). */

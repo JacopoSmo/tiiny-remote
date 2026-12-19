@@ -76,6 +76,9 @@ object Tools {
         while (System.currentTimeMillis() < until) {
             check(p)
             if (model in readyIds(c)) return
+            // The stream of this load ended without the model running and the Tiiny said why (5.8.72): said at
+            // once. It waited the full 7 minutes for a load that had already dropped out.
+            LoadStream.reason(model)?.let { why -> throw MediaException("${short(model)} wasn't loaded. The Tiiny says: $why") }
             Thread.sleep(3_000)
         }
         throw MediaException("${short(model)} didn't finish loading.")
@@ -161,9 +164,14 @@ object Tools {
     fun launch(c: DeviceClient, id: String, p: Progress, wait: Boolean = true) {
         RoomHold.awaitSwap() // not into models being rearranged by ↻ Make room (5.8.58)
         NpuGate.awaitQuiet(id)
-        val r = c.request("POST", "/api/v1/models/${c.quote(id)}/launch", JSONObject().put("model_id", id), 120)
+        // By the streaming route (5.8.72): it gives the Tiiny's reason when a load fails. Refused, or not reached
+        // before any event: the plain route, whose answer the app knows.
+        val streamed = runCatching { LoadStream.start(c, id).accepted }.getOrDefault(false)
+        if (!streamed) {
+            val r = c.request("POST", "/api/v1/models/${c.quote(id)}/launch", JSONObject().put("model_id", id), 120)
+            if (!r.ok) { TiinyApi.invalidate(); throw MediaException("${short(id)}: ${r.error()}") }
+        }
         TiinyApi.invalidate()
-        if (!r.ok) throw MediaException("${short(id)}: ${r.error()}")
         if (wait) waitLoaded(c, id, p)
     }
 

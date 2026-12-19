@@ -61,6 +61,9 @@ class DeviceClient(url: String, private val key: String) {
 
     fun quote(s: String) = TiinyApi.quote(s)
 
+    /** A client of its own for the same Tiiny: its requests aren't broken off by this one's [abortAll]. */
+    fun apart() = DeviceClient(base, key)
+
     /** Connections this client has open (held weakly: finished ones drop out by themselves). */
     private val live = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(java.util.WeakHashMap<HttpURLConnection, Boolean>()))
 
@@ -281,8 +284,7 @@ class DeviceClient(url: String, private val key: String) {
     class Looked(val code: Int, val type: String, val error: String)
 
     /**
-     * A POST whose answer is read line by line as it comes, whatever its form (5.8.71: to see what a route of the
-     * Tiiny's sends before the app relies on it). [onLine] gets every line as sent, empty ones too; [stop] ends the
+     * A POST whose answer is read line by line as it comes, whatever its form (5.8.71; the load stream since 5.8.72). [onLine] gets every line as sent, empty ones too; [stop] ends the
      * reading. Not logged here: the caller says what it saw.
      */
     fun look(path: String, body: JSONObject, timeoutSec: Int, stop: () -> Boolean, onLine: (String) -> Unit): Looked {
