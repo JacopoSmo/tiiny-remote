@@ -2538,6 +2538,53 @@ class Agent2911(unittest.TestCase):
             agent.TEMPS.update(state="starting", at=0, now={})
 
 
+class Agent2921TelemetryPace(unittest.TestCase):
+    """2.9.21: the graph's rows have the pace of the readings: every 15 s while the NPU is busy, a minute otherwise."""
+
+    def setUp(self):
+        self.keep = (agent.telemetry_tick, agent.temp_pause, dict(agent.TELEMETRY))
+        self.ticks = []
+        agent.telemetry_tick = lambda: self.ticks.append(1)
+
+    def tearDown(self):
+        agent.telemetry_tick, agent.temp_pause = self.keep[0], self.keep[1]
+        agent.TELEMETRY.clear()
+        agent.TELEMETRY.update(self.keep[2])
+
+    def test_idle_a_row_a_minute_whoever_asks(self):
+        agent.temp_pause = lambda: agent.TEMP_EVERY_S
+        agent.TELEMETRY["last"] = 0
+        got = [agent.telemetry_round(now=1000.0 + t) for t in (0, 15, 30, 45, 54, 55, 60, 110, 115)]
+        self.assertEqual(got, [True, False, False, False, False, True, False, True, False])
+        self.assertEqual(len(self.ticks), 3)
+
+    def test_busy_a_row_every_15_seconds(self):
+        agent.temp_pause = lambda: agent.TEMP_BUSY_S
+        agent.TELEMETRY["last"] = 0
+        got = [agent.telemetry_round(now=2000.0 + t) for t in (0, 5, 10, 15, 16, 30, 45, 60)]
+        self.assertEqual(got, [True, False, False, True, False, True, True, True])
+
+    def test_a_busy_hour_does_not_crowd_out_a_quiet_day(self):
+        now = int(time.time())
+        quiet = [[now - 86000 + 60 * i, 60.0, 0.0, 1.0, 1.0, 1.0, 1, None] for i in range(1370)]   # ~23 h, a row a minute
+        busy = [[now - 3560 + 15 * i, 70.0 + (9 if i == 100 else 0), 100.0, 1.0, 1.0, 1.0, 1, None] for i in range(236)]
+        keep = agent.TELEMETRY.get("rows")
+        agent.TELEMETRY["rows"] = quiet + busy
+        try:
+            day = agent.public_telemetry(24)
+            self.assertLessEqual(len(day["rows"]), 720)
+            self.assertEqual((day["every_s"], day["fast_s"]), (120, 15))
+            # The quiet day keeps a row per two minutes, the busy hour too, and the hour's peak is kept.
+            before = [r for r in day["rows"] if r[0] < now - 3560]
+            self.assertGreater(len(before), 650)
+            self.assertEqual(max(r[1] for r in day["rows"]), 79.0)
+            hour = agent.public_telemetry(1)
+            self.assertEqual(len(hour["rows"]), 236)      # under 720: every row as it was read
+            self.assertEqual(hour["every_s"], 60)
+        finally:
+            agent.TELEMETRY["rows"] = keep
+
+
 class Agent2917(unittest.TestCase):
     """2.9.17: "May unload other models" on the NAS, the agent's name on image and video requests, an NPU-only
     restart said as that, and a short limit for connecting to the Tiiny."""

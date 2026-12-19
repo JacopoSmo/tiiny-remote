@@ -339,10 +339,8 @@ def watch_loop():
         except Exception as e:  # noqa: BLE001
             log(f"Night check: {e}")
         try:
-            # Once a minute, whatever this loop's own pace.
-            if time.time() - TELEMETRY.get("last", 0) >= 55:
-                TELEMETRY["last"] = time.time()
-                telemetry_tick()
+            # Once a minute, whatever this loop's own pace (every 15 s while the NPU is busy: temps_loop asks then).
+            telemetry_round()
         except Exception as e:  # noqa: BLE001
             log(f"Telemetry: {e}")
         time.sleep(WATCH_EVERY_S)
@@ -358,6 +356,24 @@ TELEMETRY_LOCK = threading.Lock()
 # "w" (2.9.12) is the Tiiny's own power_w: empty on today's TiinyOS, recorded from the day it is filled. The app reads
 # the columns by name, so an older app isn't troubled by it.
 TELEMETRY_COLS = ("t", "hot", "npu", "npu_mem", "cpu", "ram", "models", "w")
+
+
+TELEMETRY_DUE_LOCK = threading.Lock()
+
+
+def telemetry_round(now=None):
+    """A row when one is due (2.9.21): every 15 s while the NPU is busy, once a minute when it idles. "Busy" is the rule
+    the temperatures are read by (temp_pause), so every curve of the graph has the pace of the readings. Asked by the
+    watcher's loop (once a minute) and the temperatures' loop (at their pace); whichever comes first writes the row.
+    True when a row was asked for."""
+    now = time.time() if now is None else now
+    need = TEMP_BUSY_S - 3 if temp_pause() <= TEMP_BUSY_S else 55
+    with TELEMETRY_DUE_LOCK:
+        if now - TELEMETRY.get("last", 0) < need:
+            return False
+        TELEMETRY["last"] = now
+    telemetry_tick()
+    return True
 
 
 def telemetry_rows():
@@ -410,7 +426,7 @@ def telemetry_sample():
 
 
 def telemetry_tick():
-    """Called once a minute. Off without a Tiiny, or when the app's setup says "telemetry": false. A miss costs that
+    """Called when a row is due (telemetry_round). Off without a Tiiny, or when the app's setup says "telemetry": false. A miss costs that
     minute's row and nothing more (2.9.12): it rested an hour after three misses, and a Tiiny that restarted or was
     locked for three minutes left an hour's gap in the graph. One short request a minute to a Tiiny that is off is
     nothing; the gap is said once in the log, and its end too."""
@@ -506,10 +522,22 @@ def public_telemetry(hours):
     floor = time.time() - hours * 3600
     with TELEMETRY_LOCK:
         rows = [r for r in (TELEMETRY["rows"] or []) if r[0] > floor]
-    step = max(1, -(-len(rows) // 720))
+    # Thinned by time (2.9.21; by count before): the rows come every 15 s while the NPU is busy and once a minute
+    # otherwise, and a busy hour mustn't take the place of a quiet day. Up to 720 rows are given as they are.
+    span = hours * 3600 // 720
+    if len(rows) <= 720:
+        chunks, span = [[r] for r in rows], 0
+    else:
+        chunks = []
+        for r in rows:
+            k = int((r[0] - floor) // span)
+            if chunks and chunks[-1][0] == k:
+                chunks[-1][1].append(r)
+            else:
+                chunks.append((k, [r]))
+        chunks = [c[1] for c in chunks]
     out = []
-    for i in range(0, len(rows), step):
-        chunk = rows[i:i + step]
+    for chunk in chunks:
         best = [chunk[-1][0]]
         for c in range(1, len(TELEMETRY_COLS)):
             vals = [r[c] for r in chunk if c < len(r) and r[c] is not None]
@@ -518,7 +546,8 @@ def public_telemetry(hours):
     faults = [r for r in fault_rows() if r["t"] > floor]
     # The alarms that reach into the time shown (2.9.20); one still going on has "end": null.
     alarms = [dict(r) for r in alarm_rows() if r.get("end") is None or r["end"] > floor]
-    return {"cols": list(TELEMETRY_COLS), "every_s": TEMP_EVERY_S * step, "hours": hours, "rows": out,
+    # "fast_s" (2.9.21): the pace while the NPU is busy; "every_s" the pace otherwise, or of the thinned rows.
+    return {"cols": list(TELEMETRY_COLS), "every_s": max(TEMP_EVERY_S, span), "fast_s": TEMP_BUSY_S, "hours": hours, "rows": out,
             "on": config().get("telemetry") is not False, "faults": faults, "alarms": alarms}
 
 

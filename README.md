@@ -66,7 +66,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇄ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.20; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.21; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent
@@ -86,7 +86,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel; Activity →
   **NPU faults** keeps them across restarts per pair of models, with the temperature then (loading such a pair asks first).
   Activity → **Telemetry** draws the Tiiny's heat and load over the last hour, day or week in one graph, as the NAS
-  agent read them once a minute (kept 7 days on the NAS), with a chip per curve and the readings or a summary to share.
+  agent read them once a minute, every 15 seconds while the NPU is busy (kept 7 days on the NAS), with a chip per curve and the readings or a summary to share.
   Long pages (Chat, Code, the log, Translate, results, Automate, the models) have ⤒ and ⤓ at the bottom right: one
   press moves one message, entry or result, two quick presses go to the top or the end.
   **Alerts** (Settings → In the background): heat above a mark, and the NPU above or below a mark for a set time

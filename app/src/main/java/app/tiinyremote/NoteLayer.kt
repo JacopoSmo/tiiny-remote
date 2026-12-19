@@ -34,6 +34,9 @@ object NoteLayer {
 
     /** Windows open that can't show the bubble: there Android's own note is used. */
     val toastOnly = MutableStateFlow(0)
+
+    /** Full-screen windows open (5.8.69): each shows the bubble itself, so the page's copy behind it stays away. */
+    val fullScreen = MutableStateFlow(0)
 }
 
 /** Inside a window that has no bubble of its own: notes are said the old way while it is open. */
@@ -71,13 +74,32 @@ fun NoteInline() {
     Bubble(note, Modifier.fillMaxWidth().padding(bottom = 8.dp))
 }
 
+/**
+ * The bubble in a window over the whole screen (5.8.69: the full view of a result, the 3D view, Edit a part of an
+ * image, Code's preview): at the bottom, as on the page. Before, the note was drawn on the page behind the window
+ * and was seen only once the window closed. Called inside a Box that fills the window.
+ */
+@Composable
+fun NoteInFullScreen() {
+    DisposableEffect(Unit) {
+        NoteLayer.fullScreen.value++
+        onDispose { NoteLayer.fullScreen.value-- }
+    }
+    val n by NoteLayer.current.collectAsState()
+    val note = n ?: return
+    Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 72.dp), contentAlignment = Alignment.BottomCenter) {
+        Bubble(note, Modifier.widthIn(max = 520.dp))
+    }
+}
+
 /** The bubble on the page: at the bottom, above the system's bar. Not while one of the app's windows shows it. */
 @Composable
 fun NoteOnPage() {
     val n by NoteLayer.current.collectAsState()
     val windows by UndoLayer.open.collectAsState()
+    val full by NoteLayer.fullScreen.collectAsState()
     val note = n ?: return
-    if (windows > 0) return
+    if (windows > 0 || full > 0) return
     Box(
         Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing).padding(horizontal = 16.dp, vertical = 72.dp),
         contentAlignment = Alignment.BottomCenter,

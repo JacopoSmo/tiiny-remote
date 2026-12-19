@@ -10,6 +10,20 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.19** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.69 (with NAS agent 2.9.21)
+
+- **Telemetry at the pace of the load:** while the NPU is busy the NAS agent keeps a reading every 15 seconds for
+  every curve (heat, NPU, NPU memory, CPU, RAM, models); it kept one a minute whatever the load, though it read the
+  temperatures every 15 seconds already. When the NPU idles it stays one a minute. "Busy" is the rule the
+  temperatures are read by: the app says so, a job of the agent's runs, or the NPU was at 10 % or more in the last
+  two minutes. The longer views are now thinned by time, so a busy hour doesn't crowd out a quiet day. Needs agent
+  2.9.21: Automate → Connectors → Set up NAS, step 5.
+- **Notes in front of the full view:** a long press on a button in a window over the whole screen (the full view of
+  a result, the 3D view, Edit a part of an image, Code's preview with its Console) showed its note on the page
+  behind the window, seen only after closing. It shows in the window now.
+- **Telemetry's text put right:** it said the agent rests for an hour after three misses; since agent 2.9.12 a miss
+  costs only its own reading.
+
 ## What's new in 5.8.68
 
 - **Signs:** down a long page is ⤓ now, the mirror of ⤒ (⇓ in 5.8.67). Download, save to the phone and Pull from
