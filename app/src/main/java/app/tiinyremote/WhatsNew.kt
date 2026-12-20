@@ -30,6 +30,7 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.76" to listOf(
+            Item("🔌", "NAS agent 2.9.25", "Update it with this version: after a load that hung, the agent now unloads the helper first for the second try, as the app does. Connectors → Set up NAS, step 5.", "automations", "Automate"),
             Item("🏷", "Every chip says what it is", "A long press on a chip names it: the six filters in Models, Learn in Code (it showed Ask's note), Photo, Speech and Text in Translate, the tools in the Gallery, and the switches in Chat.", "models", "Models"),
             Item("🌙", "Tonight says why it is off", "Greyed because nothing is ticked or filled in? A tap says so, in seven places. With Pictograms only it no longer shows its word just while it is off."),
             Item(SIGN_PLAY, "A load that failed: the right second try", "Only when room can help (the start failed for lack of NPU memory, or the load hung), and what is unloaded for it is the helper first, as everywhere, not the biggest model. A job whose model is loading already waits for it.", "models", "Models"),
