@@ -394,6 +394,15 @@ class TiinyApi(private val url: String, private val key: String) {
     private val base = normalize(url)
 
     companion object {
+        /** The answer of GET …/update read into an [UpdateCheck] (also when it comes wrapped in "data"). */
+        internal fun updateCheckOf(answer: JSONObject): UpdateCheck {
+            val o = answer.optJSONObject("data") ?: answer
+            fun s(k: String) = if (o.isNull(k)) "" else o.optString(k)
+            fun n(k: String) = if (o.has(k) && !o.isNull(k)) o.optLong(k).takeIf { it > 0 } else null
+            return UpdateCheck(o.optBoolean("need_update", false), s("local_version"), s("cloud_version"),
+                if (o.has("disk_ok") && !o.isNull("disk_ok")) o.optBoolean("disk_ok") else null, n("required_bytes"), n("available_bytes"))
+        }
+
         /** The model list as last read, per Tiiny (and key): its time and the answer (5.8.21). */
         private val shared = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Catalog>>()
 
@@ -767,10 +776,31 @@ class TiinyApi(private val url: String, private val key: String) {
         ok(call("POST", "/api/v1/models/${quote(id)}/download", JSONObject(), 60)) // the device expects an empty JSON body
     }
 
+    /** What the Tiiny says about updating a model before anything starts: versions, and its own check of the room. */
+    class UpdateCheck(val needUpdate: Boolean, val local: String, val cloud: String, val diskOk: Boolean?, val required: Long?, val available: Long?)
+
     /**
-     * Starts a model's update. The download route alone answers "already downloaded" for an installed model (tested
-     * on TiinyOS service 0.1.39), and no update route is documented, so the likely ones are tried in turn; each answer is
-     * logged. Returns which one started it, or throws when none did.
+     * GET …/update (Tiiny's developer pages, Models & Inference → Check for updates; read 20 Dec 2026): whether a newer
+     * version is out and whether there is enough disk space. It reads the store list the Tiiny has and changes nothing.
+     * Offline, or the model gone from the store: need_update false, the rest null.
+     */
+    fun updateCheck(id: String): UpdateCheck {
+        return updateCheckOf(json(call("GET", "/api/v1/models/${quote(id)}/update", timeoutSec = 15)))
+    }
+
+    /** The Tiiny's own refusals of an update (its developer pages): the installed model is left in place. */
+    private val UPDATE_REFUSALS = mapOf(
+        "STORE_UNAVAILABLE" to "the Tiiny can't reach the Model Store right now",
+        "STORE_ENTRY_NOT_FOUND" to "the model is no longer in the Model Store",
+        "MODEL_NOT_AVAILABLE_ON_DEVICE" to "this Tiiny can't run the new version",
+        "INSUFFICIENT_DISK_SPACE" to "not enough room on the Tiiny for the new version",
+    )
+
+    /**
+     * Starts a model's update. POST …/update is the documented route (Tiiny's developer pages, read 20 Dec 2026): the
+     * Tiiny checks that the update can go ahead, and only then removes the installed version and downloads the new one.
+     * An older service without it (404 or 405 with none of its own refusals) gets the routes tried before; each answer
+     * is logged. Returns which one started it, or throws when none did.
      */
     fun update(id: String): String {
         val q = quote(id)
@@ -793,6 +823,20 @@ class TiinyApi(private val url: String, private val key: String) {
             }
             val already = res.second.contains("already downloaded", true)
             answers.add("${path.substringAfter("/models/$q")}: HTTP ${res.first}${if (already) " (already downloaded)" else ""}")
+            val said = runCatching { JSONObject(res.second) }.getOrNull()
+            // One of the Tiiny's own refusals (5.8.77): said as it is, the model stays, and no other route is tried
+            // (a 404 "no longer in the store" went on to the forced download before).
+            val refusal = (said?.optJSONObject("error")?.optString("code")?.takeIf { it.isNotBlank() } ?: said?.optString("code").orEmpty()).let { UPDATE_REFUSALS[it] }
+            if (res.first !in 200..299 && refusal != null) {
+                ApiLog.add("Update $id: the Tiiny refused (${answers.last()}): $refusal; the installed version stays", "Models", isProblem = true)
+                throw IllegalStateException("The Tiiny didn't start the update: $refusal. The installed version stays.")
+            }
+            // HTTP 200 with "code": 500 in the body (5.8.77, the same pages): the old version is removed but the new
+            // download couldn't start. Before, this counted as started.
+            if (res.first in 200..299 && said?.optInt("code", 0) == 500) {
+                ApiLog.add("Update $id: the Tiiny removed the installed version but couldn't start the download (${res.second.take(200)})", "Models", isProblem = true)
+                throw IllegalStateException("The Tiiny removed the installed version but couldn't start the new download. Download it again from the Store.")
+            }
             if (res.first in 200..299 && !already) {
                 ApiLog.add("Update $id started via ${path.substringAfter("/models/$q")} (tried: ${answers.joinToString("; ")})", "Models")
                 return path

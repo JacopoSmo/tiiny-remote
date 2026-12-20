@@ -80,6 +80,18 @@ object TranslateSpeak {
     fun silentFrom(kept: String): Set<String> = kept.split('|').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     fun silentTo(languages: Set<String>): String = languages.sorted().joinToString("|")
 
+    /**
+     * What a model's "doesn't speak these languages" was learnt under (5.8.77): its version and the TiinyOS service's.
+     * Before, it was kept for good, and an updated model that had learnt the language was still passed over.
+     */
+    fun stamp(version: String, os: String?) = version.trim() + "@" + os.orEmpty().trim()
+    /** True when what was learnt under [kept] no longer holds: nothing noted, another model version, or another TiinyOS service (where both are known). */
+    fun stale(kept: String, version: String, os: String?): Boolean {
+        if (kept.isBlank()) return true
+        val v = kept.substringBefore('@')
+        val o = kept.substringAfter('@', "")
+        return v != version.trim() || (o.isNotBlank() && !os.isNullOrBlank() && o != os.trim())
+    }
     /** How many more models Automatic tries after its pick turned out not to speak the language. */
     const val MORE_TRIES = 2
 
@@ -145,7 +157,7 @@ fun StudioViewModel.speakTranslation(text: String, to: String, models: List<Mode
     // pick turns out not to speak this one, the next speaking model is tried (it stopped at "doesn't speak Dutch").
     val order = if (chosen != null) emptyList() else TranslateSpeak.mayYetSpeak(
         TranslateSpeak.automaticOrder(models, Recs.forTasks(listOf("speechfast")).map { it.id }, Recs.forTasks(listOf("speech")).map { it.id }), to,
-    ) { id -> TranslateSpeak.silentFrom(setting("translate.silent|$id", "")) }.filter { it.id !in tried }
+    ) { id -> silentLanguages(models.firstOrNull { it.id == id }) }.filter { it.id !in tried }
     val model = chosen ?: order.firstOrNull()
     if (model == null) {
         val any = models.any { it.isSpeech }
@@ -178,13 +190,31 @@ fun StudioViewModel.speakTranslation(text: String, to: String, models: List<Mode
         if (said.silent) {
             // Remembered for this model, whoever picked it: Automatic passes it over for this language from now on.
             val key = "translate.silent|${model.id}"
-            setSetting(key, TranslateSpeak.silentTo(TranslateSpeak.silentFrom(setting(key, "")) + to))
+            setSetting(key, TranslateSpeak.silentTo(silentLanguages(model) + to))
+            setSetting("translate.silentat|${model.id}", TranslateSpeak.stamp(model.versionLabel, StateLine.tiinyOs))
         }
         if (said.silent && chosen == null && tried.size < TranslateSpeak.MORE_TRIES && order.size > 1) {
             ApiLog.add("Translate: ${model.id.substringAfterLast('/')} doesn't speak $to; Automatic tries ${order[1].id.substringAfterLast('/')}.", "Chat")
             speakTranslation(text, to, models, slot, asked, tried + model.id, done)
         } else onDone(said)
     }
+}
+
+/**
+ * The languages [m] was found not to speak, as long as that still holds: learnt under another version of the model or
+ * of the TiinyOS service, it is forgotten (and said once in the log), so the model is tried again.
+ */
+internal fun StudioViewModel.silentLanguages(m: ModelInfo?): Set<String> {
+    if (m == null) return emptySet()
+    val key = "translate.silent|${m.id}"
+    val kept = TranslateSpeak.silentFrom(setting(key, ""))
+    if (kept.isEmpty()) return kept
+    if (TranslateSpeak.stale(setting("translate.silentat|${m.id}", ""), m.versionLabel, StateLine.tiinyOs)) {
+        setSetting(key, "")
+        ApiLog.add("Translate: ${m.name} is tried again for ${kept.sorted().joinToString(", ")} (noted as not spoken under an earlier version of the model or of TiinyOS)", "Chat")
+        return emptySet()
+    }
+    return kept
 }
 
 /** Where a slot's spoken translation is kept (a temporary file of the app). */

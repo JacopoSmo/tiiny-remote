@@ -96,6 +96,9 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     var statsM by remember { mutableStateOf<ModelInfo?>(null) }
     statsM?.let { ModelStatsDialog(it, st, s.models) { statsM = null } }
     var deleteM by remember { mutableStateOf<ModelInfo?>(null) }
+    // Update asks first (5.8.77), as a download does.
+    var updateM by remember { mutableStateOf<ModelInfo?>(null) }
+    updateM?.let { m -> UpdateAsk(vm, listOf(m)) { updateM = null } }
     var storeView by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var typeSel by remember { mutableStateOf(prefs.getStringSet("types", emptySet())!!.toSet()) }
     var typesOpen by remember { mutableStateOf(false) }
@@ -346,7 +349,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                     onInfo = { info = m },
                     onRename = { renameM = m },
                     onStats = { statsM = m },
-                    onUpdate = { vm.updateModel(m) },
+                    onUpdate = { updateM = m },
                     updating = s.downloads.firstOrNull { it.id == m.id },
                     onDelete = { deleteM = m },
                     onLoad = { vm.load(m) },

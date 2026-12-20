@@ -51,7 +51,13 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
                 while (c is android.content.ContextWrapper && c !is androidx.fragment.app.FragmentActivity) c = c.baseContext
                 val act = c as? androidx.fragment.app.FragmentActivity
                 val off = { vm.setDisplay(cur.copy(appLock = false)); CodeSeal.setOn(ctx, false) }
-                if (act != null && AppLock.cannot(ctx) == null) AppLock.confirm(act, "Switch the App lock off") { off() } else off()
+                // Asked wherever the phone can ask. Only a phone whose screen lock is gone (nothing to ask with) switches
+                // it off unasked; a screen the question can't be put on leaves it on and says so (5.8.77: it switched off).
+                when {
+                    AppLock.cannot(ctx) != null -> off()
+                    act != null -> AppLock.confirm(act, "Switch the App lock off") { off() }
+                    else -> lockWhy = "The phone's unlock couldn't be asked for here, so the App lock stays on. Close this page and try again."
+                }
             } else {
                 val why = AppLock.cannot(ctx)
                 if (why != null) lockWhy = why else { vm.setDisplay(cur.copy(appLock = true)); CodeSeal.setOn(ctx, true) }

@@ -91,6 +91,15 @@ class TranslateSpeakTest {
         assertEquals(setOf("Dutch", "Polish"), TranslateSpeak.silentFrom("Dutch|Polish"))
     }
 
+    @Test fun whatWasLearntHoldsOnlyForThatVersion() {
+        val at = TranslateSpeak.stamp("20261119", "0.1.62")
+        assertFalse(TranslateSpeak.stale(at, "20261119", "0.1.62"))
+        assertTrue("an updated model is tried again", TranslateSpeak.stale(at, "20261212", "0.1.62"))
+        assertTrue("so is every model after a TiinyOS update", TranslateSpeak.stale(at, "20261119", "0.1.63"))
+        assertFalse("TiinyOS not known right now: it stays", TranslateSpeak.stale(at, "20261119", null))
+        assertTrue("noted before 5.8.77, without a version: tried again once", TranslateSpeak.stale("", "20261119", "0.1.62"))
+    }
+
     @Test fun silentTravelsWithWhatWasSaid() {
         val s = TranslateSpeak.unpack(TranslateSpeak.pack(TranslateSpeak.Said(why = "Not said aloud: X doesn't speak Dutch.", silent = true)))
         assertTrue(s.silent)

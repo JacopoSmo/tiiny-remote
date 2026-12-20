@@ -162,7 +162,8 @@ fun StudioViewModel.run(tool: String, about: String = "", block: (DeviceClient, 
             val msg = if (e is OutOfMemoryError) "Not enough memory on the phone for this. Try a smaller file or size." else e.message ?: e.toString()
             // A job you stopped isn't a failure, and the log names the tool by its title, not its id (5.8.41).
             ApiLog.add(if (cancelled.get()) "${toolTitle(tool)}: stopped by you" else "${toolTitle(tool)} failed: $msg", "Create")
-            _job.value = JobUi(tool, false, error = msg)
+            // A stop is shown as a stop (5.8.77): the page had it as an error, in red, with "Try again".
+            _job.value = if (cancelled.get()) JobUi(tool, false, "Stopped by you.", stopped = true) else JobUi(tool, false, error = msg)
             if (!cancelled.get()) Notifier.done(getApplication(), "${toolTitle(tool)} failed", msg)
         } finally {
             deviceBusy.set(false)

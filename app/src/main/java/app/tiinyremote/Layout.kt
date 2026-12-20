@@ -143,7 +143,12 @@ fun DangerButton(
             contentColor = MaterialTheme.colorScheme.error,
         ),
     ) {
-        if (asked) BtnLabel(asks ?: ("Really " + text.replaceFirstChar { it.lowercase() } + "?"), symbol = "⚠")
+        // The question itself, in words whatever Labels says (5.8.77: with "Pictograms only" the first tap showed a bare ⚠,
+        // so nothing said what a second tap would do). It may take two lines.
+        if (asked) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (LocalUi.current.labels != "words") SignText("⚠", modifier = Modifier.padding(end = 6.dp))
+            Text(asks ?: ("Really " + text.replaceFirstChar { it.lowercase() } + "?"))
+        }
         else BtnLabel(text, if (symbol != null) null else icon, symbol, note = note)
     }
 }

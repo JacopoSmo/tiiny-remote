@@ -84,9 +84,10 @@ object Docs {
         val text = try { cr.openInputStream(uri)?.use { input ->
             when {
                 ext == "pdf" || type == "application/pdf" -> pdf(ctx, input, name)
-                ext == "docx" -> office(input, Regex("word/(document|footnotes|endnotes)\\.xml"), name) { xml -> paragraphs(xml) }
-                ext == "pptx" -> office(input, Regex("ppt/slides/slide(\\d+)\\.xml"), name, numbered = "Slide") { xml -> paragraphs(xml) }
-                ext == "xlsx" -> xlsx(input, name)
+                // The macro and show variants are the same files inside (5.8.77: Read text sent them to an older reader).
+                ext == "docx" || ext == "docm" -> office(input, Regex("word/(document|footnotes|endnotes)\\.xml"), name) { xml -> paragraphs(xml) }
+                ext == "pptx" || ext == "ppsx" -> office(input, Regex("ppt/slides/slide(\\d+)\\.xml"), name, numbered = "Slide") { xml -> paragraphs(xml) }
+                ext == "xlsx" || ext == "xlsm" -> xlsx(input, name)
                 ext in setOf("doc", "xls", "ppt") -> throw MediaException("$name is an old Office format: save it as .${ext}x (or PDF) first.")
                 // Text: only the start matters (at most 60,000 characters go along); 4 MB is plenty for that.
                 else -> (readAtMost(input, 4L * 1024 * 1024) ?: throw MediaException("$name is a very large text file: only up to 4 MB can be read.")).toString(Charsets.UTF_8)

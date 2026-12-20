@@ -29,6 +29,14 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.77" to listOf(
+            Item("⟳", "Update asks first", "As a download does: the versions, what the new one needs and what is free by the Tiiny's own check, and that the model can't be used meanwhile. Update all asks once for the list.", "models", "Models"),
+            Item("⚠", "The second tap says what it does", "With Pictograms only, a two-tap button (Interrupt, Unload all, Clear) showed a bare ⚠ after the first tap. It shows its question in words now."),
+            Item("■", "A stop is a stop", "A job you stopped in Create is said as stopped, not shown in red as an error with Try again.", "create", "Create"),
+            Item("🔒", "Safer", "The look-alike Wi-Fi check also covers a Tiiny address typed as a name. Switching App lock off always asks the phone's unlock where it can be asked.", "settings", "Settings"),
+            Item("📄", "Read text: .xlsm, .docm, .ppsx", "Read like .xlsx, .docx and .pptx: an .xlsm with its numbers, a .docm with its footnotes.", "create", "Create"),
+            Item("🗣", "Said aloud: a model is tried again", "A voice model noted as not speaking a language is tried again once it or TiinyOS is updated.", "translate", "Translate"),
+        ),
         "5.8.76" to listOf(
             Item("🔌", "NAS agent 2.9.25", "Update it with this version: after a load that hung, the agent now unloads the helper first for the second try, as the app does. Connectors → Set up NAS, step 5.", "automations", "Automate"),
             Item("🏷", "Every chip says what it is", "A long press on a chip names it: the six filters in Models, Learn in Code (it showed Ask's note), Photo, Speech and Text in Translate, the tools in the Gallery, and the switches in Chat.", "models", "Models"),

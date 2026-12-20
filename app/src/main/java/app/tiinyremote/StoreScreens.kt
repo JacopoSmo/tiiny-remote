@@ -190,6 +190,8 @@ internal fun StoreList(
     var sortOpen by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf<StoreModel?>(null) }
     var confirm by remember { mutableStateOf<StoreModel?>(null) }
+    var updateAsk by remember { mutableStateOf<ModelInfo?>(null) }
+    updateAsk?.let { m -> UpdateAsk(vm, listOf(m)) { updateAsk = null } }
     val installed = s.models.associateBy { it.id }
     val downloading = s.downloads.map { it.id }.toSet()
     val waiting = s.queued.withIndex().associate { (i, q) -> q.id to i + 1 }
@@ -348,7 +350,7 @@ internal fun StoreList(
                         Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
                             when {
                                 m.id in downloading || m.id in waiting -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                                have?.needUpdate == true -> Button(onClick = { vm.updateModel(have) }, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Update", symbol = "⟳", note = "Download the newer version of this model") }
+                                have?.needUpdate == true -> Button(onClick = { updateAsk = have }, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Update", symbol = "⟳", note = "Download the newer version of this model; asks first") }
                                 have == null -> Button(onClick = { confirm = m }, modifier = Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) { BtnLabel("Download", symbol = "⇓", note = "Download it to the Tiiny; asks first, with its size") }
                             }
                         }
