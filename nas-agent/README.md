@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.24
+# Tiiny Remote NAS agent 2.9.25
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -19,7 +19,8 @@ Works for Tiiny Remote around the clock, also when your phone is off or away:
   questions with your measurements, the agent looks the candidates up on the web (model cards, benchmark sites;
   agent 2.5.14; since 2.6.1 benchmark numbers only: model-card rows, the original's card for a fine-tune, benchmark sites, else "none found"; abliterated/uncensored models left out; since 2.6.4 the model also looks things up itself mid-round, up to 10 times: searches, pages, model cards), asks them round by round and the app reads the answers.
 - **Stuck models** (agent 2.5): an answer that hangs is interrupted before it's tried again; a load that hangs for
-  5 minutes unloads the biggest other model and tries again. Its requests carry the app name "Tiiny Remote NAS", so
+  5 minutes unloads one other model and tries again: the first in the room order that takes 10% of the NPU or more
+  (2.9.25; the biggest other model before). Its requests carry the app name "Tiiny Remote NAS", so
   the Tiiny's own statistics count them apart.
 - **The night shift** (agent 2.0): in the hours set in the app (Settings → Night shift) it works through the night
   queue: tests, and images, edits, videos and songs sent with 🌙 Tonight. It loads the models each job needs (unloading
@@ -68,12 +69,20 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.24#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.25#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.24 changes (with app 5.8.73):
+What 2.9.25 changes (with app 5.8.76):
+
+- **A load that hung costs the right model:** when a job's model doesn't finish loading beside the others, the agent
+  unloads one other model and tries once more. That model is now the first in the one room order (the helper, then
+  the decision model, the other small models the largest first, the main chat models) that takes 10% of the NPU or
+  more. Until 2.9.24 it was the biggest other model, the helper last.
+- The part that runs a job (start, stop, the night's end) has its own file, `parts/run.py`.
+
+What 2.9.24 changed (with app 5.8.73):
 - **Jobs at low priority:** chat and research jobs send `"priority": "low"`, so an ordinary chat request on the
   Tiiny breaks their answer off (Tiiny's developer pages). The agent waits 15 to 60 s and asks again, up to 10 times.
   The tests keep ordinary priority.

@@ -156,7 +156,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     // or a Writer with Whole set is chosen (picked counts those choices, made further down).
     var picked by remember { mutableStateOf(0) }
     val nothing = remember(history, s.models, picked) { t.freshNothing(s.models) }
-    if (writer != null) Row(verticalAlignment = Alignment.CenterVertically) {
+    if (writer != null) androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) { // 🌙 Tonight goes on the next line when it doesn't fit (5.8.76: it was clipped on a narrow phone)
         TextButton(onClick = { t.makeFreshSet(writer, night = false) }, enabled = !writing && !testing && nothing == null,
             modifier = Modifier.whyOff(off(writing to "Writing a set already…", testing to WhyOff.TESTING, (nothing != null) to (nothing ?: "")))) { BtnLabel("New Quality set", symbol = "✦", note = "A model writes fresh tasks, so the test doesn't wear out") }
         TonightButton(onClick = { t.makeFreshSet(writer, night = true) }, enabled = !writing && nothing == null,
@@ -334,7 +334,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
     }
     // Only the grader's own answers to grade (nothing missing): by the second grader, nothing asked again.
     if (missing.isEmpty() && selfGraded) {
-        if (second != null && grader != null) Row(verticalAlignment = Alignment.CenterVertically) {
+        if (second != null && grader != null) androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) { // 🌙 Tonight goes on the next line when it doesn't fit (5.8.76: it was clipped on a narrow phone)
             TextButton(onClick = { if (nas) t.qualityOnNas(emptyList(), grader, night = false, again = lq, judge2 = second) else t.phoneStart("The grading") { t.qualityTest(emptyList(), grader, lq, second) } }) {
                 BtnLabel(/* shown beside: the line above names it */ "Grade them by ${second.name}", symbol = SIGN_REFRESH, note = "The grader's own answers, graded by a second model")
             }
@@ -342,14 +342,14 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
         }
         return
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) { // 🌙 Tonight goes on the next line when it doesn't fit (5.8.76)
         TextButton(onClick = {
             if (grader != null) {
                 val judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)
                 if (nas) t.qualityOnNas(ask, grader, night = false, again = lq, judge2 = judge2) else t.phoneStart("The quality test") { t.qualityTest(ask, grader, lq, judge2) }
             }
         }, enabled = grader != null && ask.isNotEmpty(), modifier = Modifier.whyOff(off((grader == null) to "No grader: pick one first.", ask.isEmpty() to "Mark answers to ask again first."))) { BtnLabel("Ask only these again", symbol = SIGN_REFRESH, note = "Only the marked models answer what they missed") }
-        if (grader != null) TonightButton(onClick = { t.qualityOnNas(ask, grader, night = true, again = lq, judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)) }, enabled = ask.isNotEmpty())
+        if (grader != null) TonightButton(onClick = { t.qualityOnNas(ask, grader, night = true, again = lq, judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)) }, enabled = ask.isNotEmpty(), whyNot = "Mark answers to ask again first.")
     }
 }
 
@@ -376,7 +376,7 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
         Quad(QualityMath.REFERENCE, "Reference", "The 13 fixed tasks (strong or weak; renewed in 5.8.27, so every model owes them once). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
         Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). Models without results run in a night shift with nothing else queued, up to 4 a night. ${open(q.id)} without results." }
             ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
-        Quad("gaps", "Gaps", "Results out of date or incomplete, tested again in a night shift with nothing else queued, one kind a night, the recommended models first: renewed tasks of the Quality set (each model answers only them, graded by their writer), the kept tests' missing answers (or a grader's own answers, by the second), Reference results of models updated since (up to 8) or graded by another grader than the kept one, Quality results of updated models (up to 4), speed pairs with \u201c—\u201d columns or an updated model (up to 8), tasks answered without thinking (asked again with twice the room, up to 4). Each gap is tried once. ${gapCount} open.", true),
+        Quad("gaps", "Gaps", "Results out of date or incomplete are tested again in a night shift with nothing else queued. One kind a night, the recommended models first. Renewed tasks of the Quality set: each model answers only them, graded by their writer. The kept tests' missing answers (or a grader's own answers, by the second). Reference results of models updated since (up to 8), or graded by another grader than the kept one. Quality results of updated models (up to 4). Speed pairs with \u201c—\u201d columns or an updated model (up to 8). Tasks answered without thinking: asked again with twice the room, up to 4. Each gap is tried once. ${gapCount} open.", true),
         // 5.8.28: the decision and the temperature test by themselves too.
         Quad("decision", "Decision", "The decision test for the models that fit beside the chat model (at most ${DecisionTest.NPU_LIMIT.toInt()}% of the NPU) and have no result asked the current way, or were updated since. In a night shift with nothing else queued, up to 9 a night. $decisionOpen to test.", true),
         Quad("temperature", "Temperature", "The temperature test for the chat models that think and have no verdict on the TiinyOS there now (again after a TiinyOS update). In a night shift with nothing else queued, up to 4 a night. $tempOpen to test.", true),
@@ -599,8 +599,8 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                 Explain("Three levels. Quick check, the floor: the 9 tasks with one right answer (arithmetic, reasoning, reading code, a tool " +
                         "call, a long text, staying on task, saying what isn't there, data extraction, following instructions), checked by the " +
                         "app's code, so no grader is loaded. Reference: those 9 and 4 graded tasks (summary, translation, code, a German " +
-                        "letter); renewed once, in 5.8.27 (the first had become too easy and leaned on the grader; its results stay " +
-                        "under \"until 5.8.26\"); it otherwise never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
+                        "letter). It was renewed once, in 5.8.27: the first had become too easy and leaned on the grader, and its results stay " +
+                        "under \"until 5.8.26\". It otherwise never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
                         "writes 4 harder graded tasks, and the app adds 6 harder ones with one right answer it makes itself, so their " +
                         "answers are right by construction (the best among the strong). A new Quality set replaces the one before: when " +
                         "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. Each model answers " +

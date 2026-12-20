@@ -253,7 +253,8 @@ def tiiny(path, body=None, timeout=60, method=None, retries=True, _other=False):
     need_plain_ok(url, "The Tiiny's address")
     data = json.dumps(named(path, body)).encode() if body is not None else None
     headers = {"Authorization": "Bearer " + t.get("api_key", ""), "Content-Type": "application/json"}
-    # "Busy" isn't "broken": error 150004 (already working, for the phone say; can come with HTTP 200), "xh2a backend
+    # "Busy" isn't "broken": error 150004 (the Tiiny's pages: a request broken off for one of higher priority; also seen
+    # when it was already working, for the phone say; can come with HTTP 200), "xh2a backend
     # fail" just after a load, and 502/503/504 (another model loading, or the gateway tired of waiting behind a long
     # answer for the phone) are tried again after 5, 10 and 20 s (Story Lantern and Tiiny's API notes on TiinyVerse).
     for wait in ((5, 10, 20, None) if retries else (None,)):

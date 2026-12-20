@@ -343,7 +343,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         if (!ui.compact) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("chat_options_row").horizontalScroll(rememberScrollState())) {
             // As in the options menu: switches A–Z, then Mode and Thinking, then the actions A–Z.
-            FilterChip(selected = canMake, onClick = { canMake = !canMake }, label = { TagText("Can make things") }, modifier = Modifier.hint("The model may make and edit images, speak, make music and find models for you"))
+            FilterChip(selected = canMake, onClick = { canMake = !canMake }, label = { TagText("Can make things") }, modifier = Modifier.hint("Can make things: the model may make and edit images, speak, make music and find models for you"))
             Spacer(Modifier.width(8.dp))
             FilterChip(
                 selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy && saving, modifier = Modifier.whyOff(off((current in locked) to "Open it first (🔓 Open).", (current in unreadable) to "This chat can't be read any more.", busy to "Wait for the answer first.", !saving to "Not while incognito.")).hint("Keep this chat's file encrypted with a key that stays on this phone"),
@@ -354,11 +354,11 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 FilterChip(selected = s.settings.helperOn, onClick = { toggleHelper() }, label = { TagText("Helper") }, modifier = Modifier.hint("The fast helper model: on, it's used and loaded if needed; off, it isn't used"))
             }
             Spacer(Modifier.width(8.dp))
-            FilterChip(selected = keepModel, onClick = { toggleKeepModel() }, label = { TagText("Keep chat model") }, modifier = Modifier.hint("An image, an edit or a song made in the chat doesn't unload the chat model: a model that fits beside it is used, and the helper and the always-ready models make room. Afterwards ♻ Make more with it? asks before they come back"))
+            FilterChip(selected = keepModel, onClick = { toggleKeepModel() }, label = { TagText("Keep chat model") }, modifier = Modifier.hint("Keep chat model: an image, an edit or a song made in the chat doesn't unload the chat model: a model that fits beside it is used, and the helper and the always-ready models make room. Afterwards ♻ Make more with it? asks before they come back"))
             Spacer(Modifier.width(8.dp))
-            FilterChip(selected = suggest, onClick = { toggleSuggest() }, label = { TagText("Suggestions") }, modifier = Modifier.hint("Follow-up ideas under each answer"))
+            FilterChip(selected = suggest, onClick = { toggleSuggest() }, label = { TagText("Suggestions") }, modifier = Modifier.hint("Suggestions: follow-up ideas under each answer"))
             Spacer(Modifier.width(8.dp))
-            FilterChip(selected = web && hasSearx, onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") }, enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")).hint("The model may search the web and read pages"), label = { TagText("Web search") })
+            FilterChip(selected = web && hasSearx, onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") }, enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")).hint("Web search: the model may search the web and read pages"), label = { TagText("Web search") })
             Spacer(Modifier.width(8.dp))
             Box {
                 FilterChip(selected = chatMode != "normal", onClick = { sub = "mode" }, label = { SignText("🎚 Mode: $modeLabel ▾") }, modifier = Modifier.hint("How it answers: Normal, Socratic (guides you with questions) or Student (teaches)"))
@@ -644,7 +644,9 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (idea in ideas) {
                         SuggestionChip(
-                            onClick = { if (model?.running == true) sendText(idea, typed = false) },
+                            // Not loaded: said (5.8.76; the tap did nothing, without a word).
+                            onClick = { if (model?.running == true) sendText(idea, typed = false) else WhyOff.say(ctx, "Load the chat model first: the idea is sent to it.") },
+                            modifier = Modifier.hint("Send this idea as your next message"),
                             label = { Text(idea, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                             icon = { Text(sign("Suggestions")) },
                         )

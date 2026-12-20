@@ -208,11 +208,13 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     list?.let { l ->
         if (l.isEmpty()) Text("No backups on the NAS yet: 📦 Back up now makes the first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val fmt = remember { java.text.SimpleDateFormat("EEE d MMM yyyy, HH:mm", java.util.Locale.getDefault()) }
-        for (e in l) Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        // The date keeps its width; the buttons go on the next line when they don't fit beside it (5.8.76).
+        for (e in l) TextWithButtons(text = {
+            Column {
                 Text(fmt.format(java.util.Date(e.time * 1000)), style = MaterialTheme.typography.bodyMedium)
                 Text("${e.name.substringAfter('_').substringAfter('_')} · ${Backup.mb(e.size)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }) {
             // A–Z: Delete, Restore.
             TextButton(onClick = { delAsk = e }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete this backup from the NAS; asks first") }
             TextButton(onClick = { ask = e }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Restore", symbol = "↺", note = "Put this backup onto the phone; asks first") }

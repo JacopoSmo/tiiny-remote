@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package app.tiinyremote
 
 import androidx.compose.foundation.clickable
@@ -202,10 +204,11 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     job?.status == "failed" -> Text("The review on the NAS failed: ${job.summary.take(160)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     else -> note?.let { SignText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) { // 🌙 Tonight goes on the next line when it doesn't fit (5.8.76)
                     // The review on the NAS in the night shift: the phone needn't stay on (an update stopped it once).
                     TonightButton(
                         enabled = busy == null && reviewer != null && shop?.store != null,
+                        whyNot = off((busy != null) to WhyOff.WORKING, (reviewer == null) to "No chat model to review with.", (shop?.store == null) to "The Store isn't loaded yet."),
                         onClick = { st.reviewRecommendationsTonight(shop?.store.orEmpty(), models) },
                     )
                     var resetAsk by remember { mutableStateOf(false) }
@@ -243,10 +246,10 @@ private fun RecsPromptInfo(st: StudioViewModel, onClose: () -> Unit) {
                 PromptBox(Recs.RESEARCH_HEAD + "\n<per model: the results entered as data and the benchmark table rows (with numbers) of its Hugging Face model card, or of the card of the model it was made from; if none, sentences naming it with a benchmark and a number from benchmark sites only (Artificial Analysis, LMArena, LiveBench…); else \u201cno benchmark numbers found\u201d. Abliterated, heretic and uncensored models are left out.>")
                 PromptBox(Recs.COMPARE_HEAD + "\n<per task, one search for its first two benchmarks and its three likeliest candidates, e.g. \u201cOmniDocBench OCRBench GLM-OCR Unlimited-OCR PP-OCRv6-Medium\u201d; from leaderboards and papers only, the sentences that name a candidate and hold a number>")
                 Explain("Before each round the app (or the NAS, at night) looks up its candidates on the web: the current picks, the " +
-                        "models measured here, then the newest, up to 14 chat models and 8 of each other kind, and searches per task for " +
-                        "leaderboards and papers that compare several of them. The model thinks it over, looks things up itself where " +
-                        "it decides a pick (searches, pages, model cards; up to ${Recs.LOOKUPS} per round, follow-ups included) " +
-                        "and answers in JSON; the app keeps only models that are in the Store and tasks it knows, two per task at most. " +
+                        "models measured here, then the newest, up to 14 chat models and 8 of each other kind. Per task it searches for " +
+                        "leaderboards and papers that compare several of them. The model thinks it over and looks things up itself where " +
+                        "it decides a pick (searches, pages, model cards; up to ${Recs.LOOKUPS} per round, follow-ups included). " +
+                        "It answers in JSON; the app keeps only models that are in the Store and tasks it knows, two per task at most. " +
                         "Your own measurements outrank the web wherever a model was measured; quality comes first, speed second, and " +
                         "the NPU share counts mainly for what runs side by side (the helper beside a main model).")
             }

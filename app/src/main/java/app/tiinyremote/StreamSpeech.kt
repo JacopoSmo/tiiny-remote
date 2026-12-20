@@ -36,6 +36,7 @@ object StreamSpeech {
         val host = u.host ?: return null
         val port = if (u.port > 0) u.port else 80
         if (!Net.plainOk(java.net.URL("http", host, port, "/"))) return null // plain http only to a private address (5.8.28)
+        if (HomeGuard.refusal(java.net.URL("http", host, port, "/")) != null) return null // the look-alike Wi-Fi: the key isn't sent (5.8.76)
         var player: android.media.AudioTrack? = null
         val pcm = java.io.ByteArrayOutputStream()
         var rate = 0

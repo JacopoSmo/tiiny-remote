@@ -2,7 +2,6 @@ package app.tiinyremote
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -16,7 +15,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -124,13 +122,15 @@ fun ColumnScope.PreviewConsole(lines: SnapshotStateList<ConsoleLine>, dropped: I
     LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.scrollToItem(lines.size - 1) }
     HorizontalDivider()
     Column(Modifier.fillMaxWidth().weight(0.8f).navigationBarsPadding().padding(horizontal = 12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("$SIGN_CONSOLE Console", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            TextButton(onClick = { lines.clear() }, enabled = lines.isNotEmpty()) { BtnLabel("Clear", symbol = "🧹", note = "Empty the console; the page keeps running") }
-            TextButton(onClick = { clipboard.setText(AnnotatedString(ConsoleMath.asText(lines, ownHost))) }, enabled = lines.isNotEmpty()) {
+        // The title keeps its width; buttons that don't fit beside it go on the next line (5.8.76: on a narrow phone
+        // with words on the buttons, "Console" was left a sliver, as the preview's title before 5.8.71).
+        val empty = off(lines.isEmpty() to "The console is empty.")
+        TextWithButtons(text = { Text("$SIGN_CONSOLE Console", style = MaterialTheme.typography.titleSmall) }) {
+            TextButton(onClick = { lines.clear() }, enabled = lines.isNotEmpty(), modifier = Modifier.whyOff(empty)) { BtnLabel("Clear", symbol = "🧹", note = "Empty the console; the page keeps running") }
+            TextButton(onClick = { clipboard.setText(AnnotatedString(ConsoleMath.asText(lines, ownHost))) }, enabled = lines.isNotEmpty(), modifier = Modifier.whyOff(empty)) {
                 BtnLabel("Copy", symbol = "⧉", note = "Copy every line of the console")
             }
-            TextButton(onClick = { onToBox(ConsoleMath.forRequest(lines, ownHost, page)) }, enabled = lines.isNotEmpty()) {
+            TextButton(onClick = { onToBox(ConsoleMath.forRequest(lines, ownHost, page)) }, enabled = lines.isNotEmpty(), modifier = Modifier.whyOff(empty)) {
                 BtnLabel("To the request", symbol = "↳", tag = "Request", note = "Put the errors and warnings (all lines when there are none) into Code's request box and close the preview. Nothing is sent until you send it")
             }
         }

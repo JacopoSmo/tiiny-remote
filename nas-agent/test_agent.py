@@ -1318,6 +1318,29 @@ class NpuCheck(unittest.TestCase):
         self.assertEqual(agent.npu_check({"reason": {"code": "x", "message": ""}}), (False, "fault: x"))
 
 
+class Agent2925FirstToGo(unittest.TestCase):
+    """A load that hung costs one other model: the first in the one room order (2.9.25), not the biggest. The shares
+    are those the Tiiny registered on 19 Dec 2026."""
+    SHARES = {"DaisyRose-27B-Turbo": 56.0, "Qwen3.5-9B-Turbo": 24.0, "Parakeet-TDT-0.6B-V3": 5.0, "PP-OCRv6-Medium": 1.0}
+
+    def test_the_helper_goes_first_not_the_biggest(self):
+        role = ("Qwen3.5-9B-Turbo", frozenset(), frozenset({"DaisyRose-27B-Turbo"}))
+        self.assertEqual("Qwen3.5-9B-Turbo", agent.first_to_go("d3-lite", dict(self.SHARES), role))
+
+    def test_without_a_helper_a_model_of_a_few_percent_is_passed_over(self):
+        # Parakeet (5%) comes first in the room order, but frees too little for a load that hung: the main model goes.
+        role = ("", frozenset(), frozenset({"DaisyRose-27B-Turbo"}))
+        shares = {k: v for k, v in self.SHARES.items() if k != "Qwen3.5-9B-Turbo"}
+        self.assertEqual("DaisyRose-27B-Turbo", agent.first_to_go("d3-lite", shares, role))
+
+    def test_only_small_models_loaded(self):
+        role = ("", frozenset(), frozenset())
+        self.assertEqual("Parakeet-TDT-0.6B-V3", agent.first_to_go("d3-lite", {"Parakeet-TDT-0.6B-V3": 5.0, "PP-OCRv6-Medium": 1.0, "MOSS": 0.0}, role))
+
+    def test_nothing_else_loaded(self):
+        self.assertIsNone(agent.first_to_go("d3-lite", {}, ("", frozenset(), frozenset())))
+
+
 if __name__ == "__main__":
     unittest.main()
 

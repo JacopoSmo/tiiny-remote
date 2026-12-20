@@ -320,7 +320,7 @@ private object TonightCheck {
 private const val TONIGHT_NOTE = "Plan it for tonight: the NAS agent runs it in the night shift"
 
 @Composable
-fun TonightButton(onClick: () -> Unit, enabled: Boolean = true, outlined: Boolean = false, modifier: Modifier = Modifier) {
+fun TonightButton(onClick: () -> Unit, enabled: Boolean = true, outlined: Boolean = false, modifier: Modifier = Modifier, whyNot: String? = null) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // Checked again every 10 s while shown: setting up the NAS agent or the night shift shows here without leaving.
     val why by androidx.compose.runtime.produceState(TonightCheck.last?.first, Unit) {
@@ -332,9 +332,16 @@ fun TonightButton(onClick: () -> Unit, enabled: Boolean = true, outlined: Boolea
     val grey = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     val act = { why?.let { WhyOff.say(ctx, it) } ?: onClick() }
     // One note (5.8.31): the label's own. The button had a second one around it, and the two came at once.
-    val label: @Composable () -> Unit = { if (why != null) Text("🌙 Tonight", color = grey) else BtnLabel("Tonight", symbol = "🌙", note = TONIGHT_NOTE) }
-    if (outlined) androidx.compose.material3.OutlinedButton(onClick = act, enabled = enabled || why != null, modifier = if (why != null) modifier.hint(TONIGHT_NOTE) else modifier) { label() }
-    else androidx.compose.material3.TextButton(onClick = act, enabled = enabled || why != null, modifier = if (why != null) modifier.hint(TONIGHT_NOTE) else modifier) { label() }
+    // Greyed by hand (the button stays tappable, to say what it needs): the same label as when it can be used, so it
+    // follows Labels (5.8.76: with "Pictograms only" its word showed only while it was off).
+    val label: @Composable () -> Unit = {
+        if (why != null) androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides grey) { BtnLabel("Tonight", symbol = "🌙", note = TONIGHT_NOTE) }
+        else BtnLabel("Tonight", symbol = "🌙", note = TONIGHT_NOTE)
+    }
+    // Off for the page's own reason ([whyNot]: nothing ticked, say): said on a tap, as every greyed control (5.8.76).
+    val m = if (why == null && !enabled) modifier.whyOff(whyNot) else modifier
+    if (outlined) androidx.compose.material3.OutlinedButton(onClick = act, enabled = enabled || why != null, modifier = m) { label() /* its long-press note = TONIGHT_NOTE, in the label */ }
+    else androidx.compose.material3.TextButton(onClick = act, enabled = enabled || why != null, modifier = m) { label() /* its long-press note = TONIGHT_NOTE, in the label */ }
 }
 
 

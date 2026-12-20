@@ -58,6 +58,11 @@ class AlertMathTest {
         assertFalse(Alerts.agentTells(true, "https://ntfy.example/t", null))                 // not asked yet: the phone tells
         assertFalse(Alerts.agentTells(true, "", setOf("alerts")))                            // nowhere to tell
         assertFalse(Alerts.agentTells(false, "https://ntfy.example/t", setOf("alerts")))
+        // Set up, but not reached for three minutes (the NAS switched off): the phone tells meanwhile (5.8.76).
+        assertFalse(Alerts.agentTells(true, "https://ntfy.example/t", setOf("alerts"), silent = true))
+        assertFalse(NasAgent.silentFor(null, 1_000_000L))                                    // it answers
+        assertFalse(NasAgent.silentFor(1_000_000L, 1_000_000L + 60_000L))                    // a minute's gap isn't silence
+        assertTrue(NasAgent.silentFor(1_000_000L, 1_000_000L + NasAgent.SILENT_MS))
     }
 
     @Test fun theAgentGetsTheMarksWithOffAsNull() {

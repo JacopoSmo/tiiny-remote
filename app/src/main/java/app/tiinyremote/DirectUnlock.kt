@@ -120,6 +120,8 @@ class DirectUnlock(
         } catch (e: MediaException) {
             throw UnlockException(e.message ?: "Not a private address: nothing was sent.")
         }
+        // The look-alike Wi-Fi (5.8.76): neither the password nor the key goes out before you have said this is home.
+        HomeGuard.refusal(java.net.URL("http", host, port, "/"))?.let { throw UnlockException(it) }
         try {
             Socket().use { s ->
                 Direct.bind(s, host)

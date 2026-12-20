@@ -74,7 +74,7 @@ internal fun SamplingBlock(m: ModelInfo) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.IconButton(
                         onClick = { set(Sampling.num(standard)); save() }, enabled = value != Sampling.num(standard),
-                        modifier = Modifier.hint("Back to ${Sampling.num(standard)}, the long-task value"),
+                        modifier = Modifier.whyOff(off((value == Sampling.num(standard)) to "It is at ${Sampling.num(standard)}, the long-task value, already.")).hint("Back to ${Sampling.num(standard)}, the long-task value"),
                     ) { SignText("↺", color = if (value != Sampling.num(standard)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)) }
                     androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Field(value, { set(number(it)); save() }, label) }
                 }

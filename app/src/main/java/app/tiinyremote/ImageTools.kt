@@ -456,6 +456,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                     onValueChange = { steps = Math.round(it).toFloat(); st.setSetting("img.$mid.steps", "${steps.toInt()}") },
                     valueRange = 4f..60f,
                     enabled = !stepsAuto,
+                    modifier = Modifier.whyOff(off(stepsAuto to "Untick \"model default\" to set the steps yourself.")),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Guidance (CFG)" + if (cfgAuto) "" else "  ${"%.1f".format(java.util.Locale.ENGLISH, cfg)}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
@@ -468,6 +469,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                     valueRange = 1f..10f,
                     steps = 17,
                     enabled = !cfgAuto,
+                    modifier = Modifier.whyOff(off(cfgAuto to "Untick \"model default\" to set the guidance yourself.")),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

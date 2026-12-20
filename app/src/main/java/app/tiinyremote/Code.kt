@@ -75,6 +75,13 @@ private val CODE_MODES = listOf(
     Triple("learn", "🎓", "Learn"),
 )
 
+/** Each mode's long-press note (5.8.76: Learn showed Ask's). */
+private val MODE_NOTES = mapOf(
+    "ask" to "Ask: questions and snippets; the model changes no file",
+    "build" to "Build: the model writes and changes the project's files itself",
+    "learn" to "Learn: the model teaches step by step; it changes no file",
+)
+
 private val MODE_HINTS = mapOf(
     "ask" to "Ask: questions about code or your project, snippets to copy. The model may read the project's files; it changes none.",
     "build" to "Build: the model writes and changes the project's files itself (watch the ✎ lines). Try a web page first: " +
@@ -100,7 +107,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val note by cv.note.collectAsState()
     var mode by rememberSaveable { mutableStateOf(st.setting("code.mode", "ask")) }
     // How deeply to think, as in Chat (Off … Max); from the old on/off switch: on became Auto.
-    var depth by rememberSaveable { mutableStateOf(st.setting("code.depth", if (st.setting("code.think", "0") == "1") "auto" else "off")) }
+    var depth by rememberSaveable { mutableStateOf(st.setting("code.depth", "off")) }
     var depthOpen by remember { mutableStateOf(false) }
     // Kept when the first project is made (a question typed before it isn't lost); cleared when switching projects.
     var input by rememberSaveable { mutableStateOf("") }
@@ -214,8 +221,9 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                             onClick = { cv.open(p); projMenu = false },
                         )
                         if (projects.isNotEmpty()) HorizontalDivider()
-                        DropdownMenuItem(text = { Text("＋ New project") }, onClick = { newProject = true; projMenu = false })
+                        // A–Z (5.8.76).
                         DropdownMenuItem(text = { Text("⇓ From GitHub…") }, onClick = { github = true; projMenu = false })
+                        DropdownMenuItem(text = { Text("＋ New project") }, onClick = { newProject = true; projMenu = false })
                     }
                 }
                 // The project's actions: in the row (at its right edge, taps on the ⋮ button got lost).
@@ -225,7 +233,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     selected = mode == key,
                     onClick = { mode = key; st.setSetting("code.mode", key) },
                     label = { Text(choiceLabel(icon, word)) },
-                    modifier = Modifier.hint(if (key == "build") "Build: the model writes and changes the project's files itself" else "Ask: questions and snippets; the model changes no file"),
+                    modifier = Modifier.hint(MODE_NOTES[key] ?: word),
                 )
                 if (model?.thinks == true) Box {
                     val always = model?.alwaysThinks == true

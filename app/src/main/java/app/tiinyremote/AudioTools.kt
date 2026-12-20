@@ -275,9 +275,10 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (s in speakers) FilterChip( /* value chip */ selected = cur == "spk:$s", onClick = { choose("spk:$s") }, label = { Text(speakerName(s)) })
         if (canClone) for (v in voices) FilterChip( /* value chip */ selected = cur == "saved:${v.id}", onClick = { choose("saved:${v.id}") }, label = { Text("🎙 ${v.name}") })
-        if ("own" in choices) FilterChip(selected = cur == "own", onClick = { choose("own") }, label = { Text("The model's own voice") }, modifier = Modifier.hint("No voice chosen: the model speaks as it does by itself"))
+        // A–Z: Describe a voice, New voice, The model's own voice (5.8.76).
         if (canDesign) FilterChip(selected = cur == "design", onClick = { choose("design") }, label = { Text("Describe a voice") }, modifier = Modifier.hint("Say in words how the voice should sound"))
         if (canClone) FilterChip(selected = cur == "new", onClick = { choose("new") }, label = { Text("+ New voice") }, modifier = Modifier.hint("Clone a voice from a short clip, and keep it"))
+        if ("own" in choices) FilterChip(selected = cur == "own", onClick = { choose("own") }, label = { Text("The model's own voice") }, modifier = Modifier.hint("No voice chosen: the model speaks as it does by itself"))
     }
 
     when {
@@ -584,12 +585,14 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     LabelRow("Mode")
     val modes = if (sm.yue) listOf(Triple("mixed", "With vocals", "YuE2 always sings"))
     else listOf(
-        Triple("mixed", "With vocals", "Singing over music"),
+        // A–Z (5.8.76).
         Triple("bgm", "Instrumental", "No vocals"),
-        Triple("vocal", "Vocals only", "A cappella vocal track"),
     ) + (if (sm.plain) emptyList() else listOf(
         Triple("separate", "Separate tracks", "The song, plus vocals and backing as their own files"),
-    ))
+    )) + listOf(
+        Triple("vocal", "Vocals only", "A cappella vocal track"),
+        Triple("mixed", "With vocals", "Singing over music"),
+    )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for ((v, l, _) in modes) FilterChip( /* value chip */ selected = t == v, onClick = { type = v }, label = { Text(l) })
     }

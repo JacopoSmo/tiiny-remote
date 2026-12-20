@@ -83,6 +83,10 @@ object DecisionTest {
         else "(A follow-up to the user's earlier message: \"${earlier.trim().replace(Regex("\\s+"), " ").take(300)}\")\n\n$q"
 
     /** The d3 model's pick for [q] (with the unsure rule) and the raw answer. */
+    /** One log line when the decision model was asked and gave nothing in time (5.8.76: it was skipped without a word). */
+    fun skipped(name: String, timeoutSec: Int, e: Throwable, next: String): String =
+        "Thinking on Auto: $name gave no answer within $timeoutSec s (${(e.message ?: e.javaClass.simpleName).take(120)}); $next decides."
+
     fun d3(c: DeviceClient, model: String, q: String, timeoutSec: Int = 60): Pair<String?, String> =
         decide(c, model, q, timeoutSec).let { it.depth to it.raw }
 

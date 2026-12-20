@@ -7,8 +7,45 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.24** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.25** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.76 (with NAS agent 2.9.25)
+
+From the review of the whole app and agent ("Slytherin", 19 and 20 Dec): each rule checked against the code.
+
+- **Every chip says what it is.** A long press names the chip and what it does: the six filters in Models (all six
+  shared one note), Learn in Code (it showed Ask's), Photo, Speech and Text in Translate (they had none), the tool
+  filters in the Gallery, and Can make things, Keep chat model, Suggestions and Web search in Chat. A suggestion
+  tapped while the chat model isn't loaded says so. The build now refuses chips in a row that share one note.
+- **🌙 Tonight says why it is off** when the page itself switches it off (nothing ticked, nothing filled in), in
+  seven places. With Labels on "Pictograms only" it showed its word only while it was off; it follows Labels now.
+  The step and guidance sliders in Create image, the Console's buttons and the reset arrow in Sampling say why too.
+- **A failed load, tried again the right way.** A job's model that doesn't load was tried once more with the
+  biggest other model unloaded, whatever the reason. Now only when room can help: its start failed for lack of NPU
+  memory, or it hung until the wait ran out. Not when you unloaded it yourself, the Tiiny refused it for another
+  reason, or the connection was lost. What goes is the first in the one room order that takes 10% of the NPU or
+  more: the helper first, as everywhere. The NAS agent (2.9.25) does the same.
+- **No load for a model that is loading already,** in every place (5.8.75 did this for the Load button). A job
+  whose model is loading waits for it; before, a model counted as loaded the moment the Tiiny listed it.
+- **The look-alike Wi-Fi check covers every connection.** The live NPU feed, streamed speech, the feed look and
+  Unlock connect by themselves and carry the key. They now wait for your answer to "Is this home?" as every other
+  request does. A feed that opened again on such a network, before the next routine check, had sent the key.
+- **Alerts when the NAS agent is silent:** the phone stayed quiet for as long as it had once learnt that the agent
+  tells the alerts, also with the NAS switched off. Now, when the agent hasn't answered for 3 minutes, the phone
+  tells them until it does. One log line each way.
+- **Telemetry follows:** the open graph reads again by itself (once a minute for the last hour). The status bar's
+  temperature is fetched every 15 s while the NPU works, the agent's own pace (20 s before).
+- **Models:** Types stands at the right edge, apart from Installed and Store, as Connectors does in Automate: it
+  isn't a third list, it narrows both.
+- **A to Z:** the voice choices and music kinds in Create, the draft actions and the languages in Chat, the
+  languages in Translate, and Code's project menu.
+- **Narrow screens:** the Console's title, the Gallery picker's and each backup's date keep their width; buttons
+  that don't fit go on the next line. The narrow-screen test also runs with Labels on "Words only".
+- **Smaller things:** Thinking on Auto writes a log line when the decision model gave no answer in 5 s; the Tiiny's
+  load route is asked again after an hour, not only after a restart; the feed look runs once per Tiiny and after a
+  week, not after every app update; four long grey sentences and a few in the tour are split.
+- **NAS agent 2.9.25:** the retry rule above, and the part that runs a job has its own file.
 
 ## What's new in 5.8.75
 
@@ -485,7 +522,7 @@ Corrections after reading the logs of 17 and 18 Dec again, and the code behind e
 
 ## What's new in 5.8.50
 
-- **Videos show their picture.** MiniMax-H3-Turbo's clips (stored as AV1) played black with their sound in the app,
+- **Videos show their image.** MiniMax-H3-Turbo's clips (stored as AV1) played black with their sound in the app,
   while the phone's own gallery showed them. The app now plays videos with its own player (Media3) and its own
   buttons: a video starts by itself, silent; a tap on it pauses it or plays it on, as do ⏸ Pause and ▶ Play at its
   bottom left; 🔇 switches the sound on. A tap no longer closes the full view: ✕ does. If a phone can't play a

@@ -1099,7 +1099,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (!Background.visible && settings.stayConnected && tick % every == 0) refresh()
                 // 🌡 Heat alert while the app is away: the temperatures every 5 minutes.
                 // Not when the NAS agent tells the alerts (5.8.67): it reads the heat itself, also with the app closed.
-                if (!Background.visible && settings.stayConnected && tick % 5 == 0 && HeatAlert.on(app) && !Alerts.agentTells(app)) readStats()
+                // The agent is asked first (5.8.76): one that doesn't answer for 3 minutes no longer tells them, and the phone does.
+                if (!Background.visible && settings.stayConnected && tick % 5 == 0 && HeatAlert.on(app)) {
+                    withContext(Dispatchers.IO) { runCatching { Alerts.askAgent(app) } }
+                    if (!Alerts.agentTells(app)) readStats()
+                }
             }
         }
     }

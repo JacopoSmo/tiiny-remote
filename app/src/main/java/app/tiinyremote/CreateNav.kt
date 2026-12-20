@@ -199,7 +199,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                     for (t in c.tools) {
                         val (icon, word) = CHOICES[t] ?: ("" to t)
                         val n = results.count { toolOf(it) == t }
-                        FilterChip(selected = sub == t, onClick = { sub = t }, label = { SignText(choiceLabel(icon, word) + " $n") }, modifier = Modifier.hint("Only what this tool made"))
+                        FilterChip(selected = sub == t, onClick = { sub = t }, label = { SignText(choiceLabel(icon, word) + " $n") }, modifier = Modifier.hint((TOOLS.firstOrNull { it.id == t }?.title ?: word) + ": only what this tool made"))
                     }
                 }
                 OutlinedTextField(

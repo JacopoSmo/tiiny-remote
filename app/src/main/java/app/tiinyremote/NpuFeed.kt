@@ -101,6 +101,10 @@ class LiveFeed(
             if (u.scheme != "http") { off("only for an http address (an https one would send the key unencrypted)"); return }
             val port = if (u.port > 0) u.port else 80
             if (!Net.plainOk(java.net.URL("http", host, port, "/"))) { off("plain http only goes to private addresses (home, the VPN)"); return }
+            // The look-alike Wi-Fi (5.8.76): the handshake carries the key, so it waits for the same answer as every
+            // request. It went out unchecked: a feed that opened again on such a network, before the next routine
+            // check had run, sent the key. Not switched off for it: tried again in 10 s, once you have answered.
+            if (HomeGuard.refusal(java.net.URL("http", host, port, "/")) != null) return
             Socket().use { s ->
                 synchronized(this) { if (current()) socket = s else return }
                 Direct.bind(s, host)

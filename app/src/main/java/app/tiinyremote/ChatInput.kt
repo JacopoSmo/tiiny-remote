@@ -257,9 +257,10 @@ internal fun GalleryImagePicker(
         Card {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 NoteInline()
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (chosen.isEmpty()) "Pick an image from the Gallery" else "${chosen.size} of up to $most chosen",
-                        style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                // The title keeps its width; the buttons go on the next line when they don't fit beside it (5.8.76).
+                TextWithButtons(text = {
+                    Text(if (chosen.isEmpty()) "Pick an image from the Gallery" else "${chosen.size} of up to $most chosen", style = MaterialTheme.typography.titleSmall)
+                }) {
                     if (chosen.isNotEmpty() && onPickMany != null) TextButton(onClick = { onPickMany(chosen) }) { BtnLabel("Add", symbol = "✓", note = "Attach the chosen images") }
                     TextButton(onClick = onClose) { BtnLabel("Close", symbol = "✕", note = "Close this menu") }
                 }

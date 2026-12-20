@@ -57,6 +57,30 @@ def main():
                 top.append(ch if depth == 0 else " ")
             if len(re.findall(r"\bmodifier\s*=", "".join(top))) > 1:
                 bad.append(f"{f}:{src.count(chr(10), 0, m.start()) + 1}: {m.group(1)} with two modifiers")
+    # A note must fit its chip (5.8.76). A chip drawn in a loop whose label may be a pictogram alone (choiceLabel,
+    # TagText) needs a note that differs per chip: one written out once says the same for all of them (Models' six
+    # filter chips all read "Only models of this kind"; Code's Learn showed Ask's). And Chips(…) given such labels
+    # needs notes = ….
+    for f in files:
+        src = f.read_text(encoding="utf-8")
+        for m in re.finditer(r"\b(FilterChip|AssistChip)\(", src):
+            args, body = call_span(src, m.start())
+            whole = args + body
+            if "choiceLabel(" not in whole and "TagText(" not in whole:
+                continue
+            start = src.rfind("\n", 0, m.start()) + 1
+            before = src[max(0, start - 400):m.start()]
+            if "for (" not in "\n".join(before.split("\n")[-4:]):
+                continue
+            h = re.search(r'hint\(\s*"((?:[^"\\]|\\.)*)"\s*\)', whole)
+            if h and "$" not in h.group(1):
+                bad.append(f"{f}:{src.count(chr(10), 0, m.start()) + 1}: chips in a loop share one note: {h.group(1)[:50]}")
+        for m in re.finditer(r"(?<![A-Za-z])Chips\(", src):
+            if src[max(0, m.start() - 4):m.start()] == "fun ":
+                continue
+            args, _ = call_span(src, m.start())
+            if "choiceLabel(" in args and "notes" not in args:
+                bad.append(f"{f}:{src.count(chr(10), 0, m.start()) + 1}: Chips with pictogram labels and no notes")
     for b in bad:
         print(b)
     print(f"{len(bad)} button(s) without a long-press note in {len(files)} file(s)")

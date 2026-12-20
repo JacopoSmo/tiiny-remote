@@ -91,8 +91,9 @@ object LoadStream {
 
     private val ends = ConcurrentHashMap<String, End>()
     private val saidFull = AtomicBoolean(false)
-    /** 404 or 405 once: this Tiiny's service has no such route; the plain one from then on (until the app restarts). */
-    @Volatile private var missing = false
+    /** 404 or 405: this Tiiny's service has no such route; the plain one for an hour, then asked again (5.8.76: it
+     *  stayed off until the app restarted, also after an update of the Tiiny brought the route). */
+    @Volatile private var missingUntil = 0L
 
     /**
      * Why the load of [id] failed, in words, when its stream said so in the last 10 minutes; null when it worked,
@@ -106,6 +107,9 @@ object LoadStream {
 
     /** The failed start of [id] is dealt with (something changed since): [failedStartAt] no longer holds it. */
     fun forgetFailedStart(id: String) { ends.remove(id) }
+
+    /** The start of [id] failed for lack of NPU memory (the Tiiny's "Failed to load model from memory"), by the stream. */
+    fun shortOfMemory(id: String): Boolean = ends[id]?.let { it.success == false && NO_MEMORY in it.words } == true
 
     fun reason(id: String): String? = ends[id]?.takeIf { System.currentTimeMillis() - it.at < 600_000 && it.success == false && it.words.isNotBlank() }?.words
 
@@ -130,7 +134,7 @@ object LoadStream {
      * Throws only when the Tiiny wasn't reached before any event: the caller then uses the plain route.
      */
     fun start(from: DeviceClient, id: String): Start {
-        if (missing) return Start(false)
+        if (System.currentTimeMillis() < missingUntil) return Start(false)
         // A connection of its own: "Cancel now" breaks off a job's requests, and this one should run to its end.
         val c = from.apart()
         ends.remove(id)
@@ -176,7 +180,7 @@ object LoadStream {
                     }
                 }
                 take()
-                if (r.code == 404 || r.code == 405) missing = true
+                if (r.code == 404 || r.code == 405) missingUntil = System.currentTimeMillis() + 3_600_000L
             } catch (e: Exception) {
                 broke = e
             }

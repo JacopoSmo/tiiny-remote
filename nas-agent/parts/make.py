@@ -71,12 +71,12 @@ def make_room(jid, model, say):
         wait_loaded(jid, model, limit=LOAD_PATIENCE_S)
     except LoadHung:
         # Only a load that truly hung or was dropped (2.9.12): a network blip while asking is waited out in
-        # wait_loaded and no longer costs the biggest other model.
-        big = biggest_other(model)
+        # wait_loaded and costs no model. What goes: the first in the one room order (2.9.25; the biggest other before).
+        big = first_to_go(model)
         if not big:
             raise
         name = model.split('/')[-1]
-        log(f"{name} didn't finish loading in {LOAD_PATIENCE_S // 60} min beside the others: unloading {big.split('/')[-1]} and trying again.")
+        log(f"{name} didn't finish loading in {LOAD_PATIENCE_S // 60} min beside the others: unloading {big.split('/')[-1]} (first in the room order among the models of 10% or more) and trying again.")
         say(f"unloading {big.split('/')[-1]} (the load hung)")
         call("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/stop", timeout=120)
         call("POST", f"/api/v1/models/{urllib.parse.quote(big, safe='')}/stop", timeout=120)
