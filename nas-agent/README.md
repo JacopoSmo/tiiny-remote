@@ -19,7 +19,8 @@ Works for Tiiny Remote around the clock, also when your phone is off or away:
   questions with your measurements, the agent looks the candidates up on the web (model cards, benchmark sites;
   agent 2.5.14; since 2.6.1 benchmark numbers only: model-card rows, the original's card for a fine-tune, benchmark sites, else "none found"; abliterated/uncensored models left out; since 2.6.4 the model also looks things up itself mid-round, up to 10 times: searches, pages, model cards), asks them round by round and the app reads the answers.
 - **Stuck models** (agent 2.5): an answer that hangs is interrupted before it's tried again; a load that hangs for
-  5 minutes unloads the biggest other model and tries again. Its requests carry the app name "Tiiny Remote NAS", so
+  5 minutes unloads one other model and tries again: the first in the room order that takes 10% of the NPU or more
+  (2.9.25; the biggest other model before). Its requests carry the app name "Tiiny Remote NAS", so
   the Tiiny's own statistics count them apart.
 - **The night shift** (agent 2.0): in the hours set in the app (Settings → Night shift) it works through the night
   queue: tests, and images, edits, videos and songs sent with 🌙 Tonight. It loads the models each job needs (unloading
