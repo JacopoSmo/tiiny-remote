@@ -305,7 +305,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) { // 🌙 Tonight goes on the next line when it doesn't fit (5.8.76)
             TextButton(onClick = {
                 if (nas) st.tests.speedOnNas(again, cur.speedRuns, night = false)
                 else st.tests.phoneStart("The speed test") { st.tests.speedTestPairs(again, cur.speedRuns) }

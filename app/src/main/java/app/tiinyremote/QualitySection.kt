@@ -156,7 +156,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     // or a Writer with Whole set is chosen (picked counts those choices, made further down).
     var picked by remember { mutableStateOf(0) }
     val nothing = remember(history, s.models, picked) { t.freshNothing(s.models) }
-    if (writer != null) Row(verticalAlignment = Alignment.CenterVertically) {
+    if (writer != null) androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) { // 🌙 Tonight goes on the next line when it doesn't fit (5.8.76: it was clipped on a narrow phone)
         TextButton(onClick = { t.makeFreshSet(writer, night = false) }, enabled = !writing && !testing && nothing == null,
             modifier = Modifier.whyOff(off(writing to "Writing a set already…", testing to WhyOff.TESTING, (nothing != null) to (nothing ?: "")))) { BtnLabel("New Quality set", symbol = "✦", note = "A model writes fresh tasks, so the test doesn't wear out") }
         TonightButton(onClick = { t.makeFreshSet(writer, night = true) }, enabled = !writing && nothing == null,
@@ -334,7 +334,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
     }
     // Only the grader's own answers to grade (nothing missing): by the second grader, nothing asked again.
     if (missing.isEmpty() && selfGraded) {
-        if (second != null && grader != null) Row(verticalAlignment = Alignment.CenterVertically) {
+        if (second != null && grader != null) androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) { // 🌙 Tonight goes on the next line when it doesn't fit (5.8.76: it was clipped on a narrow phone)
             TextButton(onClick = { if (nas) t.qualityOnNas(emptyList(), grader, night = false, again = lq, judge2 = second) else t.phoneStart("The grading") { t.qualityTest(emptyList(), grader, lq, second) } }) {
                 BtnLabel(/* shown beside: the line above names it */ "Grade them by ${second.name}", symbol = SIGN_REFRESH, note = "The grader's own answers, graded by a second model")
             }
@@ -342,7 +342,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
         }
         return
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center) { // 🌙 Tonight goes on the next line when it doesn't fit (5.8.76)
         TextButton(onClick = {
             if (grader != null) {
                 val judge2 = t.judge2Of(lq, s.models.filter { it.isChat }, grader)
