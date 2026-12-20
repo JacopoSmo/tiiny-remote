@@ -107,7 +107,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                 StatsTable(
                     "Last three tests", lastSpeed(all),
                     listOf(
-                        StatCol<SpeedRecord>("When", { speedWhen(it.at) }),
+                        StatCol<SpeedRecord>("When", { speedWhen(it.at, SCREEN) }),
                         StatCol("Main", { short(it.big) }, cap = NAME_CAP),
                         StatCol("Helper", { short(it.small) }, cap = NAME_CAP),
                         StatCol("Main t/s", { n1(it.bigRate) }),
@@ -195,8 +195,9 @@ internal fun lastSpeed(all: List<SpeedRecord>, runs: Int = 3): List<SpeedRecord>
     return all.filter { it.at in keep }.sortedByDescending { it.at }
 }
 
-private fun speedWhen(at: Long): String =
-    java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH))
+/** [locale]: the phone's for the table on screen; English for the shared text. */
+private fun speedWhen(at: Long, locale: java.util.Locale = java.util.Locale.ENGLISH): String =
+    java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", locale))
 
 /** Settings → In the background → Load ahead → 📊 Statistics: which model it expects when. */
 @Composable

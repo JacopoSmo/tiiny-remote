@@ -118,13 +118,14 @@ internal fun CreateHeader(current: String, setTool: (String) -> Unit, openGaller
                 FilterChip(selected = t == current, onClick = { if (t != current) setTool(t) }, label = { SignText(choiceLabel(icon, word)) }, modifier = Modifier.hint(TOOLS.firstOrNull { it.id == t }?.what ?: word))
             }
         } else Spacer(Modifier.weight(1f))
-        TextButton(onClick = { openGallery(current) }) { BtnLabel("Gallery", symbol = SIGN_GALLERY, note = "Everything made with this tool") }
+        TextButton(onClick = { openGallery(current) }) { BtnLabel("Gallery", symbol = SIGN_GALLERY, note = "Everything made with this tool", link = true) }
     }
 }
 
-private val dayFmt = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.ENGLISH)
-private val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
-private val yearFmt = DateTimeFormatter.ofPattern("yyyy", Locale.ENGLISH)
+// Made per use, so a change of the phone's language is followed (5.8.78: they were English whatever the phone's).
+private val dayFmt get() = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", SCREEN)
+private val monthFmt get() = DateTimeFormatter.ofPattern("MMMM yyyy", SCREEN)
+private val yearFmt get() = DateTimeFormatter.ofPattern("yyyy", SCREEN)
 
 /**
  * Gallery: everything made, by kind (3D, Audio, Image, Text, Video) and choice, searchable, newest or oldest first,
@@ -222,7 +223,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                     ClearSearch(query) { query = "" }
                     // Back to Create, at the place that makes this kind of thing.
                     val target = sub ?: c?.tools?.first()
-                    if (target != null) TextButton(onClick = { openTool(target) }, modifier = Modifier.hint("Back to Create, at the tool that makes this kind")) { SignText(choiceLabel("✦", "Create more")) }
+                    if (target != null) TextButton(onClick = { openTool(target) }, modifier = Modifier.hint("Back to Create, at the tool that makes this kind")) { SignText("$SIGN_LINK " + choiceLabel("✦", "Create more")) }
                 }
                 if (results.isEmpty()) Text("Nothing made yet: what you create appears here.", style = MaterialTheme.typography.bodyMedium)
                 else if (shown.isEmpty()) Text("Nothing matches.", style = MaterialTheme.typography.bodyMedium)

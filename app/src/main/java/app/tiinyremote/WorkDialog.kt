@@ -52,12 +52,12 @@ fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit,
                 for (l in lines) {
                     Text(l.text, style = MaterialTheme.typography.bodyMedium)
                     if (l.go.isNotBlank() && l.go != first?.go) TextButton(onClick = { go(l.go) }) {
-                        BtnLabel("Go to job", symbol = "↗", note = "Open the page this job runs on")
+                        BtnLabel("Go to job", note = "Open the page this job runs on", link = true)
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (first != null) TextButton(onClick = { go(first.go) }) {
-                        BtnLabel("Go to job", symbol = "↗", note = "Open the page this job runs on")
+                        BtnLabel("Go to job", note = "Open the page this job runs on", link = true)
                     }
                     // Stuck? Ends every task on the Tiiny (whoever asked); the models stay loaded. Asks with a second tap.
                     DangerButton("Interrupt", onClick = { onInterrupt(); onClose() }, symbol = "■", twice = true,

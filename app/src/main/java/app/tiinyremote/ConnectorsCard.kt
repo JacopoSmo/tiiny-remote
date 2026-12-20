@@ -540,6 +540,6 @@ private fun TestAnswer(key: String, testing: Set<String>, tests: Map<String, Aut
         Text((if (r.ok) "✓ " else "⚠ ") + r.text, style = MaterialTheme.typography.bodyMedium)
         // ✗ opens its fix (5.8.21): the likely next step as a button, as beside other errors.
         if (!r.ok) NextStepButtons(r.text, analyse = true)
-        TextButton(onClick = openLogs, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { BtnLabel("Open the log", symbol = SIGN_ACTIVITY, note = "Activity: what happened, with details") }
+        TextButton(onClick = openLogs, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { BtnLabel("Open the log", symbol = SIGN_ACTIVITY, note = "Activity: what happened, with details", link = true) }
     }
 }

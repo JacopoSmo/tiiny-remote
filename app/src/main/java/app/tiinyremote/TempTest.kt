@@ -470,7 +470,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     val (oldReport, oldAt) = remember { TempTest.legacy(ctx) }
     val report = newest?.report ?: oldReport
     if (report.isNotBlank() && !testing) {
-        val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH) }
+        val fmt = java.text.SimpleDateFormat("d MMM HH:mm", SCREEN)
         Text(fmt.format(java.util.Date(newest?.at ?: oldAt)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         androidx.compose.foundation.text.selection.SelectionContainer { Text(report, style = MaterialTheme.typography.bodySmall) }
         Box {
@@ -503,7 +503,7 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
         else -> "current"
     }
     fun add(v: Double) = if (v.isNaN()) "—" else (if (v >= 0) "+" else "−") + Math.round(Math.abs(v)) + " s"
-    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
     ScaledAlertDialog(
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),

@@ -115,7 +115,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     // A link that always says where it goes (whatever the button style), the picto in front.
-    TextButton(onClick = { Nav.request.value = "alwaysready" }, modifier = Modifier.hint("Opens Settings → Always ready")) { SignText("⚙ Keep it loaded: Settings → Always ready", color = MaterialTheme.colorScheme.primary) }
+    TextButton(onClick = { Nav.request.value = "alwaysready" }, modifier = Modifier.hint("Opens Settings → Always ready")) { SignText("$SIGN_LINK ⚙ Keep it loaded: Settings → Always ready", color = MaterialTheme.colorScheme.primary) }
 
     // Easy questions to the helper: the decision model rates the question; an easy one gets the faster helper's answer.
     val helperModel = s.models.firstOrNull { it.id == cur.helperModel && it.isChat }
@@ -248,7 +248,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         ),
                         listOf(StatSort("Best", DecisionTest.RANK)), centre = true,
                     )
-                    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
+                    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
                     val keep = all.map { it.at }.distinct().sortedDescending().take(3).toSet()
                     StatsTable(
                         "Last three tests", all.filter { it.at in keep }.sortedByDescending { it.at },

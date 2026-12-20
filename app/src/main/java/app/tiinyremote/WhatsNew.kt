@@ -29,6 +29,14 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.78" to listOf(
+            Item("→", "Links carry an arrow", "A button that opens another page of the app has → in front: Open the queue, Go to job, Set up, Continue in chat. ↗ is for what leaves the app."),
+            Item("📄", "Excel dates and times", "A date comes as 2026-09-01 and a duration as 3:30, not as Excel's own numbers (46266, 0.1458…). In Chat, Read text, Translate and projects.", "chat", "Chat"),
+            Item("🔄", "A sign of its own", "Restart 🔄, Restore 📥, Unload & load ⇅, Pull request ⇥, Write lyrics 🎼, and the seed kept 🧷 or new each time 🌀 no longer share a sign with something else.", "settings", "Settings"),
+            Item("↕", "Orders", "A result's buttons A to Z, as in its full view. Tasks: Quick check, Reference, Quality set. Runs on: NAS agent, This phone.", "gallery", "Gallery"),
+            Item("🕘", "Dates in your language", "The Gallery's headings, the tests' and statistics' times and the Telemetry graph follow the phone's language. The log stays English."),
+            Item("🩺", "An older NAS agent isn't a ✗", "The System test shows ⬆, as for a newer app or TiinyOS.", "systemtest", "Test"),
+        ),
         "5.8.77" to listOf(
             Item("⟳", "Update asks first", "As a download does: the versions, what the new one needs and what is free by the Tiiny's own check, and that the model can't be used meanwhile. Update all asks once for the list.", "models", "Models"),
             Item("⚠", "The second tap says what it does", "With Pictograms only, a two-tap button (Interrupt, Unload all, Clear) showed a bare ⚠ after the first tap. It shows its question in words now."),
@@ -495,7 +503,7 @@ fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -
                     for (i in list) {
                         SignText("${i.sign} ${i.title}", style = MaterialTheme.typography.titleSmall)
                         SignText(i.text, style = MaterialTheme.typography.bodySmall)
-                        i.go?.let { g -> TextButton(onClick = { Nav.request.value = g; onClose() }) { BtnLabel("Open ${i.label}", symbol = "→", tag = i.label, note = "Go to the page where this is") } }
+                        i.go?.let { g -> TextButton(onClick = { Nav.request.value = g; onClose() }) { BtnLabel("Open ${i.label}", tag = i.label, note = "Go to the page where this is", link = true) } }
                     }
                     HorizontalDivider()
                 }

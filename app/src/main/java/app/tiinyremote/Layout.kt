@@ -75,7 +75,11 @@ import androidx.compose.ui.window.DialogProperties
  * has one (button_notes.py), except the self-evident Cancel, Close and OK.
  */
 @Composable
-fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, symbol: String? = null, tag: String? = null, note: String? = null) {
+fun BtnLabel(
+    text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, symbol: String? = null, tag: String? = null, note: String? = null,
+    /** A button that leads to another page of the app (5.8.78): "→" stands in front of its sign, whatever Labels says. */
+    link: Boolean = false,
+) {
     val style = LocalUi.current.labels
     val hasSign = icon != null || symbol != null
     val showSign = hasSign && style != "words"
@@ -91,6 +95,7 @@ fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector
             else -> Modifier
         },
     ) {
+        if (link) SignText(SIGN_LINK, modifier = Modifier.padding(end = 4.dp))
         if (showSign) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = gap.size(18.dp))
             else SignText(symbol!!, modifier = gap) // SignText draws the SIGN_* pictograms; plain Text showed them as a stray glyph
@@ -100,6 +105,15 @@ fun BtnLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector
         else if (tag != null) Text(tag, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
     }
 }
+
+/**
+ * The language of dates on the screen: the phone's (5.8.11; everywhere on screen since 5.8.78). What goes into the log
+ * or a shared report keeps English dates, so a log reads the same whatever the phone's language.
+ */
+val SCREEN: java.util.Locale get() = java.util.Locale.getDefault()
+
+/** The mark of a link to another page of the app; ↗ is for what leaves the app (the browser, another app). */
+const val SIGN_LINK = "→"
 
 /** A dialog's title with a small ✕ to close it, instead of a Close button taking a whole row. */
 @Composable

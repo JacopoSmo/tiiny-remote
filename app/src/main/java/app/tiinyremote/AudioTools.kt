@@ -646,7 +646,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
                         lyrics = TextFieldValue(it)
                     }
                 },
-            ) { if (helper?.startsWith("Writing") == true) Text(helper!!) else BtnLabel("Write lyrics", symbol = "✍") }
+            ) { if (helper?.startsWith("Writing") == true) Text(helper!!) else BtnLabel("Write lyrics", symbol = "🎼") }
             if (caption.isBlank()) Hint("Describe the style first: the lyrics follow it.")
         }
     }

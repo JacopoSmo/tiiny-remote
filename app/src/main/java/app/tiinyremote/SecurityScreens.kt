@@ -223,7 +223,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
         }) {
             // A–Z: Delete, Restore.
             TextButton(onClick = { delAsk = e }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete this backup from the NAS; asks first") }
-            TextButton(onClick = { ask = e }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Restore", symbol = "↺", note = "Put this backup onto the phone; asks first") }
+            TextButton(onClick = { ask = e }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Restore", symbol = "📥", note = "Put this backup onto the phone; asks first") }
         }
     }
 
@@ -308,7 +308,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
                             }
                         }
                     }
-                }) { BtnLabel("Restore and close", symbol = "↺") }
+                }) { BtnLabel("Restore and close", symbol = "📥") }
             },
             dismissButton = {
                 TextButton(onClick = cancelRestore) { BtnLabel("Cancel", symbol = "✕") }

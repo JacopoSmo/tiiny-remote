@@ -79,7 +79,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         CrashNote.started(this)
         CrashNote.report(this)
         if (getSharedPreferences("crash", MODE_PRIVATE).getBoolean("tls_skipped", false))
-            ApiLog.add("Encryption: the last start ended while loading the quantum-safe TLS, so Android's own TLS is used this time", "App", isProblem = true)
+            ApiLog.add("Encryption: the last start ended while loading the quantum-safe TLS, so Android's own TLS is used this time", "Device", isProblem = true)
         Recs.load(this)
         // Opened by you: Stay connected runs again if it was closed with ⏻ (TiinyApp already did the start-up work).
         runCatching { StayConnected.opened(this) }

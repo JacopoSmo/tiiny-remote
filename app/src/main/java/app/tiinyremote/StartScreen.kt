@@ -384,7 +384,7 @@ private fun SetupChecklist() {
             for ((what, done, go) in items) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (done) "✓" else "○", color = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
                 Text(what, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                if (!done) androidx.compose.material3.TextButton(onClick = { Nav.request.value = go }) { BtnLabel("Set up", symbol = "→", note = "Opens where this is set up") }
+                if (!done) androidx.compose.material3.TextButton(onClick = { Nav.request.value = go }) { BtnLabel("Set up", note = "Opens where this is set up", link = true) }
             }
         }
     }

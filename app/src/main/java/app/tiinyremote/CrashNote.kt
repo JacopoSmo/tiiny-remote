@@ -87,6 +87,6 @@ object CrashNote {
             ctx.getSystemService(android.app.ActivityManager::class.java)?.getHistoricalProcessExitReasons(ctx.packageName, 0, 1)?.firstOrNull()
                 ?.let { ctx.getSharedPreferences("crash", Context.MODE_PRIVATE).edit().putLong("shown_exit", it.timestamp).apply() }
         }
-        if (!text.isNullOrBlank()) ApiLog.add("Tiiny Remote crashed last time (please send this log):\n" + ApiLog.redact(text).take(4000), "App")
+        if (!text.isNullOrBlank()) ApiLog.add("Tiiny Remote crashed last time (please send this log):\n" + ApiLog.redact(text).take(4000), "Device")
     }
 }
