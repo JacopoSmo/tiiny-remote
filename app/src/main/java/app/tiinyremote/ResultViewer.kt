@@ -210,7 +210,7 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                     "image" -> {
                         if (name != null) Box(Modifier.weight(1f).fillMaxWidth().then(if (e.files.size > 1) Modifier else Modifier.navigationBarsPadding())) {
                             ZoomImage(st.store.file(name), Modifier.fillMaxSize(), onSwipe = swipe)
-                            ZoomHint(Modifier.align(Alignment.BottomEnd).padding(12.dp))
+                            ZoomHint(Modifier.align(Alignment.BottomEnd).padding(Space.card))
                         }
                         if (e.files.size > 1) Row(
                             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
@@ -245,7 +245,7 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                     else -> SelectionContainer(Modifier.weight(1f).then(if (swipe != null) Modifier.swipeBetween(e.id, swipe) else Modifier)) {
                         val textScroll = rememberScrollState()
                         Box(Modifier.fillMaxSize()) {
-                        Box(Modifier.fillMaxSize().verticalScroll(textScroll).padding(16.dp)) {
+                        Box(Modifier.fillMaxSize().verticalScroll(textScroll).padding(Space.card)) {
                             if (e.kind == "description" || e.kind == "ocr" || e.kind == "answer") MarkdownText(e.text) else Text(e.text)
                         }
                         JumpButtons(textScroll, "screen") // ⤒ ⤓ (5.8.67): a screen up or down; twice quickly, top or end

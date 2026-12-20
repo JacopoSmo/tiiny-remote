@@ -42,7 +42,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     var lockWhy by remember { mutableStateOf<String?>(null) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("App lock: fingerprint, face or the phone's screen lock to open Tiiny Remote. Code projects, the projects' documents and automations' results are then sealed on the phone too, like encrypted chats.", modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(Space.section))
         Switch(checked = cur.appLock, onCheckedChange = { on ->
             // Switching it off asks for the phone's unlock first (5.8.28: anyone holding the open app could switch it
             // off, and 👁 Show then showed every key without asking).
@@ -70,7 +70,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     // ---- Recent apps
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("🙈 Hide in recent apps: no preview of the app there", modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(Space.section))
         Switch(checked = cur.hideRecents, onCheckedChange = { vm.setDisplay(cur.copy(hideRecents = it)) })
     }
     if (cur.hideRecents && android.os.Build.VERSION.SDK_INT < 33) Text(
@@ -82,7 +82,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     var keepLog by remember { mutableStateOf(LogKeep.on(ctx)) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Keep the log after a restart: the newest ${LogKeep.KEEP} entries, encrypted on this phone, without keys or passwords. Off deletes them.", modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(Space.section))
         Switch(checked = keepLog, onCheckedChange = { keepLog = it; LogKeep.setOn(ctx, it) })
     }
 
@@ -173,7 +173,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
             "backup password and kept by the NAS agent (the newest five). The NAS can't read it; without the password nobody can.")
     // Without the NAS agent the buttons stay, greyed, with where to set it up.
     if (!c.nasReady) Text(WhyOff.NAS, style = MaterialTheme.typography.bodySmall)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
         OutlinedButton(onClick = { makeAsk = true }, enabled = busy == null && c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to WhyOff.NAS, (busy != null) to WhyOff.WORKING))) { BtnLabel("Back up now", symbol = "📦", note = "Encrypt a backup on this phone and store it on the NAS") }
         OutlinedButton(onClick = { refresh() }, enabled = busy == null && c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to WhyOff.NAS, (busy != null) to WhyOff.WORKING))) { BtnLabel("Reload", symbol = SIGN_REFRESH, note = "Ask the NAS for its list of backups again") }
     }
@@ -182,7 +182,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
     var autoAsk by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("📅 Back up weekly by itself: at night, while charging, on the home Wi-Fi. Uses the backup password remembered on this phone.", modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(Space.section))
         Switch(checked = autoOn, enabled = c.nasReady, modifier = Modifier.whyOff(off(!c.nasReady to WhyOff.NAS)), onCheckedChange = { on ->
             // No password remembered, or one from before 5.8.21 shorter than 12: a new one first.
             if (on && (store.backupPassword()?.length ?: 0) < 12) autoAsk = true
@@ -354,7 +354,7 @@ private fun PasswordDialog(
         properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(text, style = MaterialTheme.typography.bodyMedium)
                 if (remembered != null) Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(useRemembered, { useRemembered = it })

@@ -114,13 +114,13 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
     LaunchedEffect(nasNews) { if (nasNews > 0) av.refresh(force = true) }
 
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().verticalScroll(av.scroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(av.scroll).padding(Space.page), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         // ↶ Undo the last change or deletion (5.8.21).
         val listUndo by av.listUndo.collectAsState()
         listUndo?.let { (what, _) -> UndoBar(what, onUndo = { av.undoListChange() }, onClose = { av.listUndoSeen() }) }
         // Automate and Results on the left, Connectors (their set-up) at the right edge.
         // On a narrow phone Connectors goes on the next line (5.8.41: it was squeezed to 10 dp, a letter a line).
-        TextWithButtons(text = { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        TextWithButtons(text = { Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
             FilterChip(selected = section == "list", onClick = { section = "list" }, label = { SignText(sign("Automate") + " Automate") }, modifier = Modifier.hint("Your agents and processes, and examples to start from"))
             FilterChip(selected = section == "results", onClick = { section = "results"; av.refresh() }, label = { Text("Results") }, modifier = Modifier.hint("What the automations brought back, newest first"))
         } }) {
@@ -128,7 +128,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
         }
         note?.let { n ->
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(Space.card), verticalAlignment = Alignment.CenterVertically) {
                     Text(n, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     TextButton(onClick = { av.noteShown() }) { BtnLabel("OK", symbol = "✓") }
                 }
@@ -141,7 +141,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
             }
             "connectors" -> ConnectorsCard(conn, av, openLogs)
             else -> {
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                     // Alphabetical: Agent, then Process.
                     OutlinedButton(onClick = { editing = Automation("", "New agent", kind = "agent", time = "", tools = setOf("web", "pages")) }) {
                         BtnLabel("Agent", AgentIcon, note = "New agent: gets a goal and tools, and decides its own steps")
@@ -150,7 +150,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
                     TextButton(onClick = { agentInfo = true }, modifier = Modifier.hint("Agents and processes: what they are")) { SignText(SIGN_INFO) }
                 }
                 Text("Start from an example:", style = MaterialTheme.typography.labelMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                     for (t in AUTOMATION_TEMPLATES) {
                         TextButton(onClick = { editing = t }) { BtnLabel(t.name, symbol = SIGN_ADD, tag = t.name, note = "Start from this example; change anything before saving") }
                     }
@@ -193,7 +193,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
 @Composable
 private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, onEdit: () -> Unit, onRun: () -> Unit, onEnable: (Boolean) -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onEdit)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SignText((if (a.kind == "agent") "$SIGN_AGENT " else "$SIGN_PROCESS ") + a.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Switch(checked = a.enabled, onCheckedChange = onEnable)
@@ -331,7 +331,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
                 .combinedClickable(onClick = { if (marked.isNotEmpty()) toggle() else open = !open }, onLongClick = { toggle() })
                 .then(if (on) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier),
         ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
                 Text(
                     (if (on) "✓ " else "") + (if (r.ok) "" else "⚠ ") + r.name,
                     style = MaterialTheme.typography.titleSmall,
@@ -394,14 +394,14 @@ private fun AutomationEditor(
         modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 640.dp),
         title = { ClosableTitle(close) { SignText(if (a.kind == "agent") "$SIGN_AGENT Agent" else "$SIGN_PROCESS Process") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 OutlinedTextField(a.name, { a = a.copy(name = it.take(60)) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 // 1. When
                 Text("When", style = MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // One label that doesn't flip: a switch saying "Only when I tap Run" while off read as the opposite.
                     Text("At a set time" + if (timed) "" else " (off: only when you tap Run now)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(Space.section))
                     Switch(checked = timed, onCheckedChange = { timed = it; a = a.copy(time = if (it) a.time.ifBlank { "07:00" } else "") })
                 }
                 if (timed) {
@@ -410,7 +410,7 @@ private fun AutomationEditor(
                         label = { Text("Time (HH:MM)") }, singleLine = true, isError = normTime(a.time) == null,
                         modifier = Modifier.width(160.dp),
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.tight), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                         for (d in 1..7) FilterChip(
                             selected = d in a.days,
                             onClick = { a = a.copy(days = if (d in a.days) a.days - d else a.days + d) },
@@ -440,7 +440,7 @@ private fun AutomationEditor(
                             SettingDropdown("From the last", listOf("12" to "12 hours", "24" to "24 hours", "72" to "3 days", "168" to "7 days"), a.sourceArg) { a = a.copy(sourceArg = it) }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Only unread", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                Spacer(Modifier.width(10.dp))
+                                Spacer(Modifier.width(Space.section))
                                 Switch(checked = a.unreadOnly, onCheckedChange = { a = a.copy(unreadOnly = it) })
                             }
                             if (!conn.emailReady) Text("Set up email under Connectors first.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -448,7 +448,7 @@ private fun AutomationEditor(
                     }
                 } else {
                     Text("Tools the agent may use", style = MaterialTheme.typography.titleMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.tight), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                         for ((k, label) in AGENT_TOOLS.map { (k, sign, name) -> k to "$sign $name" }) {
                             // Email needs its connector: greyed until it's set up (one chosen before can still be taken off).
                             val can = k != "email" || conn.emailReady || k in a.tools
@@ -471,14 +471,14 @@ private fun AutomationEditor(
                 ) { a = a.copy(model = it) }
                 if (a.model.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Load it if needed", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(Space.section))
                     Switch(checked = a.loadModel, onCheckedChange = { a = a.copy(loadModel = it) })
                 }
                 // 5.8.54: this automation may make room for its model itself.
                 if (a.model.isNotBlank() && a.loadModel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("May unload other models", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(Space.section))
                         Switch(checked = a.mayUnload, onCheckedChange = { a = a.copy(mayUnload = it) })
                     }
                     Explain(
@@ -499,7 +499,7 @@ private fun AutomationEditor(
                 val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Notify me with the result (failures always notify)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(Space.section))
                     Switch(checked = a.notify, onCheckedChange = {
                         a = a.copy(notify = it)
                         if (it && android.os.Build.VERSION.SDK_INT >= 33 &&
@@ -536,7 +536,7 @@ private fun AgentInfo(onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
         title = { ClosableTitle(onClose) { Text("Agents and processes") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 SignText("$SIGN_AGENT Agent: a goal and tools", fontWeight = FontWeight.Bold)
                 Text("You give a goal; the model decides itself what to search, which pages to read, what to look up, step by step, until it has an answer (or reaches the step limit). Good for research. Slower, and a smaller model can lose its way: a chat model of 20B or more works best.")
                 SignText("$SIGN_PROCESS Process: fixed steps", fontWeight = FontWeight.Bold)

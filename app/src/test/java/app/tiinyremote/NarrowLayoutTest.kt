@@ -165,6 +165,32 @@ class NarrowLayoutTest {
         return found
     }
 
+    /**
+     * Wrapped rows of chips stand one gap of the table apart, no more (5.8.79). Before, each chip (drawn 32 high) had
+     * 48 reserved, which left an empty band of 16 between the rows: measured on a phone's screenshot of Activity as
+     * rows 102 px apart for chips 68 px high. Measured here on Activity's chips for the log's kinds.
+     */
+    @Test
+    fun chipRowsStandOneGapApart() {
+        open(3)
+        val density = ctx.resources.displayMetrics.density
+        val boxes = ArrayList<androidx.compose.ui.geometry.Rect>()
+        for (root in rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes()) {
+            fun walk(n: SemanticsNode) {
+                if (n.config.getOrNull(SemanticsProperties.Selected) != null && n.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Checkbox)
+                    boxes += n.boundsInRoot
+                n.children.forEach { walk(it) }
+            }
+            walk(root)
+        }
+        val rows = boxes.groupBy { Math.round(it.top) }.toSortedMap()
+        assertEquals("Activity's chips should wrap into several rows on a narrow phone: $rows", true, rows.size >= 2)
+        val heights = boxes.map { Math.round(it.height / density) }.distinct()
+        assertEquals("A chip takes its own 32 and no reserve around it", listOf(32), heights)
+        val gaps = rows.keys.zipWithNext().map { (a, b) -> Math.round((b - a) / density) - 32 }.distinct()
+        assertEquals("Between two rows of chips", listOf(Math.round(Space.TALL.gap.value)), gaps)
+    }
+
     @Test
     fun everyPageOnANarrowPhone() {
         val found = pageFaults()

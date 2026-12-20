@@ -111,11 +111,11 @@ fun <T> StatsTable(title: String, rows: List<T>, cols: List<StatCol<T>>, sorts: 
     // A heading on more than one line is centred over its column; one on a single line starts at the left, as the cells.
     fun headOneLine(i: Int, t: String) =
         measurer.measure(headText(t), cellStyle.copy(fontWeight = FontWeight.Bold), softWrap = false, maxLines = 1).size.width <= widthsPx[i]
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.tight)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         if (sorts.size > 1) Row(
             Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.gap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for ((i, s) in sorts.withIndex()) FilterChip(selected = byCol < 0 && sortAt == i, onClick = { sortAt = i; byCol = -1 }, label = { Text(s.label) }, modifier = Modifier.hint("Order the table this way"))

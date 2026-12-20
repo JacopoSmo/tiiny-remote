@@ -130,7 +130,7 @@ internal fun StatusCard(s: UiState, vm: MainViewModel, onUnlock: () -> Unit, onS
         colors = CardDefaults.cardColors(containerColor = color, contentColor = if (strong) Color.White else cs.onSurface),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (s.device == DeviceState.ONLINE) {
                 val loaded = s.models.count { it.running }
@@ -151,7 +151,7 @@ internal fun StatusCard(s: UiState, vm: MainViewModel, onUnlock: () -> Unit, onS
                     if (s.unlocking) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(Space.section))
                             Text("Unlocking…")
                         }
                     } else {

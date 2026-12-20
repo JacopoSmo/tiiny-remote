@@ -172,7 +172,12 @@ fun AppTheme(theme: String = "auto", style: String = "wallpaper", faces: String 
         }
     }
     MaterialTheme(colorScheme = scheme, typography = Look.typography(style, faces)) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalLineIcons provides lineIcons, LocalLineColour provides lineColour, content = content)
+        // No empty band reserved around a control beyond Space.TOUCH (5.8.79): see Space.kt.
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalLineIcons provides lineIcons, LocalLineColour provides lineColour,
+            androidx.compose.material3.LocalMinimumInteractiveComponentSize provides Space.TOUCH,
+            content = content,
+        )
     }
 }
 

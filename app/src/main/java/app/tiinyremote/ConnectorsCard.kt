@@ -111,7 +111,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
     // As the parts of Test and Settings: a line between, no card around.
     androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
     Column(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             // Each connector folds, with a line of where it stands; open at first only while it isn't set up.
             Fold("conn_calendar", "Calendar", if (calOk) "Allowed: the phone's calendars, read-only" else "Not allowed yet", open = !calOk) {
             Explain("Reads the calendars on this phone (Google, Exchange, … whatever is synced), read-only.")
@@ -123,7 +123,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             )
             else if (calOk) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Allowed ✓", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(Space.section))
                 TextButton(onClick = { revoking = true }) { BtnLabel("Revoke", symbol = "⊘", note = "Take the calendar access back") }
             }
             else OutlinedButton(onClick = { ask.launch(Manifest.permission.READ_CALENDAR) }) { BtnLabel("Allow calendar access", symbol = "✓", note = "Let automations read the phone's calendar") }
@@ -159,7 +159,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
     // As the parts of Test and Settings: a line between, no card around.
     androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
     Column(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             Fold(
                 "conn_email", "Email (IMAP, read-only)",
                 if (conn.emailReady) conn.mailboxes.joinToString(" · ") { it.user } else "Not set up", open = !conn.emailReady,
@@ -181,7 +181,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                     open = !b.ok, openNow = !b.ok && b.host.isBlank() && b.user.isBlank(),
                     modifier = Modifier.padding(start = 8.dp),
                 ) {
-                    Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                         OutlinedTextField(b.host, { set(b.copy(host = it)) }, label = { Text("IMAP server, e.g. imap.gmail.com") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
@@ -190,15 +190,15 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                                 label = { Text("Port") }, singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(110.dp),
                             )
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(Space.section))
                             Text(if (b.ssl) "SSL/TLS" else "STARTTLS", style = MaterialTheme.typography.bodySmall)
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(Space.gap))
                             Switch(checked = b.ssl, onCheckedChange = { set(b.copy(ssl = it, port = if (it) 993 else 143, pin = if (it) false else b.pin)) })
                         }
                         // Proton's Bridge (or another server with its own certificate): STARTTLS with the certificate pinned.
                         if (!b.ssl) Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Own certificate (Proton Bridge): pinned the first time", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(Space.section))
                             Switch(checked = b.pin, onCheckedChange = { set(b.copy(pin = it)) })
                         }
                         var forgetMail by remember { mutableStateOf(false) }
@@ -285,7 +285,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
     // As the parts of Test and Settings: a line between, no card around.
     androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
     Column(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             // What you have: no NAS (and none set up): one line instead of the whole set-up.
             val haveNasCtx = LocalContext.current
             var showNas by remember { mutableStateOf(Have.nas(haveNasCtx) || conn.nasReady) }
@@ -429,7 +429,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                     onDismissRequest = { movedAsk = null },
                     title = { ClosableTitle({ movedAsk = null }) { Text("Has the NAS moved?") } },
                     text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Space.tight)) {
                             Text("The NAS agent's address changes from ${Moved.hostOf(conn.nasUrl)} to ${Moved.hostOf(nasUrl)}. These still point at the old address. Change them too? Ports stay as they are.")
                             for (e in plan) Row(verticalAlignment = Alignment.CenterVertically) {
                                 androidx.compose.material3.Checkbox(checked = e.key !in movedOff, onCheckedChange = { on -> movedOff = if (on) movedOff - e.key else movedOff + e.key })

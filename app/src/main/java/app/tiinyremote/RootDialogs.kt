@@ -231,7 +231,7 @@ internal fun TiinyCopiesDialog(st: StudioViewModel, onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Copies kept on the Tiiny") } },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(
                     "The Tiiny keeps a copy of every text it answers, by day: chats from every app (incognito ones too), and what Create, " +
                         "the Gallery and Translate send as text (Describe, Read text, Improve prompt, lyrics, translations). " +
@@ -279,7 +279,7 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Update models") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.section)) {
                 if (rows.isEmpty()) Text("All models are up to date.")
                 for (m in rows) {
                     val d = downloads[m.id]
@@ -339,7 +339,7 @@ internal fun NavSettingsDialog(s: UiState, vm: MainViewModel, onClose: () -> Uni
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Sidebar") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
                 SettingDropdown(
                     "Start with",
                     listOf("last" to "Where you left off") + (listOf(9) + order + listOf(3, 0, 4)).map { it.toString() to navEntry(it).first },
@@ -382,7 +382,7 @@ internal fun QuitDialog(s: UiState, vm: MainViewModel, working: Boolean, onClose
         onDismissRequest = { if (!closing) onClose() },
         title = { Text("Shut down Tiiny Remote?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(
                     "The app closes completely, its background connection too. Scheduled automations still run at their time." +
                         if (working) " Something is still being made or answered: it stops." else "",

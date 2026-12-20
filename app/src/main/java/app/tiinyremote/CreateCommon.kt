@@ -288,7 +288,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
                     open = false
                 }
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(Space.gap))
             when {
                 model.running -> {}
                 working -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -301,7 +301,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
         return model
     }
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             Box {
                 OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().hint("Pick the model for this tool")) {
                     Text(model.name, maxLines = 1)
@@ -340,7 +340,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
 
 @Composable
 internal fun Chips(options: List<Pair<String, String>>, selected: String, notes: Map<String, String> = emptyMap(), onSelect: (String) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
         for ((value, label) in options) {
             // [notes]: a long-press note per choice (5.8.76), for choices that may show a pictogram alone; plain values
             // (a size, a length) need none: their row says what they are.
@@ -402,7 +402,7 @@ internal fun RunPanel(
     }
     if (mine?.running == true) {
         Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 // Top: what's happening; on the right the preview switch (images) and ✕ to stop.
                 val showPv by Tools.showPreview.collectAsState()
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -517,7 +517,7 @@ internal fun RunPanel(
     if (mine?.stopped == true) Text("Stopped by you. What is filled in above stays.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     mine?.error?.let {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp)) {
+            Column(Modifier.padding(Space.card)) {
                 Text(it)
                 // The same again, with what's still filled in above.
                 if (mine.running != true && ready && !busyElsewhere && it != "Stopped") TextButton(onClick = onRun) { BtnLabel("Try again", symbol = SIGN_REFRESH, note = "The same again, with what's still filled in above") }
@@ -535,12 +535,12 @@ internal fun seedOf(text: String): Long = text.trim().toLongOrNull() ?: Random.n
 internal fun SwitchRow(checked: Boolean, enabled: Boolean = true, title: String, detail: String, onChange: (Boolean) -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         // The switch on the right, after its text, as everywhere (5.8.25).
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(Space.card), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(Space.section))
             Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
         }
     }

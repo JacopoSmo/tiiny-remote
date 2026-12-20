@@ -55,6 +55,8 @@ jobs:
         run: python3 .github/scripts/whatsnew_routes.py app/src/main
       - name: Links to another page carry the arrow
         run: python3 .github/scripts/link_arrows.py app/src/main
+      - name: Distances come from the one table
+        run: python3 .github/scripts/spacing.py app/src/main
       - name: Automated checks and compile
         run: |
           python3 -m unittest discover -s nas-agent -p "test_*.py" -v

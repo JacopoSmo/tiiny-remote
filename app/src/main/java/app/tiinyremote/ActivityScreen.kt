@@ -81,7 +81,6 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     var searching by remember { mutableStateOf(false) }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val list = entries.filter { (shown.isEmpty() || it.type in shown) && (!problems || it.error) && Find.matchesAny(query, it.text, it.type) }
-    val compact = LocalUi.current.compact
     // Long-press picks entries: then Share and Copy send only those (an error with what came before and after it).
     var picked by remember { mutableStateOf(setOf<Long>()) }
     val pickedEntries = entries.filter { it.id in picked }
@@ -93,7 +92,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             onDismissRequest = { noteAsk = false },
             title = { Text("Note for Analyse") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                     Text(
                         "What you know about the ${pickedEntries.size} chosen entr${if (pickedEntries.size == 1) "y" else "ies"}. Saved as a file of the project Log analysis: 🔬 Analyse finds it among the project's files and takes it into account. Change or remove it there.",
                         style = MaterialTheme.typography.bodySmall,
@@ -120,7 +119,7 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
         title = { ClosableTitle({ showFaults = false }) { Text("NPU faults") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) { FaultSection() }
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) { FaultSection() }
         },
         confirmButton = {},
     )
@@ -128,61 +127,90 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     Column(
         Modifier
             .fillMaxSize()
-            .padding(if (compact) 10.dp else 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(Space.page),
+        verticalArrangement = Arrangement.spacedBy(Space.gap),
     ) {
         // 🐞 Bug reporter: a GitHub issue for the developer (Report.kt).
         var reporting by remember { mutableStateOf(false) }
         if (reporting) ReportDialog(s) { reporting = false }
-        // The title, and its buttons on the right; on a narrow phone they wrap under each other instead of squeezing it.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Logs", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 8.dp))
-            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.Center) {
-            // The faults kept across restarts (the log forgets them): per pair, with the warning before loading such a pair.
-            // Counted anew when the window closes and when the log changes (a new fault is logged).
-            val faultsN = remember(showFaults, entries.firstOrNull()?.id) { FaultLog.all(ctx).size }
-            TextButton(onClick = { reporting = true }) { BtnLabel("Bug reporter", symbol = "🐞", note = "Describe a fault; opens a GitHub issue with the cleaned log") }
-            TextButton(onClick = { showFaults = true }) { BtnLabel(if (faultsN > 0) "NPU faults $faultsN" else "NPU faults", symbol = "⚠", tag = if (faultsN > 0) "$faultsN" else null, note = "The faults the Tiiny's NPU reported, newest first") }
-            TextButton(onClick = { showTelemetry = true }) { BtnLabel("Telemetry", symbol = "📈", note = "The Tiiny's heat and load over the last hour, day or week, as the NAS agent read them") }
-            OutlinedButton(onClick = { vm.unlock() }, enabled = !s.unlocking, modifier = Modifier.whyOff(off(s.unlocking to "Unlocking already…"))) {
-                BtnLabel(if (s.unlocking) "Unlocking…" else "Unlock Tiiny", androidx.compose.material.icons.Icons.Filled.Lock, note = "Unlock the Tiiny after a restart, as set under Settings → Unlocking")
+        val logList = androidx.compose.foundation.lazy.rememberLazyListState()
+        // The top of the page scrolls away with the log (5.8.79): fixed, it left a tall phone one line of log. It is the
+        // list's first entry; only the bar of the chosen entries stays in place, to be reached from far down the log.
+        val top: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                // The title, and its buttons on the right; on a narrow phone they wrap under each other instead of squeezing it.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Logs", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 8.dp))
+                    FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.Center) {
+                    // The faults kept across restarts (the log forgets them): per pair, with the warning before loading such a pair.
+                    // Counted anew when the window closes and when the log changes (a new fault is logged).
+                    val faultsN = remember(showFaults, entries.firstOrNull()?.id) { FaultLog.all(ctx).size }
+                    TextButton(onClick = { reporting = true }) { BtnLabel("Bug reporter", symbol = "🐞", note = "Describe a fault; opens a GitHub issue with the cleaned log") }
+                    TextButton(onClick = { showFaults = true }) { BtnLabel(if (faultsN > 0) "NPU faults $faultsN" else "NPU faults", symbol = "⚠", tag = if (faultsN > 0) "$faultsN" else null, note = "The faults the Tiiny's NPU reported, newest first") }
+                    TextButton(onClick = { showTelemetry = true }) { BtnLabel("Telemetry", symbol = "📈", note = "The Tiiny's heat and load over the last hour, day or week, as the NAS agent read them") }
+                    OutlinedButton(onClick = { vm.unlock() }, enabled = !s.unlocking, modifier = Modifier.whyOff(off(s.unlocking to "Unlocking already…"))) {
+                        BtnLabel(if (s.unlocking) "Unlocking…" else "Unlock Tiiny", androidx.compose.material.icons.Icons.Filled.Lock, note = "Unlock the Tiiny after a restart, as set under Settings → Unlocking")
+                    }
+                    }
+                }
+                if (s.unlocking) LinearProgressIndicator(Modifier.fillMaxWidth())
+                // Open while it holds text too (5.8.28: the text is kept when you leave the page, the open field wasn't, so the
+                // log came back narrowed with nothing saying why).
+                if (searching || query.isNotBlank()) SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Search the log")
+                // Filter buttons, each in its kind's colour.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                    FilterChip(
+                        selected = shown.isEmpty(),
+                        onClick = { shown = emptySet(); prefs.edit().putStringSet("types", shown).apply() },
+                        label = { Text("All") },
+                        modifier = Modifier.hint("Every kind of entry"),
+                    )
+                    for (t in ApiLog.TYPES) {
+                        val c = logColor(t)
+                        val n = entries.count { it.type == t }
+                        FilterChip(
+                            selected = t in shown,
+                            onClick = {
+                                shown = if (t in shown) shown - t else shown + t
+                                prefs.edit().putStringSet("types", shown).apply()
+                            },
+                            label = { Text(if (n > 0) "$t $n" else t) },
+                            modifier = Modifier.hint("Only $t entries; tap more kinds to add them"),
+                            leadingIcon = { Box(Modifier.size(10.dp).background(c, CircleShape)) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.copy(alpha = 0.25f)),
+                        )
+                    }
+                    FilterChip(
+                        selected = problems,
+                        onClick = { problems = !problems; prefs.edit().putBoolean("problems", problems).apply() },
+                        label = { Text("⚠ Issues") },
+                        modifier = Modifier.hint("Only problems"),
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.errorContainer),
+                    )
+                }
+                if (pickedEntries.isEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${list.size} entr${if (list.size == 1) "y" else "ies"}" + (if (shown.isNotEmpty() || problems || query.isNotBlank()) " shown" else "") + searchNote(query),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ClearSearch(query) { searching = false; query = "" }
+                }
+                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.Center) {
+                    TextButton(
+                        onClick = { st.analyseLog(buildReport(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() })) },
+                        enabled = list.isNotEmpty(),
+                        modifier = Modifier.whyOff(off(list.isEmpty() to "Nothing shown to analyse.")),
+                    ) { BtnLabel("Analyse", symbol = "🔬", note = "A model looks into the shown entries (project Log analysis)") }
+                    DangerButton("Clear", onClick = { vm.clearLog() }, icon = androidx.compose.material.icons.Icons.Filled.Clear, twice = true, note = "Empty the whole log; tap twice")
+                    if (!searching && query.isBlank()) SearchButton("Find words in the log") { searching = true }
+                    TextButton(onClick = { shareLog(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() }) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the shown entries to another app") }
+                    // The Tiiny's own request statistics, added to the log as one entry.
+                    TextButton(onClick = { vm.logTiinyStats() }, enabled = s.device == DeviceState.ONLINE, modifier = Modifier.whyOff(off((s.device != DeviceState.ONLINE) to WhyOff.TIINY))) { BtnLabel("Tiiny stats", symbol = "📊", note = "Add the Tiiny's own request counts to the log") }
+                }
+                }
             }
-            }
-        }
-        if (s.unlocking) LinearProgressIndicator(Modifier.fillMaxWidth())
-        // Open while it holds text too (5.8.28: the text is kept when you leave the page, the open field wasn't, so the
-        // log came back narrowed with nothing saying why).
-        if (searching || query.isNotBlank()) SearchField(query, { query = it }, onClose = { searching = false; query = "" }, hint = "Search the log")
-        // Filter buttons, each in its kind's colour.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(
-                selected = shown.isEmpty(),
-                onClick = { shown = emptySet(); prefs.edit().putStringSet("types", shown).apply() },
-                label = { Text("All") },
-                modifier = Modifier.hint("Every kind of entry"),
-            )
-            for (t in ApiLog.TYPES) {
-                val c = logColor(t)
-                val n = entries.count { it.type == t }
-                FilterChip(
-                    selected = t in shown,
-                    onClick = {
-                        shown = if (t in shown) shown - t else shown + t
-                        prefs.edit().putStringSet("types", shown).apply()
-                    },
-                    label = { Text(if (n > 0) "$t $n" else t) },
-                    modifier = Modifier.hint("Only $t entries; tap more kinds to add them"),
-                    leadingIcon = { Box(Modifier.size(10.dp).background(c, CircleShape)) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.copy(alpha = 0.25f)),
-                )
-            }
-            FilterChip(
-                selected = problems,
-                onClick = { problems = !problems; prefs.edit().putBoolean("problems", problems).apply() },
-                label = { Text("⚠ Issues") },
-                modifier = Modifier.hint("Only problems"),
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.errorContainer),
-            )
         }
         // The count on its own line and the buttons wrapping, A to Z (5.8.22): on a narrow phone the row squeezed the
         // count into a tall column and pushed Share and Clear off the screen.
@@ -197,34 +225,13 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 TextButton(onClick = { noteAsk = true }) { BtnLabel("Note", symbol = "✍", note = "What you know about these entries, for Analyse") }
                 TextButton(onClick = { shareLog(ctx, s, picked = pickedEntries) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the chosen entries to another app") }
             }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${list.size} entr${if (list.size == 1) "y" else "ies"}" + (if (shown.isNotEmpty() || problems || query.isNotBlank()) " shown" else "") + searchNote(query),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                ClearSearch(query) { searching = false; query = "" }
-            }
-            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalArrangement = Arrangement.Center) {
-                TextButton(
-                    onClick = { st.analyseLog(buildReport(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() })) },
-                    enabled = list.isNotEmpty(),
-                    modifier = Modifier.whyOff(off(list.isEmpty() to "Nothing shown to analyse.")),
-                ) { BtnLabel("Analyse", symbol = "🔬", note = "A model looks into the shown entries (project Log analysis)") }
-                DangerButton("Clear", onClick = { vm.clearLog() }, icon = androidx.compose.material.icons.Icons.Filled.Clear, twice = true, note = "Empty the whole log; tap twice")
-                if (!searching && query.isBlank()) SearchButton("Find words in the log") { searching = true }
-                TextButton(onClick = { shareLog(ctx, s, shown.takeIf { it.isNotEmpty() }, problems, picked = list.takeIf { query.isNotBlank() }) }) { BtnLabel("Share", androidx.compose.material.icons.Icons.Filled.Share, note = "Send the shown entries to another app") }
-                // The Tiiny's own request statistics, added to the log as one entry.
-                TextButton(onClick = { vm.logTiinyStats() }, enabled = s.device == DeviceState.ONLINE, modifier = Modifier.whyOff(off((s.device != DeviceState.ONLINE) to WhyOff.TIINY))) { BtnLabel("Tiiny stats", symbol = "📊", note = "Add the Tiiny's own request counts to the log") }
-            }
         }
         // While choosing: what to do now (always). Otherwise an explanation (Settings → Display → Explanations).
         if (pickedEntries.isNotEmpty()) Text("Tap entries to add or remove them. Analyse, Share and Copy use only the chosen ones.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val logList = androidx.compose.foundation.lazy.rememberLazyListState()
         Box(Modifier.fillMaxWidth().weight(1f)) {
-        LazyColumn(Modifier.fillMaxSize(), state = logList, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = logList, verticalArrangement = Arrangement.spacedBy(Space.tight)) {
+            item(key = "top", contentType = "top") { top() }
             if (list.isEmpty()) item { Text("Nothing here yet.", style = MaterialTheme.typography.bodyMedium) }
             items(list, key = { it.id }) { e ->
                 val k = e.id
@@ -265,14 +272,14 @@ internal fun LogRow(e: LogEntry, chosen: Boolean, choosing: Boolean, onChoose: (
         Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(e.time, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(Space.gap))
                 Text(e.type, style = MaterialTheme.typography.labelSmall, color = c)
                 if (chosen) {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Space.gap))
                     Text("✓", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 }
                 if (e.error) {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Space.gap))
                     Text("⚠", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                 }
             }

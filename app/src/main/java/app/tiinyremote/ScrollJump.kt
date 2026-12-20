@@ -56,7 +56,7 @@ fun BoxScope.JumpButtons(
 ) {
     if (!canUp && !canDown) return
     val scope = rememberCoroutineScope()
-    Column(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp + lift), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp + lift), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         if (canUp) JumpButton("⤒", "Up: one $what. Press twice quickly: to the top", { scope.launch { onUp() } }, { scope.launch { onTop() } })
         if (canDown) JumpButton("⤓", "Down: one $what. Press twice quickly: to the end", { scope.launch { onDown() } }, { scope.launch { onBottom() } })
     }

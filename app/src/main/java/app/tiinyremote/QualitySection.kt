@@ -184,7 +184,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                     )
                 }
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.gap))
             Text("Whole set", style = MaterialTheme.typography.bodySmall)
             Switch(checked = whole && chosen != null, enabled = chosen != null, modifier = Modifier.whyOff(off((chosen == null) to "Pick the writer first.")), onCheckedChange = { whole = it; t.setFreshWhole(it); picked++ })
         }
@@ -321,7 +321,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
         }
         return
     }
-    if (missingBy.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (missingBy.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         for (name in missingBy) {
             val n = answers.count { it.first == name }
             FilterChip(
@@ -417,7 +417,7 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
             p?.let(then)
         }
     }
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
         TextButton(onClick = { check() }, enabled = !checking, modifier = Modifier.whyOff(off(checking to "Checking already…"))) { BtnLabel("Check for gaps", symbol = "⟳", note = "Count what's missing or out of date in the results") }
         TextButton(onClick = { check { if (it.open > 0) confirm = "now" } }, enabled = nas && !checking, modifier = Modifier.whyOff(off(!nas to WhyOff.NAS, checking to "Checking already…"))) { BtnLabel("All gaps now", Icons.Filled.PlayArrow, note = "The NAS fills every gap, starting now; asks first") }
         TextButton(onClick = { check { if (it.open > 0) confirm = "night" } }, enabled = tonight && !checking, modifier = Modifier.whyOff(off(!tonight to "Needs the NAS agent and the night shift (Settings).", checking to "Checking already…"))) { BtnLabel("All gaps tonight", symbol = "🌙", note = "The NAS fills every gap in tonight's night shift; asks first") }
@@ -466,7 +466,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
         title = { StatsTitle("Quality statistics", st, installedOnly, onClose) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 if (all.isEmpty()) Text("No quality test yet: tick the models above and tap Test.", style = MaterialTheme.typography.bodyMedium)
                 // Per level (grades compare only within one set of tasks): each model's latest grade, a column per task.
                 for (set in st.tests.statSets()) {
@@ -578,7 +578,7 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
         title = { ClosableTitle(onClose) { Text("What the quality test asks") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(
                     "${set.title}" + (if (set.id != QualityMath.REFERENCE) ", written by ${set.by}" else "") + ": ${set.tasks.size} tasks, word for word.",
                     style = MaterialTheme.typography.bodyMedium,

@@ -158,7 +158,7 @@ internal fun ClassifyTool(model: ModelInfo?, notReady: String?, st: StudioViewMo
     Explain("Ask typed questions about the text; the model answers with probabilities instead of writing text.")
     for ((i, q) in questions.withIndex()) {
         Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Question ${i + 1}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     if (questions.size > 1) TextButton(onClick = { questions.removeAt(i) }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take this question out") }

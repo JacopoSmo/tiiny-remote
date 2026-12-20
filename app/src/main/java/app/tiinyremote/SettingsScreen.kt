@@ -268,7 +268,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
         title = { ClosableTitle(onClose) { Text("What the pictograms mean") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 val meaning = mapOf(
                     "Chat" to "Chat model",
                     "Thinks" to "Can think before answering (can be switched off); in the chat: thinking on (how deep: the Thinking slider)",
@@ -383,8 +383,8 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(Space.page),
+        verticalArrangement = Arrangement.spacedBy(Space.section),
     ) {
         // Each part folds, with a line of where it stands, so the page can be scanned (open or folded is kept).
         // Hoisted from between the sections (they can be put in any order now).
@@ -437,12 +437,12 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             // A–Z by name (a hint stays under its setting).
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Enter key sends messages in Chat and Code (Shift+Enter for a new line), for the hardware keyboard", modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(Space.section))
                 Switch(checked = cur.enterSends, onCheckedChange = { vm.setDisplay(cur.copy(enterSends = it)) })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Explanations: the grey lines that explain a screen (off: only \"?\" explains; warnings stay)", modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(Space.section))
                 Switch(checked = cur.explanations, onCheckedChange = { vm.setDisplay(cur.copy(explanations = it)) })
             }
             var legend by remember { mutableStateOf(false) }
@@ -566,7 +566,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { BtnLabel("Power off", PowerIcon, note = "Shut the Tiiny down; its power button starts it again. Asks first") }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.gap))
                 OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", symbol = "🔄", note = "Restart the Tiiny; its models are unloaded. Asks first") }
             }
             Explain("Both unload the models and stop what's running. After a restart it's locked until unlocked (automatic with the saved password); after power off, its power button starts it again.")
@@ -604,7 +604,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             Explain("Used to unlock the Tiiny directly. It goes only to the Tiiny and is stored encrypted on this phone.")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Unlock automatically when the Tiiny is locked (at home or through WireGuard)", modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(Space.section))
                 Switch(checked = auto, onCheckedChange = { auto = it })
             }
             DangerButton("Forget saved Tiiny login key", onClick = { vm.forgetTiinyLogin() }, twice = true, note = "The next unlock logs in with the password again; tap twice")
@@ -690,12 +690,12 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Switch the VPN on automatically when I'm away from home (or the Tiiny can't be reached)", modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(Space.section))
                 Switch(checked = autoVpn, onCheckedChange = { autoVpn = it })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("…and off again when I'm back on my home network", modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(Space.section))
                 Switch(checked = offHome, onCheckedChange = { offHome = it }, enabled = autoVpn, modifier = Modifier.whyOff(off(!autoVpn to "Switch on \"Switch the VPN on automatically\" first.")))
             }
             Explain("Home is recognised by your Wi-Fi having the Tiiny's address range (e.g. 192.168.3.x) and being the network " +
@@ -1016,7 +1016,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { checkNow() }, enabled = updBusy == null, modifier = Modifier.whyOff(off((updBusy != null) to WhyOff.WORKING))) { BtnLabel("Check for updates", Icons.Filled.Refresh, tag = "Check now", note = "Look on GitHub for a newer version of the app") }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.gap))
                 if (release != null || AppUpdate.known(ctx) != null) {
                     Button(onClick = { release?.let { updateNow(it) } ?: checkNow { updateNow(it) } }, enabled = updBusy == null, modifier = Modifier.whyOff(off((updBusy != null) to WhyOff.WORKING))) {
                         BtnLabel("Update app", symbol = "⇓", note = "Download the newer version; Android then asks to install it")
@@ -1083,7 +1083,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
         title = { ClosableTitle(onClose) { Text("About Tiiny Remote") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 AboutBody("Controls your Tiiny AI Pocket Lab from your phone: models, chat with tools and web search, " +
                     "images, speech, music, video and 3D, status, and unlocking after a restart.")
                 AboutHead("Version")

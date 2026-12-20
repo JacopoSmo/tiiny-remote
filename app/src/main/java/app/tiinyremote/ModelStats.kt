@@ -89,7 +89,7 @@ fun ModelStatsDialog(m: ModelInfo, st: StudioViewModel, installedModels: List<Mo
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { SignText("📊 ${m.name}") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 for ((k, v) in lines) Column {
                     Text(k, style = MaterialTheme.typography.labelLarge)
                     Text(v, style = MaterialTheme.typography.bodySmall)

@@ -255,7 +255,7 @@ internal fun GalleryImagePicker(
     var chosen by remember { mutableStateOf<List<String>>(emptyList()) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Card {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 NoteInline()
                 // The title keeps its width; the buttons go on the next line when they don't fit beside it (5.8.76).
                 TextWithButtons(text = {
@@ -270,8 +270,8 @@ internal fun GalleryImagePicker(
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
                     modifier = Modifier.heightIn(max = 480.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Space.gap),
+                    verticalArrangement = Arrangement.spacedBy(Space.gap),
                 ) {
                     items(pics.size, key = { "$it:" + pics[it].second }) { i ->
                         val (e, name) = pics[i]

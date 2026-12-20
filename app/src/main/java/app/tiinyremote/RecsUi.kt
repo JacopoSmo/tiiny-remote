@@ -76,7 +76,7 @@ internal fun DownloadAsk(ids: List<String>, why: String?, onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = { Text(if (ids.size == 1) "Download ${shop.nameOf(ids[0])}?" else "Download ${ids.size} models?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 why?.let { Text(it) }
                 if (ids.size > 1) for (id in ids) Text("• ${shop.nameOf(id)}" + (shop.sizeOf(id)?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
                 Text(
@@ -127,7 +127,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
       Surface(shape = AlertDialogDefaults.shape, color = AlertDialogDefaults.containerColor, tonalElevation = AlertDialogDefaults.TonalElevation) {
        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 6.dp)) {
         ClosableTitle(onClose) { Text("👍 Recommended models", style = MaterialTheme.typography.headlineSmall, color = AlertDialogDefaults.titleContentColor) }
-        Spacer(Modifier.size(12.dp))
+        Spacer(Modifier.size(Space.section))
         NoteInline()
             Column(Modifier.weight(1f, fill = false).heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
                 Text(
@@ -183,9 +183,9 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     }
                     if (prompt) RecsPromptInfo(st) { prompt = false }
                     busy?.let {
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(Space.gap))
                         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(Space.gap))
                         StopAsking(
                             "the review", "The recommendations stay as they are; models unloaded for it are loaded back.",
                             onStop = { st.stopReview() },
@@ -219,7 +219,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                     )
                 }
             }
-        Spacer(Modifier.size(12.dp))
+        Spacer(Modifier.size(Space.section))
        }
       }
     }
@@ -237,7 +237,7 @@ private fun RecsPromptInfo(st: StudioViewModel, onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
         title = { ClosableTitle(onClose) { Text("What the Tiiny's AI is asked") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text("Its instruction", style = MaterialTheme.typography.titleSmall)
                 PromptBox(Recs.SYSTEM)
                 Text("Its question", style = MaterialTheme.typography.titleSmall)
@@ -299,7 +299,7 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("👍 " + (m?.name ?: shop?.nameOf(id) ?: short(id))) } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.section)) {
                 for (r in mine) {
                     val task = Recs.TASKS.firstOrNull { it.key == r.task } ?: continue
                     val picks = set.recs.filter { it.task == r.task }

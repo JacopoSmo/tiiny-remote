@@ -99,7 +99,7 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             for (d in DEPTHS) Text(when (d) { "medium" -> "Mid"; "veryhigh" -> "V.high"; "manual" -> "Man."; else -> DEPTH_LABELS.getValue(d) }, style = MaterialTheme.typography.labelSmall)
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(Space.gap))
         Explain(when (depth) {
                 "off" -> "Answers at once, without thinking first. Fastest."
                 "auto" -> "Picks the depth from each question: little for everyday questions, more for maths, code, analysis and plans."
@@ -139,7 +139,7 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
             // Read once per model (and after Reset), not at every redraw of the slider.
             val lines = remember(model, tick) { places.map { it to ThinkRoom.line(ctx, it, model) } }
             val recorded = remember(model, tick) { ThinkRoom.anyRecorded(ctx, model) }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Space.gap))
             Text("Room for ${model.substringAfterLast('/')}", style = MaterialTheme.typography.labelLarge)
             for ((place, line) in lines) Text(
                 (when (place) { "build" -> "Build: "; "ask" -> "Ask, Learn: "; else -> "" }) + line,

@@ -127,9 +127,9 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                         runCatching { pick.launch(Docs.MIMES) }.onFailure { note = "The phone's file picker didn't open: ${it.message}" }
                     }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { Text("＋ Add files") }
                     busy?.let {
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(Space.gap))
                         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(Space.gap))
                         Text(it, style = MaterialTheme.typography.bodySmall)
                     }
                 }

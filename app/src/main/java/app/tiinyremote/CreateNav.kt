@@ -96,7 +96,7 @@ internal fun toolOf(e: ResultEntry): String = when (e.kind) {
 @Composable
 internal fun CreateHeader(current: String, setTool: (String) -> Unit, openGallery: (String) -> Unit) {
     val cat = categoryOf(current)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
         // Colours by type elsewhere (Start settings): each kind in its shade of Create's colour.
         val look by StartLook.look.collectAsState()
         for (c in CATEGORIES) {
@@ -112,7 +112,7 @@ internal fun CreateHeader(current: String, setTool: (String) -> Unit, openGaller
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (cat.tools.size > 1) Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (cat.tools.size > 1) Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
             for (t in cat.tools) {
                 val (icon, word) = CHOICES[t] ?: ("" to t)
                 FilterChip(selected = t == current, onClick = { if (t != current) setTool(t) }, label = { SignText(choiceLabel(icon, word)) }, modifier = Modifier.hint(TOOLS.firstOrNull { it.id == t }?.what ?: word))
@@ -184,10 +184,10 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
     }
     val resultList = androidx.compose.foundation.lazy.rememberLazyListState()
     Box(Modifier.weight(1f).fillMaxWidth()) {
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 10.dp), state = resultList, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = Space.page), state = resultList, verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.gap), modifier = Modifier.padding(top = 8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                     FilterChip(selected = cat == null, onClick = { cat = null; sub = null }, label = { Text("All ${results.size}") }, modifier = Modifier.hint("Everything made, of every kind"))
                     for (c in CATEGORIES) {
                         val n = results.count { categoryOf(toolOf(it)).id == c.id }
@@ -195,7 +195,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                     }
                 }
                 val c = CATEGORIES.firstOrNull { it.id == cat }
-                if (c != null && c.tools.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (c != null && c.tools.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                     FilterChip(selected = sub == null, onClick = { sub = null }, label = { Text("All") }, modifier = Modifier.hint("Every tool of this kind"))
                     for (t in c.tools) {
                         val (icon, word) = CHOICES[t] ?: ("" to t)
@@ -207,7 +207,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                     query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("Search titles, texts and models") },
                 )
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalAlignment = Alignment.CenterVertically) {
                     FilterChip(selected = newest, onClick = { newest = !newest }, label = { Text(if (newest) "Newest first ↓" else "Oldest first ↑") }, modifier = Modifier.hint("Turn the order round"))
                     for ((k, l) in listOf("day" to "By day", "month" to "By month", "year" to "By year", "none" to "No groups")) {
                         FilterChip( /* value chip */ selected = group == k, onClick = { group = k }, label = { Text(l) })
@@ -236,7 +236,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
             // Images, videos and 3D models as a grid of three; everything else as cards.
             val pics = list.filter { it.kind in TILE_KINDS && it.mainFile != null }
             for (row in pics.chunked(3)) item(key = "g-" + row.joinToString("-") { it.id }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                     for (e in row) androidx.compose.runtime.key(e.id, viewed) {
                         Thumb(e, st, Modifier.weight(1f), e.id in selected, onLongPress = { toggle(e) }) {
                             if (marked.isNotEmpty()) toggle(e) else if (e.kind == "mesh") viewingId = e.id else fullId = e.id
@@ -250,7 +250,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
             }
         }
         item {
-            Spacer(Modifier.padding(8.dp))
+            Spacer(Modifier.padding(Space.gap))
         }
     }
     JumpButtons(resultList, "result") // ⤒ ⤓ (5.8.67): one result up or down; twice quickly, top or end

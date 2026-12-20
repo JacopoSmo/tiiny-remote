@@ -95,7 +95,7 @@ private val TIME_SIGS = listOf("" to "Auto", "2" to "2/4", "3" to "3/4", "4" to 
 
 @Composable
 private fun TagChips(options: List<String>, isOn: (String) -> Boolean, label: (String) -> String = { it }, onClick: (String) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         for (o in options) FilterChip( /* value chip */ selected = isOn(o), onClick = { onClick(o) }, label = { Text(label(o)) })
     }
 }
@@ -144,7 +144,7 @@ private fun SeedRow(seed: String, onSeed: (String) -> Unit) {
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(Space.gap))
         OutlinedButton(onClick = { onSeed(Random.nextLong(0, 1L shl 31).toString()) }) { BtnLabel("Roll", symbol = "🎲", note = "A new random seed: the same settings give a different result") }
     }
 }
@@ -152,7 +152,7 @@ private fun SeedRow(seed: String, onSeed: (String) -> Unit) {
 @Composable
 private fun Advanced(summary: String, open: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onToggle, modifier = Modifier.hint("More settings, for fine control")) { Text((if (open) "▾ " else "▸ ") + "Advanced") }
                 Spacer(Modifier.weight(1f))
@@ -219,7 +219,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
     val multi = model?.supported?.any { it.contains("Multi-Speaker", true) } == true
     val converts = model?.supported?.any { it.contains("Voice Conversion", true) } == true
     var mode by rememberSaveable(model?.id) { mutableStateOf("say") }
-    if (multi || converts) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (multi || converts) FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         if (converts) FilterChip(selected = mode == "convert", onClick = { mode = "convert" }, label = { Text("Change a voice") }, modifier = Modifier.hint("A recording spoken again in another voice"))
         if (multi) FilterChip(selected = mode == "dialogue", onClick = { mode = "dialogue" }, label = { Text("Dialogue") }, modifier = Modifier.hint("A text with several speakers, each in a voice"))
         FilterChip(selected = mode == "say", onClick = { mode = "say" }, label = { Text("Read a text") }, modifier = Modifier.hint("A text read aloud in one voice"))
@@ -247,7 +247,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
         AudioInput(source, arrayOf("audio/*", "video/*"), FileStart.tool("speech"), st) { source = it }
         LabelRow("New voice", "one of your saved voices")
         if (voices.isEmpty()) Hint("Save a voice first (Read a text → + New voice).", warn = true)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             for (v in voices) FilterChip( /* value chip */ selected = target == v.id, onClick = { target = v.id }, label = { Text("🎙 ${v.name}") })
         }
         val why = notReady ?: when {
@@ -272,7 +272,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
             else -> "its own, or cloned from a 3–20 s clip"
         },
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         for (s in speakers) FilterChip( /* value chip */ selected = cur == "spk:$s", onClick = { choose("spk:$s") }, label = { Text(speakerName(s)) })
         if (canClone) for (v in voices) FilterChip( /* value chip */ selected = cur == "saved:${v.id}", onClick = { choose("saved:${v.id}") }, label = { Text("🎙 ${v.name}") })
         // A–Z: Describe a voice, New voice, The model's own voice (5.8.76).
@@ -283,20 +283,20 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
 
     when {
         saved != null -> Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(saved.name, style = MaterialTheme.typography.titleSmall)
                 Hint("“${saved.text.take(160)}”")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val f = st.voiceFile(saved.id)
                     val playing = Player.playing == f.name
                     OutlinedButton(onClick = { Player.toggle(f) }) { BtnLabel(if (playing) "Stop" else "Play clip", symbol = if (playing) "■" else "▶", note = "Hear the clip this voice was made from") }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.gap))
                     DangerButton("Delete", onClick = { st.deleteVoice(saved.id); choose("") }, twice = true, note = "Delete this saved voice; tap twice")
                 }
             }
         }
         cur == "new" -> Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text("New voice from a clip", style = MaterialTheme.typography.titleSmall)
                 Hint("A clear 3–20 second recording of one person speaking, without music.")
                 AudioInput(clip, arrayOf("audio/*", "video/*"), FileStart.tool("speech"), st) { clip = it }
@@ -493,11 +493,11 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
             // A plain label: LabelRow's full-width row here took the whole line, squeezed Key into a sliver (its text
             // broken letter by letter, invisible) and stretched the row into a big empty gap.
             Text("Bars", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                 for (b in listOf(4, 8)) FilterChip( /* value chip */ selected = bars == b, onClick = { bars = b; custom = null }, label = { Text("$b") })
             }
         }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(Space.section))
         // weight: without it the key's button took the whole width and was pushed off the screen (an empty gap).
         Column(Modifier.weight(1f)) {
             LabelRow("Key")
@@ -593,7 +593,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         Triple("vocal", "Vocals only", "A cappella vocal track"),
         Triple("mixed", "With vocals", "Singing over music"),
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         for ((v, l, _) in modes) FilterChip( /* value chip */ selected = t == v, onClick = { type = v }, label = { Text(l) })
     }
     Hint(modes.firstOrNull { it.first == t }?.third ?: "")
@@ -609,7 +609,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     // Lyrics
     if (vocals) {
         LabelRow("Lyrics", "use section tags")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.tight)) {
             for (tag in listOf("intro", "verse", "chorus", "bridge", "outro")) {
                 TextButton(modifier = Modifier.hint("Put this section tag into the lyrics, where the cursor is"), onClick = {
                     val tx = lyrics.text
@@ -661,7 +661,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     // AceStep's own settings
     if (sm.ace) {
         Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { aceOpen = !aceOpen }, modifier = Modifier.hint("Steps, guidance and seed for the song model")) { Text((if (aceOpen) "▾ " else "▸ ") + "Song settings") }
                     Spacer(Modifier.weight(1f))

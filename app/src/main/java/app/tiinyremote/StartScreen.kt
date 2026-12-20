@@ -167,7 +167,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { viewport = it.boundsInRoot() }) {
         val gap = 10.dp
         val cols = ((maxWidth - 32.dp + gap) / (160.dp + gap)).toInt().coerceAtLeast(1)
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(Space.page)) {
             // ⚙ Start's own settings: the tiles' order, learning from use, colours.
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
                 Text("What would you like to do?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -220,7 +220,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
                         ),
                     ) {
                         // Icon and text start at the top, so icons line up across a row whatever the text's length.
-                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+                        Row(Modifier.padding(Space.card), verticalAlignment = Alignment.Top) {
                             SignText(t.icon, style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp), color = tint ?: MaterialTheme.colorScheme.primary)
                             Column(Modifier.padding(start = 12.dp)) {
                                 Text(t.title, style = MaterialTheme.typography.titleSmall)
@@ -376,7 +376,7 @@ private fun SetupChecklist() {
     )
     if (items.all { it.second }) return
     androidx.compose.material3.Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-        Column(Modifier.padding(12.dp)) {
+        Column(Modifier.padding(Space.card)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Set up · ${items.count { it.second }} of ${items.size} done", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 androidx.compose.material3.TextButton(onClick = { SetupList.set(ctx, true) }) { BtnLabel("Hide", symbol = "✕", note = "Hide this checklist; Start settings shows it again") }

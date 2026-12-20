@@ -116,7 +116,7 @@ fun ReportDialog(s: UiState, onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = { Text("🐞 Bug reporter") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(
                     "Opens a GitHub issue for the developer in your browser: sign in there and tap Submit. Issues on GitHub are public: anyone can read them. Keys, passwords, email addresses and your phone's address are removed, and home-network addresses are replaced; a line can still hold a name you chose (an automation, a NAS job, a file): tap a line to leave it out.",
                     style = MaterialTheme.typography.bodySmall,

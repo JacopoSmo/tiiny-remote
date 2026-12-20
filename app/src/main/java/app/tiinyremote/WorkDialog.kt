@@ -43,7 +43,7 @@ fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit,
         // The name may break after its hyphens and dots: a long one was cut in mid-word ("Uncensore / d").
         title = { ClosableTitle(onClose) { Text("What ${WorkText.breakable(model.name.substringAfterLast('/'))} is doing") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 // Where a job runs: its page opens, and this window and the status menu close (5.8.54: the menu stayed
                 // open over the page). The first job's button sits left of Interrupt; a further job with another
                 // page keeps its own under its line.
@@ -55,7 +55,7 @@ fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit,
                         BtnLabel("Go to job", note = "Open the page this job runs on", link = true)
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                     if (first != null) TextButton(onClick = { go(first.go) }) {
                         BtnLabel("Go to job", note = "Open the page this job runs on", link = true)
                     }

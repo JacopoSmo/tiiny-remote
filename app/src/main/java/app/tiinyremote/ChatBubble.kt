@@ -123,7 +123,7 @@ internal fun ChatBubble(
                 if (found) Modifier.border(if (current) 3.dp else 1.dp, MaterialTheme.colorScheme.tertiary, CardDefaults.shape) else Modifier,
             ),
         ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 if (m.image != null) ChatImagesRow(m, live, st, mine, onImage)
                 m.fileName?.let { Text("📄 $it", style = MaterialTheme.typography.bodySmall) }
                 if (m.reasoning.isNotBlank()) {
@@ -225,7 +225,7 @@ internal fun ChatBubble(
                 if (live && m.status.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(Space.gap))
                         Text(m.status, style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -270,7 +270,7 @@ internal fun QuickResult(title: String, text: String, onClose: () -> Unit) {
  */
 @Composable
 private fun ChatImagesRow(m: ChatMsg, live: Boolean, st: StudioViewModel, mine: Boolean, onImage: ((String) -> Unit)?) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
         m.images.forEachIndexed { i, u ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val bmp by produceState<android.graphics.Bitmap?>(null, u) {
@@ -309,7 +309,7 @@ private fun ChatImagesRow(m: ChatMsg, live: Boolean, st: StudioViewModel, mine: 
 internal fun NoRoomCard(ask: NoRoomAsk, busy: Boolean, onMake: () -> Unit, onDrop: () -> Unit) {
     val chat = ask.beside.substringAfterLast('/')
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
             SignText(
                 (if (ask.why.isBlank()) "📌 The ${ask.what} wasn't made: no model for it fits beside $chat, which stays loaded (Chat options → Keep chat model). "
                 else "📌 The ${ask.what} wasn't made beside $chat" + (if (ask.second) ", also on the second try with the other models unloaded" else "") +
@@ -317,7 +317,7 @@ internal fun NoRoomCard(ask: NoRoomAsk, busy: Boolean, onMake: () -> Unit, onDro
                     "Make it anyway uses ${ask.model.substringAfterLast('/')}: $chat is unloaded for it and loaded back afterwards, and reads the conversation again.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 OutlinedButton(onClick = onMake, enabled = !busy, modifier = Modifier.whyOff(off(busy to "Wait for the answer first."))) {
                     BtnLabel("Make it anyway", symbol = "🛠", note = "Make it with Create's model; the chat model makes room and is loaded back afterwards")
                 }
@@ -337,14 +337,14 @@ internal fun MakeMoreCard(hold: MakeHold, onYes: () -> Unit, onNo: () -> Unit) {
     val name = hold.model.substringAfterLast('/')
     val out = hold.unloaded.joinToString(", ") { it.substringAfterLast('/') }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
             SignText(
                 if (hold.kept) "♻ $name stays loaded for more. Unloaded meanwhile: $out. Ask for the next one; without one for $HOLD_KEPT_MIN minutes it all swaps back."
                 else "♻ Make more with $name? Unloaded for it: $out. Yes keeps it loaded for the next one; No unloads it and loads those back. " +
                     "No answer in $HOLD_ASK_MIN minutes counts as No.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 OutlinedButton(onClick = onNo) {
                     BtnLabel(if (hold.kept) "Done" else "No", symbol = "✕", note = "Unload $name and load the others back")
                 }
@@ -369,7 +369,7 @@ internal fun StoppedButStill(chat: String) {
         while (true) { value = (System.currentTimeMillis() - s.since) / 1000; kotlinx.coroutines.delay(1000) }
     }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
             // A NAS job runs (5.8.44): the model may be busy with that, not with the stopped answer. Read with the clock.
             val nasJob = remember(secs / 5) { NasNow.running }
             var askNas by remember { mutableStateOf(false) }
@@ -385,7 +385,7 @@ internal fun StoppedButStill(chat: String) {
                 confirmButton = { StopButton(onClick = { askNas = false; StopCheck.interrupt(ctx) }, text = "Interrupt", note = "End every task on the Tiiny now, the NAS job's current answer too") },
                 dismissButton = { TextButton(onClick = { askNas = false }) { BtnLabel("Cancel", symbol = "✕", note = "Leave the Tiiny as it is") } },
             )
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 TextButton(onClick = { StopCheck.dismiss() }) { BtnLabel("Hide", symbol = "✕", note = "Hide this line; the Tiiny finishes by itself") }
                 if (secs >= 60 && nasJob != null) DangerButton("Interrupt on the Tiiny", onClick = { askNas = true }, symbol = "■",
                     note = "Stop it on the Tiiny now; asks first, as the NAS is running a job there")

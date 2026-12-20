@@ -340,6 +340,8 @@ fun AppRoot(vm: MainViewModel) {
     }
 
     val appDensity = Density(base.density * uiScale, base.fontScale * textScale)
+    // The distances of this layout, for every page (Space.kt). Set before anything below reads them.
+    Space.compact = compact
     CompositionLocalProvider(
         LocalDensity provides appDensity,
         LocalAppDensity provides appDensity,
@@ -696,7 +698,7 @@ internal const val REC_FILTER = "rec"
 internal fun FilterChipsRow(filters: Set<String>, showRecs: Boolean, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier, onChange: (Set<String>) -> Unit) {
     androidx.compose.foundation.layout.Row(
         modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.gap),
     ) {
         for ((key, label, _) in FILTERS) androidx.compose.material3.FilterChip(
             selected = key in filters, modifier = Modifier.hint(FILTER_NOTES[key] ?: label),
