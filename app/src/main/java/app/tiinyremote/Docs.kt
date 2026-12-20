@@ -138,13 +138,18 @@ object Docs {
     /** Excel: each sheet as tab-separated rows, shared strings filled in. */
     internal fun xlsx(input: java.io.InputStream, name: String): String {
         var shared = emptyList<String>()
+        // What kind of number each cell style holds (5.8.78): a date, a time, a percentage, or a plain number.
+        var kinds = emptyList<Char>()
+        var date1904 = false
         val sheets = ArrayList<Pair<Int, String>>()
         val left = longArrayOf(120L * 1024 * 1024)
         ZipInputStream(input).use { z ->
             var e = z.nextEntry
             while (e != null && left[0] > 0) {
-                val xml = if (e.name == "xl/sharedStrings.xml" || e.name.matches(Regex("xl/worksheets/sheet\\d+\\.xml"))) part(z, name, left) else null
-                if (e.name == "xl/sharedStrings.xml" && xml != null) {
+                val xml = if (e.name == "xl/sharedStrings.xml" || e.name == "xl/styles.xml" || e.name == "xl/workbook.xml" || e.name.matches(Regex("xl/worksheets/sheet\\d+\\.xml"))) part(z, name, left) else null
+                if (e.name == "xl/styles.xml" && xml != null) kinds = XlsxFormats.styleKinds(xml)
+                else if (e.name == "xl/workbook.xml" && xml != null) date1904 = Regex("<workbookPr[^>]*date1904=\"(1|true)\"").containsMatchIn(xml)
+                else if (e.name == "xl/sharedStrings.xml" && xml != null) {
                     shared = Regex("(?s)<si>(.*?)</si>").findAll(xml).map { si ->
                         unescape(Regex("(?s)<t[^>]*>(.*?)</t>").findAll(si.groupValues[1]).joinToString("") { it.groupValues[1] })
                     }.toList()
@@ -168,6 +173,9 @@ object Docs {
                     val text = when {
                         "t=\"s\"" in attrs -> v?.toIntOrNull()?.let { shared.getOrNull(it) } ?: ""
                         "t=\"inlineStr\"" in attrs -> unescape(Regex("(?s)<t[^>]*>(.*?)</t>").find(body)?.groupValues?.get(1) ?: "")
+                        // A number: shown as its cell's format says it (5.8.78): a date, a time, a percentage. Before, a date
+                        // came as Excel's day count (46266) and 3:30 as 0.1458333333333333.
+                        "t=\"" !in attrs -> XlsxFormats.shown(v ?: "", Regex("(?:^|\\s)s=\"(\\d+)\"").find(attrs)?.groupValues?.get(1)?.toIntOrNull()?.let { kinds.getOrNull(it) } ?: 'n', date1904)
                         else -> unescape(v ?: "")
                     }
                     val col = Regex("(?:^|\\s)r=\"([A-Z]{1,3})\\d+\"").find(attrs)?.groupValues?.get(1)
@@ -190,4 +198,75 @@ object Docs {
                 ?.let { String(Character.toChars(it)) } ?: m.value
         }
         .replace("&amp;", "&")
+}
+
+/**
+ * How Excel means a number (5.8.78). A cell holds a bare number and points to a style; the style's number format says
+ * whether it is a date (a count of days since 30 Dec 1899), a time or duration (a fraction of a day), a percentage, or
+ * a plain number. Read from xl/styles.xml: the built-in formats by their ids, the workbook's own by their codes.
+ */
+object XlsxFormats {
+    /** 'd' a date, 'b' a date with a time, 't' a time or duration, 's' the same with seconds, 'p' a percentage, 'n' a plain number. */
+    fun kindOf(id: Int, code: String?): Char = when {
+        id == 9 || id == 10 -> 'p'
+        id in 14..17 -> 'd'
+        id == 22 -> 'b'
+        id == 18 || id == 20 -> 't'
+        id == 19 || id == 21 || id in 45..47 -> 's'
+        code != null -> kindOfCode(code)
+        else -> 'n'
+    }
+
+    /** A format code of the workbook's own ("dd.mm.yyyy", "[h]:mm", "0.0%"): quoted text, colours and locales set aside. */
+    fun kindOfCode(code: String): Char {
+        val c = code.replace(Regex("\"[^\"]*\""), "").replace(Regex("\\\\."), "").replace(Regex("\\[(?![hms]+\\])[^\\]]*\\]"), "").lowercase().substringBefore(';')
+        if (c == "general" || c.isBlank()) return 'n'
+        if ('%' in c) return 'p'
+        val time = 'h' in c || 's' in c
+        val date = 'y' in c || 'd' in c || (!time && 'm' in c)
+        return when {
+            date && time -> 'b'
+            date -> 'd'
+            time -> if ('s' in c) 's' else 't'
+            else -> 'n'
+        }
+    }
+
+    /** The kind of each cell style, in the order the cells name them (their s="…"). */
+    fun styleKinds(stylesXml: String): List<Char> {
+        val own = Regex("<numFmt\\b[^>]*>").findAll(stylesXml).mapNotNull { m ->
+            val id = Regex("numFmtId=\"(\\d+)\"").find(m.value)?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
+            val code = Regex("formatCode=\"([^\"]*)\"").find(m.value)?.groupValues?.get(1) ?: return@mapNotNull null
+            id to code.replace("&quot;", "\"").replace("&amp;", "&")
+        }.toMap()
+        val xfs = Regex("(?s)<cellXfs\\b[^>]*>(.*?)</cellXfs>").find(stylesXml)?.groupValues?.get(1) ?: return emptyList()
+        return Regex("<xf\\b[^>]*>").findAll(xfs).map { m ->
+            val id = Regex("numFmtId=\"(\\d+)\"").find(m.value)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            kindOf(id, own[id])
+        }.toList()
+    }
+
+    /** [raw] (the cell's stored value) as its [kind] means it; anything that isn't a number, or a plain one, as it is. */
+    fun shown(raw: String, kind: Char, date1904: Boolean = false): String {
+        if (kind == 'n') return raw
+        val v = raw.trim().toDoubleOrNull() ?: return raw
+        return when (kind) {
+            'p' -> java.math.BigDecimal(v * 100).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + "%"
+            'd', 'b' -> {
+                // Whole seconds, so 3:30 isn't 3:29:59; a negative or absurd count stays the number it is.
+                if (v < 0 || v > 2_958_465) return raw
+                val secs = Math.round(v * 86_400)
+                val day = java.time.LocalDate.of(1899, 12, 30).plusDays(secs / 86_400 + if (date1904) 1462 else 0)
+                val rest = (secs % 86_400).toInt()
+                if (kind == 'd') day.toString()
+                else day.toString() + " " + "%02d:%02d".format(java.util.Locale.ROOT, rest / 3600, rest / 60 % 60)
+            }
+            else -> {
+                val neg = v < 0
+                val secs = Math.round(Math.abs(v) * 86_400)
+                val hm = "%d:%02d".format(java.util.Locale.ROOT, secs / 3600, secs / 60 % 60)
+                (if (neg) "-" else "") + if (kind == 's') hm + ":%02d".format(java.util.Locale.ROOT, secs % 60) else hm
+            }
+        }
+    }
 }

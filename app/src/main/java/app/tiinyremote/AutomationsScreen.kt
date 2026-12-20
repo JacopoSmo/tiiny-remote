@@ -79,7 +79,9 @@ private val TOOL_NOTES = mapOf(
     "web" to "Search the web",
 )
 
-private val runTime = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.ENGLISH)
+private val runTime get() = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", SCREEN)
+/** For a shared result: English, as every shared text. */
+private fun shareTime(ms: Long) = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.ENGLISH).format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
 
 private fun fmtTime(ms: Long) = runTime.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
 
@@ -263,7 +265,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
     val marked = runs.filter { it.id in selected }
     androidx.activity.compose.BackHandler(enabled = marked.isNotEmpty()) { selected = emptySet() }
     fun share(rs: List<AutoRun>) {
-        val text = rs.joinToString("\n\n---\n\n") { "${it.name} · ${fmtTime(it.at)}\n\n${it.text}" }
+        val text = rs.joinToString("\n\n---\n\n") { "${it.name} · ${shareTime(it.at)}\n\n${it.text}" }
         ctx.startActivity(android.content.Intent.createChooser(
             android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text),
             "Share results",
@@ -349,7 +351,7 @@ private fun ResultsList(all0: List<AutoRun>, st: StudioViewModel, av: AutoViewMo
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row {
-                        if (r.ok) TextButton(onClick = { st.startChatWith(r.name, r.text); openChat() }) { BtnLabel("Continue in chat", symbol = "💬", note = "Open a new chat with this result, to ask about it") }
+                        if (r.ok) TextButton(onClick = { st.startChatWith(r.name, r.text); openChat() }) { BtnLabel("Continue in chat", symbol = "💬", note = "Open a new chat with this result, to ask about it", link = true) }
                         TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(r.text)) }) { BtnLabel("Copy", symbol = "⧉", note = "Copy this result") }
                         TextButton(onClick = { av.deleteRuns(listOf(r)) }) { BtnLabel("Delete", androidx.compose.material.icons.Icons.Filled.Delete, note = "Delete this result (Undo brings it back)") }
                     }
@@ -416,7 +418,7 @@ private fun AutomationEditor(
                         )
                     }
                 }
-                SettingDropdown("Runs on", listOf("phone" to "This phone", "nas" to "NAS agent" + if (conn.nasReady) "" else ": not set up"), a.where) {
+                SettingDropdown("Runs on", listOf("nas" to "NAS agent" + (if (conn.nasReady) "" else ": not set up"), "phone" to "This phone"), a.where) {
                     // Not set up: it can't be chosen (the line says so and where to set it up).
                     if (it != "nas" || conn.nasReady) a = a.copy(where = it)
                 }

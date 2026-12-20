@@ -83,7 +83,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val qualityLog by t.qualityHistory.collectAsState()
         val decisionLog by t.decisionHistory.collectAsState()
         val incomplete by t.incomplete.collectAsState()
-        val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH) }
+        val fmt = java.text.SimpleDateFormat("d MMM HH:mm", SCREEN)
         Fold("decision", "Decision test", decisionLog.groupBy { it.id }.values.map { l -> l.maxBy { it.at } }.sortedWith(DecisionTest.RANK)
             .firstOrNull()?.let { "Best: ${it.name}, ${it.right}/${it.asked} · last ${fmt.format(java.util.Date(decisionLog.maxOf { r -> r.at }))}" }
             ?: "Nothing tested yet", open = false, openNow = focus == "decision") {
@@ -248,7 +248,7 @@ internal fun FaultSection() {
     val faults = remember(tick) { FaultLog.all(ctx) }
     val silenced = remember(tick) { FaultLog.silenced(ctx) }
     val pairs = FaultMath.pairs(faults).entries.sortedByDescending { it.value.first }
-    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
     if (faults.isEmpty()) Text(
         "None seen. When the Tiiny reports one (the NPU then restarts), the models on the NPU at that moment are noted here.",
         style = MaterialTheme.typography.bodySmall,

@@ -289,7 +289,7 @@ internal fun IncompleteQuality(lq: Tests.LastQuality, s: UiState, t: Tests, nas:
     var marked by remember(lq.at) { mutableStateOf(missingBy.filter { n -> models.any { it.testKey == n } }.toSet()) }
     // Grades only (no answer missing): the test's models as they were, for the grader to see all answers.
     val ask = if (missingBy.isEmpty()) models else models.filter { it.testKey in marked }
-    val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH) }
+    val fmt = java.text.SimpleDateFormat("d MMM HH:mm", SCREEN)
     val missing = listOfNotNull(
         answers.takeIf { it.isNotEmpty() }?.let { "${it.size} answer${if (it.size != 1) "s" else ""}" },
         grades.takeIf { it.isNotEmpty() }?.let { "${it.size} grade${if (it.size != 1) "s" else ""}" },
@@ -499,7 +499,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                 }
                 val latest = all.groupBy { it.model to it.set }.values.map { l -> l.maxBy { it.at } }
                 if (all.size > latest.size) {
-                    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
+                    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
                     StatsTable(
                         "Last three tests", lastRuns(all),
                         listOf(

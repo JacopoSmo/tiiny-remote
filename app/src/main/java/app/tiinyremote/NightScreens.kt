@@ -80,7 +80,7 @@ internal fun NasJobState(st: StudioViewModel, line: String) {
 /** "Open the queue →": to Settings → Night shift, where the queue is listed. */
 @Composable
 internal fun QueueLink() {
-    TextButton(onClick = { Nav.request.value = "nightqueue" }) { BtnLabel("Open the queue", symbol = "🌙", note = "Settings → Night shift: what waits for tonight") }
+    TextButton(onClick = { Nav.request.value = "nightqueue" }) { BtnLabel("Open the queue", symbol = "🌙", note = "Settings → Night shift: what waits for tonight", link = true) }
 }
 
 /** Settings → Night shift: the NAS agent works the night queue in the hours set here; the queue itself. */

@@ -64,7 +64,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser; 📟 Console shows what its JavaScript wrote, errors with file and line), Add files and Project from a .zip (from the phone), Share as .zip and GitHub (import, push, new private
   repository).
   🔍 Search the conversation and the project's files; Find a project.
-  GitHub: new branches made from the main one, and ⇄ Pull request after a push.
+  GitHub: new branches made from the main one, and ⇥ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
   around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.25; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),

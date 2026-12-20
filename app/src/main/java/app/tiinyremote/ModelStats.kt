@@ -23,7 +23,7 @@ object ModelStatsMath {
     fun same(a: String, b: String) = a.isNotBlank() && b.isNotBlank() && (a == b || a.substringAfterLast('/') == b.substringAfterLast('/'))
 
     fun n1(v: Double) = if (v.isNaN()) "—" else String.format(Locale.ROOT, "%.1f", v)
-    fun date(ms: Long): String = java.text.SimpleDateFormat("d MMM", Locale.ENGLISH).format(java.util.Date(ms))
+    fun date(ms: Long): String = java.text.SimpleDateFormat("d MMM", SCREEN).format(java.util.Date(ms))
 }
 
 @Composable

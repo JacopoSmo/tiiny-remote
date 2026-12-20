@@ -286,7 +286,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                         }
                         val at = pick
                         if (at != null) {
-                            val stamp = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH)
+                            val stamp = java.text.SimpleDateFormat("d MMM HH:mm", SCREEN)
                             if (at.fault != null) SignText(Telemetry.faultLine(at.fault) + if (at.row == null) " · no reading then" else "", style = MaterialTheme.typography.bodySmall, color = FAULT_COLOUR)
                             else Text(stamp.format(java.util.Date(at.row?.at ?: at.at)) + if (at.row == null) " · no reading" else "", style = MaterialTheme.typography.bodySmall)
                             at.row?.let { r ->
@@ -453,9 +453,9 @@ private fun TelemetryGraph(rows: List<Telemetry.Row>, all: List<Telemetry.Curve>
         }
         // The time under each upright grid line. With a day or more shown, both ends carry the date (5.8.34 showed
         // "19:52" at both ends of 24 hours).
-        val clock = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ENGLISH)
-        val day = java.text.SimpleDateFormat("d MMM", java.util.Locale.ENGLISH)
-        val both = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH)
+        val clock = java.text.SimpleDateFormat("HH:mm", SCREEN)
+        val day = java.text.SimpleDateFormat("d MMM", SCREEN)
+        val both = java.text.SimpleDateFormat("d MMM HH:mm", SCREEN)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             for (i in 0..4) {
                 val d = java.util.Date(t0 + (t1 - t0) * i / 4)

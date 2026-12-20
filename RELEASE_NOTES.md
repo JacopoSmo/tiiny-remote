@@ -10,6 +10,35 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.25** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.78
+
+The second of three versions from the reading of every file: signs, links, orders, dates. The NAS agent stays at
+2.9.25.
+
+- **Links carry an arrow.** A button that opens another page of the app has → in front, whatever Labels says: Open
+  the queue, Go to job, Set up, Continue in chat, Open the log, Gallery and Create more, the steps under an error,
+  Analyse in the System test, Open Settings. ↗ stays for what leaves the app (Open GitHub) or comes into it (shared
+  from another app). With "Pictograms only", Tonight and Open the queue no longer look alike (🌙 and → 🌙). The
+  build refuses a link button without the arrow.
+- **Signs of their own** where one sign had unrelated meanings: Restart the Tiiny 🔄 and Restore a backup 📥 (↺ is
+  now only "back to the standard": A–Z, a Sampling value); Unload & load ⇅ and Pull request ⇥ (⇄ is only Swap the
+  languages); Write lyrics 🎼 (✍ is only Note); the seed kept 🧷 or new each time 🌀 (🔒 🔓 are only encrypted
+  chats); the Translation model type has Translate's sign (🌐 is the web); the Gallery's order ↕ (📅 is the weekly
+  backup). Each has its line icon and its row in the legend.
+- **Excel dates, times and percentages** are read as their cell's format means them: 2026-09-01, not 46266; 3:30,
+  not 0.14583333333333334; 12.5%. Plain numbers stay as stored. One reader, so in Chat, Read text, Translate and
+  project files alike.
+- **Orders:** a result card's buttons A to Z (Copy, Delete, Save to phone, Send to chat, Share), as in its full
+  view. Quality test → Tasks: Quick check, Reference, Quality set (rising complexity, a named exception to A–Z).
+  Automate → Runs on: NAS agent, This phone.
+- **Dates on screen follow the phone's language** everywhere now (5.8.11 began it): the Gallery's headings, the
+  Test page's lines, the statistics' "When", a model's statistics, the Telemetry graph, chat history, automations'
+  results. What is written into the log or a shared text stays English.
+- **The log's kinds all have a chip:** four lines were filed as "App" and two as "Connection", kinds no chip showed.
+  They are Device and VPN now.
+- **System test:** an older NAS agent shows ⬆ (works, an update is out), not ✗. The hint for a newer app names the
+  button as it is, Update app.
+
 ## What's new in 5.8.77
 
 The first of three versions from the reading of every file of the app and the agent (20 Dec): the real faults.

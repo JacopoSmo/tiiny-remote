@@ -574,7 +574,7 @@ fun AppRoot(vm: MainViewModel) {
     }
 
     s.faultWarn?.let { w ->
-        val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
         val last = java.time.Instant.ofEpochMilli(w.last).atZone(java.time.ZoneId.systemDefault()).format(fmt)
         val isHelper = s.settings.helperModel == w.other.id
         ScaledAlertDialog(
@@ -645,7 +645,7 @@ fun AppRoot(vm: MainViewModel) {
                         ". Unload $victimText to make room?"
                 )
             },
-            confirmButton = { TextButton(onClick = { vm.confirmSwap() }) { BtnLabel("Unload & load", symbol = "⇄", note = "Unload what the Tiiny named, then load the new model") } },
+            confirmButton = { TextButton(onClick = { vm.confirmSwap() }) { BtnLabel("Unload & load", symbol = "⇅", note = "Unload what the Tiiny named, then load the new model") } },
             dismissButton = { TextButton(onClick = { vm.cancelSwap() }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }

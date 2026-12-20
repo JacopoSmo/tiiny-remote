@@ -299,7 +299,8 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                     when {
                         !st.optBoolean("tiiny_ok") && locked502 -> SysCheck("NAS agent", "ok", "$v works; the Tiiny is locked, so it waits for the unlock")
                         !st.optBoolean("tiiny_ok") -> SysCheck("NAS agent", "fail", "$v works, but doesn't reach the Tiiny: ${st.optString("tiiny_error")}", "Automate → Connectors → NAS agent → Test, then Save")
-                        NasAgent.older(v, NasAgent.NEWEST) -> SysCheck("NAS agent", "fail", "$v works; $NEWEST_TEXT ${NasAgent.NEWEST}", NasAgent.updateHow)
+                        // An update isn't a failure (5.8.34, for the app and TiinyOS; 5.8.78 for the agent too): ⬆, not ✗.
+                        NasAgent.older(v, NasAgent.NEWEST) -> SysCheck("NAS agent", "new", "$v works; $NEWEST_TEXT ${NasAgent.NEWEST}", NasAgent.updateHow)
                         else -> SysCheck("NAS agent", "ok", "$v works and reaches the Tiiny")
                     }
                 }
@@ -362,7 +363,7 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
             check("App updates") {
                 val now = AppUpdate.installed(app)
                 val r = AppUpdate.latest(app) ?: throw MediaException("GitHub didn't answer")
-                if (AppUpdate.newer(r.version, now)) SysCheck("App updates", "new", "${r.version} is out; this is $now", "Settings → App updates → Install")
+                if (AppUpdate.newer(r.version, now)) SysCheck("App updates", "new", "${r.version} is out; this is $now", "Settings → App updates → Update app")
                 else SysCheck("App updates", "ok", "$now is the newest")
             }
             val vpn = vm?.state?.value?.vpn ?: VpnStatus(
@@ -453,7 +454,7 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
     if (report.checks.isNotEmpty()) Column(Modifier.padding(top = 4.dp)) {
         // The last check stays (also after a restart) until the next one replaces it.
         if (!report.running && report.at > 0) Text(
-            "Last check: " + java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(report.at)) + " · " + report.summary(),
+            "Last check: " + java.text.SimpleDateFormat("d MMM HH:mm", SCREEN).format(java.util.Date(report.at)) + " · " + report.summary(),
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         for (c in report.checks) Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 2.dp)) {
@@ -481,7 +482,7 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
         Row {
             // Something failed: the test's lines and what led to them, explained by your Tiiny in a new chat.
             if (!report.running && report.checks.any { it.state == "fail" }) TextButton(onClick = { Nav.request.value = "analyse@${report.at}" }) {
-                BtnLabel("Analyse", symbol = "🔬", note = "A model looks into this report and the log around it, in a new chat")
+                BtnLabel("Analyse", symbol = "🔬", note = "A model looks into this report and the log around it, in a new chat", link = true)
             }
             // ⧉ As text (5.8.21): with the state line on top, so pasted anywhere it explains itself.
             if (!report.running) TextButton(onClick = { Clip.copy(ctx, StateLine.build(ctx, s) + "\n\n" + report.text(), "System test") }) {

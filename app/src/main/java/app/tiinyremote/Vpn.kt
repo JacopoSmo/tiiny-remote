@@ -122,10 +122,10 @@ object Vpn {
             val next = (p.getString("order", "").orEmpty().split(',').filter { it.isNotBlank() } - mark + mark).takeLast(4)
             p.edit().putString("order", next.joinToString(",")).putStringSet("marks", next.toSet())
                 .putStringSet("not_home", p.getStringSet("not_home", emptySet())!! - mark).apply()
-            ApiLog.add("This Wi-Fi is now remembered as home (you said so)", "Connection")
+            ApiLog.add("This Wi-Fi is now remembered as home (you said so)", "VPN")
         } else {
             p.edit().putStringSet("not_home", (p.getStringSet("not_home", emptySet())!! + mark).toList().takeLast(12).toSet()).apply()
-            ApiLog.add("This Wi-Fi has your home's addresses but isn't home (you said so): nothing is sent to the Tiiny's address here", "Connection")
+            ApiLog.add("This Wi-Fi has your home's addresses but isn't home (you said so): nothing is sent to the Tiiny's address here", "VPN")
         }
     }
 

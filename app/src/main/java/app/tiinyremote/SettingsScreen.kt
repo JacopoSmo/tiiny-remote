@@ -79,15 +79,15 @@ import java.util.Locale
 
 /** The legend's topic for a sign (5.8.22): the topics show A to Z. */
 private fun legendTopic(sign: Any): String = when (sign) {
-    Icons.Filled.PlayArrow, "■", "⇓", "⟳", "⏸", "🧭", "👍", "●", "○", "★", "☆", "▫", "⇄", "🕘", "⚡" -> "Models"
+    Icons.Filled.PlayArrow, "■", "⇓", "⟳", "⏸", "🧭", "👍", "●", "○", "★", "☆", "▫", "⇅", "🕘", "⚡" -> "Models"
     Icons.AutoMirrored.Filled.Send, MicIcon, SaveIcon, HistoryIcon, "🔒", "🔓", "🔍", "📝", "💭", "⏳", "🎚", "📌", "♻", "🔁", "◎", "🖼",
     "⏩", "↻", "⤒", "⤓", "✎", "📄", "↓" -> "Chat"
-    "⤴", "🐙", "🧹", "📚", "📁", "🌐", "📟", "↳" -> "Code"
-    "🧊", "🎬", "◩", "✦", "🗃", "🎲", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷", "🗣" -> "Create and Gallery"
+    "⤴", "⇥", "🐙", "🧹", "📚", "📁", "🌐", "📟", "↳" -> "Code"
+    "🧊", "🎬", "◩", "✦", "🗃", "🎲", "🧷", "🌀", "🎼", "↕", "💡", "🎧", "🎵", "⛶", "‹", "›", "🏷", "👂", "🎙", "📷", "🗣" -> "Create and Gallery"
     "🐞", "✍", "🔬", "⚠", "📈" -> "Activity and log"
     "▶", "🔌", "🪙", "💬", "📜", "🔑", "⊘", "🌙" -> "Automate"
     "📊", "🎓", "🔀", "🩺", "◆", "✱", "⋯", "🏆", "🎛", "⚙" -> "Tests"
-    "🙈", "📦", "📅", "🔐", "🔎", "↺", "🧰", "🔋", "👋" -> "Settings and privacy"
+    "🙈", "📦", "📥", "📅", "🔐", "🔎", "↺", "🔄", "🧰", "🔋", "👋" -> "Settings and privacy"
     PowerIcon, Icons.Filled.Lock, "🌡", "🛡" -> "Status bar and the Tiiny"
     "✨", "🎨", "🎯", "📍", "📶", "🖥", "🗂", "🙂", "🪜", "✂", "✋", "❓", "📬", "📲", "↔", "▤", "↩" -> "Welcome tour and Start"
     else -> "Everyday buttons"
@@ -144,26 +144,32 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "👍" to "Recommended model (Models → 👍 at the top: the whole set, and why; beside a model: for what it's recommended; the 👍 chip: only the recommended)",
         "🧊" to "A 3D model: opens in the app's 3D viewer",
         "🎬" to "A video",
-        "🔒" to "An encrypted chat (Chat options → Encrypt); in Create: the seed kept",
-        "🔓" to "Open an encrypted chat (after unlocking); in Create: a new seed each time",
+        "🔒" to "An encrypted chat (Chat options → Encrypt)",
+        "🔓" to "Open an encrypted chat (after unlocking)",
+        "🧷" to "Create: the seed is kept, so the same settings give the same result",
+        "🌀" to "Create: a new seed each time",
         "🔍" to "Search (Chat options), Find a project (Code)",
         "📝" to "Summarise (Chat options)",
         "💭" to "Thinking: a model that thinks first (Show thinking shows it)",
         "🗣" to "Said aloud: Translate's Speaking model (the line under a translation that wasn't said), Create → Voice",
-        "⇄" to "Swap the languages (Translate); Unload & load (Models); pull request (Code → GitHub): a branch's changes into the main branch, on github.com",
+        "⇄" to "Swap the languages (Translate)",
+        "⇅" to "Unload & load (Models): one model out, another in",
+        "⇥" to "Pull request (Code → GitHub): a branch's changes into the main branch, on github.com",
         "⏳" to "Waiting: the message goes once the Tiiny answers again, or once the test, job or answer that's running is done; Send after (Chat, Code); Keep waiting (the question before ⏩ starts something beside a running job)",
         "🔑" to "New key for the NAS agent (Automate → Connectors): a new token and certificate",
         "🔋" to "Battery saver: the app checks less often",
         "👆" to "Greyed out? Tap it: it says why",
-        "↗" to "Shared from another app (Share → Tiiny Remote); Go to job (what a model is doing)",
-        "↕" to "A to Z: lists in alphabetical order (What's new)",
+        "↗" to "Out of the app or into it: Open GitHub (Bug reporter, in the browser); shared from another app (Share → Tiiny Remote)",
+        "→" to "A link: the button opens another page of the app (Open the queue, Go to job, Set up, Continue in chat)",
+        "↕" to "Order: A to Z (What's new); newest or oldest first (Gallery)",
         "🎚" to "Mode (Chat options): how the chat answers",
         "📌" to "Keep chat model (Chat options): what the chat makes doesn't unload the chat model",
         "♻" to "Make more with it? (Chat): keep the image, edit or song model loaded for the next one, before the unloaded models come back",
         "🧰" to "What you have besides the Tiiny (Settings, at the top): a NAS, a VPN",
         "🐞" to "Bug reporter (Activity): a GitHub issue, opened pre-filled in your browser",
         "🪙" to "Tokens the automations used, today and in 7 days (Automate → Results)",
-        "✍" to "Note (Activity, entries chosen): what you know about them, taken into account by Analyse; Write lyrics (Create → Song)",
+        "✍" to "Note (Activity, entries chosen): what you know about them, taken into account by Analyse",
+        "🎼" to "Write lyrics (Create → Song)",
         "🔬" to "Analyse (Activity): your Tiiny explains the log shown, in a new chat of the project Log analysis",
         "✗" to "Fails (System test and other checks)",
         "—" to "Skipped (System test and other checks)",
@@ -184,7 +190,9 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "▫" to "A model of a kind without its own sign",
         "🙈" to "Hide in recent apps (Settings → Privacy and backup)",
         "🔁" to "Another model: an answer's question asked of a model you pick (its answer comes at the end, named)",
-        "↺" to "Settings: A–Z order again (after you dragged sections; long-press a title to drag it); Restart the Tiiny; Restore a backup; a Sampling value back to the long-task one (Models → ⓘ)",
+        "↺" to "Back to the standard: Settings' sections A–Z again (after you dragged them; long-press a title to drag it); a Sampling value back to the long-task one (Models → ⓘ)",
+        "🔄" to "Restart the Tiiny (Settings → Tiiny)",
+        "📥" to "Restore a backup (Settings → Privacy and backup)",
         "◎" to "Full size: a chat image kept as it is (the others shrink to ${ChatImages.SMALL} px once you send the next message)",
         "🖼" to "Photos: images from the phone; a message's images (tap one to attach it again)",
         "✨" to "Start: what you can do, as tasks",
@@ -252,7 +260,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "↶" to "Undo: a delete (the bar at the bottom), a Code round (Build or ⇓ Pull), a changed or deleted automation, a removed project file, an edited question",
         "📚" to "A big file (Code): the model reads it in parts",
         "📁" to "Code's projects; a chat's project (its name above the message)",
-        "📅" to "Back up weekly by itself (Settings → Privacy and backup); Order (Gallery)",
+        "📅" to "Back up weekly by itself (Settings → Privacy and backup)",
     )
     ScaledAlertDialog(
         onDismissRequest = onClose,
@@ -559,7 +567,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) { BtnLabel("Power off", PowerIcon, note = "Shut the Tiiny down; its power button starts it again. Asks first") }
                 Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", symbol = "↺", note = "Restart the Tiiny; its models are unloaded. Asks first") }
+                OutlinedButton(onClick = { powerAsk = true }, enabled = tiinyOn, modifier = Modifier.whyOff(off(!tiinyOn to WhyOff.TIINY))) { BtnLabel("Restart", symbol = "🔄", note = "Restart the Tiiny; its models are unloaded. Asks first") }
             }
             Explain("Both unload the models and stop what's running. After a restart it's locked until unlocked (automatic with the saved password); after power off, its power button starts it again.")
             powerAsk?.let { restart ->
@@ -578,7 +586,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                     },
                     confirmButton = {
                         TextButton(onClick = { vm.power(restart); powerAsk = null }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                            if (restart) BtnLabel("Restart", symbol = "↺", note = "Restart it now") else BtnLabel("Power off", PowerIcon, note = "Shut it down now")
+                            if (restart) BtnLabel("Restart", symbol = "🔄", note = "Restart it now") else BtnLabel("Power off", PowerIcon, note = "Shut it down now")
                         }
                     },
                     dismissButton = { TextButton(onClick = { powerAsk = null }) { BtnLabel("Keep it on", symbol = "✕", note = "Nothing happens to the Tiiny") } },
@@ -1136,7 +1144,7 @@ internal fun typeIcon(type: String): String = when (type.lowercase()) {
     "text-to-image" -> "🖼"
     "text-to-speech" -> "🗣"
     "text-to-video" -> "🎬"
-    "translation" -> "🌐"
+    "translation" -> SIGN_TRANSLATE
     else -> "▫"
 }
 
@@ -1151,4 +1159,4 @@ internal fun AboutLink(label: String, onClick: () -> Unit) = Text(
     modifier = Modifier.clickable(onClick = onClick).padding(vertical = 2.dp),
 )
 
-internal val historyTime = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.ENGLISH)
+internal val historyTime get() = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", SCREEN)

@@ -985,7 +985,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                     val target = remember(project, busy) { cv.gitTarget() } // read again after a push
                     if (target != null && branch.isNotBlank() && branch.trim() == target.branch && target.default != null && branch.trim() != target.default)
                         OutlinedButton(onClick = { cv.setGithubToken(token); cv.pullRequest(message) }, enabled = busy == null && token.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, token.isBlank() to "Needs the GitHub token (the field at the top)."))) {
-                            BtnLabel("Pull request into ${target.default}", symbol = "⇄", tag = target.default, note = "Opens github.com to see this branch's changes and merge them")
+                            BtnLabel("Pull request into ${target.default}", symbol = "⇥", tag = target.default, note = "Opens github.com to see this branch's changes and merge them")
                         }
                     // How Pull and Push work: in "?" (5.8.24: a long paragraph here).
                     HorizontalDivider()

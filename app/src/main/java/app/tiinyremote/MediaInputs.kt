@@ -187,7 +187,7 @@ internal fun rememberCamera(onError: (String) -> Unit, onPhoto: (PickedImage) ->
     }
     return {
         runCatching { launcher.launch(shotUri()) }.onFailure {
-            ApiLog.add("Opening another app failed: ${it.javaClass.name}: ${it.message}", "App")
+            ApiLog.add("Opening another app failed: ${it.javaClass.name}: ${it.message}", "Device")
             onError("No camera app found.")
         }
     }

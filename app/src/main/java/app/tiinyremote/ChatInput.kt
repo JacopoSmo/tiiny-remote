@@ -364,4 +364,4 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
 
 /** Another app (camera, file picker, image picker) didn't open: why, in the log. */
 internal fun otherAppFailed(e: Throwable) =
-    ApiLog.add("Opening another app failed: ${e.javaClass.name}: ${e.message}\n" + e.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "App")
+    ApiLog.add("Opening another app failed: ${e.javaClass.name}: ${e.message}\n" + e.stackTrace.take(6).joinToString("\n") { f -> "  at $f" }, "Device")
