@@ -36,6 +36,8 @@ From the review of the whole app and agent ("Slytherin", 19 and 20 Dec): each ru
   tells them until it does. One log line each way.
 - **Telemetry follows:** the open graph reads again by itself (once a minute for the last hour). The status bar's
   temperature is fetched every 15 s while the NPU works, the agent's own pace (20 s before).
+- **Models:** Types stands at the right edge, apart from Installed and Store, as Connectors does in Automate: it
+  isn't a third list, it narrows both.
 - **A to Z:** the voice choices and music kinds in Create, the draft actions and the languages in Chat, the
   languages in Translate, and Code's project menu.
 - **Narrow screens:** the Console's title, the Gallery picker's and each backup's date keep their width; buttons

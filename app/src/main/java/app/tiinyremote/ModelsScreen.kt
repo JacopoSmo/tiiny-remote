@@ -146,9 +146,10 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
             item {
                 // Installed models, or the Model Store.
                 val updates = s.models.count { it.needUpdate }
-                // Wraps (5.8.44): on a narrow screen with large text the Types chip was squeezed beside the other
-                // two; it goes on a second row only when it doesn't fit on the first.
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Installed and Store on the left; Types at the right edge, apart from them (5.8.76, as Connectors in
+                // Automate): it isn't a third list, it narrows both. On a narrow screen with large text it goes on a
+                // second row only when it doesn't fit on the first (5.8.44).
+                TextWithButtons(text = { androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = !storeView, modifier = Modifier.hint("The models on your Tiiny (⟳: with an update)"),
                         onClick = { storeView = false },
@@ -159,6 +160,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                         onClick = { storeView = true; if (s.store == null) vm.loadStore() },
                         label = { Text("Store" + (s.store?.let { " ${it.size}" } ?: "")) },
                     )
+                } }) {
                     // Types: every kind of model the Tiiny has, for both lists.
                     Box {
                         FilterChip(

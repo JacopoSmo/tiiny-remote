@@ -36,7 +36,7 @@ object WhatsNew {
             Item("🔒", "The look-alike Wi-Fi check, everywhere", "The live NPU feed, streamed speech and Unlock now wait for your answer too before the key is sent.", "settings", "Settings"),
             Item("🔔", "Alerts when the NAS agent is silent", "If the agent doesn't answer for 3 minutes, this phone tells the alerts until it does.", "settings", "Settings"),
             Item("📈", "Telemetry follows", "The open graph reads again by itself, and the status bar's temperature comes every 15 s while the NPU works (20 before).", "activity", "Activity"),
-            Item(SIGN_ACTIVITY, "A to Z, and narrow screens", "Voices, music kinds, draft actions, languages and Code's project menu are in A to Z order. The Console's buttons, the Gallery picker's and the backups' go on the next line when they don't fit."),
+            Item(SIGN_ACTIVITY, "A to Z, and narrow screens", "In Models, Types stands at the right edge, apart from Installed and Store: it narrows both. Voices, music kinds, draft actions, languages and Code's project menu are in A to Z order. The Console's buttons, the Gallery picker's and the backups' go on the next line when they don't fit."),
         ),
         "5.8.75" to listOf(
             Item(SIGN_PLAY, "A second tap on Load", "A model that is already loaded or still loading says so; no second load is sent.", "models", "Models"),
