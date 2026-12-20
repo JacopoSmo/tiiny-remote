@@ -54,7 +54,7 @@ private fun jumpStep(what: String, where: String) = GuideStep("⤒", "Up and dow
 val GUIDE_MODELS = listOf(
     "CosyVoice", "d3-lite", "FLUX.2-klein", "flux-3-image-klein", "GLM-OCR", "MiniCPM-OCR-1.0", "MiniMax-H3-Turbo",
     "MOSS-Transcribe-Diarize", "MOSS-TTS-Nano", "PP-OCRv6-Medium", "Qwen-Image", "Qwen-Image-2.1-PE-I2I", "Qwen-Image-2.1-PE-T2I",
-    "Qwen3-ASR", "Qwen3-Embedding-0.6B", "Qwen3.8-27B", "Unlimited-Ocr", "VibeVoice-1.5B",
+    "Qwen3-ASR", "Qwen3-Embedding-0.6B", "Unlimited-Ocr", "VibeVoice-1.5B",
 )
 
 val WELCOME_TOUR = listOf(
