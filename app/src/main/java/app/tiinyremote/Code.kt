@@ -322,6 +322,8 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 }
             }
         }
+        // The table's small gap between the top rows and the list (5.8.81): the first message stood right under the model menu.
+        Spacer(Modifier.height(Space.tight))
         Box(Modifier.weight(1f).fillMaxWidth()) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             if (msgs.isEmpty()) {

@@ -10,6 +10,29 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.25** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.81
+
+Five small things. The NAS agent stays at 2.9.25.
+
+- **Chat and Code: a gap under the top row.** The list began right under the model menu; it now keeps the same
+  small gap (4) as tables do.
+- **The ntfy address is stored encrypted.** It was the one connector entry kept in plain text, and on a public
+  server its topic is all that guards the pushes. An address saved by an earlier version is encrypted the first
+  time the app reads it. A backup carries it with the other secrets, so a restore on another phone keeps it.
+- **Buttons.** The four quick edits (Create → Edit image) each have their own long-press note; they all said the
+  same. The project window's "Add files" is built like the other buttons, so it follows Settings → Labels; with
+  pictograms only, "New chat" and "Add files" keep a word each, as both carry ＋.
+- **Speed test: the repeated start reads a longer text.** Twelve notes of the trip chat instead of four: 19,167
+  characters, about 4,800 tokens at four characters a token (1,600 before). That is over the 4,000 tokens from
+  which, by the statistics' own text, Qwen3.5, 3.6 and 3.8 keep a chat, so the check can show reuse for them. The
+  4,000 itself is not measured by me. Each result names its size ("19k characters"); results from before are not
+  comparable with new ones. The check takes longer: the text is read fresh once per model. On the NAS the agent
+  gets the text from the app, so it needs no update.
+- **README.** Where the Tiiny's routes come from (Tiiny's developer pages where they describe one, community
+  projects for the rest); that the phone tells the alerts when the agent has been silent for 3 minutes; and what
+  travels unencrypted inside your home network (the API key, the unlock password, chats and images), which
+  WireGuard encrypts on the way home.
+
 ## What's new in 5.8.80
 
 Wording, and two things found in the log of 20 Dec. The NAS agent stays at 2.9.25.
@@ -44,8 +67,8 @@ Wording, and two things found in the log of 20 Dec. The NAS agent stays at 2.9.2
   which set a part's job belongs to itself; the title names the tasks and the writer.
 - Six files ended in a heading with nothing under it: removed.
 
-Still open, not wording: the repeated-start text (1,600 tokens) is shorter than the 4,000 tokens from which, by
-the app's own statistics text, Qwen3.5, 3.6 and 3.8 keep a chat. If that holds, the check can't show reuse for them.
+Still open then, not wording: the repeated-start text (1,600 tokens) was shorter than the 4,000 tokens from which, by
+the app's own statistics text, Qwen3.5, 3.6 and 3.8 keep a chat (longer since 5.8.81).
 
 ## What's new in 5.8.79
 

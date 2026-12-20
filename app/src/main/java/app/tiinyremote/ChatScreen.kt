@@ -517,6 +517,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 if (query.isNotBlank()) MatchStepper(hits.size, hitAt.coerceAtMost((hits.size - 1).coerceAtLeast(0))) { jump(it) }
             }
         }
+        // The table's small gap between the top rows and the list (5.8.81): the first message stood right under the model menu.
+        Spacer(Modifier.height(Space.tight))
         Box(Modifier.weight(1f).fillMaxWidth()) {
         // The newest question (✎ Edit shows under it): worked out once, not for every message.
         val lastQ = remember(msgs) { msgs.indexOfLast { it.role == "user" } }

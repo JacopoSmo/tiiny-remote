@@ -102,7 +102,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                     c.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().clickable { onOpenChat(c.id) }.padding(vertical = 6.dp),
                 )
-                OutlinedButton(onClick = { st.newChatIn(p.id); onClose() }, modifier = Modifier.padding(top = 4.dp)) { BtnLabel("New chat", symbol = SIGN_ADD, note = "A new chat in this project: it gets the project's files") } // with words always: two ＋ here
+                OutlinedButton(onClick = { st.newChatIn(p.id); onClose() }, modifier = Modifier.padding(top = 4.dp)) { BtnLabel("New chat", symbol = SIGN_ADD, tag = "Chat", note = "A new chat in this project: it gets the project's files") } // two ＋ here: each keeps a word with pictograms only
                 HorizontalDivider(Modifier.padding(vertical = 10.dp))
                 Text("Files", style = MaterialTheme.typography.titleMedium)
                 Explain("Each question gets the pieces of these files that match it: by meaning with an embedding model on the Tiiny " +
@@ -125,7 +125,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                     OutlinedButton(onClick = {
                         runCatching { pick.launch(Docs.MIMES) }.onFailure { note = "The phone's file picker didn't open: ${it.message}" }
-                    }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { Text("＋ Add files") }
+                    }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) { BtnLabel("Add files", symbol = SIGN_ADD, tag = "Files", note = "Pick files on the phone: the project keeps a copy of their text, your files stay as they are") }
                     busy?.let {
                         Spacer(Modifier.width(Space.gap))
                         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)

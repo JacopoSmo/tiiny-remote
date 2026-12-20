@@ -269,12 +269,25 @@ class AutoStore(context: Context) {
         return if (old.host.isBlank() && old.user.isBlank()) emptyList() else listOf(old)
     }
 
+    /**
+     * The ntfy address, encrypted since 5.8.81 (its topic is all that guards the pushes on a public server). One kept
+     * in plain text by an earlier version is read as it is and encrypted then.
+     */
+    private fun ntfyUrl(): String {
+        val stored = prefs.getString("ntfy_url", "") ?: ""
+        if (plainNtfy(stored)) {
+            runCatching { Crypto.encrypt(stored) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { prefs.edit().putString("ntfy_url", it).apply() }
+            return stored
+        }
+        return Crypto.decrypt(stored) ?: ""
+    }
+
     fun connectors() = Connectors(
         mail = mailboxes(),
         icsUrl = Crypto.decrypt(prefs.getString("ics_url", null)) ?: "",
         nasUrl = prefs.getString("nas_url", "") ?: "",
         nasToken = Crypto.decrypt(prefs.getString("nas_token", null)) ?: "",
-        ntfyUrl = prefs.getString("ntfy_url", "") ?: "",
+        ntfyUrl = ntfyUrl(),
         ntfyToken = Crypto.decrypt(prefs.getString("ntfy_token", null)) ?: "",
         ntfyFull = prefs.getBoolean("ntfy_full", true),
     )
@@ -287,7 +300,8 @@ class AutoStore(context: Context) {
             .putString("ics_url", Crypto.encrypt(c.icsUrl.trim()))
             .putString("nas_url", c.nasUrl.trim().trimEnd('/'))
             .putString("nas_token", Crypto.encrypt(c.nasToken.trim()))
-            .putString("ntfy_url", c.ntfyUrl.trim())
+            // The topic in it is as good as a password on a public ntfy server: encrypted too (5.8.81).
+            .putString("ntfy_url", Crypto.encrypt(c.ntfyUrl.trim()))
             .putString("ntfy_token", Crypto.encrypt(c.ntfyToken.trim()))
             .putBoolean("ntfy_full", c.ntfyFull)
             .apply()
@@ -311,3 +325,6 @@ val AUTOMATION_TEMPLATES: List<Automation> = listOf(
     Automation("", "Tomorrow's meetings", source = "calendar", sourceArg = "tomorrow", time = "20:00", days = setOf(7, 1, 2, 3, 4),
         instruction = "List tomorrow's meetings with time and place, and point out clashes or tight gaps."),
 )
+
+/** An ntfy address kept in plain text (before 5.8.81): it starts as a web address; an encrypted one never does. */
+internal fun plainNtfy(stored: String): Boolean = stored.startsWith("http://", true) || stored.startsWith("https://", true)

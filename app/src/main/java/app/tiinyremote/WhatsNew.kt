@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.81" to listOf(
+            Item("🖥", "A gap under the top row", "In Chat and Code the list no longer starts right under the model menu: the same small gap as elsewhere.", "chat", "Chat"),
+            Item("🔒", "The ntfy address is kept encrypted", "Its topic is all that guards your pushes on a public server. A backup carries it to a new phone as it does the other secrets.", "automations", "Automate"),
+            Item("📊", "Repeated start with a longer text", "About 4,800 tokens (1,600 before), over the 4,000 from which some models keep a chat. Each result says its size; old ones aren't comparable.", "test", "Test"),
+            Item("🖼", "Buttons that say what they do", "Each quick edit has its own long-press note, and the project window's Add files is a button like the others.", "create", "Create"),
+        ),
         "5.8.80" to listOf(
             Item("🖥", "One word for one thing", "System test each night (also in its notification and report), 🔔 Alerts (also in Telemetry), Stop (not cancel), page (not tab), and Medium for the thinking depth in every sentence."),
             Item("💭", "Speeds as measured", "About 10 to 15 tokens a second on a 27B model, so 128k of thinking room can take 2 to 4 hours. The repeated-start text is about 1,600 tokens, not 10,000.", "test", "Test"),

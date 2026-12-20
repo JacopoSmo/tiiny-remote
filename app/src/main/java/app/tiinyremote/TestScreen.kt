@@ -214,7 +214,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                 PromptBox(SpeedTexts.CODE)
                 Text("Helper job: both models condense the same chat, as the app asks", style = MaterialTheme.typography.titleSmall)
                 PromptBox(CONDENSE_SYSTEM + "\n\n" + SpeedTexts.JOB_TEXT)
-                Text("Repeated start: the chat above four times as a long reference (about 1,600 tokens), asked twice, then a new question", style = MaterialTheme.typography.titleSmall)
+                Text("Repeated start: the chat above ${SpeedTexts.PREFIX_NOTES} times as a long reference (about ${"%,d".format(java.util.Locale.UK, Math.round(SpeedTexts.PREFIX_TEXT.length / 400.0) * 100)} tokens), asked twice, then a new question", style = MaterialTheme.typography.titleSmall)
                 PromptBox(SpeedTexts.PREFIX_Q1 + "\n" + SpeedTexts.PREFIX_Q2)
                 Explain("Staying useful: these texts measure the Tiiny, not how clever a model is, so they don't wear out like quality " +
                         "tasks do. They're changed only if what you use the app for changes, e.g. much longer chats.")

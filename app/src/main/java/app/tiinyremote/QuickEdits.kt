@@ -45,13 +45,18 @@ import kotlin.random.Random
  * One-tap edits with the FLUX.2-klein-4B specialists from the Store, each trained for one job and its own prompt
  * (fal's LoRAs): mark what to remove or zoom into in red, extend over green borders, or cut out the background.
  */
-private class QuickEdit(val key: String, val label: String, val idPart: String, val prompt: String, val needs: String)
+/** [note]: what its chip does, said on a long press (5.8.81: all four chips said the same). */
+private class QuickEdit(val key: String, val label: String, val idPart: String, val prompt: String, val needs: String, val note: String)
 
 private val QUICK_EDITS = listOf( // alphabetical, as shown
-    QuickEdit("extend", "Extend the image", "Outpaint", "Fill the green spaces according to the image", "pad"),
-    QuickEdit("remove", "Remove an object", "Object-Remove", "Remove the highlighted object from the scene", "mark"),
-    QuickEdit("background", "Remove the background", "Background-Remove", "Remove the background from the image", ""),
-    QuickEdit("zoom", "Zoom into a part", "Zoom", "Zoom into the red highlighted area", "mark"),
+    QuickEdit("extend", "Extend the image", "Outpaint", "Fill the green spaces according to the image", "pad",
+        "Makes the image bigger: asks which way and by how much, then paints the new parts to match"),
+    QuickEdit("remove", "Remove an object", "Object-Remove", "Remove the highlighted object from the scene", "mark",
+        "You paint over an object in red, and the model takes it out"),
+    QuickEdit("background", "Remove the background", "Background-Remove", "Remove the background from the image", "",
+        "Takes the background away at one tap; the subject stays"),
+    QuickEdit("zoom", "Zoom into a part", "Zoom", "Zoom into the red highlighted area", "mark",
+        "You paint over a part in red, and the model shows that part larger"),
 )
 
 /** The marked or padded picture as a PNG for the Tiiny, at most 1024 px on its long side (multiples of 16). */
@@ -102,7 +107,7 @@ internal fun QuickEdits(st: StudioViewModel, models: List<ModelInfo>, source: Pi
     LabelRow("Quick edits", "one tap, a model made for each")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         for (q in QUICK_EDITS) AssistChip(
-            enabled = source != null || modelFor(q) == null, modifier = Modifier.whyOff(off((source == null && modelFor(q) != null) to "Pick an image first.")).hint("One tap, with a model made for it (⇓: offers to download that model first)"),
+            enabled = source != null || modelFor(q) == null, modifier = Modifier.whyOff(off((source == null && modelFor(q) != null) to "Pick an image first.")).hint(q.note + if (modelFor(q) == null) ". Its model isn't on the Tiiny yet: the tap offers to download it first" else ""),
             onClick = {
                 when {
                     modelFor(q) == null -> missing = q
@@ -112,7 +117,7 @@ internal fun QuickEdits(st: StudioViewModel, models: List<ModelInfo>, source: Pi
                     else -> start(q, source.preview)
                 }
             },
-            label = { Text(q.label + if (modelFor(q) == null) " ⇓" else "") },
+            label = { BtnLabel(q.label + if (modelFor(q) == null) " ⇓" else "") },
         )
     }
     // Not on the Tiiny yet: download it from here (asked once, with the size); once it's there, the same tap edits.

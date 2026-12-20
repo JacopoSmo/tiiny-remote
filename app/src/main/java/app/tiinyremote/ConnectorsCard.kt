@@ -512,7 +512,7 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
                 "ntfy" -> TerminalGuide(
                     "Set up ntfy (results as push messages)", NTFY_STEPS,
                     "Without ntfy, NAS results are under Automate → Results; with it, they also come to your phone as a notification, " +
-                        "failures too.",
+                        "failures too. The address and its token are kept encrypted on this phone.",
                     link = "ntfy's own documentation →" to "https://docs.ntfy.sh/",
                 ) { guide = null }
             }

@@ -45,8 +45,16 @@ object SpeedTexts {
     /** How many of [JOB_FACTS] the summary [out] keeps. */
     fun jobFacts(out: String) = JOB_FACTS.count { Regex(it).containsMatchIn(out) }
 
-    /** The long start of the repeated-start check: about 6,400 characters, some 1,600 tokens (four notes of the trip chat). */
-    val PREFIX_TEXT: String = (1..4).joinToString("") { "Note $it of a long chat kept for reference:\n\n$JOB_TEXT" }
+    /** How many notes of the trip chat the long start is made of (5.8.81: 12, was 4). */
+    const val PREFIX_NOTES = 12
+
+    /**
+     * The long start of the repeated-start check: 19,167 characters, some 4,800 tokens at four characters a token
+     * (twelve notes of the trip chat). Until 5.8.80 it was four notes, about 1,600 tokens: under the 4,000 from which,
+     * by the statistics' own text, Qwen3.5, 3.6 and 3.8 keep a chat, so for them the check could not show reuse.
+     * Each result says the size it was measured with ("19k characters"), so old and new aren't mixed up.
+     */
+    val PREFIX_TEXT: String = (1..PREFIX_NOTES).joinToString("") { "Note $it of a long chat kept for reference:\n\n$JOB_TEXT" }
 
     const val PREFIX_Q1 = "In one sentence: which town did they choose instead of Sintra?"
     const val PREFIX_Q2 = "In one sentence: how long is the cooking class?"
@@ -126,7 +134,7 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
     }
 
     /**
-     * The repeated-start check: a ~6,400-character text read fresh (a random mark at its very start, so nothing
+     * The repeated-start check: the long text ([SpeedTexts.PREFIX_TEXT]) read fresh (a random mark at its very start, so nothing
      * read before can match), the same request again, and the same text with a new question.
      */
     fun prefix(model: String, name: String, lead: String = "Testing"): PrefixCheck {
