@@ -660,6 +660,16 @@ internal val FILTERS = listOf<Triple<String, String, (ModelInfo) -> Boolean>>(
     Triple("translate", "Translates", { it.isChat }),
 )
 
+/** Each filter chip's long-press note (5.8.76: all six shared one, so with pictograms only none said which it was). */
+internal val FILTER_NOTES = mapOf(
+    "chat" to "Chat: only chat models",
+    "makes" to "Makes things: only chat models that can call tools, so they can make images, speech and music in Chat",
+    "moe" to "Mixture of experts: only models built from several experts",
+    "sees" to "Sees images: only chat models that can look at an image",
+    "thinks" to "Thinks: only models that can think before they answer",
+    "translate" to "Translates: only models that can translate (every chat model)",
+)
+
 /** The same filters for the Store's models (from what the Store lists), by the same keys. */
 internal val STORE_FILTERS = mapOf<String, (StoreModel) -> Boolean>(
     "chat" to { it.isChat },
@@ -689,7 +699,7 @@ internal fun FilterChipsRow(filters: Set<String>, showRecs: Boolean, modifier: a
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
     ) {
         for ((key, label, _) in FILTERS) androidx.compose.material3.FilterChip(
-            selected = key in filters, modifier = Modifier.hint("Only models of this kind; tap more to add them"),
+            selected = key in filters, modifier = Modifier.hint(FILTER_NOTES[key] ?: label),
             onClick = { onChange(if (key in filters) filters - key else filters + key) },
             label = { TagText(label) },
         )

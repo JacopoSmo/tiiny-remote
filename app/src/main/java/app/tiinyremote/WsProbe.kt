@@ -9,7 +9,7 @@ import java.net.Socket
 import java.net.URI
 
 /**
- * A look at the Tiiny's WebSockets (TiinyOS service 0.1.61), once per app version: which address and which way of passing
+ * A look at the Tiiny's WebSockets (TiinyOS service 0.1.61), once per Tiiny (and again after a week): which address and which way of passing
  * the key each one takes, and the form of what it sends by itself in its first seconds, to build on them (NPU status,
  * running models, speech). Only the form goes into the log (keys, kinds, lengths: never a value), except the greeting
  * the speech and model-check channels send, which describes the channel itself (formats, supported calls): it's shown
@@ -27,9 +27,12 @@ object WsProbe {
     private val AUTHS = listOf(NpuFeed.AUTH_PROTOCOL to "key as subprotocol", NpuFeed.AUTH_HEADER to "key as Bearer", NpuFeed.AUTH_BOTH to "key both ways", 0 to "no key")
 
     @Volatile private var appliedFor = ""
-    @Volatile private var version: String? = null
 
-    /** Runs the look once per app version and Tiiny (in the background; the log has the outcome). Cheap when done. */
+    /** Raised when the look itself changes (what it tries), so it runs once more everywhere. */
+    private const val LOOK = "1"
+    private const val AGAIN_MS = 7L * 24 * 3600 * 1000
+
+    /** Runs the look once per Tiiny and again after a week (in the background; the log has the outcome). Cheap when done. */
     fun once(ctx: Context, base: String, key: String) {
         if (!base.startsWith("http://")) return
         val prefs = ctx.getSharedPreferences("ws_probe", Context.MODE_PRIVATE)
@@ -39,11 +42,13 @@ object WsProbe {
             appliedFor = base
             if (prefs.getString("npu_base", "") == base) prefs.getString("npu_path", null)?.let { NpuFeed.accepted(it, prefs.getInt("npu_auth", NpuFeed.AUTH_PROTOCOL)) }
         }
-        val v = version ?: (runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?").also { version = it }
-        val mark = "$v|$base"
+        // Once per Tiiny, and again after a week (an update of the Tiiny may change what it offers). Until 5.8.75 it ran
+        // again after every update of the app: with several versions a day, a set of trial connections each time.
+        val mark = "$LOOK|$base"
         speechAgain(prefs, mark, base, key)
-        if (prefs.getString("done", "") == mark) return
-        prefs.edit().putString("done", mark).apply()
+        val now = System.currentTimeMillis()
+        if (prefs.getString("done", "") == mark && now - prefs.getLong("done_at", 0L) < AGAIN_MS) return
+        prefs.edit().putString("done", mark).putLong("done_at", now).apply()
         Thread({ runCatching { look(base, key, prefs, mark) } }, "ws-probe").apply { isDaemon = true; start() }
     }
 
@@ -105,6 +110,8 @@ object WsProbe {
             if (u.scheme != "http") return false to "not tried: only for an http address (the key would go unencrypted)"
             val port = if (u.port > 0) u.port else 80
             if (!Net.plainOk(java.net.URL("http", host, port, "/"))) return false to "not tried: plain http only goes to private addresses"
+            // The look-alike Wi-Fi (5.8.76): the key isn't sent before you have said this is home.
+            HomeGuard.refusal(java.net.URL("http", host, port, "/"))?.let { return false to "not tried: ${it.removePrefix("Not sent: ")}" }
             Socket().use { s ->
                 s.connect(InetSocketAddress(host, port), 5_000)
                 s.soTimeout = 8_000

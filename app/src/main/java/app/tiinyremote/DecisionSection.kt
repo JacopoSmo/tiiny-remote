@@ -189,7 +189,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
         }
     }
     if (info) DecisionInfo { info = false }
-    TonightButton(onClick = { t.decisionOnNas(chosenList, night = true) }, enabled = chosenList.isNotEmpty())
+    TonightButton(onClick = { t.decisionOnNas(chosenList, night = true) }, enabled = chosenList.isNotEmpty(), whyNot = "Pick models first.")
     Explain((if (nas) "On the NAS: " else "") + "each model loads in turn and answers 18 questions; your models come back " +
             "at the end. About a minute a model.")
     decision?.let {

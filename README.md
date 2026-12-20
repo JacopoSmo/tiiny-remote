@@ -11,7 +11,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   Makes things, Mixture of experts, Sees images, Thinks, Translates, 👍 only the recommended), types, sorting (name, NPU
   load, recommended first, type; the Store also newest) and Share; favourites, your own short names and "About
   this model" (with Reinstall). Mixture-of-experts models (…-A3B, gpt-oss) are tagged "MoE". Load and unload, with a
-  swap offer when the NPU is full; a load that hangs is tried again once with the biggest other model unloaded. A load the Tiiny refuses, or accepts and then drops, is said with its reason (read from the Tiiny's load stream) in the log and in a short note; the Tiiny's own model log adds its stop reason and last lines.
+  swap offer when the NPU is full; a job's model that hangs, or fails to start for lack of NPU memory, is tried once more with one model unloaded: the first in the room order that takes 10% of the NPU or more. A load the Tiiny refuses, or accepts and then drops, is said with its reason (read from the Tiiny's load stream) in the log and in a short note; the Tiiny's own model log adds its stop reason and last lines.
   **Sampling** per chat model (ⓘ): Model card, Long tasks (thinking 0.93, answer 0.7, a gentle penalty after a
   thinking loop) or your own values; used by Chat, Code, Automate and the NAS agent.
 - **Store:** browse TiinyOS's Model Store, download models (at most 3 at a time, the rest wait in line; progress, pause, cancel), update models with a newer
@@ -23,7 +23,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; ⚡ in the chat's
   options switches it): alone vs. at once, the main model writing code (speculative decoding makes code faster than
   prose), the model's own timings (writing speed alone, the wait for the first word, the draft gain for code), a real
-  helper job in seconds (its summary must keep the chat's facts), the repeated start, up to 3 helpers × 12 main models in one go; the helper can load by itself (the chat says so, and it waits for a test on the NAS; a NAS that doesn't answer is asked again after 1, 3 and 5 minutes, then taken as off)
+  helper job in seconds (its summary must keep the chat's facts), the repeated start, up to 3 helpers × 12 main models in one go. The helper can load by itself (the chat says so, and it waits for a test on the NAS; a NAS that doesn't answer is asked again after 1, 3 and 5 minutes, then taken as off)
   beside a chat model it's at least 25% faster than (only if it fits). The **decision test**: chat and classification
   models (like d3) answer the same 18 questions on how deeply to think (a chat model gets the question quoted, to rate and not to answer; replies that answer instead are counted; follow-ups are rated with the question before), ranked with those at most 9% of the NPU first
   (a decision model stays loaded); the decision model is chosen there, with "Easy questions to the helper". The
@@ -31,7 +31,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   **temperature test** measures whether thinking and answering as two requests (so each can have its own temperature)
   costs time on your Tiiny, for up to 12 models in turn, on the phone or the NAS, with statistics per model and TiinyOS service version.
   Every test says at its top when its results are out of date (a model or TiinyOS updated since). The **quality test**: up to 12 models answer the same tasks (a stop keeps the answers and grades finished so far; a missing answer has no grade and is offered again), graded blind by the best
-  model by quality so far (its own answers by the second best, also afterwards for an older test); tasks with one right answer are checked by the app's code; every answer and every grading is asked with a fixed seed, so results repeat (the statistics mark an answer that is word for word the one from last time); a model whose thinking runs out of room gets twice the room, then answers without thinking. Three levels: Quick check (the
+  model by quality so far (its own answers by the second best, also afterwards for an older test). Tasks with one right answer are checked by the app's code; every answer and every grading is asked with a fixed seed, so results repeat (the statistics mark an answer that is word for word the one from last time); a model whose thinking runs out of room gets twice the room, then answers without thinking. Three levels: Quick check (the
   floor: 9 checked tasks, no grader), Reference (those 9 and 4 graded; fixed, comparable over months; renewed once in
   5.8.27) and Quality (harder: 4 written by the best model plus 6 the app makes; renewed once a month with the night shift, or when too easy; one of the top 3 can be chosen to write the whole next set or break ties). Switches let the NAS run them by itself:
   the quick check (in the night with the night shift on, else whenever the Tiiny is free), the Reference, Quality, the decision and the temperature test in an empty night shift, and **Gaps** (results
@@ -41,7 +41,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   📊 Statistics keeps every result (Installed on Tiiny: only the models on it now; Quality: the last three tests), the waits in your chats and how much of a chat the Tiiny reused; ⓘ shows every
   prompt word for word. With the NAS agent, tests run on the NAS, now or tonight.
 - **Night shift:** the NAS agent works through a night queue of tests, images, edits, videos and songs, sent with
-  🌙 Tonight (planned any time, without loading the model); it waits when the Tiiny is hot, and a job starts only
+  🌙 Tonight (planned any time, without loading the model). It waits when the Tiiny is hot, and a job starts only
   with at least 45 minutes of the night left. 🌙 with a number in the status bar opens the queue, the agent's version and the night shift's hours. Tap a job in the queue for what it will do (models, tasks, prompt) and
   about how long it takes, learnt from the jobs that finished; ✕ asks before taking one out. While a test runs on the
   NAS, the next one can be chosen and put in tonight's queue. Results in the app and a report in the morning. **Load ahead** (Settings → In the background) learns when you use which model; Suggest offers
@@ -66,7 +66,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇄ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.24; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.25; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent
@@ -80,7 +80,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   other pages (the main prompts even after the app closes) until ✕ clears it; 🌙 Tonight plans a job for the night shift
   without loading the model.
 - **NPU care:** no model is loaded while another one is writing; the log notes which models share the NPU, and a
-  new NPU fault makes the status bar pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, Read text (OCR), read aloud, reranker, Transcribe (ASR)), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back), and not while another model is loading or room is being made for one (5.8.55). Room is reckoned by what a model really takes where that is more than it registers (flux-3-image-klein: about 36%, shown as "really about 36%"); Always ready loads its largest model first; a load the Tiiny drops on a nearly full NPU opens a window with ↻ Make room (the helper, else the largest model, makes way and is loaded back after it), and the log sets the measured NPU memory beside the registered fill.
+  new NPU fault makes the status bar pulse red. Settings → Always ready keeps small models loaded when there's room (decision model, embedding, Read text (OCR), read aloud, reranker, Transcribe (ASR)), never while the NAS runs a test (a NAS that doesn't answer for 15 minutes no longer holds it back), and not while another model is loading or room is being made for one (5.8.55). Room is reckoned by what a model really takes where that is more than it registers (flux-3-image-klein: about 36%, shown as "really about 36%"); Always ready loads its largest model first. A load the Tiiny drops on a nearly full NPU opens a window with ↻ Make room (the helper, else the largest model, makes way and is loaded back after it), and the log sets the measured NPU memory beside the registered fill.
 - **Unlock:** after a restart the app unlocks the Tiiny with its password (or through the NAS over SSH).
 - **Tiiny power:** Restart and Power off from Settings (to switch it on again, press the Tiiny's power button).
   NPU faults the Tiiny reports (e.g. a PCIe transfer timeout) are logged and shown in the status panel; Activity →

@@ -96,16 +96,38 @@ object Alerts {
     /** True when the NAS agent tells the alerts ([agentTells] of the connectors now, with what is known of the agent). */
     fun agentTells(ctx: Context): Boolean = runCatching {
         val c = AutoStore(ctx).connectors()
-        agentTells(c.nasReady, c.ntfyUrl, NasAgent.featuresKnown(c))
+        val setUp = agentTells(c.nasReady, c.ntfyUrl, NasAgent.featuresKnown(c))
+        val silent = setUp && NasAgent.silent(c)
+        // Said once each way (5.8.76).
+        if (silent != saidSilent) {
+            saidSilent = silent
+            ApiLog.add(
+                if (silent) "Alerts: the NAS agent hasn't answered for 3 minutes; this phone tells the alerts until it does (heat with the app open or Stay connected, the NPU's load with the app open)."
+                else "Alerts: the NAS agent answers again and tells the alerts.",
+                "Device", isProblem = silent,
+            )
+        }
+        agentTells(c.nasReady, c.ntfyUrl, NasAgent.featuresKnown(c), silent)
     }.getOrDefault(false)
 
-    /** The agent tells when it is set up, has an ntfy address and says it knows alerts; not known yet: the phone does. */
-    fun agentTells(nasReady: Boolean, ntfyUrl: String, features: Set<String>?): Boolean =
-        nasReady && ntfyUrl.isNotBlank() && features != null && "alerts" in features
+    @Volatile private var saidSilent = false
+
+    /**
+     * The agent tells when it is set up, has an ntfy address and says it knows alerts; not known yet: the phone does.
+     * [silent]: the agent hasn't been reached for three minutes, so the phone tells meanwhile (5.8.76).
+     */
+    fun agentTells(nasReady: Boolean, ntfyUrl: String, features: Set<String>?, silent: Boolean = false): Boolean =
+        nasReady && ntfyUrl.isNotBlank() && features != null && "alerts" in features && !silent
+
+    /** With the app away (Stay connected): asks the agent, so a silent one is noticed there too. Off the main thread. */
+    fun askAgent(ctx: Context) {
+        val c = AutoStore(ctx).connectors()
+        if (agentTells(c.nasReady, c.ntfyUrl, NasAgent.featuresKnown(c))) runCatching { NasAgent.temps(c) }
+    }
 
     /** Who watches, for Settings. */
     fun whoWatches(agent: Boolean): String =
-        if (agent) "The NAS agent watches, also with the app closed, and tells you by ntfy. It reads every 15 s while the NPU works and every minute otherwise, so an alert can come up to a minute after its time."
+        if (agent) "The NAS agent watches, also with the app closed, and tells you by ntfy. It reads every 15 s while the NPU works and every minute otherwise, so an alert can come up to a minute after its time. If the agent doesn't answer for 3 minutes, this phone watches until it does."
         else "This phone watches: heat while the app is open and every 5 minutes with Stay connected, the NPU's load only while the app is open. With the NAS agent (2.9.20 or newer) and ntfy set up, the agent watches instead, also with the app closed."
 
     private var state = AlertMath.State()

@@ -159,16 +159,18 @@ internal fun translateSystem(language: String) = "Translate the user's text into
 
 /** The draft rewriters under the chat's ✎ button: their label and what the model is told. */
 val DRAFT_ACTIONS = listOf(
-    "Shorten" to "Make this message shorter and clearer. Keep every point that matters and the same language.",
-    "Reword" to "Reword this message so it reads better: clearer and more natural. Same meaning, same language, similar length.",
+    // A–Z, as every menu (5.8.76).
     "Fix spelling and grammar" to "Correct spelling, grammar and punctuation in this message. Change nothing else; same language.",
-    "More formal" to "Rewrite this message in a more formal, professional tone. Same meaning, same language.",
     "Friendlier" to "Rewrite this message in a warmer, friendlier tone. Same meaning, same language.",
+    "More formal" to "Rewrite this message in a more formal, professional tone. Same meaning, same language.",
+    "Reword" to "Reword this message so it reads better: clearer and more natural. Same meaning, same language, similar length.",
+    "Shorten" to "Make this message shorter and clearer. Keep every point that matters and the same language.",
 )
 
 /** Languages offered for translating an answer (named in English for the model). */
 val TRANSLATE_LANGUAGES = listOf(
-    "English", "German", "French", "Italian", "Spanish", "Portuguese", "Dutch", "Polish", "Czech", "Chinese", "Japanese",
+    // A–Z, as every menu (5.8.76).
+    "Chinese", "Czech", "Dutch", "English", "French", "German", "Italian", "Japanese", "Polish", "Portuguese", "Spanish",
 )
 
 /** Easy questions go to the helper only in chats up to this size: it reads the whole chat, which it hasn't cached. */

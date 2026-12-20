@@ -71,6 +71,30 @@ object Tools {
             .mapNotNull { it.optString("model_id").takeIf { s -> s.isNotBlank() } }.toSet()
     }
 
+    /**
+     * Where [id] stands in the Tiiny's running list ([run], the answer of /api/v1/models/running): "loaded" (running
+     * and at 100%), "loading" (listed but not there yet, or in a pending list), or null (not listed). Read as
+     * TiinyApi.catalog reads the same answer.
+     */
+    internal fun stateOf(run: JSONObject, id: String): String? {
+        val inst = run.optJSONObject("instances")
+        inst?.optJSONArray("running")?.let { a ->
+            for (i in 0 until a.length()) {
+                val o = a.optJSONObject(i) ?: continue
+                if (o.optString("model_id") == id) return if (o.optString("status") == "running" && o.optDouble("progress", 100.0) >= 100.0) "loaded" else "loading"
+            }
+        }
+        for (a in listOfNotNull(inst?.optJSONArray("pending"), run.optJSONArray("pending"))) for (i in 0 until a.length()) {
+            val p = a.opt(i)
+            if ((p as? JSONObject)?.optString("model_id") == id || p == id) return "loading"
+        }
+        return null
+    }
+
+    /** [stateOf] asked now; null also when the Tiiny can't be asked. */
+    fun stateNow(c: DeviceClient, id: String, log: Boolean = false): String? =
+        runCatching { stateOf(c.request("GET", "/api/v1/models/running", null, 15, log = log).json(), id) }.getOrNull()
+
     fun waitLoaded(c: DeviceClient, model: String, p: Progress, limitMs: Long = 420_000) {
         val until = System.currentTimeMillis() + limitMs // the biggest models take about 2 minutes
         while (System.currentTimeMillis() < until) {
@@ -81,8 +105,33 @@ object Tools {
             LoadStream.reason(model)?.let { why -> throw MediaException("${short(model)} wasn't loaded: $why.") }
             Thread.sleep(3_000)
         }
-        throw MediaException("${short(model)} didn't finish loading.")
+        throw MediaException("${short(model)} $NOT_FINISHED")
     }
+
+    internal const val NOT_FINISHED = "didn't finish loading."
+
+    /**
+     * Is a failed load worth one more try with a model unloaded (5.8.76)? Only when more room can help: its start
+     * failed for lack of NPU memory ([shortOfMemory], from the load stream), or it hung until the wait ran out. Not
+     * when you unloaded it yourself, the Tiiny refused it for another reason, or the connection was lost: until then
+     * any of these cost the biggest other model.
+     */
+    internal fun worthRetry(message: String?, shortOfMemory: Boolean): Boolean = shortOfMemory || message?.endsWith(NOT_FINISHED) == true
+
+    /**
+     * What goes for a load of [target] that hung or failed for lack of memory: the first in [roomOrder] among
+     * [loaded] (the helper, then the decision model, the other small models, the main chat models) that takes
+     * [HUNG_FROM] % of the NPU or more, since a model of a percent or two frees too little to matter; none that big:
+     * the first with any share. null: nothing else is loaded. As the NAS agent (first_to_go, 2.9.25).
+     */
+    internal fun firstToGo(loaded: Map<String, Double>, target: String, roles: Roles = roles(), never: Set<String> = emptySet()): String? {
+        val others = loaded - target
+        // Everything that has a share, in the order it would go.
+        val order = roomOrder(others, others.filterKeys { it !in never }.values.sum() - 1e-6, roles, never = never)
+        return order.firstOrNull { (others[it] ?: 0.0) >= HUNG_FROM } ?: order.firstOrNull()
+    }
+
+    internal const val HUNG_FROM = 10.0
 
     /**
      * Who is who among the loaded models, kept up to date by MainViewModel: the helper (while on), the decision
@@ -160,10 +209,19 @@ object Tools {
     /** A creation in Chat doesn't fit beside the models that must stay loaded (the chat model): nothing was unloaded. */
     class NoRoomBeside(message: String) : Exception(message)
 
-    /** Asks the Tiiny to load [id] (after any answer being written); [wait]: until it's loaded. */
-    fun launch(c: DeviceClient, id: String, p: Progress, wait: Boolean = true) {
+    /**
+     * Asks the Tiiny to load [id] (after any answer being written); [wait]: until it's loaded. [again]: a second try
+     * right after this model was stopped, sent whatever the list still says. Otherwise no load is sent for a model
+     * that is loaded or loading already (5.8.76; 5.8.75 did this for the Load button only): a loading one is waited for.
+     */
+    fun launch(c: DeviceClient, id: String, p: Progress, wait: Boolean = true, again: Boolean = false) {
         RoomHold.awaitSwap() // not into models being rearranged by ↻ Make room (5.8.58)
         NpuGate.awaitQuiet(id)
+        if (!again) stateNow(c, id)?.let { state ->
+            ApiLog.add("${short(id)} is ${if (state == "loaded") "already loaded" else "loading already"}: no load sent.", "Models", isProblem = false)
+            if (wait && state == "loading") waitLoaded(c, id, p)
+            return
+        }
         // By the streaming route (5.8.72): it gives the Tiiny's reason when a load fails. No such route, or not
         // reached before any event: the plain route. A refusal is said at once (5.8.73: it was silent).
         val start = runCatching { LoadStream.start(c, id) }.getOrNull()
@@ -226,7 +284,16 @@ object Tools {
      */
     fun makeRoom(c: DeviceClient, target: String, p: Progress, protect: Set<String>? = null, stay: Set<String> = emptySet()): List<String> {
         Work.model(target) // the job this belongs to works with this model from here on
-        if (target in runningIds(c)) return emptyList()
+        // Loaded: nothing to do. Loading already (Always ready or a tap started it): waited for, no second load
+        // (5.8.76: it counted as loaded the moment it was listed, and the job began before the model was there).
+        when (stateNow(c, target, log = true)) {
+            "loaded" -> return emptyList()
+            "loading" -> {
+                p.update("Waiting for ${short(target)}: it is loading already", null)
+                waitLoaded(c, target, p)
+                return emptyList()
+            }
+        }
         val unloaded = ArrayList<String>()
         for (round in 0 until 4) {
             val plan = c.request("GET", "/api/v1/models/${c.quote(target)}/unload_candidate", null, 30)
@@ -290,24 +357,22 @@ object Tools {
         try {
             waitLoaded(c, target, p, LOAD_PATIENCE_MS)
         } catch (e: MediaException) {
-            // As the NAS agent does: a load that hangs beside the others (the NPU full to the last percent) is tried
-            // again once, with the biggest other model unloaded (it comes back afterwards like the rest).
+            // One more try with a model unloaded, as the NAS agent does, but only where room can help (5.8.76, see
+            // worthRetry), and what goes is the first in the one room order of 10% or more: the helper, not the biggest other model
+            // (19 Dec 2026: d3-lite's start failed beside the helper and DaisyRose and worked once the helper was out).
             check(p)
-            val big = try {
-                val list = c.request("GET", "/api/v1/models/running", null, 15, log = false).json()
-                    .optJSONObject("instances")?.optJSONArray("running") ?: JSONArray()
-                (0 until list.length()).mapNotNull { list.optJSONObject(it) }
-                    .filter { it.optString("model_id").let { id -> id.isNotBlank() && id != target && id !in protect } && it.optString("status") == "running" }
-                    .maxByOrNull { it.optDouble("npu_usage", 0.0) }?.optString("model_id")
+            if (!worthRetry(e.message, LoadStream.shortOfMemory(target))) throw e
+            val out = try {
+                firstToGo(loadedNow(c), target, never = protect)
             } catch (x: Exception) {
                 null
             } ?: throw e
-            ApiLog.add("${short(target)} didn't finish loading in ${LOAD_PATIENCE_MS / 60_000} min beside the others: unloading ${short(big)} and trying again.", "Models", isProblem = true)
-            p.update("Unloading ${short(big)} (the load hung)", null)
+            ApiLog.add("${short(target)} didn't load beside the others (${e.message}): unloading ${short(out)} (first in the room order among the models of 10% or more) and trying once more.", "Models", isProblem = true)
+            p.update("Unloading ${short(out)} (for the load)", null)
             stop(c, target)
-            stop(c, big)
-            unloaded.add(big)
-            launch(c, target, p, wait = false)
+            stop(c, out)
+            unloaded.add(out)
+            launch(c, target, p, wait = false, again = true)
             waitLoaded(c, target, p)
         }
     }

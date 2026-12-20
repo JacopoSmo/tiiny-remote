@@ -39,7 +39,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.9.24"
+VERSION = "2.9.25"
 DATA = os.environ.get("DATA_DIR", "/data")
 # The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
 # AGENT_TOKEN from docker-compose.yml (2.9.0).
@@ -264,7 +264,7 @@ def load_log():
 # The agent is one program in several files (2.9.3): parts/*.py, run here in this order, in this file's namespace, so
 # every name is shared as when it was one file (and the tests' patches of agent.<name> still reach every part). Only
 # files from the image are run: the folder beside this file, which the agent's user can't write to.
-PARTS = ("store", "sources", "model", "jobs", "tests", "make", "research", "decision", "load_ahead", "link", "watch", "api")
+PARTS = ("store", "sources", "model", "jobs", "tests", "make", "research", "decision", "run", "load_ahead", "link", "watch", "api")
 _HERE = os.path.dirname(os.path.abspath(__file__))
 for _part in PARTS:
     _path = os.path.join(_HERE, "parts", _part + ".py")

@@ -446,7 +446,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             enabled = toSet.isNotEmpty(),
             modifier = Modifier.whyOff(off(toSet.isEmpty() to "Tick models marked \"🎛 split works\" in the list first: they have no Sampling values of their own.")),
         ) { BtnLabel("Apply temperature settings" + if (toSet.isEmpty()) "" else ": " + count(toSet.size, "model"), symbol = "🎛", note = "Set thinking 0.93 and answer 0.7 for long tasks on every ticked model marked \"split works\"; Undo follows") }
-        TonightButton(onClick = { t.temperatureOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty())
+        TonightButton(onClick = { t.temperatureOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty(), whyNot = "Pick models first.")
         if (undo.isNotEmpty()) TextButton(onClick = {
             for (id in undo) if (Sampling.own(id) == Sampling.LONG) Sampling.set(id, null)
             ApiLog.add("Temperature settings taken back for ${undo.size} model(s): the model card's values again", "Test")

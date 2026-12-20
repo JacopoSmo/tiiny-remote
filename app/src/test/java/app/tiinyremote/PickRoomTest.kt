@@ -78,4 +78,44 @@ class PickRoomTest {
         // The decision model before the helper: 7 of 7 such reloads held on 17 and 18 Dec; beside the loaded helper 0 of 3.
         assertEquals(listOf(d3, helper), Tools.backOrder(listOf(helper, d3), loaded, roles))
     }
+
+    @Test fun aFailedLoadIsTriedAgainOnlyWhereRoomHelps() {
+        // 19 Dec 2026, d3-lite: the start failed for lack of NPU memory.
+        assertEquals(true, Tools.worthRetry("d3-lite wasn't loaded: it failed to start: the Tiiny couldn't load it into NPU memory (\"Failed to load model from memory\").", shortOfMemory = true))
+        // It hung until the wait ran out.
+        assertEquals(true, Tools.worthRetry("d3-lite ${Tools.NOT_FINISHED}", shortOfMemory = false))
+        // Unloaded by hand while it loaded, refused for another reason, or the connection lost: no model is unloaded for it.
+        assertEquals(false, Tools.worthRetry("d3-lite wasn't loaded: it was unloaded while it was loading.", shortOfMemory = false))
+        assertEquals(false, Tools.worthRetry("d3-lite wasn't loaded: the model is not downloaded.", shortOfMemory = false))
+        assertEquals(false, Tools.worthRetry("The Tiiny can't be reached right now.", shortOfMemory = false))
+        assertEquals(false, Tools.worthRetry(null, shortOfMemory = false))
+    }
+
+    @Test fun whatGoesForTheRetryIsTheFirstInTheRoomOrder() {
+        // The helper, not DaisyRose (the biggest): d3-lite loaded on 19 Dec once the helper was out.
+        assertEquals(helper, Tools.firstToGo(loaded, d3, roles))
+        // No helper to go: the small ones come first in the order, but a model of a few percent frees too little
+        // for a load that hung, so the main model goes. The model being loaded is never the one.
+        assertEquals(daisy, Tools.firstToGo(loaded - helper, d3, noHelper))
+        // A model that must stay (Keep chat model) is passed over.
+        assertEquals(helper, Tools.firstToGo(loaded, d3, roles, never = setOf(daisy)))
+        assertEquals(parakeet, Tools.firstToGo(loaded - helper, d3, noHelper, never = setOf(daisy)))   // only small ones left: the largest
+        // Nothing else loaded: nothing goes.
+        assertEquals(null, Tools.firstToGo(mapOf(d3 to 7.0), d3, roles))
+    }
+
+    @Test fun loadedLoadingOrNotListed() {
+        // The Tiiny's running list as the app reads it: instances.running with a status and a progress, and the pending lists.
+        val run = org.json.JSONObject(
+            """{"running":["$daisy"],"pending":["$parakeet"],"instances":{"running":[
+               {"model_id":"$daisy","status":"running","progress":100,"npu_usage":56},
+               {"model_id":"$d3","status":"loading","progress":40,"npu_usage":7}],"pending":[{"model_id":"$helper"}]}}""",
+        )
+        assertEquals("loaded", Tools.stateOf(run, daisy))
+        assertEquals("loading", Tools.stateOf(run, d3))        // listed, not there yet
+        assertEquals("loading", Tools.stateOf(run, helper))    // pending, as an object
+        assertEquals("loading", Tools.stateOf(run, parakeet))  // pending, as a name
+        assertEquals(null, Tools.stateOf(run, "Qwen/Qwen3-Embedding-0.6B"))
+        assertEquals(null, Tools.stateOf(org.json.JSONObject("{}"), daisy))
+    }
 }

@@ -1244,7 +1244,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val d = try {
                 withContext(Dispatchers.IO) {
-                    runCatching { DecisionTest.decide(client(), decider!!.id, text.trim(), timeoutSec = 5) }.getOrNull()
+                    runCatching { DecisionTest.decide(client(), decider!!.id, text.trim(), timeoutSec = 5) }
+                        .onFailure { e -> ApiLog.add(DecisionTest.skipped(decider!!.name, 5, e, "the chat model answers, and its depth is asked again or the app's own rule"), "Chat", isProblem = false) }
+                        .getOrNull()
                 }
             } finally {
                 _busyChats.update { it - id }
@@ -1397,6 +1399,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                             val byD3 = decided ?: if (decider != null && question.isNotBlank()) try {
                                 DecisionTest.d3(c, decider.id, toDecide, timeoutSec = 5).first
                             } catch (e: Exception) {
+                                ApiLog.add(DecisionTest.skipped(decider.name, 5, e, if (helper != null && cfg.autoAsksHelper) "the helper" else "the app's own rule"), "Chat", isProblem = false)
                                 null
                             } else null
                             val asked = byD3 ?: if (helper != null && cfg.autoAsksHelper && question.isNotBlank()) try {

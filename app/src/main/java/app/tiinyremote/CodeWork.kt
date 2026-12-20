@@ -662,7 +662,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                         tm == "none" -> "off"
                         // Auto never thinks less than Mid here: work on code isn't small talk (issue #1: a Build picked
                         // Low and thought past its 16k room).
-                        depth == "auto" -> (decider?.let { d -> runCatching { DecisionTest.d3(c, d, text, timeoutSec = 5).first }.getOrNull() }
+                        depth == "auto" -> (decider?.let { d -> runCatching { DecisionTest.d3(c, d, text, timeoutSec = 5).first }.onFailure { e -> ApiLog.add(DecisionTest.skipped(d.substringAfterLast('/'), 5, e, if (helper != null) "the helper" else "the app's own rule"), "Code", isProblem = false) }.getOrNull() }
                             ?: helper?.let { h -> runCatching { DecisionTest.helper(c, h, text, timeoutSec = 10) }.getOrNull() }
                             ?: autoDepth(text)).let { if (it == "low" || it == "off") "medium" else it }
                             .also { ApiLog.add("Code: thinking on Auto: ${DEPTH_LABELS[it]} for this request", "Code") }

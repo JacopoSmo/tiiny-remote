@@ -9,7 +9,8 @@ are shared as when the agent was one file. Run agent.py, not this.
 
 # How long a load may take before the agent makes more room and tries again. 100% of the NPU loads and works (30 Nov:
 # Arete + Qwen3.5-9B + d3-lite + the small ones), but Sage 48% + Qwen3.8 52% once never finished: so no rule on the
-# share, only this: a load that hangs gets the biggest other model unloaded (small ones, under 10%, stay) and once more.
+# share, only this: a load that hangs gets one other model unloaded, the first in the room order that takes 10% or
+# more (2.9.25; the biggest other until then), and once more.
 LOAD_PATIENCE_S = 5 * 60
 
 
@@ -128,19 +129,23 @@ def back_order(models, sizes=None, role=None):
     return sorted((m for m in models if m not in last and m not in main), key=by_size) + main + last
 
 
-def biggest_other(model):
-    """The loaded model (not [model]) with the biggest NPU share, 10% or more; None if there's none. The app's helper
-    and d3 only if nothing else is that big."""
+def first_to_go(model, shares=None, role=None):
+    """The loaded model (not [model]) that goes for a load that hung (2.9.25): the first in the one room order (the
+    helper, then the decision model, the other small models the largest first, the main chat models) that takes 10%
+    of the NPU or more, since a model of a percent or two frees too little to matter; none that big: the first with
+    any share. None if nothing loaded beside [model] has a share. (Until 2.9.24: the biggest other model, the helper
+    and d3 last, the opposite of the order everything else goes by. On 19 Dec 2026 a small model's start failed
+    until the helper was out.)"""
     try:
-        shares = shares_other(model)
-        keep = keep_ids()
-        rest = {k: v for k, v in shares.items() if k not in keep and v >= 10}
-        if rest:
-            return max(rest, key=rest.get)
-        k = max(shares, key=shares.get) if shares else None
-        return k if k and shares[k] >= 10 else None
+        shares = shares_other(model) if shares is None else shares
+        # Everything that has a share, in the order it would go.
+        order = room_order(shares, sum(shares.values()) - 1e-6, *(roles(shares) if role is None else role))
+        return next((k for k in order if shares[k] >= HUNG_FROM), order[0] if order else None)
     except Exception:
         return None
+
+
+HUNG_FROM = 10  # % of the NPU: what a load that hung has unloaded is at least this big, where such a model is loaded
 
 
 RUNNING_SEEN = {}  # the Tiiny's address -> (when asked, the loaded models): shared by the watchers (2.9.5)

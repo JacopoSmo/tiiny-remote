@@ -20,4 +20,10 @@ class TelemetryPaceTest {
         assertEquals(15, d.fastSec)
         assertEquals(0, Telemetry.parse("""{"cols":["t"],"every_s":60,"rows":[],"on":true}""").fastSec)
     }
+
+    @Test fun anOpenGraphReadsAgainAtTheAgentsPace() {
+        assertEquals(60_000L, Telemetry.refreshMs(60))     // the last hour: a row a minute
+        assertEquals(30_000L, Telemetry.refreshMs(15))     // never faster than every 30 s
+        assertEquals(300_000L, Telemetry.refreshMs(900))   // a thinned week: every 5 minutes is enough
+    }
 }

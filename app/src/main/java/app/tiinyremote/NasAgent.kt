@@ -146,6 +146,19 @@ object NasAgent {
     const val TOKEN_WHY = "The token has a space or line break in it: that looks like the command, not the token. Run the " +
         "command on the NAS and paste only the line it prints."
 
+    /** Since when the agent at an address hasn't been reached (cleared by its next answer); for [silent]. */
+    private val unreachedSince = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    internal const val SILENT_MS = 3 * 60_000L
+
+    /** Not reached for [SILENT_MS] or more. */
+    internal fun silentFor(unreachedSince: Long?, now: Long): Boolean = unreachedSince != null && now - unreachedSince >= SILENT_MS
+
+    /**
+     * The agent hasn't been reached for three minutes (5.8.76): the phone then tells the alerts itself. Before, the
+     * phone stayed quiet for as long as it had once learnt that the agent tells them, also with the NAS switched off.
+     */
+    fun silent(c: Connectors): Boolean = silentFor(unreachedSince[c.nasUrl.trim()], System.currentTimeMillis())
+
     private fun call(c: Connectors, method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 15, log: Boolean = true, goneOk: Boolean = false): Pair<Int, String> {
         val base = c.nasUrl.trim().trimEnd('/')
         val conn = open(c, method, path, timeoutSec)
@@ -157,6 +170,7 @@ object NasAgent {
                 conn.outputStream.use { it.write(body.toString().toByteArray()) }
             }
             val code = conn.responseCode
+            unreachedSince.remove(c.nasUrl.trim()) // it answered, whatever it said
             val text = (if (code >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
             // Deleting what is gone already isn't a failure (5.8.44: a second tap on ✕ was logged as one).
             if (code == 404 && goneOk) {
@@ -190,6 +204,7 @@ object NasAgent {
             // With how long it took (5.8.29): about 8 s is the connection not coming about, the request's own limit
             // ($timeoutSec s here) is the agent taking the request and not answering in time.
             if (log) ApiLog.add("NAS agent: $method $path -> ${e.javaClass.simpleName}: ${e.message} (after ${(System.currentTimeMillis() - began) / 1000} s; limit $timeoutSec s)", "Automate", isProblem = true)
+            unreachedSince.putIfAbsent(c.nasUrl.trim(), System.currentTimeMillis())
             throw MediaException("The NAS agent can't be reached at $base (${e.message ?: e.javaClass.simpleName}). Is the address right, and the container running?")
         } finally {
             conn.disconnect()
@@ -488,7 +503,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.24"
+    const val NEWEST = "2.9.25"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)
@@ -711,7 +726,7 @@ data class NasTemps(
 }
 
 /**
- * The agent's temperature reading, fetched at most once a minute while the app watches the Tiiny, and every 20 s
+ * The agent's temperature reading, fetched at most once a minute while the app watches the Tiiny, and every 15 s
  * while the NPU is [busy] (5.8.37: a short answer passed without the number moving).
  */
 object NasTempsCache {
@@ -720,7 +735,8 @@ object NasTempsCache {
 
     fun get(busy: Boolean = false, connectors: () -> Connectors): NasTemps? {
         val now = System.currentTimeMillis()
-        if (now - at > if (busy) 20_000 else 60_000) {
+        // The agent's own pace (5.8.76): it reads every 15 s while the NPU works; the app still fetched every 20.
+        if (now - at > if (busy) 15_000 else 60_000) {
             at = now
             last = runCatching { connectors().takeIf { it.nasReady }?.let { NasAgent.temps(it, busy = busy) } }.getOrNull()
         }

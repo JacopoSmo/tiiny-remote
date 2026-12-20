@@ -339,10 +339,13 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
 }
 
 @Composable
-internal fun Chips(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+internal fun Chips(options: List<Pair<String, String>>, selected: String, notes: Map<String, String> = emptyMap(), onSelect: (String) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for ((value, label) in options) {
-            FilterChip( /* value chip */ selected = value == selected, onClick = { onSelect(value) }, label = { Text(label) })
+            // [notes]: a long-press note per choice (5.8.76), for choices that may show a pictogram alone; plain values
+            // (a size, a length) need none: their row says what they are.
+            FilterChip( /* value chip */ selected = value == selected, onClick = { onSelect(value) }, label = { Text(label) },
+                modifier = notes[value]?.let { Modifier.hint(it) } ?: Modifier)
         }
     }
 }
@@ -488,6 +491,7 @@ internal fun RunPanel(
                     }
                 },
                 enabled = tonightReady,
+                whyNot = "Fill in what's needed above first.",
                 modifier = Modifier.fillMaxWidth(),
             )
             // While it waits: the message and the queue; running: its step; done: gone from the queue, so it says so.

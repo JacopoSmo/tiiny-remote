@@ -61,6 +61,9 @@ object Telemetry {
      */
     class Alarm(val at: Long, val end: Long?, val kind: String, val limit: Double, val peak: Double)
 
+    /** How long until an open graph reads again: the agent's own step for the span shown, between 30 s and 5 minutes. */
+    fun refreshMs(everySec: Int): Long = everySec.coerceIn(30, 300) * 1000L
+
     class Data(val rows: List<Row>, val everySec: Int, val on: Boolean, val faults: List<Fault> = emptyList(), val alarms: List<Alarm> = emptyList(),
         /** The agent's pace while the NPU is busy, in seconds (agent 2.9.21); 0 from an older agent: a minute always. */
         val fastSec: Int = 0)
@@ -219,6 +222,12 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
             why = e.message ?: "The NAS agent didn't answer."
         }
         loading = false
+        // While it is open, the graph follows the agent (5.8.76: it showed what was there when it opened): read again
+        // at the pace the agent says it keeps for this span, 30 s at the least. A reading that fails changes nothing.
+        while (data != null) {
+            kotlinx.coroutines.delay(Telemetry.refreshMs(data?.everySec ?: 60))
+            runCatching { withContext(Dispatchers.IO) { NasAgent.telemetry(AutoStore(ctx).connectors(), hours) } }.getOrNull()?.let { data = it }
+        }
     }
     ScaledAlertDialog(
         onDismissRequest = onClose,
@@ -237,7 +246,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                 why?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 data?.let { d ->
                     if (d.rows.isEmpty()) Text(
-                        if (on) "Nothing read yet in this time. The NAS agent reads once a minute (every 15 seconds while the NPU is busy) while the Tiiny is on and unlocked." else "Telemetry is switched off.",
+                        if (on) "Nothing read yet in this time. The NAS agent reads once a minute (every 15 seconds while the NPU is busy, every 5 minutes with nothing loaded) while the Tiiny is on and unlocked." else "Telemetry is switched off.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     ) else {
                         // One graph (5.8.31; five before): each curve switched on or off by its chip, your choice kept.
@@ -312,7 +321,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                         on = it
                         Telemetry.setOn(ctx, it)
                         AppScope.launch(Dispatchers.IO) { runCatching { NasAgent.push(ctx) } }
-                    }, modifier = Modifier.hint("Have the NAS agent read the Tiiny's status once a minute, and every 15 seconds while the NPU is busy"))
+                    }, modifier = Modifier.hint("Have the NAS agent read the Tiiny's status once a minute: every 15 seconds while the NPU is busy, every 5 minutes with nothing loaded"))
                 }
                 // What the agent itself says (it may not have got the phone's switch yet, e.g. when it was away).
                 data?.let { d -> if (!loading && d.on != on) Explain("The NAS agent still has it ${if (d.on) "on" else "off"}: your change reaches it when it next answers. Close and open this to check.") }

@@ -43,7 +43,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /** Languages for Translate (named in English for the model), the chat's list and a few more. */
-private val LANGUAGES = (TRANSLATE_LANGUAGES + listOf("Arabic", "Greek", "Hindi", "Korean", "Russian", "Swedish", "Turkish", "Ukrainian"))
+private val LANGUAGES = (TRANSLATE_LANGUAGES + listOf("Arabic", "Greek", "Hindi", "Korean", "Russian", "Swedish", "Turkish", "Ukrainian")).sorted() // A–Z, as every menu (5.8.76)
     .distinct().sorted()
 
 /**
@@ -157,6 +157,11 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         Chips(
             listOf("photo" to choiceLabel("📷", "Photo"), "voice" to choiceLabel("👂", "Speech"), "text" to choiceLabel("Aa", "Text")),
             mode,
+            notes = mapOf(
+                "photo" to "Photo: the text in an image is read and translated",
+                "voice" to "Speech: a recording or an audio file is written down and translated",
+                "text" to "Text: what you type, or a document's text, is translated",
+            ),
         ) { mode = it; st.setSetting("translate.mode", it); result = null; error = null }
         // The models this translation uses (5.8.53), fitting the source; "Automatic" is how it chose before.
         // A model that isn't loaded is loaded for the job, and your models go back afterwards.

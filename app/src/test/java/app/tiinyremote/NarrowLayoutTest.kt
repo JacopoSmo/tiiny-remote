@@ -33,8 +33,9 @@ import org.robolectric.annotation.GraphicsMode
  *  - squeezed: a text of some length left so little width that it breaks into four lines or more;
  *  - cut: a button's word that ends in … or is broken across lines. (A word clipped without … can't be told here:
  *    the layout's own "overflow" mark is set for nearly every text in this test's text measuring.)
- * Menus and windows: the second test opens each from its button (5.8.44). Not covered: the app's own Size setting,
- * and windows that open only from inside another window.
+ * Menus and windows: the second test opens each from its button (5.8.44). The pages are measured a second time with
+ * Labels on "Words only" (5.8.76). Not covered: "Pictograms only", the app's own Size setting, windows that open only
+ * from inside another window, and screens that need content of their own (a project's preview, a chat with messages).
  * Real text measuring (GraphicsMode NATIVE), else widths mean nothing.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -136,8 +137,8 @@ class NarrowLayoutTest {
         return out.distinct()
     }
 
-    @Test
-    fun everyPageOnANarrowPhone() {
+    /** Every page, with a search typed in where there is one, and the Store: what is squeezed or cut, and the SEEN lines. */
+    private fun pageFaults(): List<String> {
         val found = ArrayList<String>()
         val pages = listOf(0 to "Models", 1 to "Create", 2 to "Chat", 3 to "Activity", 4 to "Settings", 5 to "Automate", 6 to "Gallery", 7 to "Translate", 8 to "Code", 9 to "Start", 10 to "Test")
         for ((tab, name) in pages) {
@@ -161,6 +162,12 @@ class NarrowLayoutTest {
                 found += faults("Models, Store, searching")
             }
         }
+        return found
+    }
+
+    @Test
+    fun everyPageOnANarrowPhone() {
+        val found = pageFaults()
         val seen = found.filter { it.startsWith("SEEN ") }.distinct()
         val bad = found.filter { !it.startsWith("SEEN ") }.distinct()
         println("NarrowLayoutTest found ${bad.size}:\n" + (bad + seen).joinToString("\n") { "NARROW| $it" })
@@ -168,6 +175,18 @@ class NarrowLayoutTest {
         assertEquals("The sample models' count lines weren't shown: $seen", true, seen.any { "Store" in it } && seen.any { it.startsWith("SEEN Models:") || it.startsWith("SEEN Models, searching") })
         assertEquals("The status bar's sample figures weren't shown: $seen", true, seen.any { "memory line" in it })
         assertEquals("Texts squeezed or cut on a narrow phone:\n" + (bad + seen).joinToString("\n"), 0, bad.size)
+    }
+
+    /**
+     * The same pages with Settings → Labels on "Words only" (5.8.76): no pictograms, so every button is at its widest.
+     * Until then only the setting the app starts with (pictogram and word) was measured.
+     */
+    @Test
+    fun everyPageWithWordsOnly() {
+        ctx.getSharedPreferences("tiiny_remote", android.content.Context.MODE_PRIVATE).edit().putString("labels", "words").commit()
+        val bad = pageFaults().filter { !it.startsWith("SEEN ") }.distinct()
+        println("NarrowLayoutTest, words only, found ${bad.size}:\n" + bad.joinToString("\n") { "NARROWWORDS| $it" })
+        assertEquals("Texts squeezed or cut on a narrow phone with Labels on Words only:\n" + bad.joinToString("\n"), 0, bad.size)
     }
 
     /** A button's words: its own text and description, and those of what is inside it. */

@@ -29,6 +29,15 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.76" to listOf(
+            Item("🏷", "Every chip says what it is", "A long press on a chip names it: the six filters in Models, Learn in Code (it showed Ask's note), Photo, Speech and Text in Translate, the tools in the Gallery, and the switches in Chat.", "models", "Models"),
+            Item("🌙", "Tonight says why it is off", "Greyed because nothing is ticked or filled in? A tap says so, in seven places. With Pictograms only it no longer shows its word just while it is off."),
+            Item(SIGN_PLAY, "A load that failed: the right second try", "Only when room can help (the start failed for lack of NPU memory, or the load hung), and what is unloaded for it is the helper first, as everywhere, not the biggest model. A job whose model is loading already waits for it.", "models", "Models"),
+            Item("🔒", "The look-alike Wi-Fi check, everywhere", "The live NPU feed, streamed speech and Unlock now wait for your answer too before the key is sent.", "settings", "Settings"),
+            Item("🔔", "Alerts when the NAS agent is silent", "If the agent doesn't answer for 3 minutes, this phone tells the alerts until it does.", "settings", "Settings"),
+            Item("📈", "Telemetry follows", "The open graph reads again by itself, and the status bar's temperature comes every 15 s while the NPU works (20 before).", "activity", "Activity"),
+            Item(SIGN_ACTIVITY, "A to Z, and narrow screens", "Voices, music kinds, draft actions, languages and Code's project menu are in A to Z order. The Console's buttons, the Gallery picker's and the backups' go on the next line when they don't fit."),
+        ),
         "5.8.75" to listOf(
             Item(SIGN_PLAY, "A second tap on Load", "A model that is already loaded or still loading says so; no second load is sent.", "models", "Models"),
             Item("🎯", "Always ready waits after a failed start", "When a model's start failed for lack of free NPU memory, Always ready doesn't load it again until a model is unloaded or more memory is free. It had tried 30 s later and failed again.", "models", "Models"),
@@ -161,7 +170,7 @@ object WhatsNew {
             Item("🧊", "3D: a face limit no longer stops Hunyuan3D-2.1", "Its simplify stage got no model to work on; the app now hands it on, and the log says what each stage passes to the next.", "create", "Create"),
         ),
         "5.8.50" to listOf(
-            Item("🎬", "Videos show their picture", "MiniMax-H3-Turbo's clips played black with sound. The app has its own player now: tap a video to pause or play it.", "gallery", "Gallery"),
+            Item("🎬", "Videos show their image", "MiniMax-H3-Turbo's clips played black with sound. The app has its own player now: tap a video to pause or play it.", "gallery", "Gallery"),
             Item("🎬", "Video: Format, Resolution, Length", "Choose Square, Tall or Wide, then 480p or 768p; Length shows seconds and frames.", "create", "Create"),
             Item("⇓", "Save to phone in the Gallery", "In a result's full view, and for several marked ones at once.", "gallery", "Gallery"),
         ),
