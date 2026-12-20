@@ -194,8 +194,13 @@ internal suspend fun StudioViewModel.endHold(why: String) {
     var later = false
     withContext(Dispatchers.IO) {
         // Not into a job that has the Tiiny right now: after it.
+        // [mine]: this took the Tiiny's "busy" mark itself. After 30 minutes of waiting it goes on without it, and then
+        // leaves the mark alone at the end (5.8.77: it cleared the mark of the job it had waited for, so a second job
+        // could start on top of that one).
         var waited = 0
-        while (!deviceBusy.compareAndSet(false, true)) { Thread.sleep(2_000); waited += 2; if (waited > 1800) break }
+        var mine = deviceBusy.compareAndSet(false, true)
+        while (!mine && waited <= 1800) { Thread.sleep(2_000); waited += 2; mine = deviceBusy.compareAndSet(false, true) }
+        if (!mine) ApiLog.add("Chat: another job has had the Tiiny for 30 minutes; ${h.model.substringAfterLast('/')} is put back beside it", "Chat")
         try {
             // A next creation began meanwhile and is asked about now: what this one had out is put back with it.
             if (makeHold.value != null) {
@@ -212,7 +217,7 @@ internal suspend fun StudioViewModel.endHold(why: String) {
                 setStatus(h.chat, "")
                 NpuGate.creating = false
             }
-            deviceBusy.set(false)
+            if (mine) deviceBusy.set(false)
         }
     }
 }

@@ -514,6 +514,7 @@ internal fun RunPanel(
             }
         }
     }
+    if (mine?.stopped == true) Text("Stopped by you. What is filled in above stays.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     mine?.error?.let {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {

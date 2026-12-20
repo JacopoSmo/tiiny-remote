@@ -30,7 +30,8 @@ object DocText {
 
     private val TEXT_EXT = setOf("txt", "md", "csv", "tsv", "json", "xml", "srt", "vtt", "log")
     private val HTML_EXT = setOf("html", "htm", "xhtml")
-    private val ZIP_EXT = setOf("docx", "docm", "pptx", "ppsx", "xlsx", "xlsm", "odt", "odp", "ods", "epub")
+    private val OFFICE_EXT = setOf("docx", "docm", "pptx", "ppsx", "xlsx", "xlsm")
+    private val ZIP_EXT = setOf("odt", "odp", "ods", "epub")
 
     fun open(ctx: Context, uri: Uri): TextSource {
         var name = "document"
@@ -47,7 +48,9 @@ object DocText {
                 TextSource.Picture(name, Inputs.image(ctx, uri))
             // Word, PowerPoint and Excel by the reader Chat uses (5.8.28: this one read only an .xlsx's texts, not its
             // numbers, and left out footnotes).
-            ext in setOf("docx", "pptx", "xlsx") -> Docs.read(ctx, uri).let { f -> TextSource.Document(name, f.full ?: f.text) }
+            // 5.8.77: their macro and show variants too (.docm, .ppsx, .xlsm went to the older reader below: an .xlsm
+            // without its numbers, a .docm without its footnotes).
+            ext in OFFICE_EXT -> Docs.read(ctx, uri).let { f -> TextSource.Document(name, f.full ?: f.text) }
             else -> try {
                 val bytes = ctx.contentResolver.openInputStream(uri)?.use { Inputs.readCapped(it, 60L * 1024 * 1024, "That document") }
                     ?: throw MediaException("Couldn't read that file.")
@@ -99,9 +102,6 @@ object DocText {
                 val e = z.nextEntry ?: break
                 val n = e.name
                 val wanted = when (ext) {
-                    "docx", "docm" -> n == "word/document.xml"
-                    "pptx", "ppsx" -> Regex("ppt/slides/slide\\d+\\.xml").matches(n)
-                    "xlsx", "xlsm" -> n == "xl/sharedStrings.xml"
                     "epub" -> Regex(".*\\.x?html?", RegexOption.IGNORE_CASE).matches(n)
                     else -> n == "content.xml"
                 }
@@ -115,11 +115,11 @@ object DocText {
         return parts.values.joinToString("\n\n") { if (ext == "epub") html(it) else xml(it) }
     }
 
-    /** Office XML to text: paragraphs, rows and slides become lines. */
+    /** OpenDocument XML to text: paragraphs and rows become lines. */
     private fun xml(s: String): String = unescape(
-        s.replace(Regex("<w:tab/>|<text:tab/>"), "\t")
-            .replace(Regex("<w:br/>|<a:br/>|<text:line-break/>"), "\n")
-            .replace(Regex("</w:p>|</a:p>|</text:p>|</text:h>|</si>|</table:table-row>"), "\n")
+        s.replace(Regex("<text:tab/>"), "\t")
+            .replace(Regex("<text:line-break/>"), "\n")
+            .replace(Regex("</text:p>|</text:h>|</table:table-row>"), "\n")
             .replace(Regex("</table:table-cell>"), "\t")
             .replace(Regex("<[^>]+>"), ""),
     ).replace(Regex("\n{3,}"), "\n\n")

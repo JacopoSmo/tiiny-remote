@@ -10,6 +10,34 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.25** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.77
+
+The first of three versions from the reading of every file of the app and the agent (20 Dec): the real faults.
+The NAS agent stays at 2.9.25.
+
+- **Update asks first,** as a download does, in all four places (a model's card, the Store, the updates window,
+  Update all). It shows the versions, what the new one needs and what is free, by the Tiiny's own check
+  (`GET …/update`, which changes nothing), and what an update costs: the Tiiny removes the installed version first,
+  the model can't be used until the new one is there, and a loaded model is stopped. Where the Tiiny says there is
+  no room, Update is greyed and says why. Update all asks once for the list and leaves out what has no room.
+- **The Tiiny's refusals of an update are said as they are** (the store not reached, the model gone from the store,
+  a version this Tiiny can't run, no room): the installed version stays. Before, a "no longer in the store" went on
+  to other routes. An answer that says the old version is removed but the download couldn't start is no longer
+  taken for a started update.
+- **A two-tap button says what the second tap does,** whatever Labels says. With "Pictograms only", Interrupt,
+  Unload all, Clear and the others showed a bare ⚠ after the first tap. The question may take two lines.
+- **A stop is a stop:** a Create job you stopped shows "Stopped by you", not a red error card with Try again.
+- **The look-alike Wi-Fi check covers an address typed as a name** (tiiny.lan): it is looked up and checked by the
+  number it stands for. Only numbers were checked before. Numeric addresses are unchanged.
+- **Switching App lock off always asks the phone's unlock** where the phone can ask. Where the question couldn't be
+  put on the screen it switched off unasked; now it stays on and says so.
+- **"Make more with it?" after a long wait:** if another job had the Tiiny for 30 minutes, putting the models back
+  went ahead and then cleared that job's "busy" mark, so a second job could start on top of it. The mark is left.
+- **Read text reads .xlsm, .docm and .ppsx like .xlsx, .docx and .pptx:** an .xlsm came without its numbers and a
+  .docm without its footnotes (the fault 5.8.28 repaired for the plain formats).
+- **Said aloud:** "this model doesn't speak that language" was remembered for good. It now holds for that version of
+  the model and of TiinyOS; after an update the model is tried again.
+
 ## What's new in 5.8.76 (with NAS agent 2.9.25)
 
 From the review of the whole app and agent ("Slytherin", 19 and 20 Dec): each rule checked against the code.

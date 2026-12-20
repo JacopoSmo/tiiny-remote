@@ -33,6 +33,8 @@ data class JobUi(
     val percent: Int? = null,
     val error: String? = null,
     val result: ResultEntry? = null,
+    /** You stopped it (5.8.77): said as that, not shown as an error. */
+    val stopped: Boolean = false,
 )
 
 data class SavedVoice(val id: String, val name: String, val text: String)

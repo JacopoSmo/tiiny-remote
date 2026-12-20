@@ -268,6 +268,8 @@ internal fun TiinyCopiesDialog(st: StudioViewModel, onClose: () -> Unit) {
 internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
     val downloads = s.downloads.associateBy { it.id }
     val inLine = s.queued.withIndex().associate { (i, q) -> q.id to i + 1 }
+    var updateAsk by remember { mutableStateOf<List<ModelInfo>?>(null) }
+    updateAsk?.let { l -> UpdateAsk(vm, l) { updateAsk = null } }
     // Models updated while this was open stay listed as "Updated" instead of vanishing.
     val seen = remember { mutableStateListOf<String>() }
     val now = s.models.filter { it.needUpdate || it.id in downloads }
@@ -300,7 +302,7 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
                             }
                             when {
                                 d == null && m.id in inLine -> {}
-                                d == null && m.needUpdate -> TextButton(onClick = { vm.updateModel(m) }) { BtnLabel("Update", symbol = "⟳", note = "Download the newer version of this model") }
+                                d == null && m.needUpdate -> TextButton(onClick = { updateAsk = listOf(m) }) { BtnLabel("Update", symbol = "⟳", note = "Download the newer version of this model; asks first") }
                                 d != null && (d.paused || d.failed) -> TextButton(onClick = { vm.resumeDownload(d) }) { BtnLabel(if (d.failed) "Try again" else "Resume", symbol = SIGN_PLAY, note = "Go on with this download") }
                                 d != null -> TextButton(onClick = { vm.pauseDownload(d) }) { BtnLabel("Pause", symbol = "⏸", note = "Hold this download; Resume goes on from here") }
                             }
@@ -316,7 +318,7 @@ internal fun UpdatesDialog(s: UiState, vm: MainViewModel, onClose: () -> Unit) {
         },
         confirmButton = {
             val waiting = rows.filter { it.needUpdate && it.id !in downloads && it.id !in inLine }
-            if (waiting.size > 1) TextButton(onClick = { waiting.forEach { vm.updateModel(it) } }) { BtnLabel(/* shown beside: the ⟳ badge on Models and this window's rows */ "Update all (${waiting.size})", symbol = "⟳", note = "Download every waiting update, one after the other") }
+            if (waiting.size > 1) TextButton(onClick = { updateAsk = waiting }) { BtnLabel(/* shown beside: the ⟳ badge on Models and this window's rows */ "Update all (${waiting.size})", symbol = "⟳", note = "Download every waiting update, one after the other; asks first") }
         },
     )
 }

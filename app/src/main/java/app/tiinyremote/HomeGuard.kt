@@ -22,8 +22,10 @@ object HomeGuard {
     /** null: go ahead; else why this request isn't sent. Cheap: the answer is kept for 3 seconds per address. */
     fun refusal(url: java.net.URL): String? {
         val ctx = app ?: return null
-        val host = url.host ?: return null
-        if (!Regex("""\d{1,3}(\.\d{1,3}){3}""").matches(host)) return null
+        // An address given as a name (tiiny.lan, tiiny.local) is looked up and checked by the number it stands for
+        // (5.8.77: only numbers were checked, so a name went out unasked on a look-alike Wi-Fi). A name that can't be
+        // looked up isn't reached either.
+        val host = numberOf(url.host ?: return null) ?: return null
         val now = System.currentTimeMillis()
         val seen = cached?.takeIf { it.first == host && now - it.second < 3000 }?.third
             ?: runCatching { Vpn.homeSeen(ctx, "http://$host") }.getOrDefault(Vpn.HomeSeen.CANT_TELL).also { cached = Triple(host, now, it) }
@@ -33,6 +35,22 @@ object HomeGuard {
             else -> null
         }
     }
+
+    private val numbers = java.util.concurrent.ConcurrentHashMap<String, Pair<String?, Long>>()
+
+    /** [host] as an IPv4 number: itself when it is one, else what the name stands for now (kept 30 s); null: none. */
+    internal fun numberOf(host: String): String? {
+        val h = host.trim('[', ']')
+        if (LITERAL.matches(h)) return h
+        if (h.isBlank() || ':' in h) return null
+        val now = System.currentTimeMillis()
+        numbers[h.lowercase()]?.let { (n, at) -> if (now - at < 30_000) return n }
+        val n = runCatching { java.net.InetAddress.getAllByName(h).firstOrNull { it is java.net.Inet4Address }?.hostAddress }.getOrNull()
+        numbers[h.lowercase()] = n to now
+        return n
+    }
+
+    private val LITERAL = Regex("""\d{1,3}(\.\d{1,3}){3}""")
 
     fun answer(home: Boolean) {
         val ctx = app ?: return
