@@ -460,7 +460,7 @@ fun StudioViewModel.continueSong(e: ResultEntry) {
         return
     }
     if (_job.value?.running == true) {
-        note("Something is already running on the Tiiny. Wait for it, or cancel it.")
+        note("Something is already running on the Tiiny. Wait for it, or stop it.")
         return
     }
     note("Continuing to the full song: this takes about 15 minutes.")

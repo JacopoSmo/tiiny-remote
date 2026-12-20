@@ -420,10 +420,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // unloaded or more memory is free. On 19 Dec Always ready loaded d3-lite 30 s after two such failures
             // from the Models page, and it failed a third time.
             LoadStream.failedStartAt(m.id)?.let { at ->
-                if (at > (startFailed[m.id]?.at ?: 0L)) startFailed[m.id] = StartFailed(at, loadedNow, NpuRoom.freeGb(Stats.npuMem))
+                if (at > (startFailed[m.id]?.at ?: 0L)) startFailed[m.id] = StartFailed(at, loadedNow, NpuRoom.freeGb(Stats.npuMemNow()))
             } ?: startFailed.remove(m.id)
             startFailed[m.id]?.let { f ->
-                if (NpuRoom.retryStart(f.beside, loadedNow, f.freeGb, NpuRoom.freeGb(Stats.npuMem))) { startFailed.remove(m.id); LoadStream.forgetFailedStart(m.id); return@let }
+                if (NpuRoom.retryStart(f.beside, loadedNow, f.freeGb, NpuRoom.freeGb(Stats.npuMemNow()))) { startFailed.remove(m.id); LoadStream.forgetFailedStart(m.id); return@let }
                 if (!f.said) {
                     f.said = true
                     ApiLog.add("Always ready: not loading ${m.name} again now: its start just failed for lack of free NPU memory. It loads once a model is unloaded or more memory is free.", "Models", isProblem = true)
@@ -490,6 +490,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var lastOccupants: String? = null
     private var memNote: kotlinx.coroutines.Job? = null
     private val MEM_SETTLE_MS = 6_000L
+    private val MEM_WAIT_MS = 30_000L
 
     /**
      * Which models are on the NPU, logged each time that changes (also when Tiiny Studio loads or stops one), so the log
@@ -509,10 +510,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // The memory the Tiiny measures, beside what the models register (5.8.55). In a line of its own a few seconds
         // later (5.8.57), once nothing is loading: read at the moment of the change, the measurement was still the one
         // from before it ("no model … 11.3 GB used", one second after the last unload).
+        // Only a figure measured after this change (5.8.80): the last one read stays when nothing reads the Tiiny, and
+        // was written here as if it were new. Waited for a while; if none comes, that is said instead of an old figure.
         memNote?.cancel()
+        val changedAt = System.currentTimeMillis()
         if (on.none { it.status == "loading" }) memNote = viewModelScope.launch {
             kotlinx.coroutines.delay(MEM_SETTLE_MS)
-            NpuRoom.measured(Stats.npuMem)?.let { ApiLog.add("NPU memory with " + (if (on.isEmpty()) "no model loaded" else "these ${on.size} loaded (${Math.round(total)}% registered)") + ": the Tiiny measures $it used.", "Models") }
+            val from = changedAt + MEM_SETTLE_MS - 1_000
+            var mem = Stats.npuMemSince(from)
+            var waited = 0L
+            while (mem == null && waited < MEM_WAIT_MS) { kotlinx.coroutines.delay(2_000); waited += 2_000; mem = Stats.npuMemSince(from) }
+            val with = "NPU memory with " + (if (on.isEmpty()) "no model loaded" else "these ${on.size} loaded (${Math.round(total)}% registered)")
+            val said = NpuRoom.measured(mem)
+            if (said != null) ApiLog.add("$with: the Tiiny measures $said used.", "Models")
+            else if (Stats.npuMem != null) ApiLog.add("$with: not measured since this change (the app isn't reading the Tiiny's figures now); the last figure is from before it, so it isn't given.", "Models")
         }
         // A nearly full set that is loaded whole: remembered, so a later refusal of the same set can say it worked before.
         if (total >= NpuRoom.NEARLY_FULL && on.all { it.running }) NpuRoom.remember(app, on.map { it.id })
@@ -540,7 +551,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // full NPU look half empty, and the message said the model "may not run on this Tiiny".
         for (id in loading - loadingBefore) {
             val beside = models.filter { it.onNpu && it.id != id }
-            loadStart[id] = Triple(beside.sumOf { it.npuUsage ?: 0.0 } + (models.firstOrNull { it.id == id }?.npuUsage ?: 0.0), Stats.npuMem, beside.map { it.id })
+            loadStart[id] = Triple(beside.sumOf { it.npuUsage ?: 0.0 } + (models.firstOrNull { it.id == id }?.npuUsage ?: 0.0), Stats.npuMemNow(), beside.map { it.id })
         }
         // Loaded after all: its window may show again another time.
         droppedShown.removeAll(models.filter { it.running }.map { it.id }.toSet())
@@ -554,7 +565,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val began = loadStart.remove(id)
             val beside = models.filter { it.onNpu && it.id != id }
             val fill = began?.first ?: (beside.sumOf { it.npuUsage ?: 0.0 } + (m.npuUsage ?: 0.0))
-            val mem = began?.second ?: Stats.npuMem
+            val mem = began?.second ?: Stats.npuMemNow()
             val before = NpuRoom.loadedBefore(app, (began?.third ?: beside.map { it.id }) + id)
             val reason = LoadStream.reason(id)
             val said = NpuRoom.dropped(m.name, fill, mem, before, reason)

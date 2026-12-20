@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.80" to listOf(
+            Item("🖥", "One word for one thing", "System test each night (also in its notification and report), 🔔 Alerts (also in Telemetry), Stop (not cancel), page (not tab), and Medium for the thinking depth in every sentence."),
+            Item("💭", "Speeds as measured", "About 10 to 15 tokens a second on a 27B model, so 128k of thinking room can take 2 to 4 hours. The repeated-start text is about 1,600 tokens, not 10,000.", "test", "Test"),
+            Item("📈", "NPU memory: no old figure as new", "The log's memory line takes only a figure measured after the models changed; if none comes, it says so. Decisions use a figure of the last minute only.", "activity", "Activity"),
+            Item("🌙", "Queue titles without a number", "A part of a new Quality set no longer shows \"for fresh17…\" in its title.", "nightqueue", "The queue"),
+        ),
         "5.8.79" to listOf(
             Item("🖥", "Less empty space", "Rows of chips stand closer: no empty band between them any more. The same around switches, ticks and text buttons. Margins and gaps are the same on every page, a step tighter in the square layout."),
             Item("🔎", "Extra small", "A new step under Small in Settings → Display → Size of everything.", "settings", "Settings"),

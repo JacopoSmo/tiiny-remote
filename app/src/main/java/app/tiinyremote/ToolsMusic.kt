@@ -249,5 +249,3 @@ fun Tools.cleanLyrics(text: String): String {
     }
     return joined.replace(Regex("\\[(intro|outro)\\]\\n(?=\\n|$)"), "").trim()
 }
-
-// ---------------- text models ----------------

@@ -207,7 +207,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🌐" to "Code → Preview: open the page in Chrome; a chat asks before reading a site outside its results (Settings → Privacy and backup: the sites allowed)",
         "🎛" to "Temperature test: Apply temperature settings; in its model list, a model the split works for",
         "🌡" to "The Tiiny's hottest sensor (status bar; read by the NAS agent, Connectors → Set up temperatures)",
-        "🔔" to "Alerts: heat above its mark, the NPU above or below its own for a set time (Settings → In the background); Alarms: the time each lasted, marked in 📈 Telemetry",
+        "🔔" to "Alerts: heat above its mark, the NPU above or below its own for a set time (Settings → In the background); in 📈 Telemetry, the time each lasted",
         "🗃" to "Copies the Tiiny keeps of texts and chats (Chat's history, Create, Gallery)",
         "↩" to "Back (the tour)",
         "✎" to "Change an image (Create, Start); Edit and ask again (the newest question, Chat and Code)",
@@ -725,7 +725,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
-            Explain("Lets chat models search the web and read pages (\"Web search\" in the Chat tab). Pages are always opened by this phone.")
+            Explain("Lets chat models search the web and read pages (\"Web search\" on the Chat page). Pages are always opened by this phone.")
             var searxGuide by remember { mutableStateOf(false) }
             TextButton(onClick = { searxGuide = true }) { BtnLabel("Set up SearXNG", symbol = "📜", tag = "SearXNG", note = "Step by step: your own search service on the NAS") }
             if (searxGuide) TerminalGuide(

@@ -128,7 +128,7 @@ fun StudioViewModel.run(tool: String, about: String = "", block: (DeviceClient, 
         }
     }
     if (_job.value?.running == true) {
-        note("Something is already running on the Tiiny. Wait for it, or cancel it.")
+        note("Something is already running on the Tiiny. Wait for it, or stop it.")
         return
     }
     if (!deviceBusy.compareAndSet(false, true)) {
@@ -173,7 +173,7 @@ fun StudioViewModel.run(tool: String, about: String = "", block: (DeviceClient, 
 
 fun StudioViewModel.cancel() {
     cancelled.set(true)
-    _job.update { it?.copy(message = "Cancelling…") }
+    _job.update { it?.copy(message = "Stopping…") }
     val cp = remote.cancelPath ?: return
     viewModelScope.launch(Dispatchers.IO) {
         try {

@@ -289,7 +289,7 @@ line from `~/.ssh/authorized_keys` on the Tiiny.
 - **Processes:** news or web search (your SearXNG if set in the app, else DuckDuckGo), calendar (iCal link; daily and
   weekly repeats included), email (IMAP, read-only, every account the app sends) → the model → the result.
 - **Agents:** a goal and tools (web search, news, open pages, calendar, email) in a loop, up to 12 steps or 15 minutes.
-- **Models:** uses the chosen model, loads it if there's NPU room (never unloads another), or any loaded chat model.
+- **Models:** uses the chosen model, loads it if there's NPU room, or any loaded chat model. It unloads another model only for an agent or process with "May unload other models" on.
 - It doesn't unlock the Tiiny after a restart; the app (or the NAS's `tiiny login`) does that.
 
 ## Safety

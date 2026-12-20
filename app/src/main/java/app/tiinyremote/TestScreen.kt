@@ -141,13 +141,13 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                 Text("Two kinds of chat models", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Dense, like Qwen3.8-27B: uses all its 27 billion parameters for every word. Usually more careful on " +
-                        "hard reasoning, but on the Tiiny it writes only about 10 tokens (word pieces) per second.",
+                        "hard reasoning, but on the Tiiny it writes only about 10 to 15 tokens (word pieces) a second.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
                     "Mixture of experts (MoE), like the 35B-A3B models or gpt-oss-20b: holds 20–35 billion parameters " +
                         "but uses only about 3–4 billion per word (\"A3B\" = 3 billion active). It knows about as much, " +
-                        "writes 2–2.5× faster (about 23 tokens per second on your Tiiny), but can be less thorough on long, " +
+                        "writes 1.5–2.3× faster (about 23 tokens a second on your Tiiny), but can be less thorough on long, " +
                         "tricky reasoning. Marked \"MoE\" in Models, with a filter of its own.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -214,7 +214,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                 PromptBox(SpeedTexts.CODE)
                 Text("Helper job: both models condense the same chat, as the app asks", style = MaterialTheme.typography.titleSmall)
                 PromptBox(CONDENSE_SYSTEM + "\n\n" + SpeedTexts.JOB_TEXT)
-                Text("Repeated start: the chat above four times as a long reference (about 10,000 tokens), asked twice, then a new question", style = MaterialTheme.typography.titleSmall)
+                Text("Repeated start: the chat above four times as a long reference (about 1,600 tokens), asked twice, then a new question", style = MaterialTheme.typography.titleSmall)
                 PromptBox(SpeedTexts.PREFIX_Q1 + "\n" + SpeedTexts.PREFIX_Q2)
                 Explain("Staying useful: these texts measure the Tiiny, not how clever a model is, so they don't wear out like quality " +
                         "tasks do. They're changed only if what you use the app for changes, e.g. much longer chats.")

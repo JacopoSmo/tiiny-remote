@@ -85,7 +85,7 @@ class AlertMathTest {
         assertTrue(Telemetry.alarmLine(d.alarms[0]).endsWith("NPU above 80 % (up to 99 %)"))
         assertTrue(Telemetry.alarmLine(d.alarms[1]).endsWith("still going on · heat above 75 °C (up to 78.5 °C)"))
         assertTrue(Telemetry.alarmLine(d.alarms[2]).endsWith("NPU below 5 %: it went quiet"))
-        assertTrue(Telemetry.summary(d, 24).contains("Alarms: 3"))
+        assertTrue(Telemetry.summary(d, 24).contains("Alerts: 3"))
         assertTrue(Telemetry.readings(d).contains("alarm_start,alarm_end,kind,mark,highest"))
         // An agent before 2.9.20 sends none.
         assertEquals(0, Telemetry.parse("""{"cols":["t"],"rows":[],"every_s":60,"on":true}""").alarms.size)

@@ -226,6 +226,25 @@ object NightShift {
             }
         })
 
+    /**
+     * Which set a part of a new Quality set renews, by its NAS job (5.8.80). It stood in the job's title before
+     * ("… · for fresh1797767079709 · …"), where the queue and the log showed it. Kept for the newest 40 jobs.
+     */
+    fun rememberFreshFor(ctx: Context, jobId: String, baseId: String) {
+        val p = ctx.getSharedPreferences("nas_fresh_for", Context.MODE_PRIVATE)
+        val order = (p.getString("order", "").orEmpty().split(',').filter { it.isNotBlank() && it != jobId } + jobId)
+        p.edit().apply {
+            for (old in order.dropLast(40)) remove("for|$old")
+            putString("for|$jobId", baseId)
+            putString("order", order.takeLast(40).joinToString(","))
+        }.apply()
+    }
+
+    /** The set a part's job renews: as remembered, else from a title of before 5.8.80; null unknown. */
+    fun freshFor(ctx: Context, jobId: String, title: String): String? =
+        ctx.getSharedPreferences("nas_fresh_for", Context.MODE_PRIVATE).getString("for|$jobId", null)
+            ?: title.substringAfter(" · for ", "").substringBefore(" · ").ifBlank { null }
+
     // Jobs sent before 5.4.10 carry the old titles ("Quality test: a new Quality set of tasks (by X)").
     fun isFresh(title: String) = title.startsWith(FRESH_TITLE) || title.startsWith("Quality test: a new Quality set")
     fun isRecs(title: String) = title.startsWith(RECS_TITLE)
@@ -319,7 +338,7 @@ object NightShift {
             "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id), ranAt = j.finished, started = j.started.takeIf { it > 0 } ?: j.created, redo = tests.redoOf(j.id))
             "chat" -> if (isFresh(j.title)) tests.keepFresh(res.optString("text"), byOf(j.title, "the strongest model"),
                 j.title.substringAfter(" · tasks ", "").substringBefore(" · ").split(',').filter { it.isNotBlank() }.ifEmpty { null },
-                j.title.substringAfter(" · for ", "").substringBefore(" · ").ifBlank { null })
+                freshFor(ctx, j.id, j.title))
             else if (isRecs(j.title)) try {
                 "Recommendations updated on the NAS: " + Recs.fromNas(ctx, j.id, byOf(j.title, "the Tiiny's AI"), res.optJSONArray("texts"), res.optJSONArray("research"))
             } catch (e: MediaException) {

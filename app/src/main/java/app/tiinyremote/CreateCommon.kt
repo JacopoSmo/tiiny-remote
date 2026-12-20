@@ -233,7 +233,7 @@ internal fun ModelPicker(tool: String, fits: (ModelInfo) -> Boolean, s: UiState,
     if (choices.isEmpty()) {
         Text(
             if (s.device == DeviceState.ONLINE) "No model for this is installed on your Tiiny. Download one in Models → Store."
-            else "The Tiiny isn't online: see the Models tab.",
+            else "The Tiiny isn't online: see the Models page.",
             color = MaterialTheme.colorScheme.error,
         )
         // The recommended one, to download from right here.

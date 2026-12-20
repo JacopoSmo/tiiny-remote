@@ -54,7 +54,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   PowerPoint, text, read on the phone), 🎤 dictation with the Tiiny's Transcribe (ASR) model, History with each chat's last
   model, Save or incognito, web search (your SearXNG, else Tavily, Bing,
   DuckDuckGo or Wikipedia from the phone), follow-up suggestions, Socratic and Student modes, Summarise, Translate
-  an answer, ✎ to shorten or reword your message, and a jump-to-newest button.
+  an answer, ✎ to shorten or reword your message, and ⤒ ⤓ to step through a long chat or jump to its top or end.
   🔍 Search (Chat options) and History; 🔁 Another model under an answer; an error offers its next step as a button.
   Share to the app from others (text, images, documents); a message sent while the Tiiny can't be reached waits (⏳ Queued), and one sent while a test, a NAS job or another answer has the Tiiny waits for that (⏳ Waiting for: …; ⏩ Send now sends it anyway, after asking once more, since beside a running job it may time out), in Chat, Code and Translate.
 - **Code:** projects on the phone and a coding model on the Tiiny: Ask, Build (it writes the files), Learn; images and
@@ -113,7 +113,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
 - **From outside the app:** the icon's long-press menu, two widgets (quick ways in, with a
   line below: a green or red dot, the models loaded and the NPU; the Tiiny's status) and two Quick
   Settings tiles (Ask Tiiny, Translate copied).
-- **What's new:** after an update, only what changed since your last version, each with a button to it.
+- **What's new:** after an update, what changed since your last version, each with a button to it (the three newest versions in full, older ones behind Show older).
 - **Settings in your order:** A–Z to start with; long-press a section's title and drag it; ↺ A–Z sorts them again.
 - **Sidebar and navigation:** Start on top, the pages alphabetical (your own order and start screen with ⚙), ⏻ to shut the app down completely, ← Back and
   → Next (forward again after going back).

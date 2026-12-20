@@ -274,7 +274,7 @@ internal fun MainViewModel.switchVpn(up: Boolean, reason: String?) {
                 autoGaveUp = true
                 log("Automatic VPN switching is paused until your network changes. Tap the VPN button to switch it yourself.")
             }
-            toast("VPN didn't switch: see the Activity tab")
+            toast("VPN didn't switch: see the Activity page")
         }
     }
 }

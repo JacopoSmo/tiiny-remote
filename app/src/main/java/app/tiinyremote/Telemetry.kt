@@ -169,7 +169,7 @@ object Telemetry {
         }
         val most = d.rows.maxOfOrNull { it.models } ?: 0
         val faults = if (d.faults.isEmpty()) emptyList() else listOf("NPU faults: ${d.faults.size}") + d.faults.map { "  " + faultLine(it) }
-        val alarms = if (d.alarms.isEmpty()) emptyList() else listOf("Alarms: ${d.alarms.size}") + d.alarms.map { "  " + alarmLine(it) }
+        val alarms = if (d.alarms.isEmpty()) emptyList() else listOf("Alerts: ${d.alarms.size}") + d.alarms.map { "  " + alarmLine(it) }
         return (listOf(head) + lines + "Models loaded: up to $most" + faults + alarms).joinToString("\n")
     }
 
@@ -268,7 +268,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                             if (d.alarms.isNotEmpty()) FilterChip(
                                 selected = "alarms" !in hidden,
                                 onClick = { hidden = if ("alarms" in hidden) hidden - "alarms" else hidden + "alarms"; Telemetry.setHidden(ctx, hidden) },
-                                label = { SignText("🔔 Alarms") }, modifier = Modifier.hint("Mark on the graph the time each alarm lasted, and list the alarms below it"),
+                                label = { SignText("🔔 Alerts") }, modifier = Modifier.hint("Mark on the graph the time each alert lasted, and list the alerts below it"),
                             )
                         }
                         val alarms = if ("alarms" in hidden) emptyList() else d.alarms
@@ -279,7 +279,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         // The alarms in words, newest first (the bands on the graph are these; the colour says which kind).
                         if (alarms.isNotEmpty()) {
-                            Text("🔔 Alarms: a band over the time each lasted, in the colour of its curve (red heat, blue NPU above its mark; grey: the NPU went quiet).",
+                            Text("🔔 Alerts: a band over the time each lasted, in the colour of its curve (red heat, blue NPU above its mark; grey: the NPU went quiet).",
                                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             for (a in alarms.asReversed().take(ALARMS_LISTED)) Text(Telemetry.alarmLine(a), style = MaterialTheme.typography.bodySmall, color = Color(Telemetry.alarmColour(a.kind)))
                             if (alarms.size > ALARMS_LISTED) Text("…and ${alarms.size - ALARMS_LISTED} earlier (Share summary lists them all).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

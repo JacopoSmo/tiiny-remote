@@ -111,7 +111,7 @@ object ThinkRoom {
     /** "Low 6k* · Mid 9k* · High 8k · Max 24k" for one place; * = learnt. */
     fun line(ctx: Context, place: String, model: String): String = LEVELS.joinToString(" · ") { l ->
         val (r, n) = room(ctx, place, model, l)
-        (when (l) { "medium" -> "Mid"; "veryhigh" -> "V.high"; "manual" -> "Manual"; else -> DEPTH_LABELS.getValue(l) }) + " ${r / 1024}k" + if (n > 0) "*" else ""
+        DEPTH_SHORT.getValue(l) + " ${r / 1024}k" + if (n > 0) "*" else ""
     }
 
     /** Anything recorded for [model] yet (Reset is offered then). */

@@ -21,6 +21,12 @@ object NpuRoom {
     const val NEARLY_FULL = 95.0
 
     /** "46.1 of 48.0 GB (96%)", or null when the Tiiny doesn't measure it. */
+    /** A measured figure older than this isn't "now" any more (the status is read every few seconds while the app is open). */
+    const val MEM_FRESH_MS = 60_000L
+
+    /** [mem], measured [at], if that was at [since] or later; null for an older figure or none. */
+    fun since(mem: Pair<Double, Double>?, at: Long, since: Long): Pair<Double, Double>? = mem?.takeIf { at >= since }
+
     fun measured(mem: Pair<Double, Double>?): String? {
         val (used, total) = mem ?: return null
         if (total <= 0) return null

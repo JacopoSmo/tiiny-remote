@@ -97,7 +97,7 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
             steps = DEPTHS.size - 2,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            for (d in DEPTHS) Text(when (d) { "medium" -> "Mid"; "veryhigh" -> "V.high"; "manual" -> "Man."; else -> DEPTH_LABELS.getValue(d) }, style = MaterialTheme.typography.labelSmall)
+            for (d in DEPTHS) Text(DEPTH_SHORT.getValue(d), style = MaterialTheme.typography.labelSmall)
         }
         Spacer(Modifier.height(Space.gap))
         Explain(when (depth) {
@@ -107,9 +107,9 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
                 "medium" -> "Thinks as much as the model usually does."
                 "high" -> "Thinks carefully and checks its result. Slower; more room for the answer."
                 "veryhigh" -> "Thinks thoroughly, weighs alternatives and checks each step. Slower still."
-                "manual" -> "Thinks as the model usually does (like Mid), with the room you type below."
+                "manual" -> "Thinks as the model usually does (like Medium), with the room you type below."
                 else -> "Thinks as long as it needs and double-checks every step. Slowest."
-            } + (if (depth == "auto" && "build" in places) " Here never less than Mid: work on code isn't small talk." else "") + if (alwaysThinks) " This model always thinks: Off isn't possible, and its own Low, Medium and High are used." else
+            } + (if (depth == "auto" && "build" in places) " Here never less than Medium: work on code isn't small talk." else "") + if (alwaysThinks) " This model always thinks: Off isn't possible, and its own Low, Medium and High are used." else
                 " The model is told how deeply to think; it mostly follows.")
         // Its room (thinking and answer together) per depth: learnt from its own answers once there are enough.
         if (model != null && places.isNotEmpty()) {
@@ -147,7 +147,7 @@ internal fun DepthSlider(stored: String, alwaysThinks: Boolean, model: String? =
             )
             Explain("* learnt from its own answers (after ${ThinkRoom.MIN_ANSWERS} at a depth: what 9 of 10 needed, plus half; " +
                     "never below half the fixed room; an answer cut off asks for twice its room, up to Max); the others are the fixed room. " +
-                    "Room is time: at about 15 tokens a second (Qwen3.8-27B thinking), 16k take some 18 minutes, 128k over 2 hours.")
+                    "Room is time: at about 10 to 15 tokens a second on a 27B model, 16k take 20 to 30 minutes, 128k 2 to 4 hours.")
             if (recorded) DangerButton("Reset what it learnt", onClick = { ThinkRoom.reset(ctx, model); tick++ }, twice = true, note = "Back to the fixed room per depth for this model")
         }
     }
