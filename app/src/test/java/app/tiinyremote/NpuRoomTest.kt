@@ -211,4 +211,21 @@ class NpuRoomTest {
         assertNull(NpuRoom.alreadyThere("d3-lite", "downloaded"))
         assertNull(NpuRoom.alreadyThere("d3-lite", null))
     }
+
+    /**
+     * A measured figure counts only if it is as new as asked (5.8.80). The log of 20 Dec 2026: the two large models
+     * were unloaded at 18:26:34; at 18:43:59 the line still said 44.1 of 47.9 GB for the six small ones (the figure
+     * of before; 49,024 MB is the total the Tiiny's status gave on 19 Dec). At 18:57 the Tiiny showed 6.2 GB.
+     */
+    @Test fun anOldFigureIsNotGivenAsNew() {
+        val old = 45158.0 to 49024.0
+        val measuredAt = 1_000_000L                      // before the unload
+        val change = measuredAt + 17 * 60_000L           // the app sees the change 17 minutes later
+        assertNull(NpuRoom.since(old, measuredAt, change))
+        assertEquals("44.1 of 47.9 GB (92%)", NpuRoom.measured(NpuRoom.since(old, measuredAt, measuredAt)))
+        val fresh = 6349.0 to 49024.0
+        assertEquals("6.2 of 47.9 GB (13%)", NpuRoom.measured(NpuRoom.since(fresh, change + 5_000, change + 5_000)))
+        assertNull(NpuRoom.since(null, change, 0))
+        assertNull(NpuRoom.measured(null))
+    }
 }

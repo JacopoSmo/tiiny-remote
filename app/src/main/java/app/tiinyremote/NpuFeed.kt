@@ -48,6 +48,13 @@ class LiveFeed(
     /** The last message, if one came in the last 15 s from [base]'s Tiiny. */
     fun fresh(base: String): JSONObject? = latest?.takeIf { base == forBase && System.currentTimeMillis() - latestAt < FRESH_MS }
 
+    /** [fresh] with the time the message came (5.8.80): a figure from it is as old as that, not as the moment it's read. */
+    fun freshAt(base: String): Pair<JSONObject, Long>? {
+        val at = latestAt
+        val m = latest ?: return null
+        return if (base == forBase && System.currentTimeMillis() - at < FRESH_MS) m to at else null
+    }
+
     /** Open and answering for [base] (its messages accepted). */
     fun live(base: String): Boolean = base == forBase && good && thread?.isAlive == true
 
@@ -205,6 +212,7 @@ object NpuFeed {
     internal val status get() = feed
 
     fun fresh(base: String) = feed.fresh(base)
+    fun freshAt(base: String) = feed.freshAt(base)
     fun keep(base: String, key: String) { feed.keep(base, key); models.keep(base, key) }
     fun stop() { feed.stop(); models.stop() }
 

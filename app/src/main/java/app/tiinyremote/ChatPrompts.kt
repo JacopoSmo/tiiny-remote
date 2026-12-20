@@ -107,6 +107,8 @@ internal const val PAGE_SYSTEM = "You condense a web page for another assistant 
 val DEPTHS = listOf("off", "auto", "low", "medium", "high", "veryhigh", "max", "manual")
 /** Manual: thinks as the model usually does (like Medium), with the room you type. */
 val DEPTH_LABELS = mapOf("off" to "Off", "auto" to "Auto", "low" to "Low", "medium" to "Medium", "high" to "High", "veryhigh" to "Very high", "max" to "Max", "manual" to "Manual")
+/** The short forms, for the slider's scale and the line of rooms, where the full words don't fit; sentences use DEPTH_LABELS. */
+val DEPTH_SHORT = DEPTH_LABELS + mapOf("medium" to "Mid", "veryhigh" to "V.high", "manual" to "Man.")
 
 /** The chat's ways of answering: plain, Socratic (guides with questions), Student (teaches). */
 val CHAT_MODES = listOf("normal" to "Normal", "socratic" to "Socratic", "student" to "Student")

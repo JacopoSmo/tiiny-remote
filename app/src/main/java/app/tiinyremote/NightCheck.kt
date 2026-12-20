@@ -65,7 +65,7 @@ object NightCheck {
         val today = java.time.LocalDate.now().toString()
         if (prefs(ctx).getString("no_connection_day", "") == today) return null
         prefs(ctx).edit().putString("no_connection_day", today).apply()
-        return SystemReport(listOf(SysCheck("Nightly System test", "skip", "not run: no connection to the Tiiny or the NAS (the phone asleep without network, or away without the VPN); tried again until noon")), System.currentTimeMillis())
+        return SystemReport(listOf(SysCheck("System test each night", "skip", "not run: no connection to the Tiiny or the NAS (the phone asleep without network, or away without the VPN); tried again until noon")), System.currentTimeMillis())
     }
 
     fun report(ctx: Context, r: SystemReport) {
@@ -74,7 +74,7 @@ object NightCheck {
         if (bad.isEmpty()) return
         // Locked after a restart is the cause, not a fault: said as such (5.8.23).
         val lockedOnly = bad.size == 1 && bad[0].name == "Tiiny (address, API key)" && "locked after a restart" in bad[0].reason
-        Notifier.nightCheck(ctx, if (lockedOnly) "Tiiny locked after a restart" else "Night check: ${bad.size} problem${if (bad.size == 1) "" else "s"}",
+        Notifier.nightCheck(ctx, if (lockedOnly) "Tiiny locked after a restart" else "System test each night: ${bad.size} problem${if (bad.size == 1) "" else "s"}",
             bad.joinToString("\n") { it.line() }, r.at)
     }
 
@@ -104,7 +104,7 @@ class NightCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         try {
             systemChecks(app, Store(app).load(), null, nightly = true) { c -> out.removeAll { it.name == c.name }; out += c }
         } catch (e: Exception) {
-            out += SysCheck("Morning check", "fail", (e.message ?: e.javaClass.simpleName).take(160))
+            out += SysCheck("System test each night", "fail", (e.message ?: e.javaClass.simpleName).take(160))
         }
         val r = SystemReport(out.toList(), at)
         app.getSharedPreferences("tiiny_remote_studio", Context.MODE_PRIVATE).edit().putString("system_last", r.json()).apply()

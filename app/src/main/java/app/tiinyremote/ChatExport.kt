@@ -9,7 +9,7 @@ import android.text.TextPaint
 import java.io.File
 
 /**
- * ⇪ Share this chat (Chat → ⋮): the whole chat as text or as a PDF, questions and answers in order, without the
+ * Share this chat (Chat options → Share): the whole chat as text or as a PDF, questions and answers in order, without the
  * thinking and the images (a PDF says where an image was). Written to the app's cache and handed to the share sheet.
  */
 object ChatExport {

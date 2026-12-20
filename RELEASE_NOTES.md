@@ -10,6 +10,43 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.25** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.80
+
+Wording, and two things found in the log of 20 Dec. The NAS agent stays at 2.9.25.
+
+- **One word for one thing.**
+  - *System test each night* is the switch's name; its guide page, its report row and its notification said
+    "Nightly System test", "Morning check" and "Night check: n problems". All four say System test each night now.
+    (The NAS's own "night check" is another thing and keeps its name.)
+  - *🔔 Alerts*: Telemetry's chip, its text, its shared summary and the guide said "Alarms".
+  - *Stop*: "Wait for it, or cancel it" and "Cancelling…" are "stop it" and "Stopping…", as the red ■ Stop.
+  - *page*: "see the Models tab", "see the Activity tab", "in the Chat tab" are "page".
+  - *Thinking depths*: sentences say Medium ("like Medium", "never less than Medium"); the short forms Mid, V.high
+    and Man. are only on the slider's scale and in the line of rooms, from one list (the line said "Manual").
+- **Figures put right.**
+  - Speed: "about 10 to 15 tokens a second on a 27B model" in the three places that said 10 or 15; 16k of thinking
+    room take 20 to 30 minutes, 128k 2 to 4 hours. Mixture-of-experts models: 1.5–2.3× faster, by the same figures.
+  - The speed test's repeated-start text is about 1,600 tokens (6,400 characters, counted); the ⓘ said 10,000.
+- **Texts that no longer fitted the app.**
+  - The project window named the old rule for its search model; it is the one Always ready keeps.
+  - Load ahead: the guide says, as Settings does, that Automatic never unloads a model.
+  - The welcome tour's Stop step no longer says "everything that makes something".
+  - Two sentences carried the day of a test of mine ("on 17 Dec"): out.
+  - Share this chat: the guide says that a message that is only an attached file is left out too.
+  - README: ⤒ ⤓ in Chat; What's new as it works; the agent README's "never unloads another".
+- **NPU memory: no old figure given as new.** The app kept the last figure the Tiiny measured, without its time.
+  With nothing reading the Tiiny (the app in the background, the Tiiny restarting), the log's line gave that old
+  figure for the new set of models: "44.1 of 47.9 GB" for six small models 17 minutes after the large ones were
+  unloaded. The figure has its time now. The line waits up to 30 s for one measured after the change and
+  otherwise says "not measured since this change". What decides (a load tried again after a failed start, the
+  text for a dropped load, a failed read) uses a figure of the last minute or none.
+- **Queue titles:** a part of a new Quality set was titled "… · for fresh1797767079709 · …". The app remembers
+  which set a part's job belongs to itself; the title names the tasks and the writer.
+- Six files ended in a heading with nothing under it: removed.
+
+Still open, not wording: the repeated-start text (1,600 tokens) is shorter than the 4,000 tokens from which, by
+the app's own statistics text, Qwen3.5, 3.6 and 3.8 keep a chat. If that holds, the check can't show reuse for them.
+
 ## What's new in 5.8.79
 
 Spacing: less empty space, and the same distances on every page. The NAS agent stays at 2.9.25.

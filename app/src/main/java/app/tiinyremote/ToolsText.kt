@@ -137,5 +137,3 @@ fun Tools.classify(c: DeviceClient, store: ResultStore, model: String, state: St
     val id = store.newId()
     return ResultEntry(id, "classification", "Classified: ${state.take(50)}", emptyList(), text.trim(), model, System.currentTimeMillis())
 }
-
-// ---------------- video ----------------

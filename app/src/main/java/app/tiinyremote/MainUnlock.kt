@@ -133,7 +133,7 @@ internal suspend fun MainViewModel.unlockSteps(st: AppSettings, automatic: Boole
         if (automatic) {
             autoUnlockFails++
             if (autoUnlockFails == 3) log("Automatic unlocking keeps failing: it now tries less often (up to every 15 min). Check the password in Settings.")
-        } else if (Background.visible) toast("Unlock failed: see the Activity tab")
+        } else if (Background.visible) toast("Unlock failed: see the Activity page")
         return
     }
     log("Login done. Waiting for the Tiiny's services (usually up to 2 minutes)…")
@@ -171,7 +171,7 @@ fun MainViewModel.testNas() {
         res.error?.let { log("Test failed: $it") }
         toast(
             when {
-                res.error != null -> "NAS test failed: see the Activity tab"
+                res.error != null -> "NAS test failed: see the Activity page"
                 res.output.contains("NOT found") -> "SSH works, but the Tiiny CLI wasn't found"
                 else -> "NAS login works and the Tiiny CLI is there"
             }

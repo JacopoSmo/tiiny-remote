@@ -45,7 +45,7 @@ object SpeedTexts {
     /** How many of [JOB_FACTS] the summary [out] keeps. */
     fun jobFacts(out: String) = JOB_FACTS.count { Regex(it).containsMatchIn(out) }
 
-    /** The long start of the repeated-start check: about 12,000 characters (four notes of the trip chat). */
+    /** The long start of the repeated-start check: about 6,400 characters, some 1,600 tokens (four notes of the trip chat). */
     val PREFIX_TEXT: String = (1..4).joinToString("") { "Note $it of a long chat kept for reference:\n\n$JOB_TEXT" }
 
     const val PREFIX_Q1 = "In one sentence: which town did they choose instead of Sintra?"
@@ -126,7 +126,7 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
     }
 
     /**
-     * The repeated-start check: a ~12,000-character text read fresh (a random mark at its very start, so nothing
+     * The repeated-start check: a ~6,400-character text read fresh (a random mark at its very start, so nothing
      * read before can match), the same request again, and the same text with a new question.
      */
     fun prefix(model: String, name: String, lead: String = "Testing"): PrefixCheck {

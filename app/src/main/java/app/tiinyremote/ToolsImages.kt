@@ -218,7 +218,7 @@ fun Tools.ocr(c: DeviceClient, store: ResultStore, model: String, image: String,
     // stand unexplained; their length wasn't logged.
     if (text == null && r.code >= 500) {
         val took = (System.currentTimeMillis() - asked) / 1000
-        throw MediaException(r.error() + " (HTTP ${r.code} from /v1/ocr after $took s" + (NpuRoom.measured(Stats.npuMem)?.let { "; the Tiiny measured $it used just then" } ?: "") + ")." +
+        throw MediaException(r.error() + " (HTTP ${r.code} from /v1/ocr after $took s" + (NpuRoom.measured(Stats.npuMemNow())?.let { "; the Tiiny measured $it used just then" } ?: "") + ")." +
             if (took >= OCR_GAVE_UP_S) " The Tiiny has ended reads after about 97 seconds while the model was still working: seen with Unlimited-Ocr, which read only short texts in time. A faster reading model (PP-OCRv6-Medium) read the same photo in seconds." else "")
     }
     if (text == null) throw MediaException(r.error())
@@ -252,7 +252,7 @@ internal fun readable(text: String, model: String): String {
     if (!looksLikeNonsense(text)) return text
     ApiLog.add("Read text: ${model.substringAfterLast('/')} returned ${text.trim().length} characters of the same few syllables over and over (\"${text.trim().take(60)}…\"): not used", "Create", isProblem = true)
     throw MediaException("${model.substringAfterLast('/')} returned nonsense: the same few syllables over and over, not the text in the image. " +
-        "Its copy on the NPU has gone wrong. What helped on 17 Dec, and the only thing that did: $READ_AGAIN_WAY. Unloading other models, or loading this one again beside them, didn't.")
+        "Its copy on the NPU has gone wrong. What has helped, and the only thing that did: $READ_AGAIN_WAY. Unloading other models, or loading this one again beside them, didn't.")
 }
 
 /** Reads a PDF's rendered pages one by one into one text, with page markers. */
@@ -327,5 +327,3 @@ fun Tools.describe(c: DeviceClient, store: ResultStore, model: String, image: St
     val id = store.newId()
     return ResultEntry(id, "description", "About the image: ${q.take(50)}", emptyList(), text, model, System.currentTimeMillis())
 }
-
-// ---------------- voice ----------------

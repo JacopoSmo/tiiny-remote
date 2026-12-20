@@ -42,6 +42,20 @@ object Stats {
     @Volatile
     var npuMem: Pair<Double, Double>? = null
 
+    /**
+     * When [npuMem] was measured (ms), 0 never (5.8.80). The figure stays when nothing reads the Tiiny (the app in the
+     * background, the Tiiny restarting): on 20 Dec the log said "44.1 of 47.9 GB used" for six small models 17 minutes
+     * after the two large ones were unloaded, and "30.7 GB with no model loaded" right after a restart.
+     */
+    @Volatile
+    var npuMemAt: Long = 0L
+
+    /** [npuMem] if it was measured at [since] or later, else null. */
+    fun npuMemSince(since: Long): Pair<Double, Double>? = NpuRoom.since(npuMem, npuMemAt, since)
+
+    /** [npuMem] if it is no older than a minute: what a decision may lean on. */
+    fun npuMemNow(now: Long = System.currentTimeMillis()): Pair<Double, Double>? = npuMemSince(now - NpuRoom.MEM_FRESH_MS)
+
     /** The models on the NPU as the app last saw them ("A 49% + B 29%"), for the log when a fault happens. */
     @Volatile
     var onNpu: String = ""
@@ -161,7 +175,8 @@ object Stats {
         }
         try {
             // The live feed's last message when it's open (TiinyOS service 0.1.61), else asked now.
-            val live = NpuFeed.fresh(c.base)
+            val liveAt = NpuFeed.freshAt(c.base)
+            val live = liveAt?.first
             // Quiet, logged here once per answer: while the Tiiny restarts it answers 502 every 5 s, which filled the log.
             val r = if (live == null) c.request("GET", "/api/v1/npu/status", null, 5, log = false, quiet = true) else null
             if (r != null && !r.ok && LogKeep.changed("npu_status_err", r.code, "GET /api/v1/npu/status -> HTTP "))
@@ -226,6 +241,9 @@ object Stats {
                     ramTotalGb = o.optJSONObject("memory")?.gb("total"),
                 )
                 Stats.npuMem = s.npuMemUsedMb?.let { u -> s.npuMemTotalMb?.takeIf { it > 0 }?.let { u to it } }
+                // When it was measured (5.8.80): the live message's arrival, or this answer's. Set after the figure, so a
+                // reader in between sees the new figure as old (and leaves it), never an old one as new.
+                Stats.npuMemAt = liveAt?.second ?: System.currentTimeMillis()
             }
         } catch (e: Exception) {
         }

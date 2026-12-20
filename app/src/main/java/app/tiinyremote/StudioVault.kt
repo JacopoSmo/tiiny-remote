@@ -110,5 +110,3 @@ fun StudioViewModel.open(name: String) {
         note(if (name.endsWith(".glb")) "No app on this phone opens 3D models (.glb). Install a 3D viewer, or Share the file." else "No app on this phone opens this file.")
     }
 }
-
-// ---------- chat ----------

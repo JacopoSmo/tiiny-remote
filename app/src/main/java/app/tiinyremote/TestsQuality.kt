@@ -240,10 +240,11 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
     }
     val parts = plan ?: listOf(FreshPart(pick ?: judge, emptyList()))
     fun promptOf(p: FreshPart) = QualityMath.freshPrompt(p.tasks.ifEmpty { (freshBase() ?: chosenTaskSet()).tasks })
-    // A part names the set it renews ("for"), so a reply that comes after the set changed is dropped, and its
-    // writer by test name, which per-task grading matches.
+    // A part's job is remembered with the set it renews (NightShift.rememberFreshFor), so a reply that comes after
+    // the set changed is dropped; its title names its tasks, and its writer by test name, which per-task grading
+    // matches. (The set's own id stood in the title until 5.8.80: "… · for fresh1797767079709 · …".)
     val baseId = (freshBase() ?: chosenTaskSet()).id
-    fun titleOf(p: FreshPart) = FRESH_TITLE + (if (p.tasks.isEmpty()) "" else " · tasks ${p.tasks.joinToString(",") { it.id }} · for $baseId") +
+    fun titleOf(p: FreshPart) = FRESH_TITLE + (if (p.tasks.isEmpty()) "" else " · tasks ${p.tasks.joinToString(",") { it.id }}") +
         " · by ${p.writer.testKey}"
     if (night) {
         scope.launch {
@@ -252,7 +253,7 @@ fun Tests.makeFreshSet(judge: ModelInfo, night: Boolean, models: List<ModelInfo>
                 var sent = 0
                 try {
                     for (p in parts) withContext(Dispatchers.IO) { NightShift.submit(app, "chat", "night", titleOf(p), NightShift.freshSpec(p.writer, promptOf(p))) }
-                        .also { last = it.id; sent++ }
+                        .also { if (p.tasks.isNotEmpty()) NightShift.rememberFreshFor(app, it.id, baseId); last = it.id; sent++ }
                 } catch (e: Exception) {
                     if (sent == 0) throw e
                     throw MediaException("${e.message} (${sent} of ${parts.size} parts are queued; the rest stay as they are)")

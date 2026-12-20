@@ -194,5 +194,3 @@ internal fun ClassifyTool(model: ModelInfo?, notReady: String?, st: StudioViewMo
         st.run("classify") { c, store, p, _ -> Tools.classify(c, store, id, t, qs, p) }
     }
 }
-
-// ---------------- results ----------------

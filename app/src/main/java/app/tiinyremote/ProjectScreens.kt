@@ -106,7 +106,7 @@ internal fun ProjectDialog(st: StudioViewModel, project: Project, onOpenChat: (S
                 HorizontalDivider(Modifier.padding(vertical = 10.dp))
                 Text("Files", style = MaterialTheme.typography.titleMedium)
                 Explain("Each question gets the pieces of these files that match it: by meaning with an embedding model on the Tiiny " +
-                        "(the smallest installed, loaded if it fits), otherwise by words. The project keeps its own copy of each file's text, on this phone; ✕ removes that copy, never your original.")
+                        "(the one Always ready keeps: your pick, else the 👍 one, else the smallest installed; loaded if it fits), otherwise by words. The project keeps its own copy of each file's text, on this phone; ✕ removes that copy, never your original.")
                 // ↶ Undo the last ✕ (5.8.21).
                 val undo by st.projectUndo.collectAsState()
                 undo?.takeIf { it.first == p.id }?.let { (_, d, _) -> UndoBar("Removed ${d.name}", onUndo = { st.undoProjectFile() }, onClose = { st.projectUndoSeen() }) }

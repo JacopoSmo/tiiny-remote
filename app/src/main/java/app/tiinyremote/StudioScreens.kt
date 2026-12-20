@@ -125,7 +125,7 @@ internal fun ToolScreen(tool: Tool, s: UiState, vm: MainViewModel, st: StudioVie
     ) {
         if (s.device != DeviceState.ONLINE) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
-                Text("The Tiiny isn't online: see the Models tab.", Modifier.padding(Space.card))
+                Text("The Tiiny isn't online: see the Models page.", Modifier.padding(Space.card))
             }
         }
         CreateHeader(tool.id, switchTo, openGallery)
