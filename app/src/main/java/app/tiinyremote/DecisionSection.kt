@@ -217,7 +217,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
         title = { StatsTitle("Decision statistics", st, installedOnly, onClose) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 if (all.isEmpty()) Text("No decision test yet: tick the models above and tap Test.", style = MaterialTheme.typography.bodyMedium)
                 else {
                     if (latest.isEmpty()) Text("No result asked the current way yet: run the test again.", style = MaterialTheme.typography.bodyMedium)
@@ -294,7 +294,7 @@ internal fun DecisionInfo(onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
         title = { ClosableTitle(onClose) { Text("What the decision test asks") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text("What it is for", style = MaterialTheme.typography.titleMedium)
                 Text("With Thinking on Auto, a small model reads each message first and says how deeply the chat model should " +
                     "think about it: Low, Medium or High. The test finds the model that says it best and fastest.", style = MaterialTheme.typography.bodyMedium)

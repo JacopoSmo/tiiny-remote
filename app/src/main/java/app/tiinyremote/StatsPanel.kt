@@ -122,7 +122,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.gap),
             ) {
                 Box(Modifier.size(7.dp).background(if (fault != null) Color(0xFFE53935).copy(alpha = 0.25f + pulse) else hue, androidx.compose.foundation.shape.CircleShape))
                 Text(
@@ -214,7 +214,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.section),
         ) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -308,7 +308,7 @@ fun StatsStrip(s: UiState, vm: MainViewModel, studio: StudioViewModel) {
             if (nasOpen) NasDialog(s, studio) { nasOpen = false }
             Text(if (open) "▴" else "▾", style = MaterialTheme.typography.labelMedium)
         }
-                if (twoLines) Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (twoLines) Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(Space.section)) {
                     Meter("NPU", st?.npuUtil, Modifier.weight(1f), memText)
                     Meter("CPU", st?.cpuPct, Modifier.weight(1f), ramText)
                 }
@@ -352,7 +352,7 @@ private fun Meter(label: String, v: Double?, modifier: Modifier, sub: String) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("$label ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(fmt(v, "%"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = c)
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(Space.gap))
             LinearProgressIndicator(
                 progress = { ((v ?: 0.0) / 100).toFloat().coerceIn(0f, 1f) },
                 color = c,
@@ -394,7 +394,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
         }
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(Space.section),
             ) {
                 if (!on) {
                     Text(
@@ -405,7 +405,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
 
                 // NPU memory budget: what the loaded models take.
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             // Named for what it is (5.8.64): the models' registered shares, which the Tiiny goes by when it lets
                             // a model load. As "NPU memory … used" it stood against the measured memory: 96% beside 6.2 of 48 GB
@@ -417,7 +417,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         val track = MaterialTheme.colorScheme.surfaceVariant
                         Row(
                             Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(track),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Space.tight),
                         ) {
                             val total = used.coerceAtLeast(100.0)
                             for ((i, m) in running.withIndex()) {
@@ -440,7 +440,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         for ((idx, m) in running.withIndex()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(10.dp).background(modelColor(idx), CircleShape))
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(Space.gap))
                                 Column(Modifier.weight(1f).let { if (m.busy) it.clickable { workOf = m } else it }) {
                                     // The short name on one line: "org/" alone used to fill the row.
                                     Text(m.name.substringAfterLast('/'), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -496,7 +496,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
 
                 // Live activity
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Device activity", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                             Text("${fmt(st?.npuUtil, "%")} NPU busy", style = MaterialTheme.typography.labelLarge, color = loadColor(st?.npuUtil))
@@ -613,7 +613,7 @@ private fun NasDialog(s: UiState, studio: StudioViewModel, onClose: () -> Unit) 
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("On the NAS") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(agent, style = MaterialTheme.typography.bodyMedium)
                 Text(
                     if (c.nightShift) "Night shift: %02d:00 to %02d:00 (Settings → Night shift).".format(c.nightFrom, c.nightTo)

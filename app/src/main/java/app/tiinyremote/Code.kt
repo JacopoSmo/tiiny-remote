@@ -199,13 +199,13 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         if (!held) scroll.animateScrollTo(scroll.maxValue)
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = if (ui.compact) 8.dp else 12.dp)) {
-        Spacer(Modifier.height(if (ui.compact) 4.dp else 8.dp))
+    Column(Modifier.fillMaxSize().padding(horizontal = Space.page)) {
+        Spacer(Modifier.height(Space.tight))
         PickRecommendedOnOpen("code", { it.codes }, s, st, fresh = msgs.isEmpty())
         val model = ModelPicker("code", { it.codes }, s, vm, st)
         // Project, mode, files and the ⋮ menu on one line (it scrolls sideways when narrow).
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalAlignment = Alignment.CenterVertically) {
                 Box {
                     OutlinedButton(onClick = { projMenu = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp), modifier = Modifier.hint("Pick another project, or make a new one")) {
                         Text("📁 " + (current ?: "No project") + " ▾", maxLines = 1)
@@ -323,7 +323,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             if (msgs.isEmpty()) {
                 SignText(
                     (MODE_HINTS[mode] ?: "") + "\n\nYour projects stay on this phone; the model runs on your Tiiny, so nothing leaves home " +
@@ -416,7 +416,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         }
         AttachedLine(image, attached, model?.seesImages == false,
             attachError ?: if (image.size > MultiImage.max(ctx, model?.id)) "This model takes 1 image per message: only the first goes." else null, onDropImage = { p -> image = image - p }, onDropFile = { f -> attached = attached - f })
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = if (ui.compact) 4.dp else 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = Space.tight)) {
             AttachButton(
                 st = st,
                 seesImages = model?.seesImages == true,
@@ -462,7 +462,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 },
                 // No ✕ handed in here (5.8.41): see Chat's message box; the app's own input adds the same ✕.
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(Space.gap))
             if (busy != null) {
                 // ⏩ Answer now is in the 💭 thinking line since 5.8.22.
                 StopAsking(
@@ -474,7 +474,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 Text("Waiting", style = MaterialTheme.typography.bodySmall)
             } else if (sendWhenLoaded != null) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(Space.gap))
                 Text("Loading, then sending", style = MaterialTheme.typography.bodySmall)
             } else {
                 Button(
@@ -494,7 +494,7 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             onDismissRequest = { newProject = false },
             title = { Text("New project") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name") })
                     Text("Letters, digits, - and _ (the same name works for a GitHub repository).", style = MaterialTheme.typography.bodySmall)
                 }
@@ -529,8 +529,8 @@ private fun CodeBubble(m: CodeMsg, live: Boolean, onAnswerNow: (() -> Unit)? = n
                 if (mine) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                 RoundedCornerShape(10.dp),
             )
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(Space.card),
+        verticalArrangement = Arrangement.spacedBy(Space.gap),
     ) {
         // The thinking, folded as in Chat: open it to follow along (a loop shows at once).
         if (m.reasoning.isNotBlank()) {
@@ -596,7 +596,7 @@ private fun FileEditor(cv: CodeViewModel, path: String, onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth(0.96f),
         title = { ClosableTitle(leave) { Text(if (path.isEmpty()) "New file" else path, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 if (path.isEmpty()) OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Path, e.g. index.html or src/app.py") })
                 if (original == null && path.isNotEmpty()) {
                     Text("This isn't a text file, so it can't be shown here.")
@@ -870,7 +870,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
         modifier = Modifier.fillMaxWidth(0.96f),
         title = { ClosableTitle(onClose) { Text("GitHub") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 // As the API key in Settings (5.8.22): 👁 Show (the phone's unlock first with the app lock on), and no
                 // screenshots while it's shown.
                 SecretField(token, { token = it }, "Token")
@@ -881,7 +881,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                 HorizontalDivider()
                 if (project != null) {
                     Text("This project: $project", style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                         OutlinedTextField(value = owner, onValueChange = { owner = it }, singleLine = true, label = { Text("Owner") }, modifier = Modifier.weight(1f))
                         OutlinedTextField(value = repo, onValueChange = { repo = it }, singleLine = true, label = { Text("Repository") }, modifier = Modifier.weight(1f))
                     }
@@ -896,7 +896,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                     }
                     pushOff?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     // A to Z, wrapping on narrow screens (5.8.22): ＋ New private repository, ⇓ Pull, ⤴ Push.
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                         OutlinedButton(onClick = { cv.setGithubToken(token); cv.createRepo() }, enabled = busy == null && token.isNotBlank(), modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING, token.isBlank() to "Needs the GitHub token (the field at the top)."))) { BtnLabel("New private repository", symbol = SIGN_ADD, note = "Make a private repository on GitHub with this project's name") }
                         // ⇓ Pull (5.8.22): what changed on GitHub since the last import, push or pull.
                         OutlinedButton(
@@ -914,7 +914,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                     val clashes by cv.conflicts.collectAsState()
                     var marked by remember { mutableStateOf(setOf<String>()) }
                     val chosen = clashes.filter { it.path in marked }
-                    if (clashes.size > 1) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.Center) {
+                    if (clashes.size > 1) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.Center) {
                         Text(if (chosen.isEmpty()) "${clashes.size} files in conflict" else "${chosen.size} of ${clashes.size} marked", style = MaterialTheme.typography.titleSmall)
                         TextButton(onClick = { marked = if (chosen.size == clashes.size) emptySet() else clashes.map { it.path }.toSet() }) {
                             BtnLabel(if (chosen.size == clashes.size) "None" else "All", symbol = "☑", note = "Mark every file in conflict, or none")
@@ -937,7 +937,7 @@ private fun GitHubDialog(cv: CodeViewModel, project: String?, onClose: () -> Uni
                             }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
                         }
                         // A to Z: Compare, Keep mine, Take GitHub's.
-                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                             TextButton(onClick = { cv.compare(c) }, enabled = busy == null, modifier = Modifier.whyOff(off((busy != null) to WhyOff.WORKING))) {
                                 BtnLabel("Compare", symbol = "👁", note = "Both versions line by line, before you choose")
                             }

@@ -235,8 +235,8 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 640.dp),
         title = { ClosableTitle(onClose) { Text("Telemetry") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalAlignment = Alignment.CenterVertically) {
                     // Shortest first.
                     for ((h, label) in listOf(1 to "1 hour", 24 to "24 hours", 168 to "7 days")) {
                         FilterChip(selected = hours == h, onClick = { hours = h }, label = { Text(label) }, modifier = Modifier.hint("Show the last $label"))
@@ -252,7 +252,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                         // One graph (5.8.31; five before): each curve switched on or off by its chip, your choice kept.
                         val shown = Telemetry.CURVES.filter { c -> d.rows.any { !c.of(it).isNaN() } }
                         val faults = remember(d, hours) { Telemetry.withPhone(d.faults, FaultLog.all(ctx), System.currentTimeMillis() - hours * 3_600_000L) }
-                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                             for (c in shown) FilterChip(
                                 selected = c.key !in hidden,
                                 onClick = { hidden = if (c.key in hidden) hidden - c.key else hidden + c.key; Telemetry.setHidden(ctx, hidden) },
@@ -301,7 +301,7 @@ internal fun TelemetryDialog(onClose: () -> Unit) {
                         if (d.rows.none { !it.w.isNaN() }) Text("NPU power (W) isn't shown: the Tiiny's status doesn't give it yet. It is recorded from the day it does.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         // A to Z: Share readings, Share summary.
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                             fun share(text: String) = runCatching {
                                 ctx.startActivity(android.content.Intent.createChooser(
                                     android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), "Share"))

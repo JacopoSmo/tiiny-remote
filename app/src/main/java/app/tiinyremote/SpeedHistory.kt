@@ -43,7 +43,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
         title = { StatsTitle("Speed statistics", st, installedOnly, onClose) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 val mine = ChatStats.of(chats)
                 if (mine.isNotEmpty()) {
                     StatsTable(
@@ -151,7 +151,7 @@ private fun secs(v: Double) = if (v.isNaN()) "—" else "${n1(v)} s"
 @Composable
 internal fun StatsActions(title: String, text: () -> String, canClear: Boolean, onClear: () -> Unit, onClose: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         TextButton(onClick = {
             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(android.content.Intent.EXTRA_SUBJECT, "Tiiny Remote: $title")
@@ -214,7 +214,7 @@ fun LoadAheadDialog(onClose: () -> Unit) {
             }, onClose)
         },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text("What it has learnt", style = MaterialTheme.typography.titleMedium)
                 if (learned.isEmpty()) Text(
                     "Nothing yet: a model counts for a weekday and hour once you've used it then on two different days in the last four weeks.",
@@ -234,7 +234,7 @@ fun LoadAheadDialog(onClose: () -> Unit) {
 internal fun StatsTitle(title: String, st: StudioViewModel, installedOnly: androidx.compose.runtime.MutableState<Boolean>, onClose: () -> Unit) {
     ClosableTitle(onClose) {
         androidx.compose.foundation.layout.FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.gap),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(title, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically))

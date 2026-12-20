@@ -512,7 +512,7 @@ internal fun SystemTestInfo(onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth(0.92f),
         title = { ClosableTitle(onClose) { Text("What the system test checks") } },
         text = {
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.gap)) {
                 Text("It only reads: nothing is downloaded, loaded, deleted or changed. The one exception: a Tiiny that is locked is " +
                     "unlocked, if unlocking by itself is on and the app is open. What isn't set up is skipped (–), not failed.", style = MaterialTheme.typography.bodyMedium)
                 for ((name, what) in listOf(

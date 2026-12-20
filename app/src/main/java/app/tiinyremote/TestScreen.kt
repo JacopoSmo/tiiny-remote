@@ -68,8 +68,8 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val tonight = remember(s.settings) { NightShift.tonight(ctx, s.settings) }
     val t = st.tests
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.page),
+        verticalArrangement = Arrangement.spacedBy(Space.section),
     ) {
         // The parts fold, in alphabetical order, each with a line of where it stands (open or folded is kept).
         // A Start tile opens its part (Nav.focus); every model on the Tiiny is known to the statistics.
@@ -137,7 +137,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
         title = { ClosableTitle(onClose) { Text("Which model for what?") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.section)) {
                 Text("Two kinds of chat models", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Dense, like Qwen3.8-27B: uses all its 27 billion parameters for every word. Usually more careful on " +

@@ -135,8 +135,8 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = modelList,
-        contentPadding = PaddingValues(if (LocalUi.current.compact) 10.dp else 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(Space.page),
+        verticalArrangement = Arrangement.spacedBy(Space.section),
     ) {
         // Online/offline and the loaded models are in the status bar at the top; this card only shows when something needs doing.
         // The VPN lives in the status bar (🛡 while on) and its panel; offline away from home, the card offers it.
@@ -152,7 +152,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                 // Installed and Store on the left; Types at the right edge, apart from them (5.8.76, as Connectors in
                 // Automate): it isn't a third list, it narrows both. On a narrow screen with large text it goes on a
                 // second row only when it doesn't fit on the first (5.8.44).
-                TextWithButtons(text = { androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextWithButtons(text = { androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                     FilterChip(
                         selected = !storeView, modifier = Modifier.hint("The models on your Tiiny (⟳: with an update)"),
                         onClick = { storeView = false },
@@ -211,7 +211,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                 }
             } else {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.tight)) {
                     // As in the Store: search, the space free on the Tiiny, the filter chips, then count, Share and Sort.
                     OutlinedTextField(
                         value = query,
@@ -233,7 +233,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                             filters = it
                             prefs.edit().putStringSet("filters", it).apply()
                         }
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(Space.gap))
                         // Updates at a glance: every model with an update, and the updates under way, in one list.
                         val updatingIds = s.downloads.map { it.id }.toSet()
                         val toUpdate = s.models.filter { it.needUpdate || it.id in updatingIds }
@@ -253,7 +253,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                                     }
                                 }
                             }
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(Space.gap))
                         }
                         if (updatesOpen) UpdatesDialog(s, vm) { updatesOpen = false }
                         // Round button in the "Loaded" colour: loaded models to the top.
@@ -400,7 +400,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
             onDismissRequest = { renameM = null },
             title = { Text("Rename model") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                     Text("Only in this app. The Tiiny's name: ${m.fullName.ifBlank { m.name }}", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name in this app") })
                 }
@@ -452,7 +452,7 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
             }
         },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 if (m.fullName.isNotBlank() && m.fullName != m.name) {
                     Text("Shown in this app as “${m.name}”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
@@ -603,7 +603,7 @@ internal fun ModelCard(
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Space.gap))
                 Text(
                     when {
                         m.running -> if (m.busy) "Loaded · ${tag("working")} ›" else "Loaded"

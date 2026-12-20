@@ -75,7 +75,7 @@ internal fun DownloadsCard(s: UiState, vm: MainViewModel) {
         )
     }
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             if (s.downloads.isNotEmpty()) Text("Downloading on the Tiiny", style = MaterialTheme.typography.titleSmall)
             val inLine = s.queued.map { it.id }.toSet()
             for (d in s.downloads) {
@@ -197,7 +197,7 @@ internal fun StoreList(
     val waiting = s.queued.withIndex().associate { (i, q) -> q.id to i + 1 }
 
     // Laid out as Installed: the same spacing in the head (4 dp) and between the cards (10 dp).
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.section)) {
     val byKey: Comparator<StoreModel> = when (sort) {
         "type" -> compareBy<StoreModel>({ it.type.ifBlank { "~" }.lowercase() }, { it.name.lowercase() })
         "npu" -> compareBy<StoreModel>({ it.npuUsage ?: Double.MAX_VALUE }, { it.name.lowercase() })
@@ -219,7 +219,7 @@ internal fun StoreList(
             .let { if (descending) it.reversed() else it }.thenBy { it.name.lowercase() })
         else l.sortedWith(if (descending) byKey.reversed() else byKey)
     } }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.tight)) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -238,7 +238,7 @@ internal fun StoreList(
         when {
             s.storeLoading && s.store == null -> Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(Space.section))
                 Text("Opening the Model Store…")
             }
             s.storeError != null -> Text(s.storeError, color = MaterialTheme.colorScheme.error)
@@ -328,7 +328,7 @@ internal fun StoreList(
                             SignText(tags(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         }
                         Spacer(Modifier.weight(1f))
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(Space.gap))
                         Text(
                             when {
                                 m.id in downloading -> "Downloading…"
@@ -369,7 +369,7 @@ internal fun StoreList(
             onDismissRequest = { confirm = null },
             title = { Text("Download ${m.name}?") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                     Text("${gbSize(m.sizeBytes)} · the Tiiny downloads it over its own Wi-Fi, which needs internet.")
                     freeGb?.let { Text("Free on the Tiiny: ${Math.round(it)} GB", color = if (tight) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) }
                     if (fit == DownloadRoom.Fit.TOO_BIG) Text(DownloadRoom.TOO_BIG, color = MaterialTheme.colorScheme.error)
@@ -393,7 +393,7 @@ private fun StoreInfoDialog(m: StoreModel, onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text(m.name) } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text("About this model", style = MaterialTheme.typography.titleSmall)
                 Text(m.desc.replace("**", "").ifBlank { "The store has no description for this model." }, style = MaterialTheme.typography.bodyMedium)
                 HorizontalDivider()

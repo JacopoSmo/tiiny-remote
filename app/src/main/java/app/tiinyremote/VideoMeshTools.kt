@@ -191,7 +191,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
             else "Video is slow on the Tiiny, and there are no timings for ${model?.name ?: "this model"} yet: the lengths below were tested with MiniMax-H3-Turbo and may not all work with it. " +
                 "The device does nothing else meanwhile; start small.",
             style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(Space.card),
         )
     }
 
@@ -231,7 +231,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     }
 
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { advanced = !advanced }, modifier = Modifier.hint("More settings, for fine control")) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") }
                 Spacer(Modifier.weight(1f))
@@ -259,7 +259,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.gap))
                     OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { BtnLabel("Roll", symbol = "🎲", note = "A new random seed: the same settings give a different result") }
                 }
             }
@@ -280,7 +280,7 @@ internal fun VideoTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                     "At ${sizeLabel(small).substringAfter(' ')} and $few steps, $fit s should fit." +
                     if (longOk) " Tap again to start it anyway." else "",
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier.padding(Space.card),
             )
         }
     }
@@ -401,7 +401,7 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
     }
 
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { advanced = !advanced }, modifier = Modifier.hint("More settings, for fine control")) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") }
                 Spacer(Modifier.weight(1f))
@@ -417,7 +417,7 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.gap))
                     OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }) { BtnLabel("Roll", symbol = "🎲", note = "A new random seed: the same settings give a different result") }
                 }
             }

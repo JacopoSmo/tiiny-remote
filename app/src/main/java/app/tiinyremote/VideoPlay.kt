@@ -144,7 +144,7 @@ internal fun ResultVideo(file: java.io.File, id: String, modifier: Modifier = Mo
             modifier = if (r >= box) Modifier.fillMaxWidth().aspectRatio(r) else Modifier.fillMaxHeight().aspectRatio(r, matchHeightConstraintsFirst = true),
         )
         failed?.let {
-            Text(it, color = Color.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.Center).padding(16.dp))
+            Text(it, color = Color.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.Center).padding(Space.card))
         }
         val pill = Modifier.padding(4.dp).background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(50))
         val white = ButtonDefaults.textButtonColors(contentColor = Color.White)

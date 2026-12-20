@@ -130,7 +130,7 @@ fun SettingsSections(sections: List<Pair<String, @Composable () -> Unit>>) {
         if (order != az) TextButton(onClick = { order = az; SettingsOrder.save(ctx, az) }) { BtnLabel("A–Z", symbol = "↺", note = "Sort the sections alphabetically again") }
     }
     CompositionLocalProvider(LocalSectionDrag provides drag) {
-        Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.section)) {
             for ((i, k) in order.withIndex()) key(k) {
                 val lifted = dragging == k
                 val here = bounds[k]
@@ -145,7 +145,7 @@ fun SettingsSections(sections: List<Pair<String, @Composable () -> Unit>>) {
                             }
                         },
                 ) {
-                    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.section)) {
                         if (i > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp))
                         byKey[k]?.invoke()
                     }

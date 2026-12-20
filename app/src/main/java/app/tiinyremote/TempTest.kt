@@ -410,7 +410,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     )
     var stats by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
-    androidx.compose.foundation.layout.FlowRow() {
+    androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         if (testing) StopAsking(
             "the temperature test",
             "Models already through stay in 📊 Statistics; the one it is on gets no verdict. Models loaded before are loaded back.",
@@ -510,7 +510,7 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 720.dp),
         title = { StatsTitle("Temperature statistics", st, installedOnly, onClose) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 if (all.isEmpty()) Text("No temperature test yet: pick models above and tap Temperature test.", style = MaterialTheme.typography.bodyMedium)
                 else StatsTable(
                     "By model and TiinyOS service version", rows,
@@ -563,7 +563,7 @@ internal fun TempInfo(onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 640.dp),
         title = { ClosableTitle(onClose) { Text("What the temperature test does") } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text("Why", style = MaterialTheme.typography.titleMedium)
                 Text("Temperature is how freely a model picks its next word. A little looser helps while it thinks (it tries more " +
                     "ways); tighter helps for the answer (it sticks to what it found). One request can carry only one " +

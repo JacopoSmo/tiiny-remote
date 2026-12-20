@@ -206,7 +206,7 @@ internal fun RecentImages(st: StudioViewModel, onPick: (PickedImage) -> Unit) {
     val recent = results.filter { it.kind == "image" && it.mainFile != null }.take(12)
     if (recent.isEmpty()) return
     LabelRow("From your images")
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
         for (e in recent) {
             val f = st.store.file(e.mainFile!!)
             val thumb = rememberThumbnail(f, 256)
@@ -325,12 +325,12 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
             ) { Text(if (helper?.startsWith("Improving") == true) helper!! else "✦ Improve prompt") }
         }
         before?.let { old ->
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.gap))
             TextButton(onClick = { prompt = TextFieldValue(old, TextRange(old.length)); before = null }) { BtnLabel("Undo", symbol = "↶", note = "Your own words back, as before Improve prompt") }
         }
     }
     if (qwenImage && pe != null) Hint("✦ uses ${pe.name}, made for Qwen-Image's ${if (edit) "edits" else "prompts"}.")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         if (edit) {
             for (c in EDIT_CHIPS) AssistChip(
                 onClick = { prompt = TextFieldValue(c, TextRange(c.length)) }, modifier = Modifier.hint("Starts the instruction with these words; finish it yourself"),
@@ -351,7 +351,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
 
     // Characters
     LabelRow("Characters", "look the same in every image")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         for (ch in characters) FilterChip(
             modifier = Modifier.hint("In this image: tick to put this character in, described word for word"),
             selected = ch.name in chosen,
@@ -378,7 +378,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     val asp = aspect.takeIf { it in shapeIds } ?: shapeIds.first()
     val (w, h) = sizeFor(verified, shapes, asp, res, src)
     LabelRow("Shape", "$w × $h" + if (verified) " · sizes this model supports" else "")
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
         for (sh in shapes) ShapeButton(sh, sh.id, asp == sh.id) {
             aspect = sh.id
             st.setSetting(if (edit) "img.aspect.edit" else "img.aspect", sh.id)
@@ -393,7 +393,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         Column(Modifier.weight(1f)) {
             LabelRow("Resolution")
             val shown = resList.minByOrNull { Math.abs(it - res) } ?: res
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                 for (r in resList) FilterChip( /* value chip */ selected = r == shown, onClick = { res = r; st.setSetting("img.res", "$r") }, label = { Text("$r") })
             }
         }
@@ -414,7 +414,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         if (seed.isNotBlank()) "seed $seed" + (if (seedLocked) " 🔒" else "") else null,
     ).joinToString(" · ").ifBlank { "auto" }
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { advanced = !advanced }, modifier = Modifier.hint("Steps, guidance, seed, live preview and more")) { Text((if (advanced) "▾ " else "▸ ") + "Advanced") }
                 Spacer(Modifier.weight(1f))
@@ -441,9 +441,9 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Space.gap))
                     OutlinedButton(onClick = { seed = Random.nextLong(0, 1L shl 31).toString() }, modifier = Modifier.hint("New seed")) { Text("🎲") }
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Space.gap))
                     OutlinedButton(onClick = { seedLocked = !seedLocked }, modifier = Modifier.hint(if (seedLocked) "Seed kept: tap to change it each time" else "Seed changes: tap to keep it")) { Text(if (seedLocked) "🧷" else "🌀") }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -631,7 +631,7 @@ private fun CharacterDialog(ch: PicCharacter, taken: Set<String>, onClose: () ->
         onDismissRequest = onClose,
         title = { Text(if (ch.name.isBlank()) "New character" else "Character") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (twice) Text("Another character has that name: choose another, or change that one.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 Box {

@@ -106,7 +106,6 @@ fun CreateScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, toolId: Str
 
 @Composable
 internal fun ToolScreen(tool: Tool, s: UiState, vm: MainViewModel, st: StudioViewModel, switchTo: (String) -> Unit, openGallery: (String) -> Unit) {
-    val compact = LocalUi.current.compact
     val scroll = rememberScrollState()
     val job by st.job.collectAsState()
     val mine = job?.takeIf { it.tool == tool.id }
@@ -121,12 +120,12 @@ internal fun ToolScreen(tool: Tool, s: UiState, vm: MainViewModel, st: StudioVie
         Modifier
             .fillMaxSize()
             .verticalScroll(scroll)
-            .padding(if (compact) 10.dp else 16.dp),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+            .padding(Space.page),
+        verticalArrangement = Arrangement.spacedBy(Space.gap),
     ) {
         if (s.device != DeviceState.ONLINE) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
-                Text("The Tiiny isn't online: see the Models tab.", Modifier.padding(12.dp))
+                Text("The Tiiny isn't online: see the Models tab.", Modifier.padding(Space.card))
             }
         }
         CreateHeader(tool.id, switchTo, openGallery)
@@ -135,7 +134,7 @@ internal fun ToolScreen(tool: Tool, s: UiState, vm: MainViewModel, st: StudioVie
             Card(onClick = { switchTo(j.tool) }, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     "Working: ${TOOLS.firstOrNull { it.id == j.tool }?.title ?: j.tool} · ${j.message} · tap to open",
-                    Modifier.padding(12.dp),
+                    Modifier.padding(Space.card),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

@@ -55,14 +55,14 @@ fun HaveDialog(onClose: () -> Unit) {
         onDismissRequest = {},
         title = { Text("What do you have?") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.section)) {
                 Explain("Besides the Tiiny. What you don't have is hidden or left out of Start's set-up checklist, so it doesn't sit there greyed out. Change it any time: Settings → What you have.")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("A calendar for automations", style = MaterialTheme.typography.bodyLarge)
                         Explain("The phone's calendar, read by automations; with a NAS, an iCal link too.")
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.gap))
                     Switch(checked = calendar, onCheckedChange = { calendar = it })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -70,7 +70,7 @@ fun HaveDialog(onClose: () -> Unit) {
                         Text("Email for automations", style = MaterialTheme.typography.bodyLarge)
                         Explain("A mailbox automations may read (Automate → Connectors).")
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.gap))
                     Switch(checked = email, onCheckedChange = { email = it })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -78,7 +78,7 @@ fun HaveDialog(onClose: () -> Unit) {
                         Text("A NAS (Docker)", style = MaterialTheme.typography.bodyLarge)
                         Explain("For the NAS agent: automations and the night shift while the phone sleeps, backups, temperatures.")
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.gap))
                     Switch(checked = nas, onCheckedChange = { nas = it })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -86,7 +86,7 @@ fun HaveDialog(onClose: () -> Unit) {
                         Text("A WireGuard VPN", style = MaterialTheme.typography.bodyLarge)
                         Explain("To use the Tiiny away from home.")
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.gap))
                     Switch(checked = vpn, onCheckedChange = { vpn = it })
                 }
             }

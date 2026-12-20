@@ -10,6 +10,26 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.25** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.79
+
+Spacing: less empty space, and the same distances on every page. The NAS agent stays at 2.9.25.
+
+- **No empty band between rows of chips.** Android's design library reserves 48 for every control, whatever it
+  draws; a chip draws 32, so wrapped rows of chips stood 16 apart plus their gap (measured on a screenshot of
+  Activity: rows 102 px apart for chips 68 px high). The app now reserves 32, a chip's own height. The same band is
+  gone around switches, tick boxes and text buttons (48 to 40 a row). A tick box or a round choice, drawn 20, still
+  gets 32 to hit.
+- **One table of distances** (Space.kt) for the whole app: a page's margin, a card's margin, the gap between
+  controls, between lines that belong together, and between sections. Before, pages had margins of 16, 12 and 10
+  and gaps of 4, 6, 8, 10 and 12. Tall layout: 12, 12, 8, 4, 12. Square layout: 8, 10, 6, 4, 10. They scale with
+  Size of everything. The build refuses a distance written as a loose number.
+- **Size of everything: Extra small** (0.75), under Small.
+- **Activity: the top scrolls away with the log.** Fixed, it left a tall phone one line of log with every chip
+  shown. It is the list's first entry now; ⤒ twice brings it back. The bar of chosen entries (Analyse, Copy, Share)
+  stays in place.
+
+Not changed: the height of buttons themselves (40, chips 32), the title bar, the status bar and the bottom bar.
+
 ## What's new in 5.8.78
 
 The second of three versions from the reading of every file: signs, links, orders, dates. The NAS agent stays at

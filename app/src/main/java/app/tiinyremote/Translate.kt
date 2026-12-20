@@ -153,7 +153,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
     // Where the translation starts on the page (scroll pixels), for ⤒ ⤓; -1 before there is one.
     var resultTop by remember { mutableStateOf(-1) }
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().verticalScroll(pageScroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(pageScroll).padding(Space.page), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         Chips(
             listOf("photo" to choiceLabel("📷", "Photo"), "voice" to choiceLabel("👂", "Speech"), "text" to choiceLabel("Aa", "Text")),
             mode,
@@ -223,7 +223,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
                 Text("Record someone speaking, or pick an audio file.", style = MaterialTheme.typography.bodySmall)
                 AudioInput(audio, fileKey = FileStart.tool("translate")) { audio = it }
             }
-            else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            else -> Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 // 📄 File (5.8.24): PDF (its text), Word, Excel, PowerPoint, text.
                 OutlinedButton(onClick = {
                     chooser.start = FileStart.at(ctx, FileStart.tool("translate"))
@@ -290,7 +290,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         result?.let { r ->
             Card(Modifier.fillMaxWidth().onGloballyPositioned { resultTop = it.positionInParent().y.toInt() }) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                     Text(
                         (if (detected.isNotBlank()) "$detected → " else "") + into.ifBlank { to },
                         style = MaterialTheme.typography.labelMedium,

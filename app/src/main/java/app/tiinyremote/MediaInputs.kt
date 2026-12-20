@@ -130,8 +130,8 @@ internal fun ImagePickerRow(
         }
     } else null
     val camera = rememberCamera({ error = it }) { add(listOf(it)) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             OutlinedButton(onClick = camera) { BtnLabel("Camera", symbol = "📷", note = "Take a new photo with the phone's camera") }
             file?.invoke()
             OutlinedButton(onClick = { fromGallery = true }) { BtnLabel("Gallery", symbol = SIGN_GALLERY, note = "Pick from the images made in this app") }
@@ -149,7 +149,7 @@ internal fun ImagePickerRow(
             if (images.isNotEmpty()) TextButton(onClick = { onPicked(emptyList()) }) { BtnLabel("Remove", androidx.compose.material.icons.Icons.Filled.Close, note = "Take the image off again") }
         }
         if (images.isNotEmpty()) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                 for (img in images) {
                     Image(img.preview.asImageBitmap(), null, Modifier.size(110.dp), contentScale = ContentScale.Crop)
                 }
@@ -266,8 +266,8 @@ internal fun AudioInput(
             }
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        androidx.compose.foundation.layout.FlowRow() {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+        androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             if (recording) {
                 // The same red ■ Stop as everything else that runs.
                 StopButton(onClick = {
@@ -283,10 +283,10 @@ internal fun AudioInput(
                     runCatching { pick.launch(mimes) }.onFailure { error = "No file picker found." }
                 }) { BtnLabel("File", symbol = "📄", note = "Pick an audio or video file from the phone") }
                 if (st != null) {
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Space.gap))
                     OutlinedButton(onClick = { fromResults = true }) { BtnLabel("Gallery", symbol = SIGN_GALLERY, note = "Pick from the audio made in this app") }
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.gap))
                 OutlinedButton(onClick = {
                     if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
                     else perm.launch(Manifest.permission.RECORD_AUDIO)
@@ -327,7 +327,7 @@ internal fun AudioResultPicker(st: StudioViewModel, wavOnly: Boolean, onClose: (
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("Your audio") } },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
                 if (files.isEmpty()) Text(if (wavOnly) "No WAV made yet." else "No audio made yet.")
                 for ((e, name) in files) TextButton(onClick = { onPick(name) }, modifier = Modifier.fillMaxWidth().hint("Use this one")) {
                     Column(Modifier.fillMaxWidth()) {

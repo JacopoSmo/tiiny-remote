@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.79" to listOf(
+            Item("🖥", "Less empty space", "Rows of chips stand closer: no empty band between them any more. The same around switches, ticks and text buttons. Margins and gaps are the same on every page, a step tighter in the square layout."),
+            Item("🔎", "Extra small", "A new step under Small in Settings → Display → Size of everything.", "settings", "Settings"),
+            Item("📜", "The log fills the screen", "On Activity the buttons and chips scroll away with the log. ⤒ twice brings them back. While entries are chosen, their bar stays in place.", "activity", "Activity"),
+        ),
         "5.8.78" to listOf(
             Item("→", "Links carry an arrow", "A button that opens another page of the app has → in front: Open the queue, Go to job, Set up, Continue in chat. ↗ is for what leaves the app."),
             Item("📄", "Excel dates and times", "A date comes as 2026-09-01 and a duration as 3:30, not as Excel's own numbers (46266, 0.1458…). In Chat, Read text, Translate and projects.", "chat", "Chat"),
@@ -497,7 +502,7 @@ fun WhatsNewDialog(items: List<Pair<String, List<WhatsNew.Item>>>, onClose: () -
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { Text("What's new") } },
         text = {
-            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 for ((v, list) in shown) {
                     Text(v, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     for (i in list) {

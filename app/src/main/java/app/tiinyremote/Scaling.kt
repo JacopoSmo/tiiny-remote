@@ -234,7 +234,8 @@ val THEMES = listOf(
     "dark" to "Dark",
     "light" to "Light",
 )
-val UI_SCALES = listOf("0.85" to "Small", "1.0" to "Normal", "1.15" to "Large")
+// By size, not A to Z: a scale reads in its order.
+val UI_SCALES = listOf("0.75" to "Extra small", "0.85" to "Small", "1.0" to "Normal", "1.15" to "Large")
 val TEXT_SCALES = listOf("0.9" to "Small", "1.0" to "Normal", "1.15" to "Large", "1.3" to "Extra large")
 
 /** Square-ish screens (width and height within 25 %) get the compact layout in Auto. */

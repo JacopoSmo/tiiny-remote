@@ -72,7 +72,7 @@ internal fun UpdateAsk(vm: MainViewModel, models: List<ModelInfo>, onClose: () -
         onDismissRequest = onClose,
         title = { Text(if (models.size == 1) "Update ${models[0].name}?" else "Update ${models.size} models?") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 if (known == null) Text("Asking the Tiiny whether there is room…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else for ((i, m) in models.withIndex()) {
                     val (c, err) = known[i]

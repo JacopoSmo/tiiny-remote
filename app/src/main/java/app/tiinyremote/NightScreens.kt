@@ -109,7 +109,7 @@ internal fun NightShiftSettings(s: UiState, vm: MainViewModel, st: StudioViewMod
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
             val hours = (0..23).map { it.toString() to "%02d:00".format(it) }
             Box(Modifier.weight(1f)) { SettingDropdown("From", hours, cur.nightFrom.toString()) { vm.setDisplay(cur.copy(nightFrom = it.toInt())) } }
             Box(Modifier.weight(1f)) { SettingDropdown("To", hours, cur.nightTo.toString()) { vm.setDisplay(cur.copy(nightTo = it.toInt())) } }
@@ -183,7 +183,7 @@ internal fun NasJobDialog(j: NasAgent.NasJob, onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = { ClosableTitle(onClose) { SignText((if (j.whenToRun == "night") "🌙 " else "") + j.title) } },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 Text(
                     listOfNotNull(
                         when (j.status) {

@@ -89,7 +89,7 @@ internal fun SamplingBlock(m: ModelInfo) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Only for long tasks", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(Space.section))
             Switch(checked = o.longOnly, onCheckedChange = { on -> o.copy(longOnly = on).let { keep(it); if (preset == "own") Sampling.keepSlot(m.id, it) } })
         }
     }

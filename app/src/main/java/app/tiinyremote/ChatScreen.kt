@@ -233,8 +233,8 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             kotlinx.coroutines.delay(120)
         }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = if (ui.compact) 8.dp else 12.dp)) {
-        Spacer(Modifier.height(if (ui.compact) 4.dp else 8.dp))
+    Column(Modifier.fillMaxSize().padding(horizontal = Space.page)) {
+        Spacer(Modifier.height(Space.tight))
         var options by remember { mutableStateOf(false) }
         // The fast helper (Settings): on, it's used and loaded if it isn't; off, it isn't used even when loaded.
         val helperM = s.models.firstOrNull { it.id == s.settings.helperModel && it.isChat }
@@ -344,29 +344,29 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         if (!ui.compact) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("chat_options_row").horizontalScroll(rememberScrollState())) {
             // As in the options menu: switches A–Z, then Mode and Thinking, then the actions A–Z.
             FilterChip(selected = canMake, onClick = { canMake = !canMake }, label = { TagText("Can make things") }, modifier = Modifier.hint("Can make things: the model may make and edit images, speak, make music and find models for you"))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.gap))
             FilterChip(
                 selected = st.isEncrypted(current), enabled = current !in locked && current !in unreadable && !busy && saving, modifier = Modifier.whyOff(off((current in locked) to "Open it first (🔓 Open).", (current in unreadable) to "This chat can't be read any more.", busy to "Wait for the answer first.", !saving to "Not while incognito.")).hint("Keep this chat's file encrypted with a key that stays on this phone"),
                 onClick = { toggleEncrypt() }, label = { Text("🔒 Encrypt") },
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.gap))
             if (helperM != null) {
                 FilterChip(selected = s.settings.helperOn, onClick = { toggleHelper() }, label = { TagText("Helper") }, modifier = Modifier.hint("The fast helper model: on, it's used and loaded if needed; off, it isn't used"))
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.gap))
             FilterChip(selected = keepModel, onClick = { toggleKeepModel() }, label = { TagText("Keep chat model") }, modifier = Modifier.hint("Keep chat model: an image, an edit or a song made in the chat doesn't unload the chat model: a model that fits beside it is used, and the helper and the always-ready models make room. Afterwards ♻ Make more with it? asks before they come back"))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.gap))
             FilterChip(selected = suggest, onClick = { toggleSuggest() }, label = { TagText("Suggestions") }, modifier = Modifier.hint("Suggestions: follow-up ideas under each answer"))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.gap))
             FilterChip(selected = web && hasSearx, onClick = { web = !web; st.setSetting("chat.web", if (web) "1" else "0") }, enabled = hasSearx, modifier = Modifier.whyOff(off(!hasSearx to "Web search needs SearXNG: Settings → Web search.")).hint("Web search: the model may search the web and read pages"), label = { TagText("Web search") })
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.gap))
             Box {
                 FilterChip(selected = chatMode != "normal", onClick = { sub = "mode" }, label = { SignText("🎚 Mode: $modeLabel ▾") }, modifier = Modifier.hint("How it answers: Normal, Socratic (guides you with questions) or Student (teaches)"))
                 ScaledDropdownMenu(expanded = sub == "mode", onDismissRequest = { sub = null }) {
                     ModeChoices(chatMode) { setMode(it); sub = null }
                 }
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.gap))
             Box {
                 val shownDepth = if (model?.alwaysThinks == true && depth == "off") "low" else depth
                 FilterChip(
@@ -379,11 +379,11 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     DepthSlider(depth, model?.alwaysThinks == true, model?.id, listOf("chat")) { setDepth(it) }
                 }
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.gap))
             TextButton(onClick = { st.newChat() }, enabled = msgs.isNotEmpty() || current in locked || current in unreadable, modifier = Modifier.whyOff(off((msgs.isEmpty() && current !in locked && current !in unreadable) to "This chat is new already."))) { BtnLabel("New chat", symbol = SIGN_ADD, note = "Start an empty chat; this one stays in History") }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.gap))
             if (msgs.isNotEmpty()) SearchButton("Find words in this chat") { searching = true }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.gap))
             // Share (as text or PDF), as in the compact menu (5.8.22: the wide row had none).
             var shareOpen by remember { mutableStateOf(false) }
             Box {
@@ -394,7 +394,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         DropdownMenuItem(text = { Text(label) }, onClick = { shareOpen = false; shareChat(pdf) })
                 }
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Space.gap))
             TextButton(
                 onClick = { st.summariseChat(s.models) { quick = "Summary of this chat" to it } },
                 enabled = msgs.isNotEmpty() && !busy && helperBusy == null, modifier = Modifier.whyOff(off(msgs.isEmpty() to "Nothing in this chat yet.", busy to "Wait for the answer first.", (helperBusy != null) to WhyOff.HELPER)),
@@ -523,13 +523,13 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         androidx.compose.foundation.lazy.LazyColumn(
             Modifier.fillMaxSize().testTag("chat_messages"),
             state = list,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(Space.gap),
         ) {
-          item("head") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          item("head") { Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             // An encrypted chat: opened after unlocking; one the phone's key can't open any more, only to delete.
             if (current in unreadable) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
+                    Column(Modifier.padding(Space.card)) {
                         Text(
                             "🔒 This encrypted chat can't be opened: the phone's key for it is gone (a reset of the phone's " +
                                 "security, or a backup put onto another phone). Its messages can't be read any more.",
@@ -540,7 +540,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 }
             } else if (current in locked) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
+                    Column(Modifier.padding(Space.card)) {
                         Text("🔒 This chat is encrypted on the phone.", style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = {
                             val act = ctx as? androidx.fragment.app.FragmentActivity
@@ -608,7 +608,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 })
                 }
             }
-          item("foot") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          item("foot") { Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             // Opened from History: which model this chat last used, and a tap to use it again. At the bottom, by the
             // newest message, where a reopened chat is shown (nobody scrolls up a long chat to find it).
             val resumed by st.resumed.collectAsState()
@@ -641,7 +641,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             noRoom[current]?.let { ask -> NoRoomCard(ask, busy, onMake = { st.makeAnyway(current, s.models) }, onDrop = { st.dropNoRoomAsk(current) }) }
             val ideas = suggestions[current].orEmpty()
             if (suggest && !busy && ideas.isNotEmpty()) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Space.tight)) {
                     for (idea in ideas) {
                         SuggestionChip(
                             // Not loaded: said (5.8.76; the tap did nothing, without a word).
@@ -760,20 +760,20 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val helperLine = if (helperLoads) "Helper: loading ${helperModel?.name}…" else helperWaits
         helperLine?.let { what ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                if (helperLoads) { CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+                if (helperLoads) { CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp); Spacer(Modifier.width(Space.gap)) }
                 Text(what, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         helperBusy?.let { what ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Space.gap))
                 Text(what, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         quick?.let { (title, text) -> QuickResult(title, text) { quick = null } }
         var shiftEnter by remember { mutableStateOf(false) }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = if (ui.compact) 4.dp else 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = Space.tight)) {
             AttachButton(
                 st = st,
                 seesImages = model?.seesImages == true,
@@ -854,7 +854,7 @@ fun ChatScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     DictateButton(enabled = helperBusy == null, models = s.models, st = st) { said -> input = (input + " " + said).trim() }
                 sendWhenLoaded != null -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Space.gap))
                     Text("Loading, then sending", style = MaterialTheme.typography.bodySmall)
                 }
                 waitQueued -> Text("Waiting", style = MaterialTheme.typography.bodySmall)

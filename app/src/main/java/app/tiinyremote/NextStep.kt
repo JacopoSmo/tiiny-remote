@@ -37,7 +37,7 @@ fun NextStepButtons(error: String, analyse: Boolean = true) {
     // 🔬 Analyse reads the last minutes of the log: only for an error that just happened.
     val steps = NextStep.of(error) + listOfNotNull(NextStep.Step("🔬 Analyse", "analyse").takeIf { analyse })
     if (steps.isEmpty()) return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.tight)) {
         for (s in steps) TextButton(onClick = { Nav.request.value = s.go }, modifier = androidx.compose.ui.Modifier.hint(if (s.go == "analyse") "A model looks into the last minutes of the log, in a new chat" else "Opens the page where this is set right")) { SignText("$SIGN_LINK " + s.label) }
     }
 }

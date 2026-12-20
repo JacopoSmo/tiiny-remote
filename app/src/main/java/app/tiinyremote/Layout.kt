@@ -264,7 +264,7 @@ fun TerminalGuide(
         modifier = Modifier.fillMaxWidth(0.96f).widthIn(max = 680.dp),
         title = { ClosableTitle(onClose) { Text(title) } },
         text = {
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 // A link to the same guide elsewhere (GitHub), first.
                 link?.let { (label, url) ->
                     androidx.compose.material3.TextButton(onClick = { runCatching { uri.openUri(url) } }, modifier = Modifier.hint("Opens in the browser")) { Text(label) }
