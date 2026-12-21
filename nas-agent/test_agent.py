@@ -808,6 +808,25 @@ class NightShift(unittest.TestCase):
         self.assertEqual(runs[0]["text"].count("✓"), 2)
         self.assertEqual(agent.load(agent.NIGHT_F, {}), {})         # the night is closed
 
+    def test_a_failed_job_sent_again_counts_once(self):
+        # 2.9.27: failed, noted, then sent again (🔄) and waiting at the night's end: among those that wait, not failed too.
+        import datetime as dt
+        h = dt.datetime.now(agent.zone()).hour
+        setup_app(night={"on": True, "from": h, "to": (h + 1) % 24})
+        ok = job("chat", {"model": "Q/Big", "prompt": "hi"}, when="night")
+        bad = job("chat", {"model": "Q/Big", "prompt": "hello"}, when="night")
+        agent.run_job(ok)
+
+        def fails(job_, say):
+            raise RuntimeError("no luck")
+        with mock.patch.dict(agent.RUNNERS, {"chat": fails}):
+            agent.run_job(bad)
+        self.assertTrue(agent.retry_job(bad["id"]))
+        with mock.patch.object(agent, "night_open", return_value=False), mock.patch.object(agent, "notify") as pushed:
+            agent.morning("normal")
+        self.assertIn("1 of 1 job(s) done, 1 wait for the next night", pushed.call_args[0][1])
+        self.assertNotIn("✗", agent.load(agent.RUNS_F, [])[0]["text"])
+
     def test_a_job_taken_out_while_running_is_not_reported(self):
         import datetime as dt
         h = dt.datetime.now(agent.zone()).hour
@@ -1174,6 +1193,15 @@ class PickRoom(unittest.TestCase):
         self.assertNotIn("vllm-sr/d3-lite", agent.room_order(now, 11, **who))
         self.assertIn("vllm-sr/d3-lite", agent.room_order(now, 13, **who))
 
+    def test_the_decision_model_never_goes_while_a_smaller_helper_stays(self):
+        # 2.9.27: a helper smaller than d3-lite (7 %). Needing 7, smallest-first kept the helper and sent d3-lite out.
+        shares = {"R/Daisy": 56.0, "Q/Tiny": 5.0, "vllm-sr/d3-lite": 7.0, "n/Parakeet": 5.0}
+        who = dict(helper="Q/Tiny", deciders={"vllm-sr/d3-lite"}, mains={"R/Daisy"})
+        self.assertEqual(["Q/Tiny"], agent.room_order(shares, 5, **who))
+        self.assertEqual(["Q/Tiny", "vllm-sr/d3-lite"], agent.room_order(shares, 7, **who))
+        # The helper may stay when no decision model goes: the main model alone frees enough.
+        self.assertEqual(["R/Daisy"], agent.room_order(shares, 56, **who))
+
     def test_the_main_model_last_and_then_without_the_small_ones(self):
         self.assertEqual(["Q/Helper", "R/Daisy"], agent.room_order(self.shares, 60, **self.who))
         self.assertEqual([], agent.room_order(self.shares, 120, **self.who))
@@ -1377,6 +1405,45 @@ class Agent2925FirstToGo(unittest.TestCase):
     def test_nothing_else_loaded(self):
         self.assertIsNone(agent.first_to_go("d3-lite", {}, ("", frozenset(), frozenset())))
 
+
+
+
+class SongKind(unittest.TestCase):
+    """2.9.27: which way a song model is made is asked of the Tiiny once it is loaded; the app's mark was a guess when
+    sent with the model not loaded (21 Dec: YuE2 for Tonight, "config field preview_seconds is not supported")."""
+
+    def test_by_the_service_name_else_by_the_models_name(self):
+        self.assertTrue(agent.plain_song("YuE2", "m-a-p/YuE2-3B"))
+        self.assertTrue(agent.plain_song("", "m-a-p/YuE2-3B"))
+        self.assertTrue(agent.plain_song("", "ACE-Step/AceStep-XL-Turbo"))
+        self.assertTrue(agent.plain_song("", "RoyalCities/Foundation-1"))
+        self.assertFalse(agent.plain_song("SongGeneration", "tencent/SongGeneration-v2-large"))
+        self.assertFalse(agent.plain_song("", "tencent/SongGeneration-v2-large"))
+
+    def _run(self, model, mark, service):
+        setup_app()
+        spec = {"model": model, "config": {"caption": "slow beat"}, "seconds": 60, "plain": mark}
+        j = dict(job("music", spec), spec=spec)
+        sent = []
+
+        def fake(method, path, body=None, timeout=600):
+            if path.startswith("/v1/music/info"):
+                return (200, {"service_name": service}) if service else (404, {"error": {"message": "not loaded"}})
+            sent.append((path, body))
+            return 200, {"audio_data": base64.b64encode(b"RIFF" + b"0" * 2000).decode()}
+        with mock.patch.object(agent, "call_json", fake), mock.patch.object(agent, "make_room"):
+            agent.run_music(j, lambda *_: None)
+        return sent
+
+    def test_yue2_marked_wrongly_is_made_in_one_request(self):
+        sent = self._run("m-a-p/YuE2-3B", False, "YuE2")
+        self.assertEqual([p for p, _ in sent], ["/v1/music/generate"])
+        self.assertEqual(sent[0][1]["config"]["seconds_total"], 60)
+        self.assertNotIn("preview_seconds", sent[0][1]["config"])
+
+    def test_songgeneration_keeps_its_preview(self):
+        sent = self._run("tencent/SongGeneration-v2-large", False, "SongGeneration")
+        self.assertEqual([p for p, _ in sent], ["/v1/music/generate/preview"])
 
 if __name__ == "__main__":
     unittest.main()

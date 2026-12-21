@@ -3,6 +3,7 @@ package app.tiinyremote
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -93,3 +94,21 @@ internal fun WaitingLine(why: String, what: String = "It goes out", nowText: Str
 /** The warning before a request starts beside [why] (what has the Tiiny now, in words). */
 internal fun waitNowWarning(why: String): String =
     "The Tiiny is busy with ${why.trim().trimEnd('.')}. Started now, this may get no answer in time and fail, and it slows that work too; a test's times would be off. Waiting is the safe choice: it starts by itself when that's done."
+
+/**
+ * A helper job at work (Translate, tags, lyrics, a clip's or photo's text, Improve): what it does, and the red ■ Stop
+ * (5.8.83: these had none). Speaking has its own Stop, which keeps the translation. Nothing while no helper runs.
+ */
+@Composable
+internal fun HelperLine(st: StudioViewModel, modifier: Modifier = Modifier) {
+    val what by st.helper.collectAsState()
+    val w = what ?: return
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+        androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = Space.gap).size(14.dp), strokeWidth = 2.dp)
+        Text(w, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        when {
+            w.startsWith("Speaking") -> TextButton(onClick = { st.stopTranslateSpeaking() }) { BtnLabel("Stop", symbol = "■", note = "Stop saying it; the translation stays") }
+            w != "Stopping…" -> StopAsking("this step", "Nothing of it is kept. Models unloaded for it are loaded back.", onStop = { st.stopHelper() })
+        }
+    }
+}

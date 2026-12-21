@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.26
+# Tiiny Remote NAS agent 2.9.27
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,12 +69,22 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.26#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.27#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.26 changes (with app 5.8.82):
+What 2.9.27 changes (with app 5.8.83):
+
+- **A song is made the way its model needs:** once the model is loaded, the agent asks the Tiiny what kind it is
+  (`/v1/music/info`). Only SongGeneration is made with preview and resume; every other model in one request. Until
+  2.9.26 the app's mark was taken as it came, and that mark was a guess when the model wasn't loaded: on 21 Dec a
+  YuE2 song for the night failed with "config field preview_seconds is not supported by task text2music".
+- **Making room:** the decision model no longer goes out while a smaller helper stays (as the app 5.8.83).
+- **The night's report:** a failed job you sent again, still waiting at the night's end, counts once (among those
+  that wait), not as failed too.
+
+What 2.9.26 changed (with app 5.8.82):
 
 - **The night's report counts every job that finished:** a night job is noted in the night's record when it ends.
   The phone may bring it in and delete it on the NAS before the night is over; the report and its push still count

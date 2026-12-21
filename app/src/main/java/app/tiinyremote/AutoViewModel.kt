@@ -216,13 +216,20 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
         Background.set(getApplication(), "auto-${a.id}", "Running \"${a.name.take(40)}\"")
         viewModelScope.launch {
             try {
-                AutoRunner.run(getApplication(), a) { what -> _running.update { it + (a.id to what) } }
+                AutoRunner.run(getApplication(), a) { what -> _running.update { if (it[a.id] == "Stopping…") it else it + (a.id to what) } }
             } finally {
                 Background.set(getApplication(), "auto-${a.id}", null)
                 _running.update { it - a.id }
                 _runs.value = store.runs()
             }
         }
+    }
+
+    /** ■ Stop for a run on the phone (5.8.83): nothing of it is kept; models unloaded for it come back. */
+    fun stopRun(a: Automation) {
+        if (a.where != "phone" || a.id !in _running.value) return
+        _running.update { it + (a.id to "Stopping…") }
+        AutoRunner.stop(a.id)
     }
 
     private val _hidden = MutableStateFlow<Set<String>>(emptySet())

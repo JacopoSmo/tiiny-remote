@@ -386,7 +386,7 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    text + if (!can) (if (needsNight) " Needs the NAS agent and the night shift (Settings)." else " Needs the NAS agent (Settings → Automate).") else "",
+                    text + if (!can) (if (needsNight) " Needs the NAS agent (Automate → Connectors) and the night shift (Settings)." else " Needs the NAS agent (Automate → Connectors).") else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -469,6 +469,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
                 if (all.isEmpty()) Text("No quality test yet: tick the models above and tap Test.", style = MaterialTheme.typography.bodyMedium)
                 // Per level (grades compare only within one set of tasks): each model's latest grade, a column per task.
+                val beforeId = st.tests.setBefore()?.id // read once for the window (5.8.83)
                 for (set in st.tests.statSets()) {
                     val inSet = all.filter { it.set == set.id }
                     if (inSet.isEmpty()) continue
@@ -491,7 +492,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatSort("Fastest", compareBy<QualityRecord> { it.secs.real() ?: Double.MAX_VALUE }),
                         ), centre = true
                     )
-                    if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && set.id != st.tests.setBefore()?.id && QualityMath.tooEasy(latest)) Text(
+                    if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && set.id != beforeId && QualityMath.tooEasy(latest)) Text(
                         "Too easy now: most score 9 or more. Make a new Quality set on the Test page.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     )

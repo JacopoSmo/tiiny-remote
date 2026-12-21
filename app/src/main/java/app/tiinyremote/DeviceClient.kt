@@ -67,8 +67,16 @@ class DeviceClient(url: String, private val key: String) {
     /** Connections this client has open (held weakly: finished ones drop out by themselves). */
     private val live = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(java.util.WeakHashMap<HttpURLConnection, Boolean>()))
 
+    /**
+     * Asked while a request waits out a "busy" answer (5.8.83): true ends the wait, and the request isn't sent again.
+     * Set by whoever owns the Stop (a Create job, a helper, an automation); [abortAll] ends such a wait too.
+     */
+    @Volatile var stopCheck: (() -> Boolean)? = null
+    private val aborts = java.util.concurrent.atomic.AtomicInteger(0)
+
     /** Breaks off every request of this client that is still waiting (Cancel now): each ends with a lost connection. */
     fun abortAll() {
+        aborts.incrementAndGet()
         val all = synchronized(live) { live.toList() }
         all.forEach { runCatching { it.disconnect() } }
     }
@@ -123,12 +131,18 @@ class DeviceClient(url: String, private val key: String) {
 
     private fun <T> retryBusy(path: String, call: () -> T, check: (T) -> Pair<Int, ByteArray>?): T {
         var wait = 5_000L
+        val mark = aborts.get()
         repeat(3) {
             val r = call()
             val (code, bytes) = check(r) ?: return r
             if (!busy(code, bytes)) return r
             ApiLog.add("$path: the Tiiny is busy (HTTP $code); trying again in ${wait / 1000} s")
-            Thread.sleep(wait)
+            // Stop is heard within a quarter of a second (5.8.83): the wait slept through it, up to 35 s in all,
+            // and then sent the request, so a stopped job could still start and end as done.
+            if (!busyWait(wait) { stopCheck?.invoke() == true || aborts.get() != mark }) {
+                ApiLog.add("$path: stopped while waiting for the Tiiny; not sent again")
+                throw MediaException("Stopped")
+            }
             wait *= 2
         }
         return call()
@@ -560,3 +574,18 @@ fun reuseLine(prompt: Int, cached: Int): String? {
 
 /** The text under [key]; null when it's missing or JSON's null (optString turns that into the word "null"). */
 internal fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key)
+
+/**
+ * Waits [ms] in quarter-second steps and asks [stopped] at each (5.8.83). True: the whole wait passed. False: a stop
+ * ended it. [sleep] stands in for the real pause in tests.
+ */
+internal fun busyWait(ms: Long, sleep: (Long) -> Unit = { Thread.sleep(it) }, stopped: () -> Boolean): Boolean {
+    var left = ms
+    while (left > 0) {
+        if (stopped()) return false
+        val step = minOf(250L, left)
+        sleep(step)
+        left -= step
+    }
+    return !stopped()
+}

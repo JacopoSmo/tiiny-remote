@@ -55,4 +55,10 @@ class SetBeforeTest {
         val oldest = rec("Qwen3.5-9B-Turbo", 6.0, "fresh${at(8, 0)}", at(9, 0))
         assertEquals(older.id, beforeSet(current, null, night + oldest)!!.id)
     }
+
+    @Test fun theNewestSetNotTheNewestResult() {
+        // 5.8.83: a late result of an even older set (it arrives after the night's) doesn't make that one "the set before".
+        val late = rec("Qwen3.5-9B-Turbo", 6.0, "fresh${at(8, 0)}", at(23, 59) + 5 * 3_600_000L)
+        assertEquals(older.id, beforeSet(current, null, night + late)!!.id)
+    }
 }

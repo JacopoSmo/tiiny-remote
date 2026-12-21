@@ -20,8 +20,16 @@ object ChatTurn {
         return "$name takes one image per message: sent again with the first image only."
     }
 
-    /** The Tiiny refused because the room asked for doesn't fit the model's context. */
-    fun noRoom(e: Exception) = Regex("(?i)context|max_tokens|maximum|too long|too large").containsMatchIn(e.message ?: "")
+    /**
+     * The Tiiny refused because the room asked for doesn't fit the model's context. Not a lost connection, a time-out,
+     * a "busy" or an unloaded model whose text happens to hold one of the words (5.8.83): those are passed on as they
+     * are. The Tiiny's own wording isn't known for certain, so what it said is logged with each halving.
+     */
+    fun noRoom(e: Exception): Boolean {
+        val t = e.message ?: return false
+        if (Regex("(?i)lost the connection|timed? ?out|150004|is not loaded|not found|stopped").containsMatchIn(t)) return false
+        return Regex("(?i)context|max_tokens|maximum|too long|too large").containsMatchIn(t)
+    }
 
     /** How long a model really thought, logged every time: the room is set from these measurements. */
     fun logThought(where: String, model: String, d: DeviceClient.Completion, t0: Long, level: String, looped: Boolean, room: Int, learntBy: Int) {

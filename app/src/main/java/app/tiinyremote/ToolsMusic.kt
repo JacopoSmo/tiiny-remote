@@ -28,6 +28,9 @@ fun Tools.loop(
     return ResultEntry(id, "loop", "Loop: ${prompt.take(60)}", listOf(file), prompt, model, System.currentTimeMillis())
 }
 
+/** A song model made in one request (AceStep, YuE2 and the others), not SongGeneration's preview and resume. [svc]: the Tiiny's service name, empty when it didn't answer. */
+internal fun plainSong(svc: String, model: String) = if (svc.isNotEmpty()) !svc.startsWith("SongGeneration") else !model.contains("SongGeneration", ignoreCase = true)
+
 fun Tools.songInfo(c: DeviceClient, model: String): SongInfo {
     // Asked each time a song model is picked in Create: a failure (most often "not loaded") is logged once per model
     // and answer, not on every pick.
@@ -47,7 +50,10 @@ fun Tools.songInfo(c: DeviceClient, model: String): SongInfo {
     val d = o.optJSONObject("default_config") ?: JSONObject()
     val mi = o.optJSONObject("model_info")?.optJSONObject("model") ?: JSONObject()
     fun num(k: String) = if (d.has(k) && !d.isNull(k)) d.optDouble(k).takeIf { !it.isNaN() } else null
-    val plain = if (svc.isNotEmpty()) !svc.startsWith("SongGeneration") else model.startsWith("ACE-Step/")
+    // Without an answer (most often: not loaded), only a SongGeneration model counts as one with preview and resume
+    // (5.8.83). The rule was "plain only if AceStep", so a YuE2 song for 🌙 Tonight went the preview way and failed
+    // (21 Dec: "config field preview_seconds is not supported by task text2music").
+    val plain = plainSong(svc, model)
     val dur = mi.optInt("codec_llm_duration", 0)
     return SongInfo(
         known = svc.isNotEmpty(),

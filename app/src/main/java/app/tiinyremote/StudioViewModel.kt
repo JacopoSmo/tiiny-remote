@@ -154,7 +154,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     val busyChats: StateFlow<Set<String>> = _busyChats.asStateFlow()
     val chatBusy: StateFlow<Boolean> = combine(_busyChats, _currentChat) { b, id -> id in b }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-    private val stops = java.util.concurrent.ConcurrentHashMap<String, AtomicBoolean>()
+    internal val stops = java.util.concurrent.ConcurrentHashMap<String, AtomicBoolean>()
+    /** "Make it anyway" under way, per chat (5.8.83): the client whose waiting request ■ Stop breaks off. */
+    internal val makeClients = java.util.concurrent.ConcurrentHashMap<String, DeviceClient>()
     /** ■ Stop was pressed for this chat's answer under way (a tool waiting on you or on the helper gives up then). */
     internal fun stopped(id: String) = stops[id]?.get() == true
     /** The newest picture in each chat (attached or made), for edit_image. */
@@ -678,6 +680,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopChat() {
         stops[_currentChat.value]?.set(true)
+        makeClients[_currentChat.value]?.abortAll()
     }
 
     /** Where long attachments' whole texts are kept, sealed (5.8.21). */
@@ -797,6 +800,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     val suggestions: StateFlow<Map<String, List<String>>> = _suggestions.asStateFlow()
 
     internal val _helper = MutableStateFlow<String?>(null) // what a helper is doing, while it runs
+    /** ■ Stop for the helper job under way (5.8.83), and the client whose requests it breaks off. */
+    internal val helperStop = AtomicBoolean(false)
+    @Volatile internal var helperClient: DeviceClient? = null
     /** For the next helper only: the model its caller chose, and the page "Go to job" leads to. */
     internal var helperWish: Pair<String, String> = "" to ""
     /** Models that stay loaded while the next helper's model is let in; taken by that one run (5.8.64). */
@@ -1599,7 +1605,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                                 if (wrote || maxTokens <= 4096 || !ChatTurn.noRoom(e)) throw e
                                 val was = maxTokens
                                 maxTokens = (maxTokens / 2).coerceAtLeast(4096)
-                                ApiLog.add("No room for ${was / 1024}k tokens with this model; answering with ${maxTokens / 1024}k", "Chat")
+                                ApiLog.add("No room for ${was / 1024}k tokens with this model; answering with ${maxTokens / 1024}k (the Tiiny said: ${e.message.orEmpty().take(160)})", "Chat")
                                 learntBy = 0
                                 spoiled = true // the model's own limit, not a measurement of what it needs
                                 fitting()
