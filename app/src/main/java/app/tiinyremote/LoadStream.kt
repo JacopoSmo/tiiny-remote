@@ -133,6 +133,28 @@ object LoadStream {
      * success false before any progress), or 120 s have passed; the rest of the stream is read in the background.
      * Throws only when the Tiiny wasn't reached before any event: the caller then uses the plain route.
      */
+    /** The models whose load stream is open right now (5.8.86): loads this app started, not the NAS's or TiinyOS's. */
+    private val open = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** The models a request for [model] starts beside while they still load, said once per pair (5.8.86). */
+    private val besideSaid = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Said in the log when a request makes [model] work while another model still loads (5.8.86): both run at once
+     * and slower (Tiiny support, 21 Dec), and on 21 Dec an image began beside DaisyRose-27B-Turbo's load unsaid.
+     */
+    fun noteBeside(model: String) {
+        if (model.isBlank()) return
+        val others = (open - model).sorted()
+        if (others.isEmpty()) return
+        if (!besideSaid.add(model + "|" + others.joinToString(","))) return
+        ApiLog.add(besideWords(model, others), "Models")
+    }
+
+    internal fun besideWords(model: String, others: List<String>): String =
+        "${model.substringAfterLast('/')} starts working beside ${others.joinToString(" and ") { it.substringAfterLast('/') }}, " +
+            "which ${if (others.size > 1) "are" else "is"} still loading: both are slower until the load is done"
+
     fun start(from: DeviceClient, id: String): Start {
         if (System.currentTimeMillis() < missingUntil) return Start(false)
         // A connection of its own: "Cancel now" breaks off a job's requests, and this one should run to its end.
@@ -146,6 +168,8 @@ object LoadStream {
         var broke: Exception? = null
         var events = 0
         val t0 = System.currentTimeMillis()
+        open += id
+        besideSaid.removeAll { it.contains(id) }
         Thread({
             var event = "message"
             val data = StringBuilder()
@@ -183,6 +207,8 @@ object LoadStream {
                 if (r.code == 404 || r.code == 405) missingUntil = System.currentTimeMillis() + 3_600_000L
             } catch (e: Exception) {
                 broke = e
+            } finally {
+                open -= id
             }
             val secs = (System.currentTimeMillis() - t0) / 1000
             if (events > 0) {

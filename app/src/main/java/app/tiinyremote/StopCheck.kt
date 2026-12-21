@@ -65,7 +65,7 @@ object StopCheck {
         }
     }
 
-    /** ■ Interrupt on the Tiiny: every task there ends (its "interrupt all"); the models stay loaded. */
+    /** ■ Interrupt on the Tiiny: every chat answer there ends (its "interrupt all"); the models stay loaded. */
     fun interrupt(ctx: Context) {
         val app = ctx.applicationContext
         val s = _still.value ?: return

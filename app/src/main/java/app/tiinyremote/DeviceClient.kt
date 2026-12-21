@@ -19,8 +19,10 @@ class Reply(val code: Int, val bytes: ByteArray) {
         JSONObject()
     }
 
-    /** The readable part of an error answer, like Tiiny Studio's err(). */
-    fun error(): String {
+    /** The readable part of an error answer, like Tiiny Studio's err(); a bare "Request failed" with what is known (5.8.86). */
+    fun error(): String = requestFailedSaid(errorText(), Stats.npuMemNow())
+
+    private fun errorText(): String {
         val o = json()
         for (k in listOf("error", "detail", "message", "msg")) {
             when (val v = o.opt(k)) {
@@ -31,6 +33,18 @@ class Reply(val code: Int, val bytes: ByteArray) {
         val t = text.trim()
         return if (t.isEmpty()) "HTTP $code" else "HTTP $code: ${t.take(300)}"
     }
+}
+
+/**
+ * A bare "Request failed" (the engines' words, without a reason) when the NPU's memory was nearly full just then
+ * (5.8.86): Tiiny support, 21 Dec, saw Parakeet answer so on a nearly full NPU (memory taken per request) and read
+ * fine once memory was freed. Said with the measured memory and what to do; any other message stays as it is.
+ */
+internal fun requestFailedSaid(msg: String, mem: Pair<Double, Double>?): String {
+    if (!msg.contains("Request failed", ignoreCase = true) || msg.contains("nearly full")) return msg
+    val pct = NpuRoom.measuredPct(mem) ?: return msg
+    if (pct < NpuRoom.NEARLY_FULL) return msg
+    return "$msg. The NPU's memory was nearly full just then (${NpuRoom.measured(mem)} used), and some models take memory per request: unload a model and try again."
 }
 
 open class MediaException(message: String) : Exception(message)
@@ -48,6 +62,20 @@ class RefusedRequest(val code: Int, message: String) : MediaException(message) {
 
 /** False once a Tiiny refused app_id on /v1/systemone (then those requests go without it). */
 @Volatile private var systemOneNamed = true
+
+/**
+ * The routes that carry the app's name (app_id) beside chat (5.8.86): Tiiny support confirmed on 21 Dec that it works
+ * on the image, video and 3D routes too (a label only), so the token list no longer lists them as "no name given".
+ * A route that refuses it once goes without it from then on.
+ */
+internal val NAMED_ROUTES = listOf("/v1/systemone", "/v1/images/generations", "/v1/image/generate/stream", "/v1/videos", "/v1/3d/tasks")
+private val nameRefused = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+/** Does a POST to [path] carry the app's name: one of [NAMED_ROUTES] (exactly, not a task's own path) not refused. */
+internal fun namedRoute(path: String, refused: Set<String> = nameRefused): String? {
+    val route = path.substringBefore('?')
+    return route.takeIf { it in NAMED_ROUTES && it !in refused }
+}
 
 /**
  * HTTP to the Tiiny's port 80 for the media tools and chat (Bearer key), returning raw bytes so WAV, MP4 and GLB
@@ -174,12 +202,15 @@ class DeviceClient(url: String, private val key: String) {
             if (path.startsWith("/v1/chat/completions")) Work.name(body)
             // Decisions and classifications carry the app's name too (the Tiiny's token count listed them as "no name
             // given"); a Tiiny that refuses the extra field gets them without it from then on.
-            val named = path.startsWith("/v1/systemone") && body != null && !body.has("app_id") && systemOneNamed
+            val route = namedRoute(path)
+            val named = route != null && body != null && !body.has("app_id") && (systemOneNamed || route != "/v1/systemone")
             if (named) Work.name(body)
             Work.track(path, body) {
                 val r = retryBusy(path, { send(method, path, body, timeoutSec, log, quiet) }) { it.code to it.bytes }
                 if (named && (r.code == 400 || r.code == 422) && r.text.contains("app_id")) {
-                    systemOneNamed = false
+                    if (route == "/v1/systemone") systemOneNamed = false
+                    nameRefused += route!!
+                    ApiLog.add("$route: the Tiiny refused the app's name (app_id); sent without it from now on", "Device")
                     body!!.remove("app_id")
                     retryBusy(path, { send(method, path, body, timeoutSec, log, quiet) }) { it.code to it.bytes }
                 } else r
@@ -330,9 +361,19 @@ class DeviceClient(url: String, private val key: String) {
      * onEvent(event, data) for each; the Reply is the error answer when it wasn't 2xx (then no events came), else
      * an empty 200.
      */
-    fun sse(path: String, body: JSONObject, timeoutSec: Int, stop: () -> Boolean, onEvent: (String, String) -> Unit): Reply =
+    fun sse(path: String, body: JSONObject, timeoutSec: Int, stop: () -> Boolean, onEvent: (String, String) -> Unit): Reply {
+        // With the app's name (5.8.86), as above; refused once, without it from then on.
+        val route = namedRoute(path)
+        val named = route != null && !body.has("app_id")
+        if (named) Work.name(body)
         // Listed as the app's work like any request (5.8.52: an image with preview wasn't, so ⏳ couldn't say what for).
-        Work.track(path, body) { sseNow(path, body, timeoutSec, stop, onEvent) }
+        val r = Work.track(path, body) { sseNow(path, body, timeoutSec, stop, onEvent) }
+        if (!named || !(r.code == 400 || r.code == 422) || !r.text.contains("app_id")) return r
+        nameRefused += route!!
+        ApiLog.add("$route: the Tiiny refused the app's name (app_id); sent without it from now on", "Device")
+        body.remove("app_id")
+        return Work.track(path, body) { sseNow(path, body, timeoutSec, stop, onEvent) }
+    }
 
     private fun sseNow(path: String, body: JSONObject, timeoutSec: Int, stop: () -> Boolean, onEvent: (String, String) -> Unit): Reply = NpuGate.work {
         val conn = open("POST", path, timeoutSec)

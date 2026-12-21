@@ -426,22 +426,159 @@ def chat(model, messages, tools=None, max_tokens=3000):
     # Broken off for a question of ordinary priority (error 150004) also after tiiny()'s own three tries of 35 s in
     # all: asked again every half minute for up to LOW_REASK_S (2.9.28). At low priority a phone answer that takes
     # minutes would otherwise fail the automation.
+    # Streamed (2.9.29): the Tiiny's gateway cuts a request that sends nothing for about 10 minutes, and an answer
+    # asked for in one piece sends nothing until its end. Stop (2.9.29) is looked at between the pieces.
     began = time.monotonic()
     while True:
-        try:
-            r = tiiny("/v1/chat/completions", body, timeout=420)
-            off = broken_off(r)
-        except RuntimeError as e:
-            if "150004" not in str(e):
-                raise
-            r, off = {}, True
-        if not off:
-            break
+        auto_check()
+        msg = ask_streamed(model, body)
+        if msg is not None:
+            return msg
         if not reask_low(time.monotonic() - began):
             raise RuntimeError(f"The Tiiny was busy with other questions for {LOW_REASK_S // 60} minutes and broke this one off each time.")
         log(f"{model.split('/')[-1]}: broken off for a question that goes first; asked again in {LOW_REASK_EVERY_S} s")
-        time.sleep(LOW_REASK_EVERY_S)
-    msg = ((r.get("choices") or [{}])[0]).get("message") or {}
+        auto_sleep(LOW_REASK_EVERY_S)
+
+
+# ---------- Stop for an automation running on the NAS (2.9.29) ----------
+AUTO_STOP = set()   # runs ("app:automation id") asked to stop
+AUTO_CONNS = {}     # run → its open connections to the Tiiny, closed by Stop
+
+
+class AutoStopped(Exception):
+    """The run was stopped by the app's ■ Stop: nothing of it is kept."""
+
+
+def auto_check():
+    """Raises AutoStopped when the run of this thread was asked to stop."""
+    aid = getattr(CTX, "aid", None)
+    if aid and aid in AUTO_STOP:
+        raise AutoStopped()
+
+
+def auto_sleep(s):
+    """time.sleep([s]), looking at Stop every 2 s."""
+    end = time.monotonic() + s
+    while True:
+        auto_check()
+        left = end - time.monotonic()
+        if left <= 0:
+            return
+        time.sleep(min(2, left))
+
+
+def stop_run(app, automation_id):
+    """■ Stop for a run on the NAS: True when it was running. Its open request to the Tiiny is closed at once; the
+    rest ends at the next step."""
+    aid = f"{app}:{automation_id}"
+    with LOCK:
+        if aid not in RUNNING:
+            return False
+        AUTO_STOP.add(aid)
+        conns = list(AUTO_CONNS.get(aid, ()))
+    for c in conns:
+        try:
+            if c.sock:
+                c.sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+    return True
+
+
+def running_runs(app):
+    """The automations of [app] running on the NAS right now, by id."""
+    with LOCK:
+        return sorted(x.split(":", 1)[1] for x in RUNNING if x.split(":", 1)[0] == app)
+
+
+def ask_streamed(model, body):
+    """One automation question, streamed. Returns the message ({"content", "tool_calls"}), or None when the Tiiny
+    broke it off or was busy (asked again by chat())."""
+    aid = getattr(CTX, "aid", None) or "-"
+    with LOCK:
+        pool = AUTO_CONNS.setdefault(aid, set())
+    name = model.split("/")[-1]
+    try:
+        code, r = call("POST", "/v1/chat/completions", dict(body, stream=True), max(FIRST_WORD_S, STREAM_IDLE_S), stream=True, pool=pool)
+    except Lost:
+        auto_check()
+        raise
+    plain, content, slots, begun = [], [], {}, False
+    try:
+        if code >= 300:
+            text = r.read(2000).decode("utf-8", "replace")
+            if BUSY_CODE.search(text) or code in (502, 503, 504):
+                return None
+            raise RuntimeError(f"The Tiiny answered HTTP {code}: {text[:300]}")
+        for raw in r:
+            auto_check()
+            line = raw.decode("utf-8", "replace").strip()
+            if not line.startswith("data:"):
+                if line and sum(len(x) for x in plain) < 200_000:
+                    plain.append(line)
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            try:
+                o = json.loads(data)
+                d = (o.get("choices") or [{}])[0].get("delta") or {}
+            except (ValueError, AttributeError, IndexError):
+                continue
+            failed = stream_error(o)
+            if failed and (stream_interrupted(o) or BUSY_CODE.search(json.dumps(o))):
+                return None
+            if failed:
+                raise RuntimeError(f"The Tiiny ended the answer of {name} before its end: {failed}")
+            if not begun:
+                begun = True
+                for sock in (getattr(getattr(r.fp, "raw", None), "_sock", None), r.tr_conn.sock):
+                    try:
+                        sock.settimeout(STREAM_IDLE_S)
+                    except (AttributeError, OSError):
+                        pass
+            count_tokens(o)
+            if d.get("content"):
+                content.append(d["content"])
+            for tc in d.get("tool_calls") or []:
+                if not isinstance(tc, dict):
+                    continue
+                slot = slots.setdefault(int(tc.get("index") or 0), {"id": "", "name": "", "args": ""})
+                if tc.get("id"):
+                    slot["id"] = tc["id"]
+                f = tc.get("function") or {}
+                if f.get("name") and slot["name"] != f["name"]:
+                    slot["name"] += f["name"]
+                if isinstance(f.get("arguments"), str):
+                    slot["args"] += f["arguments"]
+        if not begun and plain:
+            # Answered in one piece after all (or with an error in one piece).
+            try:
+                o = json.loads("\n".join(plain))
+            except ValueError:
+                raise RuntimeError(f"The Tiiny's answer wasn't readable: {' '.join(plain)[:200]}")
+            if broken_off(o):
+                return None
+            if "choices" not in o:
+                raise RuntimeError(f"The Tiiny answered without a reply: {json.dumps(o)[:300]}")
+            count_tokens(o)
+            return ((o.get("choices") or [{}])[0]).get("message") or {}
+    except TimeoutError:
+        auto_check()
+        raise RuntimeError(f"No word from {name} for {(STREAM_IDLE_S if begun else max(FIRST_WORD_S, STREAM_IDLE_S)) // 60} minutes: it seems stuck.")
+    except OSError as e:
+        auto_check()
+        raise RuntimeError(f"Lost the connection to the Tiiny ({e}).")
+    finally:
+        r.close()
+        r.tr_conn.close()
+        with LOCK:
+            pool.discard(r.tr_conn)
+    msg = {"content": "".join(content)}
+    calls = [{"id": s["id"] or f"call_{i}", "type": "function", "function": {"name": s["name"], "arguments": s["args"] or "{}"}}
+             for i, s in sorted(slots.items()) if s["name"]]
+    if calls:
+        msg["tool_calls"] = calls
     return msg
 
 
@@ -552,6 +689,7 @@ def agent(a, model, steps, started):
     ]
     max_steps = max(1, min(int(a.get("max_steps", 6)), 12))
     for step in range(max_steps):
+        auto_check()
         if time.time() - started > DEADLINE_S - 120:
             break
         tools = [AGENT_TOOLS[t] for t in a.get("tools", []) if t in AGENT_TOOLS
@@ -575,6 +713,7 @@ def agent(a, model, steps, started):
             return out
         messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": calls})
         for call in calls:
+            auto_check()
             fn = call.get("function") or {}
             name = fn.get("name", "")
             bad = False
@@ -694,6 +833,8 @@ def run(a, app="normal"):
         if aid in RUNNING:
             return
         RUNNING.add(aid)
+        AUTO_STOP.discard(aid)
+    CTX.aid = aid
     started, steps, model = time.time(), [], ""
     try:
         # One at a time: a second automation waits (at most 15 minutes) for the first to finish. A test running on
@@ -701,7 +842,11 @@ def run(a, app="normal"):
         with LOCK:
             AUTO_WAITING[aid] = a.get("name", "") or "an automation"
         try:
-            got = RUN_LOCK.acquire(timeout=DEADLINE_S)
+            # In slices, so ■ Stop also ends the wait (2.9.29).
+            got, end = False, time.monotonic() + DEADLINE_S
+            while not got and time.monotonic() < end:
+                auto_check()
+                got = RUN_LOCK.acquire(timeout=min(2, max(0.01, end - time.monotonic())))
         finally:
             with LOCK:
                 AUTO_WAITING.pop(aid, None)
@@ -720,6 +865,7 @@ def run(a, app="normal"):
                 except Exception:
                     before = None
             model = pick_model(a, started)
+            auto_check()
             text = agent(a, model, steps, started) if a.get("kind") == "agent" else process(a, model, steps)
             ok = True
         finally:
@@ -727,6 +873,15 @@ def run(a, app="normal"):
                 put_back_after(a, before)
             finally:
                 RUN_LOCK.release()
+    except AutoStopped:
+        # Stopped by you (2.9.29): nothing kept, nothing pushed, as on the phone. Models it unloaded came back above.
+        with LOCK:
+            RUNNING.discard(aid)
+            AUTO_STOP.discard(aid)
+            AUTO_CONNS.pop(aid, None)
+        CTX.aid = None
+        log(f"{a.get('name') or 'An automation'}: stopped by you after {int(time.time() - started)} s; nothing of it is kept")
+        return
     except RuntimeError as e:  # expected (Tiiny away, model missing…): the message says it all
         text, ok = str(e), False
     except Exception as e:
@@ -735,6 +890,14 @@ def run(a, app="normal"):
     finally:
         with LOCK:
             RUNNING.discard(aid)
+            AUTO_CONNS.pop(aid, None)
+        CTX.aid = None
+    if aid in AUTO_STOP:
+        # Asked to stop just as it ended with an error the stop caused (a closed connection): not kept either.
+        with LOCK:
+            AUTO_STOP.discard(aid)
+        log(f"{a.get('name') or 'An automation'}: stopped by you; nothing of it is kept")
+        return
     r = {"id": uuid.uuid4().hex[:12], "automation_id": a.get("id", ""), "app": app, "name": a.get("name", ""), "at": int(time.time() * 1000),
          "ok": ok, "text": text, "where": "nas", "model": model.split("/")[-1], "steps": steps,
          "tokens": getattr(CTX, "tokens", 0)}

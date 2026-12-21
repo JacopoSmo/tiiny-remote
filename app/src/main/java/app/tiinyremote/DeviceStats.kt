@@ -28,6 +28,8 @@ data class DeviceStats(
     val npuIssue: String? = null,
     /** A fault that happened while the app was watching (not an old one still in the status): the status bar blinks for it. */
     val npuFaultNew: String? = null,
+    /** [npuIssue] is an earlier fault the Tiiny keeps in its status until it restarts, not one happening now (5.8.86). */
+    val npuIssueOld: Boolean = false,
     val gateway: Boolean = false,
     val dashboard: Boolean = false,
     val time: Long = System.currentTimeMillis(),
@@ -75,6 +77,23 @@ object Stats {
     /** The last NPU fault logged, so each one is logged once. */
     @Volatile
     private var lastIssue: String? = null
+
+    /** Whether [lastIssue] is an earlier fault, kept in the status (5.8.86). */
+    @Volatile
+    private var lastIssueOld = false
+
+    /** The status was read without a fault since the app started: a fault that shows up after that is a new one. */
+    @Volatile
+    private var sawClean = false
+
+    /**
+     * Is a fault in the Tiiny's status an earlier one (5.8.86)? Tiiny support, 21 Dec: the status keeps the last
+     * recovery's reason until the Tiiny restarts, so the PCIe fault of 16 Dec 13:11 still showed on 21 Dec. New is one
+     * that shows up after the status was read clean, or one whose time is under 10 minutes ago. A time in the future
+     * (the Tiiny's clock has been 8 hours ahead) says nothing, so then it counts as earlier.
+     */
+    internal fun faultIsOld(ageMin: Double?, sawCleanBefore: Boolean): Boolean =
+        if (sawCleanBefore) false else ageMin == null || ageMin !in 0.0..10.0
 
     private fun JSONObject.num(k: String): Double? = if (has(k) && !isNull(k)) optDouble(k).takeIf { !it.isNaN() } else null
 
@@ -207,28 +226,30 @@ object Stats {
                 }
                 if (issue != null && issue != lastIssue) {
                     lastIssue = issue
-                    // TiinyOS keeps the last fault in its status until the NPU restarts again: one from more than 10
-                    // minutes ago (seen when the app starts, say) is an old one, and the log says so.
+                    // TiinyOS keeps the last fault in its status until it restarts: one already there when the app
+                    // first read the status is an earlier one unless its time is recent (5.8.86), and the log says so.
                     val ageMin = npu?.num("started_at")?.let { (System.currentTimeMillis() / 1000.0 - it) / 60 }
                     val code = reason?.optString("code")?.takeIf { it.isNotBlank() }?.let { " [$it]" } ?: ""
-                    val old = ageMin != null && ageMin > 10
+                    val old = faultIsOld(ageMin, sawClean)
+                    lastIssueOld = old
                     if (!old) {
                         newFault = issue
                         val at = npu?.num("started_at")?.let { (it * 1000).toLong() } ?: System.currentTimeMillis()
                         faultSeen?.invoke(at, onNpuBig)
                     }
                     ApiLog.add(
-                        if (old) "Earlier NPU fault, still in the Tiiny's status (${Math.round(ageMin!!)} min ago, nothing new): $issue$code"
+                        if (old) "Earlier NPU fault, kept in the Tiiny's status until it restarts (nothing new): $issue$code"
                         else "NPU fault reported by the Tiiny: $issue$code. On the NPU at the time: ${onNpu.ifBlank { "no model" }}.",
                         "Device",
                         isProblem = !old,
                     )
                 }
                 // Gone from the status: the same words coming back are a new fault (5.8.28: said only once ever).
-                if (issue == null) { newFault = null; lastIssue = null }
+                if (issue == null) { newFault = null; lastIssue = null; lastIssueOld = false; sawClean = true }
                 s = s.copy(
                     npuIssue = issue,
                     npuFaultNew = newFault,
+                    npuIssueOld = issue != null && lastIssueOld,
                     gateway = true,
                     npuUtil = dev.num("util_percent"),
                     npuMemUsedMb = dev.num("mem_used_mb"),

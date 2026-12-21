@@ -91,6 +91,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
     val list by av.list.collectAsState()
     val runs by av.runs.collectAsState()
     val nasRuns by av.nasRuns.collectAsState()
+    val nasRunning by av.nasRunning.collectAsState()
     val running by av.running.collectAsState()
     val conn by av.connectors.collectAsState()
     val note by av.note.collectAsState()
@@ -175,7 +176,10 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
                 if (autoQuery.isNotBlank() && shownList.isEmpty()) Text("No automation matches.", style = MaterialTheme.typography.bodyMedium)
                 for (a in shownList) {
                     val last = (runs + nasRuns).filter { it.automationId == a.id }.maxByOrNull { it.at }
-                    AutomationCard(a, running[a.id], last, onEdit = { editing = a }, onRun = { av.runNow(a) }, onEnable = { av.setEnabled(a, it) }, onStop = { av.stopRun(a) })
+                    // One its schedule started on the NAS shows as running too (5.8.86, agent 2.9.29).
+                    val doing = running[a.id] ?: if (a.where == "nas" && a.id in nasRunning) "Running on the NAS (by its schedule)…" else null
+                    val stoppable = a.where == "phone" || av.canStopOnNas()
+                    AutomationCard(a, doing, last, stoppable, onEdit = { editing = a }, onRun = { av.runNow(a) }, onEnable = { av.setEnabled(a, it) }, onStop = { av.stopRun(a) })
                 }
                 if (list.any { it.where == "phone" && it.scheduled }) {
                     Explain("Phone automations run about at their time, even with the app closed, when the phone can reach the Tiiny " +
@@ -191,7 +195,7 @@ fun AutomationsScreen(s: UiState, st: StudioViewModel, av: AutoViewModel, openCh
 }
 
 @Composable
-private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, onEdit: () -> Unit, onRun: () -> Unit, onEnable: (Boolean) -> Unit, onStop: () -> Unit) {
+private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, stoppable: Boolean, onEdit: () -> Unit, onRun: () -> Unit, onEnable: (Boolean) -> Unit, onStop: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onEdit)) {
         Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -218,8 +222,8 @@ private fun AutomationCard(a: Automation, doing: String?, last: AutoRun?, onEdit
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // A run on the phone has the red ■ Stop (5.8.83); one on the NAS is stopped in its queue.
-                if (doing != null && a.where == "phone" && doing != "Stopping…") StopAsking("this run", "Nothing of it is kept. Models unloaded for it are loaded back.", onStop = onStop)
+                // A run has the red ■ Stop: on the phone (5.8.83), on the NAS with agent 2.9.29 (5.8.86).
+                if (doing != null && stoppable && doing != STOPPING) StopAsking("this run", "Nothing of it is kept. Models unloaded for it are loaded back.", onStop = onStop)
                 else TextButton(onClick = onRun, enabled = doing == null, modifier = Modifier.whyOff(off((doing != null) to WhyOff.WORKING))) { BtnLabel("Run now", symbol = "▶", note = "Run it once now, outside its schedule") }
                 TextButton(onClick = onEdit) { BtnLabel("Edit", symbol = "✎", note = "Change what it does, when, and with which model") }
             }

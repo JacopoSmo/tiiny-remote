@@ -315,12 +315,15 @@ object Tools {
      * one that didn't arrive in that time isn't waited for again for half an hour (a model the Tiiny keeps listed as
      * pending would cost every job those minutes).
      */
-    private fun waitForOtherLoads(c: DeviceClient, target: String, p: Progress) {
+    internal fun waitForOtherLoads(c: DeviceClient, target: String, p: Progress, patient: Boolean = false): Boolean {
         val loading = runCatching { othersLoading(c.request("GET", "/api/v1/models/running", null, 15, log = false).json(), target) }.getOrDefault(emptyList())
         val until = System.currentTimeMillis() + OTHERS_WAIT_MS
+        var waited = false
         for (id in loading) {
             val left = until - System.currentTimeMillis()
-            if (!worthWaiting(gaveUpOn[id], System.currentTimeMillis()) || left < 3_000) continue
+            // [patient] (5.8.86, "Wait" in "Not enough NPU room"): asked for by you, so also for one given up on.
+            if (!(patient || worthWaiting(gaveUpOn[id], System.currentTimeMillis())) || left < 3_000) continue
+            waited = true
             ApiLog.add("${short(target)}: waiting for ${short(id)}, which is still loading, before room is made", "Models")
             p.update("Waiting for ${short(id)}: it is still loading", null)
             try {
@@ -332,6 +335,7 @@ object Tools {
                 ApiLog.add("${short(target)}: no longer waiting for ${short(id)} (${e.message})", "Models")
             }
         }
+        return waited
     }
 
     internal const val OTHERS_WAIT_MS = 240_000L
@@ -378,7 +382,7 @@ object Tools {
                 // What the target and the loaded models take beyond what they register (5.8.49): the Tiiny reckons with
                 // the registered shares only, and let flux-3-image-klein load into an NPU too full for it to work.
                 val more = RealShare.extra(target, o.optDouble("npu_required").takeIf { !it.isNaN() }) + RealShare.extra(loaded)
-                if (more > 0 && round == 0) ApiLog.add("${short(target)}: reckoned with ${Math.round(more)}% more of the NPU than the Tiiny registers (flux-3-image-klein takes about 36%, not 22%, says Tiiny support)", "Models")
+                if (more > 0 && round == 0) ApiLog.add("${short(target)}: reckoned with ${Math.round(more)}% more of the NPU than the Tiiny registers (the Store lists newer shares than some installed models registered, and flux-3-image-klein takes about 36%, says Tiiny support)", "Models")
                 // Fits only with NPU_MARGIN to spare: filled to exactly 100%, the load hangs.
                 val spare = o.optDouble("npu_available") - o.optDouble("npu_required") - more
                 if (!o.optBoolean("unload_required", false) && !(spare < NPU_MARGIN)) break

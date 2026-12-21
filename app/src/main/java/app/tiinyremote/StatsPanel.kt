@@ -472,8 +472,8 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         }
                         // Said where it shows (5.8.55): what "really about" under a share means.
                         if (running.any { RealShare.note(it.id, it.npuUsage) != null }) Text(
-                            "\"really about …\": this model takes more of the NPU than it registers (Tiiny support measured it); the total and the bar above count the real share. " +
-                                "Deleting it and installing it again from the Store can make the Tiiny register the real share.",
+                            "\"really about …\" or \"the Store now lists …\": this model takes more of the NPU than it registered (Tiiny support measured it, or the Store lists a newer share); the total and the bar above count the larger one. " +
+                                "Deleting it and installing it again from the Store makes the Tiiny register the new share.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         // Several loaded: all off in one go (TiinyOS's "unload all"); "Always ready" ones wait until you load one, or 10 minutes.
@@ -543,7 +543,9 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         Explain("The Tiiny's 80 GB are two parts: 48 GB on the NPU, where the models run, and 32 GB beside the CPU " +
                                 "for TiinyOS and its services (shown as CPU RAM, about 33 GB as the system counts it).")
                         st?.npuIssue?.let { issue ->
-                            Text(
+                            // An earlier one is kept in the Tiiny's status until it restarts (5.8.86): said as such, not in red.
+                            if (st.npuIssueOld) Explain("An earlier NPU fault, kept in the Tiiny's status until it restarts; nothing is wrong now: $issue.")
+                            else Text(
                                 "⚠ The NPU reported a fault: $issue. If it keeps happening, tell Tiiny support.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,

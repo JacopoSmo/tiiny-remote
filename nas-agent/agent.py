@@ -39,7 +39,7 @@ from zoneinfo import ZoneInfo
 
 # Versions: x.y.0 is a tested release; x.y.1, x.y.2 … are test builds of the next changes, and once they're tested
 # and work, the next release is x.(y+1).0.
-VERSION = "2.9.28"
+VERSION = "2.9.29"
 DATA = os.environ.get("DATA_DIR", "/data")
 # The token: a new one made by "New key for the agent" (in the app) is kept in /data/token and wins over
 # AGENT_TOKEN from docker-compose.yml (2.9.0).
@@ -122,7 +122,7 @@ TOKEN = read_token()
 # "partial" (2.9.12): a test's results are kept as they come (served while it runs, kept by a stop, gone on from after
 # the night's end); "helpers": the helper the app recommends for a main model condenses long pages in automations.
 # "alerts" (2.9.20): the agent watches heat and the NPU's load and tells by ntfy; the app then doesn't notify itself.
-FEATURES = ["wait", "rotate", "check", "answer", "parts", "telemetry", "address2", "partial", "helpers", "alerts"]
+FEATURES = ["wait", "rotate", "check", "answer", "parts", "telemetry", "address2", "partial", "helpers", "alerts", "stop_run"]
 PORT = int(os.environ.get("PORT", "8765"))
 LOCK = threading.Lock()
 RUN_LOCK = threading.Lock()  # one automation at a time on the Tiiny (two at once share its speed; a load during writing can upset the NPU)

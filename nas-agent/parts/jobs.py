@@ -245,27 +245,32 @@ class Lost(RuntimeError):
     """The connection to the Tiiny broke (the Tiiny restarting, the network, or Stop now)."""
 
 
-def call(method, path, body=None, timeout=600, stream=False, _other=False):
+def call(method, path, body=None, timeout=600, stream=False, _other=False, pool=None):
     """One request, no retries. Returns (status, bytes); with stream=True (status, response) to read line by line
     (the caller closes it). Lost on a broken connection.
 
     Connecting has its own short limit (2.9.17, as tiiny() has): an image request allowed an hour for its answer also
     waited an hour at an address nothing answers at. An address that doesn't take the connection is tried once at the
-    Tiiny's other address, if the app gave one; nothing has been sent by then, so nothing is made twice."""
+    Tiiny's other address, if the app gave one; nothing has been sent by then, so nothing is made twice.
+
+    [pool] (2.9.29): the set the connection is kept in for Stop; a job's Stop now closes JOB_CONNS, an automation's
+    Stop its own."""
+    if pool is None:
+        pool = JOB_CONNS
     u, headers = tiiny_target()
     cls = httpclient.HTTPSConnection if u.scheme == "https" else httpclient.HTTPConnection
     conn = cls(u.hostname, u.port or (443 if u.scheme == "https" else 80), timeout=min(timeout, CONNECT_S))
     with LOCK:
-        JOB_CONNS.add(conn)
+        pool.add(conn)
     try:
         try:
             conn.connect()
         except OSError as e:
             with LOCK:
-                JOB_CONNS.discard(conn)
+                pool.discard(conn)
             conn.close()
             if not _other and not_reached(u) and other_address((config().get("tiiny") or {}).get("url", "")):
-                return call(method, path, body, timeout, stream, _other=True)
+                return call(method, path, body, timeout, stream, _other=True, pool=pool)
             raise Lost(f"Lost the connection to the Tiiny ({e}).")
         if conn.sock is not None:
             conn.sock.settimeout(timeout)  # the answer keeps the long limit
@@ -279,13 +284,13 @@ def call(method, path, body=None, timeout=600, stream=False, _other=False):
     except (OSError, httpclient.HTTPException) as e:
         # Any break of the connection (a garbled answer too), so it's always closed and said the same way.
         with LOCK:
-            JOB_CONNS.discard(conn)
+            pool.discard(conn)
         conn.close()
         raise Lost(f"Lost the connection to the Tiiny ({e}).")
     finally:
         if not stream:
             with LOCK:
-                JOB_CONNS.discard(conn)
+                pool.discard(conn)
             conn.close()
 
 

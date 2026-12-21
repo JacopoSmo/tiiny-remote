@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.28
+# Tiiny Remote NAS agent 2.9.29
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,10 +69,20 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.28#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.29#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.29 changes (with app 5.8.86):
+
+- **■ Stop for an automation running here** (`POST /run/<id>/stop`; `/runs` lists the running ones as `running`):
+  nothing of the run is kept or pushed, models it unloaded come back. Its open question is closed at once.
+- **Automation questions are streamed:** the Tiiny cuts an answer asked for in one piece after about 10 minutes.
+  A busy or broken-off answer is still asked again every half minute for up to 10 minutes.
+- **Images by the streamed route first,** the only one that says why an image failed; the plain route still makes
+  it when the streamed one can't (a route missing, "backend fail" just after a load).
+- **Stop now of an image job unloads its model:** only that ends an image on the Tiiny (Tiiny support, 21 Dec).
 
 What 2.9.28 changes (with app 5.8.84):
 

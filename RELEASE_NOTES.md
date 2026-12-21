@@ -7,8 +7,47 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.28** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.29** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.86 (with NAS agent 2.9.29)
+
+A small update before the Test and Recommendations rework: a Stop for automations on the NAS, loading beside a load,
+and what Tiiny support told us on 21 Dec.
+
+Stop and loading:
+- **■ Stop for an automation running on the NAS** (agent 2.9.29), as on the phone: nothing of it is kept, nothing
+  is pushed, and models it unloaded come back. Its open question to the Tiiny is closed at once; the rest ends at
+  the next step. A run its schedule started shows on its card too, with ■ Stop.
+- **"Not enough NPU room" says when a model is still loading.** On 21 Dec it offered DaisyRose-27B-Turbo while it
+  loaded, and agreeing broke the load off twice. Now it says so and offers ⏳ Wait: the load finishes first (up to 4
+  minutes), then the app asks again.
+- **▶ Load waits for a load under way** before it asks for room (Models and Create), as a job's loading does since
+  5.8.85. A toast and the log say for which model.
+- **Work beside a load is said in the log:** a request that starts while another model still loads (both are
+  slower meanwhile). Only loads this app started are known.
+- **Unloading an Always ready model by hand is said in the log too:** it switches Always ready off for that role.
+  On 21 Dec d3-lite stayed out after 15:50 for this reason, and only a toast had said it.
+
+What Tiiny support told us (21 Dec):
+- **Interrupt says what it does:** it ends chat answers only; images, video, OCR and 3D go on. The buttons and
+  windows said "every task".
+- **■ Stop of an image ends it on the Tiiny:** the Tiiny went on making an image whose request was closed. Create's
+  Stop now unloads the image model (only that ends it) and loads it again; a NAS image job does the same on Stop now.
+- **Unlimited-Ocr reads a big image in parts** of at most about 240,000 pixels, cut at a gap between lines. It
+  refused 318×1023 (3,377 tokens over its 3,072) with only "Request failed".
+- **Automation questions on the NAS are streamed:** the Tiiny cuts an answer asked for in one piece after 10 minutes.
+- **NAS images say why they failed:** they go by the streamed route first, the only one that gives the reason
+  ("upload TCIM tensor failed" and the like); the plain route still makes the image when the streamed one can't.
+- **An earlier NPU fault isn't shown as a current one.** The Tiiny keeps the last fault in its status until it
+  restarts (the PCIe fault of 16 Dec still stood on 21 Dec). The statistics panel says so in grey; the red warning is
+  for a fault that happens while the app watches. The Tiiny's clock (8 hours ahead after a start) no longer decides.
+- **The Store's newer shares are reckoned with:** an installed model keeps the share recorded at install
+  (Qwen3-Embedding-0.6B 1%, the Store 2%). Room is reckoned with the larger, and the card says "the Store now
+  lists 2%"; reinstalling picks it up.
+- **A bare "Request failed" on a nearly full NPU says so,** with the measured memory and what to do (Parakeet
+  answered so; some models take memory per request).
+- **Images, video and 3D carry the app's name,** so the token list no longer counts them as "no name given".
 
 ## What's new in 5.8.85 (NAS agent stays 2.9.28)
 
