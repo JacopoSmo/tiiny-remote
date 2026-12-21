@@ -159,6 +159,8 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
     // Long-press marks results; then a tap marks or unmarks, and the bar on top shares or deletes them.
     var selected by remember { mutableStateOf(setOf<String>()) }
     fun toggle(e: ResultEntry) { selected = if (e.id in selected) selected - e.id else selected + e.id }
+    // The Answer chip goes with the last NAS answer: it no longer filters then (it left an empty list behind).
+    androidx.compose.runtime.LaunchedEffect(results.size) { if (sub == ANSWER && results.none { it.kind == "answer" }) sub = null }
     val q = query.trim().lowercase()
     val shown = results
         .filter { e ->

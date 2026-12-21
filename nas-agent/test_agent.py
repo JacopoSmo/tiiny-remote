@@ -3470,3 +3470,50 @@ class Agent2928(unittest.TestCase):
         with mock.patch.object(agent, "tiiny", fake_tiiny), mock.patch.object(agent, "config", return_value={}):
             agent.chat("Qwen/Q", [{"role": "user", "content": "hi"}])
         self.assertEqual(sent[0]["priority"], "low")
+
+    def test_a_broken_off_question_is_asked_again(self):
+        # Twice "busy" (once as an error after tiiny()'s own tries, once with HTTP 200), then the answer.
+        answers = [RuntimeError('The Tiiny answered HTTP 429: {"error": {"code": 150004}}'), {"error": {"code": 150004}},
+                   {"choices": [{"message": {"content": "done"}}]}]
+        slept = []
+
+        def fake_tiiny(path, body=None, timeout=60, **kw):
+            a = answers.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return a
+        with mock.patch.object(agent, "tiiny", fake_tiiny), mock.patch.object(agent, "config", return_value={}), \
+                mock.patch.object(agent.time, "sleep", slept.append):
+            msg = agent.chat("Qwen/Q", [{"role": "user", "content": "hi"}])
+        self.assertEqual(msg["content"], "done")
+        self.assertEqual(slept, [30, 30])
+
+    def test_after_ten_minutes_it_is_given_up_and_another_error_is_passed_on(self):
+        self.assertTrue(agent.reask_low(0))
+        self.assertTrue(agent.reask_low(599))
+        self.assertFalse(agent.reask_low(600))
+        self.assertTrue(agent.broken_off({"error": {"code": 150004}}))
+        self.assertFalse(agent.broken_off({"choices": []}))
+        self.assertFalse(agent.broken_off({"error": {"code": 500}}))
+
+        def fail(path, body=None, timeout=60, **kw):
+            raise RuntimeError("The Tiiny answered HTTP 400: bad request")
+        with mock.patch.object(agent, "tiiny", fail), mock.patch.object(agent, "config", return_value={}):
+            with self.assertRaises(RuntimeError):
+                agent.chat("Qwen/Q", [{"role": "user", "content": "hi"}])
+
+    def test_only_searxng_resting_or_failing_is_said(self):
+        said = []
+        cfg = {"searx_url": "https://searx.example", "search_mode": "searx"}
+
+        def boom(url, *a, **k):
+            raise OSError("refused")
+        with mock.patch.object(agent, "config", return_value=cfg), mock.patch.object(agent, "http", boom), \
+                mock.patch.object(agent, "searx_pace", lambda: None), mock.patch.object(agent, "log", said.append):
+            agent.SEARX_DOWN.update(url="", until=0.0, strikes=0, said="", rested=False)
+            self.assertEqual(agent.search("Bundesrat"), ([], "SearXNG"))
+            agent.SEARX_DOWN.update(url="https://searx.example", until=agent.time.time() + 600)
+            self.assertEqual(agent.search("Bundesrat"), ([], "SearXNG"))
+        self.assertTrue(any("no other search is asked" in x for x in said))
+        self.assertTrue(any("resting" in x for x in said))
+        self.assertFalse(any("using another search" in x for x in said))

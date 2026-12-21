@@ -41,6 +41,7 @@ Nothing lost without a word:
   each replaced the other. "Done" notices started at 100 after every start of the app and could replace one still
   on screen.
 - **"Only SearXNG" holds on the NAS for every search,** and automations there ask at low priority (agent 2.9.28).
+  An automation's question broken off for one of yours is asked again every half minute, for up to 10 minutes.
 - **Said now, silent before:** a locked encrypted chat can't be renamed; a sound that won't play (with why); a
   refused microphone in Chat; a dictation that reached 20 minutes (it stops and is written out); fewer images made
   than asked ("2 of 4 made"); a run started on the NAS that showed no result in 16 minutes.
@@ -61,6 +62,9 @@ Fits learnt from failed starts (decision A of 21 Dec):
   reason, "Failed to load model from memory"). When a job then loads it into that much free memory or less, the
   first model in the room order goes out first, and comes back after the job. A start that works at that level or
   lower clears the entry. The NAS agent does the same for loads the Tiiny dropped.
+- The free memory is asked of the Tiiny at the moment of the load (the app's last reading could be from before
+  the models that made room went out). The model that goes first is held out for 45 s, so Always ready doesn't load
+  it straight back; the retry step from 5.8.76 holds the room too.
 - **Deviation:** this acts for jobs (Create, tests, helpers), which make room by themselves anyway. The Load
   button and Always ready only learn and clear; they unload nothing unasked. The window with ↻ Make room stays.
 

@@ -121,6 +121,9 @@ def search(query, news=False, count=8):
             # Another SearXNG (the app's setting changed): its rest, if any, doesn't carry over.
             SEARX_DOWN.update(url=searx, until=0.0, strikes=0, said="", rested=False)
         if searx and time.time() < SEARX_DOWN["until"]:
+            if only:
+                # Said (2.9.28): with "Only SearXNG" nothing else is asked, so this search comes back empty.
+                log("SearXNG is resting after blocked engines, and \"Only SearXNG\" is set: this search finds nothing")
             searx = ""
     try:
         searx_ok = not searx or plain_ok(searx)
@@ -153,7 +156,7 @@ def search(query, news=False, count=8):
                 if len(hits) > len(few):
                     few = hits
         except Exception as e:
-            log(f"SearXNG failed ({e}); using another search")
+            log(f"SearXNG failed ({e}); " + ("no other search is asked (\"Only SearXNG\")" if only else "using another search"))
     # A topic's news: Google News next. Headlines were asked of it first above (or not at all: "Only SearXNG").
     if news and not top and not only:
         try:

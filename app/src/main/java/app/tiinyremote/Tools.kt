@@ -368,7 +368,10 @@ object Tools {
     private fun loadWithRetry(c: DeviceClient, target: String, p: Progress, unloaded: MutableList<String>, protect: Set<String> = emptySet()) {
         // Fits learnt (5.8.84): where this model's start failed before with this much NPU memory free or more, one model
         // goes first, by the one room order, instead of a try that is known to fail.
-        val free = NpuRoom.freeGb(Stats.npuMemNow())
+        // The free memory is asked of the Tiiny now: the app's last reading can be from before the models that just
+        // made room went out, and would then be too low.
+        val free = npuFreeNow(c)
+        FitsLearnt.jobLoads(target) // Models' own watch leaves this load alone: its reading may be from before the unloads
         val had = FitsLearnt.of(target)
         var early: String? = null
         if (FitsLearnt.roomFirst(had, free)) {
@@ -376,6 +379,7 @@ object Tools {
             early?.let { out ->
                 ApiLog.add("${short(target)}: its start failed before with ${gb(had)} GB of NPU memory free; now ${gb(free)} GB are free, so ${short(out)} (first in the room order) is unloaded before the load.", "Models")
                 p.update("Unloading ${short(out)} (for the load)", null)
+                RoomHold.hold() // the room is the target's: Always ready doesn't load it back meanwhile
                 if (stop(c, out)) unloaded.add(out) else early = null
             }
         }
@@ -398,12 +402,29 @@ object Tools {
             } ?: throw e
             ApiLog.add("${short(target)} didn't load beside the others (${e.message}): unloading ${short(out)} (first in the room order among the models of 10% or more) and trying once more.", "Models", isProblem = true)
             p.update("Unloading ${short(out)} (for the load)", null)
+            RoomHold.hold() // as when room is made: nothing loads into it by itself (5.8.84; this step left it open)
             stop(c, target)
             stop(c, out)
             unloaded.add(out)
             launch(c, target, p, wait = false, again = true)
             waitLoaded(c, target, p)
         }
+    }
+
+    /** Free NPU memory in GB as the Tiiny measures it at this moment; null when it doesn't say. */
+    internal fun npuFreeNow(c: DeviceClient): Double? = try {
+        val r = c.request("GET", "/api/v1/npu/status", null, 5, log = false)
+        if (r.ok) freeFromStatus(r.json()) else null
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Free GB from the Tiiny's status ({"devices": [{"mem_used_mb": …, "mem_total_mb": …}]}); null without both figures. */
+    internal fun freeFromStatus(o: JSONObject): Double? {
+        val dev = o.optJSONArray("devices")?.optJSONObject(0) ?: return null
+        val used = dev.optDouble("mem_used_mb")
+        val total = dev.optDouble("mem_total_mb")
+        return if (used.isNaN() || total.isNaN() || total <= 0) null else (total - used) / 1024.0
     }
 
     private fun gb(v: Double?) = v?.let { String.format(java.util.Locale.ROOT, "%.1f", it) } ?: "?"

@@ -81,6 +81,12 @@ object FitsLearnt {
 
     fun of(model: String): Double? = known[model]
 
+    /** Loads a job started itself, and when: it learns and clears for them with its own fresh reading (Tools). */
+    private val jobLoads = ConcurrentHashMap<String, Long>()
+    fun jobLoads(model: String, now: Long = System.currentTimeMillis()) { jobLoads[model] = now }
+    /** Is the load of [model] seen at [now] a job's own (started within the last 10 minutes)? Then Models leaves it alone. */
+    fun byJob(model: String, now: Long = System.currentTimeMillis()): Boolean = jobLoads[model]?.let { now - it in 0..600_000L } == true
+
     /** A start of [model] failed for lack of memory with [free] GB free. */
     fun failed(model: String, free: Double?) {
         if (model.isBlank() || free == null || free < 0) return

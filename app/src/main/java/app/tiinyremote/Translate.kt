@@ -332,10 +332,10 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
     }
     // ⤒ ⤓ (5.8.67): between the top and the translation; twice quickly, to the top or the end of a long text.
     // Until there is a translation, ⤒ is in the text box instead (5.8.84). A photo, a recording or a document has no
-    // box: there the pair stays here, and moves up out of the way of the line with ■ Stop while a step runs.
+    // box: there the pair stays here. While a step runs (also Speaking, after a translation) it moves up, out of the way of the line with ■ Stop.
     val inBox = result == null && mode == "text" && doc == null
     val stepRuns = st.helper.collectAsState().value != null
-    if (!inBox) JumpButtons(pageScroll, "part", lift = if (result == null && stepRuns) 56.dp else 0.dp, marks = { listOfNotNull(0, resultTop.takeIf { it >= 0 && result != null }) })
+    if (!inBox) JumpButtons(pageScroll, "part", lift = if (stepRuns) 56.dp else 0.dp, marks = { listOfNotNull(0, resultTop.takeIf { it >= 0 && result != null }) })
     }
 }
 

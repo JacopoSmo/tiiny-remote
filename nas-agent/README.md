@@ -80,7 +80,8 @@ What 2.9.28 changes (with app 5.8.84):
   that SearXNG had nothing for still went on to Google News and DuckDuckGo; only headlines kept to it. Now nothing
   goes anywhere else. With "Only the phone", the app no longer sends the SearXNG address to the NAS.
 - **Automations ask at low priority,** as chat and research jobs since 2.9.24: a question from the phone goes
-  first, and a request the Tiiny breaks off for it is asked again.
+  first, and a request the Tiiny breaks off for it is asked again: by the usual three tries, then every half minute
+  for up to 10 minutes.
 - **A time that isn't one:** an automation or night check set to "25:00" or "07:60" passed the pattern, raised in
   the scheduler and cost that round for every automation behind it, each time. Such a time is now skipped (the
   night check falls back to 03:40).

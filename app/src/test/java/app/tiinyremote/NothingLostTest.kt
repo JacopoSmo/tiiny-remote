@@ -200,4 +200,22 @@ class NothingLostTest {
         FitsLearnt.failed(m, null) // not measured: nothing learnt
         assertNull(FitsLearnt.of(m))
     }
+
+    // The free memory is asked of the Tiiny at the moment of the load: 41.5 of 47.9 GB used leaves 6.4 GB.
+    @Test fun freeMemoryFromTheTiinysStatus() {
+        val o = JSONObject("""{"devices":[{"mem_used_mb":42496,"mem_total_mb":49050,"util_percent":3}]}""")
+        assertEquals(6.4, Tools.freeFromStatus(o)!!, 0.001)
+        assertNull(Tools.freeFromStatus(JSONObject("""{"devices":[{"util_percent":3}]}""")))
+        assertNull(Tools.freeFromStatus(JSONObject("{}")))
+    }
+
+    // A job's own load is left to the job: Models' watch neither learns nor clears for it.
+    @Test fun aJobsLoadIsItsOwnForTenMinutes() {
+        val m = "vllm-sr/d3-lite-job"
+        assertFalse(FitsLearnt.byJob(m, 1_000_000))
+        FitsLearnt.jobLoads(m, 1_000_000)
+        assertTrue(FitsLearnt.byJob(m, 1_000_000 + 35_000))
+        assertTrue(FitsLearnt.byJob(m, 1_000_000 + 600_000))
+        assertFalse(FitsLearnt.byJob(m, 1_000_000 + 600_001))
+    }
 }

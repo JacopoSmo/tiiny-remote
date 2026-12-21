@@ -423,9 +423,40 @@ def chat(model, messages, tools=None, max_tokens=3000):
     # think); the others are asked as before.
     if isinstance((config().get("sampling") or {}).get(model), dict):
         qwen_sampling(body, model, False)
-    r = tiiny("/v1/chat/completions", body, timeout=420)
+    # Broken off for a question of ordinary priority (error 150004) also after tiiny()'s own three tries of 35 s in
+    # all: asked again every half minute for up to LOW_REASK_S (2.9.28). At low priority a phone answer that takes
+    # minutes would otherwise fail the automation.
+    began = time.monotonic()
+    while True:
+        try:
+            r = tiiny("/v1/chat/completions", body, timeout=420)
+            off = broken_off(r)
+        except RuntimeError as e:
+            if "150004" not in str(e):
+                raise
+            r, off = {}, True
+        if not off:
+            break
+        if not reask_low(time.monotonic() - began):
+            raise RuntimeError(f"The Tiiny was busy with other questions for {LOW_REASK_S // 60} minutes and broke this one off each time.")
+        log(f"{model.split('/')[-1]}: broken off for a question that goes first; asked again in {LOW_REASK_EVERY_S} s")
+        time.sleep(LOW_REASK_EVERY_S)
     msg = ((r.get("choices") or [{}])[0]).get("message") or {}
     return msg
+
+
+LOW_REASK_S = 10 * 60      # how long an automation's question is asked again after being broken off
+LOW_REASK_EVERY_S = 30
+
+
+def broken_off(r):
+    """An answer that is the Tiiny's "busy" (150004, also with HTTP 200) instead of a reply."""
+    return isinstance(r, dict) and "choices" not in r and bool(BUSY_CODE.search(json.dumps(r)))
+
+
+def reask_low(waited_s):
+    """Ask a broken-off question again? While under LOW_REASK_S have passed since the first try."""
+    return waited_s < LOW_REASK_S
 
 
 def tool(name, desc, optional=(), **params):
