@@ -240,7 +240,10 @@ class ResultStore(private val ctx: Context) {
         val target = resolver.insert(collection, values) ?: return null
         return try {
             // No stream: nothing was written, so it isn't reported as saved (and the empty entry goes).
-            resolver.openOutputStream(target)?.use { out -> File(dir, name).inputStream().use { it.copyTo(out) } }
+            // An image goes without its metadata, as Share sends it (5.8.85: this way out copied the file as it was).
+            // What can't be cleaned (another format) is copied as it is, as Share does.
+            val clean = if (mime.startsWith("image/")) runCatching { Metadata.strip(File(dir, name).readBytes()) }.getOrNull() else null
+            resolver.openOutputStream(target)?.use { out -> if (clean != null) out.write(clean) else File(dir, name).inputStream().use { it.copyTo(out) } }
                 ?: throw java.io.IOException("no stream")
             "$folder/Tiiny Remote"
         } catch (e: Exception) {

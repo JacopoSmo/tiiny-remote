@@ -228,6 +228,7 @@ object Tools {
         }
         // By the streaming route (5.8.72): it gives the Tiiny's reason when a load fails. No such route, or not
         // reached before any event: the plain route. A refusal is said at once (5.8.73: it was silent).
+        AppStops.clear(id) // loaded anew: if the Tiiny drops it, that is said
         val start = runCatching { LoadStream.start(c, id) }.getOrNull()
         start?.refused?.let { why -> TiinyApi.invalidate(); throw MediaException("${short(id)} wasn't loaded: $why.") }
         if (start?.streamed != true) {
@@ -278,7 +279,67 @@ object Tools {
     }
 
     /** Asks the Tiiny to unload [id]; returns whether it agreed. */
-    fun stop(c: DeviceClient, id: String): Boolean = c.request("POST", "/api/v1/models/${c.quote(id)}/stop", null, 120).ok.also { TiinyApi.invalidate() }
+    fun stop(c: DeviceClient, id: String): Boolean {
+        // The app's own unload (5.8.85): marked, so a model a job stops while it still loads isn't taken for a load the
+        // Tiiny dropped (21 Dec: Improve prompt stopped, and the log said the Tiiny had stopped loading the model).
+        AppStops.mark(id)
+        return c.request("POST", "/api/v1/models/${c.quote(id)}/stop", null, 120).ok.also { TiinyApi.invalidate() }
+    }
+
+    /**
+     * The other models still loading, from the Tiiny's running list ([run]): listed but not at 100%, or pending.
+     * Not [target] itself.
+     */
+    internal fun othersLoading(run: JSONObject, target: String): List<String> {
+        val out = LinkedHashSet<String>()
+        val inst = run.optJSONObject("instances")
+        inst?.optJSONArray("running")?.let { a ->
+            for (i in 0 until a.length()) {
+                val o = a.optJSONObject(i) ?: continue
+                val id = o.optString("model_id")
+                if (id.isNotBlank() && !(o.optString("status") == "running" && o.optDouble("progress", 100.0) >= 100.0)) out += id
+            }
+        }
+        for (a in listOfNotNull(inst?.optJSONArray("pending"), run.optJSONArray("pending"))) for (i in 0 until a.length()) {
+            val x = a.opt(i)
+            ((x as? JSONObject)?.optString("model_id") ?: x as? String)?.takeIf { it.isNotBlank() }?.let { out += it }
+        }
+        return (out - target).toList()
+    }
+
+    /**
+     * Before room is made (5.8.85): a model that is still loading (the helper, an Always ready model, one you tapped)
+     * is waited for, up to 4 minutes in all. Until then room was reckoned beside it: its share already counted as
+     * taken, but it couldn't be chosen to go, so smaller models went instead (21 Dec: five, for one helper loading).
+     * Once it is there, the one room order decides with it. A load that fails or takes longer isn't waited for, and
+     * one that didn't arrive in that time isn't waited for again for half an hour (a model the Tiiny keeps listed as
+     * pending would cost every job those minutes).
+     */
+    private fun waitForOtherLoads(c: DeviceClient, target: String, p: Progress) {
+        val loading = runCatching { othersLoading(c.request("GET", "/api/v1/models/running", null, 15, log = false).json(), target) }.getOrDefault(emptyList())
+        val until = System.currentTimeMillis() + OTHERS_WAIT_MS
+        for (id in loading) {
+            val left = until - System.currentTimeMillis()
+            if (!worthWaiting(gaveUpOn[id], System.currentTimeMillis()) || left < 3_000) continue
+            ApiLog.add("${short(target)}: waiting for ${short(id)}, which is still loading, before room is made", "Models")
+            p.update("Waiting for ${short(id)}: it is still loading", null)
+            try {
+                waitLoaded(c, id, p, left)
+                gaveUpOn.remove(id)
+            } catch (e: MediaException) {
+                check(p) // stopped by you: passed on
+                if (e.message?.endsWith(NOT_FINISHED) == true) gaveUpOn[id] = System.currentTimeMillis()
+                ApiLog.add("${short(target)}: no longer waiting for ${short(id)} (${e.message})", "Models")
+            }
+        }
+    }
+
+    internal const val OTHERS_WAIT_MS = 240_000L
+    internal const val GAVE_UP_MS = 30 * 60_000L
+    /** id → when a wait for its load ran out. */
+    private val gaveUpOn = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** Wait for another model's load? Not when a wait for it ran out less than half an hour ago. */
+    internal fun worthWaiting(gaveUpAt: Long?, now: Long): Boolean = gaveUpAt == null || now - gaveUpAt >= GAVE_UP_MS
 
     /**
      * Loads `target`, unloading what must go to make room (as little as possible). Returns what it unloaded.
@@ -298,6 +359,7 @@ object Tools {
                 return emptyList()
             }
         }
+        waitForOtherLoads(c, target, p)
         val unloaded = ArrayList<String>()
         try {
             for (round in 0 until 4) {

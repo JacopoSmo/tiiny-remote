@@ -61,7 +61,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   files attached as in Chat; the same Thinking depth as Chat, with the thinking shown live (a loop is stopped and tried again with a penalty on repeating); the room
   to think (Ask, Learn 8k–64k; Build 16k–128k) is learnt per model and depth from its own answers (shown in the thinking
   menu, with Reset); Auto never thinks less than Medium there; files to
-  edit, a web-page preview (cut off from your home network, WebSockets included; web links open in your browser; 📟 Console shows what its JavaScript wrote, errors with file and line), Add files and Project from a .zip (from the phone), Share as .zip and GitHub (import, push, new private
+  edit, a web-page preview (cut off from your home network, WebSockets included; a live connection only to a site you allowed, 5.8.85; web links open in your browser; 📟 Console shows what its JavaScript wrote, errors with file and line), Add files and Project from a .zip (from the phone), Share as .zip and GitHub (import, push, new private
   repository).
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇥ Pull request after a push.
@@ -100,7 +100,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   DuckDuckGo's App Tracking Protection) isn't taken for WireGuard. WireGuard's address is learnt only when the
   Tiiny answers through the tunnel away from home. After a new WireGuard profile: Settings → WireGuard VPN → Forget
   the learnt address.
-- **Activity:** one colour-coded log with filters (⚠ Issues), 🔬 Analyse (your Tiiny explains the log in a new chat of the
+- **Activity:** one colour-coded log with filters (⚠ Issues) and a heading per day (5.8.85; a shared log carries a line per day), 🔬 Analyse (your Tiiny explains the log in a new chat of the
   project Log analysis; ✍ Note adds what you know; also beside errors) and the newest 1,000 entries kept encrypted
   across restarts and Share (secrets and the phone's own address removed).
   🔍 Search the log.

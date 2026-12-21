@@ -390,7 +390,9 @@ fun StudioViewModel.analyseLog(report: String) {
 internal const val ANALYSE_MAX = 80_000
 
 internal fun forAnalysis(report: String): String {
-    val start = Regex("""\n\n(?=\d{2}:\d{2}:\d{2}  \[)""")
+    // An entry starts at its time; a day's line ("== Sat 19 Dec 2026 ==", 5.8.85) is a part of its own, so it stays
+    // when the entry before it is left out.
+    val start = Regex("""\n\n(?=\d{2}:\d{2}:\d{2}  \[|== )""")
     val parts = report.split(start)
     var seenModels = false
     var seenLook = false

@@ -26,7 +26,9 @@ def main():
                 continue
             args, body = call_span(src, m.start())
             whole = args + body
-            if "hint(" in args or "note =" in whole or "/* value chip */" in args:
+            # A note is a named argument ("…, note = "), not a variable called note that the button's code sets
+            # (5.8.85: "Restore and close" passed because its onClick assigns one).
+            if "hint(" in args or re.search(r"[,(]\s*note = ", whole) or "/* its long-press note = " in whole or "/* value chip */" in args:
                 continue  # a value chip only picks one value of its labelled row (a size, a tag): the row says what it is
             word = re.search(r'BtnLabel\(\s*"([^"]*)"', whole)
             if word and word.group(1) in PLAIN:

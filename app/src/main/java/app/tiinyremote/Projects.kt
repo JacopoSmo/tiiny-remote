@@ -195,7 +195,8 @@ class Projects(filesDir: File) {
             val dim = b.int
             if (vecTagFits(tag, model, version) && n == pieces.size) {
                 val got = List(n) { FloatArray(dim) { b.float } }
-                if (tag == want) return got
+                // The version isn't known just now (5.8.85): vectors marked with one are used and their mark stays.
+                if (tag == want || version.isBlank()) return got
                 kept = got // kept before 5.8.84, without a version: taken as this version's and marked so, not made again
             }
         }
@@ -327,6 +328,9 @@ internal fun vecTag(model: String, version: String): String = if (version.isBlan
 
 /**
  * May vectors marked [tag] be used for [model] at [version]? Yes for this very version, and for a mark without any
- * version (kept before 5.8.84); no for another model or another version.
+ * version (kept before 5.8.84); no for another model or another version. While the Tiiny names no version (5.8.85:
+ * the model list not read yet), vectors of this model marked with any version are used: made again then, they were
+ * made once more as soon as the version was known.
  */
-internal fun vecTagFits(tag: String, model: String, version: String): Boolean = tag == vecTag(model, version) || tag == model
+internal fun vecTagFits(tag: String, model: String, version: String): Boolean =
+    tag == vecTag(model, version) || tag == model || (version.isBlank() && tag.startsWith("$model@"))

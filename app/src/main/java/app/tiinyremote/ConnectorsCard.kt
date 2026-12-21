@@ -106,8 +106,16 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
         icsUrl = ics.map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n"), nasUrl = nasUrl.trim(),
         nasToken = token.trim(), ntfyUrl = ntfy.trim(), ntfyToken = ntfyToken.trim(), ntfyFull = ntfyFull,
     )
-    Explain("Choose how much to connect: nothing, the calendar, email, or both. Everything stays between your phone, your " +
-            "Tiiny and (if you use it) your NAS.")
+    Explain("Choose how much to connect: nothing, the calendar, email, or both. The phone reads its own calendar. Email, and the " +
+            "calendar links for the NAS, are fetched from your providers. What is read stays on your phone, your Tiiny and your NAS, except a push sent with its text through the ntfy server you name.")
+    // Stored but not openable by this phone (5.8.85): kept by an emptied field since 5.8.84, so it is forgotten here.
+    var unopened by remember { mutableStateOf(av.unopenedSecrets()) }
+    if (unopened.isNotEmpty()) {
+        Text("This phone can't open what it stored for ${unopened.joinToString(", ")}. It is kept, in case the phone's key store only failed for a moment. " +
+            "If it stays so, enter it again, or forget it here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        DangerButton("Forget what can't be opened", onClick = { av.forgetUnopened(); unopened = av.unopenedSecrets() }, twice = true,
+            note = "Delete what is stored for these and can't be opened. This can't be undone; enter them again afterwards")
+    }
     // As the parts of Test and Settings: a line between, no card around.
     androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
     Column(Modifier.fillMaxWidth()) {
@@ -302,7 +310,8 @@ internal fun ConnectorsCard(conn: Connectors, av: AutoViewModel, openLogs: () ->
             ) {
             Explain("A small service in Docker on your NAS runs automations marked \"on the NAS\" even when your phone is off. " +
                     "Set it up from nas-agent/ in the Tiiny Remote repository on GitHub, then enter its address and token here. " +
-                    "The app sends it the NAS automations, the Tiiny's address and key, and the email details.")
+                    "The app sends it the NAS automations, the Tiiny's address and key, the email details, the calendar links and the ntfy address and token. " +
+                    "It also gets the settings it works by: search, night shift, alerts, load ahead and each model's sampling.")
             OutlinedTextField(nasUrl, { nasUrl = it }, label = { Text("Address, e.g. http://192.168.3.10:8765") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             // Find the NAS on my Wi-Fi (5.8.33): which address listens on the agent's port. Nothing is sent to it.
             val nasFindCtx = androidx.compose.ui.platform.LocalContext.current

@@ -10,6 +10,61 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.28** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.85 (NAS agent stays 2.9.28)
+
+Step 3: the edges of the home network, what the app says about your data, and four things from the log of 21 Dec.
+
+From the log of 21 Dec:
+- **Days in the log.** An entry shows only its time of day, so a log over three days could not be told apart.
+  Activity → Log now shows a heading where the day changes (Today, Yesterday, Sat 19 Dec) and keeps the day of the
+  top entry at the top right while you scroll. A shared, copied or analysed log carries a line per day
+  (`== Sat 19 Dec 2026 ==`), for chosen entries too.
+- **Your own Stop is no "dropped" load.** Improve prompt was stopped while its model was loading; the app unloaded
+  the model, and the log then said the Tiiny had stopped loading it and offered Make room. Only the Models page
+  knew of its own unloads. Now every unload the app sends is known for a minute, a job's too.
+- **Room is made after a load under way.** The helper was loading when a job made room 7 s later. Its share already
+  counted as taken, but it could not be chosen to go, so five small models went instead. A job now waits for a
+  model that is still loading (up to 4 minutes in all; the log says so), then decides by the one room order.
+- **"Unload & load" is said in the log.** Agreeing in the window "Not enough NPU room" unloaded a model with no
+  line saying who did it or why. The log now names the model, the one it made room for, and that you chose it.
+
+The edges of the home network:
+- **Code's preview: live connections only to sites you allowed.** Loads from the web were asked about per site, but
+  an encrypted WebSocket did not pass that check and could go to any site. It is now refused unless the site is
+  allowed for previews; a refused one is asked about above the page, like a load.
+- **The look-alike Wi-Fi check knows IPv6.** A home address given as an IPv6 number was not compared with the
+  phone's own networks. The Tiiny's dashboard reading (port 9109) now passes the same check and the same route.
+- **The night check and the WebSocket test** use the route to your home network that the rest of the app uses, and
+  the night check tries the Tiiny's second address too.
+- **Save to phone removes an image's hidden details** (place, device, the prompt some models write into the file)
+  where the file can be cleaned, as sharing does.
+- **A file that asks for the app's tools is flagged for Code's and the automations' tools too** (delete_file,
+  read_email and seven more). Only Chat's ten were named.
+
+What the app says about your data:
+- Welcome no longer says "nothing goes to a cloud": the models run on your Tiiny, and web search, email,
+  calendars, pushes and updates go only where you set them up. About → Your data now also lists calendar links,
+  Hugging Face (the recommendation review) and the sites a previewed page may use.
+- Connectors says what the NAS agent is sent, in full (calendar links, the ntfy address and token, and the
+  settings it works by), and that a push with its text goes through the ntfy server you name.
+- Code says a previewed page loads from and connects to the web only at sites you allowed.
+- Small wordings: no fixed "1,000 searches a month" for Tavily, no "30–60 s" for every load, no "once is usually
+  harmless" for an NPU fault; the SSH hints name no single app and say where SSH is switched on for a Ugreen NAS.
+
+Smaller:
+- **A stored secret the phone can't open can be forgotten.** Since 5.8.84 an emptied field keeps such a secret, so
+  one that stayed unopenable could not be cleared. Connectors now names it and offers Forget (two taps).
+- **Saving an automation no longer holds the screen** for up to 2 s (the question to Android whether a run is
+  under way is asked off the screen's thread, in order).
+- **Search vectors aren't made twice** when the Tiiny names no version for the embedding model for a moment.
+- **Deleting a chat: the three buttons stand side by side** (Delete all, Delete marked, Keep all), not one under
+  the other.
+- The build check for long-press notes had a hole (a note counted when the word stood anywhere near); closed, and
+  the one button it had missed (Restore and close) has its note.
+- The SSH library (JSch 0.2.26) was checked against its two published faults: neither applies. Terrapin
+  (CVE-2023-48795) was mended in 0.2.15; CVE-2026-86231 concerns versions 2.28.0 to 2.28.5 and a part the app
+  doesn't use (the app keeps the NAS's key itself).
+
 ## What's new in 5.8.84 (with NAS agent 2.9.28)
 
 Step 2 before the test and recommendation rework: nothing is lost without a word. Plus five things asked for on

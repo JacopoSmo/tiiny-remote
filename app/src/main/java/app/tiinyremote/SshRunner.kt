@@ -95,7 +95,7 @@ object SshRunner {
                 output = text,
                 error = when {
                     timedOut -> "No answer after $timeoutSec s. If \"tiiny login\" is waiting for input " +
-                        "(first login), run it once in Termius."
+                        "(first login), run it once in an SSH app."
                     exit != 0 && text.contains("command not found") ->
                         "The Tiiny CLI wasn't found on the NAS. Check the unlock command in Settings."
                     exit != 0 -> "The command ended with exit code $exit."
@@ -117,13 +117,13 @@ object SshRunner {
                 "The NAS's SSH key differs from the one seen at the first connection. If you reset or " +
                     "reinstalled the NAS, tap \"Forget saved NAS key\" in Settings; otherwise don't connect."
             all.contains("refused", true) ->
-                "Connection refused: SSH looks switched off on the NAS. Switch it on in UGOS under " +
-                    "Control Panel → Terminal (or check the port)."
+                "Connection refused: SSH looks switched off on the NAS. Switch it on in the NAS's own settings " +
+                    "(on a Ugreen NAS: Control Panel → Terminal), or check the port."
             all.contains("Auth fail", true) || all.contains("Auth cancel", true) ->
                 "Login failed: check the NAS username and password (the local NAS admin account)."
             all.contains("timeout", true) || all.contains("timed out", true) ||
                 all.contains("NoRouteToHost", true) || all.contains("unreachable", true) ->
-                "The NAS doesn't answer: check its IP, and that you're on home wifi or WireGuard."
+                "The NAS doesn't answer: check its IP, and that you're on your home Wi-Fi or WireGuard."
             all.contains("UnknownHost", true) -> "Unknown NAS address: $m"
             else -> m
         }

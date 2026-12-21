@@ -720,7 +720,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
                 value = searx,
                 onValueChange = { searx = it; searxTest = null },
                 label = { Text("SearXNG address") },
-                placeholder = { Text("http://192.168.x.x:8888 (the one RikkaHub uses)") },
+                placeholder = { Text("http://192.168.x.x:8888") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -745,7 +745,7 @@ internal fun SettingsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) 
             }
             if (searchMode != "searx") {
                 SecretField(tavily, { tavily = it; searxTest = null }, "Tavily API key (optional)")
-                Explain("With a Tavily key (free: 1,000 searches a month at tavily.com) the phone searches there; without, Bing, DuckDuckGo, then Wikipedia. News: Google News and Bing News. The log shows which one answered.")
+                Explain("With a Tavily key (from tavily.com) the phone searches there; without, Bing, DuckDuckGo, then Wikipedia. News: Google News and Bing News. The log shows which one answered.")
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = {
@@ -1107,6 +1107,7 @@ internal fun AboutDialog(version: String, settings: AppSettings, onClose: () -> 
                 AboutHead("Your data")
                 AboutBody("• Talks to your Tiiny and, if you set them up, your NAS (the NAS agent; SSH for unlocking), your email servers (IMAP, read-only) and GitHub (Code), over your Wi-Fi or your WireGuard tunnel. Push messages go from the NAS agent to your ntfy. No account, no ads, no tracking, no analytics.\n" +
                     "• Web search, when you turn it on, goes from the phone to the search service you chose (SearXNG, Tavily, Bing, DuckDuckGo or Wikipedia); news comes from Google News and Bing News unless you chose Only SearXNG. The pages the model opens are fetched by the phone.\n" +
+                    "• Calendar links are fetched from your calendar provider by the NAS agent and by the System test. The recommendation review reads model pages on Hugging Face. A project previewed in Code loads from, and connects to, only the sites you allowed.\n" +
                     "• The update check asks GitHub for the newest version; nothing about you is sent.\n" +
                     "• Passwords and keys are stored encrypted on this phone. Chats and results stay on the phone; the log hides keys, email addresses and device IDs.\n" +
                     "• Encrypted links offer the quantum-safe key exchange (ML-KEM) where the other side does; the NAS agent's Test lists each link.")

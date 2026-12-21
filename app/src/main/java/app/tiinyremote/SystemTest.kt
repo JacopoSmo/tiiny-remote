@@ -251,7 +251,7 @@ internal suspend fun systemChecks(app: android.app.Application, s: AppSettings, 
                 else check("NAS login (unlocking)") {
                     val r = SshRunner.run(s, Store(app), "echo SSH login OK", timeoutSec = 30)
                     if (r.error == null) SysCheck("NAS login (unlocking)", "ok", "SSH login works")
-                    else SysCheck("NAS login (unlocking)", "fail", r.error, "UGOS → Control Panel → Terminal: switch SSH on, or check the port")
+                    else SysCheck("NAS login (unlocking)", "fail", r.error, "Switch SSH on in the NAS's settings (Ugreen: Control Panel → Terminal), or check the port")
                 }
             }
             if (s.tiinyConfigured && locked502) {

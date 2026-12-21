@@ -511,7 +511,7 @@ class TiinyApi(private val url: String, private val key: String) {
                 TiinyException.Kind.UNREACHABLE,
                 if (busy) "The Tiiny is busy and didn't answer in time; it's still connected."
                 else "Can't reach the Tiiny at $base (${e.message ?: e.javaClass.simpleName}). " +
-                    "Check the address, and that you're on home wifi or WireGuard.",
+                    "Check the address, and that you're on your home Wi-Fi or WireGuard.",
                 busy,
             )
         } finally {
@@ -883,6 +883,7 @@ class TiinyApi(private val url: String, private val key: String) {
     /** Starts loading; the device answers once the load is accepted and finishes in the background. */
     fun launch(id: String) {
         NpuGate.awaitQuiet(id) // not while a model is writing (see NpuGate)
+        AppStops.clear(id) // loaded anew (Always ready too, 5.8.85): if the Tiiny drops it, that is said
         // By the streaming route (5.8.72): it gives the Tiiny's reason when a load fails. Refused, or not reached
         // before any event: the plain route, whose answer and errors the app knows.
         val start = runCatching { LoadStream.start(DeviceClient(url, key), id) }.getOrNull()

@@ -146,7 +146,10 @@ object Vpn {
             } catch (e: Exception) {
                 return@mapNotNull null
             }
-            if (!Regex("""\d{1,3}(\.\d{1,3}){3}""").matches(host)) null else InetAddress.getByName(host) as? Inet4Address
+            // A number of either kind (5.8.85: an IPv6 address was never looked at, so the look-alike Wi-Fi question was
+            // skipped for a Tiiny reached by one). A name is no target here: HomeGuard looks it up first.
+            val h = host.trim('[', ']').substringBefore('%')
+            if (Regex("""\d{1,3}(\.\d{1,3}){3}""").matches(h) || (':' in h && Regex("[0-9A-Fa-f:.]+").matches(h))) runCatching { InetAddress.getByName(h) }.getOrNull() else null
         }
         if (targets.isEmpty()) return null
         val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return null
@@ -158,8 +161,7 @@ object Vpn {
             ) continue
             val lp = cm.getLinkProperties(n) ?: continue
             for (la in lp.linkAddresses) {
-                val a = la.address as? Inet4Address ?: continue
-                if (targets.any { sameSubnet(a, it, la.prefixLength) }) return java.util.Optional.of(lp)
+                if (targets.any { samePrefix(la.address.address, it.address, la.prefixLength) }) return java.util.Optional.of(lp)
             }
         }
         return java.util.Optional.empty()
@@ -218,15 +220,21 @@ object Vpn {
     /** Settings changed to another Tiiny address: what was learnt for the old one goes. */
     fun forgetHome(ctx: Context) = marks(ctx).edit().clear().apply()
 
-    private fun sameSubnet(a: Inet4Address, b: Inet4Address, prefix: Int): Boolean {
-        if (prefix !in 1..32) return false
-        val x = toInt(a)
-        val y = toInt(b)
-        val mask = if (prefix == 32) -1 else (-1 shl (32 - prefix))
-        return (x and mask) == (y and mask)
+    /**
+     * Do two addresses of the same kind (both IPv4, or both IPv6) share their first [prefix] bits? Pure, so it can be
+     * tested. Different kinds, or a prefix of 0 or beyond the address, never match.
+     */
+    internal fun samePrefix(a: ByteArray, b: ByteArray, prefix: Int): Boolean {
+        if (a.size != b.size || prefix !in 1..a.size * 8) return false
+        var bits = prefix
+        for (i in a.indices) {
+            if (bits <= 0) break
+            val mask = if (bits >= 8) 0xFF else (0xFF shl (8 - bits)) and 0xFF
+            if ((a[i].toInt() and mask) != (b[i].toInt() and mask)) return false
+            bits -= 8
+        }
+        return true
     }
-
-    private fun toInt(a: Inet4Address): Int = a.address.fold(0) { acc, byte -> (acc shl 8) or (byte.toInt() and 0xFF) }
 
     /** Brings Tiiny Remote back to the front after WireGuard was opened to wake it. */
     fun backToApp(ctx: Context) {

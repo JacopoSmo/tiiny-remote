@@ -64,7 +64,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             setWorking(model.id, true)
             try {
                 val plan = withContext(Dispatchers.IO) { api().plan(model.id) }.let { it.withReal(realExtra(model.id, it)) }
-                stoppedByApp.remove(model.id) // loaded anew: if the Tiiny drops it, that is said (5.8.55)
+                AppStops.clear(model.id) // loaded anew: if the Tiiny drops it, that is said (5.8.55)
                 // Loading or loaded by now (5.8.66): a job put it back in the same second. On 18 Dec 23:59:27 the Tiiny
                 // answered "already running or loading", and the line below was written about a helper loading fine.
                 if (plan.targetStatus == "loading" || plan.targetStatus == "running") return@launch
@@ -535,8 +535,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             RealShare.extra(_state.value.models.filter { it.running && it.id != id && it.npuUsage != null }.associate { it.id to it.npuUsage!! })
 
     private var loadingBefore: Set<String> = emptySet()
-    /** What the app itself unloaded lately (a model's id, or "*" for all): such a load didn't stop by itself. */
-    private val stoppedByApp = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     /**
      * A load the Tiiny gave up (5.8.41): it accepts the load, shows the model as loading, then drops it without a
@@ -564,7 +562,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Fits learnt (5.8.84): a start that worked with as little free memory as one that failed clears that note.
             if (m.running) FitsLearnt.loaded(id, freeBefore[id])
             if (m.running || m.onNpu) continue
-            if (now - (stoppedByApp[id] ?: 0L) < 60_000 || now - (stoppedByApp["*"] ?: 0L) < 60_000) continue
+            if (AppStops.recent(id, now)) continue
             if (id in swapIds) continue // ↻ Make room is moving it: it reports its own outcome
             if (NpuGate.held || NasNow.running != null) continue
             // Nearly full (5.8.55): said, with the way out. Before, it read as if the model couldn't run on this Tiiny.
@@ -633,8 +631,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ApiLog.add("Make room: ${way.name} makes way for ${d.model.name} and is loaded back after it", "Models")
                 toast("Unloading ${way.name}, then loading ${d.model.name}…")
                 // What the app does here isn't a load the Tiiny gave up: not said as one.
-                stoppedByApp[way.id] = System.currentTimeMillis()
-                stoppedByApp[d.model.id] = System.currentTimeMillis()
+                AppStops.mark(way.id)
+                AppStops.mark(d.model.id)
                 loaded = withContext(Dispatchers.IO) {
                     val c = DeviceClient(settings.tiinyUrl, settings.apiKey)
                     RoomHold.asSwap {
@@ -643,7 +641,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         loadedOrDropped(d.model.id)
                     }
                 }
-                stoppedByApp[d.model.id] = System.currentTimeMillis()
+                AppStops.mark(d.model.id)
                 if (loaded) toast("${d.model.name} is loaded; loading ${way.name} back…")
                 else ApiLog.add("Make room: the Tiiny dropped ${d.model.name} again, with ${way.name} unloaded too; ${way.name} is loaded back", "Models", isProblem = true)
                 val back = withContext(Dispatchers.IO) {
@@ -795,7 +793,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (NpuGate.busy) toast("${model.name} loads once the answer being written is finished")
                 LoadAhead.note(getApplication(), model.id, model.name)
-                stoppedByApp.remove(model.id) // loaded anew: if the Tiiny drops it, that is said (5.8.55)
+                AppStops.clear(model.id) // loaded anew: if the Tiiny drops it, that is said (5.8.55)
                 RoomHold.hold(20_000L) // until it shows as loading: the room is this model's
                 withContext(Dispatchers.IO) { api().launch(model.id) }
                 toast("Loading ${model.name}…")
@@ -882,7 +880,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             setWorking(swap.targetId, true)
             RoomHold.hold() // the room made here is the target's: nothing loads by itself into it (5.8.55)
             try {
-                withContext(Dispatchers.IO) { for (v in victims) api().stop(v) }
+                // Said in the log (5.8.85): on 21 Dec Parakeet went this way with no line saying who unloaded it or why.
+                val names = victims.map { v -> _state.value.models.firstOrNull { it.id == v }?.name ?: swap.plan.candidateName?.takeIf { v == swap.plan.candidateId } ?: v.substringAfterLast('/') }
+                ApiLog.add(NpuRoom.swapSaid(names, swap.targetName), "Models")
+                withContext(Dispatchers.IO) { for (v in victims) { AppStops.mark(v); api().stop(v) } }
             } catch (e: TiinyException) {
                 toast(e.message ?: "Unloading failed")
                 setWorking(swap.targetId, false)
@@ -934,7 +935,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             setWorking(model.id, true)
             try {
-                stoppedByApp[model.id] = System.currentTimeMillis()
+                AppStops.mark(model.id)
                 withContext(Dispatchers.IO) { api().stop(model.id) }
                 // Said in the log too: a NAS test using it then fails, and the log should say why (4 Dec).
                 ApiLog.add("${model.name} unloaded by you", "Models")
@@ -966,7 +967,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 // Always ready doesn't load straight back what you just unloaded (it did, 4 s before Unload all, 9 Dec).
                 readyPausedUntil = System.currentTimeMillis() + 10 * 60_000L
-                stoppedByApp["*"] = System.currentTimeMillis()
+                AppStops.mark("*")
                 withContext(Dispatchers.IO) { api().unloadAll() }
                 ApiLog.add("All models unloaded (asked from the app)", "Models")
                 if (settings.let { it.keepAsr || it.keepOcr || it.keepEmbed || it.keepRerank || it.keepTts || it.keepDecide })
@@ -987,7 +988,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun interruptAll() {
         viewModelScope.launch {
             try {
-                stoppedByApp["*"] = System.currentTimeMillis()
+                AppStops.mark("*")
                 withContext(Dispatchers.IO) { api().interruptAll() }
                 ApiLog.add("Everything the Tiiny was working on interrupted (asked from the app)", "Models")
                 toast("Interrupted")

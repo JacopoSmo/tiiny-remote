@@ -180,7 +180,7 @@ internal fun buildReport(ctx: Context, s: UiState, types: Set<String>? = null, e
             if (errorsOnly) append(", issues only")
         }
         append(" ==\n")
-        append(if (shown.isEmpty()) "(none)" else shown.joinToString("\n\n") { "${it.time}  [${it.type}] ${it.text}" })
+        append(if (shown.isEmpty()) "(none)" else LogDays.text(shown) { "${it.time}  [${it.type}] ${it.text}" })
     }
 }
 

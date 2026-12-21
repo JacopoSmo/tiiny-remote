@@ -16,7 +16,25 @@ import java.util.Locale
  * and Unload all helped by changing it. Why (Tiiny's developer pages, 19 Dec 2026): short of NPU memory, a new load
  * unloads other models itself, one still loading first, then idle ones, the least recently used first.
  */
+/**
+ * What the app itself unloaded lately (a model's id, or "*" for all): such a load didn't stop by itself, so it isn't
+ * reported as dropped by the Tiiny. For a minute. Kept here for the whole app (5.8.85): the Models page alone knew
+ * of its own unloads, not of a job's (Tools.stop).
+ */
+internal object AppStops {
+    const val FOR_MS = 60_000L
+    private val at = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    fun mark(id: String, now: Long = System.currentTimeMillis()) { at[id] = now }
+    fun clear(id: String) { at.remove(id) }
+    fun recent(id: String, now: Long = System.currentTimeMillis()): Boolean = now - (at[id] ?: 0L) < FOR_MS || now - (at["*"] ?: 0L) < FOR_MS
+    internal fun forget() = at.clear()
+}
+
 object NpuRoom {
+    /** The log's line when you agree to "Unload & load" in the window "Not enough NPU room" (5.8.85). */
+    fun swapSaid(names: List<String>, target: String): String =
+        "${names.joinToString(" and ")} unloaded to make room for $target, as you chose (⇅ Unload & load)"
+
     /** From this registered fill on (the dropped model counted in), a dropped load is put down to a full NPU. */
     const val NEARLY_FULL = 95.0
 

@@ -291,8 +291,12 @@ object Stats {
         }
         val now = System.currentTimeMillis()
         // Plain http: only to a private address, as every other plain request (5.8.28: this one wasn't checked).
-        if (host.isNotEmpty() && (dashboardSeen || now - dashboardMissingAt > 60_000) && Net.plainOk(URL("http://$host:9109/"))) try {
-            val conn = URL("http://$host:9109/api/stats").openConnection() as HttpURLConnection
+        // Not on a look-alike Wi-Fi before you answered (5.8.85: this request wasn't behind that question), and over the
+        // Wi-Fi itself where the Tiiny is reached so.
+        if (host.isNotEmpty() && (dashboardSeen || now - dashboardMissingAt > 60_000) && Net.plainOk(URL("http://$host:9109/")) &&
+            HomeGuard.refusal(URL("http://$host:9109/")) == null
+        ) try {
+            val conn = Direct.open(URL("http://$host:9109/api/stats")) as HttpURLConnection
             conn.connectTimeout = 1500
             conn.readTimeout = 2000
             try {
