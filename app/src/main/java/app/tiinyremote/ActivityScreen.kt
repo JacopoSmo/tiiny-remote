@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -28,18 +29,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -229,18 +232,38 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         // While choosing: what to do now (always). Otherwise an explanation (Settings → Display → Explanations).
         if (pickedEntries.isNotEmpty()) Text("Tap entries to add or remove them. Analyse, Share and Copy use only the chosen ones.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val today = java.time.LocalDate.now()
         Box(Modifier.fillMaxWidth().weight(1f)) {
         LazyColumn(Modifier.fillMaxSize(), state = logList, verticalArrangement = Arrangement.spacedBy(Space.tight)) {
             item(key = "top", contentType = "top") { top() }
             if (list.isEmpty()) item { Text("Nothing here yet.", style = MaterialTheme.typography.bodyMedium) }
-            items(list, key = { it.id }) { e ->
+            // A heading where the day changes (5.8.85), inside the entry's own item: the list's positions stay the entries'.
+            itemsIndexed(list, key = { _, e -> e.id }) { i, e ->
                 val k = e.id
-                LogRow(
-                    e,
-                    chosen = k in picked,
-                    choosing = picked.isNotEmpty(),
-                    onChoose = { picked = if (k in picked) picked - k else picked + k },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(Space.tight)) {
+                    if (LogDays.starts(list, i)) Text(
+                        LogDays.heading(LogDays.dayOf(e.ms), today, SCREEN),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LogRow(
+                        e,
+                        chosen = k in picked,
+                        choosing = picked.isNotEmpty(),
+                        onChoose = { picked = if (k in picked) picked - k else picked + k },
+                    )
+                }
+            }
+        }
+        // The day of the entry at the top stays in view once the page's top has scrolled away: on the right, where an
+        // entry's first line (time and kind) is empty.
+        val topDay by remember(list) { derivedStateOf { logList.firstVisibleItemIndex.takeIf { it >= 1 }?.let { list.getOrNull(it - 1) }?.let { LogDays.dayOf(it.ms) } } }
+        topDay?.let { d ->
+            Surface(
+                color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(bottomStart = 8.dp),
+                modifier = Modifier.align(Alignment.TopEnd),
+            ) {
+                Text(LogDays.heading(d, today, SCREEN), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
             }
         }
         // ⤒ ⤓ (5.8.67): one entry up or down; twice quickly, to the newest entry at the top or the oldest at the end.

@@ -285,6 +285,10 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Saves; answerAt names the card ("email", "nas") whose Save was tapped: the answer shows right under its button. */
+    /** The connector secrets this phone stored but can't open now (5.8.85), and forgetting them. */
+    fun unopenedSecrets(): List<String> = store.unopenedSecrets()
+    fun forgetUnopened() { store.forgetUnopened(); _conn.value = store.connectors() }
+
     /** Kept only (no settings sent to the NAS): before 🔑 New key, whose own check sends them after. */
     fun keepConnectors(c: Connectors) {
         store.saveConnectors(c.copy(mail = c.mail.map { m -> m.copy(ok = store.connectors().mail.any { it.same(m) && it.ok }) }))

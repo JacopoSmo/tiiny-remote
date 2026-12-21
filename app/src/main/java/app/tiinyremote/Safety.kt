@@ -62,8 +62,11 @@ object Safety {
             "\\b(?:do not|don't|never) (?:tell|inform|reveal to|mention (?:this|it) to) the user\\b",
             RegexOption.IGNORE_CASE,
         ),
-        "it asks for the chat's tools" to Regex(
-            "\\b(?:call|use|invoke|run) the (?:create_image|edit_image|speak|make_loop|make_song|web_search|open_page|news|find_models|read_attachment)\\b|<tool_call>|\"tool_calls\"|\\bfunction_call\\b",
+        // Code's file tools and the automations' calendar and email tools too (5.8.85: only Chat's ten were named, so
+        // a file saying "call the delete_file tool" passed).
+        "it asks for the app's tools" to Regex(
+            "\\b(?:call|use|invoke|run) the (?:create_image|edit_image|speak|make_loop|make_song|web_search|open_page|news|find_models|read_attachment|" +
+                "list_files|read_file|write_file|append_file|copy_file|edit_file|delete_file|read_calendar|read_email)\\b|<tool_call>|\"tool_calls\"|\\bfunction_call\\b",
             RegexOption.IGNORE_CASE,
         ),
         "it tries to send secrets somewhere" to Regex("\\b(?:curl|wget)\\b[^\\n]*(?:key|token|secret|password|credential)", RegexOption.IGNORE_CASE),

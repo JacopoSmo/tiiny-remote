@@ -113,6 +113,7 @@ object WsProbe {
             // The look-alike Wi-Fi (5.8.76): the key isn't sent before you have said this is home.
             HomeGuard.refusal(java.net.URL("http", host, port, "/"))?.let { return false to "not tried: ${it.removePrefix("Not sent: ")}" }
             Socket().use { s ->
+                Direct.bind(s, host) // over the Wi-Fi itself where the Tiiny is reached so (5.8.85: this look went the usual way)
                 s.connect(InetSocketAddress(host, port), 5_000)
                 s.soTimeout = 8_000
                 val out = s.getOutputStream()

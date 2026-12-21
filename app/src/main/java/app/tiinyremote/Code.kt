@@ -328,8 +328,8 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
             if (msgs.isEmpty()) {
                 SignText(
-                    (MODE_HINTS[mode] ?: "") + "\n\nYour projects stay on this phone; the model runs on your Tiiny, so nothing leaves home " +
-                        "unless you push it to GitHub. Code can't be run here, but a web page can be previewed ($SIGN_PLAY Preview at the top).",
+                    (MODE_HINTS[mode] ?: "") + "\n\nYour projects stay on this phone and the model runs on your Tiiny. A project leaves home only when you push it to GitHub. " +
+                        "A previewed page loads from the web, and connects to it, only at sites you allowed. Code can't be run here, but a web page can be previewed ($SIGN_PLAY Preview at the top).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp),
@@ -696,7 +696,7 @@ private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: (
                 var reload by remember { mutableStateOf(0) }
                 DisposableEffect(Unit) { SiteConsent.clearWaiting(); onDispose { SiteConsent.clearWaiting() } }
                 if (waiting.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Text("This page wants to load from: ${waiting.sorted().joinToString(", ")}. Nothing is loaded from a site until you allow it (once per site).",
+                    Text("This page wants to load from or connect to: ${waiting.sorted().joinToString(", ")}. Nothing is loaded from a site, and no live connection opened to it, until you allow it (once per site).",
                         style = MaterialTheme.typography.bodySmall)
                     Row {
                         TextButton(onClick = { SiteConsent.allow(ctx, "preview", waiting); SiteConsent.clearWaiting(); console.clear(); consoleDropped = 0; reload++ }) { BtnLabel("Allow these", symbol = "✓", note = "Let the preview load from these sites; asked once per site") }
@@ -724,6 +724,8 @@ private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: (
                                 // The page's console (5.8.68): console.log and its kin, and what the browser view
                                 // reports itself (an uncaught exception). Called on the main thread; true: taken here.
                                 override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                                    // A live connection the rule refused: its site is asked about, as for a load (5.8.85).
+                                    blockedLiveSite(m.message() ?: "")?.let { SiteConsent.asked(it) }
                                     consoleDropped += ConsoleMath.add(console, ConsoleLine(
                                         ConsoleMath.level(m.messageLevel()?.name ?: ""), ConsoleMath.cut(m.message() ?: ""), m.sourceId() ?: "", m.lineNumber()))
                                     return true
@@ -760,7 +762,7 @@ private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: (
                                         val text = mime.startsWith("text/") || mime in setOf("application/json", "image/svg+xml", "application/javascript")
                                         // The rule the page can't lift, as for the files before (sealed files are opened here).
                                         return runCatching {
-                                            android.webkit.WebResourceResponse(mime, if (text) "utf-8" else null, 200, "OK", mapOf("Content-Security-Policy" to PREVIEW_CSP), CodeSeal.read(pf).inputStream())
+                                            android.webkit.WebResourceResponse(mime, if (text) "utf-8" else null, 200, "OK", mapOf("Content-Security-Policy" to previewCsp(SiteConsent.all(c, "preview"))), CodeSeal.read(pf).inputStream())
                                         }.getOrElse { no(404, "Not found") }
                                     }
                                     // The web, yes (libraries from a CDN), but not the home network: a page from GitHub,
@@ -792,12 +794,12 @@ private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: (
                                         u.scheme.equals("content", true)
                                     if (outside) return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Not this project's", emptyMap(), "".byteInputStream())
                                     // The project's own pages carry a rule the page can't lift: live connections
-                                    // (WebSockets) only encrypted, frames only from the project. A WebSocket doesn't pass
-                                    // through here, so an unencrypted one could have reached the Tiiny; it only speaks
-                                    // unencrypted, so it's out of reach now.
+                                    // (WebSockets) only encrypted and only to sites you allowed, frames only from the
+                                    // project. A WebSocket doesn't pass through here, so an unencrypted one could have
+                                    // reached the Tiiny; it only speaks unencrypted, so it's out of reach now.
                                     val f = java.io.File(u.path ?: "")
                                     if (u.scheme.equals("file", true) && f.extension.lowercase() in setOf("html", "htm") && f.isFile) {
-                                        return android.webkit.WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Content-Security-Policy" to PREVIEW_CSP),
+                                        return android.webkit.WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Content-Security-Policy" to previewCsp(SiteConsent.all(c, "preview"))),
                                             runCatching { CodeSeal.read(f) }.getOrDefault(ByteArray(0)).inputStream())
                                     }
                                     // The project's other files (scripts, styles, images): opened here, as they may be
@@ -806,7 +808,7 @@ private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: (
                                         val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase())
                                             ?: when (f.extension.lowercase()) { "js", "mjs" -> "text/javascript"; "css" -> "text/css"; "json" -> "application/json"; "svg" -> "image/svg+xml"; else -> "application/octet-stream" }
                                         // With the same rule as the pages (5.8.28): an .svg or .xhtml opened as a page runs script too.
-                                        return runCatching { android.webkit.WebResourceResponse(mime, null, 200, "OK", mapOf("Content-Security-Policy" to PREVIEW_CSP), CodeSeal.read(f).inputStream()) }.getOrNull()
+                                        return runCatching { android.webkit.WebResourceResponse(mime, null, 200, "OK", mapOf("Content-Security-Policy" to previewCsp(SiteConsent.all(c, "preview"))), CodeSeal.read(f).inputStream()) }.getOrNull()
                                     }
                                     return null
                                 }
@@ -855,11 +857,26 @@ private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: (
 }
 
 /**
- * The preview's rule for a project's pages: fetches and live connections to the project, the web (http, https; the
- * home network is refused where the page loads) and only encrypted WebSockets (wss); frames and workers only from
- * the project. Scripts, styles and pictures from a CDN still load.
+ * The preview's rule for a project's pages: fetches to the project and the web (http, https; asked per site and
+ * refused for the home network where the page loads); live connections (WebSockets) only encrypted (wss) and only to
+ * [sites] you allowed for previews; frames and workers only from the project. Scripts, styles and pictures from a CDN
+ * still load. 5.8.85: until then a wss connection could go to any site unasked, as it doesn't pass the app's check.
  */
-private const val PREVIEW_CSP = "connect-src 'self' file: data: blob: http: https: wss:; frame-src 'self' file: blob:; worker-src 'self' file: blob:"
+internal fun previewCsp(sites: Collection<String>): String {
+    val live = sites.map { it.lowercase() }.filter { Regex("[a-z0-9]([a-z0-9.-]*[a-z0-9])?").matches(it) }.sorted().joinToString("") { " wss://$it:* wss://www.$it:*" } // any port, as a load from the site
+    return "connect-src 'self' file: data: blob: http: https:$live; frame-src 'self' file: blob:; worker-src 'self' file: blob:"
+}
+
+/**
+ * The site of a live connection the preview's rule refused, from the browser's own console line ("Refused to connect
+ * to 'wss://host/…' because it violates … Content Security Policy …"); null for any other line. It is then asked
+ * about like a site the page wants to load from.
+ */
+internal fun blockedLiveSite(consoleLine: String): String? {
+    if (!consoleLine.contains("Content Security Policy", ignoreCase = true)) return null
+    val url = Regex("(?i)wss://[^\\s'\"<>]+").find(consoleLine)?.value ?: return null
+    return SiteConsent.host("https://" + url.substring(6)).ifBlank { null }
+}
 
 /** GitHub: the token, this project's repository (or a new one), Push, and copying a repository into a new project. */
 @Composable

@@ -308,7 +308,7 @@ fun PrivacySection(vm: MainViewModel, cur: AppSettings) {
                             }
                         }
                     }
-                }) { BtnLabel("Restore and close", symbol = "📥") }
+                }) { BtnLabel("Restore and close", symbol = "📥", note = "Put this backup in place of what the app holds now, then close the app") }
             },
             dismissButton = {
                 TextButton(onClick = cancelRestore) { BtnLabel("Cancel", symbol = "✕") }

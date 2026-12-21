@@ -544,7 +544,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                                 "for TiinyOS and its services (shown as CPU RAM, about 33 GB as the system counts it).")
                         st?.npuIssue?.let { issue ->
                             Text(
-                                "⚠ The NPU reported a fault: $issue. Once is usually harmless; if it keeps happening, tell Tiiny support.",
+                                "⚠ The NPU reported a fault: $issue. If it keeps happening, tell Tiiny support.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -562,7 +562,7 @@ private fun StatsPanel(s: UiState, vm: MainViewModel, st: DeviceStats?, studio: 
                         )
                     }
                 }
-                Explain("Models load into the NPU's memory; loading takes roughly 30–60 s. The device can only hold what fits in 100% NPU.")
+                Explain("Models load into the NPU's memory; each model's card says roughly how long its load takes. The device can only hold what fits in 100% NPU.")
             }
     }
 }

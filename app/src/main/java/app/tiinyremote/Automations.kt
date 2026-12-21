@@ -316,9 +316,30 @@ class AutoStore(context: Context) {
      * opened just now (the phone's key store failing for a moment) reads as empty; saving that "empty" would wipe it.
      * So an empty value never replaces a stored one that can't be opened; a new value does.
      */
+    private fun unopened(key: String): Boolean {
+        val stored = prefs.getString(key, null)
+        return !stored.isNullOrEmpty() && !(key == "ntfy_url" && plainNtfy(stored)) && Crypto.decrypt(stored) == null
+    }
+
+    /** The connector secrets that are stored but can't be opened now, by their names on the page (5.8.85). */
+    fun unopenedSecrets(): List<String> = unopenedNames { unopened(it) }
+
+    /**
+     * Forgets the stored connector secrets that can't be opened (5.8.85; asked for on the Connectors page): since
+     * 5.8.84 an emptied field keeps such a secret, so one that stays unopenable could not be cleared at all.
+     */
+    fun forgetUnopened(): List<String> {
+        val keys = CONNECTOR_SECRETS.keys.filter { unopened(it) }
+        if (keys.isEmpty()) return emptyList()
+        prefs.edit().apply { keys.forEach { remove(it) } }.apply()
+        val names = keys.mapNotNull { CONNECTOR_SECRETS[it] }.sorted()
+        ApiLog.add("Connectors: forgot what was stored for ${names.joinToString(", ")} (it couldn't be opened).", "Automate")
+        return names
+    }
+
     private fun sealed(key: String, value: String): String {
         val stored = prefs.getString(key, null)
-        return if (keepsStored(value.isEmpty(), !stored.isNullOrEmpty() && !(key == "ntfy_url" && plainNtfy(stored)) && Crypto.decrypt(stored) == null)) {
+        return if (keepsStored(value.isEmpty(), unopened(key))) {
             ApiLog.add("Connectors: the stored $key couldn't be opened just now (the phone's key store); it is kept as it is.", "Device", isProblem = true)
             stored!!
         } else Crypto.encrypt(value)
@@ -357,6 +378,15 @@ val AUTOMATION_TEMPLATES: List<Automation> = listOf(
     Automation("", "Tomorrow's meetings", source = "calendar", sourceArg = "tomorrow", time = "20:00", days = setOf(7, 1, 2, 3, 4),
         instruction = "List tomorrow's meetings with time and place, and point out clashes or tight gaps."),
 )
+
+/** The connectors' encrypted entries, each with its name on the page. */
+internal val CONNECTOR_SECRETS = mapOf(
+    "ics_url" to "the calendar links", "imap_accounts" to "the email accounts", "nas_token" to "the NAS agent's token",
+    "ntfy_token" to "the ntfy token", "ntfy_url" to "the ntfy address",
+)
+
+/** The names of the connector secrets [unopened] says can't be opened, A–Z. */
+internal fun unopenedNames(unopened: (String) -> Boolean): List<String> = CONNECTOR_SECRETS.filterKeys(unopened).values.sorted()
 
 /** Whether a stored secret stays as it is: only when the new value is empty and the stored one can't be opened. */
 internal fun keepsStored(newEmpty: Boolean, storedUnreadable: Boolean) = newEmpty && storedUnreadable

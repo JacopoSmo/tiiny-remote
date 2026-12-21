@@ -46,6 +46,20 @@ class UpdateAskTest {
 
     @Test fun anAddressGivenAsANumberIsCheckedAsItIs() {
         assertEquals("192.168.45.47", HomeGuard.numberOf("192.168.45.47"))
-        assertNull("an IPv6 address has no IPv4 number", HomeGuard.numberOf("[fd00::1]"))
+        // 5.8.85: an IPv6 address is a number too (it returned null, and the look-alike Wi-Fi question was skipped).
+        assertEquals("fd00::1", HomeGuard.numberOf("[fd00::1]"))
+        assertEquals("fe80::1", HomeGuard.numberOf("fe80::1%wlan0"))
+        assertNull(HomeGuard.numberOf("[not:an:address!]"))
+        assertNull(HomeGuard.numberOf(""))
+    }
+
+    @Test fun twoAddressesOfOneKindShareARange() {
+        fun b(s: String) = java.net.InetAddress.getByName(s).address
+        assertTrue(Vpn.samePrefix(b("192.168.45.140"), b("192.168.45.47"), 24))
+        assertFalse(Vpn.samePrefix(b("192.168.0.88"), b("192.168.45.47"), 24))
+        assertTrue(Vpn.samePrefix(b("fd12:3456:789a:1::25"), b("fd12:3456:789a:1::47"), 64))
+        assertFalse(Vpn.samePrefix(b("fd12:3456:789a:2::25"), b("fd12:3456:789a:1::47"), 64))
+        assertFalse("an IPv4 and an IPv6 address never match", Vpn.samePrefix(b("192.168.45.140"), b("fd12:3456:789a:1::47"), 24))
+        assertFalse(Vpn.samePrefix(b("192.168.45.140"), b("192.168.45.47"), 0))
     }
 }

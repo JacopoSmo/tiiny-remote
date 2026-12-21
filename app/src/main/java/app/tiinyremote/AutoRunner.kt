@@ -356,7 +356,20 @@ object AutoScheduler {
      * [keepExisting]: at app start, what's queued stays. [fromWorker]: the run itself queues the next one, appended
      * after it (replacing would cancel the run that's just finishing).
      */
-    fun schedule(ctx: Context, a: Automation, keepExisting: Boolean = false, fromWorker: Boolean = false) {
+    fun schedule(ctx: Context, a: Automation, keepExisting: Boolean = false, fromWorker: Boolean = false) =
+        offMain { scheduleNow(ctx, a, keepExisting, fromWorker) }
+
+    /**
+     * Called from the screen (a save, a switch), the queueing is done on a thread of its own, one call after the other
+     * (5.8.85): asking WorkManager whether a run is under way can take up to 2 s, and the screen stood still that long.
+     * In order, so a save and a delete right after it can't swap. Called from elsewhere, it is done at once.
+     */
+    private val queueing = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "auto-schedule").apply { isDaemon = true } }
+    private fun offMain(work: () -> Unit) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) queueing.execute { runCatching(work) } else work()
+    }
+
+    private fun scheduleNow(ctx: Context, a: Automation, keepExisting: Boolean, fromWorker: Boolean) {
         val wm = WorkManager.getInstance(ctx.applicationContext)
         val at = next(a)
         if (!a.enabled || a.where != "phone" || at == null) {
@@ -386,7 +399,7 @@ object AutoScheduler {
     private fun running(wm: WorkManager, id: String): Boolean =
         runCatching { wm.getWorkInfosForUniqueWork(name(id)).get(2, TimeUnit.SECONDS) }.getOrNull().orEmpty().any { it.state == androidx.work.WorkInfo.State.RUNNING }
 
-    fun cancel(ctx: Context, id: String) = WorkManager.getInstance(ctx.applicationContext).cancelUniqueWork(name(id))
+    fun cancel(ctx: Context, id: String) = offMain { WorkManager.getInstance(ctx.applicationContext).cancelUniqueWork(name(id)) }
 
     /** Queued again for its time in the phone's zone now, unless it's running (then it queues the next one itself). */
     fun reschedule(ctx: Context, a: Automation) {

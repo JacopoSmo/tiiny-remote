@@ -49,9 +49,12 @@ object NightCheck {
         fun takes(address: String, standard: Int): Boolean? {
             val u = runCatching { java.net.URL(TiinyApi.normalize(address)) }.getOrNull() ?: return null
             if (u.host.isNullOrBlank()) return null
-            return runCatching { java.net.Socket().use { it.connect(java.net.InetSocketAddress(u.host, if (u.port > 0) u.port else standard), 4_000) }; true }.getOrDefault(false)
+            // Over the Wi-Fi itself where the address is reached so (5.8.85: tried the usual way only).
+            return runCatching { java.net.Socket().use { Direct.bind(it, u.host); it.connect(java.net.InetSocketAddress(u.host, if (u.port > 0) u.port else standard), 4_000) }; true }.getOrDefault(false)
         }
-        val tiiny = if (s.tiinyConfigured) takes(s.tiinyUrl, 80) else null
+        // The Tiiny's second address counts too (5.8.85: only the first was tried, so a phone that reaches the Tiiny by
+        // the second one had its nightly test "not run").
+        val tiiny = if (s.tiinyConfigured) reachedByAny(listOfNotNull(takes(s.tiinyUrl, 80), s.tiinyUrlAlt.takeIf { it.isNotBlank() }?.let { takes(it, 80) })) else null
         if (tiiny == true) return true
         val nas = AutoStore(ctx).connectors().takeIf { it.nasReady }?.let { takes(it.nasUrl, 8765) }
         return nas ?: tiiny ?: true
@@ -115,3 +118,6 @@ class NightCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         return Result.success()
     }
 }
+
+/** Of the answers of several addresses (true reached, false not): reached by any; none asked: null. */
+internal fun reachedByAny(answers: List<Boolean>): Boolean? = if (answers.isEmpty()) null else answers.any { it }

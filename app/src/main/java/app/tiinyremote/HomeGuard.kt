@@ -24,13 +24,14 @@ object HomeGuard {
         val ctx = app ?: return null
         // An address given as a name (tiiny.lan, tiiny.local) is looked up and checked by the number it stands for
         // (5.8.77: only numbers were checked, so a name went out unasked on a look-alike Wi-Fi). A name that can't be
-        // looked up isn't reached either.
+        // looked up isn't reached either. An IPv6 address is checked like an IPv4 one (5.8.85: it went out unasked).
         val host = numberOf(url.host ?: return null) ?: return null
         val now = System.currentTimeMillis()
+        val at = if (':' in host) "http://[$host]" else "http://$host"
         val seen = cached?.takeIf { it.first == host && now - it.second < 3000 }?.third
-            ?: runCatching { Vpn.homeSeen(ctx, "http://$host") }.getOrDefault(Vpn.HomeSeen.CANT_TELL).also { cached = Triple(host, now, it) }
+            ?: runCatching { Vpn.homeSeen(ctx, at) }.getOrDefault(Vpn.HomeSeen.CANT_TELL).also { cached = Triple(host, now, it) }
         return when (seen) {
-            Vpn.HomeSeen.ASK -> { asking.value = "http://$host"; ASK }
+            Vpn.HomeSeen.ASK -> { asking.value = at; ASK }
             Vpn.HomeSeen.DENIED -> DENIED
             else -> null
         }
@@ -38,19 +39,27 @@ object HomeGuard {
 
     private val numbers = java.util.concurrent.ConcurrentHashMap<String, Pair<String?, Long>>()
 
-    /** [host] as an IPv4 number: itself when it is one, else what the name stands for now (kept 30 s); null: none. */
+    /**
+     * [host] as a number: itself when it is one (IPv4, or IPv6 since 5.8.85), else what the name stands for now (kept
+     * 30 s; its IPv4 number first, else its IPv6 one); null: none.
+     */
     internal fun numberOf(host: String): String? {
-        val h = host.trim('[', ']')
+        val h = host.trim('[', ']').substringBefore('%')
         if (LITERAL.matches(h)) return h
-        if (h.isBlank() || ':' in h) return null
+        if (h.isBlank()) return null
+        if (':' in h) return h.takeIf { V6.matches(it) }
         val now = System.currentTimeMillis()
         numbers[h.lowercase()]?.let { (n, at) -> if (now - at < 30_000) return n }
-        val n = runCatching { java.net.InetAddress.getAllByName(h).firstOrNull { it is java.net.Inet4Address }?.hostAddress }.getOrNull()
+        val n = runCatching {
+            val all = java.net.InetAddress.getAllByName(h)
+            (all.firstOrNull { it is java.net.Inet4Address } ?: all.firstOrNull())?.hostAddress?.substringBefore('%')
+        }.getOrNull()
         numbers[h.lowercase()] = n to now
         return n
     }
 
     private val LITERAL = Regex("""\d{1,3}(\.\d{1,3}){3}""")
+    private val V6 = Regex("[0-9A-Fa-f:.]+")
 
     fun answer(home: Boolean) {
         val ctx = app ?: return
