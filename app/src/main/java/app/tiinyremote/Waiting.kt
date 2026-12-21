@@ -100,9 +100,12 @@ internal fun waitNowWarning(why: String): String =
  * (5.8.83: these had none). Speaking has its own Stop, which keeps the translation. Nothing while no helper runs.
  */
 @Composable
-internal fun HelperLine(st: StudioViewModel, modifier: Modifier = Modifier) {
+internal fun HelperLine(st: StudioViewModel, modifier: Modifier = Modifier, only: String? = null) {
     val what by st.helper.collectAsState()
     val w = what ?: return
+    // On Create it stands right under the button that started the step (5.8.84), each showing only its own: at the
+    // run button, lower down, it was off the screen on a wide phone.
+    if (only != null && !w.startsWith(only) && w != "Stopping…") return
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
         androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = Space.gap).size(14.dp), strokeWidth = 2.dp)
         Text(w, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))

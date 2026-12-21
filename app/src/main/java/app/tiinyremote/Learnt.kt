@@ -51,3 +51,55 @@ object Learnt {
         prefs?.edit()?.putBoolean("ocrchat|$model", yes)?.apply()
     }
 }
+
+/**
+ * Fits learnt from failed starts (5.8.84). A model's start can fail on a nearly full NPU though the Tiiny said it
+ * fits: on 19 Dec 2026 d3-lite failed three times at 96% registered with 6.4 GB free ("Failed to load model from
+ * memory") and loaded at once with the helper out. Per model the app keeps the most free NPU memory (GB, as the Tiiny
+ * measures it) at which a start failed for lack of memory. Before a job loads the model into that much free memory or
+ * less, one model goes first, by the one room order (Tools.firstToGo), instead of a try that is known to fail; it
+ * comes back after the job like any model that made room. A start that works at that level or lower clears the entry.
+ * The NAS agent keeps the same rule (2.9.28).
+ */
+object FitsLearnt {
+    /** The entry after a failed start with [free] GB free: the largest such figure. */
+    fun afterFail(had: Double?, free: Double): Double = maxOf(had ?: 0.0, free)
+
+    /** Make room before the load? Yes when a start failed before with this much free memory or more. */
+    fun roomFirst(had: Double?, free: Double?): Boolean = had != null && free != null && free <= had
+
+    /** The entry after a start that worked with [free] GB free: gone when it worked at that level or lower. */
+    fun afterLoad(had: Double?, free: Double?): Double? = if (roomFirst(had, free)) null else had
+
+    private var prefs: android.content.SharedPreferences? = null
+    private val known = ConcurrentHashMap<String, Double>()
+
+    fun init(ctx: Context) {
+        prefs = ctx.applicationContext.getSharedPreferences("fits_learnt", Context.MODE_PRIVATE)
+        prefs?.all?.forEach { (k, v) -> (v as? Float)?.let { known[k] = it.toDouble() } }
+    }
+
+    fun of(model: String): Double? = known[model]
+
+    /** Loads a job started itself, and when: it learns and clears for them with its own fresh reading (Tools). */
+    private val jobLoads = ConcurrentHashMap<String, Long>()
+    fun jobLoads(model: String, now: Long = System.currentTimeMillis()) { jobLoads[model] = now }
+    /** Is the load of [model] seen at [now] a job's own (started within the last 10 minutes)? Then Models leaves it alone. */
+    fun byJob(model: String, now: Long = System.currentTimeMillis()): Boolean = jobLoads[model]?.let { now - it in 0..600_000L } == true
+
+    /** A start of [model] failed for lack of memory with [free] GB free. */
+    fun failed(model: String, free: Double?) {
+        if (model.isBlank() || free == null || free < 0) return
+        val now = afterFail(known[model], free)
+        if (known.put(model, now) != now) prefs?.edit()?.putFloat(model, now.toFloat())?.apply()
+    }
+
+    /** A start of [model] worked with [free] GB free. True: an entry was cleared by it. */
+    fun loaded(model: String, free: Double?): Boolean {
+        val had = known[model] ?: return false
+        if (afterLoad(had, free) != null) return false
+        known.remove(model)
+        prefs?.edit()?.remove(model)?.apply()
+        return true
+    }
+}

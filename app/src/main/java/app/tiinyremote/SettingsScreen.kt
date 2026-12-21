@@ -146,7 +146,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "🎬" to "A video",
         "🔒" to "An encrypted chat (Chat options → Encrypt)",
         "🔓" to "Open an encrypted chat (after unlocking)",
-        "🧷" to "Create: the seed is kept, so the same settings give the same result",
+        "🧷" to "Create: the seed is kept, so the same settings give the same result. Deleting a chat: Keep all, so what it made stays in the Gallery",
         "🌀" to "Create: a new seed each time",
         "🔍" to "Search (Chat options), Find a project (Code)",
         "📝" to "Summarise (Chat options)",
@@ -255,7 +255,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
         "↓" to "Move down; the next search match",
         "⏩" to "Answer now, beside the thinking: the thinking stops and the model answers from it (Chat, Code, a chat job on the NAS); Send now, Start now, Translate now: don't wait for what's running (asks first: it may time out, and slows that work)",
         "↻" to "Again with more room: a cut-off or early answer once more, with twice the room (Chat, Code; with pictograms only it shows as ↻ ×2, and Ask again as plain ↻); Make room: a model the Tiiny dropped on a nearly full NPU is let in first; another makes way and is loaded back (the window that says so)",
-        "⤒" to "Up a long page: one message, entry or result; twice quickly, to the top (bottom right in Chat, Code, the log, Translate, results, Automate, the models)",
+        "⤒" to "Up a long page: one message, entry or result; twice quickly, to the top (bottom right in Chat, Code, the log, Translate, results, Automate, the models; in Translate in the text box until there is a translation)",
         "⤓" to "Down a long page: one message, entry or result; twice quickly, to the end (bottom right, beside ⤒)",
         "↶" to "Undo: a delete (the bar at the bottom), a Code round (Build or ⇓ Pull), a changed or deleted automation, a removed project file, an edited question",
         "📚" to "A big file (Code): the model reads it in parts",
@@ -307,7 +307,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
                         }
                         "Create and Gallery" -> for (c in CATEGORIES) Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(c.icon, modifier = Modifier.width(36.dp))
-                            SignText(c.label + ": " + c.tools.joinToString(", ") { tt -> CHOICES[tt]?.let { (i, w) -> if (i.isEmpty()) w else "$i $w" } ?: tt },
+                            SignText(c.label + ": " + galleryTools(c, true).joinToString(", ") { tt -> CHOICES[tt]?.let { (i, w) -> if (i.isEmpty()) w else "$i $w" } ?: tt },
                                 style = MaterialTheme.typography.bodyMedium)
                         }
                         "Model types" -> for (ty in listOf("ASR", "Image-Text-to-Text", "Image-to-3D", "Image-to-Image", "Image-to-Text", "Image-to-Video", "Music Generation",

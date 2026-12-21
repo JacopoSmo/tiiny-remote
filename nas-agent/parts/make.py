@@ -63,13 +63,27 @@ def make_room(jid, model, say):
         for m in victims:
             say(f"unloading {m.split('/')[-1]} (for room)")
             call("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/stop", timeout=120)
+    # Fits learnt (2.9.28): where this model's start was dropped before with this much NPU memory free or more, one
+    # model goes first, by the one room order, instead of a try that is known to fail.
+    free, had, early = npu_free_gb(), fits_get(model), None
+    if fits_room_first(had, free):
+        early = first_to_go(model)
+        if early:
+            log(f"{model.split('/')[-1]}: its start was dropped before with {had:.1f} GB of NPU memory free; now {free:.1f} GB are free, "
+                f"so {early.split('/')[-1]} (first in the room order) is unloaded before the load.")
+            say(f"unloading {early.split('/')[-1]} (its start failed before with this little free)")
+            call("POST", f"/api/v1/models/{urllib.parse.quote(early, safe='')}/stop", timeout=120)
     say(f"loading {model.split('/')[-1]}")
     code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/launch", {"model_id": model}, timeout=120)
     if code >= 300:
         raise RuntimeError(f"{model.split('/')[-1]}: {error_text(o)}")
     try:
         wait_loaded(jid, model, limit=LOAD_PATIENCE_S)
-    except LoadHung:
+        if not early and fits_after_load(had, free) != had:
+            fits_set(model, None)  # it started with that little free: the entry no longer holds
+    except LoadHung as hung:
+        if hung.dropped and free is not None and not early:
+            fits_set(model, fits_after_fail(had, free))
         # Only a load that truly hung or was dropped (2.9.12): a network blip while asking is waited out in
         # wait_loaded and costs no model. What goes: the first in the one room order (2.9.25; the biggest other before).
         big = first_to_go(model)

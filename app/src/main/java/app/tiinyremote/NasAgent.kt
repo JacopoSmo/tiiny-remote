@@ -353,12 +353,13 @@ object NasAgent {
             .put("app", app)
             // The address as the app itself uses it (http:// added, a trailing /v1 taken off), else the NAS can't use it.
             .put("tiiny", JSONObject().put("url", TiinyApi.normalize(s.tiinyUrl)).put("api_key", s.apiKey).apply { if (s.tiinyUrlAlt.isNotBlank()) put("url_alt", TiinyApi.normalize(s.tiinyUrlAlt)) })
-            .put("searx_url", s.searxUrl)
+            // "Only the phone" means no SearXNG, on the NAS too (5.8.84: its address was sent whatever the choice).
+            .put("searx_url", if (s.searchMode == "phone") "" else s.searxUrl)
             // 📈 Telemetry on the NAS (2.9.11): off means the agent reads nothing more.
             .put("telemetry", Telemetry.on(ctx))
             // 🔔 Alerts (agent 2.9.20): what to watch. The agent tells them by ntfy when an address for it is set.
             .put("alerts", Alerts.json(Alerts.setup(ctx)))
-            // "Only SearXNG" holds on the NAS too (agent 2.9.9): its headlines then come from SearXNG alone.
+            // "Only SearXNG" holds on the NAS too: for headlines since agent 2.9.9, for every search since 2.9.28.
             .put("search_mode", s.searchMode)
             // Every account; "imap" (the first) is for agents older than 2.6, which read only one.
             .put("imaps", JSONArray(c.mailboxes.map { it.json().apply { remove("ok") } }))
@@ -503,7 +504,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.27"
+    const val NEWEST = "2.9.28"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)

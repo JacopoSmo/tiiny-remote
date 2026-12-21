@@ -103,8 +103,11 @@ def search(query, news=False, count=8):
         query = TODAY.get(hl, TODAY["en"])
         want, count = count, count + 6
     cfg = config()
+    # "Only SearXNG" on the phone holds here for every search (2.9.28): until then only headlines kept to it, and a web
+    # search or a topic's news still went to Google News and DuckDuckGo when SearXNG had nothing.
+    only = cfg.get("search_mode") == "searx"
     # The headline feed first, unless the phone is set to "Only SearXNG" (the app sends its choice from 5.8.28).
-    if top and cfg.get("search_mode") != "searx":
+    if top and not only:
         try:
             hits = google_news("", want, hl, gl) or (google_news("", want) if gl else [])
             if hits:
@@ -118,6 +121,9 @@ def search(query, news=False, count=8):
             # Another SearXNG (the app's setting changed): its rest, if any, doesn't carry over.
             SEARX_DOWN.update(url=searx, until=0.0, strikes=0, said="", rested=False)
         if searx and time.time() < SEARX_DOWN["until"]:
+            if only:
+                # Said (2.9.28): with "Only SearXNG" nothing else is asked, so this search comes back empty.
+                log("SearXNG is resting after blocked engines, and \"Only SearXNG\" is set: this search finds nothing")
             searx = ""
     try:
         searx_ok = not searx or plain_ok(searx)
@@ -150,9 +156,9 @@ def search(query, news=False, count=8):
                 if len(hits) > len(few):
                     few = hits
         except Exception as e:
-            log(f"SearXNG failed ({e}); using another search")
+            log(f"SearXNG failed ({e}); " + ("no other search is asked (\"Only SearXNG\")" if only else "using another search"))
     # A topic's news: Google News next. Headlines were asked of it first above (or not at all: "Only SearXNG").
-    if news and not top:
+    if news and not top and not only:
         try:
             hits = google_news(query, count, hl, gl)
             if gl and len(hits) < 3:
@@ -164,8 +170,8 @@ def search(query, news=False, count=8):
                 return hits, "Google News"
         except Exception as e:
             log(f"Google News failed ({e})")
-    if news and (few or (top and cfg.get("search_mode") == "searx")):
-        return few, "SearXNG"  # the handful it had; with "Only SearXNG", headlines go nowhere else (even when it had none)
+    if only or (news and few):
+        return few, "SearXNG"  # the handful it had; with "Only SearXNG", nothing goes anywhere else (even when it had none)
     q = query + (" news" if news else "")
     _, _, raw = http("https://lite.duckduckgo.com/lite/", urllib.parse.urlencode({"q": q}).encode(), timeout=20)
     page = raw.decode("utf-8", "replace")

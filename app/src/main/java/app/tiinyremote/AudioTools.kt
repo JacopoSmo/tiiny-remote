@@ -293,6 +293,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
                     Spacer(Modifier.width(Space.gap))
                     DangerButton("Delete", onClick = { st.deleteVoice(saved.id); choose("") }, twice = true, note = "Delete this saved voice; tap twice")
                 }
+                SoundSeek(st.voiceFile(saved.id))
             }
         }
         cur == "new" -> Card(Modifier.fillMaxWidth()) {
@@ -309,6 +310,7 @@ internal fun SpeechTool(model: ModelInfo?, notReady: String?, st: StudioViewMode
                         enabled = clip != null && helper == null, modifier = Modifier.whyOff(off((clip == null) to "Record or pick a voice first.", (helper != null) to WhyOff.HELPER)).hint("The Transcribe (ASR) model writes out what the clip says"),
                         onClick = { clip?.let { a -> st.autoTranscribe(a, models) { clipText = it } } },
                     ) { if (helper?.startsWith("Transcrib") == true) Text(helper!!) else BtnLabel("Auto-transcribe", symbol = "👂") }
+                    HelperLine(st, only = "Transcrib")
                 }
                 Field(clipName, { clipName = it }, "Voice name", placeholder = "e.g. Me, Grandpa, Narrator")
                 Button(
@@ -475,6 +477,7 @@ internal fun LoopTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
                 }
             },
         ) { if (helper?.startsWith("Suggest") == true) Text(helper!!) else BtnLabel("Suggest tags", symbol = "🏷") }
+        HelperLine(st, only = "Suggest")
     }
 
     LabelRow("Instrument")
@@ -647,6 +650,7 @@ internal fun SongTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
                     }
                 },
             ) { if (helper?.startsWith("Writing") == true) Text(helper!!) else BtnLabel("Write lyrics", symbol = "🎼") }
+            HelperLine(st, only = "Writing lyrics")
             if (caption.isBlank()) Hint("Describe the style first: the lyrics follow it.")
         }
     }

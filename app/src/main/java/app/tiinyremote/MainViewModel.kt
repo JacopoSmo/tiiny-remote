@@ -550,6 +550,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // How full the NPU was when each load began (5.8.57): judged at the drop, a model unloaded meanwhile made a
         // full NPU look half empty, and the message said the model "may not run on this Tiiny".
         for (id in loading - loadingBefore) {
+            // For fits learnt: the free memory as read at the check before this one, when the load hadn't begun. The
+            // reading of now can already hold part of the model. Older than a minute: not known.
+            // A job's own load is left to the job (null: neither learnt nor cleared here).
+            freeBefore[id] = if (FitsLearnt.byJob(id, now)) null else memSeen?.takeIf { now - it.second <= NpuRoom.MEM_FRESH_MS }?.let { NpuRoom.freeGb(it.first) }
             val beside = models.filter { it.onNpu && it.id != id }
             loadStart[id] = Triple(beside.sumOf { it.npuUsage ?: 0.0 } + (models.firstOrNull { it.id == id }?.npuUsage ?: 0.0), Stats.npuMemNow(), beside.map { it.id })
         }
@@ -557,6 +561,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         droppedShown.removeAll(models.filter { it.running }.map { it.id }.toSet())
         for (id in loadingBefore - loading) {
             val m = models.firstOrNull { it.id == id } ?: continue // deleted meanwhile
+            // Fits learnt (5.8.84): a start that worked with as little free memory as one that failed clears that note.
+            if (m.running) FitsLearnt.loaded(id, freeBefore[id])
             if (m.running || m.onNpu) continue
             if (now - (stoppedByApp[id] ?: 0L) < 60_000 || now - (stoppedByApp["*"] ?: 0L) < 60_000) continue
             if (id in swapIds) continue // ↻ Make room is moving it: it reports its own outcome
@@ -568,6 +574,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val mem = began?.second ?: Stats.npuMemNow()
             val before = NpuRoom.loadedBefore(app, (began?.third ?: beside.map { it.id }) + id)
             val reason = LoadStream.reason(id)
+            // Fits learnt (5.8.84): a start that failed for lack of memory is kept with the free memory it had.
+            if (LoadStream.shortOfMemory(id)) FitsLearnt.failed(id, freeBefore[id])
             val said = NpuRoom.dropped(m.name, fill, mem, before, reason)
             ApiLog.add(said, "Models", isProblem = true)
             // What the Tiiny's own model log says about it (5.8.73), a few seconds later, in the log.
@@ -581,9 +589,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } else toast(NpuRoom.droppedShort(m.name, fill, mem, reason))
         }
         loadStart.keys.retainAll(loading)
+        freeBefore.keys.retainAll(loading)
+        memSeen = Stats.npuMemNow(now)?.let { it to now }
         loadingBefore = loading
     }
 
+    /** The NPU memory (used, total) as read at the last check, and when. */
+    private var memSeen: Pair<Pair<Double, Double>, Long>? = null
+    /** id → free NPU memory in GB just before its load began; null when not known. */
+    private val freeBefore = HashMap<String, Double?>()
     /** id → (the registered fill with it, the measured memory, the models beside it) when its load began. */
     private val loadStart = HashMap<String, Triple<Double, Pair<Double, Double>?, List<String>>>()
     /** Models whose dropped load has shown its window and that haven't loaded since. */

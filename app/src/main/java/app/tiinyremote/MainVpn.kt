@@ -47,8 +47,11 @@ private fun MainViewModel.noteOtherVpn() {
     if (wgAddrs.isEmpty() || _state.value.vpn.switching) return
     val now = Vpn.addresses(app)
     if (now.isEmpty() || now.any { it in wgAddrs } || otherAddrs.containsAll(now)) return
-    otherAddrs = (otherAddrs + now).toList().takeLast(16).toSet()
-    vpnPrefs.edit().putStringSet("other_addresses", otherAddrs).apply()
+    // The newest sixteen, by an order kept beside the set (5.8.84): a set has none, so which stayed was chance.
+    var order = vpnPrefs.getString("other_addresses_order", "").orEmpty().split(',').filter { it.isNotBlank() }
+    for (a in now) order = keepNewest(order, otherAddrs + now, a, 16)
+    otherAddrs = order.toSet()
+    vpnPrefs.edit().putStringSet("other_addresses", otherAddrs).putString("other_addresses_order", order.joinToString(",")).apply()
     log("A VPN with another address than WireGuard's is on (${now.joinToString(", ")}): remembered as another app's, so it's never taken for WireGuard.")
 }
 

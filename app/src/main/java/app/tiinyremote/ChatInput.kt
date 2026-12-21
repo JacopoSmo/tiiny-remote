@@ -313,6 +313,14 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
         while (recording) {
             kotlinx.coroutines.delay(500)
             seconds = rec.seconds.toInt()
+            // 20 minutes is the most the recorder keeps (5.8.84, as Create's since 5.8.44): here it went on showing a
+            // recording with the time standing still. Now it stops, says so, and what was said is written out.
+            if (rec.full) {
+                recording = false
+                val wav = rec.stop()
+                WhyOff.say(ctx, "The recording stopped at 20 minutes, the longest one can be here; what was said is written out.")
+                if (wav.size > 16_000) st.dictate(wav, models, onText)
+            }
         }
     }
     DisposableEffect(Unit) { onDispose { if (rec.recording) rec.stop() } }
@@ -326,7 +334,10 @@ internal fun DictateButton(enabled: Boolean, models: List<ModelInfo>, st: Studio
             WhyOff.say(ctx, "Couldn't start recording: ${e.message ?: "the microphone isn't free"}")
         }
     }
-    val ask = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok -> if (ok) start() }
+    val ask = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        // Refused: said (5.8.84, as Create does). Nothing happened and nothing said why.
+        if (ok) start() else WhyOff.say(ctx, "Dictating needs microphone access.")
+    }
     val hasAsr = models.any { it.isAsr }
     // Asked from outside (Quick Settings tile, widget, shortcut): start recording right away.
     val quick by Nav.dictate.collectAsState()

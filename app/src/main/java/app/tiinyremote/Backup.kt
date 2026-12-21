@@ -30,7 +30,13 @@ import javax.crypto.spec.SecretKeySpec
  */
 object Backup {
     private val MAGIC = "TRB1".toByteArray()
-    private const val ROUNDS = 210_000
+    /**
+     * How often the password is stirred into the key (PBKDF2-HMAC-SHA256): 600,000 since 5.8.84, as OWASP advises for
+     * it (210,000 until then). Each backup carries its own number, so older ones open as before.
+     */
+    private const val ROUNDS = 600_000
+    /** What a backup may ask for: under 100,000 it is damaged; over 2,000,000 a made-up file would only keep the phone working for minutes (5.8.84: 5,000,000). */
+    internal fun roundsOk(rounds: Int) = rounds in 100_000..2_000_000
     private const val PIECE = 1 shl 20
 
     /** The secrets, by preference file and key, that only this phone's key can read. */
@@ -174,7 +180,7 @@ object Backup {
         val magic = ByteArray(4).also { inp.readFully(it) }
         if (!magic.contentEquals(MAGIC)) throw MediaException("This isn't a Tiiny Remote backup.")
         val rounds = inp.readInt()
-        if (rounds < 100_000 || rounds > 5_000_000) throw MediaException("This backup is damaged.")
+        if (!roundsOk(rounds)) throw MediaException("This backup is damaged.")
         val salt = ByteArray(16).also { inp.readFully(it) }
         val base = ByteArray(8).also { inp.readFully(it) }
         val head = MAGIC + java.nio.ByteBuffer.allocate(4).putInt(rounds).array() + salt + base

@@ -4,7 +4,10 @@ import android.view.TextureView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -58,7 +62,11 @@ internal fun videoCantPlay(detail: String): String =
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-internal fun ResultVideo(file: java.io.File, id: String, modifier: Modifier = Modifier) {
+internal fun ResultVideo(
+    file: java.io.File, id: String, modifier: Modifier = Modifier, frame: java.io.File? = null,
+    /** For the picture alone, not the slider under it: the full view's swipe to the next result, which a drag of the slider must not start. */
+    picture: Modifier = Modifier,
+) {
     val ctx = LocalContext.current
     var sound by remember(id) { mutableStateOf(false) }
     var wanted by remember(id) { mutableStateOf(true) } // false once you paused it
@@ -66,6 +74,8 @@ internal fun ResultVideo(file: java.io.File, id: String, modifier: Modifier = Mo
     var playing by remember(id) { mutableStateOf(false) }
     var ratio by remember(id) { mutableStateOf(0f) }
     var failed by remember(id) { mutableStateOf<String?>(null) }
+    var texture by remember(id) { mutableStateOf<TextureView?>(null) }
+    var shown by remember(id) { mutableStateOf(false) } // its first frame is on the screen
     val current by VideoNow.current.collectAsState()
     val player = remember(id) {
         ExoPlayer.Builder(ctx, DefaultRenderersFactory(ctx).setEnableDecoderFallback(true)).build().apply {
@@ -81,6 +91,7 @@ internal fun ResultVideo(file: java.io.File, id: String, modifier: Modifier = Mo
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) ratio = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
             }
+            override fun onRenderedFirstFrame() { shown = true }
             override fun onPlayerError(error: PlaybackException) {
                 val detail = listOfNotNull(error.errorCodeName, error.cause?.message?.take(160)).joinToString(": ")
                 failed = videoCantPlay(player.videoFormat?.sampleMimeType ?: "")
@@ -115,6 +126,14 @@ internal fun ResultVideo(file: java.io.File, id: String, modifier: Modifier = Mo
             if (VideoNow.current.value == id) VideoNow.current.value = null
         }
     }
+    // The Gallery tile's frame, where the phone's reader gave none: what is on the screen now, taken once.
+    LaunchedEffect(shown, texture) {
+        val t = texture ?: return@LaunchedEffect
+        if (!shown || frame == null || frame.exists()) return@LaunchedEffect
+        kotlinx.coroutines.delay(200) // the texture has the frame a moment after the player says so
+        val b = runCatching { t.bitmap }.getOrNull() ?: return@LaunchedEffect
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { VideoFrames.keep(b, frame) }
+    }
     LaunchedEffect(id) { VideoNow.current.value = id }
     LaunchedEffect(current, wanted, away) { player.playWhenReady = current == id && wanted && !away }
     LaunchedEffect(sound) { player.volume = if (sound) 1f else 0f }
@@ -129,8 +148,19 @@ internal fun ResultVideo(file: java.io.File, id: String, modifier: Modifier = Mo
             wanted = !wanted
         }
     }
+    // Where it is, for the slider (5.8.84): read four times a second while this video is on the screen.
+    var pos by remember(id) { mutableStateOf(0L) }
+    var dur by remember(id) { mutableStateOf(0L) }
+    LaunchedEffect(id) {
+        while (true) {
+            pos = player.currentPosition
+            dur = player.duration.takeIf { it > 0 } ?: 0L
+            kotlinx.coroutines.delay(250)
+        }
+    }
+    Column(modifier.background(Color.Black)) {
     BoxWithConstraints(
-        modifier.background(Color.Black).clickable(
+        Modifier.weight(1f).fillMaxWidth().then(picture).clickable(
             interactionSource = remember { MutableInteractionSource() }, indication = null,
             onClickLabel = "Pause or play this video", onClick = toggle,
         ),
@@ -140,7 +170,7 @@ internal fun ResultVideo(file: java.io.File, id: String, modifier: Modifier = Mo
         val r = if (ratio > 0f) ratio else 16f / 9f
         val box = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else r
         AndroidView(
-            factory = { c -> TextureView(c).also { player.setVideoTextureView(it) } },
+            factory = { c -> TextureView(c).also { player.setVideoTextureView(it); texture = it } },
             modifier = if (r >= box) Modifier.fillMaxWidth().aspectRatio(r) else Modifier.fillMaxHeight().aspectRatio(r, matchHeightConstraintsFirst = true),
         )
         failed?.let {
@@ -157,6 +187,71 @@ internal fun ResultVideo(file: java.io.File, id: String, modifier: Modifier = Mo
             else BtnLabel("Sound off", symbol = "🔇", note = "This video plays silent: tap for its sound")
         }
     }
+    if (failed == null) SeekBar(pos, dur, Modifier.fillMaxWidth().padding(horizontal = Space.card), light = true) { player.seekTo(it); pos = it }
+    }
+}
+
+/**
+ * The slider of a playing song or video (5.8.84): it moves with the playing, and a drag moves the playing to that
+ * moment. Left of it the moment now, right of it the length. Nothing shows until the length is known.
+ */
+@Composable
+internal fun SeekBar(posMs: Long, durMs: Long, modifier: Modifier = Modifier, light: Boolean = false, onSeek: (Long) -> Unit) {
+    if (durMs <= 0) return
+    var drag by remember { mutableStateOf<Float?>(null) }
+    val at = drag ?: seekPart(posMs, durMs)
+    val ink = if (light) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
+        Text(clock((at * durMs).toLong()), style = MaterialTheme.typography.labelSmall, color = ink)
+        Slider(
+            value = at,
+            onValueChange = { drag = it },
+            onValueChangeFinished = { drag?.let { onSeek((it * durMs).toLong()) }; drag = null },
+            modifier = Modifier.weight(1f).hint("Drag to move through it"),
+        )
+        Text(clock(durMs), style = MaterialTheme.typography.labelSmall, color = ink)
+    }
+}
+
+/** How far through it is, 0 to 1. */
+internal fun seekPart(posMs: Long, durMs: Long): Float = if (durMs <= 0) 0f else (posMs.toFloat() / durMs).coerceIn(0f, 1f)
+
+/** The slider of the sound [file] while the app's player plays it; nothing otherwise. And why it didn't play, if it didn't. */
+@Composable
+internal fun SoundSeek(file: java.io.File, modifier: Modifier = Modifier) {
+    Player.failed?.takeIf { it.first == file.name }?.let { Text(it.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+    if (Player.playing != file.name) return
+    var pos by remember(file.name) { mutableStateOf(0L) }
+    var dur by remember(file.name) { mutableStateOf(0L) }
+    LaunchedEffect(file.name) {
+        while (true) {
+            val (p, d) = Player.where()
+            pos = p.toLong(); dur = d.toLong()
+            kotlinx.coroutines.delay(250)
+        }
+    }
+    SeekBar(pos, dur, modifier.fillMaxWidth()) { Player.seek(it.toInt()); pos = it }
+}
+
+/** A video's frame for its Gallery tile: scaled to 384 at most and kept as a JPEG. Returns what was kept. */
+internal object VideoFrames {
+    fun keep(b: android.graphics.Bitmap, to: java.io.File): android.graphics.Bitmap? = try {
+        val (w, h) = frameSize(b.width, b.height)
+        val small = if (w == b.width) b else android.graphics.Bitmap.createScaledBitmap(b, w, h, true)
+        val tmp = java.io.File(to.parentFile, to.name + ".tmp")
+        tmp.outputStream().use { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+        if (!tmp.renameTo(to)) tmp.delete()
+        small
+    } catch (e: Exception) {
+        null
+    }
+}
+
+/** A frame's size for a tile: its longer side 384 at most, its shape kept, never under 1. */
+internal fun frameSize(w: Int, h: Int, max: Int = 384): Pair<Int, Int> {
+    val long = maxOf(w, h)
+    if (long <= max || long <= 0) return w to h
+    return maxOf(1, w * max / long) to maxOf(1, h * max / long)
 }
 
 /** The videos whose decoder was logged already (one log line per video, not one per opening). */

@@ -3346,3 +3346,174 @@ class Agent2918(unittest.TestCase):
         self.assertIn(agent.SENDER_RULE, seen[1][0]["content"])
         self.assertNotIn(agent.SENDER_RULE, seen[2][0]["content"])
         self.assertIn("where a name and its address don't fit", agent.SENDER_RULE)
+
+
+class Agent2928(unittest.TestCase):
+    """2.9.28: "Only SearXNG" for every search; a time that isn't one; fits learnt from dropped loads; low priority."""
+
+    def _search(self, mode, results, **kw):
+        asked = []
+
+        def fake_http(url, *a, **k):
+            asked.append(url)
+            if "searx.example" in url:
+                return 200, {}, json.dumps({"results": results}).encode()
+            return 200, {}, b'<a href="https://ddg.example/1" class="result-link">Found elsewhere</a>'
+        cfg = {"searx_url": "https://searx.example", "search_mode": mode, "locale": "de-CH"}
+        news_hit = [("Elsewhere", "https://news.example/1", "")]
+        with mock.patch.object(agent, "config", return_value=cfg), mock.patch.object(agent, "http", fake_http), \
+                mock.patch.object(agent, "searx_pace", lambda: None), mock.patch.object(agent, "google_news", return_value=news_hit):
+            agent.SEARX_DOWN.update(url="", until=0.0, strikes=0, said="", rested=False)
+            hits, via = agent.search("Bundesrat Beschluss", **kw)
+        return hits, via, asked
+
+    def test_only_searxng_holds_for_a_web_search_with_nothing_found(self):
+        hits, via, asked = self._search("searx", [])
+        self.assertEqual((hits, via), ([], "SearXNG"))
+        self.assertTrue(all("searx.example" in u for u in asked))  # DuckDuckGo wasn't asked
+
+    def test_only_searxng_holds_for_a_topics_news(self):
+        hits, via, asked = self._search("searx", [], news=True)
+        self.assertEqual((hits, via), ([], "SearXNG"))  # Google News wasn't used
+        self.assertTrue(all("searx.example" in u for u in asked))
+
+    def test_searxng_else_another_still_falls_back(self):
+        hits, via, _ = self._search("auto", [])
+        self.assertEqual(via, "DuckDuckGo")
+        self.assertEqual(hits[0][1], "https://ddg.example/1")
+        hits, via, _ = self._search("auto", [], news=True)
+        self.assertEqual(via, "Google News")
+
+    def test_a_time_that_is_none(self):
+        self.assertEqual(agent.clock_time("7:05"), (7, 5))
+        self.assertEqual(agent.clock_time("18:30"), (18, 30))
+        self.assertEqual(agent.clock_time("23:59"), (23, 59))
+        self.assertIsNone(agent.clock_time("25:00"))  # passed the pattern until 2.9.27 and raised in the scheduler
+        self.assertIsNone(agent.clock_time("07:60"))
+        self.assertIsNone(agent.clock_time(""))
+        self.assertIsNone(agent.clock_time(None))
+
+    def test_fits_learnt_rules(self):
+        # 19 Dec 2026: d3-lite's start failed three times with 6.4 GB of NPU memory free.
+        self.assertEqual(agent.fits_after_fail(None, 6.4), 6.4)
+        self.assertEqual(agent.fits_after_fail(6.4, 5.3), 6.4)
+        self.assertTrue(agent.fits_room_first(6.4, 6.4))
+        self.assertTrue(agent.fits_room_first(6.4, 5.3))
+        self.assertFalse(agent.fits_room_first(6.4, 9.5))
+        self.assertFalse(agent.fits_room_first(None, 5.3))
+        self.assertFalse(agent.fits_room_first(6.4, None))
+        self.assertIsNone(agent.fits_after_load(6.4, 6.0))
+        self.assertEqual(agent.fits_after_load(6.4, 9.5), 6.4)
+
+    def _load(self, free, hung=None):
+        """make_room for d3-lite with [free] GB free; [hung]: the first wait raises it. Returns the paths posted."""
+        posted = []
+
+        def fake_json(method, path, body=None, timeout=600):
+            if path.endswith("/unload_candidate"):
+                return 200, {"unload_required": False, "npu_available": 20, "npu_required": 7}
+            posted.append(path)
+            return 200, {}
+
+        def fake_call(method, path, body=None, timeout=600):
+            posted.append(path)
+            return 200, b"{}"
+        waits = [hung] if hung else []
+
+        def fake_wait(jid, model, limit=0):
+            if waits and waits[0]:
+                e, waits[0] = waits[0], None
+                raise e
+        with mock.patch.object(agent, "running_ids", return_value={"H/helper"}), mock.patch.object(agent, "call_json", fake_json), \
+                mock.patch.object(agent, "call", fake_call), mock.patch.object(agent, "wait_loaded", fake_wait), \
+                mock.patch.object(agent, "npu_free_gb", return_value=free), mock.patch.object(agent, "first_to_go", return_value="H/helper"):
+            agent.make_room("j1", "vllm-sr/d3-lite", lambda *_: None)
+        return posted
+
+    def test_a_dropped_load_is_learnt_and_room_is_made_first_next_time(self):
+        setup_app()
+        agent.save(agent.FITS_F, {})
+        dropped = agent.LoadHung("d3-lite didn't load: the Tiiny dropped it from its list.")
+        dropped.dropped = True
+        first = self._load(6.4, dropped)
+        self.assertEqual(agent.fits_get("vllm-sr/d3-lite"), 6.4)
+        # That time: load, then (the load hung) both stopped and loaded again.
+        self.assertTrue(first[0].endswith("/launch"))
+        # Next time with 5.3 GB free: the helper goes before the load is tried.
+        second = self._load(5.3)
+        self.assertTrue(second[0].endswith("H%2Fhelper/stop"))
+        self.assertTrue(second[1].endswith("/launch"))
+        self.assertEqual(agent.fits_get("vllm-sr/d3-lite"), 6.4)  # a start after making room says nothing about 6.4
+        # With 9.5 GB free: loaded straight away, the entry stays.
+        third = self._load(9.5)
+        self.assertTrue(third[0].endswith("/launch"))
+        self.assertEqual(agent.fits_get("vllm-sr/d3-lite"), 6.4)
+
+    def test_a_start_that_works_at_that_level_clears_it(self):
+        setup_app()
+        agent.save(agent.FITS_F, {"normal": {"vllm-sr/d3-lite": 6.4}})
+        agent.fits_set("vllm-sr/d3-lite", agent.fits_after_load(agent.fits_get("vllm-sr/d3-lite"), 6.0))
+        self.assertIsNone(agent.fits_get("vllm-sr/d3-lite"))
+
+    def test_a_load_that_only_hung_is_not_learnt(self):
+        setup_app()
+        agent.save(agent.FITS_F, {})
+        self._load(6.4, agent.LoadHung("d3-lite didn't finish loading."))
+        self.assertIsNone(agent.fits_get("vllm-sr/d3-lite"))
+
+    def test_an_automations_question_goes_at_low_priority(self):
+        sent = []
+
+        def fake_tiiny(path, body=None, timeout=60, **kw):
+            sent.append(body)
+            return {"choices": [{"message": {"content": "ok"}}]}
+        with mock.patch.object(agent, "tiiny", fake_tiiny), mock.patch.object(agent, "config", return_value={}):
+            agent.chat("Qwen/Q", [{"role": "user", "content": "hi"}])
+        self.assertEqual(sent[0]["priority"], "low")
+
+    def test_a_broken_off_question_is_asked_again(self):
+        # Twice "busy" (once as an error after tiiny()'s own tries, once with HTTP 200), then the answer.
+        answers = [RuntimeError('The Tiiny answered HTTP 429: {"error": {"code": 150004}}'), {"error": {"code": 150004}},
+                   {"choices": [{"message": {"content": "done"}}]}]
+        slept = []
+
+        def fake_tiiny(path, body=None, timeout=60, **kw):
+            a = answers.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return a
+        with mock.patch.object(agent, "tiiny", fake_tiiny), mock.patch.object(agent, "config", return_value={}), \
+                mock.patch.object(agent.time, "sleep", slept.append):
+            msg = agent.chat("Qwen/Q", [{"role": "user", "content": "hi"}])
+        self.assertEqual(msg["content"], "done")
+        self.assertEqual(slept, [30, 30])
+
+    def test_after_ten_minutes_it_is_given_up_and_another_error_is_passed_on(self):
+        self.assertTrue(agent.reask_low(0))
+        self.assertTrue(agent.reask_low(599))
+        self.assertFalse(agent.reask_low(600))
+        self.assertTrue(agent.broken_off({"error": {"code": 150004}}))
+        self.assertFalse(agent.broken_off({"choices": []}))
+        self.assertFalse(agent.broken_off({"error": {"code": 500}}))
+
+        def fail(path, body=None, timeout=60, **kw):
+            raise RuntimeError("The Tiiny answered HTTP 400: bad request")
+        with mock.patch.object(agent, "tiiny", fail), mock.patch.object(agent, "config", return_value={}):
+            with self.assertRaises(RuntimeError):
+                agent.chat("Qwen/Q", [{"role": "user", "content": "hi"}])
+
+    def test_only_searxng_resting_or_failing_is_said(self):
+        said = []
+        cfg = {"searx_url": "https://searx.example", "search_mode": "searx"}
+
+        def boom(url, *a, **k):
+            raise OSError("refused")
+        with mock.patch.object(agent, "config", return_value=cfg), mock.patch.object(agent, "http", boom), \
+                mock.patch.object(agent, "searx_pace", lambda: None), mock.patch.object(agent, "log", said.append):
+            agent.SEARX_DOWN.update(url="", until=0.0, strikes=0, said="", rested=False)
+            self.assertEqual(agent.search("Bundesrat"), ([], "SearXNG"))
+            agent.SEARX_DOWN.update(url="https://searx.example", until=agent.time.time() + 600)
+            self.assertEqual(agent.search("Bundesrat"), ([], "SearXNG"))
+        self.assertTrue(any("no other search is asked" in x for x in said))
+        self.assertTrue(any("resting" in x for x in said))
+        self.assertFalse(any("using another search" in x for x in said))

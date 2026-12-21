@@ -93,6 +93,8 @@ class ResultStore(private val ctx: Context) {
     fun renderOf(e: ResultEntry) = File(dir, "${e.id}-render.png")
     /** The image a 3D model was made from, until it has been viewed once. */
     fun posterOf(e: ResultEntry) = File(dir, "${e.id}-poster.png")
+    /** A video's first frame, for its Gallery tile (5.8.84): read from the file, or taken the first time it plays here. */
+    fun frameOf(e: ResultEntry) = File(dir, "${e.id}-frame.jpg")
     /** What to show for a 3D model: its own picture, else the image it came from, else nothing. */
     fun pictureOf(e: ResultEntry): File? = listOf(renderOf(e), posterOf(e)).firstOrNull { it.exists() }
 
@@ -105,7 +107,7 @@ class ResultStore(private val ctx: Context) {
         val ids = list.map { it.id }.toSet()
         for (e in list) {
             val box = File(trashDir, e.id).apply { mkdirs() }
-            (e.files.map { file(it) } + listOf(renderOf(e), posterOf(e))).filter { it.exists() }.forEach { f ->
+            (e.files.map { file(it) } + listOf(renderOf(e), posterOf(e), frameOf(e))).filter { it.exists() }.forEach { f ->
                 if (!f.renameTo(File(box, f.name))) { f.copyTo(File(box, f.name), true); f.delete() }
             }
         }

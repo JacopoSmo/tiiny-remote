@@ -93,21 +93,24 @@ fun Tools.song(
     if (direct == null && config.optString("generation_type") == "separate") config.put("generation_type", "mixed")
 
     // Show the device's own progress while the long request runs.
+    // Only of sessions that weren't there before this song began (5.8.84): the highest progress of any unfinished
+    // session of the model was shown, so another song under way (the NAS's, say) showed as this one's progress.
+    fun sessions() = (direct?.request("GET", "/v1/sessions", null, 5, log = false)
+        ?: c.request("GET", "/v1/music/sessions?model=$q", null, 5, log = false)).json().optJSONArray("sessions")
+    // A preview continued to the full song goes on in its own, earlier session: nothing is left out then.
+    val before: Set<String> = if (resume != null) emptySet() else try {
+        sessions()?.let { l -> (0 until l.length()).mapNotNull { l.optJSONObject(it) }.map { sessionId(it) }.filter { it.isNotBlank() }.toSet() } ?: emptySet()
+    } catch (e: Exception) {
+        emptySet()
+    }
     val done = java.util.concurrent.atomic.AtomicBoolean(false)
     val watcher = Thread {
         while (!done.get()) {
             try {
                 Thread.sleep(3_000)
                 if (done.get()) break
-                val r = direct?.request("GET", "/v1/sessions", null, 5, log = false)
-                    ?: c.request("GET", "/v1/music/sessions?model=$q", null, 5, log = false)
-                val list = r.json().optJSONArray("sessions") ?: continue
-                var best = 0.0
-                for (i in 0 until list.length()) {
-                    val s = list.optJSONObject(i) ?: continue
-                    if (s.optString("status") in setOf("completed", "failed", "cancelled")) continue
-                    best = maxOf(best, s.optDouble("progress", 0.0))
-                }
+                val list = sessions() ?: continue
+                val best = songProgress((0 until list.length()).mapNotNull { list.optJSONObject(it) }.map { Triple(sessionId(it), it.optString("status"), it.optDouble("progress", 0.0)) }, before)
                 if (best > 0) p.update("Composing", minOf(99, (best * 100).toInt()))
             } catch (e: Exception) {
             }
@@ -255,3 +258,14 @@ fun Tools.cleanLyrics(text: String): String {
     }
     return joined.replace(Regex("\\[(intro|outro)\\]\\n(?=\\n|$)"), "").trim()
 }
+
+/** A song session's own name as the Tiiny lists it ("session_id", else "id"); blank when it names none. */
+internal fun sessionId(o: JSONObject): String = o.optString("session_id").ifBlank { o.optString("id") }
+
+/**
+ * This song's progress (0 to 1) among the model's sessions (id, status, progress): the furthest unfinished one that
+ * wasn't there [before] the song began. A session without a name can't be told apart and counts, as until 5.8.83.
+ */
+internal fun songProgress(sessions: List<Triple<String, String, Double>>, before: Set<String>): Double =
+    sessions.filter { it.second !in setOf("completed", "failed", "cancelled") && (it.first.isBlank() || it.first !in before) }
+        .maxOfOrNull { it.third.takeIf { p -> !p.isNaN() } ?: 0.0 } ?: 0.0

@@ -428,7 +428,9 @@ def listed_ids():
 
 
 class LoadHung(RuntimeError):
-    """A started load that didn't get ready in time, or that the Tiiny dropped (not a network blip)."""
+    """A started load that didn't get ready in time, or that the Tiiny dropped (not a network blip). [dropped]: the
+    Tiiny took it off its list, which is how a failed start shows here."""
+    dropped = False
 
 
 def wait_loaded(jid, model, limit=12 * 60):
@@ -450,7 +452,9 @@ def wait_loaded(jid, model, limit=12 * 60):
             gone = 0
         if gone >= 12 and time.time() - started > 90:
             mem = npu_memory_words()
-            raise LoadHung(f"{model.split('/')[-1]} didn't load: the Tiiny dropped it from its list" + (f" ({mem})." if mem else "."))
+            e = LoadHung(f"{model.split('/')[-1]} didn't load: the Tiiny dropped it from its list" + (f" ({mem})." if mem else "."))
+            e.dropped = True
+            raise e
         time.sleep(5)
     words = "; ".join(w for w in (instance_words(model), npu_memory_words()) if w)
     raise LoadHung(f"{model.split('/')[-1]} didn't finish loading" + (f" ({words})." if words else "."))

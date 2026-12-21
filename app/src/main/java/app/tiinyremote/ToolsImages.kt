@@ -100,6 +100,9 @@ internal fun imageFailSaid(reason: String): String =
         "$reason. The NPU's memory was probably too full for this image: unload a model, or ■ Unload all and load the models again, then try once more."
     else reason
 
+/** "2 of 4 made" when fewer images came out than were asked for; null when all did. */
+internal fun madeOf(made: Int, asked: Int): String? = if (made < asked) "$made of $asked made" else null
+
 /** The image request (one image; the seed is added per image), the same on the phone and for the night shift. */
 fun Tools.imageBody(model: String, prompt: String, negative: String, size: String, steps: Int?, guidance: Double?, sources: List<String>): JSONObject {
     val body = JSONObject().put("model", model).put("prompt", prompt).put("n", 1)
@@ -170,7 +173,10 @@ fun Tools.image(
     val details = listOfNotNull(
         size.takeIf { it.isNotBlank() }?.replace("x", " × "),
         steps?.let { "$it steps" }, guidance?.let { "cfg $it" }, seed?.let { "seed $it" },
+        // Fewer came out than asked (a later one failed): said with the result (5.8.84; nothing said so).
+        madeOf(files.size, n),
     ).joinToString(" · ")
+    if (files.size < n) ApiLog.add("$mode: ${files.size} of $n made; the next one failed and the rest weren't tried", "Create", isProblem = true)
     return ResultEntry(id, "image", "$mode: ${prompt.take(60)}", files, "$prompt\n$details".trim(), model, System.currentTimeMillis())
 }
 
@@ -255,17 +261,31 @@ internal fun readable(text: String, model: String): String {
         "Its copy on the NPU has gone wrong. What has helped, and the only thing that did: $READ_AGAIN_WAY. Unloading other models, or loading this one again beside them, didn't.")
 }
 
+/** The line that ends a text read only in part: how many pages were read, and why it stopped. */
+internal fun pagesCutNote(read: Int, of: Int, why: String) = "(Only ${if (read == 1) "page 1" else "pages 1 to $read"} of $of ${if (read == 1) "was" else "were"} read: page ${read + 1} failed" + (if (why.isBlank()) "" else ": ${why.take(160)}") + ".)"
+
 /** Reads a PDF's rendered pages one by one into one text, with page markers. */
 fun Tools.ocrPages(c: DeviceClient, store: ResultStore, model: String, name: String, pages: List<String>, total: Int, p: Progress): ResultEntry {
     val out = StringBuilder()
+    var failed = false
     for ((i, page) in pages.withIndex()) {
         check(p)
         p.update("Reading page ${i + 1} of ${pages.size}", i * 100 / pages.size)
-        val e = ocr(c, store, model, page, Progress({ _, _ -> }, p.cancelled))
+        val e = try {
+            ocr(c, store, model, page, Progress({ _, _ -> }, p.cancelled))
+        } catch (x: Exception) {
+            // A page that fails after others were read (5.8.84): what was read is kept and the result says where it
+            // ended. The pages already read were thrown away with it. The first page failing, or a stop, is passed on.
+            if (i == 0 || p.cancelled()) throw x
+            ApiLog.add("Read text: page ${i + 1} of ${pages.size} of $name failed (${x.message}); the ${i} read so far are kept", "Create", isProblem = true)
+            out.append(pagesCutNote(i, pages.size, x.message.orEmpty()))
+            failed = true
+            break
+        }
         if (pages.size > 1) out.append("— Page ${i + 1} —\n")
         out.append(e.text.trim()).append("\n\n")
     }
-    if (total > pages.size) out.append("(Only the first ${pages.size} of $total pages were read.)")
+    if (!failed && total > pages.size) out.append("(Only the first ${pages.size} of $total pages were read.)")
     val id = store.newId()
     return ResultEntry(id, "ocr", "Text from $name", emptyList(), out.toString().trim(), model, System.currentTimeMillis())
 }

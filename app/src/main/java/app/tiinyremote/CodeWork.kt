@@ -1534,7 +1534,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
         val got = HashSet<String>()
         val leftOut = HashSet<String>()
         var skipped = 0
-        java.util.zip.ZipInputStream(zip.inputStream()).use { z ->
+        // A copy that breaks off half-way (a damaged download, a full phone) leaves no half project behind (5.8.84),
+        // as "Project from a .zip" does.
+        try { java.util.zip.ZipInputStream(zip.inputStream()).use { z ->
             var e = z.nextEntry
             while (e != null) {
                 // Entries are "<owner>-<repo>-<commit>/path": the first folder goes.
@@ -1551,6 +1553,9 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 e = z.nextEntry
             }
+        } } catch (e: Exception) {
+            dir(p).deleteRecursively()
+            return@github "Couldn't copy $owner/$name: ${e.message ?: e.javaClass.simpleName}. Nothing was kept."
         }
         // What was copied, as it was: ⇓ Pull later brings what changed on GitHub since (5.8.22). The files left out are
         // marked: Push never touches them, Pull doesn't count them as changes.

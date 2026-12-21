@@ -366,11 +366,30 @@ object Tools {
     }
 
     private fun loadWithRetry(c: DeviceClient, target: String, p: Progress, unloaded: MutableList<String>, protect: Set<String> = emptySet()) {
+        // Fits learnt (5.8.84): where this model's start failed before with this much NPU memory free or more, one model
+        // goes first, by the one room order, instead of a try that is known to fail.
+        // The free memory is asked of the Tiiny now: the app's last reading can be from before the models that just
+        // made room went out, and would then be too low.
+        val free = npuFreeNow(c)
+        FitsLearnt.jobLoads(target) // Models' own watch leaves this load alone: its reading may be from before the unloads
+        val had = FitsLearnt.of(target)
+        var early: String? = null
+        if (FitsLearnt.roomFirst(had, free)) {
+            early = try { firstToGo(loadedNow(c), target, never = protect) } catch (x: Exception) { null }
+            early?.let { out ->
+                ApiLog.add("${short(target)}: its start failed before with ${gb(had)} GB of NPU memory free; now ${gb(free)} GB are free, so ${short(out)} (first in the room order) is unloaded before the load.", "Models")
+                p.update("Unloading ${short(out)} (for the load)", null)
+                RoomHold.hold() // the room is the target's: Always ready doesn't load it back meanwhile
+                if (stop(c, out)) unloaded.add(out) else early = null
+            }
+        }
         p.update("Loading ${short(target)}", null)
         launch(c, target, p, wait = false)
         try {
             waitLoaded(c, target, p, LOAD_PATIENCE_MS)
+            if (early == null && FitsLearnt.loaded(target, free)) ApiLog.add("${short(target)} started with ${gb(free)} GB of NPU memory free: the note that its start fails at that level is cleared.", "Models")
         } catch (e: MediaException) {
+            if (early == null && LoadStream.shortOfMemory(target)) FitsLearnt.failed(target, free)
             // One more try with a model unloaded, as the NAS agent does, but only where room can help (5.8.76, see
             // worthRetry), and what goes is the first in the one room order of 10% or more: the helper, not the biggest other model
             // (19 Dec 2026: d3-lite's start failed beside the helper and DaisyRose and worked once the helper was out).
@@ -383,6 +402,7 @@ object Tools {
             } ?: throw e
             ApiLog.add("${short(target)} didn't load beside the others (${e.message}): unloading ${short(out)} (first in the room order among the models of 10% or more) and trying once more.", "Models", isProblem = true)
             p.update("Unloading ${short(out)} (for the load)", null)
+            RoomHold.hold() // as when room is made: nothing loads into it by itself (5.8.84; this step left it open)
             stop(c, target)
             stop(c, out)
             unloaded.add(out)
@@ -390,6 +410,24 @@ object Tools {
             waitLoaded(c, target, p)
         }
     }
+
+    /** Free NPU memory in GB as the Tiiny measures it at this moment; null when it doesn't say. */
+    internal fun npuFreeNow(c: DeviceClient): Double? = try {
+        val r = c.request("GET", "/api/v1/npu/status", null, 5, log = false)
+        if (r.ok) freeFromStatus(r.json()) else null
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Free GB from the Tiiny's status ({"devices": [{"mem_used_mb": …, "mem_total_mb": …}]}); null without both figures. */
+    internal fun freeFromStatus(o: JSONObject): Double? {
+        val dev = o.optJSONArray("devices")?.optJSONObject(0) ?: return null
+        val used = dev.optDouble("mem_used_mb")
+        val total = dev.optDouble("mem_total_mb")
+        return if (used.isNaN() || total.isNaN() || total <= 0) null else (total - used) / 1024.0
+    }
+
+    private fun gb(v: Double?) = v?.let { String.format(java.util.Locale.ROOT, "%.1f", it) } ?: "?"
 
     /** How long a load may take before it counts as hung (the biggest take about 2 minutes); as the agent's LOAD_PATIENCE_S. */
     const val LOAD_PATIENCE_MS = 5 * 60_000L
