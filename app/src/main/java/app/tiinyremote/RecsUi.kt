@@ -163,7 +163,7 @@ internal fun RecsDialog(st: StudioViewModel, models: List<ModelInfo>, focus: Lis
                                 have -> Text("✓", color = MaterialTheme.colorScheme.primary)
                                 loading -> Text("…")
                                 shop?.storeModel(r.id) != null -> TextButton(onClick = { ask = listOf(r.id) }, modifier = Modifier.hint("Download")) { Text("⇓") }
-                                else -> Text("–", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                else -> Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }

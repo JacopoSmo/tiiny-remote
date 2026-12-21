@@ -514,14 +514,14 @@ internal fun SystemTestInfo(onClose: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.gap)) {
                 Text("It only reads: nothing is downloaded, loaded, deleted or changed. The one exception: a Tiiny that is locked is " +
-                    "unlocked, if unlocking by itself is on and the app is open. What isn't set up is skipped (–), not failed.", style = MaterialTheme.typography.bodyMedium)
+                    "unlocked, if unlocking by itself is on and the app is open. What isn't set up is skipped (—), not failed.", style = MaterialTheme.typography.bodyMedium)
                 for ((name, what) in listOf(
                     "Tiiny (address, API key)" to "The Tiiny answers at its address and takes your key. HTTP 502 means locked after a restart.",
                     "TiinyOS service" to "Its version, as the Tiiny reports it (TiinyOS on your computer has a version of its own).",
                     "Unlock Tiiny" to "Locked or not; a locked one is unlocked here (see above), and the lines before it are set right afterwards.",
                     "Unlocking after a restart" to "Which way is set up: directly with the Tiiny's password, or through the NAS's login.",
                     "NAS login (unlocking)" to "The SSH login to the NAS works (only when it's the way used).",
-                    "Token count" to "The Tiiny counts tokens for a short text (the chats' room is worked out with it).",
+                    "Token count" to "The Tiiny's own count of tokens can be read: per model today, and by who asked.",
                     "Model Store" to "The Store's list can be read.",
                     "Live NPU status, Live models" to "The Tiiny's live channels (TiinyOS service 0.1.61) open and send.",
                     "Email" to "Each mailbox logs in (read-only).",
@@ -535,7 +535,7 @@ internal fun SystemTestInfo(onClose: () -> Unit) {
                     "App updates" to "GitHub answers, and whether a newer version is out (that shows as ⬆: no fault).",
                     "VPN (WireGuard)" to "Installed, allowed, on or off, and whether the phone is at home.",
                 )) Text("• $name: $what", style = MaterialTheme.typography.bodySmall)
-                Text("⬆ means it works and an update is out (the app, TiinyOS). ✗ says why and what to do; where there's a page for the fix, the hint is a button to it. The list also goes " +
+                Text("⬆ means it works and an update is out (the app, the TiinyOS service, the NAS agent). ✗ says why and what to do; where there's a page for the fix, the hint is a button to it. The list also goes " +
                     "to the log. The nightly run (Settings → In the background) is the same test without the unlock in the background.", style = MaterialTheme.typography.bodyMedium)
             }
         },

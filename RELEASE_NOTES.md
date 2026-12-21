@@ -7,8 +7,30 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.29** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.30** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.87 (with NAS agent 2.9.30)
+
+The Test page tidied before the new tests come, and three small things from 21 Dec.
+
+- **"Which model for what?" names no models and no figures any more.** It named Qwen3.8-27B, Qwen3-4B-Instruct and
+  speeds measured weeks ago. It now explains the two kinds of chat model and points to 👍 in Models and to
+  📊 Statistics for what your own tests measured.
+- **The start buttons of the Quality and Speed tests follow your Labels setting,** as the other tests' do.
+- **One time estimate for a speed test.** A single pair said "runs × 2 minutes", a batch "runs × 3 + 2 a pair". Both
+  now use the second: the one measured figure (6 pairs in 73 minutes on the NAS, 20 Dec) is nearer to it.
+- **One dash for "not measured"** (—) in copied lines, the Decision table, the recommendations and the System test.
+- **System test ⓘ:** Token count says what it reads (the Tiiny's own count), and ⬆ names the NAS agent too.
+- **"Statistics keeps the newest 400 results",** not "History keeps every test".
+- **✦ New Quality set with no results yet** says what a tap would write; the button stayed lit with nothing said.
+- **Temperature test:** the long-task values in its texts come from the profile itself, not from fixed figures.
+- **A retried speed-test request keeps its "Speed test" label** in the ⏳ window.
+- **Translate → Photo, Reading model:** the reading models (OCR) first, then the chat models that see images under
+  a heading of their own.
+- **The protected embedding model's card** no longer advises deleting and reinstalling it, which the app doesn't offer.
+- **NAS agent 2.9.30:** its log says by which route an image came (streamed or plain).
+- **Classify:** the log holds the Tiiny's raw answer to a score question, to settle which scale it answers on.
 
 ## What's new in 5.8.86 (with NAS agent 2.9.29)
 

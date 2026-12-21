@@ -154,6 +154,7 @@ def make_images(jid, s, say):
                 b64, why = image_streamed(jid, body)
             else:
                 b64 = None
+            route = "streamed" if b64 else "plain"
             if b64 is None:
                 code, o = call_named("POST", "/v1/images/generations", body, 3600)
                 data = o.get("data") if isinstance(o, dict) else None
@@ -171,6 +172,8 @@ def make_images(jid, s, say):
                     time.sleep(10)
                     continue
             files.append(save_file(jid, "image.png" if count == 1 else f"image_{i + 1}.png", base64.b64decode(b64)))
+            # Which route made it (2.9.30): the log of 21 Dec couldn't tell.
+            log(f"Image {i + 1} of {count} came by the {route} route" + (f" (the streamed one said: {why[:120]})" if why and route == "plain" else ""))
             break
     return {"files": files}, f"{len(files)} image{'s' if len(files) != 1 else ''}"
 

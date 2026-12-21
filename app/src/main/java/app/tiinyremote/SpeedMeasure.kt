@@ -82,7 +82,7 @@ class SpeedMeasure(private val c: DeviceClient, private val stopped: () -> Boole
             if (r.ok || r.code < 500 || stopped()) break
             Thread.sleep(10_000L * retry)
             t0 = System.nanoTime()
-            r = c.request("POST", "/v1/chat/completions", body, 600)
+            r = Work.labelled("Speed test") { c.request("POST", "/v1/chat/completions", body, 600) } // labelled too (5.8.87)
         }
         val secs = (System.nanoTime() - t0) / 1e9
         if (!r.ok) throw MediaException("${model.substringAfterLast('/')}: ${r.error()}")

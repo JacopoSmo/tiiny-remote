@@ -128,6 +128,9 @@ fun Tools.classify(c: DeviceClient, store: ResultStore, model: String, state: St
                 else -> {
                     val sc = a.optDouble("score", Double.NaN)
                     val levels = q.options
+                    // The Tiiny's answer as it came (5.8.87): nothing written down says which scale the score is on
+                    // (0 to 1, or 0 to the number of levels less one), and the level named beside it depends on that.
+                    ApiLog.add("Classify, a score question with ${levels.size} levels: the Tiiny answered ${a.toString().take(300)}", "Create")
                     val nearest = if (sc.isNaN()) null else levels.getOrNull(Math.round(sc).toInt())
                     append("   ${if (sc.isNaN()) "(no answer)" else "%.2f".format(java.util.Locale.ENGLISH, sc)}${nearest?.let { " ≈ $it" } ?: ""}\n")
                 }

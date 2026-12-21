@@ -785,10 +785,18 @@ internal fun SettingDropdown(
             Text((if (label.isBlank()) "" else "$label: ") + "$text  ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ScaledDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for ((v, l) in options) WideMenuItem(text = { Text(l, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }, onClick = { onSelect(v); open = false })
+            for ((v, l) in options) {
+                // A heading inside the menu (5.8.87): said, not chosen.
+                if (v == MENU_HEADING) Text(l, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Space.card, vertical = Space.tight))
+                else WideMenuItem(text = { Text(l, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }, onClick = { onSelect(v); open = false })
+            }
         }
     }
 }
+
+/** The value of a [SettingDropdown] option that is a heading inside the menu, not a choice. */
+internal const val MENU_HEADING = "\u0001heading"
 
 
 /** SearXNG in Docker on the NAS, over SSH: what Settings → Web search → Set up SearXNG shows. */
