@@ -491,7 +491,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatSort("Fastest", compareBy<QualityRecord> { it.secs.real() ?: Double.MAX_VALUE }),
                         ), centre = true
                     )
-                    if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && QualityMath.tooEasy(latest)) Text(
+                    if (set.id != QualityMath.QUICK && set.id != QualityMath.QUICK_1 && set.id != st.tests.setBefore()?.id && QualityMath.tooEasy(latest)) Text(
                         "Too easy now: most score 9 or more. Make a new Quality set on the Test page.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                     )
@@ -603,7 +603,7 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                         "under \"until 5.8.26\". It otherwise never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
                         "writes 4 harder graded tasks, and the app adds 6 harder ones with one right answer it makes itself, so their " +
                         "answers are right by construction (the best among the strong). A new Quality set replaces the one before: when " +
-                        "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. Each model answers " +
+                        "the tasks get too easy (three in four models, at least 3, at 9 or more), or once a month with the night shift on. The statistics keep a table for the set before it, for tests queued with its tasks. Each model answers " +
                         "as in a chat, with its own thinking; no answer (an error) has no grade and is offered again, it doesn't count as a bad one.")
             }
         },

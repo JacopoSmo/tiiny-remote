@@ -30,6 +30,7 @@ object WhatsNew {
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
         "5.8.82" to listOf(
+            Item("📊", "The Quality set before stays in sight", "A test queued before a new Quality set came answers the old tasks. Quality statistics now keep a table for that set, with its time when both share a day.", "test", "Test"),
             Item("🔌", "NAS agent 2.9.26", "Update it with this version: the night's report and its push count every job that finished, also those the phone has brought in already. Connectors → Set up NAS, step 5.", "automations", "Automate"),
         ),
         "5.8.81" to listOf(
