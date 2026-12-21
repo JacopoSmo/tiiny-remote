@@ -57,6 +57,8 @@ Smaller:
 - **Saving an automation no longer holds the screen** for up to 2 s (the question to Android whether a run is
   under way is asked off the screen's thread, in order).
 - **Search vectors aren't made twice** when the Tiiny names no version for the embedding model for a moment.
+- **Deleting a chat: the three buttons stand side by side** (Delete all, Delete marked, Keep all), not one under
+  the other.
 - The build check for long-press notes had a hole (a note counted when the word stood anywhere near); closed, and
   the one button it had missed (Restore and close) has its note.
 - The SSH library (JSch 0.2.26) was checked against its two published faults: neither applies. Terrapin

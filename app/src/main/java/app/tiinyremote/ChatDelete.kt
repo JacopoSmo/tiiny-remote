@@ -63,6 +63,7 @@ fun StudioViewModel.askDeleteChat(id: String) {
 
 fun StudioViewModel.chatDeleteAnswered() { _chatDelete.value = null }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun ChatDeleteDialog(st: StudioViewModel, ask: ChatDeleteAsk) {
     var marked by remember(ask.id) { mutableStateOf(ask.made.map { it.id }.toSet()) }
@@ -85,7 +86,8 @@ internal fun ChatDeleteDialog(st: StudioViewModel, ask: ChatDeleteAsk) {
                     }
                 }
                 Explain("↶ Undo, right after, brings back the chat and what went with it.")
-                // A to Z.
+                // A to Z, side by side (5.8.85: they stood one under the other); with words shown they wrap.
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.tight)) {
                 DangerButton("Delete all", onClick = { go(ask.made) }, note = "Delete the chat and everything it made")
                 DangerButton(
                     "Delete marked", onClick = { go(ask.made.filter { it.id in marked }) }, enabled = marked.isNotEmpty(),
@@ -93,6 +95,7 @@ internal fun ChatDeleteDialog(st: StudioViewModel, ask: ChatDeleteAsk) {
                     note = "Delete the chat and the marked results; the others stay in the Gallery",
                 )
                 TextButton(onClick = { go(emptyList()) }) { BtnLabel("Keep all", symbol = "🧷", note = "Delete only the chat; everything it made stays in the Gallery") }
+                }
             }
         },
         confirmButton = {},
