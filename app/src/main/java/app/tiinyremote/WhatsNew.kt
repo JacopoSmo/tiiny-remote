@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.82" to listOf(
+            Item("🔌", "NAS agent 2.9.26", "Update it with this version: the night's report and its push count every job that finished, also those the phone has brought in already. Connectors → Set up NAS, step 5.", "automations", "Automate"),
+        ),
         "5.8.81" to listOf(
             Item("🖥", "A gap under the top row", "In Chat and Code the list no longer starts right under the model menu: the same small gap as elsewhere.", "chat", "Chat"),
             Item("🔒", "The ntfy address is kept encrypted", "Its topic is all that guards your pushes on a public server. A backup carries it to a new phone as it does the other secrets.", "automations", "Automate"),

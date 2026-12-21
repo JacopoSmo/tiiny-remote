@@ -7,8 +7,19 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.25** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.26** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.82 (with NAS agent 2.9.26)
+
+One fault from the log of 21 Dec, in the NAS agent.
+
+- **The night's report counts every job that finished.** The phone brings a finished night job in and deletes it
+  on the NAS. When it did so before the night's end, the agent's report counted that job as nothing: on 20 Dec two
+  jobs finished, the agent said "0 job(s) finished", and neither the "Night shift" push nor its report in
+  Automate → Results came. The agent now notes each night job when it ends and reports from that note. A job you
+  take out with ✕ still isn't counted. The results themselves were never lost: they were on the phone.
+- Update the NAS agent to **2.9.26** (Automate → Connectors → Set up NAS, step 5).
 
 ## What's new in 5.8.81
 
