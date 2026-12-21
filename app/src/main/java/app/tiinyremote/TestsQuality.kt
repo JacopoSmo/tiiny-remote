@@ -92,7 +92,7 @@ internal fun beforeSet(now: QualitySet?, stored: QualitySet?, history: List<Qual
 internal fun Tests.keepSetBefore(newId: String, part: Boolean = false) {
     val old = _sets.value.firstOrNull() ?: return
     if (old.id == newId) return
-    val kept = prefs.getString("quality_set_before", null)?.let { runCatching { QualityMath.setFrom(JSONObject(it)).id }.getOrNull() }
+    val kept = prefs.getString("quality_set_before", null)?.let { runCatching { QualityMath.setFrom(JSONObject(it))?.id }.getOrNull() }
     if (!keepsBefore(part, kept != null && _qualityHistory.value.any { it.set == kept })) return
     prefs.edit().putString("quality_set_before", QualityMath.setJson(old).toString()).apply()
 }
