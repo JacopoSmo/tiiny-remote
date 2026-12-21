@@ -235,23 +235,42 @@ class AutoStore(context: Context) {
     /** The last NAS automation was removed in this app (not lost): the agent may take the empty list. */
     fun nasEmptiedOnPurpose() = prefs.getBoolean("nas_emptied", false)
 
-    fun runs(): List<AutoRun> = synchronized(LOCK) {
-        try {
-            val a = JSONArray(CodeSeal.readText(File(dir, CodeSeal.RUNS)))
+    fun runs(): List<AutoRun> = synchronized(LOCK) { runsOrNull() ?: emptyList() }
+
+    /** Null: the file is there but can't be read (damaged, or sealed with a key the phone no longer has). */
+    private fun runsOrNull(): List<AutoRun>? {
+        val f = File(dir, CodeSeal.RUNS)
+        if (!f.exists() || f.length() == 0L) return emptyList()
+        return try {
+            val a = JSONArray(CodeSeal.readText(f))
             (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { AutoRun.from(it) } }
         } catch (e: Exception) {
-            emptyList()
+            null
         }
+    }
+
+    /**
+     * Before the results are written anew: a file that can't be read is put aside under another name, once (5.8.84).
+     * It read as "no results", and the next run wrote over it: every earlier result gone without a word.
+     */
+    private fun asideIfUnreadable() {
+        if (runsOrNull() != null) return
+        val f = File(dir, CodeSeal.RUNS)
+        val aside = File(dir, CodeSeal.RUNS + ".unreadable")
+        runCatching { f.copyTo(aside, overwrite = true) }
+        ApiLog.add("Automate: the kept results couldn't be read (damaged, or sealed with a key this phone no longer has). They are put aside as ${aside.name}; new results start a new list.", "Automate", isProblem = true)
     }
 
     /** Newest first; the last 100 are kept. */
     fun addRun(r: AutoRun) = synchronized(LOCK) {
+        asideIfUnreadable()
         val list = (listOf(r) + runs()).take(100)
         // Sealed with this phone's key while App lock is on (5.8.44), as Code's files are: runs hold answers and email texts.
         CodeSeal.writeText(File(dir, CodeSeal.RUNS), JSONArray(list.map { it.json() }).toString())
     }
 
     fun deleteRuns(ids: Set<String>) = synchronized(LOCK) {
+        asideIfUnreadable()
         val list = runs().filter { it.id !in ids }
         // Sealed with this phone's key while App lock is on (5.8.44), as Code's files are: runs hold answers and email texts.
         CodeSeal.writeText(File(dir, CodeSeal.RUNS), JSONArray(list.map { it.json() }).toString())
@@ -292,17 +311,30 @@ class AutoStore(context: Context) {
         ntfyFull = prefs.getBoolean("ntfy_full", true),
     )
 
+    /**
+     * A connector secret as it's stored (5.8.84, as the settings do since 5.8.28). One that is kept but couldn't be
+     * opened just now (the phone's key store failing for a moment) reads as empty; saving that "empty" would wipe it.
+     * So an empty value never replaces a stored one that can't be opened; a new value does.
+     */
+    private fun sealed(key: String, value: String): String {
+        val stored = prefs.getString(key, null)
+        return if (keepsStored(value.isEmpty(), !stored.isNullOrEmpty() && !(key == "ntfy_url" && plainNtfy(stored)) && Crypto.decrypt(stored) == null)) {
+            ApiLog.add("Connectors: the stored $key couldn't be opened just now (the phone's key store); it is kept as it is.", "Device", isProblem = true)
+            stored!!
+        } else Crypto.encrypt(value)
+    }
+
     fun saveConnectors(c: Connectors) {
         prefs.edit()
-            .putString("imap_accounts", Crypto.encrypt(JSONArray(c.mail.take(Mailbox.MAX).map { it.json() }).toString()))
+            .putString("imap_accounts", if (c.mail.isEmpty()) sealed("imap_accounts", "").ifEmpty { Crypto.encrypt("[]") } else Crypto.encrypt(JSONArray(c.mail.take(Mailbox.MAX).map { it.json() }).toString()))
             .remove("imap_host").remove("imap_port").remove("imap_user").remove("imap_password").remove("imap_ssl")
             // A private calendar link is as good as a password: encrypted too.
-            .putString("ics_url", Crypto.encrypt(c.icsUrl.trim()))
+            .putString("ics_url", sealed("ics_url", c.icsUrl.trim()))
             .putString("nas_url", c.nasUrl.trim().trimEnd('/'))
-            .putString("nas_token", Crypto.encrypt(c.nasToken.trim()))
+            .putString("nas_token", sealed("nas_token", c.nasToken.trim()))
             // The topic in it is as good as a password on a public ntfy server: encrypted too (5.8.81).
-            .putString("ntfy_url", Crypto.encrypt(c.ntfyUrl.trim()))
-            .putString("ntfy_token", Crypto.encrypt(c.ntfyToken.trim()))
+            .putString("ntfy_url", sealed("ntfy_url", c.ntfyUrl.trim()))
+            .putString("ntfy_token", sealed("ntfy_token", c.ntfyToken.trim()))
             .putBoolean("ntfy_full", c.ntfyFull)
             .apply()
     }
@@ -325,6 +357,9 @@ val AUTOMATION_TEMPLATES: List<Automation> = listOf(
     Automation("", "Tomorrow's meetings", source = "calendar", sourceArg = "tomorrow", time = "20:00", days = setOf(7, 1, 2, 3, 4),
         instruction = "List tomorrow's meetings with time and place, and point out clashes or tight gaps."),
 )
+
+/** Whether a stored secret stays as it is: only when the new value is empty and the stored one can't be opened. */
+internal fun keepsStored(newEmpty: Boolean, storedUnreadable: Boolean) = newEmpty && storedUnreadable
 
 /** An ntfy address kept in plain text (before 5.8.81): it starts as a web address; an encrypted one never does. */
 internal fun plainNtfy(stored: String): Boolean = stored.startsWith("http://", true) || stored.startsWith("https://", true)

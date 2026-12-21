@@ -29,6 +29,15 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.84" to listOf(
+            Item("🗑", "Deleting a chat asks about what it made", "A chat whose answers made images, songs or videos shows them as tiles, all marked: delete all, delete the marked ones, or keep all. Undo brings back the chat and what went with it.", "chat", "Chat"),
+            Item("▶", "A slider for songs and videos", "While a song, a voice or a video plays, a slider moves with it. Drag it to move through it.", "gallery", "Gallery"),
+            Item("🎬", "A video's first frame as its tile", "Where the phone gives no frame for a video, it is taken the first time the video plays here. An older video gets its tile once you have opened it.", "gallery", "Gallery"),
+            Item("■", "Stop in reach", "In Translate ⤒ sits in the text box until there is a translation, so it no longer covers ■ Stop. In Create the line with ■ Stop stands right under the button that started the step.", "translate", "Translate"),
+            Item("🔒", "Nothing lost without a word", "Connector secrets survive a lost key, backups use 600,000 rounds, notices keep their own numbers, and failures that were silent are said. The release notes list them all.", "automations", "Automate"),
+            Item("📦", "Fits learnt from failed starts", "A model whose start failed for lack of NPU memory is remembered with the free memory it had. A job that loads it at that level again makes room first.", "models", "Models"),
+            Item("🔌", "NAS agent 2.9.28", "Update it with this version: \"Only SearXNG\" holds for every search on the NAS, and automations ask at low priority. Connectors → Set up NAS, step 5.", "automations", "Automate"),
+        ),
         "5.8.83" to listOf(
             Item("■", "Stop where there was none", "A translation, the helper steps in Create and Chat (tags, lyrics, Improve, a clip's text), Make it anyway and a run on the phone in Automate have the red ■ Stop.", "translate", "Translate"),
             Item("⏳", "Stop while the Tiiny is busy", "A stopped Create job waited out the Tiiny's \"busy\" answer (up to 35 s) and was then sent all the same. Stop now ends that wait.", "create", "Create"),

@@ -141,7 +141,8 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
         store.saveAutomations(before)
         _list.value = before
         // Each changed one scheduled again (or cancelled); the NAS gets its list if any of them was or is there.
-        for (a in before) AutoScheduler.schedule(getApplication(), a)
+        // Only the changed ones (5.8.84): every automation was queued anew, which cancelled the untouched ones' waiting starts too.
+        for (a in changedBy(before, now)) AutoScheduler.schedule(getApplication(), a)
         for (a in now) if (before.none { it.id == a.id }) AutoScheduler.cancel(getApplication(), a.id)
         if ((before + now).any { it.where == "nas" }) pushNas()
         _listUndo.value = null
@@ -204,6 +205,9 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
                         _nasRuns.value = runs
                         if (runs.any { it.automationId == a.id && it.id !in before }) return@launch
                     }
+                    // No result in that time: said (5.8.84). The card's line just went.
+                    _note.value = nasRunLate(a.name)
+                    ApiLog.add("Automation \"${a.name}\": no result from the NAS after 16 minutes of checking", "Automate", isProblem = true)
                 } finally {
                     Work.release(noted)
                     _running.update { it - a.id }
@@ -403,3 +407,13 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+
+/** Of the list as it was [before], those an Undo brings back or changes: not in [now], or different there. */
+internal fun changedBy(before: List<Automation>, now: List<Automation>): List<Automation> {
+    val byId = now.associateBy { it.id }
+    return before.filter { byId[it.id] != it }
+}
+
+/** What is said when a run started on the NAS showed no result while the app checked for it. */
+internal fun nasRunLate(name: String) =
+    "No result from the NAS for \"${name.take(40).ifBlank { "unnamed" }}\" after 16 minutes. If it still comes, it shows under Results; Connectors has the NAS agent's log."

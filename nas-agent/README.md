@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.27
+# Tiiny Remote NAS agent 2.9.28
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,12 +69,27 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.27#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.28#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.27 changes (with app 5.8.83):
+What 2.9.28 changes (with app 5.8.84):
+
+- **"Only SearXNG" holds for every search.** With the phone set to "Only SearXNG", a web search or a topic's news
+  that SearXNG had nothing for still went on to Google News and DuckDuckGo; only headlines kept to it. Now nothing
+  goes anywhere else. With "Only the phone", the app no longer sends the SearXNG address to the NAS.
+- **Automations ask at low priority,** as chat and research jobs since 2.9.24: a question from the phone goes
+  first, and a request the Tiiny breaks off for it is asked again.
+- **A time that isn't one:** an automation or night check set to "25:00" or "07:60" passed the pattern, raised in
+  the scheduler and cost that round for every automation behind it, each time. Such a time is now skipped (the
+  night check falls back to 03:40).
+- **Fits learnt from dropped loads** (as the app 5.8.84): per model the agent keeps the most free NPU memory at
+  which the Tiiny dropped its load (`fits.json`). Before its next load into that much free memory or less, the
+  first model in the room order goes first, instead of a try that is known to fail. A start that works at that
+  level or lower clears the entry. A load that only hung is not learnt.
+
+What 2.9.27 changed (with app 5.8.83):
 
 - **A song is made the way its model needs:** once the model is loaded, the agent asks the Tiiny what kind it is
   (`/v1/music/info`). Only SongGeneration is made with preview and resume; every other model in one request. Until

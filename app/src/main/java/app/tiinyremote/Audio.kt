@@ -222,10 +222,23 @@ object Wav {
 /** A recording's running time as minutes and seconds, "0:12" (5.8.61: the same in Chat and everywhere else). */
 fun recClock(seconds: Double): String = "%d:%02d".format(java.util.Locale.ROOT, (seconds / 60).toInt(), (seconds % 60).toInt())
 
+/** What a sound that won't play says under its button. */
+internal fun cantPlay(why: String) = "This phone couldn't play it here (${why.take(120)}). Share or Save to phone opens it in another app."
+
+/** A moment in a song or video as the slider shows it: 0:07, 3:25, 1:02:03. */
+internal fun clock(ms: Long): String {
+    val s = (ms.coerceAtLeast(0) / 1000)
+    return if (s >= 3600) "%d:%02d:%02d".format(java.util.Locale.ROOT, s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(java.util.Locale.ROOT, s / 60, s % 60)
+}
+
 /** Plays one file at a time. `playing` is screen state, so every Play/Stop button shows the truth. */
 object Player {
     private var mp: MediaPlayer? = null
     var playing: String? by mutableStateOf<String?>(null)
+        private set
+
+    /** The file that didn't play, and why (5.8.84): shown under its Play button. Before, the button just did nothing. */
+    var failed: Pair<String, String>? by mutableStateOf<Pair<String, String>?>(null)
         private set
 
     fun toggle(file: File) {
@@ -234,17 +247,36 @@ object Player {
             return
         }
         stop()
+        failed = null
         val p = MediaPlayer()
         try {
             p.setDataSource(file.absolutePath)
             p.setOnCompletionListener { stop() }
+            p.setOnErrorListener { _, what, extra -> cant(file, "the phone's player stopped ($what/$extra)"); stop(); true }
             p.prepare()
             p.start()
             mp = p
             playing = file.name
         } catch (e: Exception) {
             p.release()
+            cant(file, if (!file.exists()) "the file is gone" else e.message ?: e.javaClass.simpleName)
         }
+    }
+
+    private fun cant(file: File, why: String) {
+        failed = file.name to cantPlay(why)
+        ApiLog.add("Player: ${file.name} didn't play: $why", "Create", isProblem = true)
+    }
+
+    /** Where the playing file is, and how long it is, in ms; (0, 0) when nothing plays or the phone doesn't say. */
+    fun where(): Pair<Int, Int> = try {
+        mp?.let { it.currentPosition to it.duration.coerceAtLeast(0) } ?: (0 to 0)
+    } catch (e: Exception) {
+        0 to 0
+    }
+
+    fun seek(ms: Int) {
+        try { mp?.seekTo(ms) } catch (e: Exception) { }
     }
 
     fun stop() {

@@ -225,8 +225,9 @@ fun FullView(e: ResultEntry, st: StudioViewModel, onClose: () -> Unit, position:
                         val f = st.store.file(n)
                         androidx.compose.runtime.key(e.id) { ResultVideo(
                             f, "view:" + e.id,
-                            Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()
-                                .then(if (swipe != null) Modifier.swipeBetween(e.id, swipe) else Modifier),
+                            Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
+                            frame = st.store.frameOf(e),
+                            picture = if (swipe != null) Modifier.swipeBetween(e.id, swipe) else Modifier,
                         ) }
                     }
                     "mesh" -> e.mainFile?.let { n ->

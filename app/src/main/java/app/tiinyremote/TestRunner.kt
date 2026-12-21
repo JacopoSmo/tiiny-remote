@@ -170,8 +170,11 @@ class Tests(
                     misses = 0
                     // The NAS answered and the test isn't in its list (5.8.31): taken out of the queue there (✕), which
                     // is said at once. It was counted as "no answer" for a minute and then said to go on there.
-                    val j = list.firstOrNull { it.id == job.id }
-                        ?: throw MediaException("$title: taken out of the queue on the NAS, so there is no result.")
+                    val j = list.firstOrNull { it.id == job.id } ?: run {
+                        // What the app kept for this job's result goes with it (5.8.84: it stayed in the settings for good).
+                        prefs.edit().remove("speed_req_${job.id}").remove("quality_again_${job.id}").remove("quality_redo_${job.id}").apply()
+                        throw MediaException("$title: taken out of the queue on the NAS, so there is no result.")
+                    }
                     if (j.active) {
                         flow.value = "Testing on the NAS: ${j.progress.ifBlank { "waiting for its turn" }}…"
                         continue

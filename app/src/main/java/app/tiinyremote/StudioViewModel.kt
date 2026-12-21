@@ -53,7 +53,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
      * Chats with pictures are big files: they're written, renamed, deleted and listed on this one background thread,
      * in order, so the screen doesn't stutter and a late save can't bring back a chat deleted meanwhile.
      */
-    private val chatDisk = java.util.concurrent.Executors.newSingleThreadExecutor()
+    internal val chatDisk = java.util.concurrent.Executors.newSingleThreadExecutor()
     internal val _all = MutableStateFlow<Map<String, List<ChatMsg>>>(emptyMap())
     internal val _chatList = MutableStateFlow<List<ChatInfo>>(emptyList())
     /** Titles you gave chats yourself (a save keeps them instead of using the first message). */
@@ -595,6 +595,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             chatDisk.execute {
                 if (chatsOpen) loadMessages(id)
                 if (id in _all.value) { customTitles[id] = name; saveChat(id) }
+                // Locked: said (5.8.84). The new name was dropped without a word.
+                else viewModelScope.launch { note("🔒 Unlock the chat first: a locked encrypted chat can't be renamed.") }
             }
             return
         }
@@ -612,7 +614,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Deletes a chat at once; the Undo bar brings it back (its file is read first, kept for the Undo). */
-    fun deleteChat(id: String) {
+    /** A chat's delete waiting for its answer: what it made is in the Gallery (ChatDelete.kt, 5.8.84). */
+    internal val _chatDelete = MutableStateFlow<ChatDeleteAsk?>(null)
+    val chatDelete: StateFlow<ChatDeleteAsk?> = _chatDelete.asStateFlow()
+
+    /** Deletes the chat, and [with] it those of its results (5.8.84); Undo brings back both. */
+    fun deleteChat(id: String, with: List<ResultEntry> = emptyList()) {
         val info = _chatList.value.firstOrNull { it.id == id }
         val title = info?.title ?: "Chat"
         // Read on the chats' own disk queue (off the main thread, after any save still waiting), then deleted there.
@@ -623,7 +630,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val inMemory = _all.value[id].orEmpty()
         val wasEncrypted = id in encrypted
         deleteChatNow(id)
-        if (info != null) _undo.value = Undo("\"${title.take(40)}\" deleted.") {
+        val resultsBack = if (with.isEmpty()) null else trashResults(with)
+        if (info == null) resultsBack?.let { back -> _undo.value = Undo(if (with.size == 1) "1 result deleted." else "${with.size} results deleted.") { back() } }
+        if (info != null) _undo.value = Undo(chatDeletedSaid(title, with.size)) {
+            // Its results first: the chat's answers show them again only when they are back in the Gallery.
+            resultsBack?.invoke()
             // On the chats' own disk queue, after the deletion it undoes.
             chatDisk.execute {
                 val keep = keepRef.get()

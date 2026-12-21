@@ -366,11 +366,26 @@ object Tools {
     }
 
     private fun loadWithRetry(c: DeviceClient, target: String, p: Progress, unloaded: MutableList<String>, protect: Set<String> = emptySet()) {
+        // Fits learnt (5.8.84): where this model's start failed before with this much NPU memory free or more, one model
+        // goes first, by the one room order, instead of a try that is known to fail.
+        val free = NpuRoom.freeGb(Stats.npuMemNow())
+        val had = FitsLearnt.of(target)
+        var early: String? = null
+        if (FitsLearnt.roomFirst(had, free)) {
+            early = try { firstToGo(loadedNow(c), target, never = protect) } catch (x: Exception) { null }
+            early?.let { out ->
+                ApiLog.add("${short(target)}: its start failed before with ${gb(had)} GB of NPU memory free; now ${gb(free)} GB are free, so ${short(out)} (first in the room order) is unloaded before the load.", "Models")
+                p.update("Unloading ${short(out)} (for the load)", null)
+                if (stop(c, out)) unloaded.add(out) else early = null
+            }
+        }
         p.update("Loading ${short(target)}", null)
         launch(c, target, p, wait = false)
         try {
             waitLoaded(c, target, p, LOAD_PATIENCE_MS)
+            if (early == null && FitsLearnt.loaded(target, free)) ApiLog.add("${short(target)} started with ${gb(free)} GB of NPU memory free: the note that its start fails at that level is cleared.", "Models")
         } catch (e: MediaException) {
+            if (early == null && LoadStream.shortOfMemory(target)) FitsLearnt.failed(target, free)
             // One more try with a model unloaded, as the NAS agent does, but only where room can help (5.8.76, see
             // worthRetry), and what goes is the first in the one room order of 10% or more: the helper, not the biggest other model
             // (19 Dec 2026: d3-lite's start failed beside the helper and DaisyRose and worked once the helper was out).
@@ -390,6 +405,8 @@ object Tools {
             waitLoaded(c, target, p)
         }
     }
+
+    private fun gb(v: Double?) = v?.let { String.format(java.util.Locale.ROOT, "%.1f", it) } ?: "?"
 
     /** How long a load may take before it counts as hung (the biggest take about 2 minutes); as the agent's LOAD_PATIENCE_S. */
     const val LOAD_PATIENCE_MS = 5 * 60_000L

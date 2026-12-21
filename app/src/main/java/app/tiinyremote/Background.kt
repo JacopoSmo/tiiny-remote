@@ -175,7 +175,9 @@ object Notifier {
     private const val WORK = "work"
     private const val DONE = "done"
     private const val HEAT = "heat"
-    private val ids = AtomicInteger(100)
+    // "Done" notices count on from the clock (5.8.84): from 100 at every start of the app, a new one took a number an
+    // earlier one still on screen had, and replaced it.
+    private val ids = AtomicInteger(doneStart(System.currentTimeMillis()))
 
     private fun channels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -280,6 +282,7 @@ object Notifier {
         app.getSystemService(NotificationManager::class.java).notify(id, n)
     }
     const val HEAT_ID = 7501
+    const val SYSTEM_TEST_ID = 7504
 
     /** 🩺 The nightly System test found problems: tapping opens 🔬 Analyse with the night's log. */
     fun nightCheck(ctx: Context, title: String, text: String, at: Long) {
@@ -295,7 +298,8 @@ object Notifier {
             .setContentIntent(QuickAccess.pending(app, "analyse@$at", 40))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .build()
-        app.getSystemService(NotificationManager::class.java).notify(7502, n)
+        // A number of its own (5.8.84): it shared 7502 with the "NPU above" alert, so each replaced the other.
+        app.getSystemService(NotificationManager::class.java).notify(SYSTEM_TEST_ID, n)
     }
 
     /** "Done" notice, when that's turned on and the app isn't on screen (you'd see it there anyway). */
@@ -341,3 +345,6 @@ internal fun atomicWrite(f: java.io.File, text: String) {
         if (!tmp.renameTo(f)) { f.writeText(text); tmp.delete() }
     }
 }
+
+/** Where the "done" notices' numbers start for an app started at [now]: above every fixed number, and different from start to start. */
+internal fun doneStart(now: Long): Int = 100_000 + (now / 1000 % 1_000_000_000L).toInt()

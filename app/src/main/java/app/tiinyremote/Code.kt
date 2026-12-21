@@ -384,8 +384,12 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         // As in Chat (5.8.28): while a test, a job or an answer has the Tiiny, the request waits by default.
         val waitWhy = waitReason(st, code = true)
         var waitQueued by remember(current) { mutableStateOf(false) }
+        // As in Chat (5.8.84): while the Tiiny can't be reached (the VPN dozing, say), the request waits and goes out
+        // once it answers again. Until now Code sent it into the failure, or tried to load the model.
+        var queued by remember(current) { mutableStateOf(false) }
         fun doSend(now: Boolean = false) {
             val m = model ?: return
+            if (s.device == DeviceState.UNREACHABLE && canSend) { queued = true; return }
             if (!now && waitWhy != null && canSend) { waitQueued = true; return }
             if (m.running) {
                 val decider = s.models.firstOrNull { it.isDecider && it.running }?.id
@@ -405,7 +409,17 @@ fun CodeScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 if (canSend) doSend()
             }
         }
-        LaunchedEffect(typedNow) { if (!typedNow) waitQueued = false }
+        LaunchedEffect(typedNow) { if (!typedNow) { waitQueued = false; queued = false } }
+        LaunchedEffect(queued, s.device) {
+            if (queued && s.device == DeviceState.ONLINE) { queued = false; if (canSend) doSend() }
+        }
+        if (queued) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+            Text(
+                "⏳ Queued: goes out once the Tiiny answers again (while Code is open).",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { queued = false }) { BtnLabel("Cancel", symbol = "✕") }
+        }
         if (waitQueued) WaitingLine(waitWhy ?: "the work under way", canNow = busy == null, onNow = { waitQueued = false; doSend(now = true) }, onCancel = { waitQueued = false })
         val swapAsked = sendWhenLoaded != null && s.swap?.targetId == sendWhenLoaded // as in Chat: the question is open
         LaunchedEffect(sendWhenLoaded, model?.id, model?.running, loadingIt, swapAsked) {

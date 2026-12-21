@@ -149,6 +149,60 @@ def first_to_go(model, shares=None, role=None):
         return None
 
 
+# --- fits learnt from failed starts (2.9.28, as the app from 5.8.84) ---
+# A start can fail on a nearly full NPU though the Tiiny said the model fits (19 Dec 2026: d3-lite three times at 96%
+# registered with 6.4 GB free). Per model the agent keeps the most free NPU memory at which the Tiiny dropped its
+# load. Before its next load into that much free memory or less, one model goes first (first_to_go, the one room
+# order), instead of a try that is known to fail. A start that works at that level or lower clears the entry.
+FITS_F = os.path.join(DATA, "fits.json")
+
+
+def fits_after_fail(had, free):
+    """The entry after a dropped load with [free] GB free: the largest such figure."""
+    return max(had or 0.0, free)
+
+
+def fits_room_first(had, free):
+    """Make room before the load? Yes when a start was dropped before with this much free memory or more."""
+    return had is not None and free is not None and free <= had
+
+
+def fits_after_load(had, free):
+    """The entry after a start that worked with [free] GB free: gone when it worked at that level or lower."""
+    return None if fits_room_first(had, free) else had
+
+
+def fits_get(model):
+    with LOCK:
+        v = (load(FITS_F, {}).get(CTX.app) or {}).get(model)
+    return float(v) if isinstance(v, (int, float)) else None
+
+
+def fits_set(model, value):
+    with LOCK:
+        all_ = load(FITS_F, {})
+        mine = dict(all_.get(CTX.app) or {})
+        if value is None:
+            mine.pop(model, None)
+        else:
+            mine[model] = round(float(value), 2)
+        all_[CTX.app] = mine
+        save(FITS_F, all_)
+
+
+def npu_free_gb():
+    """Free NPU memory in GB as the Tiiny measures it, or None when it doesn't say."""
+    try:
+        s = tiiny("/api/v1/npu/status", timeout=10, retries=False)
+        dev = s["devices"][0] if isinstance(s.get("devices"), list) and s.get("devices") else {}
+        used, total = dev.get("mem_used_mb"), dev.get("mem_total_mb")
+        if isinstance(used, (int, float)) and isinstance(total, (int, float)) and total:
+            return (total - used) / 1024.0
+    except Exception:
+        pass
+    return None
+
+
 HUNG_FROM = 10  # % of the NPU: what a load that hung has unloaded is at least this big, where such a model is loaded
 
 
@@ -355,7 +409,9 @@ BAD_ARGUMENTS = "The call's arguments weren't readable JSON. Send the call again
 
 
 def chat(model, messages, tools=None, max_tokens=3000):
-    body = {"model": model, "messages": messages, "stream": False, "max_tokens": max_tokens}
+    # At low priority (2.9.28), as chat and research jobs since 2.9.24: an automation writes in the background, and a
+    # question from the phone goes first. A broken-off request is asked again (tiiny()).
+    body = {"model": model, "messages": messages, "stream": False, "max_tokens": max_tokens, "priority": LOW_PRIORITY}
     # Quick, direct answers: gpt-oss thinks briefly; others (Qwen…) not at all, or the thinking could use up the budget.
     if "gpt-oss" in model:
         body["reasoning_effort"] = "low"
@@ -660,6 +716,16 @@ def run(a, app="normal"):
 
 # ---------- schedule ----------
 
+def clock_time(t):
+    """(hour, minute) of a time as "7:05" or "18:30", or None for anything that isn't a time of day (2.9.28: "25:00"
+    passed the pattern, raised in the scheduler, and that round was lost for every automation behind it, each time)."""
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})", str(t or ""))
+    if not m:
+        return None
+    h, mi = int(m.group(1)), int(m.group(2))
+    return (h, mi) if h <= 23 and mi <= 59 else None
+
+
 def scheduler():
     while True:
         try:
@@ -669,10 +735,10 @@ def scheduler():
                 CTX.app = app
                 now = dt.datetime.now(zone())  # each app's own time zone
                 for a in cfg.get("automations", []):
-                    t = a.get("time", "")
-                    if not a.get("enabled", True) or not re.fullmatch(r"\d{1,2}:\d{2}", t) or now.isoweekday() not in a.get("days", []):
+                    at = clock_time(a.get("time", ""))
+                    if not a.get("enabled", True) or at is None or now.isoweekday() not in a.get("days", []):
                         continue
-                    h, m = map(int, t.split(":"))
+                    h, m = at
                     due = now.replace(hour=h, minute=m, second=0, microsecond=0)
                     key = f"{app}:{a.get('id')}@{now:%Y-%m-%d}"
                     # Due now, or up to 30 minutes ago (after a restart, say), and not yet run today.

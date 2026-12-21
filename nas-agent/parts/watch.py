@@ -385,9 +385,8 @@ def check_tick():
         t0 = cfg.get("tiiny") if isinstance(cfg.get("tiiny"), dict) else {}
         if nc.get("on") is False or not t0.get("url"):
             continue
-        t = nc.get("time") if re.fullmatch(r"\d{1,2}:\d{2}", str(nc.get("time") or "")) else CHECK_TIME
         now = dt.datetime.now(zone())
-        h, m = map(int, t.split(":"))
+        h, m = clock_time(nc.get("time")) or clock_time(CHECK_TIME)
         due = now.replace(hour=h, minute=m, second=0, microsecond=0)
         day = f"{now:%Y-%m-%d}"
         if not (due.timestamp() <= now.timestamp() < due.timestamp() + 3600) or CHECK_DONE.get(app) == day:

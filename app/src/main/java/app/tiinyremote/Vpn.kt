@@ -124,7 +124,9 @@ object Vpn {
                 .putStringSet("not_home", p.getStringSet("not_home", emptySet())!! - mark).apply()
             ApiLog.add("This Wi-Fi is now remembered as home (you said so)", "VPN")
         } else {
-            p.edit().putStringSet("not_home", (p.getStringSet("not_home", emptySet())!! + mark).toList().takeLast(12).toSet()).apply()
+            // The newest twelve, by an order kept beside the set (5.8.84): a set has none, so which twelve stayed was chance.
+            val next = keepNewest(p.getString("not_home_order", "").orEmpty().split(',').filter { it.isNotBlank() }, p.getStringSet("not_home", emptySet())!!, mark, 12)
+            p.edit().putStringSet("not_home", next.toSet()).putString("not_home_order", next.joinToString(",")).apply()
             ApiLog.add("This Wi-Fi has your home's addresses but isn't home (you said so): nothing is sent to the Tiiny's address here", "VPN")
         }
     }
@@ -211,7 +213,7 @@ object Vpn {
     }
 
     /** Takes back a "No" to "Is this home?" for every network (Settings changed, or asked again by hand). */
-    fun forgetNotHome(ctx: Context) = marks(ctx).edit().remove("not_home").apply()
+    fun forgetNotHome(ctx: Context) = marks(ctx).edit().remove("not_home").remove("not_home_order").apply()
 
     /** Settings changed to another Tiiny address: what was learnt for the old one goes. */
     fun forgetHome(ctx: Context) = marks(ctx).edit().clear().apply()
@@ -236,4 +238,13 @@ object Vpn {
         } catch (e: Exception) {
         }
     }
+}
+
+/**
+ * [add] put last into a kept list of at most [max]: [order] says which came when (oldest first); what is in [had]
+ * but not in the order (kept before there was one) counts as oldest. The oldest go first.
+ */
+internal fun keepNewest(order: List<String>, had: Set<String>, add: String, max: Int): List<String> {
+    val known = order.filter { it in had }.distinct()
+    return ((had - known.toSet()).sorted() + known - add + add).takeLast(max)
 }

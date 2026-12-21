@@ -60,9 +60,17 @@ internal val CHOICES = mapOf(
     "speech" to ("🗣" to "Voice"), "loop" to ("➰" to "Loop"), "song" to ("🎵" to "Song"), "transcribe" to ("👂" to "ASR"),
     "classify" to ("🏷" to "Classification"), "embed" to ("🔗" to "Embedding"), "rerank" to ("🥇" to "Reranking"),
     "mesh" to ("🧊" to "3D model"), "video" to ("🎬" to "Video"),
+    // Not a Create choice: a chat answered on the NAS, as the Gallery files it (5.8.84).
+    ANSWER to (SIGN_CHAT to "Answer"),
 )
 
-internal fun categoryOf(tool: String) = CATEGORIES.firstOrNull { tool in it.tools } ?: CATEGORIES[2]
+/** A chat answer made on the NAS: filed in the Gallery under Text, with its own chip (5.8.84; under Image → Describe before). */
+internal const val ANSWER = "answer"
+
+internal fun categoryOf(tool: String) = CATEGORIES.firstOrNull { tool in it.tools } ?: if (tool == ANSWER) CATEGORIES[3] else CATEGORIES[2]
+
+/** The Gallery's chips under a kind: its Create choices, and under Text also Answer once there is one. */
+internal fun galleryTools(c: Category, hasAnswers: Boolean): List<String> = if (c.id == "text" && hasAnswers) c.tools + ANSWER else c.tools
 
 /** A label as words, pictogram or both (Settings → Labels); without a pictogram, always the word. */
 @Composable
@@ -78,7 +86,8 @@ internal fun choiceLabel(icon: String, word: String): String {
 /** Which Create choice made a result: its place in the Gallery, and where "Create more" goes. */
 internal fun toolOf(e: ResultEntry): String = when (e.kind) {
     "image" -> if (e.title.startsWith("Edited")) "edit" else "image"
-    "description", "answer" -> "describe"
+    "description" -> "describe"
+    "answer" -> ANSWER
     "ocr" -> "ocr"
     "speech" -> "speech"
     "loop" -> "loop"
@@ -197,10 +206,10 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                 val c = CATEGORIES.firstOrNull { it.id == cat }
                 if (c != null && c.tools.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
                     FilterChip(selected = sub == null, onClick = { sub = null }, label = { Text("All") }, modifier = Modifier.hint("Every tool of this kind"))
-                    for (t in c.tools) {
+                    for (t in galleryTools(c, results.any { it.kind == "answer" })) {
                         val (icon, word) = CHOICES[t] ?: ("" to t)
                         val n = results.count { toolOf(it) == t }
-                        FilterChip(selected = sub == t, onClick = { sub = t }, label = { SignText(choiceLabel(icon, word) + " $n") }, modifier = Modifier.hint((TOOLS.firstOrNull { it.id == t }?.title ?: word) + ": only what this tool made"))
+                        FilterChip(selected = sub == t, onClick = { sub = t }, label = { SignText(choiceLabel(icon, word) + " $n") }, modifier = Modifier.hint(if (t == ANSWER) "Only chat answers made on the NAS" else (TOOLS.firstOrNull { it.id == t }?.title ?: word) + ": only what this tool made"))
                     }
                 }
                 OutlinedTextField(
@@ -222,7 +231,7 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
                 }) {
                     ClearSearch(query) { query = "" }
                     // Back to Create, at the place that makes this kind of thing.
-                    val target = sub ?: c?.tools?.first()
+                    val target = (sub ?: c?.tools?.first()).takeIf { it != ANSWER } // an answer is made in Chat, not in Create
                     if (target != null) TextButton(onClick = { openTool(target) }, modifier = Modifier.hint("Back to Create, at the tool that makes this kind")) { SignText("$SIGN_LINK " + choiceLabel("✦", "Create more")) }
                 }
                 if (results.isEmpty()) Text("Nothing made yet: what you create appears here.", style = MaterialTheme.typography.bodyMedium)
@@ -270,17 +279,24 @@ fun CreationsScreen(st: StudioViewModel, start: String?, openTool: (String) -> U
 /** Shown as tiles in the Gallery (the rest as cards). */
 private val TILE_KINDS = setOf("image", "mesh", "video")
 
-/** A frame from a video (one second in, or the first), for its tile. */
+/**
+ * A video's first frame, for its tile. 5.8.84: kept beside the video ([kept]) once there is one, and where the
+ * phone's reader gives none for a format (the log then says so, once per video), the frame is taken the first time
+ * the video plays in the app (ResultVideo). Before, such a video's tile stayed without a picture for good.
+ */
 @Composable
-private fun rememberVideoFrame(file: java.io.File): android.graphics.Bitmap? =
-    androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, file.path) {
+private fun rememberVideoFrame(file: java.io.File, kept: java.io.File): android.graphics.Bitmap? =
+    androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, file.path, kept.lastModified()) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (kept.exists()) runCatching { android.graphics.BitmapFactory.decodeFile(kept.absolutePath) }.getOrNull()?.let { return@withContext it }
             val r = android.media.MediaMetadataRetriever()
             try {
                 r.setDataSource(file.absolutePath)
-                (r.getFrameAtTime(1_000_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: r.frameAtTime)
-                    ?.let { b -> val k = 384f / maxOf(b.width, b.height); if (k < 1f) android.graphics.Bitmap.createScaledBitmap(b, (b.width * k).toInt(), (b.height * k).toInt(), true) else b }
-            } catch (_: Exception) {
+                val b = (r.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: r.frameAtTime)
+                if (b == null && VideoSeen.add("frame:" + file.name)) ApiLog.add("Gallery: the phone's reader gave no frame of ${file.name}; its tile gets one when the video has played here once", "Create")
+                b?.let { VideoFrames.keep(it, kept) }
+            } catch (e: Exception) {
+                if (VideoSeen.add("frame:" + file.name)) ApiLog.add("Gallery: no frame of ${file.name} from the phone's reader (${e.message ?: e.javaClass.simpleName}); its tile gets one when the video has played here once", "Create")
                 null
             } finally {
                 runCatching { r.release() }
@@ -295,7 +311,7 @@ private fun Thumb(e: ResultEntry, st: StudioViewModel, modifier: Modifier, marke
     val main = st.store.file(e.mainFile ?: return)
     val bmp = when (e.kind) {
         "mesh" -> st.store.pictureOf(e)?.let { rememberThumbnail(it, 384) }
-        "video" -> rememberVideoFrame(main)
+        "video" -> rememberVideoFrame(main, st.store.frameOf(e))
         else -> rememberThumbnail(main, 384)
     }
     Box(

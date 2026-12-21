@@ -376,16 +376,21 @@ object AutoScheduler {
             keepExisting -> ExistingWorkPolicy.KEEP
             else -> ExistingWorkPolicy.REPLACE
         }
+        // Edited (or put back by Undo) while its run is under way (5.8.84): nothing is queued here. The run goes on to
+        // its end and then queues the next start itself, from the latest version. Queued here as well, two starts
+        // could wait for the same time: this one, and the one the run appends behind it.
+        if (policy == ExistingWorkPolicy.REPLACE && running(wm, a.id)) return
         wm.enqueueUniqueWork(name(a.id), policy, req)
     }
+
+    private fun running(wm: WorkManager, id: String): Boolean =
+        runCatching { wm.getWorkInfosForUniqueWork(name(id)).get(2, TimeUnit.SECONDS) }.getOrNull().orEmpty().any { it.state == androidx.work.WorkInfo.State.RUNNING }
 
     fun cancel(ctx: Context, id: String) = WorkManager.getInstance(ctx.applicationContext).cancelUniqueWork(name(id))
 
     /** Queued again for its time in the phone's zone now, unless it's running (then it queues the next one itself). */
     fun reschedule(ctx: Context, a: Automation) {
-        val infos = runCatching { WorkManager.getInstance(ctx.applicationContext).getWorkInfosForUniqueWork(name(a.id)).get() }.getOrNull().orEmpty()
-        if (infos.any { it.state == androidx.work.WorkInfo.State.RUNNING }) return
-        schedule(ctx, a)
+        schedule(ctx, a) // not while it runs: schedule() leaves that to the run itself
     }
 
     /** At app start: everything queued as it should be (KEEP: what's already waiting stays). */

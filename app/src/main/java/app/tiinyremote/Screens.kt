@@ -430,10 +430,12 @@ fun AppRoot(vm: MainViewModel) {
                                 Box {
                                     IconButton(onClick = { historyOpen = true }, modifier = Modifier.hint("Chat history")) { Icon(HistoryIcon, contentDescription = "Chat history") }
                                     ChatHistoryMenu(historyOpen, chats, current, busyChats, { historyOpen = false }, { st.resumeChat(it.id); historyOpen = false },
-                                        onRename = { renaming = it; historyOpen = false }, onDelete = { st.deleteChat(it.id) },
+                                        onRename = { renaming = it; historyOpen = false }, onDelete = { st.askDeleteChat(it.id) },
                                         projects = projectList, onProject = { openProject = it; historyOpen = false }, onNewProject = { newProject = true; historyOpen = false },
                                         search = { st.searchChats(it) },
                                         onOpenFound = { c, q -> st.resumeChat(c.id); Nav.chatSearch.value = q; historyOpen = false })
+                                    // A chat that made things asks what goes with it (5.8.84).
+                                    st.chatDelete.collectAsState().value?.let { ChatDeleteDialog(st, it) }
                                     openProject?.let { pr -> ProjectDialog(st, pr, onOpenChat = { st.resumeChat(it); openProject = null }) { openProject = null } }
                                     if (newProject) ProjectNameDialog(null) { n -> newProject = false; if (n != null) openProject = st.createProject(n) }
                                 }

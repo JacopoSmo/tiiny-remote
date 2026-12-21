@@ -244,9 +244,9 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     // Remembered per model, like Tiiny Studio: negative prompt, steps and guidance.
     var negative by rememberSaveable(mid) { mutableStateOf(st.setting("img.$mid.neg", "")) }
     var stepsAuto by rememberSaveable(mid) { mutableStateOf(st.setting("img.$mid.stepsAuto", "1") == "1") }
-    var steps by rememberSaveable(mid) { mutableStateOf(st.setting("img.$mid.steps", "30").toFloat()) }
+    var steps by rememberSaveable(mid) { mutableStateOf(st.setting("img.$mid.steps", "30").toFloatOrNull() ?: 30f) }
     var cfgAuto by rememberSaveable(mid) { mutableStateOf(st.setting("img.$mid.cfgAuto", "1") == "1") }
-    var cfg by rememberSaveable(mid) { mutableStateOf(st.setting("img.$mid.cfg", "4").toFloat()) }
+    var cfg by rememberSaveable(mid) { mutableStateOf(st.setting("img.$mid.cfg", "4").toFloatOrNull() ?: 4f) }
     var seed by rememberSaveable { mutableStateOf("") }
     var seedLocked by rememberSaveable { mutableStateOf(false) }
     var livePreview by remember { mutableStateOf(st.setting("img.preview", "0") == "1") }
@@ -329,6 +329,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
             TextButton(onClick = { prompt = TextFieldValue(old, TextRange(old.length)); before = null }) { BtnLabel("Undo", symbol = "↶", note = "Your own words back, as before Improve prompt") }
         }
     }
+    HelperLine(st, only = "Improving")
     if (qwenImage && pe != null) Hint("✦ uses ${pe.name}, made for Qwen-Image's ${if (edit) "edits" else "prompts"}.")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.gap), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         if (edit) {

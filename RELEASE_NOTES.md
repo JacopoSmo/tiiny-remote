@@ -7,8 +7,70 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.26** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.28** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.84 (with NAS agent 2.9.28)
+
+Step 2 before the test and recommendation rework: nothing is lost without a word. Plus five things asked for on
+21 Dec.
+
+Asked for:
+- **Deleting a chat asks about what it made.** What a chat's answers made (images, songs, videos, texts) is in the
+  Gallery too. A chat with such results now opens a window: the results as tiles, all marked. Tap one to keep it.
+  Delete all, Delete marked, or Keep all (only the chat goes). ↶ Undo brings back the chat and what went with it. A
+  chat that made nothing is deleted at once, as before.
+- **A slider for songs and videos.** While a song, a loop, a voice or a video plays, a slider moves with it; drag
+  it to move through it. Left of it the moment now, right of it the length.
+- **A video's first frame as its Gallery tile.** The tile code was there, but the phone's own reader gives no frame
+  for some formats (the log now says so, once per video). The frame is then taken the first time the video plays in
+  the app and kept beside it. So an older video gets its tile once it has been opened.
+- **Translate: ⤒ no longer covers ■ Stop.** Until there is a translation, ⤒ sits in the text box above the ✕.
+- **Create: ■ Stop right under the button that started the step** (Improve prompt, Suggest tags, Write lyrics,
+  Auto-transcribe), not down at the run button.
+
+Nothing lost without a word:
+- **Connector secrets survive a lost key.** When the phone can no longer decrypt a stored secret (calendar link,
+  NAS token, ntfy address or token, mail accounts), saving the Connectors form wrote the empty field over it. It
+  now stays unless you type a new one.
+- **An unreadable run history is kept aside** (a copy beside it, and a log line) before the next run writes a new
+  one over it.
+- **Backups: 600,000 rounds** for the password (PBKDF2-HMAC-SHA256, the figure OWASP gives; 210,000 before).
+  Older backups open as before. A file asking for over 2,000,000 counts as damaged (5,000,000 before).
+- **Notifications keep their own numbers.** The system test's notice shared one with the "NPU above" alert, so
+  each replaced the other. "Done" notices started at 100 after every start of the app and could replace one still
+  on screen.
+- **"Only SearXNG" holds on the NAS for every search,** and automations there ask at low priority (agent 2.9.28).
+- **Said now, silent before:** a locked encrypted chat can't be renamed; a sound that won't play (with why); a
+  refused microphone in Chat; a dictation that reached 20 minutes (it stops and is written out); fewer images made
+  than asked ("2 of 4 made"); a run started on the NAS that showed no result in 16 minutes.
+- **Kept now, lost before:** the pages already read when a later page of Read text fails (the result says where it
+  ended); a half-copied repository no longer leaves a folder behind.
+- **Code waits like Chat:** while the Tiiny can't be reached, a request is ⏳ Queued and goes out once it answers.
+- **Automate:** an automation edited while it runs is no longer queued twice; ↶ Undo queues only the changed ones.
+- **A song's progress is its own:** another song under way on the same model no longer shows as this one's.
+- **Gallery:** a chat answered on the NAS is filed under Text with its own chip (it was under Image → Describe).
+- **Project search:** a file's vectors are kept under the embedding model and its version, so an updated model
+  reads the file again. Vectors kept until now are taken as the current version's.
+- **Small:** an audio file whose decoding stands still for 20 s is given up (it could turn for good); the newest
+  twelve "not home" Wi-Fis stay, not twelve by chance; a damaged stored steps or cfg value no longer closes the
+  image page; leftovers of deleted song previews and of NAS tests taken out of the queue are removed.
+
+Fits learnt from failed starts (decision A of 21 Dec):
+- Per model the app keeps the most free NPU memory at which its start failed for lack of memory (the Tiiny's own
+  reason, "Failed to load model from memory"). When a job then loads it into that much free memory or less, the
+  first model in the room order goes out first, and comes back after the job. A start that works at that level or
+  lower clears the entry. The NAS agent does the same for loads the Tiiny dropped.
+- **Deviation:** this acts for jobs (Create, tests, helpers), which make room by themselves anyway. The Load
+  button and Always ready only learn and clear; they unload nothing unasked. The window with ↻ Make room stays.
+
+Checked, no change needed: the night shift with From and To on the same hour is said on its page since 5.8.44, and
+the NAS treats it the same way.
+
+Left out: a paused update download is still resumed as a plain download. Whether the Tiiny needs it resumed as an
+update isn't known; it needs one test (pause an update, resume, send the log).
+
+- Update the NAS agent to **2.9.28** (Automate → Connectors → Set up NAS, step 5).
 
 ## What's new in 5.8.83 (with NAS agent 2.9.27)
 

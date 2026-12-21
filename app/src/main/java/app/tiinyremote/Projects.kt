@@ -182,19 +182,27 @@ class Projects(filesDir: File) {
     }
 
     /** A file's piece vectors for [model], made once and kept beside the file (made again for another model). */
-    private fun vectors(c: DeviceClient, pid: String, did: String, model: String, pieces: List<String>, p: Progress, name: String): List<FloatArray> {
+    private fun vectors(c: DeviceClient, pid: String, did: String, model: String, pieces: List<String>, p: Progress, name: String, version: String = ""): List<FloatArray> {
         val f = vecFile(pid, did)
+        // Kept under the model and its version (5.8.84): under the model's id alone, vectors made by an earlier version
+        // went on being compared with questions embedded by the updated one.
+        val want = vecTag(model, version)
+        var kept: List<FloatArray>? = null
         runCatching {
             val b = ByteBuffer.wrap(CodeSeal.read(f)).order(ByteOrder.LITTLE_ENDIAN)
             val tag = ByteArray(b.int).also { b.get(it) }.toString(Charsets.UTF_8)
             val n = b.int
             val dim = b.int
-            if (tag == model && n == pieces.size) return List(n) { FloatArray(dim) { b.float } }
+            if (vecTagFits(tag, model, version) && n == pieces.size) {
+                val got = List(n) { FloatArray(dim) { b.float } }
+                if (tag == want) return got
+                kept = got // kept before 5.8.84, without a version: taken as this version's and marked so, not made again
+            }
         }
-        p.update("Reading $name for the project's search", null)
-        val v = embed(c, model, pieces)
+        if (kept == null) p.update("Reading $name for the project's search", null)
+        val v = kept ?: embed(c, model, pieces)
         val dim = v.firstOrNull()?.size ?: 0
-        val tag = model.toByteArray()
+        val tag = want.toByteArray()
         val b = ByteBuffer.allocate(12 + tag.size + v.size * dim * 4).order(ByteOrder.LITTLE_ENDIAN)
         b.putInt(tag.size).put(tag).putInt(v.size).putInt(dim)
         v.forEach { row -> row.forEach { b.putFloat(it) } }
@@ -261,7 +269,7 @@ class Projects(filesDir: File) {
         val emb = keptModel("embed", models.filter { it.type.equals("Text Embedding", true) }, picks)
         if (emb != null && readyIfRoom(c, emb, p)) try {
             p.update("Searching the project's files", null)
-            val vecs = docs.flatMapIndexed { di, d -> vectors(c, pid, d.id, emb.id, perDoc[di], p, d.name) }
+            val vecs = docs.flatMapIndexed { di, d -> vectors(c, pid, d.id, emb.id, perDoc[di], p, d.name, emb.versionLabel) }
             // Qwen3's embedding models find answers better with the task said before the question.
             val qv = embed(c, emb.id, listOf("Instruct: Given a question, find the passages that answer it\nQuery: $query")).first()
             val score = DoubleArray(all.size) { cos(qv, vecs[it]) }
@@ -313,3 +321,12 @@ class Projects(filesDir: File) {
         }
     }
 }
+
+/** What a file's kept search vectors are marked with: the embedding model, and its version where the Tiiny names one. */
+internal fun vecTag(model: String, version: String): String = if (version.isBlank()) model else "$model@$version"
+
+/**
+ * May vectors marked [tag] be used for [model] at [version]? Yes for this very version, and for a mark without any
+ * version (kept before 5.8.84); no for another model or another version.
+ */
+internal fun vecTagFits(tag: String, model: String, version: String): Boolean = tag == vecTag(model, version) || tag == model

@@ -85,6 +85,12 @@ fun StudioViewModel.deleteTiinyChatDays(days: List<String>) {
 
 /** Deletes at once, no question asked; the Undo bar brings them back within ten seconds. */
 fun StudioViewModel.deleteMany(list: List<ResultEntry>) {
+    val back = trashResults(list)
+    _undo.value = Undo(if (list.size == 1) "\"${list[0].title.take(40)}\" deleted." else "${list.size} results deleted.") { back() }
+}
+
+/** Takes [list] out of the Gallery and keeps it aside for 30 s; what it returns brings it back (for an Undo). */
+internal fun StudioViewModel.trashResults(list: List<ResultEntry>): () -> Unit {
     for (e in list) {
         Player.playing?.let { if (it in e.files) Player.stop() }
         if (_job.value?.result?.id == e.id) _job.value = null
@@ -93,15 +99,19 @@ fun StudioViewModel.deleteMany(list: List<ResultEntry>) {
     _results.value = store.all()
     val ids = list.map { it.id }
     var undone = false
-    _undo.value = Undo(if (list.size == 1) "\"${list[0].title.take(40)}\" deleted." else "${list.size} results deleted.") {
-        undone = true
-        if (store.untrash(list) < list.size) note("Too late for some: they were deleted for good.")
-        _results.value = store.all()
-    }
     // Longer than the Undo bar can show (it may wait behind another note): emptied after 30 s.
     viewModelScope.launch(Dispatchers.IO) {
         kotlinx.coroutines.delay(30_000)
-        if (!undone) store.emptyTrash(ids)
+        if (!undone) {
+            store.emptyTrash(ids)
+            // What a song preview kept for "Continue to full song" goes with it (5.8.84: it stayed in the settings for good).
+            prefs.edit().apply { ids.forEach { remove("resume_$it") } }.apply()
+        }
+    }
+    return {
+        undone = true
+        if (store.untrash(list) < list.size) note("Too late for some: they were deleted for good.")
+        _results.value = store.all()
     }
 }
 

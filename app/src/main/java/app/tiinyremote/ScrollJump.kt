@@ -64,7 +64,7 @@ fun BoxScope.JumpButtons(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun JumpButton(sign: String, note: String, onOnce: () -> Unit, onTwice: () -> Unit) {
+internal fun JumpButton(sign: String, note: String, onOnce: () -> Unit, onTwice: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Surface(
         shape = shape, color = MaterialTheme.colorScheme.secondaryContainer, shadowElevation = 3.dp,

@@ -167,8 +167,16 @@ object Inputs {
                 codec.start()
                 val info = android.media.MediaCodec.BufferInfo()
                 var inputDone = false
+                // A decoder that takes nothing in and gives nothing out any more ends the reading (5.8.84): the loop had
+                // no deadline, so such a file kept the phone turning for good. Stopped, what was decoded so far is used.
+                var moved = System.currentTimeMillis()
                 while (true) {
                     if (pcm.size() >= limit) { cut = true; break }
+                    if (decodeStalled(moved, System.currentTimeMillis())) {
+                        ApiLog.add("Audio file: the phone's decoder stopped answering after ${pcm.size() / 1024} KB of sound; " + (if (pcm.size() == 0) "nothing could be read" else "what was read so far is used"), "Create", isProblem = true)
+                        cut = pcm.size() > 0
+                        break
+                    }
                     if (!inputDone) {
                         val i = codec.dequeueInputBuffer(10_000)
                         if (i >= 0) {
@@ -176,7 +184,9 @@ object Inputs {
                             if (n < 0) {
                                 codec.queueInputBuffer(i, 0, 0, 0, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                                 inputDone = true
+                                moved = System.currentTimeMillis()
                             } else {
+                                moved = System.currentTimeMillis()
                                 codec.queueInputBuffer(i, 0, n, ex.sampleTime, 0)
                                 ex.advance()
                             }
@@ -189,6 +199,7 @@ object Inputs {
                             channels = f.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT)
                         }
                     } else if (o >= 0) {
+                        moved = System.currentTimeMillis()
                         val buf = codec.getOutputBuffer(o)!!
                         val chunk = ByteArray(info.size)
                         buf.position(info.offset)
@@ -241,3 +252,6 @@ object Inputs {
         return BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 }
+
+/** Has the phone's audio decoder stood still too long: nothing taken in and nothing given out for 20 s? */
+internal fun decodeStalled(lastMovedMs: Long, nowMs: Long): Boolean = nowMs - lastMovedMs > 20_000

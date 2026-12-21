@@ -557,6 +557,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         droppedShown.removeAll(models.filter { it.running }.map { it.id }.toSet())
         for (id in loadingBefore - loading) {
             val m = models.firstOrNull { it.id == id } ?: continue // deleted meanwhile
+            // Fits learnt (5.8.84): a start that worked with as little free memory as one that failed clears that note.
+            if (m.running) loadStart[id]?.second?.let { FitsLearnt.loaded(id, NpuRoom.freeGb(it)) }
             if (m.running || m.onNpu) continue
             if (now - (stoppedByApp[id] ?: 0L) < 60_000 || now - (stoppedByApp["*"] ?: 0L) < 60_000) continue
             if (id in swapIds) continue // ↻ Make room is moving it: it reports its own outcome
@@ -568,6 +570,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val mem = began?.second ?: Stats.npuMemNow()
             val before = NpuRoom.loadedBefore(app, (began?.third ?: beside.map { it.id }) + id)
             val reason = LoadStream.reason(id)
+            // Fits learnt (5.8.84): a start that failed for lack of memory is kept with the free memory it had.
+            if (LoadStream.shortOfMemory(id)) FitsLearnt.failed(id, NpuRoom.freeGb(began?.second))
             val said = NpuRoom.dropped(m.name, fill, mem, before, reason)
             ApiLog.add(said, "Models", isProblem = true)
             // What the Tiiny's own model log says about it (5.8.73), a few seconds later, in the log.

@@ -139,6 +139,8 @@ fun ResultCard(
                     }
                     val playing = Player.playing == f.name
                     Button(onClick = { Player.toggle(f) }) { BtnLabel(if (playing) "Stop" else "Play", symbol = if (playing) "■" else "▶", note = "Play it here, or stop it") }
+                    // While it plays: a slider that moves with it and can be dragged (5.8.84). And why, if it didn't play.
+                    SoundSeek(f)
                     // A song's separate tracks (SongGeneration: vocals, backing), each to play on its own.
                     val tracks = e.files.drop(1)
                     if (e.kind == "song" && tracks.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
@@ -151,6 +153,7 @@ fun ResultCard(
                             OutlinedButton(onClick = { Player.toggle(tf) }, modifier = Modifier.hint("Play this track alone, or stop it")) { Text((if (on) "■ " else "▶ ") + label) }
                         }
                     }
+                    for (t in tracks) SoundSeek(st.store.file(t))
                     if (e.kind == "song" && st.canContinue(e)) {
                         OutlinedButton(onClick = { st.continueSong(e) }) { BtnLabel("Continue to full song", symbol = "🎵", note = "Make the whole song from this preview; about 15 minutes") }
                         Explain("Takes about 15 minutes; the Tiiny keeps the preview's session only for a while.")
@@ -158,7 +161,7 @@ fun ResultCard(
                 }
                 "video" -> file?.let { f ->
                     if (e.text.isNotBlank()) Text(e.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    ResultVideo(f, e.id, Modifier.fillMaxWidth().height(240.dp))
+                    ResultVideo(f, e.id, Modifier.fillMaxWidth().height(280.dp), frame = st.store.frameOf(e))
                     Explain("Starts by itself, silent: tap the video to pause it or play it on; the button at its top right switches the sound on. Only the video opened last plays.")
                 }
                 "mesh" -> file?.let { f ->
