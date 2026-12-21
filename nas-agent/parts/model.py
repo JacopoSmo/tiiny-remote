@@ -88,8 +88,8 @@ def room_order(shares, need, helper="", deciders=frozenset(), mains=frozenset(),
     3 times beside the loaded helper and held 7 of 7 times with the helper loaded after it); without a helper to go
     first it comes after the other small models; 3 the other models that aren't a main chat model, the largest first;
     4 the main chat models; 5 [stay], what the job itself needs, only when all of that isn't enough. Taken in that order
-    until [need] % is free; then what isn't needed after all stays loaded, the smallest first. [] if nothing is to be
-    freed, or even all can't. (Until 2.9.18: the smallest that frees enough, the helper and d3 last.)"""
+    until [need] % is free; then what isn't needed after all stays loaded, the smallest first (the helper only when no
+    decision model goes). [] if nothing is to be freed, or even all can't. (Until 2.9.18: the smallest that frees enough, the helper and d3 last.)"""
     if need <= 0:
         return []
     by_size = lambda k: (-shares[k], k)  # noqa: E731
@@ -107,10 +107,14 @@ def room_order(shares, need, helper="", deciders=frozenset(), mains=frozenset(),
         freed += shares[k]
     if freed < need:
         return []
+    # The helper only stays when no decision model goes (2.9.27, as the app 5.8.83): smallest first alone kept a
+    # helper smaller than d3-lite loaded and sent d3-lite out beside it.
     for k in sorted(picked, key=lambda k: shares[k]):
-        if freed - shares[k] >= need:
+        if k != h and freed - shares[k] >= need:
             picked.remove(k)
             freed -= shares[k]
+    if h and h in picked and not any(k in dec for k in picked) and freed - shares[h] >= need:
+        picked.remove(h)
     return picked
 
 

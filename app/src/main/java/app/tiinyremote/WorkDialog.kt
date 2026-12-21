@@ -32,6 +32,7 @@ import kotlinx.coroutines.withContext
 fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit, onGo: () -> Unit = {}, onClose: () -> Unit) {
     val ctx = LocalContext.current
     var lines by remember { mutableStateOf(listOf(WorkText.Line("Asking the Tiiny…"))) }
+    var askNas by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(model.id) {
         while (isActive) {
             lines = withContext(Dispatchers.IO) { WorkText.lines(ctx, model, settings) }
@@ -59,14 +60,28 @@ fun WorkDialog(model: ModelInfo, settings: AppSettings, onInterrupt: () -> Unit,
                     if (first != null) TextButton(onClick = { go(first.go) }) {
                         BtnLabel("Go to job", note = "Open the page this job runs on", link = true)
                     }
-                    // Stuck? Ends every task on the Tiiny (whoever asked); the models stay loaded. Asks with a second tap.
-                    DangerButton("Interrupt", onClick = { onInterrupt(); onClose() }, symbol = "■", twice = true,
+                    // Stuck? Ends every task on the Tiiny (whoever asked); the models stay loaded. Asks with a second tap;
+                    // while the NAS runs a job it names the job and asks in a window, as Unload does (5.8.83).
+                    val nasJob = NasNow.running
+                    if (nasJob != null) DangerButton("Interrupt", onClick = { askNas = nasJob }, symbol = "■",
+                        note = "Stuck? Ends every task on the Tiiny; asks first, as the NAS is running a job there")
+                    else DangerButton("Interrupt", onClick = { onInterrupt(); onClose() }, symbol = "■", twice = true,
                         asks = "Tap again: end every task on the Tiiny (chats, tests, NAS jobs)", note = "Stuck? Ends every task on the Tiiny; the models stay loaded. Tap twice")
                 }
             }
         },
         confirmButton = {},
     )
+    // Its own window, after this one (one ✕ per window).
+    askNas?.let { job ->
+        ScaledAlertDialog(
+            onDismissRequest = { askNas = null },
+            title = { Text("Interrupt on the Tiiny?") },
+            text = { Text("The NAS is running \"$job\". Interrupting ends every task on the Tiiny, that job's current answer too; the job goes on with its next step, and the models stay loaded.") },
+            confirmButton = { StopButton(onClick = { askNas = null; onInterrupt(); onClose() }, text = "Interrupt", note = "End every task on the Tiiny now, the NAS job's current answer too") },
+            dismissButton = { TextButton(onClick = { askNas = null }) { BtnLabel("Cancel", symbol = "✕", note = "Leave the Tiiny as it is") } },
+        )
+    }
 }
 
 /**

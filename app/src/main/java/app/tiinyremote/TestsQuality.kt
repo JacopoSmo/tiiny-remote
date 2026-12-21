@@ -68,7 +68,9 @@ internal fun beforeSet(now: QualitySet?, stored: QualitySet?, history: List<Qual
     val ids = setOf(QualityMath.QUICK, QualityMath.REFERENCE, QualityMath.QUICK_1, QualityMath.REFERENCE_1, now?.id)
     val set = stored?.takeIf { b -> b.id !in ids && history.any { it.set == b.id } } ?: run {
         val recs = history.filter { it.set !in ids }
-        val id = recs.maxByOrNull { it.at }?.set ?: return null
+        // The newest set by its own time (its id), not the set of the newest result (5.8.83): a late result of an
+        // even older set would have shown that one.
+        val id = recs.map { it.set }.distinct().maxWithOrNull(compareBy<String>({ it.removePrefix("fresh").toLongOrNull() ?: 0L }, { it })) ?: return null
         val names = (now?.tasks.orEmpty() + QualityGen.tasks(0L)).associate { it.id to it.title }
         val taskIds = recs.filter { it.set == id }.flatMap { it.perTask.keys }.distinct()
         QualitySet(id, "Quality", id.removePrefix("fresh").toLongOrNull() ?: 0L, "", taskIds.map { QualityTask(it, names[it] ?: it, "", "") })
@@ -82,11 +84,21 @@ internal fun beforeSet(now: QualitySet?, stored: QualitySet?, history: List<Qual
     return set.copy(title = "$title$time (the set before)")
 }
 
-/** Before a new Quality set replaces the current one: the current one is kept as the set before (5.8.82). */
-internal fun Tests.keepSetBefore(newId: String) {
+/**
+ * Before a new Quality set replaces the current one: the current one is kept as the set before (5.8.82). Not when it
+ * is only a part of the same update under way ([part]: it has no results yet) while the one kept has results
+ * (5.8.83): each part wrote over the set kept, and its tasks' texts were lost.
+ */
+internal fun Tests.keepSetBefore(newId: String, part: Boolean = false) {
     val old = _sets.value.firstOrNull() ?: return
-    if (old.id != newId) prefs.edit().putString("quality_set_before", QualityMath.setJson(old).toString()).apply()
+    if (old.id == newId) return
+    val kept = prefs.getString("quality_set_before", null)?.let { runCatching { QualityMath.setFrom(JSONObject(it)).id }.getOrNull() }
+    if (!keepsBefore(part, kept != null && _qualityHistory.value.any { it.set == kept })) return
+    prefs.edit().putString("quality_set_before", QualityMath.setJson(old).toString()).apply()
 }
+
+/** Whether the current set takes the place of the one kept as "before": always, except an update's in-between part while the kept one has results. */
+internal fun keepsBefore(part: Boolean, keptHasResults: Boolean) = !(part && keptHasResults)
 
 fun Tests.chooseTaskSet(id: String) = prefs.edit().putString("quality_set", id).apply()
 
@@ -568,7 +580,7 @@ internal fun Tests.addFreshPart(tasks: List<QualityTask>, by: String, ids: List<
         if (fresh) replaced else replaced.filter { it.check.isBlank() } + QualityGen.tasks(now))
     // The parts of one update name the set they renew: the newer set counts as that one too.
     val root = prefs.getString("fresh_parent_${base.id}", null)?.takeIf { fresh } ?: base.id
-    keepSetBefore(set.id)
+    keepSetBefore(set.id, part = fresh)
     prefs.edit().putString("quality_sets", JSONArray(listOf(QualityMath.setJson(set))).toString())
         .putString("quality_set", set.id).putString("fresh_parent_${set.id}", root).remove("fresh_queued").apply()
     _sets.value = listOf(set)

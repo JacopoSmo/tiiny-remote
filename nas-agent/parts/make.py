@@ -176,11 +176,33 @@ def run_speech(j, say):
     return {"files": [save_file(jid, "speech." + audio_ext(data), data)]}, "speech"
 
 
+def plain_song(service, model):
+    """A song model made in one request (AceStep, YuE2 and the others), not SongGeneration's preview and resume.
+    [service]: the Tiiny's service name for it, "" when it gave none; then the model's name decides."""
+    if service:
+        return not service.startswith("SongGeneration")
+    return "songgeneration" not in model.lower()
+
+
 def run_music(j, say):
     s, jid = j["spec"], j["id"]
     model = s["model"]
     make_room(jid, model, say)
     cfg, seconds = dict(s["config"]), int(s.get("seconds", 60))
+    # Which way the model is made, asked of the Tiiny now that it is loaded (2.9.27). The app's mark was taken as it
+    # came: sent while the model wasn't loaded it was a guess, and a YuE2 song went the preview way and failed
+    # (21 Dec: "config field preview_seconds is not supported by task text2music").
+    service = ""
+    try:
+        code, info = call_json("GET", "/v1/music/info?model=" + urllib.parse.quote(model, safe=""), None, 20)
+        if code < 300 and isinstance(info, dict):
+            service = str(info.get("service_name") or "")
+    except Exception as e:  # the name decides then
+        log(f"Job {jid}: the Tiiny didn't say what kind of song model {model} is ({e}); going by its name")
+    plain = plain_song(service, model)
+    if plain != bool(s.get("plain")):
+        log(f"Job {jid}: {model} is made {'in one request' if plain else 'with preview and resume'} "
+            f"({'the Tiiny says ' + service if service else 'by its name'}); the app's mark said otherwise")
 
     def post(path, c, session=None):
         b = {"model": model, "config": c}
@@ -188,7 +210,7 @@ def run_music(j, say):
             b["session_id"] = session
         return call_json("POST", "/v1/music/generate" + path, b, 3600)
     say("composing")
-    if s.get("plain"):
+    if plain:
         code, o = post("", {**cfg, "seconds_total": seconds})
     elif seconds >= 240:
         code, o = post("/preview", {**cfg, "preview_seconds": 8})

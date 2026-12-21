@@ -208,7 +208,9 @@ def morning(app):
     # Finished this night: a job cut off by the night's end waits again and is counted with those that wait (2.9.12).
     # Those noted when they ended count too, also once the phone has brought them in and deleted them here (2.9.26);
     # a job you took out with ✕ is never noted.
-    noted = [d for d in (n.get("done") or []) if isinstance(d, dict) and d.get("id")]
+    # One sent again (🔄) that waits or runs now counts with those that wait, not as failed too (2.9.27).
+    again = {j.get("id") for j in jobs_all() if j.get("status") in ("queued", "running")}
+    noted = [d for d in (n.get("done") or []) if isinstance(d, dict) and d.get("id") and d["id"] not in again]
     ids = {d["id"] for d in noted}
     done = noted + [j for j in listed if j.get("status") not in ("queued", "running") and j.get("id") not in ids]
     if done:

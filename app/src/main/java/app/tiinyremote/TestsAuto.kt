@@ -81,7 +81,7 @@ internal fun Tests.versionOf(testKey: String) = knownModels.firstOrNull { it.tes
  */
 fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = false) {
     if (!NightShift.ready(app)) {
-        if (asked) note("Tests by themselves need the NAS agent (Settings → Automate).")
+        if (asked) note("Tests by themselves need the NAS agent (Automate → Connectors).")
         return
     }
     if (asked) prefs.edit().remove("auto_quick_at").remove("auto_night_day").apply()

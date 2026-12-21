@@ -37,6 +37,9 @@ internal fun meshInput(name: String) = name == "mesh" || name == "mesh_glb"
 /** A result that carries the model in some form: not a preview, a material, a texture, an image or a projection. */
 internal fun modelKind(kind: String) = kind.isNotBlank() && listOf("_preview", "material", "texture", "image", "projection", "condition").none { kind.contains(it) }
 
+/** A 3D task the Tiiny answers 404 for, [times] in a row: it no longer has it (three, as one 404 can be a hiccup). */
+internal fun taskGone(code: Int, times: Int) = code == 404 && times >= 3
+
 /** A result that is a model, whatever the Tiiny calls it ("mesh_glb", "shape_mesh", "glb"); never a preview image. */
 internal fun meshKind(kind: String) = !kind.endsWith("_preview") && (kind.contains("mesh") || kind.contains("glb"))
 
@@ -141,6 +144,20 @@ fun Tools.mesh(
     c: DeviceClient, store: ResultStore, model: String, image: ByteArray, imageMime: String,
     opts: MeshOptions, job: RemoteJob, p: Progress,
 ): ResultEntry {
+    // What went out when the 3D model came back in after the cut-out (5.8.83): put back at the end, like any job's
+    // models. Its list was dropped, so those models stayed unloaded.
+    val out = ArrayList<String>()
+    try {
+        return meshMake(c, store, model, image, imageMime, opts, job, p, out)
+    } finally {
+        if (out.isNotEmpty()) putBack(c.apart(), model, out, Progress(p.update) { false })
+    }
+}
+
+private fun Tools.meshMake(
+    c: DeviceClient, store: ResultStore, model: String, image: ByteArray, imageMime: String,
+    opts: MeshOptions, job: RemoteJob, p: Progress, out: MutableList<String>,
+): ResultEntry {
     val started = System.currentTimeMillis()
     var source = image
     var sourceMime = imageMime
@@ -157,7 +174,7 @@ fun Tools.mesh(
         source = prepFor3d(f.readBytes())
         sourceMime = "image/png"
         f.delete() // the cut-out is only a step on the way, not a result of its own
-        makeRoom(c, model, p) // the 3D model may have made way for the image model
+        out += makeRoom(c, model, p) // the 3D model may have made way for the image model
     }
     // A picture that's already transparent gets the same clean-up and centring as a cut-out.
     if (opts.cutoutModel == null && sourceMime == "image/png") source = prepFor3d(source)
@@ -256,6 +273,7 @@ fun Tools.mesh(
         val tq = "/v1/3d/tasks/${c.quote(tid)}"
         job.cancelPath = "POST" to "$tq/cancel$q"
         var silent = 0
+        var gone = 0
         var d = JSONObject()
         while (true) {
             Thread.sleep(2_000)
@@ -270,6 +288,10 @@ fun Tools.mesh(
                 p.update("No answer from the Tiiny yet (it's usually just busy). Still waiting…", null)
                 continue
             }
+            // A task the Tiiny no longer has (404, say after its restart): said after three such answers (5.8.83).
+            // It counted as "no status" and was asked for another five minutes.
+            gone = if (st.code == 404) gone + 1 else 0
+            if (taskGone(st.code, gone)) throw MediaException("$stage: the Tiiny no longer has this task (it may have restarted). Start it again.")
             d = st.json().optJSONObject("data") ?: JSONObject()
             val pct = d.optDouble("progress", 0.0)
             val status = d.optString("status")

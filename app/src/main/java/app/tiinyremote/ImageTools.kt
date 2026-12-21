@@ -411,7 +411,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     val summary = listOfNotNull(
         if (!stepsAuto) "${steps.toInt()} steps" else null,
         if (!cfgAuto) "cfg ${"%.1f".format(java.util.Locale.ENGLISH, cfg)}" else null,
-        if (seed.isNotBlank()) "seed $seed" + (if (seedLocked) " 🔒" else "") else null,
+        if (seed.isNotBlank()) "seed $seed" + (if (seedLocked) " 🧷" else "") else null,
     ).joinToString(" · ").ifBlank { "auto" }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
@@ -432,7 +432,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                     )
                     ClearX(negative.isNotEmpty(), { negative = ""; st.setSetting("img.$mid.neg", "") }, Modifier.align(Alignment.BottomEnd))
                 }
-                LabelRow("Seed", if (seedLocked) "locked" else if (seed.isNotBlank()) "used once, then re-rolled" else "new each run")
+                LabelRow("Seed", if (seedLocked) "kept" else if (seed.isNotBlank()) "used once, then re-rolled" else "new each run")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = seed,

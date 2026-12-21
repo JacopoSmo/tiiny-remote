@@ -11,13 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.OutlinedButton
@@ -280,13 +278,7 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
             enabled = ready && !waitQueued,
             modifier = Modifier.whyOff(off(waitQueued to "It's waiting already.", (busy != null) to WhyOff.WORKING, (needs != null) to (needs ?: ""), !ready to "Type or pick something to translate first.")).fillMaxWidth().hint("Translate it with a chat model on the Tiiny"),
         ) { SignText(choiceLabel(SIGN_TRANSLATE, "Translate into $to")) }
-        busy?.let {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.padding(end = 8.dp).size(16.dp), strokeWidth = 2.dp)
-                Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                if (it.startsWith("Speaking")) TextButton(onClick = { st.stopTranslateSpeaking() }) { BtnLabel("Stop", symbol = "■", note = "Stop saying it; the translation stays") }
-            }
-        }
+        HelperLine(st)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         result?.let { r ->
             Card(Modifier.fillMaxWidth().onGloballyPositioned { resultTop = it.positionInParent().y.toInt() }) {

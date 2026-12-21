@@ -758,7 +758,7 @@ class CodeViewModel(app: Application) : AndroidViewModel(app) {
                                 !ChatTurn.noRoom(e)) throw e
                             val was = room
                             room = (room / 2).coerceAtLeast(8192)
-                            ApiLog.add("Code: no room for ${was / 1024}k tokens with this model; going on with ${room / 1024}k", "Code")
+                            ApiLog.add("Code: no room for ${was / 1024}k tokens with this model; going on with ${room / 1024}k (the Tiiny said: ${e.message.orEmpty().take(160)})", "Code")
                             learntBy = 0
                             spoiled = true // the model's own limit, not a measurement of what it needs
                             fitting()

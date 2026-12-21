@@ -186,10 +186,14 @@ object Tools {
         if (freed < need) return emptyList()
         // What isn't needed after all stays loaded, the smallest first: so nothing small goes beside a main model that
         // frees enough by itself, and the decision model never goes while the helper stays.
-        for (id in picked.sortedBy { free[it] ?: 0.0 }) {
+        // The helper only stays when no decision model goes (5.8.83): the smallest-first rule alone kept a helper
+        // smaller than d3-lite loaded and sent d3-lite out beside it, the one case its reload is dropped in.
+        fun keep(id: String) {
             val share = free[id] ?: 0.0
             if (freed - share >= need) { picked -= id; freed -= share }
         }
+        for (id in picked.sortedBy { free[it] ?: 0.0 }) if (id != helper) keep(id)
+        if (helper != null && helper in picked && picked.none { it in deciders }) keep(helper)
         return picked
     }
 
@@ -295,46 +299,56 @@ object Tools {
             }
         }
         val unloaded = ArrayList<String>()
-        for (round in 0 until 4) {
-            val plan = c.request("GET", "/api/v1/models/${c.quote(target)}/unload_candidate", null, 30)
-            if (!plan.ok) throw MediaException(plan.error())
-            val o = plan.json()
-            val loaded = try {
-                val list = c.request("GET", "/api/v1/models/running", null, 15, log = false).json()
-                    .optJSONObject("instances")?.optJSONArray("running") ?: JSONArray()
-                (0 until list.length()).mapNotNull { list.optJSONObject(it) }
-                    .filter { it.optString("model_id").isNotBlank() && it.optString("model_id") != target && !it.optDouble("npu_usage").isNaN() }
-                    .associate { it.optString("model_id") to it.optDouble("npu_usage") }
-            } catch (e: Exception) {
-                emptyMap()
+        try {
+            for (round in 0 until 4) {
+                val plan = c.request("GET", "/api/v1/models/${c.quote(target)}/unload_candidate", null, 30)
+                if (!plan.ok) throw MediaException(plan.error())
+                val o = plan.json()
+                val loaded = try {
+                    val list = c.request("GET", "/api/v1/models/running", null, 15, log = false).json()
+                        .optJSONObject("instances")?.optJSONArray("running") ?: JSONArray()
+                    (0 until list.length()).mapNotNull { list.optJSONObject(it) }
+                        .filter { it.optString("model_id").isNotBlank() && it.optString("model_id") != target && !it.optDouble("npu_usage").isNaN() }
+                        .associate { it.optString("model_id") to it.optDouble("npu_usage") }
+                } catch (e: Exception) {
+                    emptyMap()
+                }
+                // What the target and the loaded models take beyond what they register (5.8.49): the Tiiny reckons with
+                // the registered shares only, and let flux-3-image-klein load into an NPU too full for it to work.
+                val more = RealShare.extra(target, o.optDouble("npu_required").takeIf { !it.isNaN() }) + RealShare.extra(loaded)
+                if (more > 0 && round == 0) ApiLog.add("${short(target)}: reckoned with ${Math.round(more)}% more of the NPU than the Tiiny registers (flux-3-image-klein takes about 36%, not 22%, says Tiiny support)", "Models")
+                // Fits only with NPU_MARGIN to spare: filled to exactly 100%, the load hangs.
+                val spare = o.optDouble("npu_available") - o.optDouble("npu_required") - more
+                if (!o.optBoolean("unload_required", false) && !(spare < NPU_MARGIN)) break
+                // Always with NPU_MARGIN to spare: freeing exactly what's needed fills the NPU to 100%, where a load hangs.
+                val need = o.optDouble("npu_required") - o.optDouble("npu_available") + NPU_MARGIN + more
+                fun noRoom(): Nothing {
+                    if (unloaded.isNotEmpty()) runCatching { loadBack(c, unloaded, "No room for ${short(target)}") }
+                    throw NoRoomBeside("${short(target)} doesn't fit beside ${protect.orEmpty().joinToString(", ") { short(it) }}")
+                }
+                val victims = if (protect != null) {
+                    // The Tiiny's own suggestion isn't taken here: it may name the very model that has to stay.
+                    if (need.isNaN()) noRoom()
+                    if (need <= 0) emptyList() else roomOrder(loaded, need, never = protect).ifEmpty { noRoom() }
+                } else (if (!need.isNaN()) roomOrder(loaded, need, stay = stay) else emptyList()).ifEmpty {
+                    o.optJSONArray("model_id")?.let { a -> (0 until a.length()).map { a.optString(it) } }
+                        ?: listOfNotNull(o.optJSONObject("candidate")?.optString("model_id"))
+                }
+                for (v in victims.filter { it.isNotBlank() }) {
+                    p.update("Unloading ${short(v)} to make room", null)
+                    RoomHold.hold() // the room is the target's: Always ready and the helper don't take it meanwhile (5.8.55)
+                    if (!stop(c, v)) throw MediaException("Couldn't unload ${short(v)}")
+                    unloaded.add(v)
+                }
             }
-            // What the target and the loaded models take beyond what they register (5.8.49): the Tiiny reckons with
-            // the registered shares only, and let flux-3-image-klein load into an NPU too full for it to work.
-            val more = RealShare.extra(target, o.optDouble("npu_required").takeIf { !it.isNaN() }) + RealShare.extra(loaded)
-            if (more > 0 && round == 0) ApiLog.add("${short(target)}: reckoned with ${Math.round(more)}% more of the NPU than the Tiiny registers (flux-3-image-klein takes about 36%, not 22%, says Tiiny support)", "Models")
-            // Fits only with NPU_MARGIN to spare: filled to exactly 100%, the load hangs.
-            val spare = o.optDouble("npu_available") - o.optDouble("npu_required") - more
-            if (!o.optBoolean("unload_required", false) && !(spare < NPU_MARGIN)) break
-            // Always with NPU_MARGIN to spare: freeing exactly what's needed fills the NPU to 100%, where a load hangs.
-            val need = o.optDouble("npu_required") - o.optDouble("npu_available") + NPU_MARGIN + more
-            fun noRoom(): Nothing {
-                if (unloaded.isNotEmpty()) runCatching { loadBack(c, unloaded, "No room for ${short(target)}") }
-                throw NoRoomBeside("${short(target)} doesn't fit beside ${protect.orEmpty().joinToString(", ") { short(it) }}")
+        } catch (e: Exception) {
+            // A later unload refused, or the Tiiny's answer failed in a later round (5.8.83): what had gone out by
+            // then comes back before the failure is passed on. It stayed unloaded, and the caller never learnt of it.
+            if (e !is NoRoomBeside && unloaded.isNotEmpty()) {
+                ApiLog.add("Making room for ${short(target)} failed (${e.message}); loading back what had gone out: ${unloaded.joinToString(", ") { short(it) }}", "Models", isProblem = true)
+                runCatching { loadBack(c.apart(), unloaded, "Room for ${short(target)} couldn't be made") }
             }
-            val victims = if (protect != null) {
-                // The Tiiny's own suggestion isn't taken here: it may name the very model that has to stay.
-                if (need.isNaN()) noRoom()
-                if (need <= 0) emptyList() else roomOrder(loaded, need, never = protect).ifEmpty { noRoom() }
-            } else (if (!need.isNaN()) roomOrder(loaded, need, stay = stay) else emptyList()).ifEmpty {
-                o.optJSONArray("model_id")?.let { a -> (0 until a.length()).map { a.optString(it) } }
-                    ?: listOfNotNull(o.optJSONObject("candidate")?.optString("model_id"))
-            }
-            for (v in victims.filter { it.isNotBlank() }) {
-                p.update("Unloading ${short(v)} to make room", null)
-                RoomHold.hold() // the room is the target's: Always ready and the helper don't take it meanwhile (5.8.55)
-                if (!stop(c, v)) throw MediaException("Couldn't unload ${short(v)}")
-                unloaded.add(v)
-            }
+            throw e
         }
         try {
             loadWithRetry(c, target, p, unloaded, protect.orEmpty())
@@ -410,9 +424,10 @@ object Tools {
             null
         }
         var t: JSONObject? = null
+        var listed = false
         if (data != null) for (i in 0 until data.length()) {
             val item = data.optJSONObject(i) ?: continue
-            if (item.optString("id") == model) t = item.optJSONObject("thinking")
+            if (item.optString("id") == model) { listed = true; t = item.optJSONObject("thinking") }
         }
         // Only gpt-oss truly can't stop (and refuses enable_thinking). A model reported as thinking but not switchable
         // (Ornith-1.5) switches off with enable_thinking all the same (tiiny-api-notes: "the store is right").
@@ -422,7 +437,9 @@ object Tools {
             !t.optBoolean("supported", false) -> "none"
             else -> "switch"
         }
-        if (t != null) thinkingModes[c.base + " " + model] = mode // only what the Tiiny actually said is kept
+        // Only what the Tiiny actually said is kept: also a model it lists without a "thinking" part (5.8.83: such a
+        // model was asked for anew, and /v1/models logged, with every answer).
+        if (t != null || listed) thinkingModes[c.base + " " + model] = mode
         return mode
     }
 

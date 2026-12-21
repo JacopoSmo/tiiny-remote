@@ -45,7 +45,9 @@ object StopCheck {
             }.getOrNull()
             if (busy() != true) return@launch
             val name = model.substringAfterLast('/')
-            ApiLog.add("Chat: ⏳ the Tiiny is still finishing the stopped answer ($name)", "Chat")
+            // With a NAS job running the model may be busy with that, as the card on screen says (5.8.83: the log stated
+            // the stopped answer as fact).
+            ApiLog.add("Chat: ⏳ $name is still busy after ■ Stop: " + (NasNow.running?.let { "the stopped answer, or the NAS's job ($it)" } ?: "the Tiiny is still finishing the stopped answer"), "Chat")
             // A new question went meanwhile: its answer makes the model busy, not the stopped one.
             if (newerSince(stoppedAt)) return@launch
             _still.value = Still(model, name, stoppedAt, chat)

@@ -33,23 +33,36 @@ import java.util.concurrent.TimeUnit
 object AutoRunner {
     private const val DEADLINE_MS = 9 * 60_000L // WorkManager stops background work after 10 minutes
 
+    /** ■ Stop for a run on the phone (5.8.83): asked at each step and while the Tiiny is busy; a request under way is broken off. */
+    private val stops = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicBoolean>()
+    private val clients = java.util.concurrent.ConcurrentHashMap<String, DeviceClient>()
+    fun stop(id: String) {
+        stops[id]?.set(true)
+        clients[id]?.abortAll()
+    }
+    private fun stopped(id: String) = stops[id]?.get() == true
+    private fun halt(a: Automation) { if (stopped(a.id)) throw MediaException("Stopped") }
+
     private val sourceLabels = mapOf("web" to "web search", "news" to "news", "calendar" to "calendar", "email" to "email")
 
     /** Runs it, listed for ⏳ while it does as "Agent: name is running" or "Process: name is running" (5.8.53). */
     suspend fun run(ctx: Context, a: Automation, progress: (String) -> Unit = {}): AutoRun {
         val held = Work.hold(if (a.kind == "agent") "Agent" else "Process", "${a.name.ifBlank { "unnamed" }} is running", "automations")
+        stops[a.id] = java.util.concurrent.atomic.AtomicBoolean(false)
         try {
             return runNow(ctx, a) { step -> Work.stepOf(held, step); progress(step) }
         } finally {
+            clients.remove(a.id)
             madeRoom.remove(a.id)?.let { (c, model, unloaded) ->
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + kotlinx.coroutines.Dispatchers.IO) {
                     try {
-                        Tools.putBack(c, model, unloaded, Progress({ msg, _ -> Work.stepOf(held, msg); progress(msg) }, { false }))
+                        Tools.putBack(c.apart(), model, unloaded, Progress({ msg, _ -> Work.stepOf(held, msg); progress(msg) }, { false }))
                     } catch (e: Exception) {
                         ApiLog.add("${a.name}: loading your models back failed: ${e.message}", "Automate", isProblem = true)
                     }
                 }
             }
+            stops.remove(a.id)
             Work.release(held)
         }
     }
@@ -65,14 +78,20 @@ object AutoRunner {
             if (!s.tiinyConfigured) throw MediaException("The Tiiny isn't set up in Settings.")
             val conn = AutoStore(app).connectors()
             val api = TiinyApi(s.tiinyUrl, s.apiKey)
-            val c = DeviceClient(s.tiinyUrl, s.apiKey).also { client = it }
+            val c = DeviceClient(s.tiinyUrl, s.apiKey).also { client = it; clients[a.id] = it; it.stopCheck = { stopped(a.id) } }
             progress("Checking the model…")
             model = pickModel(api, a, progress, started, c)
+            halt(a)
             val text = if (a.kind == "agent") agent(app, c, s, conn, model, a, steps, progress, started)
             else process(app, c, s, conn, model, a, steps, progress, started)
             AutoRun(Automation.newId(), a.id, a.name, System.currentTimeMillis(), true, text, "phone", model.substringAfterLast('/'), steps, c.tokensUsed)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            // A stop isn't a failure (5.8.83): no result is kept and no notice sent; the log says it.
+            if (stopped(a.id)) {
+                ApiLog.add("Automation \"${a.name}\": stopped by you (${(System.currentTimeMillis() - started) / 1000} s)", "Automate")
+                return@withContext AutoRun(Automation.newId(), a.id, a.name, System.currentTimeMillis(), false, "Stopped by you.", "phone", model.substringAfterLast('/'), steps, client?.tokensUsed ?: 0)
+            }
             val why = when {
                 e is TiinyException && e.kind == TiinyException.Kind.UNREACHABLE ->
                     "The Tiiny couldn't be reached. Phone automations need it at home or over your VPN."
@@ -107,14 +126,14 @@ object AutoRunner {
             if (NpuGate.busy || NpuGate.held || cat.models.any { it.running && it.busy })
                 throw MediaException("${m.name} needs other models unloaded, but the Tiiny is in use right now (an answer being written, or something being made): nothing is unloaded meanwhile, so this run didn't happen.")
             // Allowed for this one: room is made as for a job in Create, and the models go back when it's done.
-            val unloaded = Tools.makeRoom(c, m.id, Progress({ msg, _ -> progress(msg) }, { false }))
+            val unloaded = Tools.makeRoom(c, m.id, Progress({ msg, _ -> progress(msg) }, { stopped(a.id) }))
             madeRoom[a.id] = Triple(c, m.id, unloaded)
             return m.id
         }
         progress("Loading ${m.name}…")
         api.launch(m.id)
         while (System.currentTimeMillis() - started < 6 * 60_000L) {
-            Thread.sleep(5_000)
+            if (!busyWait(5_000) { stopped(a.id) }) throw MediaException("Stopped")
             val now = api.catalog().models.firstOrNull { it.id == m.id }
             if (now?.running == true) return m.id
             if (now == null || now.status == "stopped" || now.status == "error") break
@@ -155,6 +174,7 @@ object AutoRunner {
             }
             else -> ""
         }
+        halt(a)
         progress("Writing…")
         val user = "Task: ${a.instruction.ifBlank { "Summarise this." }}" + if (input.isNotBlank()) "\n\n$input" else ""
         // Within what's left of the 9 minutes (a slow model load may have used some): a run cut off by Android leaves nothing.
@@ -219,6 +239,7 @@ object AutoRunner {
         }
         for (step in 1..a.maxSteps.coerceIn(1, 12)) {
             if (System.currentTimeMillis() - started > DEADLINE_MS - 150_000) break
+            halt(a)
             progress("Thinking (step $step of ${a.maxSteps})…")
             val left = ((DEADLINE_MS - (System.currentTimeMillis() - started)) / 1000).toInt()
             val sent = body(true)
@@ -248,6 +269,7 @@ object AutoRunner {
             }
             messages.put(JSONObject().put("role", "assistant").put("content", said).put("tool_calls", calls))
             for (i in 0 until calls.length()) {
+                halt(a)
                 val call = calls.optJSONObject(i) ?: continue
                 val fn = call.optJSONObject("function") ?: continue
                 val name = fn.optString("name")

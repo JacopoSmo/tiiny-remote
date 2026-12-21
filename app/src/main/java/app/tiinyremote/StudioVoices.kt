@@ -226,19 +226,32 @@ internal suspend fun StudioViewModel.endHold(why: String) {
 fun StudioViewModel.makeAnyway(id: String, models: List<ModelInfo>) {
     val ask = noRoomAsk.value[id] ?: return
     noRoomAsk.update { it - id }
+    if (id in _busyChats.value) { note("Wait for the answer first."); return }
+    // The chat counts as at work meanwhile, so its red ■ Stop shows and stops this too (5.8.83: it had no stop).
+    val stop = AtomicBoolean(false)
+    stops[id] = stop
+    _busyChats.update { it + id }
     viewModelScope.launch(Dispatchers.IO) {
-        val p = Progress({ msg, _ -> setStatus(id, msg) }, { false })
+        val p = Progress({ msg, _ -> setStatus(id, msg) }, { stop.get() })
         try {
             ApiLog.add("Chat: making the ${ask.what} anyway with ${ask.model.substringAfterLast('/')}; ${ask.beside.substringAfterLast('/')} makes room and is loaded back afterwards", "Chat")
-            val (entry, said) = runTool(id, client(), ask.name, JSONObject(ask.args), models, p, chatModel = null, anyway = true)
+            val c = client().also { it.stopCheck = { stop.get() }; makeClients[id] = it }
+            val (entry, said) = runTool(id, c, ask.name, JSONObject(ask.args), models, p, chatModel = null, anyway = true)
             if (entry != null) {
                 _results.value = store.all()
                 upd(id) { list -> if (list.isEmpty()) list else list.dropLast(1) + list.last().let { it.copy(results = it.results + entry) } }
-            } else note(said)
+            } else if (!stop.get()) note(said)
         } catch (e: Exception) {
-            ApiLog.add("Chat: couldn't make the ${ask.what} (${e.message})", "Chat", isProblem = true)
-            note("Couldn't make the ${ask.what}: ${e.message}")
+            // A stop isn't a failure.
+            if (stop.get()) ApiLog.add("Chat: making the ${ask.what} stopped by you", "Chat")
+            else {
+                ApiLog.add("Chat: couldn't make the ${ask.what} (${e.message})", "Chat", isProblem = true)
+                note("Couldn't make the ${ask.what}: ${e.message}")
+            }
         } finally {
+            makeClients.remove(id)
+            stops.remove(id, stop)
+            _busyChats.update { it - id }
             setStatus(id, "")
         }
     }
@@ -509,7 +522,8 @@ internal fun StudioViewModel.runToolNow(
         if (protect != null && model != usual) ApiLog.add("Chat: ${short(model)} makes the $what beside ${short(chatModel.orEmpty())} (Keep the chat model loaded); Create's choice is ${short(usual)}", "Chat")
         if (protect == null) {
             // Not beside a chat model ("Make it anyway", or the switch is off): as before, everything back at once.
-            try { make() } finally { Tools.putBack(c, model, unloaded, p) }
+            // Put back also after ■ Stop (5.8.83): by a client and a progress of their own, which a stop doesn't end.
+            try { make() } finally { Tools.putBack(c.apart(), model, unloaded, Progress(p.update) { false }) }
         } else {
             var second = false
             // A second try only for what needs much of the NPU; a voice or a loop fails for other reasons.

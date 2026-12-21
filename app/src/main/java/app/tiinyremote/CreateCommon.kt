@@ -388,6 +388,8 @@ internal fun RunPanel(
     val job by st.job.collectAsState()
     val mine = job?.takeIf { it.tool == tool }
     val busyElsewhere = job?.running == true && job?.tool != tool
+    // A helper at work for this page (tags, lyrics, a clip's text, Improve): what it does, with ■ Stop (5.8.83).
+    HelperLine(st)
     if (whyNot != null && mine?.running != true) {
         Text(whyNot, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

@@ -10,6 +10,41 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.26** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.83 (with NAS agent 2.9.27)
+
+Step 1 before the test and recommendation rework: stopping, and making room.
+
+- **■ Stop where there was none.** A translation (reading a photo, listening, translating), the helper steps in
+  Create and Chat (tags, lyrics, Improve prompt, a clip's text, dictation), 🛠 Make it anyway in a chat, and a run
+  started with ▶ Run now on the phone in Automate. Each asks first. Nothing of the stopped step is kept; models
+  unloaded for it are loaded back. ♻ Make more is a question, not a job, so it has nothing to stop.
+- **Stop while the Tiiny is busy.** A request the Tiiny answers with "busy" is tried again after 5, 10 and 20 s.
+  That wait didn't look at Stop: a stopped Create job was sent after it and could end as done. Stop now ends the
+  wait within a quarter of a second, and the request isn't sent again.
+- **⏳ Interrupt asks while the NAS runs a job.** It names the job and asks in a window, as Unload does; before, two
+  taps ended the job's answer without a word.
+- **Making room puts back what it took out.** When a second model refused to unload, or the Tiiny's answer failed
+  half-way, the models already unloaded stayed out. They are loaded back before the failure is said. The same for
+  3D with a cut-out: what went out when the 3D model came back in is put back at the end.
+- **The decision model never goes while the helper stays,** also with a helper smaller than d3-lite (app and NAS).
+- **A song for 🌙 Tonight is made the way its model needs.** On 21 Dec a YuE2 song planned while YuE2 wasn't loaded
+  failed ("config field preview_seconds is not supported"): unable to ask, the app took every model but AceStep
+  for one with preview and resume. Now only SongGeneration counts as that, and the NAS asks the Tiiny itself once
+  the model is loaded.
+- **3D:** a task the Tiiny no longer has (after its restart, say) is said after three answers, not asked for
+  another five minutes.
+- **Seed:** a kept seed shows 🧷 in the Advanced line (it still showed 🔒), and its label says "kept", as its
+  button and the legend do.
+- **Wording:** "Needs the NAS agent (Automate → Connectors)" in two places that said "Settings → Automate".
+- **Small:** thinking mode is no longer asked anew with every answer for a model the Tiiny lists without it. "No
+  room for … tokens" is no longer concluded from a lost connection or a busy Tiiny, and the log keeps what the
+  Tiiny said. After ■ Stop with a NAS job running, the log no longer states the stopped answer as the cause.
+- **From the review of 5.8.82:** an update written in parts no longer writes over the kept "set before"; the set
+  before is the newest set, not the set of the newest result; a failed night job sent again counts once.
+- **Not in this version:** learning from failed starts which models fit together. Its design needs one decision
+  first.
+- Update the NAS agent to **2.9.27** (Automate → Connectors → Set up NAS, step 5).
+
 ## What's new in 5.8.82 (with NAS agent 2.9.26)
 
 Two things from the night of 20 Dec.
@@ -24,7 +59,7 @@ Two things from the night of 20 Dec.
   jobs finished, the agent said "0 job(s) finished", and neither the "Night shift" push nor its report in
   Automate → Results came. The agent now notes each night job when it ends and reports from that note. A job you
   take out with ✕ still isn't counted. The results themselves were never lost: they were on the phone.
-- Update the NAS agent to **2.9.26** (Automate → Connectors → Set up NAS, step 5).
+- NAS agent 2.9.26 came with this version.
 
 ## What's new in 5.8.81
 

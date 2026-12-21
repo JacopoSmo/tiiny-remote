@@ -85,6 +85,7 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
         return
     }
     _helper.value = label
+    helperStop.set(false)
     if (!model.running) note("Loading ${model.name} for this, then your models go back.")
     viewModelScope.launch {
         var freed = false
@@ -96,8 +97,10 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
         }
         try {
             val out = withContext(Dispatchers.IO) {
-                val c = client()
-                val p = Progress(update = { m, _ -> Work.step(m); _helper.value = m }, cancelled = { false })
+                // ■ Stop (5.8.83): heard while a model loads, between steps and while the Tiiny is busy; a request
+                // under way is broken off. The models come back all the same.
+                val c = client().also { it.stopCheck = { helperStop.get() }; helperClient = it }
+                val p = Progress(update = { m, _ -> Work.step(m); if (!helperStop.get()) _helper.value = m }, cancelled = { helperStop.get() })
                 Work.job(model.id, label.trimEnd('…', '.', ' '), goTo) {
                     // The job's own models go only when nothing else is enough (5.8.65; 5.8.64 kept them by unloading
                     // the decision model first, whose reload the Tiiny then dropped 3 of 3 times).
@@ -106,10 +109,11 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
                         // The load is over: "Loading …" no longer stands beside the job (5.8.66; on 19 Dec it read
                         // "Reading the photo · Loading Unlimited-Ocr · for 1 min 36 s" with the model long loaded).
                         Work.step("")
+                        if (helperStop.get()) throw MediaException("Stopped")
                         _helper.value = label
-                        block(c, model.id)
+                        block(c, model.id).also { if (helperStop.get()) throw MediaException("Stopped") }
                     } finally {
-                        Tools.putBack(c, model.id, unloaded, p)
+                        Tools.putBack(c.apart(), model.id, unloaded, Progress(p.update) { false })
                     }
                 }
             }
@@ -118,13 +122,26 @@ internal fun StudioViewModel.helperRun(label: String, tool: String, models: List
             free()
             onDone(out)
         } catch (e: Exception) {
-            // Who failed (5.8.64): "helper failed: …" named neither the job nor the model.
-            ApiLog.add("${label.trimEnd('…', '.', ' ')} (${model.name}) failed: ${e.message}")
-            note(e.message ?: e.toString())
+            // A stop isn't a failure (5.8.83).
+            if (helperStop.get()) ApiLog.add("${label.trimEnd('…', '.', ' ')} (${model.name}): stopped by you")
+            else {
+                // Who failed (5.8.64): "helper failed: …" named neither the job nor the model.
+                ApiLog.add("${label.trimEnd('…', '.', ' ')} (${model.name}) failed: ${e.message}")
+                note(e.message ?: e.toString())
+            }
         } finally {
+            helperClient = null
             free()
         }
     }
+}
+
+/** ■ Stop for a helper job (5.8.83: Translate, tags, lyrics, a clip's or photo's text, Improve): nothing of it is kept. */
+fun StudioViewModel.stopHelper() {
+    if (_helper.value == null) return
+    helperStop.set(true)
+    _helper.value = "Stopping…"
+    helperClient?.abortAll()
 }
 
 fun StudioViewModel.suggestTags(description: String, vocabulary: String, models: List<ModelInfo>, onDone: (String) -> Unit) =
