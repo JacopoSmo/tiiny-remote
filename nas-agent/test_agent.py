@@ -3594,19 +3594,17 @@ class Agent2929(unittest.TestCase):
         img = "A" * 200
         ok = self.FakeResp(["event: progress", 'data: {"step": 3}', "event: completed", f'data: {{"image": "data:image/png;base64,{img}"}}'])
         with mock.patch.object(agent, "call", lambda *a, **k: (200, ok)):
-            self.assertEqual(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}), img)
-        # The reason Tiiny support said only this route gives (21 Dec): raised, with what to do for a full NPU.
+            self.assertEqual(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}), (img, None))
+        # The reason Tiiny support said only this route gives (21 Dec): kept, never raised here.
         bad = self.FakeResp(["event: error", 'data: {"terminal": true, "error": {"message": "upload TCIM tensor failed"}}'])
         with mock.patch.object(agent, "call", lambda *a, **k: (200, bad)):
-            with self.assertRaises(RuntimeError) as e:
-                agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"})
-        self.assertIn("NPU's memory was probably too full", str(e.exception))
-        # Just loaded: "backend fail" goes to the plain route, which waits for the model.
+            self.assertEqual(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}), (None, "upload TCIM tensor failed"))
+        # Just loaded: "backend fail" goes to the plain route, which waits for the model; no reason kept.
         warm = self.FakeResp(["event: error", 'data: {"terminal": true, "error": {"message": "xh2a backend fail"}}'])
         with mock.patch.object(agent, "call", lambda *a, **k: (200, warm)):
-            self.assertIsNone(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}))
+            self.assertEqual(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}), (None, None))
         with mock.patch.object(agent, "call", lambda *a, **k: (404, self.FakeResp(["no"]))):
-            self.assertIsNone(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}))
+            self.assertEqual(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}), (None, None))
         self.assertIn(agent.config()["tiiny"]["url"], agent.IMAGE_STREAM_MISSING)
         agent.IMAGE_STREAM_MISSING.clear()
 
@@ -3628,6 +3626,56 @@ class Agent2929(unittest.TestCase):
                 agent.run_image({"id": jid, "spec": {"model": "Q/Img", "body": {}}}, lambda m: None)
         agent.JOB_STOP.pop(jid, None)
         self.assertEqual(sent, ["/api/v1/models/Q%2FImg/stop"])
+
+    def test_a_streamed_refusal_still_gets_the_image_by_the_plain_route(self):
+        # The streamed request's shape isn't tested against the Tiiny: whatever it answers, the plain route is asked.
+        setup_app()
+        png = base64.b64encode(b"\x89PNG" + b"0" * 200).decode()
+        with mock.patch.object(agent, "image_streamed", lambda j, b: (None, "stream_return_steps must not be empty")), \
+                mock.patch.object(agent, "call_named", lambda *a, **k: (200, {"data": [{"b64_json": png}]})), \
+                mock.patch.object(agent, "save_file", lambda j, n, d: n):
+            out, said = agent.make_images("j", {"body": {"size": "512x512"}}, lambda m: None)
+        self.assertEqual((out["files"], said), (["image.png"], "1 image"))
+        # Both fail: the streamed route's reason is the one said.
+        with mock.patch.object(agent, "image_streamed", lambda j, b: (None, "upload TCIM tensor failed")), \
+                mock.patch.object(agent, "call_named", lambda *a, **k: (500, {"error": "Request failed"})):
+            with self.assertRaises(RuntimeError) as e:
+                agent.make_images("j", {"body": {"size": "512x512"}}, lambda m: None)
+        self.assertIn("upload TCIM tensor failed. The NPU's memory was probably too full", str(e.exception))
+
+    def test_backend_fail_just_after_a_load_is_asked_again(self):
+        answers = [agent.Warming("xh2a backend fail"), agent.Warming("xh2a backend fail"), {"content": "ok"}]
+        slept = []
+
+        def ask(m, b):
+            a = answers.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return a
+        with mock.patch.object(agent, "ask_streamed", ask), mock.patch.object(agent, "config", return_value={}), \
+                mock.patch.object(agent, "auto_sleep", slept.append):
+            self.assertEqual(agent.chat("Q/M", [{"role": "user", "content": "hi"}])["content"], "ok")
+        self.assertEqual(slept, [5, 10])
+        with mock.patch.object(agent, "call", lambda *a, **k: (500, self.FakeResp(['{"error": "xh2a backend fail"}']))):
+            with self.assertRaises(agent.Warming):
+                agent.ask_streamed("Q/M", {})
+        frame = self.FakeResp(['data: {"error": {"message": "xh2a backend fail"}}', "data: [DONE]"])
+        with mock.patch.object(agent, "call", lambda *a, **k: (200, frame)):
+            with self.assertRaises(agent.Warming):
+                agent.ask_streamed("Q/M", {})
+
+    def test_stop_ends_an_automations_wait_for_its_load(self):
+        agent.CTX.aid = "normal:w1"
+        agent.AUTO_STOP.add("normal:w1")
+        try:
+            with self.assertRaises(agent.AutoStopped):
+                agent.check_stop(None)
+            with self.assertRaises(agent.AutoStopped):
+                agent.auto_sleep(5)
+        finally:
+            agent.AUTO_STOP.discard("normal:w1")
+            agent.CTX.aid = None
+        agent.check_stop(None)  # no run of this thread: nothing
 
     def test_image_fail_said(self):
         self.assertIn("unload a model", agent.image_fail_said("load hmm model failed"))

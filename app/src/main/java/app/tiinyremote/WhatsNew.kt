@@ -33,7 +33,7 @@ object WhatsNew {
             Item("■", "Stop for automations on the NAS", "A run on the NAS has ■ Stop now, as on the phone: nothing is kept, models come back. Needs NAS agent 2.9.29.", "automations", "Automate"),
             Item("⏳", "Load waits for a load under way", "▶ Load and \"Not enough NPU room\" no longer unload a model that is still loading: ⏳ Wait lets it finish, then asks again.", "models", "Models"),
             Item("🖼", "Stop ends an image on the Tiiny", "Create's ■ Stop unloads the image model, which is the only way to end an image there, and loads it again.", "create", "Create"),
-            Item("🔍", "Unlimited-Ocr reads big images in parts", "A tall screenshot is cut at gaps between lines and read part by part. Whole, it was refused.", "create", "Create"),
+            Item("🔍", "Unlimited-Ocr reads tall images in parts", "A screenshot more than twice as tall as wide is cut at gaps between lines and read part by part. Whole, it was refused.", "create", "Create"),
             Item("⚠", "An old NPU fault is said as old", "The Tiiny keeps its last fault until it restarts. The statistics panel now says so, in grey.", "settings", "Settings"),
             Item("%", "The Store's newer shares count", "A model registered at less than the Store lists now is reckoned with the larger share; its card says so.", "models", "Models"),
             Item("✎", "Interrupt says what it does", "It ends chat answers only; images, video, OCR and 3D go on. A bare \"Request failed\" on a full NPU says so too.", "models", "Models"),

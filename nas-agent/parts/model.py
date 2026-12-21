@@ -269,7 +269,7 @@ def pick_model(a, started):
         return want
     tiiny(f"/api/v1/models/{q}/launch", {"model_id": want}, timeout=120)
     while time.time() - started < 6 * 60:
-        time.sleep(5)
+        auto_sleep(5)  # ■ Stop ends the wait too (2.9.29)
         if want in running_ids():
             return want
     raise RuntimeError(f"{want} didn't finish loading.")
@@ -428,10 +428,18 @@ def chat(model, messages, tools=None, max_tokens=3000):
     # minutes would otherwise fail the automation.
     # Streamed (2.9.29): the Tiiny's gateway cuts a request that sends nothing for about 10 minutes, and an answer
     # asked for in one piece sends nothing until its end. Stop (2.9.29) is looked at between the pieces.
-    began = time.monotonic()
+    began, warm = time.monotonic(), [5, 10, 20]
     while True:
         auto_check()
-        msg = ask_streamed(model, body)
+        try:
+            msg = ask_streamed(model, body)
+        except Warming:
+            # "backend fail" just after a load: asked again after 5, 10 and 20 s, as before the answers were streamed.
+            if not warm:
+                raise RuntimeError(f"{model.split('/')[-1]} kept answering \"backend fail\" after its load.")
+            log(f"{model.split('/')[-1]}: not ready yet after its load (backend fail); asked again in {warm[0]} s")
+            auto_sleep(warm.pop(0))
+            continue
         if msg is not None:
             return msg
         if not reask_low(time.monotonic() - began):
@@ -443,6 +451,10 @@ def chat(model, messages, tools=None, max_tokens=3000):
 # ---------- Stop for an automation running on the NAS (2.9.29) ----------
 AUTO_STOP = set()   # runs ("app:automation id") asked to stop
 AUTO_CONNS = {}     # run → its open connections to the Tiiny, closed by Stop
+
+
+class Warming(RuntimeError):
+    """The model answered "backend fail", as it does for a moment just after a load."""
 
 
 class AutoStopped(Exception):
@@ -507,6 +519,8 @@ def ask_streamed(model, body):
     try:
         if code >= 300:
             text = r.read(2000).decode("utf-8", "replace")
+            if "backend fail" in text:
+                raise Warming(text[:200])
             if BUSY_CODE.search(text) or code in (502, 503, 504):
                 return None
             raise RuntimeError(f"The Tiiny answered HTTP {code}: {text[:300]}")
@@ -528,6 +542,8 @@ def ask_streamed(model, body):
             failed = stream_error(o)
             if failed and (stream_interrupted(o) or BUSY_CODE.search(json.dumps(o))):
                 return None
+            if failed and "backend fail" in str(failed) and not content and not slots:
+                raise Warming(str(failed)[:200])
             if failed:
                 raise RuntimeError(f"The Tiiny ended the answer of {name} before its end: {failed}")
             if not begun:
@@ -559,6 +575,8 @@ def ask_streamed(model, body):
                 raise RuntimeError(f"The Tiiny's answer wasn't readable: {' '.join(plain)[:200]}")
             if broken_off(o):
                 return None
+            if "choices" not in o and "backend fail" in json.dumps(o):
+                raise Warming(json.dumps(o)[:200])
             if "choices" not in o:
                 raise RuntimeError(f"The Tiiny answered without a reply: {json.dumps(o)[:300]}")
             count_tokens(o)
@@ -835,6 +853,7 @@ def run(a, app="normal"):
         RUNNING.add(aid)
         AUTO_STOP.discard(aid)
     CTX.aid = aid
+    bump("runs", app)  # the app shows it as running at once, also one its schedule started (2.9.29)
     started, steps, model = time.time(), [], ""
     try:
         # One at a time: a second automation waits (at most 15 minutes) for the first to finish. A test running on
@@ -881,6 +900,7 @@ def run(a, app="normal"):
             AUTO_CONNS.pop(aid, None)
         CTX.aid = None
         log(f"{a.get('name') or 'An automation'}: stopped by you after {int(time.time() - started)} s; nothing of it is kept")
+        bump("runs", app)
         return
     except RuntimeError as e:  # expected (Tiiny away, model missing…): the message says it all
         text, ok = str(e), False
@@ -897,6 +917,7 @@ def run(a, app="normal"):
         with LOCK:
             AUTO_STOP.discard(aid)
         log(f"{a.get('name') or 'An automation'}: stopped by you; nothing of it is kept")
+        bump("runs", app)
         return
     r = {"id": uuid.uuid4().hex[:12], "automation_id": a.get("id", ""), "app": app, "name": a.get("name", ""), "at": int(time.time() * 1000),
          "ok": ok, "text": text, "where": "nas", "model": model.split("/")[-1], "steps": steps,

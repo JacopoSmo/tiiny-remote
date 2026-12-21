@@ -145,11 +145,15 @@ def make_images(jid, s, say):
         check_stop(jid)
         if seed is not None:
             body["seed"] = int(seed) + i
+        why = None  # the streamed route's reason for a failure, said if the plain route fails too
         for attempt in range(7):
             say("making the image" if count == 1 else f"making image {i + 1} of {count}")
             # The streamed route first (2.9.29): only it names why an image failed ("Request failed" alone on the plain
             # route, Tiiny support 21 Dec). Whatever goes wrong with it, the plain route still makes the image.
-            b64 = image_streamed(jid, body) if attempt == 0 else None
+            if attempt == 0:
+                b64, why = image_streamed(jid, body)
+            else:
+                b64 = None
             if b64 is None:
                 code, o = call_named("POST", "/v1/images/generations", body, 3600)
                 data = o.get("data") if isinstance(o, dict) else None
@@ -162,7 +166,8 @@ def make_images(jid, s, say):
                     if "backend fail" not in err or attempt == 6:
                         if files:
                             break
-                        raise RuntimeError(image_fail_said(err))
+                        # The streamed route's reason where it gave one: the plain route says only "Request failed".
+                        raise RuntimeError(image_fail_said(why if why and why != "unknown" else err))
                     time.sleep(10)
                     continue
             files.append(save_file(jid, "image.png" if count == 1 else f"image_{i + 1}.png", base64.b64decode(b64)))
@@ -182,22 +187,23 @@ def image_stream_body(body):
 
 
 def image_streamed(jid, body):
-    """One image by the streamed route: its base64, or None for the plain route (route missing or refused, a
-    "backend fail" just after a load, no image). A failure the Tiiny calls final is raised with its reason."""
+    """One image by the streamed route: (its base64, None), or (None, the reason it gave or None) for the plain
+    route. Nothing is raised for a failure here: how the Tiiny takes this request isn't tested, so the plain route,
+    which made every image until 2.9.28, is always asked before a job fails."""
     target = (config().get("tiiny") or {}).get("url", "")
     b = image_stream_body(body)
     if b is None or target in IMAGE_STREAM_MISSING:
-        return None
+        return None, None
     code, r = call("POST", "/v1/image/generate/stream", dict(b, app_id=APP_ID), 3600, stream=True)
-    image, failed, final, event = None, None, False, "message"
+    image, failed, event = None, None, "message"
     try:
         if code in (404, 405):
             IMAGE_STREAM_MISSING.add(target)
             log("The Tiiny has no streamed image route: images go by the plain route")
-            return None
+            return None, None
         if code >= 300:
             log(f"Streamed image route: HTTP {code}: {r.read(300).decode('utf-8', 'replace')}; the plain route is asked")
-            return None
+            return None, None
         for raw in r:
             check_stop(jid, step_ok=False)
             line = raw.decode("utf-8", "replace").strip()
@@ -215,7 +221,6 @@ def image_streamed(jid, body):
             if kind == "completed":
                 image = str(o.get("image") or "").split("base64,")[-1] or None
             elif kind == "error" or o.get("status") == "error":
-                final = bool(o.get("terminal"))
                 e = o.get("error")
                 failed = (e.get("message") if isinstance(e, dict) else None) or (e if isinstance(e, str) and not e.startswith("{") else None) \
                     or o.get("message") or o.get("detail") or "unknown"
@@ -225,9 +230,9 @@ def image_streamed(jid, body):
         r.tr_conn.close()
         with LOCK:
             JOB_CONNS.discard(r.tr_conn)
-    if failed and final and "backend fail" not in failed.lower():
-        raise RuntimeError(image_fail_said(failed))
-    return image if image and len(image) > 100 else None
+    if image and len(image) > 100:
+        return image, None
+    return None, (str(failed) if failed and "backend fail" not in str(failed).lower() else None)
 
 
 def image_fail_said(reason):

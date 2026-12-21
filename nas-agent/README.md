@@ -80,8 +80,8 @@ What 2.9.29 changes (with app 5.8.86):
   nothing of the run is kept or pushed, models it unloaded come back. Its open question is closed at once.
 - **Automation questions are streamed:** the Tiiny cuts an answer asked for in one piece after about 10 minutes.
   A busy or broken-off answer is still asked again every half minute for up to 10 minutes.
-- **Images by the streamed route first,** the only one that says why an image failed; the plain route still makes
-  it when the streamed one can't (a route missing, "backend fail" just after a load).
+- **Images by the streamed route first,** the only one that says why an image failed. Whatever it answers, the
+  plain route is asked before a job fails; if both fail, the streamed route's reason is said.
 - **Stop now of an image job unloads its model:** only that ends an image on the Tiiny (Tiiny support, 21 Dec).
 
 What 2.9.28 changes (with app 5.8.84):

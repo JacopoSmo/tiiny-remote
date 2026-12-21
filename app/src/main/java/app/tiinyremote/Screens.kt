@@ -653,7 +653,8 @@ fun AppRoot(vm: MainViewModel) {
                 )
             },
             confirmButton = {
-                androidx.compose.foundation.layout.Row {
+                // Side by side, wrapping when words are shown (three buttons with Cancel).
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
                     if (sw.stillLoading.isNotEmpty()) TextButton(onClick = { vm.waitThenLoad() }) {
                         BtnLabel("Wait", symbol = "⏳", note = "Let the model that is loading finish (up to 4 minutes), then try this load again")
                     }

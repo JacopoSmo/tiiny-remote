@@ -46,18 +46,20 @@ class SmallUpdateTest {
         assertFalse(Stats.faultIsOld(-480.0, sawCleanBefore = true))    // came after a clean status: new, whatever the clock
     }
 
-    // Unlimited-Ocr: 318×1023 (325,000 pixels) refused, 318×400 read in 13 s.
-    @Test fun aTallImageIsCutIntoPartsAtGapsBetweenLines() {
-        assertTrue(readsInParts("Unlimited/Unlimited-Ocr"))
+    // Unlimited-Ocr: 318×1023 refused (30 tiles), 318×400 read in 13 s (Tiiny support, 21 Dec).
+    @Test fun aVeryTallImageIsCutIntoPartsAtGapsBetweenLines() {
+        assertTrue(readsInParts("baidu/Unlimited-Ocr"))
         assertFalse(readsInParts("PaddlePaddle/PP-OCRv6-Medium"))
-        assertEquals(listOf(400), ocrCuts(318, 400))
-        val cuts = ocrCuts(318, 1023)
-        assertEquals(1023, cuts.last())
+        assertEquals(listOf(400), ocrCuts(318, 400))            // the one that was read: whole
+        assertEquals(listOf(1152), ocrCuts(1536, 1152))         // an ordinary photo: whole
+        assertEquals(listOf(1536), ocrCuts(1152, 1536))         // upright too
+        assertEquals(listOf(636), ocrCuts(318, 636))            // twice as tall: still whole
+        val cuts = ocrCuts(318, 1023)                           // the one that was refused
+        assertEquals(listOf(397, 794, 1023), cuts)
         var from = 0
-        for (c in cuts) { assertTrue(318L * (c - from) <= UNLIMITED_OCR_PIXELS); from = c }
+        for (c in cuts) { assertTrue(c - from <= 318 * OCR_PART_SHAPE); from = c }
         // An even row (a gap between lines) in the last fifth of the part is where it is cut.
-        assertEquals(700, ocrCuts(318, 1023) { if (it == 700) 0.0 else 50.0 }.first())
-        assertEquals(listOf(2400), ocrCuts(100, 2400)) // 240,000 pixels: one part
+        assertEquals(350, ocrCuts(318, 1023) { if (it == 350) 0.0 else 50.0 }.first())
     }
 
     @Test fun theNasSaysWhichAutomationsRun() {

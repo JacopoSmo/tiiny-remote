@@ -18,7 +18,7 @@ and what Tiiny support told us on 21 Dec.
 Stop and loading:
 - **■ Stop for an automation running on the NAS** (agent 2.9.29), as on the phone: nothing of it is kept, nothing
   is pushed, and models it unloaded come back. Its open question to the Tiiny is closed at once; the rest ends at
-  the next step. A run its schedule started shows on its card too, with ■ Stop.
+  the next step, a wait for its model's load included. A run its schedule started shows on its card too, with ■ Stop.
 - **"Not enough NPU room" says when a model is still loading.** On 21 Dec it offered DaisyRose-27B-Turbo while it
   loaded, and agreeing broke the load off twice. Now it says so and offers ⏳ Wait: the load finishes first (up to 4
   minutes), then the app asks again.
@@ -34,11 +34,15 @@ What Tiiny support told us (21 Dec):
   windows said "every task".
 - **■ Stop of an image ends it on the Tiiny:** the Tiiny went on making an image whose request was closed. Create's
   Stop now unloads the image model (only that ends it) and loads it again; a NAS image job does the same on Stop now.
-- **Unlimited-Ocr reads a big image in parts** of at most about 240,000 pixels, cut at a gap between lines. It
-  refused 318×1023 (3,377 tokens over its 3,072) with only "Request failed".
+- **Unlimited-Ocr reads a very tall image in parts.** It refused 318×1023 (30 tiles, 3,377 tokens over its 3,072)
+  with only "Request failed", and read 318×400. An image more than twice as tall as wide (a long screenshot) is now
+  cut at gaps between lines into parts of that readable shape; any other image goes whole, as before. The shape rule
+  is reckoned from those two figures of Tiiny support, not confirmed by them.
 - **Automation questions on the NAS are streamed:** the Tiiny cuts an answer asked for in one piece after 10 minutes.
+  "Backend fail" just after a load is asked again after 5, 10 and 20 s, as before.
 - **NAS images say why they failed:** they go by the streamed route first, the only one that gives the reason
-  ("upload TCIM tensor failed" and the like); the plain route still makes the image when the streamed one can't.
+  ("upload TCIM tensor failed" and the like). Whatever the streamed route answers, the plain route is asked before
+  a job fails; if both fail, the streamed route's reason is the one said.
 - **An earlier NPU fault isn't shown as a current one.** The Tiiny keeps the last fault in its status until it
   restarts (the PCIe fault of 16 Dec still stood on 21 Dec). The statistics panel says so in grey; the red warning is
   for a fault that happens while the app watches. The Tiiny's clock (8 hours ahead after a start) no longer decides.

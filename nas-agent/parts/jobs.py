@@ -210,6 +210,8 @@ def next_job():
 
 def check_stop(jid, step_ok=True):
     """Raises Stopped when the job was asked to stop: at once for "now", between steps for "step"."""
+    if jid is None:
+        auto_check()  # an automation making room or loading (2.9.29): its ■ Stop ends the wait
     s = JOB_STOP.get(jid)
     if s in ("now", "delete") or (s == "step" and step_ok):
         raise Stopped()

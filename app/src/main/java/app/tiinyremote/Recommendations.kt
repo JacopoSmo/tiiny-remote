@@ -109,7 +109,7 @@ object Recs {
             Rec("ocr", "zai-org/GLM-OCR", "OmniDocBench 94.6, #1; 4% NPU; on TiinyOS service 0.1.62 load it with at least 13 GB of NPU memory free: loaded with 2 GB free it read nonsense until loaded again (tried 17 and 19 Dec 2026)"),
             // 5.8.66: "long documents: 40+ pages in one pass" before. On TiinyOS service 0.1.62 it read 105 and 92 characters in
             // at most 62 and 43 s and never a photo of about 600 (10 reads ended by the Tiiny, 18 and 19 Dec 2026).
-            Rec("ocr", "baidu/Unlimited-Ocr", "refuses a big image whole (too many tiles, Tiiny support 21 Dec 2026): the app sends it in parts, about 13 s each"),
+            Rec("ocr", "baidu/Unlimited-Ocr", "refuses a very tall image whole (too many tiles, Tiiny support 21 Dec 2026): the app sends a long screenshot in parts"),
             Rec("transcribe", "nvidia/Parakeet-TDT-0.6B-V3", "25 languages incl. German, WER 6.34; 5% keeps room"),
             Rec("transcribe", "Qwen/Qwen3-ASR-1.7B", "most accurate, 52 languages; 24%: too big kept loaded"),
             Rec("meetings", "OpenMOSS-Team/MOSS-Transcribe-Diarize", "won MLC-SLM 2026: speakers and times"),

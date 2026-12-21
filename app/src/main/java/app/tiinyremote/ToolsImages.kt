@@ -205,29 +205,33 @@ private fun Tools.imageNow(
 internal const val OCR_GAVE_UP_S = 90
 
 /**
- * The most pixels Unlimited-Ocr is given in one read (5.8.86). Tiiny support, 21 Dec: it cuts an image into tiles, and
- * 318×1023 (325,000 pixels, 30 tiles) came to 3,377 tokens, over its 3,072, answered only as "Request failed";
- * 318×400 (127,000) was read in 13 s. So a bigger image is read in parts of at most this many pixels.
+ * When Unlimited-Ocr gets an image in parts (5.8.86), by its shape. Tiiny support, 21 Dec: it cuts an image into
+ * tiles; 318×1023 gave 30 tiles and 3,377 tokens, over its 3,072, answered only as "Request failed"; 318×400 was read
+ * in 13 s. Both figures fit tiles of 448 on an image brought to 1,344 wide (3 × 10 and 3 × 4 tiles), so the shape
+ * decides, not the size: this is reckoned from those two figures, not said by Tiiny. An image more than
+ * [OCR_WHOLE_UP_TO] times as tall as wide is read in parts no taller than [OCR_PART_SHAPE] times their width (the shape
+ * that was read); any other image whole, as before.
  */
-internal const val UNLIMITED_OCR_PIXELS = 240_000
+internal const val OCR_WHOLE_UP_TO = 2.0
+internal const val OCR_PART_SHAPE = 1.25
 
 /** Is [model] the reader that needs tall images in parts (Unlimited-Ocr)? */
 internal fun readsInParts(model: String) = model.substringAfterLast('/').contains("unlimited-ocr", ignoreCase = true)
 
 /**
- * Where to cut an image [w]×[h] into parts of at most [most] pixels: the rows the parts end at (the last is [h]).
- * Each cut goes to the evenest row ([evenness]: lower is a gap between lines of text) within the last fifth of the
- * part, so a line of text isn't cut through. One part when the image fits.
+ * Where to cut an image [w]×[h] into parts: the rows the parts end at (the last is [h]). One part unless it is more
+ * than [OCR_WHOLE_UP_TO] times as tall as wide. Each cut goes to the evenest row ([evenness]: lower is a gap between
+ * lines of text) within the last fifth of the part, so a line of text isn't cut through.
  */
-internal fun ocrCuts(w: Int, h: Int, most: Int = UNLIMITED_OCR_PIXELS, evenness: (Int) -> Double = { 0.0 }): List<Int> {
-    if (w <= 0 || h <= 0 || w.toLong() * h <= most) return listOf(h)
-    val rows = (most / w).coerceAtLeast(16)
+internal fun ocrCuts(w: Int, h: Int, evenness: (Int) -> Double = { 0.0 }): List<Int> {
+    if (w <= 0 || h <= 0 || h <= w * OCR_WHOLE_UP_TO) return listOf(h)
+    val rows = (w * OCR_PART_SHAPE).toInt().coerceAtLeast(16)
     val cuts = ArrayList<Int>()
     var from = 0
     while (h - from > rows) {
         val end = from + rows
         val look = (end - rows / 5).coerceAtLeast(from + 1)
-        val cut = (look..end).minByOrNull { evenness(it) } ?: end
+        val cut = (end downTo look).minByOrNull { evenness(it) } ?: end // the lowest of equally even rows
         cuts += cut
         from = cut
     }
@@ -241,7 +245,7 @@ private fun ocrParts(image: String): List<String> {
     val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return listOf(image)
     val w = bmp.width
     val h = bmp.height
-    if (w.toLong() * h <= UNLIMITED_OCR_PIXELS) return listOf(image)
+    if (ocrCuts(w, h).size == 1) return listOf(image)
     // A row's evenness: the spread of its brightness, read at most 200 points across.
     val step = (w / 200).coerceAtLeast(1)
     fun evenness(y: Int): Double {
@@ -276,7 +280,7 @@ fun Tools.ocr(c: DeviceClient, store: ResultStore, model: String, image: String,
     if (readsInParts(model)) {
         val parts = ocrParts(image)
         if (parts.size > 1) {
-            ApiLog.add("${short(model)}: the image is read in ${parts.size} parts (it refuses more than about ${UNLIMITED_OCR_PIXELS / 1000},000 pixels at once)", "Create")
+            ApiLog.add("${short(model)}: the image is read in ${parts.size} parts (it refuses an image much taller than it is wide)", "Create")
             val texts = parts.mapIndexed { i, part ->
                 check(p)
                 p.update("Reading part ${i + 1} of ${parts.size}", i * 100 / parts.size)
@@ -330,7 +334,7 @@ private fun Tools.ocrOne(c: DeviceClient, model: String, image: String, p: Progr
     if (text == null && r.code >= 500) {
         val took = (System.currentTimeMillis() - asked) / 1000
         throw MediaException(r.error() + " (HTTP ${r.code} from /v1/ocr after $took s" + (NpuRoom.measured(Stats.npuMemNow())?.let { "; the Tiiny measured $it used just then" } ?: "") + ")." +
-            if (took >= OCR_GAVE_UP_S) " Unlimited-Ocr refuses an image too big for it after cutting it into tiles (Tiiny support, 21 Dec); the app now sends it big images in parts. A faster reading model (PP-OCRv6-Medium) read the same photo in seconds." else "")
+            if (took >= OCR_GAVE_UP_S) " Unlimited-Ocr refuses an image that gives it too many tiles (Tiiny support, 21 Dec); the app sends it a very tall image in parts. A faster reading model (PP-OCRv6-Medium) read the same photo in seconds." else "")
     }
     if (text == null) throw MediaException(r.error())
     return text
