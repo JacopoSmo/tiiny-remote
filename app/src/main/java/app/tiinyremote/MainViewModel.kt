@@ -762,7 +762,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             setWorking(model.id, true)
             try {
-                val asked = withContext(Dispatchers.IO) { api().plan(model.id) }
+                var asked = withContext(Dispatchers.IO) { api().plan(model.id) }
+                // Room needed while another model still loads (5.8.86, as a job's loading since 5.8.85): waited for
+                // first (up to 4 minutes in all), then asked again. On 21 Dec the window offered DaisyRose-27B-Turbo
+                // while it loaded, and agreeing broke its load off twice.
+                if (asked.unloadRequired && asked.targetStatus !in setOf("loading", "running")) {
+                    val waited = withContext(Dispatchers.IO) {
+                        Tools.waitForOtherLoads(DeviceClient(settings.tiinyUrl, settings.apiKey), model.id,
+                            Progress({ msg, _ -> if (msg.startsWith("Waiting for")) toast(msg) }, { false }))
+                    }
+                    if (waited) asked = withContext(Dispatchers.IO) { api().plan(model.id) }
+                }
                 // Shown as loading here, but the Tiiny reports it as not loading (5.8.64): it dropped the load without a
                 // word and the list hasn't caught up. On 17 Dec 22:30 d3-lite was launched three times in 40 s this
                 // way, each load gone again, and the app said "dropped" only after 51 s.
@@ -783,11 +793,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val more = realExtra(model.id, asked)
                 val plan = asked.withReal(more)
                 if (more > 0 && plan.unloadRequired && !asked.unloadRequired) ApiLog.add(
-                    "${model.name}: reckoned with ${Math.round(more)}% more of the NPU than the Tiiny registers (flux-3-image-klein takes about 36%, not 22%, says Tiiny support): it doesn't fit as it is", "Models")
+                    "${model.name}: reckoned with ${Math.round(more)}% more of the NPU than the Tiiny registers (the Store lists newer shares than some installed models registered, and flux-3-image-klein takes about 36%, says Tiiny support): it doesn't fit as it is", "Models")
                 if (plan.unloadRequired) {
                     val room = roomFor(model.id, plan)
                     if (plan.candidateId != null || room.isNotEmpty()) {
-                        _state.update { it.copy(swap = PendingSwap(model.id, model.name, plan, room, more)) }
+                        val loading = if (room.isNotEmpty()) room.filter { it.status == "loading" }.map { it.name }
+                        else listOfNotNull(plan.candidateName.takeIf { plan.candidateStatus == "loading" })
+                        _state.update { it.copy(swap = PendingSwap(model.id, model.name, plan, room, more, loading)) }
                         return@launch
                     }
                 }
@@ -901,6 +913,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(swap = null) }
     }
 
+    /**
+     * "Wait" in "Not enough NPU room" (5.8.86): the models still loading are waited for (up to 4 minutes in all),
+     * then the load is tried again from the start; nothing is unloaded meanwhile.
+     */
+    fun waitThenLoad() {
+        val sw = _state.value.swap ?: return
+        _state.update { it.copy(swap = null) }
+        val model = _state.value.models.firstOrNull { it.id == sw.targetId } ?: return
+        ApiLog.add("${sw.targetName}: waiting for ${sw.stillLoading.joinToString(" and ")} to finish loading, as you chose (⏳ Wait)", "Models")
+        viewModelScope.launch {
+            setWorking(model.id, true)
+            try {
+                withContext(Dispatchers.IO) {
+                    Tools.waitForOtherLoads(DeviceClient(settings.tiinyUrl, settings.apiKey), model.id,
+                        Progress({ msg, _ -> if (msg.startsWith("Waiting for")) toast(msg) }, { false }), patient = true)
+                }
+            } finally {
+                setWorking(model.id, false)
+            }
+            TiinyApi.invalidate()
+            load(model, force = true)
+        }
+    }
+
     private val unloadingAll = java.util.concurrent.atomic.AtomicBoolean(false)
 
     fun unload(model: ModelInfo, sure: Boolean = false) {
@@ -931,6 +967,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else -> "the reranker"
             }
             toast("Always ready: $what switched off")
+            // In the log too (5.8.86): on 21 Dec d3-lite stayed out after 15:50 and the log didn't say why.
+            ApiLog.add("Always ready: $what switched off, as you unloaded ${model.name} (switch it on again in Settings → In the background → Always ready)", "Models")
         }
         viewModelScope.launch {
             setWorking(model.id, true)
@@ -984,13 +1022,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** ⏳ → Interrupt: ends every task on the Tiiny (a stuck answer, say); the models stay loaded. */
+    /** ⏳ → Interrupt: ends every chat answer on the Tiiny (a stuck answer, say); the models stay loaded. */
     fun interruptAll() {
         viewModelScope.launch {
             try {
                 AppStops.mark("*")
                 withContext(Dispatchers.IO) { api().interruptAll() }
-                ApiLog.add("Everything the Tiiny was working on interrupted (asked from the app)", "Models")
+                ApiLog.add("Every chat answer the Tiiny was writing interrupted (asked from the app); images, video, OCR and 3D go on", "Models")
                 toast("Interrupted")
             } catch (e: TiinyException) {
                 ApiLog.add("Interrupting failed: ${e.message}", "Models", isProblem = true)

@@ -3464,26 +3464,19 @@ class Agent2928(unittest.TestCase):
     def test_an_automations_question_goes_at_low_priority(self):
         sent = []
 
-        def fake_tiiny(path, body=None, timeout=60, **kw):
+        def fake_ask(model, body):
             sent.append(body)
-            return {"choices": [{"message": {"content": "ok"}}]}
-        with mock.patch.object(agent, "tiiny", fake_tiiny), mock.patch.object(agent, "config", return_value={}):
+            return {"content": "ok"}
+        with mock.patch.object(agent, "ask_streamed", fake_ask), mock.patch.object(agent, "config", return_value={}):
             agent.chat("Qwen/Q", [{"role": "user", "content": "hi"}])
         self.assertEqual(sent[0]["priority"], "low")
 
     def test_a_broken_off_question_is_asked_again(self):
-        # Twice "busy" (once as an error after tiiny()'s own tries, once with HTTP 200), then the answer.
-        answers = [RuntimeError('The Tiiny answered HTTP 429: {"error": {"code": 150004}}'), {"error": {"code": 150004}},
-                   {"choices": [{"message": {"content": "done"}}]}]
+        # Twice broken off or busy (None from ask_streamed, 2.9.29), then the answer.
+        answers = [None, None, {"content": "done"}]
         slept = []
-
-        def fake_tiiny(path, body=None, timeout=60, **kw):
-            a = answers.pop(0)
-            if isinstance(a, Exception):
-                raise a
-            return a
-        with mock.patch.object(agent, "tiiny", fake_tiiny), mock.patch.object(agent, "config", return_value={}), \
-                mock.patch.object(agent.time, "sleep", slept.append):
+        with mock.patch.object(agent, "ask_streamed", lambda m, b: answers.pop(0)), mock.patch.object(agent, "config", return_value={}), \
+                mock.patch.object(agent, "auto_sleep", slept.append):
             msg = agent.chat("Qwen/Q", [{"role": "user", "content": "hi"}])
         self.assertEqual(msg["content"], "done")
         self.assertEqual(slept, [30, 30])
@@ -3496,9 +3489,9 @@ class Agent2928(unittest.TestCase):
         self.assertFalse(agent.broken_off({"choices": []}))
         self.assertFalse(agent.broken_off({"error": {"code": 500}}))
 
-        def fail(path, body=None, timeout=60, **kw):
+        def fail(model, body):
             raise RuntimeError("The Tiiny answered HTTP 400: bad request")
-        with mock.patch.object(agent, "tiiny", fail), mock.patch.object(agent, "config", return_value={}):
+        with mock.patch.object(agent, "ask_streamed", fail), mock.patch.object(agent, "config", return_value={}):
             with self.assertRaises(RuntimeError):
                 agent.chat("Qwen/Q", [{"role": "user", "content": "hi"}])
 
@@ -3517,3 +3510,173 @@ class Agent2928(unittest.TestCase):
         self.assertTrue(any("no other search is asked" in x for x in said))
         self.assertTrue(any("resting" in x for x in said))
         self.assertFalse(any("using another search" in x for x in said))
+
+
+class Agent2929(unittest.TestCase):
+    """2.9.29: Stop for automations on the NAS, streamed automation questions, images by the streamed route."""
+
+    class FakeResp:
+        def __init__(self, lines, status=200):
+            self.lines, self.status, self.closed = [x.encode() for x in lines], status, False
+            self.fp = None
+            self.tr_conn = mock.Mock(sock=None)
+
+        def __iter__(self):
+            return iter(self.lines)
+
+        def read(self, n=-1):
+            return b"".join(self.lines)[:n]
+
+        def close(self):
+            self.closed = True
+
+    def test_stop_a_run_that_runs_and_one_that_does_not(self):
+        agent.RUNNING.discard("normal:a1")
+        self.assertFalse(agent.stop_run("normal", "a1"))
+        agent.RUNNING.add("normal:a1")
+        try:
+            self.assertEqual(agent.running_runs("normal"), ["a1"])
+            self.assertTrue(agent.stop_run("normal", "a1"))
+            agent.CTX.aid = "normal:a1"
+            with self.assertRaises(agent.AutoStopped):
+                agent.auto_check()
+        finally:
+            agent.RUNNING.discard("normal:a1")
+            agent.AUTO_STOP.discard("normal:a1")
+            agent.CTX.aid = None
+
+    def test_a_stopped_run_keeps_nothing_and_pushes_nothing(self):
+        setup_app()
+        a = {"id": "s1", "name": "Stopped one", "kind": "process", "source": "none", "instruction": "x", "model": "Q/M"}
+        pushed, stored = [], []
+
+        def stop_then_ask(*a_, **k):
+            agent.AUTO_STOP.add(agent.CTX.aid)
+            agent.auto_check()
+        with mock.patch.object(agent, "pick_model", return_value="Q/M"), mock.patch.object(agent, "process", stop_then_ask), \
+                mock.patch.object(agent, "notify", lambda *x, **k: pushed.append(x)), mock.patch.object(agent, "add_run", stored.append):
+            agent.run(a)
+        self.assertEqual((pushed, stored), ([], []))
+        self.assertNotIn("normal:s1", agent.RUNNING)
+        self.assertNotIn("normal:s1", agent.AUTO_STOP)
+
+    def test_a_streamed_answer_with_a_tool_call_in_pieces(self):
+        lines = ['data: {"choices":[{"delta":{"content":"Let me look."}}]}',
+                 'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"web_search","arguments":"{\\"query\\":"}}]}}]}',
+                 'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"Bern\\"}"}}]}}]}',
+                 'data: [DONE]']
+        with mock.patch.object(agent, "call", lambda *a, **k: (200, self.FakeResp(lines))):
+            msg = agent.ask_streamed("Q/M", {"model": "Q/M"})
+        self.assertEqual(msg["content"], "Let me look.")
+        self.assertEqual(msg["tool_calls"][0]["function"], {"name": "web_search", "arguments": '{"query":"Bern"}'})
+
+    def test_busy_or_broken_off_is_asked_again_and_an_answer_in_one_piece_is_taken(self):
+        busy = self.FakeResp(['{"error": {"code": 150004, "message": "interrupted for a higher priority"}}'])
+        with mock.patch.object(agent, "call", lambda *a, **k: (200, busy)):
+            self.assertIsNone(agent.ask_streamed("Q/M", {}))
+        with mock.patch.object(agent, "call", lambda *a, **k: (503, self.FakeResp(["gateway"]))):
+            self.assertIsNone(agent.ask_streamed("Q/M", {}))
+        whole = self.FakeResp(['{"choices": [{"message": {"content": "whole"}}]}'])
+        with mock.patch.object(agent, "call", lambda *a, **k: (200, whole)):
+            self.assertEqual(agent.ask_streamed("Q/M", {})["content"], "whole")
+        with mock.patch.object(agent, "call", lambda *a, **k: (400, self.FakeResp(['{"error": "bad"}']))):
+            with self.assertRaises(RuntimeError):
+                agent.ask_streamed("Q/M", {})
+
+    def test_the_image_stream_body(self):
+        b = agent.image_stream_body({"model": "Q/Img", "prompt": "a cat", "n": 1, "size": "1024x768", "response_format": "b64_json", "seed": 7})
+        self.assertEqual(b, {"model": "Q/Img", "prompt": "a cat", "seed": 7, "width": 1024, "height": 768, "stream_return_steps": []})
+        self.assertIsNone(agent.image_stream_body({"model": "Q/Img"}))
+
+    def test_an_image_by_the_streamed_route_and_its_reason_when_it_fails(self):
+        setup_app()
+        agent.IMAGE_STREAM_MISSING.clear()
+        img = "A" * 200
+        ok = self.FakeResp(["event: progress", 'data: {"step": 3}', "event: completed", f'data: {{"image": "data:image/png;base64,{img}"}}'])
+        with mock.patch.object(agent, "call", lambda *a, **k: (200, ok)):
+            self.assertEqual(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}), (img, None))
+        # The reason Tiiny support said only this route gives (21 Dec): kept, never raised here.
+        bad = self.FakeResp(["event: error", 'data: {"terminal": true, "error": {"message": "upload TCIM tensor failed"}}'])
+        with mock.patch.object(agent, "call", lambda *a, **k: (200, bad)):
+            self.assertEqual(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}), (None, "upload TCIM tensor failed"))
+        # Just loaded: "backend fail" goes to the plain route, which waits for the model; no reason kept.
+        warm = self.FakeResp(["event: error", 'data: {"terminal": true, "error": {"message": "xh2a backend fail"}}'])
+        with mock.patch.object(agent, "call", lambda *a, **k: (200, warm)):
+            self.assertEqual(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}), (None, None))
+        with mock.patch.object(agent, "call", lambda *a, **k: (404, self.FakeResp(["no"]))):
+            self.assertEqual(agent.image_streamed("j", {"size": "512x512", "model": "Q/Img"}), (None, None))
+        self.assertIn(agent.config()["tiiny"]["url"], agent.IMAGE_STREAM_MISSING)
+        agent.IMAGE_STREAM_MISSING.clear()
+
+    def test_stop_now_of_an_image_job_unloads_its_model(self):
+        setup_app()
+        jid = "img-stop-1"
+        sent = []
+
+        def fake_call(method, path, *a, **k):
+            sent.append(path)
+            return 200, b"{}"
+
+        def stopped(*a, **k):
+            agent.JOB_STOP[jid] = "now"
+            raise agent.Lost("closed by Stop")
+        with mock.patch.object(agent, "make_room", lambda *a: None), mock.patch.object(agent, "make_images", stopped), \
+                mock.patch.object(agent, "call", fake_call):
+            with self.assertRaises(agent.Stopped):
+                agent.run_image({"id": jid, "spec": {"model": "Q/Img", "body": {}}}, lambda m: None)
+        agent.JOB_STOP.pop(jid, None)
+        self.assertEqual(sent, ["/api/v1/models/Q%2FImg/stop"])
+
+    def test_a_streamed_refusal_still_gets_the_image_by_the_plain_route(self):
+        # The streamed request's shape isn't tested against the Tiiny: whatever it answers, the plain route is asked.
+        setup_app()
+        png = base64.b64encode(b"\x89PNG" + b"0" * 200).decode()
+        with mock.patch.object(agent, "image_streamed", lambda j, b: (None, "stream_return_steps must not be empty")), \
+                mock.patch.object(agent, "call_named", lambda *a, **k: (200, {"data": [{"b64_json": png}]})), \
+                mock.patch.object(agent, "save_file", lambda j, n, d: n):
+            out, said = agent.make_images("j", {"body": {"size": "512x512"}}, lambda m: None)
+        self.assertEqual((out["files"], said), (["image.png"], "1 image"))
+        # Both fail: the streamed route's reason is the one said.
+        with mock.patch.object(agent, "image_streamed", lambda j, b: (None, "upload TCIM tensor failed")), \
+                mock.patch.object(agent, "call_named", lambda *a, **k: (500, {"error": "Request failed"})):
+            with self.assertRaises(RuntimeError) as e:
+                agent.make_images("j", {"body": {"size": "512x512"}}, lambda m: None)
+        self.assertIn("upload TCIM tensor failed. The NPU's memory was probably too full", str(e.exception))
+
+    def test_backend_fail_just_after_a_load_is_asked_again(self):
+        answers = [agent.Warming("xh2a backend fail"), agent.Warming("xh2a backend fail"), {"content": "ok"}]
+        slept = []
+
+        def ask(m, b):
+            a = answers.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return a
+        with mock.patch.object(agent, "ask_streamed", ask), mock.patch.object(agent, "config", return_value={}), \
+                mock.patch.object(agent, "auto_sleep", slept.append):
+            self.assertEqual(agent.chat("Q/M", [{"role": "user", "content": "hi"}])["content"], "ok")
+        self.assertEqual(slept, [5, 10])
+        with mock.patch.object(agent, "call", lambda *a, **k: (500, self.FakeResp(['{"error": "xh2a backend fail"}']))):
+            with self.assertRaises(agent.Warming):
+                agent.ask_streamed("Q/M", {})
+        frame = self.FakeResp(['data: {"error": {"message": "xh2a backend fail"}}', "data: [DONE]"])
+        with mock.patch.object(agent, "call", lambda *a, **k: (200, frame)):
+            with self.assertRaises(agent.Warming):
+                agent.ask_streamed("Q/M", {})
+
+    def test_stop_ends_an_automations_wait_for_its_load(self):
+        agent.CTX.aid = "normal:w1"
+        agent.AUTO_STOP.add("normal:w1")
+        try:
+            with self.assertRaises(agent.AutoStopped):
+                agent.check_stop(None)
+            with self.assertRaises(agent.AutoStopped):
+                agent.auto_sleep(5)
+        finally:
+            agent.AUTO_STOP.discard("normal:w1")
+            agent.CTX.aid = None
+        agent.check_stop(None)  # no run of this thread: nothing
+
+    def test_image_fail_said(self):
+        self.assertIn("unload a model", agent.image_fail_said("load hmm model failed"))
+        self.assertEqual(agent.image_fail_said("Request failed"), "Request failed")

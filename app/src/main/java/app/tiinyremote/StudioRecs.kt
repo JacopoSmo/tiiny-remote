@@ -175,6 +175,19 @@ fun StudioViewModel.run(tool: String, about: String = "", block: (DeviceClient, 
 fun StudioViewModel.cancel() {
     cancelled.set(true)
     _job.update { it?.copy(message = "Stopping…") }
+    // An image under way (5.8.86): its model is unloaded, as only that ends the image on the Tiiny, and loaded again.
+    ImageNow.model?.let { model ->
+        viewModelScope.launch(Dispatchers.IO) {
+            val c = client()
+            val name = model.substringAfterLast('/')
+            if (runCatching { Tools.stop(c, model) }.getOrDefault(false)) {
+                ApiLog.add("■ Stop: $name unloaded, as an image only ends on the Tiiny that way; loading it again", "Create")
+                kotlinx.coroutines.delay(2_000)
+                runCatching { Tools.launch(c, model, Progress({ _, _ -> }, { false }), wait = false) }
+                    .onFailure { ApiLog.add("■ Stop: loading $name again failed (${it.message}); load it in Models", "Create", isProblem = true) }
+            } else ApiLog.add("■ Stop: unloading $name to end its image failed; the Tiiny may finish it first", "Create", isProblem = true)
+        }
+    }
     val cp = remote.cancelPath ?: return
     viewModelScope.launch(Dispatchers.IO) {
         try {

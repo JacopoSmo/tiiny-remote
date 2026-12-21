@@ -114,6 +114,30 @@ def audio_ext(b):
 def run_image(j, say):
     s, jid = j["spec"], j["id"]
     make_room(jid, s["model"], say)
+    try:
+        return make_images(jid, s, say)
+    except (Stopped, Lost):
+        # ■ Stop now (2.9.29): the Tiiny goes on making an image whose request was closed, and only unloading its model
+        # ends it (Tiiny support, 21 Dec: "interrupt all" ends chat answers only).
+        if JOB_STOP.get(jid) in ("now", "delete"):
+            end_image_on_tiiny(s["model"], say)
+            raise Stopped()
+        raise
+
+
+def end_image_on_tiiny(model, say):
+    """Unloads [model] so the image it is making ends on the Tiiny; the next job loads what it needs."""
+    try:
+        code, _ = call("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/stop", timeout=120)
+        say(f"unloaded {model.split('/')[-1]}: an image only ends on the Tiiny that way (HTTP {code})")
+    except Exception as e:  # noqa: BLE001 - the job is stopped either way
+        log(f"Unloading {model.split('/')[-1]} to end its image failed: {e}")
+
+
+IMAGE_STREAM_MISSING = set()  # Tiiny addresses without the streamed image route (404/405): the plain route only
+
+
+def make_images(jid, s, say):
     body = dict(s["body"])
     count, seed = max(1, min(4, int(s.get("count", 1)))), s.get("seed")
     files = []
@@ -121,23 +145,102 @@ def run_image(j, say):
         check_stop(jid)
         if seed is not None:
             body["seed"] = int(seed) + i
+        why = None  # the streamed route's reason for a failure, said if the plain route fails too
         for attempt in range(7):
             say("making the image" if count == 1 else f"making image {i + 1} of {count}")
-            code, o = call_named("POST", "/v1/images/generations", body, 3600)
-            data = o.get("data") if isinstance(o, dict) else None
-            if code < 300 and data:
-                b64 = data[0].get("b64_json") or ""
-                if not b64:
-                    raise RuntimeError("The Tiiny sent no image back.")
-                files.append(save_file(jid, "image.png" if count == 1 else f"image_{i + 1}.png", base64.b64decode(b64)))
-                break
-            err = error_text(o)
-            if "backend fail" not in err or attempt == 6:
-                if files:
-                    break
-                raise RuntimeError(err)
-            time.sleep(10)
+            # The streamed route first (2.9.29): only it names why an image failed ("Request failed" alone on the plain
+            # route, Tiiny support 21 Dec). Whatever goes wrong with it, the plain route still makes the image.
+            if attempt == 0:
+                b64, why = image_streamed(jid, body)
+            else:
+                b64 = None
+            if b64 is None:
+                code, o = call_named("POST", "/v1/images/generations", body, 3600)
+                data = o.get("data") if isinstance(o, dict) else None
+                if code < 300 and data:
+                    b64 = data[0].get("b64_json") or ""
+                    if not b64:
+                        raise RuntimeError("The Tiiny sent no image back.")
+                else:
+                    err = error_text(o)
+                    if "backend fail" not in err or attempt == 6:
+                        if files:
+                            break
+                        # The streamed route's reason where it gave one: the plain route says only "Request failed".
+                        raise RuntimeError(image_fail_said(why if why and why != "unknown" else err))
+                    time.sleep(10)
+                    continue
+            files.append(save_file(jid, "image.png" if count == 1 else f"image_{i + 1}.png", base64.b64decode(b64)))
+            break
     return {"files": files}, f"{len(files)} image{'s' if len(files) != 1 else ''}"
+
+
+def image_stream_body(body):
+    """The plain route's body for /v1/image/generate/stream: width and height instead of size, no previews asked."""
+    try:
+        w, h = (int(x) for x in str(body.get("size", "")).lower().split("x"))
+    except ValueError:
+        return None
+    b = {k: v for k, v in body.items() if k not in ("size", "n", "response_format")}
+    b.update(width=w, height=h, stream_return_steps=[])
+    return b
+
+
+def image_streamed(jid, body):
+    """One image by the streamed route: (its base64, None), or (None, the reason it gave or None) for the plain
+    route. Nothing is raised for a failure here: how the Tiiny takes this request isn't tested, so the plain route,
+    which made every image until 2.9.28, is always asked before a job fails."""
+    target = (config().get("tiiny") or {}).get("url", "")
+    b = image_stream_body(body)
+    if b is None or target in IMAGE_STREAM_MISSING:
+        return None, None
+    code, r = call("POST", "/v1/image/generate/stream", dict(b, app_id=APP_ID), 3600, stream=True)
+    image, failed, event = None, None, "message"
+    try:
+        if code in (404, 405):
+            IMAGE_STREAM_MISSING.add(target)
+            log("The Tiiny has no streamed image route: images go by the plain route")
+            return None, None
+        if code >= 300:
+            log(f"Streamed image route: HTTP {code}: {r.read(300).decode('utf-8', 'replace')}; the plain route is asked")
+            return None, None
+        for raw in r:
+            check_stop(jid, step_ok=False)
+            line = raw.decode("utf-8", "replace").strip()
+            if line.startswith("event:"):
+                event = line[6:].strip()
+                continue
+            if not line.startswith("data:"):
+                continue
+            try:
+                o = json.loads(line[5:].strip())
+            except ValueError:
+                continue
+            kind = event if event != "message" else (o.get("event") or o.get("type") or o.get("status") or "")
+            event = "message"
+            if kind == "completed":
+                image = str(o.get("image") or "").split("base64,")[-1] or None
+            elif kind == "error" or o.get("status") == "error":
+                e = o.get("error")
+                failed = (e.get("message") if isinstance(e, dict) else None) or (e if isinstance(e, str) and not e.startswith("{") else None) \
+                    or o.get("message") or o.get("detail") or "unknown"
+                log(f"Streamed image route said: {line[5:].strip()[:300]}")
+    finally:
+        r.close()
+        r.tr_conn.close()
+        with LOCK:
+            JOB_CONNS.discard(r.tr_conn)
+    if image and len(image) > 100:
+        return image, None
+    return None, (str(failed) if failed and "backend fail" not in str(failed).lower() else None)
+
+
+def image_fail_said(reason):
+    """As the app's imageFailSaid: the reasons known to come from a full NPU get what to do."""
+    if any(k in reason.lower() for k in ("upload tcim tensor failed", "load hmm model failed")):
+        return (f"{reason}. The NPU's memory was probably too full for this image: unload a model, or Unload all and load "
+                "the models again, then try once more.")
+    return reason
 
 
 def run_video(j, say):

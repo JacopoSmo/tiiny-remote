@@ -358,7 +358,7 @@ internal fun MakeMoreCard(hold: MakeHold, onYes: () -> Unit, onNo: () -> Unit) {
 
 /**
  * ■ Stopped, but the Tiiny still writes the stopped answer (5.8.22): said under the chat; after a minute, ■ Interrupt
- * on the Tiiny (tap twice) ends every task there. The models stay loaded.
+ * on the Tiiny (tap twice) ends every chat answer there. The models stay loaded.
  */
 @Composable
 internal fun StoppedButStill(chat: String) {
@@ -381,8 +381,8 @@ internal fun StoppedButStill(chat: String) {
             if (askNas) ScaledAlertDialog(
                 onDismissRequest = { askNas = false },
                 title = { Text("Interrupt on the Tiiny?") },
-                text = { Text("The NAS is running \"${nasJob ?: "a job"}\". Interrupting ends every task on the Tiiny, that job's current answer too; the job goes on with its next step, and the models stay loaded.") },
-                confirmButton = { StopButton(onClick = { askNas = false; StopCheck.interrupt(ctx) }, text = "Interrupt", note = "End every task on the Tiiny now, the NAS job's current answer too") },
+                text = { Text("The NAS is running \"${nasJob ?: "a job"}\". Interrupting ends every chat answer on the Tiiny, that job's current answer too; the job goes on with its next step, and the models stay loaded. Images, video, OCR and 3D go on.") },
+                confirmButton = { StopButton(onClick = { askNas = false; StopCheck.interrupt(ctx) }, text = "Interrupt", note = "End every chat answer on the Tiiny now, the NAS job's current answer too") },
                 dismissButton = { TextButton(onClick = { askNas = false }) { BtnLabel("Cancel", symbol = "✕", note = "Leave the Tiiny as it is") } },
             )
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
@@ -390,7 +390,7 @@ internal fun StoppedButStill(chat: String) {
                 if (secs >= 60 && nasJob != null) DangerButton("Interrupt on the Tiiny", onClick = { askNas = true }, symbol = "■",
                     note = "Stop it on the Tiiny now; asks first, as the NAS is running a job there")
                 else if (secs >= 60) DangerButton("Interrupt on the Tiiny", onClick = { StopCheck.interrupt(ctx) }, symbol = "■", twice = true,
-                    asks = "Tap again: ends every task on the Tiiny", note = "Stop it on the Tiiny now; ends everything running there")
+                    asks = "Tap again: ends every chat answer on the Tiiny", note = "Stop it on the Tiiny now; ends every chat answer running there")
             }
         }
     }

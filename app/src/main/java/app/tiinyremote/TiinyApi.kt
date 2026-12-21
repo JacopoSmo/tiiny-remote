@@ -179,14 +179,46 @@ const val NPU_MARGIN = 1.0
 object RealShare {
     private val KNOWN = mapOf("flux-3-image-klein" to 36.0)
 
-    /** The share to reckon with: the known real one if larger than [said]. */
-    fun of(id: String, said: Double?): Double? = KNOWN[id.substringAfterLast('/')]?.let { maxOf(it, said ?: 0.0) } ?: said
+    /**
+     * The shares the Model Store lists now, by model id (5.8.86). Tiiny support, 21 Dec: an installed model keeps the
+     * share recorded when it was installed (Qwen3-Embedding-0.6B 1%, the Store 2%; flux-3-image-klein 22%, the
+     * Store 36%) until it is installed again. The larger of the two is reckoned with.
+     */
+    private val store = java.util.concurrent.ConcurrentHashMap<String, Double>()
+
+    /** The Store's list, read (MainViewModel.loadStore). */
+    fun fromStore(list: List<StoreModel>) {
+        list.forEach { m -> m.npuUsage?.takeIf { it > 0 }?.let { store[m.id] = it } }
+    }
+
+    internal fun forgetStore() = store.clear()
+
+    internal fun storeSays(id: String): Double? = store[id] ?: store.entries.firstOrNull { it.key.substringAfterLast('/') == id.substringAfterLast('/') }?.value
+
+    /** The share to reckon with: the known real one, or the Store's newer one, if larger than [said]. */
+    fun of(id: String, said: Double?): Double? {
+        val more = listOfNotNull(KNOWN[id.substringAfterLast('/')], storeSays(id)).maxOrNull() ?: return said
+        return maxOf(more, said ?: 0.0)
+    }
+
+    /**
+     * "the Store now lists 36%" for an installed model registered at less (5.8.86); null when they agree or the
+     * Store isn't read. Reinstalling picks the new share up.
+     */
+    fun storeNote(id: String, said: Double?): String? {
+        val s = storeSays(id) ?: return null
+        return if (said != null && s > said + 0.5) "the Store now lists ${Math.round(s)}%" else null
+    }
 
     /** How much more than it registers ([said]) the model takes; 0 for every model not known to take more. */
     fun extra(id: String, said: Double?): Double = ((of(id, said) ?: 0.0) - (said ?: 0.0)).coerceAtLeast(0.0)
 
     /** "really about 36%" for a model known to take more than the [said] it registers; null for every other (5.8.55). */
-    fun note(id: String, said: Double?): String? = if (extra(id, said) > 0) "really about ${Math.round(of(id, said) ?: 0.0)}%" else null
+    fun note(id: String, said: Double?): String? = when {
+        storeNote(id, said) != null && KNOWN[id.substringAfterLast('/')]?.let { it <= (storeSays(id) ?: 0.0) } != false -> storeNote(id, said)
+        extra(id, said) > 0 -> "really about ${Math.round(of(id, said) ?: 0.0)}%"
+        else -> null
+    }
 
     /** The extra of all of [loaded] (id → registered share) together. */
     fun extra(loaded: Map<String, Double>): Double = loaded.entries.sumOf { extra(it.key, it.value) }
@@ -209,6 +241,8 @@ data class Plan(
     val marginTaken: Boolean = false,
     /** What the Tiiny says the model is right now ("downloaded", "loading", "running"), from the same answer. */
     val targetStatus: String? = null,
+    /** What the Tiiny says its candidate to unload is right now (5.8.86: it offered one still loading). */
+    val candidateStatus: String? = null,
 )
 
 /**
@@ -667,29 +701,7 @@ class TiinyApi(private val url: String, private val key: String) {
             }
             throw e
         }
-        val cand = p.optJSONObject("candidate")
-        var candId = cand?.optString("model_id")?.takeIf { it.isNotEmpty() }
-        if (candId == null) {
-            // Some answers list the models to unload as an array instead.
-            val arr = p.optJSONArray("model_id")
-            if (arr != null && arr.length() > 0) candId = arr.optString(0)
-        }
-        val required = p.optDouble("npu_required").takeIf { !it.isNaN() }
-        val available = p.optDouble("npu_available").takeIf { !it.isNaN() }
-        // The NPU full to the last percent: the Tiiny says it fits, but the load hangs (Arete 56% into 56% free failed
-        // four times on 2 Dec; with 62% free it loaded at once). So it needs NPU_MARGIN to spare.
-        val tight = !p.optBoolean("unload_required", false) && required != null && available != null && available - required < NPU_MARGIN
-        return Plan(
-            unloadRequired = p.optBoolean("unload_required", false) || tight,
-            npuRequired = required,
-            npuAvailable = if (tight) available!! - NPU_MARGIN else available,
-            candidateId = candId,
-            candidateName = (cand?.optString("fullname")?.takeIf { it.isNotEmpty() } ?: candId)
-                ?.substringAfterLast('/'),
-            candidateNpu = cand?.optDouble("npu_usage")?.takeIf { !it.isNaN() },
-            marginTaken = tight,
-            targetStatus = p.optJSONObject("target_model")?.optString("status")?.takeIf { it.isNotBlank() },
-        )
+        return parsePlan(p)
     }
 
     // ---------- the Model Store and downloads (the Tiiny downloads over its own Wi-Fi) ----------
@@ -904,7 +916,8 @@ class TiinyApi(private val url: String, private val key: String) {
         invalidate()
     }
 
-    /** Ends every task the Tiiny is working on, whoever asked; the models stay loaded (TiinyOS's "interrupt all"). */
+    /** Ends every chat answer the Tiiny is writing, whoever asked; the models stay loaded (TiinyOS's "interrupt all").
+     * Only chat answers: images, video, OCR, 3D and downloads go on (Tiiny support, 21 Dec 2026). */
     fun interruptAll() {
         ok(call("POST", "/api/v1/models/interrupt_all", JSONObject(), 30))
         invalidate()
@@ -935,4 +948,32 @@ fun modelType(type: String, id: String = ""): String = when {
     type == "ASR" -> "Transcribe (ASR)"
     type == "Image-to-Text" && !id.contains("DocLayout", true) -> "Read text (OCR)"
     else -> type
+}
+
+/** The Tiiny's answer of unload_candidate as a [Plan] (5.8.86: apart, so it can be tested). */
+internal fun parsePlan(p: JSONObject): Plan {
+    val cand = p.optJSONObject("candidate")
+    var candId = cand?.optString("model_id")?.takeIf { it.isNotEmpty() }
+    if (candId == null) {
+        // Some answers list the models to unload as an array instead.
+        val arr = p.optJSONArray("model_id")
+        if (arr != null && arr.length() > 0) candId = arr.optString(0)
+    }
+    val required = p.optDouble("npu_required").takeIf { !it.isNaN() }
+    val available = p.optDouble("npu_available").takeIf { !it.isNaN() }
+    // The NPU full to the last percent: the Tiiny says it fits, but the load hangs (Arete 56% into 56% free failed
+    // four times on 2 Dec; with 62% free it loaded at once). So it needs NPU_MARGIN to spare.
+    val tight = !p.optBoolean("unload_required", false) && required != null && available != null && available - required < NPU_MARGIN
+    return Plan(
+        unloadRequired = p.optBoolean("unload_required", false) || tight,
+        npuRequired = required,
+        npuAvailable = if (tight) available!! - NPU_MARGIN else available,
+        candidateId = candId,
+        candidateName = (cand?.optString("fullname")?.takeIf { it.isNotEmpty() } ?: candId)
+            ?.substringAfterLast('/'),
+        candidateNpu = cand?.optDouble("npu_usage")?.takeIf { !it.isNaN() },
+        marginTaken = tight,
+        targetStatus = p.optJSONObject("target_model")?.optString("status")?.takeIf { it.isNotBlank() },
+        candidateStatus = cand?.optString("status")?.takeIf { it.isNotBlank() },
+    )
 }

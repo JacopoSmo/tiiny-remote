@@ -22,6 +22,7 @@ fun MainViewModel.loadStore() {
         try {
             val list = withContext(Dispatchers.IO) { api().store() }
             _state.update { it.copy(store = list.sortedBy { m -> m.name.lowercase() }) }
+            RealShare.fromStore(list) // the Store's newer shares are reckoned with (5.8.86)
             readDownloads()
         } catch (e: Exception) {
             _state.update { it.copy(storeError = e.message ?: "The Model Store didn't answer.") }

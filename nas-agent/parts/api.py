@@ -211,7 +211,8 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 runs = load(RUNS_F, [])
             # Each app sees its own results (results from before 1.5 are the normal app's).
-            return self.reply(200, {"runs": [r for r in runs if r.get("app", "normal") == CTX.app]})
+            # "running" (2.9.29): the automations working right now, so the app can show them and offer ■ Stop.
+            return self.reply(200, {"runs": [r for r in runs if r.get("app", "normal") == CTX.app], "running": running_runs(CTX.app)})
         if path == "/telemetry":
             q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             try:
@@ -437,6 +438,10 @@ class Handler(BaseHTTPRequestHandler):
             if done == "not-chat":
                 return self.reply(409, {"error": "Answer now works for a chat job writing one answer"})
             return self.reply(200 if done else 404, {"ok": True})
+        m = re.fullmatch(r"/run/([\w-]{1,64})/stop", path)
+        if m:
+            # ■ Stop for a run on the NAS (2.9.29): nothing of it is kept, models it unloaded come back.
+            return self.reply(200 if stop_run(CTX.app, m.group(1)) else 404, {"ok": True})
         m = re.fullmatch(r"/run/([\w-]{1,64})", path)
         if not m:
             return self.reply(404, {"error": "not found"})

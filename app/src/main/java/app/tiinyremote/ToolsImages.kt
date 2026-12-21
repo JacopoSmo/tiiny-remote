@@ -116,10 +116,31 @@ fun Tools.imageBody(model: String, prompt: String, negative: String, size: Strin
     return body
 }
 
+/**
+ * The model making an image for Create right now (5.8.86), for ■ Stop: the Tiiny goes on making an image whose request
+ * was closed, and only unloading its model ends it (Tiiny support, 21 Dec; "interrupt all" ends chat answers only).
+ */
+internal object ImageNow {
+    @Volatile var model: String? = null
+}
+
 fun Tools.image(
     c: DeviceClient, store: ResultStore, model: String, prompt: String, negative: String,
     size: String, steps: Int?, seed: Long?, sources: List<String>, p: Progress,
     count: Int = 1, guidance: Double? = null, previewEvery: Int = 0,
+): ResultEntry {
+    ImageNow.model = model
+    try {
+        return imageNow(c, store, model, prompt, negative, size, steps, seed, sources, p, count, guidance, previewEvery)
+    } finally {
+        ImageNow.model = null
+    }
+}
+
+private fun Tools.imageNow(
+    c: DeviceClient, store: ResultStore, model: String, prompt: String, negative: String,
+    size: String, steps: Int?, seed: Long?, sources: List<String>, p: Progress,
+    count: Int, guidance: Double?, previewEvery: Int,
 ): ResultEntry {
     val body = imageBody(model, prompt, negative, size, steps, guidance, sources)
     val n = count.coerceIn(1, 4)
@@ -183,15 +204,103 @@ fun Tools.image(
 /** A read the Tiiny ended with HTTP 5xx after at least this many seconds counts as given up on (96 and 97 s measured). */
 internal const val OCR_GAVE_UP_S = 90
 
+/**
+ * When Unlimited-Ocr gets an image in parts (5.8.86), by its shape. Tiiny support, 21 Dec: it cuts an image into
+ * tiles; 318×1023 gave 30 tiles and 3,377 tokens, over its 3,072, answered only as "Request failed"; 318×400 was read
+ * in 13 s. Both figures fit tiles of 448 on an image brought to 1,344 wide (3 × 10 and 3 × 4 tiles), so the shape
+ * decides, not the size: this is reckoned from those two figures, not said by Tiiny. An image more than
+ * [OCR_WHOLE_UP_TO] times as tall as wide is read in parts no taller than [OCR_PART_SHAPE] times their width (the shape
+ * that was read); any other image whole, as before.
+ */
+internal const val OCR_WHOLE_UP_TO = 2.0
+internal const val OCR_PART_SHAPE = 1.25
+
+/** Is [model] the reader that needs tall images in parts (Unlimited-Ocr)? */
+internal fun readsInParts(model: String) = model.substringAfterLast('/').contains("unlimited-ocr", ignoreCase = true)
+
+/**
+ * Where to cut an image [w]×[h] into parts: the rows the parts end at (the last is [h]). One part unless it is more
+ * than [OCR_WHOLE_UP_TO] times as tall as wide. Each cut goes to the evenest row ([evenness]: lower is a gap between
+ * lines of text) within the last fifth of the part, so a line of text isn't cut through.
+ */
+internal fun ocrCuts(w: Int, h: Int, evenness: (Int) -> Double = { 0.0 }): List<Int> {
+    if (w <= 0 || h <= 0 || h <= w * OCR_WHOLE_UP_TO) return listOf(h)
+    val rows = (w * OCR_PART_SHAPE).toInt().coerceAtLeast(16)
+    val cuts = ArrayList<Int>()
+    var from = 0
+    while (h - from > rows) {
+        val end = from + rows
+        val look = (end - rows / 5).coerceAtLeast(from + 1)
+        val cut = (end downTo look).minByOrNull { evenness(it) } ?: end // the lowest of equally even rows
+        cuts += cut
+        from = cut
+    }
+    cuts += h
+    return cuts
+}
+
+/** [image] (a data URI) in parts for [ocrCuts], each a JPEG data URI; the whole one when it fits or can't be read. */
+private fun ocrParts(image: String): List<String> {
+    val bytes = runCatching { Tools.unb64(image.substringAfter("base64,", image)) }.getOrNull() ?: return listOf(image)
+    val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return listOf(image)
+    val w = bmp.width
+    val h = bmp.height
+    if (ocrCuts(w, h).size == 1) return listOf(image)
+    // A row's evenness: the spread of its brightness, read at most 200 points across.
+    val step = (w / 200).coerceAtLeast(1)
+    fun evenness(y: Int): Double {
+        var sum = 0.0
+        var sq = 0.0
+        var n = 0
+        var x = 0
+        while (x < w) {
+            val px = bmp.getPixel(x, y.coerceIn(0, h - 1))
+            val v = (((px shr 16) and 255) + ((px shr 8) and 255) + (px and 255)) / 3.0
+            sum += v; sq += v * v; n++
+            x += step
+        }
+        val mean = sum / n
+        return sq / n - mean * mean
+    }
+    val parts = ArrayList<String>()
+    var from = 0
+    for (cut in ocrCuts(w, h, evenness = ::evenness)) {
+        val part = android.graphics.Bitmap.createBitmap(bmp, 0, from, w, cut - from)
+        val out = java.io.ByteArrayOutputStream()
+        part.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, out)
+        parts += "data:image/jpeg;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+        from = cut
+    }
+    return parts
+}
+
 /** Reads the text in a picture with an OCR model (Image-to-Text). */
 fun Tools.ocr(c: DeviceClient, store: ResultStore, model: String, image: String, p: Progress): ResultEntry {
+    // Unlimited-Ocr: a big image in parts (5.8.86), read one after the other and joined.
+    if (readsInParts(model)) {
+        val parts = ocrParts(image)
+        if (parts.size > 1) {
+            ApiLog.add("${short(model)}: the image is read in ${parts.size} parts (it refuses an image much taller than it is wide)", "Create")
+            val texts = parts.mapIndexed { i, part ->
+                check(p)
+                p.update("Reading part ${i + 1} of ${parts.size}", i * 100 / parts.size)
+                ocrOne(c, model, part, p)
+            }
+            return ResultEntry(store.newId(), "ocr", "Text from image", emptyList(), readable(texts.joinToString("\n"), model).trim(), model, System.currentTimeMillis())
+        }
+    }
+    return ResultEntry(store.newId(), "ocr", "Text from image", emptyList(), readable(ocrOne(c, model, image, p), model).trim(), model, System.currentTimeMillis())
+}
+
+/** One read of [image]: its text (not yet made readable). */
+private fun Tools.ocrOne(c: DeviceClient, model: String, image: String, p: Progress): String {
     p.update("Reading the text", null)
     // A model known to answer through the chat route is asked there at once (5.8.57), and only there (5.8.58): a
     // timeout or a model that isn't loaded is that route's answer, and asking the other route first would only add
     // its refusal and a second wait. Only "this model doesn't do chat" sends it back to the usual way.
     if (Learnt.ocrByChat(model)) {
         try {
-            return ResultEntry(store.newId(), "ocr", "Text from image", emptyList(), readable(ocrByChat(c, model, image), model).trim(), model, System.currentTimeMillis())
+            return ocrByChat(c, model, image)
         } catch (e: MediaException) {
             if (!e.message.orEmpty().contains("does not support", ignoreCase = true)) throw e
             Learnt.setOcrByChat(model, false)
@@ -225,11 +334,10 @@ fun Tools.ocr(c: DeviceClient, store: ResultStore, model: String, image: String,
     if (text == null && r.code >= 500) {
         val took = (System.currentTimeMillis() - asked) / 1000
         throw MediaException(r.error() + " (HTTP ${r.code} from /v1/ocr after $took s" + (NpuRoom.measured(Stats.npuMemNow())?.let { "; the Tiiny measured $it used just then" } ?: "") + ")." +
-            if (took >= OCR_GAVE_UP_S) " The Tiiny has ended reads after about 97 seconds while the model was still working: seen with Unlimited-Ocr, which read only short texts in time. A faster reading model (PP-OCRv6-Medium) read the same photo in seconds." else "")
+            if (took >= OCR_GAVE_UP_S) " Unlimited-Ocr refuses an image that gives it too many tiles (Tiiny support, 21 Dec); the app sends it a very tall image in parts. A faster reading model (PP-OCRv6-Medium) read the same photo in seconds." else "")
     }
     if (text == null) throw MediaException(r.error())
-    val id = store.newId()
-    return ResultEntry(id, "ocr", "Text from image", emptyList(), readable(text, model).trim(), model, System.currentTimeMillis())
+    return text
 }
 
 /**

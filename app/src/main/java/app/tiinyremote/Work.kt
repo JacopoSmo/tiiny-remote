@@ -145,6 +145,7 @@ object Work {
     /** Notes a request to [path] for the model in [body] while [block] runs. */
     fun <T> track(path: String, body: JSONObject?, block: () -> T): T {
         val model = body?.optString("model").orEmpty()
+        LoadStream.noteBeside(model) // beside a load still under way: said (5.8.86)
         // Inside a job: the request is part of it (and tells it its model, if the job didn't know yet).
         if (held.get() != null) {
             this.model(model)

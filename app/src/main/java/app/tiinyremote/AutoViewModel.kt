@@ -116,7 +116,7 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
         if (_conn.value.nasReady && asking?.isActive != true && (force || now - askedAt > 5_000)) asking = viewModelScope.launch {
             askedAt = now
             _nasRuns.value = try {
-                withContext(Dispatchers.IO) { NasAgent.runs(_conn.value) }.also { runsFailed = false }
+                withContext(Dispatchers.IO) { NasAgent.runs(_conn.value) }.also { runsFailed = false; _nasRunning.value = NasAgent.runningNow.orEmpty() }
             } catch (e: Exception) {
                 // The read itself is quiet: a failure goes to the log once, when it starts failing.
                 if (!runsFailed) ApiLog.add("NAS agent: the results couldn't be read (${e.message})", "Automate", isProblem = true)
@@ -190,20 +190,28 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 // Shown on its card while the NAS works; its result appears under Results by itself (checked every 10 s,
-                // at most 16 minutes: an automation's own limit is 15).
+                // at most 16 minutes: an automation's own limit is 15). Every 2 s once ■ Stop was pressed (5.8.86).
                 _running.update { it + (a.id to "Running on the NAS…") }
                 // For ⏳: said by kind and name, its model marked (the Tiiny lists the NAS's work without saying what).
                 val noted = Work.note("NAS agent", "${if (a.kind == "agent") "Agent" else "Process"}: ${a.name.ifBlank { "unnamed" }} is running", "automations", a.model)
                 try {
-                    repeat(96) {
-                        kotlinx.coroutines.delay(10_000)
+                    val end = System.currentTimeMillis() + 16 * 60_000L
+                    while (System.currentTimeMillis() < end) {
+                        val stopping = _running.value[a.id] == STOPPING
+                        kotlinx.coroutines.delay(if (stopping) 2_000 else 10_000)
                         val runs = try {
                             withContext(Dispatchers.IO) { NasAgent.runs(_conn.value) }
                         } catch (e: Exception) {
-                            return@repeat
+                            continue
                         }
                         _nasRuns.value = runs
+                        _nasRunning.value = NasAgent.runningNow.orEmpty()
                         if (runs.any { it.automationId == a.id && it.id !in before }) return@launch
+                        // Stopped (5.8.86): the NAS no longer lists it as running, and keeps nothing of it.
+                        if (stopping && NasAgent.runningNow?.contains(a.id) == false) {
+                            _note.value = "\"${a.name.ifBlank { "Automation" }}\" stopped on the NAS. Nothing of it is kept."
+                            return@launch
+                        }
                     }
                     // No result in that time: said (5.8.84). The card's line just went.
                     _note.value = nasRunLate(a.name)
@@ -229,12 +237,46 @@ class AutoViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** ■ Stop for a run on the phone (5.8.83): nothing of it is kept; models unloaded for it come back. */
+    /** ■ Stop for a run on the phone (5.8.83), or on the NAS (5.8.86, agent 2.9.29): nothing of it is kept; models unloaded for it come back. */
     fun stopRun(a: Automation) {
-        if (a.where != "phone" || a.id !in _running.value) return
-        _running.update { it + (a.id to "Stopping…") }
+        if (a.where == "nas") {
+            if (!canStopOnNas()) return
+            val tracked = a.id in _running.value
+            _running.update { it + (a.id to STOPPING) }
+            viewModelScope.launch {
+                val was = try {
+                    withContext(Dispatchers.IO) { NasAgent.stopRun(_conn.value, a.id) }
+                } catch (e: Exception) {
+                    _note.value = "Couldn't stop it on the NAS: ${e.message}"
+                    if (tracked) _running.update { it + (a.id to "Running on the NAS…") } else _running.update { it - a.id }
+                    return@launch
+                }
+                ApiLog.add("Automation \"${a.name}\": ■ Stop sent to the NAS" + if (was) "" else " (it had ended already)", "Automate")
+                if (!was) _note.value = "\"${a.name.ifBlank { "Automation" }}\" had ended already on the NAS."
+                // One the app didn't start itself (started by its schedule): its line goes once the NAS no longer lists it.
+                if (!tracked) {
+                    repeat(30) {
+                        kotlinx.coroutines.delay(2_000)
+                        runCatching { withContext(Dispatchers.IO) { NasAgent.runs(_conn.value) } }.onSuccess { _nasRuns.value = it }
+                        _nasRunning.value = NasAgent.runningNow.orEmpty()
+                        if (NasAgent.runningNow?.contains(a.id) != true) { _running.update { it - a.id }; return@launch }
+                    }
+                    _running.update { it - a.id }
+                }
+            }
+            return
+        }
+        if (a.id !in _running.value) return
+        _running.update { it + (a.id to STOPPING) }
         AutoRunner.stop(a.id)
     }
+
+    /** Can a run on the NAS be stopped: the agent has "stop_run" (2.9.29). */
+    fun canStopOnNas(): Boolean = NasAgent.featuresKnown(_conn.value)?.contains("stop_run") == true
+
+    private val _nasRunning = MutableStateFlow<Set<String>>(emptySet())
+    /** The automations the NAS says are running now (agent 2.9.29), also those its schedule started. */
+    val nasRunning: StateFlow<Set<String>> = _nasRunning.asStateFlow()
 
     private val _hidden = MutableStateFlow<Set<String>>(emptySet())
     /** Results deleted a moment ago: hidden at once, gone for good after a few seconds unless Undo. */
@@ -419,5 +461,8 @@ internal fun changedBy(before: List<Automation>, now: List<Automation>): List<Au
 }
 
 /** What is said when a run started on the NAS showed no result while the app checked for it. */
+/** A run's line while its ■ Stop is under way. */
+internal const val STOPPING = "Stopping…"
+
 internal fun nasRunLate(name: String) =
     "No result from the NAS for \"${name.take(40).ifBlank { "unnamed" }}\" after 16 minutes. If it still comes, it shows under Results; Connectors has the NAS agent's log."

@@ -504,7 +504,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.28"
+    const val NEWEST = "2.9.29"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)
@@ -665,11 +665,29 @@ object NasAgent {
         call(c, "POST", "/run/$id")
     }
 
+    /** ■ Stop for a run on the NAS (agent 2.9.29, "stop_run"): true when it was running and is being stopped. */
+    fun stopRun(c: Connectors, id: String): Boolean = try {
+        call(c, "POST", "/run/$id/stop")
+        true
+    } catch (e: MediaException) {
+        if (e.message?.contains("HTTP 404") == true) false else throw e
+    }
+
+    /** The automations running on the NAS at the last [runs] (agent 2.9.29); null for an older agent or before asking. */
+    @Volatile var runningNow: Set<String>? = null
+        private set
+
     fun runs(c: Connectors): List<AutoRun> {
         val (_, t) = call(c, "GET", "/runs", log = false) // a routine read: only refusals go to the log
-        val a = JSONObject(t).optJSONArray("runs") ?: JSONArray()
-        return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> AutoRun.from(o, "nas") } }
+        val o = JSONObject(t)
+        runningNow = runningOf(o)
+        val a = o.optJSONArray("runs") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { r -> AutoRun.from(r, "nas") } }
     }
+
+    /** The "running" list of the agent's /runs answer; null when it has none (an agent before 2.9.29). */
+    internal fun runningOf(o: JSONObject): Set<String>? =
+        o.optJSONArray("running")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }.toSet() }
 }
 
 /**

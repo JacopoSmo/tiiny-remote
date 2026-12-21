@@ -645,11 +645,22 @@ fun AppRoot(vm: MainViewModel) {
                     "${sw.targetName} needs ${pct(sw.plan.npuRequired)} of the NPU, but only " +
                         "${pct(sw.plan.npuAvailable)} is free" +
                         // Said, or the figures don't add up against the list (5.8.55).
-                        (if (sw.real > 0) " (reckoned with ${pct(sw.real)} more than the Tiiny registers: flux-3-image-klein takes about 36%, not 22%)" else "") +
-                        ". Unload $victimText to make room?"
+                        (if (sw.real > 0) " (reckoned with ${pct(sw.real)} more than the Tiiny registers: the Store lists newer shares, and flux-3-image-klein takes about 36%)" else "") +
+                        ". Unload $victimText to make room?" +
+                        // Said (5.8.86): on 21 Dec agreeing broke off DaisyRose-27B-Turbo's load twice, unsaid.
+                        (if (sw.stillLoading.isNotEmpty()) "\n\n${sw.stillLoading.joinToString(" and ")} ${if (sw.stillLoading.size > 1) "are" else "is"} still loading: " +
+                            "unloading breaks the load off. ⏳ Wait lets it finish first and then asks again." else "")
                 )
             },
-            confirmButton = { TextButton(onClick = { vm.confirmSwap() }) { BtnLabel("Unload & load", symbol = "⇅", note = "Unload what the Tiiny named, then load the new model") } },
+            confirmButton = {
+                // Side by side, wrapping when words are shown (three buttons with Cancel).
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
+                    if (sw.stillLoading.isNotEmpty()) TextButton(onClick = { vm.waitThenLoad() }) {
+                        BtnLabel("Wait", symbol = "⏳", note = "Let the model that is loading finish (up to 4 minutes), then try this load again")
+                    }
+                    TextButton(onClick = { vm.confirmSwap() }) { BtnLabel("Unload & load", symbol = "⇅", note = "Unload what the Tiiny named, then load the new model") }
+                }
+            },
             dismissButton = { TextButton(onClick = { vm.cancelSwap() }) { BtnLabel("Cancel", symbol = "✕") } },
         )
     }

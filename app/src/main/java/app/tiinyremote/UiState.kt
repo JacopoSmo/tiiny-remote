@@ -21,6 +21,8 @@ data class PendingSwap(
     val targetId: String, val targetName: String, val plan: Plan, val victims: List<ModelInfo> = emptyList(),
     /** What the models really take beyond what they register (percent of the NPU), already off the plan's free room. */
     val real: Double = 0.0,
+    /** Of what would be unloaded, the models still loading (5.8.86): unloading one breaks its load off. */
+    val stillLoading: List<String> = emptyList(),
 )
 
 /**
