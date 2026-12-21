@@ -232,7 +232,10 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         // While choosing: what to do now (always). Otherwise an explanation (Settings → Display → Explanations).
         if (pickedEntries.isNotEmpty()) Text("Tap entries to add or remove them. Analyse, Share and Copy use only the chosen ones.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val today = java.time.LocalDate.now()
+        // Read again every half minute: over midnight "Today" becomes "Yesterday" without leaving the page.
+        val today by androidx.compose.runtime.produceState(java.time.LocalDate.now()) {
+            while (true) { kotlinx.coroutines.delay(30_000); value = java.time.LocalDate.now() }
+        }
         Box(Modifier.fillMaxWidth().weight(1f)) {
         LazyColumn(Modifier.fillMaxSize(), state = logList, verticalArrangement = Arrangement.spacedBy(Space.tight)) {
             item(key = "top", contentType = "top") { top() }

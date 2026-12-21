@@ -32,7 +32,7 @@ object WhatsNew {
         "5.8.85" to listOf(
             Item("📅", "Days in the log", "Activity → Log shows a heading where the day changes, and keeps the day of the top entry at the top right. A shared, copied or analysed log carries a line per day.", "activity", "Activity"),
             Item("■", "Your own Stop is no \"dropped\" load", "A job stopped while its model was loading made the log say the Tiiny had stopped loading it. The app now knows its own unloads, a job's too.", "models", "Models"),
-            Item("⏳", "Room is made after a load under way", "A job that needs room now waits for a model that is still loading (up to 4 minutes), then decides. Before, smaller models went out beside a helper that was loading.", "models", "Models"),
+            Item("⏳", "Room is made after a load under way", "A job that needs room now waits for a model that is still loading (up to 4 minutes in all), then decides. Before, smaller models went out beside a helper that was loading.", "models", "Models"),
             Item("⇅", "Unload & load is said in the log", "Agreeing to unload a model for another in \"Not enough NPU room\" writes a line: which model went, for which, and that you chose it.", "activity", "Activity"),
             Item("🛡", "Tighter at the edges", "A previewed page connects live only to sites you allowed. The look-alike Wi-Fi check knows IPv6. Save to phone removes an image's hidden details. The release notes list the rest.", "code", "Code"),
             Item("🔑", "A secret the phone can't open can be forgotten", "Connectors names a stored secret this phone can no longer open and offers to forget it. Emptying its field kept it since 5.8.84.", "automations", "Automate"),

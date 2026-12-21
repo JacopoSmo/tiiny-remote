@@ -73,6 +73,9 @@ class StepThreeTest {
         assertEquals("example.com", blockedLiveSite("Refused to connect to 'wss://www.example.com:8443/' because it violates the document's Content Security Policy."))
         assertNull(blockedLiveSite("Uncaught TypeError: x is not a function"))
         assertNull(blockedLiveSite("WebSocket connection to 'wss://echo.websocket.org/' failed")) // not the rule's doing
+        // A refused plain ws:// with a site already allowed: the rule quoted in the line names that site, which isn't asked about.
+        assertNull(blockedLiveSite("Refused to connect to 'ws://192.168.45.47/ws' because it violates the following Content Security Policy directive: \"connect-src 'self' file: data: blob: http: https: wss://cdn.jsdelivr.net:* wss://www.cdn.jsdelivr.net:*\"."))
+        assertEquals("echo.websocket.org", blockedLiveSite("Connecting to 'wss://echo.websocket.org/' violates the following Content Security Policy directive: \"connect-src 'self' https: wss://cdn.jsdelivr.net:*\". The action has been blocked."))
     }
 
     // 21 Dec 09:47: Improve prompt was stopped while Qwen-Image-2.1-PE-T2I loaded, and the log said the Tiiny had stopped loading it.
@@ -102,6 +105,14 @@ class StepThreeTest {
         assertEquals(listOf("Qwen/Qwen3.5-9B", "d3/lite", "nvidia/parakeet"), Tools.othersLoading(run, "Qwen/Qwen-Image-2.1-PE-T2I"))
         assertEquals(emptyList<String>(), Tools.othersLoading(JSONObject("""{"instances":{"running":[{"model_id":"a/A","status":"running","progress":100}]}}"""), "b/B"))
         assertEquals(emptyList<String>(), Tools.othersLoading(JSONObject("{}"), "b/B"))
+    }
+
+    // A model the Tiiny keeps listed as pending: waited for once (4 minutes in all), then not again for half an hour.
+    @Test fun aLoadThatDidNotArriveIsNotWaitedForAgainAtOnce() {
+        assertTrue(Tools.worthWaiting(null, 1_797_851_040_000))
+        assertFalse(Tools.worthWaiting(1_797_851_040_000, 1_797_851_040_000 + 5 * 60_000))
+        assertTrue(Tools.worthWaiting(1_797_851_040_000, 1_797_851_040_000 + 30 * 60_000))
+        assertEquals(240_000L, Tools.OTHERS_WAIT_MS)
     }
 
     // 21 Dec 11:57: Parakeet went out for Qwen3.5-9B with no line in the log.

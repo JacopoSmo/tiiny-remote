@@ -309,23 +309,37 @@ object Tools {
 
     /**
      * Before room is made (5.8.85): a model that is still loading (the helper, an Always ready model, one you tapped)
-     * is waited for, up to 4 minutes each. Until then room was reckoned beside it: its share already counted as
+     * is waited for, up to 4 minutes in all. Until then room was reckoned beside it: its share already counted as
      * taken, but it couldn't be chosen to go, so smaller models went instead (21 Dec: five, for one helper loading).
-     * Once it is there, the one room order decides with it. A load that fails or takes longer isn't waited for.
+     * Once it is there, the one room order decides with it. A load that fails or takes longer isn't waited for, and
+     * one that didn't arrive in that time isn't waited for again for half an hour (a model the Tiiny keeps listed as
+     * pending would cost every job those minutes).
      */
     private fun waitForOtherLoads(c: DeviceClient, target: String, p: Progress) {
         val loading = runCatching { othersLoading(c.request("GET", "/api/v1/models/running", null, 15, log = false).json(), target) }.getOrDefault(emptyList())
+        val until = System.currentTimeMillis() + OTHERS_WAIT_MS
         for (id in loading) {
+            val left = until - System.currentTimeMillis()
+            if (!worthWaiting(gaveUpOn[id], System.currentTimeMillis()) || left < 3_000) continue
             ApiLog.add("${short(target)}: waiting for ${short(id)}, which is still loading, before room is made", "Models")
             p.update("Waiting for ${short(id)}: it is still loading", null)
             try {
-                waitLoaded(c, id, p, 240_000)
+                waitLoaded(c, id, p, left)
+                gaveUpOn.remove(id)
             } catch (e: MediaException) {
                 check(p) // stopped by you: passed on
+                if (e.message?.endsWith(NOT_FINISHED) == true) gaveUpOn[id] = System.currentTimeMillis()
                 ApiLog.add("${short(target)}: no longer waiting for ${short(id)} (${e.message})", "Models")
             }
         }
     }
+
+    internal const val OTHERS_WAIT_MS = 240_000L
+    internal const val GAVE_UP_MS = 30 * 60_000L
+    /** id → when a wait for its load ran out. */
+    private val gaveUpOn = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** Wait for another model's load? Not when a wait for it ran out less than half an hour ago. */
+    internal fun worthWaiting(gaveUpAt: Long?, now: Long): Boolean = gaveUpAt == null || now - gaveUpAt >= GAVE_UP_MS
 
     /**
      * Loads `target`, unloading what must go to make room (as little as possible). Returns what it unloaded.

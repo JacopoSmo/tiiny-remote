@@ -874,7 +874,9 @@ internal fun previewCsp(sites: Collection<String>): String {
  */
 internal fun blockedLiveSite(consoleLine: String): String? {
     if (!consoleLine.contains("Content Security Policy", ignoreCase = true)) return null
-    val url = Regex("(?i)wss://[^\\s'\"<>]+").find(consoleLine)?.value ?: return null
+    // Only the address the browser names as refused, the first in quotes: the line also quotes the rule, which lists
+    // the sites already allowed (a refused plain ws:// then asked about one of those, again after each Allow).
+    val url = Regex("'([^']+)'").find(consoleLine)?.groupValues?.get(1)?.takeIf { it.startsWith("wss://", ignoreCase = true) } ?: return null
     return SiteConsent.host("https://" + url.substring(6)).ifBlank { null }
 }
 

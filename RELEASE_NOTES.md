@@ -24,7 +24,7 @@ From the log of 21 Dec:
   knew of its own unloads. Now every unload the app sends is known for a minute, a job's too.
 - **Room is made after a load under way.** The helper was loading when a job made room 7 s later. Its share already
   counted as taken, but it could not be chosen to go, so five small models went instead. A job now waits for a
-  model that is still loading (up to 4 minutes each; the log says so), then decides by the one room order.
+  model that is still loading (up to 4 minutes in all; the log says so), then decides by the one room order.
 - **"Unload & load" is said in the log.** Agreeing in the window "Not enough NPU room" unloaded a model with no
   line saying who did it or why. The log now names the model, the one it made room for, and that you chose it.
 
