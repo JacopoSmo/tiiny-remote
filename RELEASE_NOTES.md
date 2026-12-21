@@ -7,8 +7,24 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.25** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.26** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.82 (with NAS agent 2.9.26)
+
+Two things from the night of 20 Dec.
+
+- **The Quality set before stays in the statistics.** Two night tests (12 models and 1) were sent at 18:22 for the
+  Quality set made at 12:44; at 18:26 a newer set replaced it, and their results showed in no table (only under
+  "Last three tests"). Quality statistics now show a table for the set before the current one too, titled "(the set
+  before)", with its time when both carry the same day. Only the last one before: older sets stay stored, out of the
+  tables. Results of a set replaced before this version show as well; its tasks are named as in the current set.
+- **The night's report counts every job that finished** (NAS agent). The phone brings a finished night job in and deletes it
+  on the NAS. When it did so before the night's end, the agent's report counted that job as nothing: on 20 Dec two
+  jobs finished, the agent said "0 job(s) finished", and neither the "Night shift" push nor its report in
+  Automate → Results came. The agent now notes each night job when it ends and reports from that note. A job you
+  take out with ✕ still isn't counted. The results themselves were never lost: they were on the phone.
+- Update the NAS agent to **2.9.26** (Automate → Connectors → Set up NAS, step 5).
 
 ## What's new in 5.8.81
 

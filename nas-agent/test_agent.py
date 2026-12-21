@@ -787,6 +787,43 @@ class NightShift(unittest.TestCase):
         self.assertEqual(FakeTiiny.running, {"Q/Embed"})
 
 
+    def test_report_counts_jobs_the_phone_took_already(self):
+        # 20 Dec: two night jobs finished, the phone brought both in and deleted them on the NAS before the morning
+        # step, which then said "0 job(s) finished" and sent no push (2.9.26).
+        import datetime as dt
+        h = dt.datetime.now(agent.zone()).hour
+        setup_app(night={"on": True, "from": h, "to": (h + 1) % 24})
+        a = job("chat", {"model": "Q/Big", "prompt": "hi"}, when="night")
+        b = job("chat", {"model": "Q/Big", "prompt": "hello"}, when="night")
+        agent.run_job(a)
+        agent.run_job(b)
+        agent.delete_job(a["id"])                                   # brought in by the phone
+        agent.delete_job(b["id"])
+        with mock.patch.object(agent, "notify") as pushed:
+            agent.morning("normal")
+        pushed.assert_called_once()
+        self.assertIn("2 of 2 job(s) done", pushed.call_args[0][1])
+        runs = agent.load(agent.RUNS_F, [])
+        self.assertEqual(runs[0]["name"], "Night shift")
+        self.assertEqual(runs[0]["text"].count("✓"), 2)
+        self.assertEqual(agent.load(agent.NIGHT_F, {}), {})         # the night is closed
+
+    def test_a_job_taken_out_while_running_is_not_reported(self):
+        import datetime as dt
+        h = dt.datetime.now(agent.zone()).hour
+        setup_app(night={"on": True, "from": h, "to": (h + 1) % 24})
+        j = job("chat", {"model": "Q/Big", "prompt": "hi"}, when="night")
+        def taken_out(job_, say):                                   # ✕ while it runs
+            agent.JOB_STOP[j["id"]] = "delete"
+            return {}, "an answer"
+        with mock.patch.dict(agent.RUNNERS, {"chat": taken_out}):
+            agent.run_job(j)
+        self.assertFalse(any(x["id"] == j["id"] for x in agent.jobs_all()))  # gone from the queue
+        with mock.patch.object(agent, "notify") as pushed:
+            agent.morning("normal")
+        pushed.assert_not_called()
+        self.assertEqual(agent.load(agent.RUNS_F, []), [])
+
     def test_nothing_finished_means_no_notice(self):
         import datetime as dt
         h = dt.datetime.now(agent.zone()).hour

@@ -167,11 +167,28 @@ def _run_job(j):
                     lst = load(JOBS_F, [])
                     save(JOBS_F, [x for x in lst if x.get("id") != jid])
                 remove_job_files(jid)
+            elif night and status != "queued":
+                night_note(app, jid, j, status, summary)
         except OSError as e:
             log(f"Job {jid}: its state couldn't be saved ({e}); is the NAS's disk full?")
         JOB_STOP.pop(jid, None)
         with LOCK:
             JOB_CONNS.clear()
+
+
+def night_note(app, jid, j, status, summary):
+    """A night job that ended is noted in the night's record (2.9.26): the phone may bring it in and delete it here
+    before the morning's report, which then still counts it (20 Dec: two finished, "0 job(s) finished", no push)."""
+    with LOCK:
+        nights = load(NIGHT_F, {})
+        n = nights.get(app)
+        if not isinstance(n, dict):
+            return
+        done = [d for d in (n.get("done") or []) if isinstance(d, dict) and d.get("id") != jid]
+        done.append({"id": jid, "title": j.get("title") or "", "kind": j.get("kind") or "", "status": status,
+                     "summary": summary})
+        n["done"] = done
+        save(NIGHT_F, nights)
 
 
 def morning(app):
@@ -189,7 +206,11 @@ def morning(app):
     load_back(n.get("before") or [])
     listed = [j for j in jobs_all() if j.get("id") in set(n.get("jobs") or [])]
     # Finished this night: a job cut off by the night's end waits again and is counted with those that wait (2.9.12).
-    done = [j for j in listed if j.get("status") not in ("queued", "running")]
+    # Those noted when they ended count too, also once the phone has brought them in and deleted them here (2.9.26);
+    # a job you took out with ✕ is never noted.
+    noted = [d for d in (n.get("done") or []) if isinstance(d, dict) and d.get("id")]
+    ids = {d["id"] for d in noted}
+    done = noted + [j for j in listed if j.get("status") not in ("queued", "running") and j.get("id") not in ids]
     if done:
         def sign(j):
             # A stop is a stop, not a failure.

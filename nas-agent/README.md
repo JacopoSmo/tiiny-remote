@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.25
+# Tiiny Remote NAS agent 2.9.26
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,12 +69,19 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.25#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.26#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
 
-What 2.9.25 changes (with app 5.8.76):
+What 2.9.26 changes (with app 5.8.82):
+
+- **The night's report counts every job that finished:** a night job is noted in the night's record when it ends.
+  The phone may bring it in and delete it on the NAS before the night is over; the report and its push still count
+  it. Until 2.9.25 such jobs counted as nothing: on 20 Dec two finished, the log said "0 job(s) finished", and no
+  push came. A job you take out with ✕ is not counted, as before.
+
+What 2.9.25 changed (with app 5.8.76):
 
 - **A load that hung costs the right model:** when a job's model doesn't finish loading beside the others, the agent
   unloads one other model and tries once more. That model is now the first in the one room order (the helper, then

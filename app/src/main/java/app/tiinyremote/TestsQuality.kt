@@ -30,8 +30,8 @@ internal fun Tests.loadSets(): List<QualitySet> = try {
 /** The sets to choose for a test, by rising complexity (5.8.78, a named exception to A–Z): Quick check, the Reference, the current Quality set. */
 fun Tests.taskSets(): List<QualitySet> = listOf(QualityMath.QUICK_SET, QualityMath.REFERENCE_SET) + _sets.value
 
-/** The sets in the statistics, as the three levels: Quick check, Reference, Quality. */
-fun Tests.statSets(): List<QualitySet> = listOf(QualityMath.QUICK_SET, QualityMath.REFERENCE_SET) + _sets.value +
+/** The sets in the statistics, as the three levels: Quick check, Reference, Quality, and the Quality set before the current one (5.8.82). */
+fun Tests.statSets(): List<QualitySet> = listOf(QualityMath.QUICK_SET, QualityMath.REFERENCE_SET) + _sets.value + listOfNotNull(setBefore()) +
     // The first Reference and its quick check (until 5.8.26), while results of theirs are kept.
     listOf(QualityMath.QUICK_1_SET, QualityMath.REFERENCE_1_SET).filter { old -> _qualityHistory.value.any { it.set == old.id } }
 
@@ -51,6 +51,43 @@ fun Tests.chosenTaskSet(): QualitySet = (prefs.getString("quality_set", QualityM
  */
 internal fun Tests.freshBase(): QualitySet? = chosenTaskSet().id.let { id -> _sets.value.firstOrNull { it.id == id } } ?: _sets.value.firstOrNull()
 
+/**
+ * The Quality set before the current one, while results of it are kept (5.8.82): a test queued with the old tasks
+ * lands on it, and it showed in no table once a newer set came (20 Dec: two night tests of 13 models out of sight).
+ * Kept when a newer set replaces it; for a set replaced before 5.8.82 its tasks come from its results, named as in
+ * the current set where the id is the same. Its title says it is the one before (with the time when both share a day).
+ */
+internal fun Tests.setBefore(): QualitySet? = beforeSet(
+    _sets.value.firstOrNull(),
+    prefs.getString("quality_set_before", null)?.let { runCatching { QualityMath.setFrom(JSONObject(it)) }.getOrNull() },
+    _qualityHistory.value,
+)
+
+/** [setBefore] without the phone's storage: [now] the current set, [stored] the one kept as before, [history] the results. */
+internal fun beforeSet(now: QualitySet?, stored: QualitySet?, history: List<QualityRecord>): QualitySet? {
+    val ids = setOf(QualityMath.QUICK, QualityMath.REFERENCE, QualityMath.QUICK_1, QualityMath.REFERENCE_1, now?.id)
+    val set = stored?.takeIf { b -> b.id !in ids && history.any { it.set == b.id } } ?: run {
+        val recs = history.filter { it.set !in ids }
+        val id = recs.maxByOrNull { it.at }?.set ?: return null
+        val names = (now?.tasks.orEmpty() + QualityGen.tasks(0L)).associate { it.id to it.title }
+        val taskIds = recs.filter { it.set == id }.flatMap { it.perTask.keys }.distinct()
+        QualitySet(id, "Quality", id.removePrefix("fresh").toLongOrNull() ?: 0L, "", taskIds.map { QualityTask(it, names[it] ?: it, "", "") })
+    }
+    val day = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH)
+    val zone = java.time.ZoneId.systemDefault()
+    // A set rebuilt from its results has no title of its own: its date from its id, as a set's title has it.
+    val title = if (set.title == "Quality" && set.made > 0) "Quality, " + java.time.Instant.ofEpochMilli(set.made).atZone(zone).format(day) else set.title
+    val time = if (set.made > 0 && now != null && title == now.title) " " + java.time.Instant.ofEpochMilli(set.made).atZone(zone)
+        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", java.util.Locale.ENGLISH)) else ""
+    return set.copy(title = "$title$time (the set before)")
+}
+
+/** Before a new Quality set replaces the current one: the current one is kept as the set before (5.8.82). */
+internal fun Tests.keepSetBefore(newId: String) {
+    val old = _sets.value.firstOrNull() ?: return
+    if (old.id != newId) prefs.edit().putString("quality_set_before", QualityMath.setJson(old).toString()).apply()
+}
+
 fun Tests.chooseTaskSet(id: String) = prefs.edit().putString("quality_set", id).apply()
 
 /**
@@ -62,6 +99,7 @@ fun Tests.addFreshSet(tasks: List<QualityTask>, by: String): QualitySet {
     val day = java.time.Instant.ofEpochMilli(made).atZone(java.time.ZoneId.systemDefault())
         .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH))
     val set = QualitySet("fresh$made", "Quality, $day", made, by, tasks.filter { it.check.isBlank() } + QualityGen.tasks(made))
+    keepSetBefore(set.id)
     val list = listOf(set)
     prefs.edit().putString("quality_sets", JSONArray(list.map { QualityMath.setJson(it) }).toString())
         .putString("quality_set", set.id).remove("fresh_queued").apply()
@@ -530,6 +568,7 @@ internal fun Tests.addFreshPart(tasks: List<QualityTask>, by: String, ids: List<
         if (fresh) replaced else replaced.filter { it.check.isBlank() } + QualityGen.tasks(now))
     // The parts of one update name the set they renew: the newer set counts as that one too.
     val root = prefs.getString("fresh_parent_${base.id}", null)?.takeIf { fresh } ?: base.id
+    keepSetBefore(set.id)
     prefs.edit().putString("quality_sets", JSONArray(listOf(QualityMath.setJson(set))).toString())
         .putString("quality_set", set.id).putString("fresh_parent_${set.id}", root).remove("fresh_queued").apply()
     _sets.value = listOf(set)
