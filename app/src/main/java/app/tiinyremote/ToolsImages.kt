@@ -235,7 +235,9 @@ internal fun ocrCuts(w: Int, h: Int, evenness: (Int) -> Double = { 0.0 }): List<
         cuts += cut
         from = cut
     }
-    cuts += h
+    // A last strip shorter than a fifth of a part joins the part before it (5.8.87): a strip of a few rows would be a
+    // read of its own, and one failed read fails the whole. The joined part stays under the shape that is read whole.
+    if (cuts.isNotEmpty() && h - cuts.last() < rows / 5) cuts[cuts.size - 1] = h else cuts += h
     return cuts
 }
 

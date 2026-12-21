@@ -201,6 +201,11 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             val say = remember(history, s.models, chosen, whole) { t.freshSay(writer, s.models) }
             Text(say, style = MaterialTheme.typography.bodySmall)
         }
+    } else if (writer != null) {
+        // No results to rank writers by (5.8.87: with no result of an installed model the button stayed lit and nothing said what
+        // a tap would write, as the Writer menu shows only with a ranking).
+        val say = remember(history, s.models) { t.freshSay(writer, s.models) }
+        Text("No installed model has a Quality result yet, so there is no ranking to choose a writer from. $say", style = MaterialTheme.typography.bodySmall)
     }
     fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) { NasJobState(st, "fresh"); QueueLink() } }
     // Written on the phone: a stop of its own (it had none; the model wrote on for minutes).
@@ -227,7 +232,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             },
             enabled = chosen.isNotEmpty() && judge != null,
             modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).hint("Each chosen model answers the tasks in turn; a grader marks them"),
-        ) { Text("▶ " + (if (quick) "Quick check" else "Quality test") + ": ${chosen.size} model${if (chosen.size != 1) "s" else ""}") }
+        ) { BtnLabel((if (quick) "Quick check" else "Quality test") + ": " + count(chosen.size, "model"), symbol = SIGN_PLAY, tag = "${chosen.size}") }
     }) {
         TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊", note = "All quality results so far, model by model") }
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the quality test asks")) {
@@ -467,7 +472,7 @@ internal fun QualityResultsDialog(st: StudioViewModel, onClose: () -> Unit) {
         title = { StatsTitle("Quality statistics", st, installedOnly, onClose) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-                if (all.isEmpty()) Text("No quality test yet: tick the models above and tap Test.", style = MaterialTheme.typography.bodyMedium)
+                if (all.isEmpty()) Text("No quality test yet: choose models above and start the Quality test or the Quick check.", style = MaterialTheme.typography.bodyMedium)
                 // Per level (grades compare only within one set of tasks): each model's latest grade, a column per task.
                 val beforeId = st.tests.setBefore()?.id // read once for the window (5.8.83)
                 for (set in st.tests.statSets()) {

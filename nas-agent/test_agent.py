@@ -3643,6 +3643,22 @@ class Agent2929(unittest.TestCase):
                 agent.make_images("j", {"body": {"size": "512x512"}}, lambda m: None)
         self.assertIn("upload TCIM tensor failed. The NPU's memory was probably too full", str(e.exception))
 
+    def test_the_log_names_the_route_an_image_came_by(self):
+        # 2.9.30: the log of 21 Dec (NAS image done in 205 s) couldn't tell which route had made it.
+        setup_app()
+        png = base64.b64encode(b"\x89PNG" + b"0" * 200).decode()
+        lines = []
+        with mock.patch.object(agent, "log", lines.append), mock.patch.object(agent, "save_file", lambda j, n, d: n):
+            with mock.patch.object(agent, "image_streamed", lambda j, b: (png, None)):
+                agent.make_images("j", {"body": {"size": "512x512"}}, lambda m: None)
+            with mock.patch.object(agent, "image_streamed", lambda j, b: (None, "stream_return_steps must not be empty")), \
+                    mock.patch.object(agent, "call_named", lambda *a, **k: (200, {"data": [{"b64_json": png}]})):
+                agent.make_images("j", {"body": {"size": "512x512"}}, lambda m: None)
+        self.assertEqual(lines, [
+            "Image 1 of 1 came by the streamed route",
+            "Image 1 of 1 came by the plain route (the streamed one said: stream_return_steps must not be empty)",
+        ])
+
     def test_backend_fail_just_after_a_load_is_asked_again(self):
         answers = [agent.Warming("xh2a backend fail"), agent.Warming("xh2a backend fail"), {"content": "ok"}]
         slept = []

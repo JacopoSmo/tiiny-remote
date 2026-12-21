@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.87" to listOf(
+            Item("🎓", "The Test page tidied", "No fixed model names or old figures in \"Which model for what?\", start buttons that follow Labels, one time estimate, one dash.", "test", "Test"),
+            Item("✦", "New Quality set says what it will write", "With no results yet the button stayed lit and nothing said what a tap would do.", "test", "Test"),
+            Item("🔍", "Reading model: OCR first", "Translate → Photo lists the reading models first, then the chat models that see images under their own heading.", "translate", "Translate"),
+            Item("🖼", "The NAS says which route made an image", "Its log names the streamed or the plain route. Needs NAS agent 2.9.30.", "automations", "Automate"),
+        ),
         "5.8.86" to listOf(
             Item("■", "Stop for automations on the NAS", "A run on the NAS has ■ Stop now, as on the phone: nothing is kept, models come back. Needs NAS agent 2.9.29.", "automations", "Automate"),
             Item("⏳", "Load waits for a load under way", "▶ Load and \"Not enough NPU room\" no longer unload a model that is still loading: ⏳ Wait lets it finish, then asks again.", "models", "Models"),

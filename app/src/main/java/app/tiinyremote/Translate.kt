@@ -44,6 +44,10 @@ import java.util.Locale
 private val LANGUAGES = (TRANSLATE_LANGUAGES + listOf("Arabic", "Greek", "Hindi", "Korean", "Russian", "Swedish", "Turkish", "Ukrainian")).sorted() // A–Z, as every menu (5.8.76)
     .distinct().sorted()
 
+/** Translate → Photo's Reading model menu: [ocr] (Automatic first), then a heading and the [chat] models, if any. */
+internal fun readerMenu(ocr: List<Pair<String, String>>, chat: List<Pair<String, String>>): List<Pair<String, String>> =
+    if (chat.isEmpty()) ocr else ocr + (MENU_HEADING to "Chat models that see images") + chat
+
 /**
  * Translate: typed text, the text in a photo (a menu, a sign), or speech. Text needs a loaded chat model; a photo is
  * read by a chat model that sees images, or an OCR model; speech by the ASR model. Models that must load for it are
@@ -166,7 +170,11 @@ fun TranslateScreen(s: UiState, st: StudioViewModel) {
         // ● loaded, ○ not, as in Chat's and Code's model menus.
         fun menu(of: List<ModelInfo>) = listOf("" to "Automatic") + of.filter { it.id !in s.unavailable }.sortedBy { it.name.lowercase() }
             .map { it.id to (if (it.running) "● " else "○ ") + it.name.substringAfterLast('/') }
-        if (mode == "photo") SettingDropdown("Reading model", menu(s.models.filter { it.isOcr || (it.isChat && it.seesImages) }), reader) { reader = it; st.setSetting("translate.reader", it) }
+        // The reading models (OCR) first, as in Create → OCR, then the chat models that see images under a heading of
+        // their own (5.8.87: all stood in one A–Z list, and the menu looked unlike Create's).
+        if (mode == "photo") SettingDropdown("Reading model", readerMenu(
+            menu(s.models.filter { it.isOcr }), menu(s.models.filter { it.isChat && it.seesImages }).drop(1),
+        ), reader) { reader = it; st.setSetting("translate.reader", it) }
         if (mode == "voice") SettingDropdown("Listening model", menu(s.models.filter { it.isAsr }), listener) { listener = it; st.setSetting("translate.listener", it) }
         SettingDropdown("Translating model", menu(s.models.filter { it.isChat }), translator) { translator = it; st.setSetting("translate.model", it) }
         // The third step (5.8.61): Off first (as it was before), then Automatic and the installed speaking models.

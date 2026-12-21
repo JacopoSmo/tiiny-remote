@@ -136,8 +136,15 @@ object SpeedMath {
     /** How much sooner (in %) two answers finished at once ([par] seconds) than one after the other ([seq] seconds). */
     fun gain(seq: Double, par: Double) = (1 - par / seq) * 100
 
-    fun f(v: Double): String = if (v.isNaN()) "–" else String.format(Locale.ROOT, "%.1f", v)  // "–" (5.8.31): copied lines printed "NaN"
+    fun f(v: Double): String = if (v.isNaN()) "—" else String.format(Locale.ROOT, "%.1f", v)  // "—" (5.8.31: copied lines printed "NaN"; 5.8.87: the same dash as the tables)
     fun pct(v: Double) = "${Math.round(v)}%"
+
+    /**
+     * About how many minutes one pair's speed test takes with [runs] runs: one estimate for a single pair and a batch
+     * (5.8.87: the page gave runs × 2 for one pair and runs × 3 + 2 a pair for a batch). The one measured figure: 6
+     * pairs took 4,378 s on the NAS on 20 Dec, 12 minutes a pair (its number of runs isn't in the log).
+     */
+    fun pairMinutes(runs: Int): Long = runs * 3L + 2
 
     /** The text for a gain: worth it, a little, none, or slower. */
     fun verdictWord(p: Double): String = when {

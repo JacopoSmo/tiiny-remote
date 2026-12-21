@@ -140,26 +140,25 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.section)) {
                 Text("Two kinds of chat models", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Dense, like Qwen3.8-27B: uses all its 27 billion parameters for every word. Usually more careful on " +
-                        "hard reasoning, but on the Tiiny it writes only about 10 to 15 tokens (word pieces) a second.",
+                    "Dense: uses all its parameters for every word (a \"27B\" model: 27 billion). Usually more careful on " +
+                        "hard reasoning, but slower to write.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    "Mixture of experts (MoE), like the 35B-A3B models or gpt-oss-20b: holds 20–35 billion parameters " +
-                        "but uses only about 3–4 billion per word (\"A3B\" = 3 billion active). It knows about as much, " +
-                        "writes 1.5–2.3× faster (about 23 tokens a second on your Tiiny), but can be less thorough on long, " +
-                        "tricky reasoning. Marked \"MoE\" in Models, with a filter of its own.",
+                    "Mixture of experts (MoE): holds as many parameters or more, but uses only a few billion per word " +
+                        "(\"A3B\" = 3 billion active). It knows about as much and writes clearly faster, but can be less " +
+                        "thorough on long, tricky reasoning. Marked \"MoE\" in Models, with a filter of its own.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text("How to use them", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "• Everyday chat, web search, summaries, quick drafts: an A3B model.\n" +
-                        "• Hard problems, careful writing, analysis you want double-checked: the dense 27B.\n" +
-                        "• Helper: a small model that answers without thinking first, like Qwen3-4B-Instruct (25% NPU). It " +
-                        "names chats and condenses long ones in about 20 s. gpt-oss-20b writes faster but thinks first, so " +
-                        "a helper job takes it about twice as long. It also condenses web pages, but only when it's clearly " +
-                        "faster than the chat model (see below).\n" +
-                        "• Both fit beside any main model: 27B + Qwen3-4B about 77%, an A3B + Qwen3-4B about 74% of the NPU.",
+                    "• Everyday chat, web search, summaries, quick drafts: a MoE model.\n" +
+                        "• Hard problems, careful writing, analysis you want double-checked: a dense model.\n" +
+                        "• Helper: a small model that answers without thinking first. It names chats and condenses long " +
+                        "ones. A model that always thinks first takes longer for the same helper job. It also condenses " +
+                        "web pages, but only when it's clearly faster than the chat model (see below).\n" +
+                        "• Which models, and how fast on your Tiiny: 👍 in Models names the recommended ones, and " +
+                        "📊 Statistics here shows what your own tests measured.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text("What the speed test measures", style = MaterialTheme.typography.titleMedium)
@@ -204,7 +203,7 @@ internal fun ModelChoiceInfo(onClose: () -> Unit) {
                         "averaged, the spread is shown, and the rules apply to the average, so one lucky or unlucky run " +
                         "doesn't decide. Clear outliers (far from the others, e.g. a hiccup on the Tiiny) are left out: " +
                         "1 of 3 or 4 runs, up to 2 of 5, so at least 3 always count. A short pause comes before every " +
-                        "measurement. History keeps every test, to compare pairs and models over time.",
+                        "measurement. 📊 Statistics keeps the newest 400 results, to compare pairs and models over time.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text("What it sends, word for word", style = MaterialTheme.typography.titleMedium)
