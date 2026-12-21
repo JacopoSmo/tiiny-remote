@@ -102,6 +102,12 @@ class TestPageTidyTest {
         assertEquals(17L, SpeedMath.pairMinutes(5))
     }
 
+    // 318 wide: parts of 397 rows. 804 rows left a strip of 10 as a read of its own; it joins the part before.
+    @Test fun aLastStripJoinsThePartBefore() {
+        assertEquals(listOf(397, 804), ocrCuts(318, 804))
+        assertEquals(listOf(397, 794, 1023), ocrCuts(318, 1023)) // 229 rows left: a part of its own, as on 21 Dec
+    }
+
     @Test fun notMeasuredIsOneDash() {
         assertEquals("—", SpeedMath.f(Double.NaN))
         assertEquals("23.4", SpeedMath.f(23.44))

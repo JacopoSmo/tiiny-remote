@@ -202,10 +202,10 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
             Text(say, style = MaterialTheme.typography.bodySmall)
         }
     } else if (writer != null) {
-        // No results to rank writers by (5.8.87: with every result deleted the button stayed lit and nothing said what
+        // No results to rank writers by (5.8.87: with no result of an installed model the button stayed lit and nothing said what
         // a tap would write, as the Writer menu shows only with a ranking).
         val say = remember(history, s.models) { t.freshSay(writer, s.models) }
-        Text("No Quality results yet, so there is no ranking to choose a writer from. $say", style = MaterialTheme.typography.bodySmall)
+        Text("No installed model has a Quality result yet, so there is no ranking to choose a writer from. $say", style = MaterialTheme.typography.bodySmall)
     }
     fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) { NasJobState(st, "fresh"); QueueLink() } }
     // Written on the phone: a stop of its own (it had none; the model wrote on for minutes).
