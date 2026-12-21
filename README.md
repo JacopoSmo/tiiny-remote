@@ -91,7 +91,9 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   press moves one message, entry or result, two quick presses go to the top or the end.
   **Alerts** (Settings → In the background): heat above a mark, and the NPU above or below a mark for a set time
   (work started, work ended), your own work left out unless you want it. The NAS agent (2.9.20) watches and tells by
-  ntfy, also with the app closed, and Telemetry marks each alarm; without it the phone watches while the app is open.
+  ntfy, also with the app closed, and Telemetry marks each alert; without it the phone watches while the app is open.
+  If the agent hasn't answered for 3 minutes, the phone tells the alerts until it does (heat with the app open or
+  Stay connected on, the NPU's load with the app open), and the log says so.
 - **App updates:** Check for updates and Update app in Settings (the browser downloads the new version; open it to
   install), plus an optional daily check with a notification.
 - **VPN:** automatic WireGuard switching (on away from home, off at home, within seconds of the Wi-Fi coming or going), 🛡 in the status bar while it's on, VPN on/off and where you are in the status panel, and an offer to turn it on when the Tiiny is offline away from home; another app's VPN (e.g.
@@ -194,8 +196,13 @@ and the NAS login for the SSH unlock fallback.
   never contains your content (chat answers, text read from documents, transcripts): only its size.
 - "Done" notifications show only "Tiiny Remote: a job is done" on the lock screen; their text appears once unlocked.
 - Cancelling a download asks first and never deletes an installed model.
-- The Tiiny only speaks plain HTTP, so use the app on your home network or through WireGuard.
-- Unofficial: the Tiiny endpoints come from community notes and may change with firmware updates.
+- The Tiiny only speaks plain HTTP, so use the app on your home network or through WireGuard. Inside your home
+  network that means unencrypted: the API key goes with every request, the Tiiny's password goes to it when the app
+  unlocks it, and chats and images go as they are. Anyone who can listen on that network could read them; through
+  WireGuard the tunnel encrypts them on the way home. The NAS agent's link is encrypted and pinned either way.
+- Unofficial: where Tiiny's developer pages (dev.tiiny.ai) describe a route, the app follows them (loading a model
+  with its reason, model logs, what happens when NPU memory is short). The rest (unlocking, the "busy" answers,
+  some media routes) comes from community projects and notes, and may change with firmware updates.
 
 ## Licence
 
