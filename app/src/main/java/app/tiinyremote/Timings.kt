@@ -72,6 +72,13 @@ object Timings {
     }
 
     /** The middle and quartiles of [values] (quartiles between two figures by their distance); null: no figure. */
+    /** [model] was updated (5.8.96): its runs of every kind go; what the NAS agent told before doesn't come back. */
+    fun forget(model: String) {
+        for (k in runs.keys.filter { it.substringAfter('|') == model }) { runs.remove(k); late.remove(k) }
+        seenNas[model] = System.currentTimeMillis()
+        save()
+    }
+
     fun spread(values: List<Double>): Spread? {
         val v = values.filter { it.isFinite() }.sorted()
         if (v.isEmpty()) return null
@@ -147,7 +154,8 @@ object Timings {
         for (model in o.keys()) {
             val a = o.optJSONArray(model) ?: continue
             val rows = (0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { it.optLong(0) to it.optDouble(1) }.sortedBy { it.first }
-            val since = seenNas[model] ?: 0L
+            // Nor a load from before the model's figures started afresh (5.8.96): the agent may still hold those.
+            val since = maxOf(seenNas[model] ?: 0L, ModelFresh.since(model))
             for ((at, secs) in rows) if (at > since) {
                 note("load", model, secs)?.let { ApiLog.add(said("Loading on the NAS's request", model, it) { v -> "${Math.round(v)} s" }, "Models", isProblem = true) }
                 seenNas[model] = at

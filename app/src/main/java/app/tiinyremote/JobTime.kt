@@ -25,6 +25,8 @@ object JobTime {
             (if (checked) "quality-checked" else "quality") to ((spec.optJSONArray("models")?.length() ?: 1) * n).toDouble()
         }
         "temperature", "decision", "memory", "reuse" -> kind to (spec.optJSONArray("models")?.length() ?: 1).toDouble()
+        // One unit: one model's one direction (its four translations and their grading).
+        "translate" -> kind to ((spec.optJSONArray("models")?.length() ?: 1) * (spec.optJSONArray("langs")?.length() ?: 2).let { it * (it - 1) }).toDouble()
         // Per model (5.8.89): all models shared one average, and a turbo model's 10 s stood beside another's 3 minutes.
         "image" -> perModel("image", spec) to spec.optInt("count", 1).toDouble()
         "video" -> "video" to (spec.optJSONObject("body")?.let { b -> b.optInt("frames", b.optInt("num_frames", 0)).takeIf { it > 0 }?.let { it / 24.0 } ?: b.optString("seconds").toDoubleOrNull() } ?: 5.0)
@@ -68,6 +70,17 @@ object JobTime {
         val n = p.getInt("n_$key", 0)
         val avg = p.getFloat("per_$key", 0f).toDouble()
         p.edit().putFloat("per_$key", (if (n == 0) per else avg + (per - avg) / minOf(n + 1, 5)).toFloat()).putInt("n_$key", n + 1).apply()
+    }
+
+    /**
+     * [m] was updated (5.8.96): the job time kept for it alone goes ("image:Qwen-Image-2.1"); null: every learnt job
+     * time. The notes of jobs still on the NAS stay.
+     */
+    fun forget(ctx: Context, m: ModelInfo?) {
+        val p = prefs(ctx)
+        val short = m?.id?.substringAfterLast('/')
+        val keys = p.all.keys.filter { k -> (k.startsWith("per_") || k.startsWith("n_")) && (short == null || k.substringAfter('_').substringAfter(':', "") == short) }
+        if (keys.isNotEmpty()) p.edit().apply { keys.forEach { remove(it) } }.apply()
     }
 
     /** Seconds per unit of [key] work: learnt, or the first guess. */

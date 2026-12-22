@@ -173,7 +173,7 @@ internal fun ModelMenu(
                         recs.firstOrNull { it.id == m.id }?.let { r ->
                             Text("👍 " + r.why, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
-                        // "Translates" is on every chat model: no news in a chat's model list.
+                        // "Translates" stays out of a chat's model list (until 5.8.95 every chat model carried it).
                         val labels = m.abilities.filter { it != "Translates" } + if (m.isMoE) listOf("MoE") else emptyList()
                         if (labels.isNotEmpty()) {
                             SignText(

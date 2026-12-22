@@ -130,7 +130,7 @@ private fun storeAbilities(m: StoreModel): List<String> = buildList {
     if (m.makesThings) add("Makes things")
     if (m.seesImages) add("Sees images")
     if (m.isChat && codesByName(m.id)) add("Coding")
-    if (m.isChat) add("Translates")
+    if (m.isChat && TranslateTop.has(m.id)) add("Translates")
     addAll(m.supported.filter { it != "Tool Use" && it != "Reasoning" && it != "Prompt Enhance" })
 }.distinct()
 

@@ -62,6 +62,12 @@ object MemLearn {
 
     internal fun forget() = known.clear()
 
+    /** Everything learnt starts afresh, kept so (5.8.96, once). */
+    fun forgetAll() { known.clear(); save() }
+
+    /** [id] was updated (5.8.96): what it took before says nothing about the new version. */
+    fun forgetOne(id: String) { if (known.remove(id) != null) save() }
+
     fun of(id: String): Known? = known[id]
 
     /** The share (percent) to reckon [id] with where it is more than [said] by [MARGIN]; null otherwise. */
@@ -89,7 +95,8 @@ object MemLearn {
         for (id in o.keys()) o.optJSONObject(id)?.let { e ->
             val total = e.optDouble("total_mb")
             val rise = e.optDouble("rise_mb")
-            if (!total.isNaN() && total > 0 && !rise.isNaN() && rise >= 0 && e.optInt("n") >= 2) {
+            // Not what the agent measured before the model was updated (5.8.96; its own figures start afresh too, from 2.9.37).
+            if (!total.isNaN() && total > 0 && !rise.isNaN() && rise >= 0 && e.optInt("n") >= 2 && e.optLong("at") >= ModelFresh.since(id)) {
                 val pct = rise * 100 / total
                 if (known[id]?.nas != pct) { known[id] = (known[id] ?: Known()).copy(nas = pct); changed = true }
             }

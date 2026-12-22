@@ -27,6 +27,9 @@ object TestTime {
     internal val SEED = mapOf(
         "quick" to 36.0, "reference" to 43.0, "quality" to 151.0, "grade" to 46.0,
         "decision" to 60.0, "temperature" to 211.0, "memory" to 90.0, "reuse" to 90.0,
+        // The Translate test (5.8.96), not run yet when this was written: a guess for one translation of one to three
+        // sentences, and for one direction's four marks.
+        "translate" to 8.0, "tgrade" to 25.0,
     )
 
     /** A model whose own loading time the Tiiny doesn't give counts with this (seconds). */
@@ -61,6 +64,20 @@ object TestTime {
         p.edit().putString("$kind|$who", "${next(avg, n, seconds)}|${n + 1}").apply()
     }
 
+    /** The keys that are [m]'s: by its id, by the names its records carry, and the speed pairs it is part of. */
+    internal fun isOf(key: String, id: String, names: Set<String>): Boolean {
+        val who = key.substringAfter('|')
+        return who == id || who in names || (key.startsWith("speed|") && who.split(" + ").any { it in names })
+    }
+
+    /** [m] was updated (5.8.96): what the tests took it is measured again; null: every model's figures go. */
+    fun forget(ctx: Context, m: ModelInfo?) {
+        val p = prefs(ctx)
+        val names = if (m == null) emptySet() else setOf(m.name, m.testKey)
+        val keys = p.all.keys.filter { m == null || isOf(it, m.id, names) }
+        if (keys.isNotEmpty()) p.edit().apply { keys.forEach { remove(it) } }.apply()
+    }
+
     private fun read(s: String?): Pair<Double, Int> {
         val avg = s?.substringBefore('|')?.toDoubleOrNull() ?: return 0.0 to 0
         return avg to (s.substringAfter('|').toIntOrNull() ?: 1)
@@ -85,6 +102,15 @@ object TestTime {
 
     /** One of the tests a model goes through as a whole ("decision", "temperature", "memory"): [ids] in turn. */
     fun models(ctx: Context, kind: String, ids: List<String>): Estimate = reckon(all(ctx, kind), ids, 1.0, SEED[kind] ?: 60.0)
+
+    /**
+     * The Translate test: each of [ids] translates the four texts in [directions] directions and is loaded once; then
+     * [grader] (a model's id) is loaded and marks each model's directions, one request a direction.
+     */
+    fun translate(ctx: Context, ids: List<String>, directions: Int, grader: String?): Estimate {
+        val grading = if (grader == null) 0.0 else LOAD_S + (per(ctx, "tgrade", grader) ?: SEED.getValue("tgrade")) * directions * ids.size
+        return reckon(all(ctx, "translate"), ids, directions * TranslateTexts.LEVELS.size.toDouble(), SEED.getValue("translate"), ids.size * LOAD_S + grading)
+    }
 
     /** The kind a Quality record's time is kept under, by its set. */
     fun qualityKind(set: String): String = when (set) {
@@ -120,6 +146,9 @@ object TestTime {
         val asked = (0 until (ms?.length() ?: 0)).mapNotNull { ms?.optJSONObject(it) }
         return when (kind) {
             "decision", "temperature", "memory", "reuse" -> models(ctx, kind, asked.map { it.optString("id") })
+            "translate" -> (spec.optJSONArray("langs")?.length() ?: 2).let { n ->
+                translate(ctx, asked.map { it.optString("id") }, n * (n - 1), spec.optJSONObject("judge")?.optString("id")?.takeIf { it.isNotBlank() })
+            }
             "quality" -> {
                 val ts = spec.optJSONArray("tasks")
                 val tasks = (0 until (ts?.length() ?: 0)).mapNotNull { ts?.optJSONObject(it) }

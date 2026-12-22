@@ -116,7 +116,7 @@ class Tests(
                     withContext(Dispatchers.IO) { NightShift.submit(app, kind, "night", title, spec) }.also {
                         onSent(it.id)
                         onQueued()
-                        waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else if (flow === _temperature) "temperature" else if (flow === _memory) "memory" else if (flow === _reuse) "reuse" else "quality", it.id)
+                        waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else if (flow === _temperature) "temperature" else if (flow === _memory) "memory" else if (flow === _reuse) "reuse" else if (flow === _translate) "translate" else "quality", it.id)
                     }
                     NightShift.queuedText(app, title, "The results come into the app in the morning.")
                 } catch (e: Exception) {
@@ -205,6 +205,7 @@ class Tests(
                 temperatureStop = false
                 memoryStop = false
                 reuseStop = false
+                translateStop = false
                 NpuGate.testing = false
                 deviceBusy.set(false)
                 Background.set(app, kind, null)
@@ -269,6 +270,7 @@ class Tests(
         "temperature" -> _temperature
         "memory" -> _memory
         "reuse" -> _reuse
+        "translate" -> _translate
         else -> _fresh
     }
 
@@ -621,6 +623,55 @@ class Tests(
         prefs.edit().remove("reuse_history").apply()
         _reuseHistory.value = emptyList()
         ApiLog.add("Reuse statistics: cleared by you (Clear history)", "Test")
+    }
+
+    // ---------- the Translate test (5.8.96) ----------
+
+    internal val _translate = MutableStateFlow<String?>(null)
+    /** The Translate test: "Testing…" while it runs, then one line a model. */
+    val translate: StateFlow<String?> = _translate.asStateFlow()
+
+    @Volatile
+    internal var translateStop = false
+    @Volatile
+    internal var translateClient: DeviceClient? = null
+
+    internal val _translateHistory = MutableStateFlow(
+        runCatching { JSONArray(prefs.getString("translate_history", "[]")) }.getOrDefault(JSONArray()).let { a ->
+            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(TranslateRecord::from) }
+        }.also { TranslateTop.ids = TranslateTest.top(it) },
+    )
+    val translateHistory: StateFlow<List<TranslateRecord>> = _translateHistory.asStateFlow()
+
+    /** Kept: each direction's marks (not what was written: that is in the log). The newest 4,000 directions. */
+    internal fun keepTranslate(list: List<TranslateRecord>) {
+        if (list.isEmpty()) return
+        synchronized(_translateHistory) {
+            val all = (list + _translateHistory.value).take(4000)
+            prefs.edit().putString("translate_history", JSONArray(all.map { it.json() }).toString()).apply()
+            _translateHistory.value = all
+            TranslateTop.ids = TranslateTest.top(all)
+        }
+        // What one translation took the model, and what one direction's grading took the grader: for the estimates.
+        for (r in list) {
+            if (r.marks.isNotEmpty()) TestTime.note(app, "translate", r.id, r.took / r.marks.size)
+            if (r.judgeId.isNotBlank()) TestTime.note(app, "tgrade", r.judgeId, r.gradedS)
+        }
+        noteVersions(list.mapNotNull { r -> (installedModels + knownModels).firstOrNull { it.id == r.id }?.let { "translate:${it.testKey}" to it.versionLabel } }.toMap())
+    }
+
+    fun clearTranslateHistory() {
+        prefs.edit().remove("translate_history").apply()
+        _translateHistory.value = emptyList()
+        TranslateTop.ids = null
+        ApiLog.add("Translate statistics: cleared by you (Clear history)", "Test")
+    }
+
+    /** The Translate test on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */
+    fun translateOnNas(models: List<ModelInfo>, langs: List<String>, judge: ModelInfo, judge2: ModelInfo?, night: Boolean) {
+        if (models.isEmpty() || langs.size < 2) return
+        val title = "Translate test · " + (if (models.size == 1) models[0].name else count(models.size, "model")) + " · " + count(langs.size, "language")
+        onNas(_translate, "translate", title, TranslateTest.spec(models, judge, judge2, langs), night) { translateBatch(models, langs, judge, judge2) }
     }
 
     /** The reuse check of [models] on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */

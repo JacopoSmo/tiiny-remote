@@ -69,7 +69,8 @@ data class ModelInfo(
             if (makesThings) "Makes things" else null,
             if (seesImages) "Sees images" else null,
             if (codes) "Coding" else null,
-            "Translates",
+            // The best three of Test → Translate test; every chat model until a model has a result there (5.8.96).
+            if (TranslateTop.has(id)) "Translates" else null,
         )
 
     /**
@@ -606,7 +607,7 @@ class TiinyApi(private val url: String, private val key: String) {
     fun catalog(): Catalog {
         val k = base + "|" + key.hashCode()
         shared[k]?.let { (at, c) -> if (System.currentTimeMillis() - at < 2_000) return c }
-        return catalogNow().also { shared[k] = System.currentTimeMillis() to it }
+        return catalogNow().also { shared[k] = System.currentTimeMillis() to it; ModelFresh.seen(it.models) }
     }
 
     private fun catalogNow(): Catalog {

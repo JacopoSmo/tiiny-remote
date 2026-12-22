@@ -114,7 +114,7 @@ object WorkText {
         when {
             m.what.startsWith("Chat:") -> "chat"
             m.what.startsWith("Code:") -> "code"
-            listOf("Quality test", "Speed test", "Temperature test", "Decision test", "Memory test", "Reuse check", "Writing a new Quality set", "Reviewing the recommended").any { m.what.startsWith(it) } -> "test"
+            listOf("Quality test", "Speed test", "Temperature test", "Decision test", "Memory test", "Reuse check", "Translate test", "Writing a new Quality set", "Reviewing the recommended").any { m.what.startsWith(it) } -> "test"
             else -> ""
         }
     }

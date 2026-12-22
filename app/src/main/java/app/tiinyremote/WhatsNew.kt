@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.96" to listOf(
+            Item(SIGN_TRANSLATE, "Translate test", "Which models really translate well: short texts of four rising levels, every direction between your languages, graded 0 to 10. The best three carry \"Translates\".", "test", "Test"),
+            Item("⏱", "Measurements follow a model's updates", "When a model was updated, its timings, memory figures and estimates start afresh. Once, with this version, all of them do.", "test", "Test"),
+            Item("🏠", "NAS agent 2.9.37", "It runs the Translate test and starts an updated model's figures afresh. Update it: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
+        ),
         "5.8.95" to listOf(
             Item("✒", "Vectorise", "A new tool: an image redrawn as an editable drawing (SVG). Needs the SVG model from the Store.", "create", "Create"),
         ),

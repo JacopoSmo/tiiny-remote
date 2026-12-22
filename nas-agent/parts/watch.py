@@ -591,6 +591,55 @@ def mem_learnt():
     return out
 
 
+VERSIONS_F = os.path.join(DATA, "versions.json")
+VERSIONS_EVERY_S = 30 * 60
+VERSIONS_SEEN = {"at": 0.0}
+
+
+def versions_changed(kept, now):
+    """The models whose version isn't the one kept for them (a model seen for the first time is none of them)."""
+    return sorted(m for m, v in now.items() if v and kept.get(m) and kept[m] != v)
+
+
+def versions_check(now=None):
+    """A model's kept figures start afresh when the Tiiny lists another version of it (2.9.37): its loading times
+    (loads.json) and what it takes at work (memory.json). 22 Dec 2026: the updated Qwen-Image-2.1 made an image in
+    133 s where the version before took 205 s, and registers 63% of the NPU, before 52%: figures of the old version
+    say nothing about the new one. Asked every half hour (the list the room reckoning reads anyway). Once, the first
+    time: everything kept starts afresh, because no figure so far has a version with it."""
+    now = now or time.time()
+    if now - VERSIONS_SEEN["at"] < VERSIONS_EVERY_S:
+        return []
+    VERSIONS_SEEN["at"] = now - VERSIONS_EVERY_S + 300  # no answer: asked again in five minutes
+    listed = {}
+    for x in tiiny("/api/v1/models/", timeout=30).get("data") or []:
+        if isinstance(x, dict) and (x.get("id") or x.get("model_id")) and isinstance(x.get("version_label"), str) and x["version_label"].strip():
+            listed[x.get("id") or x.get("model_id")] = x["version_label"].strip()
+    VERSIONS_SEEN["at"] = now
+    if not listed:
+        return []
+    kept = load(VERSIONS_F, None)
+    if not isinstance(kept, dict):
+        save(LOADS_F, {})
+        save(MEM_F, {})
+        save(VERSIONS_F, listed)
+        log("Kept loading times and memory figures start afresh once (2.9.37): none of them had its model's version with it. "
+            "From now on a model's figures start afresh when the Tiiny lists another version of it.")
+        return []
+    changed = versions_changed(kept, listed)
+    if changed:
+        loads, mem = load(LOADS_F, {}) or {}, load(MEM_F, {}) or {}
+        for m in changed:
+            loads.pop(m, None)
+            mem.pop(m, None)
+            log(f"{m.split('/')[-1]} was updated (version {kept[m]} → {listed[m]}): its loading times and memory figures start afresh")
+        save(LOADS_F, loads)
+        save(MEM_F, mem)
+    if changed or any(m not in kept for m in listed):
+        save(VERSIONS_F, {**kept, **listed})
+    return changed
+
+
 def telemetry_sample(status=None):
     """One reading of the Tiiny's own status (read-only, one short request) with the temperatures already read.
     [status]: a reading the caller made a moment ago; the Tiiny isn't asked again then."""
@@ -634,6 +683,10 @@ def telemetry_tick(status=None):
     if app is None:
         return
     CTX.app = app  # this thread works for whichever app was last checked: the Tiiny asked is the normal app's first
+    try:
+        versions_check()
+    except Exception:  # noqa: BLE001  (the Tiiny off or locked: asked again in five minutes)
+        pass
     if config().get("telemetry") is False:
         return
     now = time.time()

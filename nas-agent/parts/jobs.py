@@ -19,7 +19,7 @@ NIGHT_F = os.path.join(DATA, "night.json")
 JOB_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
 # Every kind a runner exists for (RUNNERS). "memory" was missing in 2.9.31: the agent refused the memory test as an
 # "unknown kind of job" (22 Dec 2026); a test now holds the two lists together.
-JOB_KINDS = ("temperature", "decision", "speed", "quality", "image", "video", "music", "speech", "chat", "memory", "reuse")
+JOB_KINDS = ("temperature", "decision", "speed", "quality", "image", "video", "music", "speech", "chat", "memory", "reuse", "translate")
 JOB_WAKE = threading.Event()
 JOB_STOP = {}            # job id → "step" (after the current step) or "now"
 JOB_CONNS = set()        # the running job's open connections to the Tiiny (Stop now closes them)
@@ -107,6 +107,8 @@ def kept_words(kind, partial):
         n, what = len(partial.get("raws") or []), "pair"
     elif kind in ("decision", "temperature"):
         n, what = len(partial.get("results") or []), "model"
+    elif kind == "translate":
+        n, what = len(partial.get("results") or []), "graded direction"
     elif kind == "quality":
         raw = partial.get("raw") or {}
         a = sum(1 for x in raw.get("answers") or [] if x.get("text"))
