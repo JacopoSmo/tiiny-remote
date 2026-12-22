@@ -64,7 +64,8 @@ object Timings {
 
     /** Everything forgotten (📊 Timings → Clear history). */
     fun clear() {
-        runs.clear(); late.clear(); seenNas.clear()
+        // What the NAS agent has told so far stays marked as seen: its last ten loads a model would come straight back.
+        runs.clear(); late.clear()
         save()
     }
 
@@ -139,6 +140,7 @@ object Timings {
     /** The NAS agent's loading times (its /status, "loads": model → [[when, seconds], …]): each taken over once. */
     fun fromNas(o: JSONObject?) {
         o ?: return
+        var new = false
         for (model in o.keys()) {
             val a = o.optJSONArray(model) ?: continue
             val rows = (0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { it.optLong(0) to it.optDouble(1) }.sortedBy { it.first }
@@ -146,9 +148,10 @@ object Timings {
             for ((at, secs) in rows) if (at > since) {
                 note("load", model, secs)?.let { ApiLog.add(said("Loading on the NAS's request", model, it) { v -> "${Math.round(v)} s" }, "Models", isProblem = true) }
                 seenNas[model] = at
+                new = true
             }
         }
-        save()
+        if (new) save()
     }
 
     /** "DaisyRose-27B-Turbo, loading: 61 s, 2.4 times its usual (25 s, the middle of 12 runs)." */

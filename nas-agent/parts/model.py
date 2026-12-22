@@ -95,7 +95,7 @@ def room_order(shares, need, helper="", deciders=frozenset(), mains=frozenset(),
     # Among equals (the same share in whole percent, 2.9.32; by name before) the one quickest to load again goes
     # first, one with no measured loading time after the measured ones. [reload]: model -> seconds (load_usual).
     reload = load_usual() if reload is None else reload
-    by_size = lambda k: (-round(shares[k]), reload.get(k, float("inf")), k)  # noqa: E731
+    by_size = lambda k: (-int(shares[k] + 0.5), reload.get(k, float("inf")), k)  # noqa: E731  (halves up, as the app rounds)
     h = helper if helper in shares and helper not in stay else ""
     dec = sorted((k for k in shares if k in deciders and k != h and k not in stay), key=by_size)
     main = sorted((k for k in shares if k in mains and k != h and k not in deciders and k not in stay), key=by_size)
