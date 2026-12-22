@@ -559,13 +559,47 @@ class TranslateTestTest {
         assertEquals(page, TranslateTexts.LANGUAGES)
         assertEquals(19, TranslateTexts.LANGUAGES.size)
         for ((l, texts) in TranslateTexts.TEXTS) {
-            assertEquals(l, TranslateTexts.LEVELS.size, texts.size)
-            assertTrue(l, texts.all { it.text.isNotBlank() && it.key.isNotBlank() && it.text.length < 200 })
+            // Four levels everywhere; a fifth, literary prose, where a passage could be checked against its e-book.
+            assertEquals(l, TranslateTexts.MARKED + if (l in TranslateTexts.PROSE) 1 else 0, texts.size)
+            assertTrue(l, texts.take(TranslateTexts.MARKED).all { it.text.isNotBlank() && it.key.isNotBlank() && it.text.length < 200 && it.source.isBlank() })
+            texts.getOrNull(TranslateTexts.MARKED)?.let { p -> assertTrue(l, p.text.length in 60..420 && "Project Gutenberg e-book" in p.source && p.reviewed) }
             // The plain and the everyday text are never "unreviewed": only the idiom and the hard case can be.
             assertTrue(l, texts[0].reviewed && texts[1].reviewed)
             // The plain text's facts are the same everywhere: 8.15 and platform 3.
             assertTrue(l, "8" in texts[0].text && "15" in texts[0].text && ("3" in texts[0].text || "třetího" in texts[0].text || "третьей" in texts[0].text || "третьої" in texts[0].text))
         }
+    }
+
+    @Test fun elevenLanguagesHaveAPassageOfProse() {
+        assertEquals(listOf("Chinese", "Dutch", "English", "French", "German", "Greek", "Italian", "Japanese", "Portuguese", "Spanish", "Swedish"), TranslateTexts.PROSE.keys.sorted())
+        assertEquals(5, TranslateTexts.LEVELS.size)
+        // The capital Du and Dir are still the informal you, and English says whom it is written to (5.8.97).
+        assertTrue("Könntest Du" in TranslateTexts.TEXTS.getValue("German")[1].text && "informal you" in TranslateTexts.TEXTS.getValue("German")[1].key)
+        assertTrue(TranslateTexts.TEXTS.getValue("English")[1].text.startsWith("Hey Tom, "))
+    }
+
+    // 22 Dec 2026: DaisyRose graded its own two directions (9.9) and led the table.
+    @Test fun aDirectionAModelGradedItselfDoesntCount() {
+        val self = rec("Q/Judge", "German", "English", listOf(10.0, 10.0, 10.0, 10.0)).copy(judgeId = "Q/Judge")
+        val other = rec("Q/A", "German", "English", listOf(8.0, 8.0, 8.0, 8.0)).copy(judgeId = "Q/Judge")
+        assertTrue(self.own && !other.own)
+        val t = TranslateTest.table(listOf(self, other))
+        assertEquals(listOf("Q/A", "Q/Judge"), t.map { it.id })                 // without a mark that counts: last
+        assertTrue(t[1].mark.isNaN() && t[1].counted == 0 && t[1].directions == 1)
+        assertEquals(setOf("Q/A"), TranslateTest.top(listOf(self, other)))
+        assertNull(TranslateTest.top(listOf(self)))                              // nothing counts: every chat model, as before
+        // Kept before the grader's id was: told by the name.
+        assertTrue(rec("Q/Judge", "German", "English", listOf(1.0)).copy(judge = "Judge").own)
+    }
+
+    @Test fun proseStaysOutOfTheMark() {
+        val r = rec("Q/A", "German", "English", listOf(8.0, 8.0, 8.0, 8.0, 2.0))
+        assertEquals(8.0, r.mark, 1e-9)
+        val m = TranslateTest.table(listOf(r)).single()
+        assertEquals(8.0, m.mark, 1e-9)
+        assertEquals(2.0, m.levels[4], 1e-9)
+        // A language without a passage: its fifth level has no mark.
+        assertTrue(TranslateTest.table(listOf(rec("Q/B", "Czech", "English", listOf(8.0, 8.0, 8.0, 8.0)))).single().levels[4].isNaN())
     }
 
     @Test fun fiveLanguagesAreTwentyDirections() {
@@ -603,7 +637,7 @@ class TranslateTestTest {
         assertEquals(listOf("Q/C", "Q/A", "Q/B", "Q/D"), TranslateTest.table(h).map { it.id })
         assertEquals(setOf("Q/C", "Q/A", "Q/B"), TranslateTest.top(h))
         assertEquals(8.5, TranslateTest.table(h).first { it.id == "Q/A" }.mark, 1e-9)
-        assertEquals(listOf(10.0, 9.0, 8.0, 7.0), TranslateTest.table(h).first { it.id == "Q/A" }.levels)
+        assertEquals(listOf(10.0, 9.0, 8.0, 7.0), TranslateTest.table(h).first { it.id == "Q/A" }.levels.take(TranslateTexts.MARKED))
         // No result at all: every chat model carries it, as before.
         assertNull(TranslateTest.top(emptyList()))
         TranslateTop.ids = null
@@ -619,12 +653,14 @@ class TranslateTestTest {
         assertEquals(r.copy(texts = emptyList(), whys = emptyList()), back.copy(marks = r.marks).also { assertTrue(back.marks[1].isNaN() && back.marks[2] == 4.0) })
         assertTrue(r.unreviewed && !rec("Q/A", "German", "English", listOf(1.0)).unreviewed)
         assertEquals(14.0 / 3, r.mark, 1e-9)
+        assertEquals(31.5, back.took, 1e-9)
     }
 
     @Test fun theSpecCarriesEverythingTheNasAsks() {
         val a = ModelInfo(id = "Q/A", name = "A", type = "Text Generation", npuUsage = 10.0, loadTimeSec = 5, status = "stopped", busy = false)
         val s = TranslateTest.spec(listOf(a), a, null, listOf("English", "German"))
-        assertEquals(4, s.getJSONObject("texts").getJSONArray("German").length())
+        assertEquals(5, s.getJSONObject("texts").getJSONArray("German").length())   // four levels and the prose passage
+        assertEquals(QUALITY_SEED, s.getInt("seed"))
         assertEquals(translateSystem("German"), s.getJSONObject("systems").getString("German"))
         assertTrue(!s.has("judge2") && s.getString("grade_scale") == TranslateTest.GRADE_SCALE)
         assertEquals("translate" to 2.0, JobTime.units("translate", s))

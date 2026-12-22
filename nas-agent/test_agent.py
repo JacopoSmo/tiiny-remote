@@ -3767,9 +3767,10 @@ class Agent2929(unittest.TestCase):
 
     def test_the_translate_test_runs_every_direction_and_the_grader_marks_them(self):
         setup_app()
-        asked, loaded = [], []
+        asked, loaded, sent = [], [], []
 
-        def fake(model, system_text, user, max_tokens, timeout=600):
+        def fake(model, system_text, user, max_tokens, timeout=600, seed=None, temperature=None):
+            sent.append((seed, temperature))
             asked.append((model, system_text, user))
             if model == "Q/Judge":
                 return '{"1": {"mark": 9, "why": "all facts there"}, "2": {"mark": 4, "why": "the idiom word for word"}}'
@@ -3777,12 +3778,13 @@ class Agent2929(unittest.TestCase):
         spec = {"models": [{"id": "Q/Chat", "name": "Chat"}], "judge": {"id": "Q/Judge", "name": "Judge"}, "langs": ["German", "English"],
                 "texts": {"German": [{"text": "Der Zug.", "key": "train"}, {"text": "Der Nagel.", "key": "exactly right"}],
                           "English": [{"text": "The train.", "key": "train"}, {"text": "The nail.", "key": "exactly right"}]},
-                "systems": {"German": "Into German.", "English": "Into English."}, "grade_system": "You grade.", "grade_scale": "Marks 0 to 10 for {language}."}
+                "systems": {"German": "Into German.", "English": "Into English."}, "grade_system": "You grade.", "grade_scale": "Marks 0 to 10 for {language}.", "seed": 20261210}
         with mock.patch.object(agent, "only_loaded", lambda j, ms, say: loaded.append(list(ms))), mock.patch.object(agent, "chat_once", fake), \
                 mock.patch.object(agent, "partial_of", lambda j: {}), mock.patch.object(agent, "partial_keep", lambda j, d: None):
             res, said = agent.run_translate({"id": "j1", "spec": spec}, lambda m: None)
         self.assertEqual(said, "2 of 2 directions graded")
         self.assertEqual(loaded, [["Q/Chat"], ["Q/Judge"]])
+        self.assertEqual(set(sent), {(20261210, 0)})  # the app's seed and temperature 0 with every request (2.9.38)
         r = res["results"][0]
         self.assertEqual((r["from"], r["to"], r["marks"], r["judge"]), ("German", "English", [9.0, 4.0], "Judge"))
         # The translations go out with the target's prompt; the grader sees the source, the key and the translation.
@@ -3796,7 +3798,7 @@ class Agent2929(unittest.TestCase):
         setup_app()
         graded_by = []
 
-        def fake(model, system_text, user, max_tokens, timeout=600):
+        def fake(model, system_text, user, max_tokens, timeout=600, seed=None, temperature=None):
             if system_text == "You grade.":
                 graded_by.append(model)
                 return '{"1": 7}'

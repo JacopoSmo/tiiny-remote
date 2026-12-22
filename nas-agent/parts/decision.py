@@ -532,7 +532,8 @@ TRANSLATE_ROOM = 600  # tokens for one translation of one to three sentences, an
 
 def run_translate(j, say):
     """The Translate test (2.9.37): each model alone on the Tiiny translates the app's fixed texts (one to three
-    sentences, rising levels) in every direction between the chosen languages, with the Translate page's own prompt;
+    sentences, rising levels; four or five a language) in every direction between the chosen languages, with the
+    Translate page's own prompt, the app's fixed seed and temperature 0 (2.9.38: two runs gave two translations);
     then the grader marks each direction's translations against the app's key (what must be right), 0 to 10 each.
     The grader's own translations are marked by the second grader where the app named one. Texts, prompts and the
     scale all come with the job, so the phone's run and this one ask the same. Each finished direction is kept."""
@@ -543,6 +544,7 @@ def run_translate(j, say):
     langs = [x for x in (s.get("langs") or []) if isinstance(x, str) and isinstance(texts.get(x), list) and texts[x] and systems.get(x)]
     pairs = [(a, b) for a in langs for b in langs if a != b]
     judge, judge2 = s.get("judge") or {}, s.get("judge2") or {}
+    seed = s.get("seed") if isinstance(s.get("seed"), int) else None
     if not models or not pairs or not judge.get("id"):
         raise RuntimeError("The Translate test needs models, two languages at least and a grader.")
     part = partial_of(j["id"])
@@ -571,7 +573,7 @@ def run_translate(j, say):
                 began, got, why = time.time(), [], ""
                 for t in texts[a]:
                     try:
-                        got.append(chat_once(m["id"], str(systems[b]), str(t.get("text", "")), TRANSLATE_ROOM, timeout=300))
+                        got.append(chat_once(m["id"], str(systems[b]), str(t.get("text", "")), TRANSLATE_ROOM, timeout=300, seed=seed, temperature=0))
                     except (Stopped, NightOver):
                         raise
                     except Exception as e:  # noqa: BLE001
@@ -617,7 +619,7 @@ def run_translate(j, say):
             began, marks, why = time.time(), [], ""
             for _ in range(2):  # an answer without one readable mark is asked for once more
                 try:
-                    marks = translate_marks(chat_once(g["id"], str(s.get("grade_system", "")), prompt, TRANSLATE_ROOM, timeout=300), len(asked))
+                    marks = translate_marks(chat_once(g["id"], str(s.get("grade_system", "")), prompt, TRANSLATE_ROOM, timeout=300, seed=seed, temperature=0), len(asked))
                 except (Stopped, NightOver):
                     raise
                 except Exception as e:  # noqa: BLE001

@@ -7,8 +7,35 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.37** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.38** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.97 (with NAS agent 2.9.38)
+
+The Translate test after its first runs: fairer, repeatable, and with literary prose.
+
+- **Each model runs alone on the phone too.** On the NAS a model was alone on the Tiiny; on the phone only as much
+  was unloaded as it needed, so it ran beside eight others (89% of the NPU, the grader at 97%). Now everything is
+  unloaded for it, and your models are loaded back at the end.
+- **The same translation every run.** Translating and grading go out with a fixed seed and temperature 0. Two runs
+  of one model had turned the same Czech idiom into two different German sentences.
+- **English, level 2:** "Hey Tom, could you…". English "you" didn't show that the message is among friends, so a
+  formal translation was marked down for a choice the model couldn't know.
+- **German, level 2:** "Du" and "Dir" with a letter's courtesy capitals. It is still the informal you; the key
+  says so.
+- **A direction a model graded itself doesn't count.** It is shown ("itself"), but it stays out of the table's mark
+  and of "Translates". One model had led the table on two directions it had marked itself.
+- **Level 5, literary prose,** in 11 languages: Chinese, Dutch, English, French, German, Greek, Italian, Japanese,
+  Portuguese, Spanish and Swedish. Two or three sentences by an author long out of copyright (Goethe, George Eliot,
+  Stendhal, Manzoni and others), taken letter for letter from the Project Gutenberg e-book named in ⓘ, old spelling
+  included. It tests whether the voice arrives. Its marks have their own column and stay out of the mark that
+  decides "Translates".
+- **No prose yet** for Arabic, Czech, Hindi, Korean, Polish, Russian, Turkish and Ukrainian: no passage could be
+  checked against a source from here. Those languages run with four levels.
+- **The Translate statistics start afresh once,** because texts changed and old marks don't compare.
+- **The log's "From the NAS" line** carries the whole Translate result, not only its heading.
+- **Estimates** start from the first runs' figures (about 2.5 s a translation, 15 s a direction's grading).
+- **NAS agent 2.9.38:** the fixed seed and temperature 0 for the Translate test; needed for it.
 
 ## What's new in 5.8.96 (with NAS agent 2.9.37)
 
