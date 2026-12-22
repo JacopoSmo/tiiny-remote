@@ -387,9 +387,10 @@ class NoBaseTest {
         assertEquals(5222.0, r.peakMb, 1e-9)
         assertEquals(10.65, r.realPct, 0.01)
         assertTrue(r.note.endsWith(MemoryTest.NO_BASE))
+        assertTrue(r.noBase)   // shown, not reckoned with
         // A Tiiny that does report its empty NPU: taken off as before, and no such note.
         val with = org.json.JSONObject().put("results", org.json.JSONArray().put(
             org.json.JSONObject().put("id", "vllm-sr/d3-lite").put("name", "d3-lite").put("base", 1000).put("total", 49024).put("loaded", 5222)))
-        assertTrue(MemoryTest.NO_BASE !in MemoryTest.fromNas(with, 1L, emptyList()).single().note)
+        assertTrue(!MemoryTest.fromNas(with, 1L, emptyList()).single().noBase)
     }
 }

@@ -143,7 +143,7 @@ object MemoryTest {
      * with no model loaded the Tiiny's status lists no NPU at all (HTTP 200, "devices" empty), for 30 s and more, so
      * there is nothing to take off. The figure is then everything on the NPU with only this model loaded.
      */
-    const val NO_BASE = "the Tiiny reports no memory for the empty NPU: the figure is everything on the NPU with only this model loaded"
+    const val NO_BASE = "the Tiiny reports no memory for the empty NPU: the figure is everything on the NPU with only this model loaded, and the app doesn't reckon with it"
 
     /** How old the live status's memory figure may be to stand in for a reading of the test's own. */
     private const val LIVE_FRESH_MS = 5_000L
@@ -265,6 +265,9 @@ data class MemRecord(
 
     /** Was it at work for the readings (its request went through at least once)? */
     val worked: Boolean get() = !workMb.isNaN()
+
+    /** Measured without the empty NPU's reading: shown, but the app doesn't reckon with it. */
+    val noBase: Boolean get() = MemoryTest.NO_BASE in note
 
     /** [mb] over the empty NPU, as "12.7 GB"; "—" when not read. */
     fun gb(mb: Double): String = if (mb.isNaN()) "—" else String.format(Locale.ROOT, "%.1f GB", ((mb - baseMb) / 1024).coerceAtLeast(0.0))
@@ -506,7 +509,8 @@ internal fun MemInfo(onClose: () -> Unit) {
                     "up to less than 100%: an image fails, or a load is accepted and dropped.", style = MaterialTheme.typography.bodyMedium)
                 Text("What happens to each model", style = MaterialTheme.typography.titleMedium)
                 Text("1. Every model is unloaded. The Tiiny reports no memory for an empty NPU, so the start counts as nothing: " +
-                    "the figure is everything on the NPU with only this model loaded.\n2. The model is loaded and the memory is read.\n" +
+                    "the figure is everything on the NPU with only this model loaded. The app shows such a result but doesn't reckon " +
+                    "with it: what the NPU holds beside the model would count for every model.\n2. The model is loaded and the memory is read.\n" +
                     "3. It gets its smallest request, twice: a word for a chat model, one small image for an image model. The " +
                     "memory is read every two seconds meanwhile; the highest reading counts.\n4. The memory is read once more, " +
                     "and the model is unloaded.", style = MaterialTheme.typography.bodyMedium)

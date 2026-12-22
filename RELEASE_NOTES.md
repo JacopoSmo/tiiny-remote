@@ -17,8 +17,10 @@ The memory test measures.
 - **Memory test: why it measured nothing, and the fix.** With no model loaded the Tiiny's status lists no NPU at
   all, so there is no memory figure for the empty NPU (22 Dec 2026, on the phone and the NAS alike, for 30 s and
   more). The test waited for that figure and never loaded the model. It now loads the model alone and reads then:
-  the figure is everything on the NPU with only this model loaded, and 📊 says so in the result's note. Where a
-  Tiiny does report its empty NPU, that reading is taken off as before.
+  the figure is everything on the NPU with only this model loaded, and 📊 says so in the result's note. Such a
+  result is shown, but the app doesn't reckon with it when it makes room: what the NPU holds beside the model would
+  count for every model (d3-lite alone 5.1 GB, all six small models together 6.2 GB). Where a Tiiny does report
+  its empty NPU, that reading is taken off as before and the result counts.
 - **Its progress line** says "reading the NPU's memory" (it stayed on "unloading"), and a reading that fails is
   written to the log once, not every 3 s.
 - **Timings: no false alarm for small models.** Loads are counted in whole seconds, so 2 s for a model of 1 s was
