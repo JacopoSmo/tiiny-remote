@@ -308,7 +308,7 @@ fun Tests.translateBatch(models: List<ModelInfo>, langs: List<String>, judge: Mo
                     }
                 } finally {
                     // What the test loaded goes; what was loaded before comes back (best effort).
-                    for (id in Tools.runningIds(c, log = false)) if (id !in before) runCatching { Tools.stop(c, id) }
+                    runCatching { for (id in Tools.runningIds(c, log = false)) if (id !in before) runCatching { Tools.stop(c, id) } }
                     runCatching { Tools.loadBack(c, before.toList(), "Translate test") }
                 }
                 keepTranslate(done)
