@@ -214,11 +214,13 @@ object NasAgent {
     /** The agent's /status, read only (the system test). */
     fun status(c: Connectors): JSONObject = JSONObject(call(c, "GET", "/status", log = false).second).also { o ->
         o.optString("version").takeIf { it.isNotBlank() }?.let { StateLine.agent = it }
+        MemLearn.fromNas(o.optJSONObject("memory")) // what the agent saw models take while they worked for it (2.9.31)
     }
 
     fun test(c: Connectors): String {
         val (_, t) = call(c, "GET", "/status")
         val o = JSONObject(t)
+        MemLearn.fromNas(o.optJSONObject("memory"))
         o.optJSONArray("features")?.let { a -> known[c.nasUrl.trim()] = (0 until a.length()).map { a.optString(it) }.toSet() to System.currentTimeMillis() }
             ?: run { known[c.nasUrl.trim()] = emptySet<String>() to System.currentTimeMillis() }
         val why = o.optString("tiiny_error").takeIf { it.isNotBlank() }
@@ -504,7 +506,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.30"
+    const val NEWEST = "2.9.31"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)

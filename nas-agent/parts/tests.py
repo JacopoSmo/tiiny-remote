@@ -264,8 +264,12 @@ def run_speed(j, say):
             say(f"pair {i + 1} of {len(pairs)}, {msg}" if len(pairs) > 1 else msg)
         for attempt in (1, 2):
             try:
+                began = time.time()
                 only_loaded(j["id"], [big["id"], small["id"]], say_pair)
-                raws.append(speed_pair(j["id"], big, small, int(s.get("runs", 1)), s["texts"], say_pair))
+                raw = speed_pair(j["id"], big, small, int(s.get("runs", 1)), s["texts"], say_pair)
+                if isinstance(raw, dict):
+                    raw["took"] = round(time.time() - began, 1)  # loading included (2.9.31)
+                raws.append(raw)
                 lines.append(f"{name}: measured")
                 partial_keep(j["id"], {"raws": list(raws), "lines": list(lines)})
                 break
@@ -583,6 +587,7 @@ def quality_job(j, say):
     judge2 = default2 if default2 and any(judges2.get(k) == default2["name"] or (k in verdicts2 and k not in judges2)
                                           for k in verdicts2) else None
     raw = {"judge": judge["name"], "answers": answers, "order": s["order"], "verdicts": verdicts, "set": s.get("set", "reference")}
+    raw["grade_took"] = {g: [round(v[0], 1), v[1]] for g, v in GRADE_TOOK.pop(jid, {}).items() if v[1] > 0}
     per_task = {t["id"]: t["judge"]["name"] for t in tasks if isinstance(t.get("judge"), dict) and t["judge"].get("name")}
     # A kept grade keeps who gave it (the app sends them back when it asks again).
     for k, v in (s.get("given_judges") or {}).items():
@@ -605,6 +610,9 @@ def quality_job(j, say):
     # Only the models that gave an answer are counted as having answered (2.9.13: one that couldn't load was counted).
     did = len({a["model"] for a in answers if a.get("text")} & {m["name"] for m in models})
     return {"raw": raw}, f"{did} models answered {len(tasks)} tasks, {by}" + (f"; {len(models) - did} of the {len(models)} asked gave no answer" if did < len(models) else "")
+
+
+GRADE_TOOK = {}  # job -> grader's name -> [seconds spent grading, answers graded]
 
 
 def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
@@ -635,6 +643,10 @@ def grade_task(jid, judge, s, t, answers, k, n, say, own=None):
     try:
         info = {}
         verdict, secs = chat_streamed_retry(jid, judge["id"], body, lambda _m: None, info=info)
+        # What grading took, per grader (2.9.31): the app's estimates rest on it.
+        took = GRADE_TOOK.setdefault(jid, {}).setdefault(judge["name"], [0.0, 0])
+        took[0] += secs
+        took[1] += len(shown)
         # Measured, to set GRADE_ROOM from what grading really takes: time, thinking, and whether it hit the cap.
         log(f"Quality test: grading {t['title']}: {int(secs) // 60} min {int(secs) % 60} s, "
             f"{info.get('thought', 0) // 1000}k characters"

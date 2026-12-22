@@ -240,7 +240,7 @@ fun ClearX(visible: Boolean, onClear: () -> Unit, modifier: Modifier = Modifier,
         onClick = { if (armed) { armed = false; onClear() } else armed = true },
         modifier = modifier.hint(what.replaceFirstChar { it.uppercase() } + " (tap twice)"),
     ) {
-        androidx.compose.material3.Icon(
+        Icon(
             androidx.compose.material.icons.Icons.Filled.Close,
             contentDescription = if (armed) "Tap again to $what" else what.replaceFirstChar { it.uppercase() },
             tint = if (armed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -430,6 +430,42 @@ internal fun UndoBar(what: String, onUndo: () -> Unit, onClose: () -> Unit) {
  * (the Store's count line beside five buttons). Here the text keeps its width; buttons that don't fit beside it go
  * on the next line, and wrap among themselves when even that is too narrow. NarrowLayoutTest watches for the sliver.
  */
+/**
+ * A test's start (5.8.88): the wide start button with 📊 and ⓘ beside it, as the Temperature test had it. Where the
+ * button's word doesn't fit beside them (a narrow phone, bigger text, Labels with words), the button takes the whole
+ * line and they go under it at the right. As a row with the button taking "the rest", the button was left what the
+ * others didn't need and its word was cut ("Quality test: 0 models" in 84 dp; NarrowLayoutTest saw it).
+ */
+@Composable
+fun StartRow(modifier: Modifier = Modifier, start: @Composable () -> Unit, side: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(
+        content = {
+            androidx.compose.foundation.layout.Box(propagateMinConstraints = true) { start() }
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) { side() }
+        },
+        modifier = modifier.fillMaxWidth(),
+    ) { measurables, constraints ->
+        val gap = Space.gap.roundToPx()
+        val full = constraints.maxWidth
+        val sideP = measurables[1].measure(androidx.compose.ui.unit.Constraints(maxWidth = full))
+        val beside = startBeside(measurables[0].maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity), sideP.width, gap, full)
+        val startP = measurables[0].measure(androidx.compose.ui.unit.Constraints.fixedWidth((if (beside) full - gap - sideP.width else full).coerceAtLeast(0)))
+        val height = if (beside) maxOf(startP.height, sideP.height) else startP.height + sideP.height
+        layout(full, height) {
+            if (beside) {
+                startP.placeRelative(0, (height - startP.height) / 2)
+                sideP.placeRelative(full - sideP.width, (height - sideP.height) / 2)
+            } else {
+                startP.placeRelative(0, 0)
+                sideP.placeRelative(full - sideP.width, startP.height)
+            }
+        }
+    }
+}
+
+/** Do a start button needing [start] px and its side buttons ([side] px, [gap] between) fit in one line of [full] px? */
+internal fun startBeside(start: Int, side: Int, gap: Int, full: Int): Boolean = start + gap + side <= full
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun TextWithButtons(modifier: Modifier = Modifier, text: @Composable () -> Unit, buttons: @Composable RowScope.() -> Unit) {

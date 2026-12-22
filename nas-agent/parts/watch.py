@@ -534,6 +534,63 @@ def telemetry_rows():
         return TELEMETRY["rows"]
 
 
+MEM_F = os.path.join(DATA, "memory.json")
+MEM_IDLE = {}   # the Tiiny's address -> (used MB, models loaded, when): the last reading with no model at work for this agent
+MEM_NOW = {}    # the Tiiny's address -> (model, the highest rise in MB) of the work going on
+MEM_KEEP = 5    # rises kept per model; the middle one is what the app is told
+MEM_IDLE_S = 30 * 60
+
+
+def mem_learn(used, total, loaded=None, now=None):
+    """What a model takes more of the NPU's memory while it works than while it only sits loaded (2.9.31), from the
+    telemetry's reading (one a minute, no request more). Tiiny support, 16 Dec 2026: flux-3-image-klein registers
+    22% and takes about 35% from its first image on; 22 Dec: Qwen-Image-2.1 left the reading at 6.2 GB when it
+    loaded and stood at 18.9 GB while it made an image. A rise is kept only where it can be told whose it is: one
+    model at work for this agent, the same models loaded as at the last reading with none at work ([loaded]: asked
+    of the Tiiny here, at most 10 s old, so a model loaded in between isn't counted to the one at work), and that
+    reading no older than half an hour. What another program does on the Tiiny meanwhile isn't known here, so the middle of
+    the last five rises is what counts, not one."""
+    if not isinstance(used, (int, float)) or isinstance(used, bool) or not isinstance(total, (int, float)) or not total:
+        return
+    now = now or time.time()
+    if loaded is None:
+        loaded = frozenset(running_ids(max_age=10))
+    with LOCK:
+        for c in [c for c in AT_WORK if c.sock is None]:
+            AT_WORK.pop(c, None)
+        at_work = set(AT_WORK.values())
+    key = _tiiny_url()
+    if not at_work:
+        done = MEM_NOW.pop(key, None)
+        if done and done[1] > 0:
+            kept = load(MEM_F, {})
+            e = kept.get(done[0]) if isinstance(kept.get(done[0]), dict) else {}
+            kept[done[0]] = {"rises": ([round(done[1])] + [x for x in e.get("rises") or [] if isinstance(x, (int, float))])[:MEM_KEEP],
+                             "total": round(float(total)), "at": int(now * 1000)}
+            save(MEM_F, kept)
+        MEM_IDLE[key] = (float(used), loaded, now)
+        return
+    idle = MEM_IDLE.get(key)
+    if len(at_work) != 1 or idle is None or idle[1] != loaded or now - idle[2] > MEM_IDLE_S:
+        MEM_NOW.pop(key, None)  # can't be told whose it is: nothing is kept of this piece of work
+        MEM_IDLE.pop(key, None)
+        return
+    model = next(iter(at_work))
+    cur = MEM_NOW.get(key)
+    rise = float(used) - idle[0]
+    MEM_NOW[key] = (model, max(rise, cur[1]) if cur and cur[0] == model else rise)
+
+
+def mem_learnt():
+    """For the app (/status): model id -> {"rise_mb": the middle of the kept rises, "n": how many, "total_mb"}."""
+    out = {}
+    for m, e in (load(MEM_F, {}) or {}).items():
+        rises = sorted(x for x in (e.get("rises") or []) if isinstance(x, (int, float))) if isinstance(e, dict) else []
+        if rises and e.get("total"):
+            out[m] = {"rise_mb": rises[len(rises) // 2], "n": len(rises), "total_mb": e["total"], "at": e.get("at", 0)}
+    return out
+
+
 def telemetry_sample(status=None):
     """One reading of the Tiiny's own status (read-only, one short request) with the temperatures already read.
     [status]: a reading the caller made a moment ago; the Tiiny isn't asked again then."""
@@ -559,6 +616,10 @@ def telemetry_sample(status=None):
     except Exception:  # noqa: BLE001
         occ = s.get("occupants") if isinstance(s.get("occupants"), list) else []
         models = sum(len(o.get("activate_model") or []) for o in occ if isinstance(o, dict))
+    try:
+        mem_learn(dev.get("mem_used_mb"), total)
+    except Exception:  # noqa: BLE001  (learning must never cost a reading)
+        pass
     return [t, num(hot), num(dev.get("util_percent")), mem, num((s.get("cpu") or {}).get("total_percent")),
             num((s.get("memory") or {}).get("usage_percent")), models, num(dev.get("power_w"))]
 

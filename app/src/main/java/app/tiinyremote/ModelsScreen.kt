@@ -471,6 +471,8 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
                     if (m.isMoE) "Architecture" to "Mixture of experts" + (m.activeParams?.let { ": about $it active per word" } ?: "") +
                         ", so it writes much faster than a dense model of its size" else null,
                     m.npuUsage?.let { "NPU" to "${pct(it)} of the NPU when loaded" + (RealShare.storeNote(m.id, it)?.let { r -> " as the Tiiny registered it at install; $r, and the app reckons with that." + (if (m.protected) "" else " Deleting the model and installing it again from the Store makes the Tiiny register the new share") } ?: RealShare.note(m.id, it)?.let { r -> " as the Tiiny registers it; $r from its first image on (measured by Tiiny support), and the app reckons with that. Deleting the model and installing it again from the Store can make the Tiiny register the real share" } ?: "") },
+                    // What this Tiiny was seen to take (5.8.88): the Memory test's reading, or the rise seen in use.
+                    MemLearn.line(m.id, Stats.npuMem?.second?.let { it / 1024 })?.let { "Measured" to it },
                     m.loadTimeSec?.let { "Loading" to "about ${fmtSec(it)}" },
                     if (m.thinks) "Thinking" to (if (m.alwaysThinks) "always reasons; depth Low to High on the chat's Thinking slider" else "Off to Max on the chat's Thinking slider") else null,
                     "Status" to when (m.status) {

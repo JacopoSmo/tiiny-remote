@@ -53,6 +53,7 @@ internal fun Tests.addSpeedHistory(r: SpeedRecord) {
 }
 
 fun Tests.clearSpeedHistory() {
+    ApiLog.add("Speed statistics: cleared by you (Clear history)", "Test")
     prefs.edit().remove("speed_history").apply()
     _speedHistory.value = emptyList()
     clearChatSpeeds()
@@ -249,14 +250,17 @@ fun Tests.speedTestPairs(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int) {
 internal suspend fun Tests.measurePair(
     c: DeviceClient, big: ModelInfo, small: ModelInfo, n: Int, tag: String, at: Long = 0L, onLost: (() -> Boolean)? = null,
 ): String {
+    val began = System.currentTimeMillis()
     val raw = SpeedMeasure(c, { speedStop }, { _speed.value = it }).pair(big, small, n, tag, onLost)
     // [at]: one time for every pair of a test, so 📊 "last three tests" counts the test once (as for a test on the NAS).
-    return keepSpeed(raw, "phone", at = at)
+    return keepSpeed(raw, "phone", at = at, took = (System.currentTimeMillis() - began) / 1000.0)
 }
 
 /** A pair's raw measurements (from the phone or the NAS) analysed, remembered and kept for History; the text. */
-fun Tests.keepSpeed(raw: SpeedRaw, by: String, note: String = "", at: Long = 0L): String {
-    val res = SpeedMath.analyze(raw, at.takeIf { it > 0 } ?: System.currentTimeMillis(), by).let { r -> if (note.isBlank()) r else r.copy(record = r.record.copy(note = note)) }
+fun Tests.keepSpeed(raw: SpeedRaw, by: String, note: String = "", at: Long = 0L, took: Double = Double.NaN): String {
+    val res = SpeedMath.analyze(raw, at.takeIf { it > 0 } ?: System.currentTimeMillis(), by).let { r -> r.copy(record = r.record.copy(note = note.ifBlank { r.record.note }, took = took)) }
+    // What one run of this pair takes (5.8.88): the page's estimate rests on it.
+    if (res.record.runs > 0) TestTime.note(app, "speed", TestTime.pair(raw.bigName, raw.smallName), took / res.record.runs)
     // Remembered per model (the average): the chat uses them to decide whether the helper condenses pages.
     prefs.edit().putFloat("speed_${raw.bigId}", res.bigRate.toFloat()).putFloat("speed_${raw.smallId}", res.smallRate.toFloat()).apply()
     addSpeedHistory(res.record)

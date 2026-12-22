@@ -147,13 +147,14 @@ fun Tests.decisionBatch(models: List<ModelInfo>) {
                         if (decisionStop) break
                         val at = if (models.size > 1) "model ${i + 1} of ${models.size}, " else ""
                         try {
+                            val began = System.currentTimeMillis()
                             if (m.id !in Tools.runningIds(c, log = false)) {
                                 _decision.value = "Testing: ${at}loading ${m.name}…"
                                 unloaded += Tools.makeRoom(c, m.id, p)
                             }
                             done += Work.labelled("Decision test: ${m.name}") {
                                 DecisionTest.measure(c, m, { decisionStop }) { _decision.value = "Testing: $at$it…" }
-                            }
+                            }.copy(took = (System.currentTimeMillis() - began) / 1000.0)
                             noteVersions(mapOf("decision:${m.testKey}" to m.versionLabel))
                         } catch (e: Exception) {
                             // Stopped: the model it was on isn't kept (it didn't see every question); not a problem.

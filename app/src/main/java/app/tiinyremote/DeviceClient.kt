@@ -198,7 +198,7 @@ class DeviceClient(url: String, private val key: String) {
 
     private fun requestRaw(method: String, path: String, body: JSONObject?, timeoutSec: Int, log: Boolean, quiet: Boolean): Reply =
         // A POST to /v1/… has a model at work: loads wait for it (NpuGate).
-        if (method == "POST" && path.startsWith("/v1/")) NpuGate.work {
+        if (method == "POST" && path.startsWith("/v1/")) NpuGate.work(body?.optString("model")) {
             if (path.startsWith("/v1/chat/completions")) Work.name(body)
             // Decisions and classifications carry the app's name too (the Tiiny's token count listed them as "no name
             // given"); a Tiiny that refuses the extra field gets them without it from then on.
@@ -241,7 +241,7 @@ class DeviceClient(url: String, private val key: String) {
     class Part(val field: String, val filename: String, val mime: String, val data: ByteArray)
 
     fun multipart(path: String, fields: List<Pair<String, String>>, files: List<Part>, timeoutSec: Int): Reply =
-        NpuGate.work {
+        NpuGate.work(fields.firstOrNull { it.first == "model" }?.second) {
             val model = fields.firstOrNull { it.first == "model" }?.second.orEmpty()
             Work.track(path, JSONObject().put("model", model)) { retryBusy(path, { sendParts(path, fields, files, timeoutSec) }) { it.code to it.bytes } }
         }
@@ -306,7 +306,7 @@ class DeviceClient(url: String, private val key: String) {
      * tool calls are collected and returned at the end. `stop()` returning true ends it early.
      */
     fun streamChat(body: JSONObject, onDelta: (String, String) -> Unit, stop: () -> Boolean): Completion =
-        NpuGate.work { Work.name(body); Work.track("/v1/chat/completions", body) {
+        NpuGate.work(body.optString("model")) { Work.name(body); Work.track("/v1/chat/completions", body) {
             // A "busy" answer comes before any text, so trying again can't repeat what was shown.
             var wait = 5_000L
             var tries = 0
@@ -375,7 +375,7 @@ class DeviceClient(url: String, private val key: String) {
         return Work.track(path, body) { sseNow(path, body, timeoutSec, stop, onEvent) }
     }
 
-    private fun sseNow(path: String, body: JSONObject, timeoutSec: Int, stop: () -> Boolean, onEvent: (String, String) -> Unit): Reply = NpuGate.work {
+    private fun sseNow(path: String, body: JSONObject, timeoutSec: Int, stop: () -> Boolean, onEvent: (String, String) -> Unit): Reply = NpuGate.work(body.optString("model")) {
         val conn = open("POST", path, timeoutSec)
         try {
             val bytes = body.toString().toByteArray(Charsets.UTF_8)

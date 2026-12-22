@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -204,7 +203,7 @@ object TempTest {
                 Phase(p.optString("name"), Run.from(p.optJSONObject("one")), Run.from(p.optJSONObject("a")), Run.from(p.optJSONObject("b")), Run.from(p.optJSONObject("h")))
             }
             val failed = o.optString("error")
-            build(o.optString("id"), o.optString("name"), o.optDouble("think"), o.optDouble("answer"), phases, o.optBoolean("stopped"), "nas", at).let { r ->
+            build(o.optString("id"), o.optString("name"), o.optDouble("think"), o.optDouble("answer"), phases, o.optBoolean("stopped"), "nas", at).copy(took = o.optDouble("took")).let { r ->
                 if (failed.isBlank()) r else r.copy(verdict = "none", report = r.report.lineSequence().first() + "\nCouldn't be tested: $failed")
             }
         }
@@ -228,6 +227,8 @@ data class TempRecord(
     val at: Long, val id: String, val name: String, val os: String, val think: Double, val answer: Double, val verdict: String,
     val stops: Boolean?, val continues: Boolean?, val oneShort: Double, val addShort: Double, val oneLong: Double, val addLong: Double,
     val cached: Int, val prompt: Int, val report: String, val by: String = "phone",
+    /** How long the model's test took, loading included (seconds; NaN before 5.8.88). */
+    val took: Double = Double.NaN,
 ) {
     val works get() = when (verdict) { "works" -> "yes"; "no" -> "no"; "stopped" -> "stopped"; else -> "—" }
 
@@ -242,7 +243,7 @@ data class TempRecord(
     fun json(): JSONObject = JSONObject().put("at", at).put("id", id).put("name", name).put("os", os).put("verdict", verdict).put("cached", cached)
         .put("prompt", prompt).put("report", report).put("by", by).apply {
             putNum("think", think); putNum("answer", answer); putNum("one_short", oneShort); putNum("add_short", addShort)
-            putNum("one_long", oneLong); putNum("add_long", addLong)
+            putNum("one_long", oneLong); putNum("add_long", addLong); putNum("took", took)
             stops?.let { put("stops", it) }; continues?.let { put("continues", it) }
         }
 
@@ -253,7 +254,7 @@ data class TempRecord(
             o.optLong("at"), o.optString("id"), o.optString("name"), o.optString("os"), o.optDouble("think"), o.optDouble("answer"), o.optString("verdict", "none"),
             if (o.has("stops")) o.optBoolean("stops") else null, if (o.has("continues")) o.optBoolean("continues") else null,
             o.optDouble("one_short"), o.optDouble("add_short"), o.optDouble("one_long"), o.optDouble("add_long"),
-            o.optInt("cached", -1), o.optInt("prompt", -1), o.optString("report"), o.optString("by", "phone"),
+            o.optInt("cached", -1), o.optInt("prompt", -1), o.optString("report"), o.optString("by", "phone"), o.optDouble("took"),
         )
     }
 }
@@ -279,6 +280,7 @@ fun Tests.temperatureBatch(models: List<ModelInfo>) {
                     for ((i, m) in models.withIndex()) {
                         if (temperatureStop) break
                         val at = if (models.size > 1) "model ${i + 1} of ${models.size}, " else ""
+                        val began = System.currentTimeMillis()
                         try {
                             if (m.id !in Tools.runningIds(c, log = false)) {
                                 _temperature.value = "Testing: ${at}loading ${m.name}…"
@@ -290,7 +292,7 @@ fun Tests.temperatureBatch(models: List<ModelInfo>) {
                             }
                             // The model a stop cut off has no verdict: not kept in the statistics (5.8.31, as on the NAS).
                             if (!temperatureStop) {
-                                done += TempTest.build(m.id, m.name, own.think, own.answer, phases, false)
+                                done += TempTest.build(m.id, m.name, own.think, own.answer, phases, false).copy(took = (System.currentTimeMillis() - began) / 1000.0)
                                 noteVersions(mapOf("temperature:${m.testKey}" to m.versionLabel))
                             }
                         } catch (e: Exception) {
@@ -405,25 +407,25 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             1 -> (Sampling.own(chosen[0].id) ?: Sampling.LONG).let { o -> "${chosen[0].name} · thinking ${Sampling.num(o.think)} · answer ${Sampling.num(o.answer)}" +
                 if (Sampling.own(chosen[0].id) == null) " (the long-task profile; set your own under Models → ⓘ → Sampling)" else "" }
             else -> "Each with its own Sampling values (Models → ⓘ → Sampling), else the long-task profile."
-        },
+        } + if (chosen.isEmpty()) "" else " " + TestTime.models(ctx, "temperature", chosen.map { it.id }).said() + ".",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     var stats by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
-    androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+    StartRow(start = {
         if (testing) StopAsking(
             "the temperature test",
             "Models already through stay in 📊 Statistics; the one it is on gets no verdict. Models loaded before are loaded back.",
             onStop = { t.stopTemperatureTest() },
-            modifier = Modifier.weight(1f),
             text = "Stop the temperature test",
         ) else OutlinedButton(
             onClick = { if (nas) t.temperatureOnNas(chosen, night = false) else t.phoneStart("The temperature test") { t.temperatureBatch(chosen) } },
             // On the NAS the phone needn't see the Tiiny (as for the other tests): the agent asks it.
             enabled = chosen.isNotEmpty() && (nas || s.device == DeviceState.ONLINE),
-            modifier = Modifier.whyOff(off((!nas && s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first.")).weight(1f)
+            modifier = Modifier.whyOff(off((!nas && s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first."))
                 .hint("Asks one sum three ways, twice, and times them; a few minutes a model"),
-        ) { BtnLabel("Temperature test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
+        ) { BtnLabel(/* shown beside: the Models button above says how many */ "Temperature test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
+    }) {
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All temperature results so far, by model and TiinyOS service version") }
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the temperature test does and asks")) {
             Icon(Icons.Filled.Info, contentDescription = "What the temperature test does and asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -445,7 +447,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             },
             enabled = toSet.isNotEmpty(),
             modifier = Modifier.whyOff(off(toSet.isEmpty() to "Tick models marked \"🎛 split works\" in the list first: they have no Sampling values of their own.")),
-        ) { BtnLabel("Apply temperature settings" + if (toSet.isEmpty()) "" else ": " + count(toSet.size, "model"), symbol = "🎛", note = "Set thinking ${Sampling.num(Sampling.LONG.think)} and answer ${Sampling.num(Sampling.LONG.answer)} for long tasks on every ticked model marked \"split works\"; Undo follows") }
+        ) { BtnLabel("Apply temperature settings" + if (toSet.isEmpty()) "" else ": " + count(toSet.size, "model"), symbol = "🎛", tag = toSet.size.takeIf { it > 0 }?.toString(), note = "Set thinking ${Sampling.num(Sampling.LONG.think)} and answer ${Sampling.num(Sampling.LONG.answer)} for long tasks on every ticked model marked \"split works\"; Undo follows") }
         TonightButton(onClick = { t.temperatureOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty(), whyNot = "Pick models first.")
         if (undo.isNotEmpty()) TextButton(onClick = {
             for (id in undo) if (Sampling.own(id) == Sampling.LONG) Sampling.set(id, null)
@@ -525,6 +527,7 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         StatCol("Split, long", { add(it.addLong) }, { it.addLong }, higherBetter = false),
                         StatCol("Reused", { if (it.prompt <= 0) "—" else "${it.cached}/${it.prompt}" }),
                         StatCol("Temperatures", { "${Sampling.num(it.think)} / ${Sampling.num(it.answer)}" }),
+                        StatCol("Took", { TestTime.took(it.took) }),
                         StatCol("Status", { status(it) }),
                         StatCol("When", { java.time.Instant.ofEpochMilli(it.at).atZone(java.time.ZoneId.systemDefault()).format(fmt) }),
                         StatCol("Where", { if (it.by == "nas") "NAS" else "Phone" }),

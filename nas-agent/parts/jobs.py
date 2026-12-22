@@ -247,6 +247,20 @@ class Lost(RuntimeError):
     """The connection to the Tiiny broke (the Tiiny restarting, the network, or Stop now)."""
 
 
+AT_WORK = {}  # an open request to a model (its connection) -> the model's id (2.9.31): what mem_learn reads memory against
+
+
+def at_work_note(conn, method, path, body):
+    """Notes that [conn] has a model at work (a POST to /v1/… that names one). Closed connections leave the list
+    here and in mem_learn, so it never grows: a stream is closed by its reader, not by call()."""
+    model = body.get("model") if isinstance(body, dict) and method == "POST" and path.startswith("/v1/") else None
+    with LOCK:
+        for c in [c for c in AT_WORK if c.sock is None]:
+            AT_WORK.pop(c, None)
+        if isinstance(model, str) and model:
+            AT_WORK[conn] = model
+
+
 def call(method, path, body=None, timeout=600, stream=False, _other=False, pool=None):
     """One request, no retries. Returns (status, bytes); with stream=True (status, response) to read line by line
     (the caller closes it). Lost on a broken connection.
@@ -277,6 +291,7 @@ def call(method, path, body=None, timeout=600, stream=False, _other=False, pool=
         if conn.sock is not None:
             conn.sock.settimeout(timeout)  # the answer keeps the long limit
         data = json.dumps(named(path, body)).encode() if body is not None else None
+        at_work_note(conn, method, path, body)
         conn.request(method, (u.path.rstrip("/") or "") + path, body=data, headers={"User-Agent": UA, **headers})
         r = conn.getresponse()
         if stream:

@@ -265,6 +265,7 @@ object Stats {
                 // When it was measured (5.8.80): the live message's arrival, or this answer's. Set after the figure, so a
                 // reader in between sees the new figure as old (and leaves it), never an old one as new.
                 Stats.npuMemAt = liveAt?.second ?: System.currentTimeMillis()
+                Stats.npuMem?.first?.let { MemLearn.reading(it) }
             }
         } catch (e: Exception) {
         }

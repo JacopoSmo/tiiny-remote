@@ -24,7 +24,7 @@ object JobTime {
             val checked = tasks != null && (0 until n).all { tasks.optJSONObject(it)?.has("check") == true }
             (if (checked) "quality-checked" else "quality") to ((spec.optJSONArray("models")?.length() ?: 1) * n).toDouble()
         }
-        "temperature", "decision" -> kind to (spec.optJSONArray("models")?.length() ?: 1).toDouble()
+        "temperature", "decision", "memory" -> kind to (spec.optJSONArray("models")?.length() ?: 1).toDouble()
         "image" -> "image" to spec.optInt("count", 1).toDouble()
         "video" -> "video" to (spec.optJSONObject("body")?.let { b -> b.optInt("frames", b.optInt("num_frames", 0)).takeIf { it > 0 }?.let { it / 24.0 } ?: b.optString("seconds").toDoubleOrNull() } ?: 5.0)
         "music" -> "music" to spec.optInt("seconds", 60).toDouble()
@@ -33,9 +33,19 @@ object JobTime {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("job_time", Context.MODE_PRIVATE)
 
-    /** Notes what a job sent now is, to learn from it when it's done. */
-    fun sent(ctx: Context, id: String, key: String, units: Double) {
-        prefs(ctx).edit().putString("job_$id", "$key|$units").apply()
+    /**
+     * Notes what a job sent now is, to learn from it when it's done. [est] (5.8.88): a test's time as the Test page
+     * reckons it, model by model (TestTime), so the queue says the same as the page.
+     */
+    fun sent(ctx: Context, id: String, key: String, units: Double, est: TestTime.Estimate? = null) {
+        prefs(ctx).edit().putString("job_$id", "$key|$units" + (est?.let { "|${it.seconds}|${it.measured}|${it.of}" } ?: "")).apply()
+    }
+
+    /** The Test page's own estimate kept with the job when it was sent; null: none (not a test, or sent before 5.8.88). */
+    internal fun kept(note: String?): TestTime.Estimate? {
+        val p = note?.split('|') ?: return null
+        if (p.size < 5) return null
+        return TestTime.Estimate(p[2].toLongOrNull() ?: return null, p[3].toIntOrNull() ?: return null, p[4].toIntOrNull() ?: return null)
     }
 
     /** A done job: its seconds per unit go into the kind's average (the newer counting more). */
@@ -45,7 +55,7 @@ object JobTime {
         p.edit().remove("job_${j.id}").apply()
         if (j.status != "done" || j.started <= 0 || j.finished <= j.started) return
         val key = note.substringBefore('|')
-        val units = note.substringAfter('|').toDoubleOrNull()?.takeIf { it > 0 } ?: return
+        val units = note.split('|').getOrNull(1)?.toDoubleOrNull()?.takeIf { it > 0 } ?: return
         val per = (j.finished - j.started) / 1000.0 / units
         val n = p.getInt("n_$key", 0)
         val avg = p.getFloat("per_$key", 0f).toDouble()
@@ -63,7 +73,7 @@ object JobTime {
         val p = prefs(ctx)
         val note = p.getString("job_${j.id}", null) ?: fromTitle(j) ?: return null
         val key = note.substringBefore('|')
-        val units = note.substringAfter('|').toDoubleOrNull() ?: return null
+        val units = note.split('|').getOrNull(1)?.toDoubleOrNull() ?: return null
         val n = p.getInt("n_$key", 0)
         val per = if (n > 0) p.getFloat("per_$key", 0f).toDouble() else GUESS[key] ?: return null
         return (per * units).toLong() to n
@@ -71,9 +81,10 @@ object JobTime {
 
     /** The line for a job's details: how long it takes, or how long it still has (running). */
     fun text(ctx: Context, j: NasAgent.NasJob): String? {
-        val (sec, n) = estimate(ctx, j) ?: return null
+        val own = kept(prefs(ctx).getString("job_${j.id}", null))
+        val (sec, n) = own?.let { it.seconds to 0 } ?: estimate(ctx, j) ?: return null
         if (sec <= 0) return null // nothing to count (a job that only grades): no "Takes about 0 s" (5.8.44)
-        val from = if (n > 0) "from ${if (n == 1) "the last job" else "the last $n jobs"} like it" else "a first guess, it learns from the jobs that finish"
+        val from = own?.basis() ?: if (n > 0) "from ${if (n == 1) "the last job" else "the last $n jobs"} like it" else "a first guess, it learns from the jobs that finish"
         if (j.status == "running" && j.started > 0) {
             val left = sec - (System.currentTimeMillis() - j.started) / 1000
             return if (left > 60) "About ${Tools.fmtDuration(roundMin(left))} left ($from)." else "Should finish any minute ($from)."

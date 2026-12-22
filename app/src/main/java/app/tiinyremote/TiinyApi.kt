@@ -197,7 +197,8 @@ object RealShare {
 
     /** The share to reckon with: the known real one, or the Store's newer one, if larger than [said]. */
     fun of(id: String, said: Double?): Double? {
-        val more = listOfNotNull(KNOWN[id.substringAfterLast('/')], storeSays(id)).maxOrNull() ?: return said
+        // What this Tiiny was seen to take (5.8.88, MemLearn): counted like the two others, where it is more.
+        val more = listOfNotNull(KNOWN[id.substringAfterLast('/')], storeSays(id), MemLearn.share(id, said)).maxOrNull() ?: return said
         return maxOf(more, said ?: 0.0)
     }
 

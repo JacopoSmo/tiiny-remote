@@ -90,6 +90,16 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             DecisionSection(s, vm, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        val mem by t.memory.collectAsState()
+        val memLog by t.memHistory.collectAsState()
+        Fold("memory", "Memory test", when {
+            mem?.startsWith("Testing") == true -> "Running…"
+            memLog.isNotEmpty() -> "${memLog.map { it.id }.distinct().size} models measured · last ${fmt.format(java.util.Date(memLog.maxOf { it.at }))}"
+            else -> "Nothing measured yet"
+        }, open = false, openNow = focus == "memory") {
+            MemorySection(s, st)
+        }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
         Fold("quality", "Quality test", listOfNotNull(
             qualityLog.maxOfOrNull { it.at }?.let { "last ${fmt.format(java.util.Date(it))}" } ?: "Nothing tested yet",
             incomplete.size.takeIf { it > 0 }?.let { "$it to finish" },
@@ -126,7 +136,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
 }
 
 /** The Test page's parts a Start tile can open. */
-internal val TEST_PARTS = setOf("decision", "quality", "speed", "system", "temperature")
+internal val TEST_PARTS = setOf("decision", "memory", "quality", "speed", "system", "temperature")
 
 /** The ⓘ beside the speed test: dense vs. mixture-of-experts models, and which to use for what. */
 @Composable

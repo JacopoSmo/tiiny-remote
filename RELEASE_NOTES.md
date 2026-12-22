@@ -7,8 +7,39 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.30** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.31** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.88 (with NAS agent 2.9.31)
+
+A new test, measured times, and one start for every test.
+
+- **Memory test (Test → Memory test).** What a model really takes of the NPU's memory. Each ticked model in turn,
+  alone on the NPU: everything unloaded, the model loaded, its smallest request twice. The memory is read empty,
+  loaded, at work (every two seconds, the highest reading counts) and after. On the phone or on the NAS, now or
+  🌙 tonight. Video, 3D and music models are left out unless you tick them; they and transcription models are
+  measured loaded only, as no small request can be sent for them. Why: on 21 Dec Qwen-Image-2.1 (registered 52%)
+  left the reading unchanged when it loaded and stood at 18.9 GB while it made an image.
+- **What is learnt counts.** Where a model takes clearly more than it registers, the app reckons with what it took:
+  when it makes room, and in the NPU's total. The model's card shows it under Measured. Ordinary use adds to it:
+  while a model alone is at work, the app notes how far the memory rises, and so does the NAS agent.
+- **Times that are measured.** Every estimate on the Test page is now the sum over the models you ticked, from what
+  each model's tests really took, on the phone and on the NAS alike, and it says how many of them are measured
+  ("6 of 8 models measured"). Until now fixed sums took every model for the same: a Quality set of 12 models was
+  said to take 2 h 46 min and took 6 h 1 min and 6 h 29 min. The NAS queue says the same as the page. Until a
+  model is measured, the figures come from the jobs in the logs of 14 to 21 Dec. 📊 Statistics shows how long a
+  decision, temperature, memory and speed test took. Clearing a statistic keeps the times.
+- **One start for every test.** Decision, Memory, Quality, Speed and Temperature begin the same way, as the
+  Temperature test did: what it does and how long above, the wide ▶ with 📊 and ⓘ beside it, 🌙 Tonight under it.
+  The Decision test's button follows your Labels setting (it always showed its words). ⓘ is the line icon
+  everywhere (it stayed filled in the Decision, System and Temperature tests, and in two other places).
+- **The VPN isn't asked for at home.** With the phone just awake the app took home for away and asked WireGuard
+  for 41 seconds, though it had reached the Tiiny after one. It now looks again before every further ask and stops.
+- **Classify shows how likely each level of a Score question is,** as for a Pick one question.
+- **Clear history is said in the log,** for each statistic. A statistic that can't be read is kept aside, not
+  treated as empty.
+- **NAS agent 2.9.31:** the memory test; what each model's decision and temperature test, each pair's speed test
+  and the grading took; the memory seen while a model worked for the agent.
 
 ## What's new in 5.8.87 (with NAS agent 2.9.30)
 

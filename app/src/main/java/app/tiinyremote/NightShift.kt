@@ -37,6 +37,7 @@ object NightShift {
     private fun needs(kind: String, spec: JSONObject): String? = when {
         kind == "chat" && spec.has("rounds") -> "2.6.4" // looks things up mid-round
         kind == "temperature" -> "2.9.9"
+        kind == "memory" -> "2.9.31"
         kind == "decision" -> "2.9.9" // asks with the question quoted (5.8.28); an older agent would ask the old way
         kind == "quality" && spec.has("think_room") -> "2.7.9" // twice the room from the start (Gaps' "more room")
         kind == "quality" && spec.optJSONArray("models")?.length() == 0 -> "2.5.9" // grade-only: the grader's own answers
@@ -63,7 +64,7 @@ object NightShift {
         }
         return sent.also {
             val (key, units) = JobTime.units(kind, spec)
-            JobTime.sent(ctx, it.id, key, units)
+            JobTime.sent(ctx, it.id, key, units, TestTime.ofSpec(ctx, kind, spec))
             // "For tonight" only when it waits for it (5.8.45: it said so in the night shift's own hours, where the job starts at once).
             val said = when {
                 whenToRun != "night" -> "to run now"
@@ -84,6 +85,9 @@ object NightShift {
         fun names(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { name(a!!.optJSONObject(it)) }
         fun prompt(p: String) = if (p.length > 1500) p.take(1500) + "…" else p
         return when (kind) {
+            "memory" -> "Memory test: each model alone on the NPU in turn, the NPU's memory read empty, with the model loaded, while its " +
+                "smallest request runs (twice) and after. Everything is unloaded for it; your models come back afterwards:\n" +
+                names(spec.optJSONArray("models")).joinToString("\n") { "• $it" }
             "temperature" -> "Temperature test: one small sum asked four ways, after a short and a long conversation, to see whether " +
                 "the Tiiny can think at one temperature and answer at another, and what that costs in time. Each model loaded in turn " +
                 "(the others come back afterwards):\n" + names(spec.optJSONArray("models")).joinToString("\n") { "• $it" }
@@ -304,7 +308,7 @@ object NightShift {
         if (unfinished) {
             val has = when (j.kind) {
                 "speed" -> (res.optJSONArray("raws")?.length() ?: 0) > 0
-                "decision", "temperature" -> (res.optJSONArray("results")?.length() ?: 0) > 0
+                "decision", "temperature", "memory" -> (res.optJSONArray("results")?.length() ?: 0) > 0
                 "quality" -> (res.optJSONObject("raw")?.optJSONArray("answers")?.length() ?: 0) > 0
                 else -> false
             }
@@ -316,7 +320,7 @@ object NightShift {
                 val texts = (0 until raws.length()).mapNotNull { i ->
                     raws.optJSONObject(i)?.let { o ->
                         val raw = SpeedMath.raw(o)
-                        if (raw.runs.isEmpty()) null else "${raw.bigName} + ${raw.smallName}: " + tests.keepSpeed(raw, "nas", note, at = j.finished).replace("\n", " ")
+                        if (raw.runs.isEmpty()) null else "${raw.bigName} + ${raw.smallName}: " + tests.keepSpeed(raw, "nas", note, at = j.finished, took = o.optDouble("took")).replace("\n", " ")
                     }
                 }
                 val lines = res.optJSONArray("lines")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { "failed" in it } } ?: emptyList()
@@ -329,13 +333,19 @@ object NightShift {
                 tests.keepDecision(list, at = j.finished.takeIf { it > 0 } ?: System.currentTimeMillis(), by = "nas")
                 DecisionTest.summary(list)
             }
+            "memory" -> {
+                val list = MemoryTest.fromNas(res, j.finished.takeIf { it > 0 } ?: System.currentTimeMillis(), tests.installedModels + tests.knownModels)
+                tests.keepMem(list)
+                for (r in list) ApiLog.add("Memory test, ${r.line()}", "Test", isProblem = false)
+                MemoryTest.summary(list) + MemoryTest.failedOnNas(res).let { if (it.isBlank()) "" else "\nNot measured: $it" }
+            }
             "temperature" -> {
                 val list = TempTest.fromNas(res, j.finished.takeIf { it > 0 } ?: System.currentTimeMillis())
                 tests.keepTemp(list)
                 for (r in list) ApiLog.add(r.report, "Test", isProblem = false)
                 TempTest.summary(list)
             }
-            "quality" -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id), ranAt = j.finished, started = j.started.takeIf { it > 0 } ?: j.created, redo = tests.redoOf(j.id))
+            "quality" -> tests.noteGrading(res.optJSONObject("raw")?.optJSONObject("grade_took")).let { _ -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id), ranAt = j.finished, started = j.started.takeIf { it > 0 } ?: j.created, redo = tests.redoOf(j.id)) }
             "chat" -> if (isFresh(j.title)) tests.keepFresh(res.optString("text"), byOf(j.title, "the strongest model"),
                 j.title.substringAfter(" · tasks ", "").substringBefore(" · ").split(',').filter { it.isNotBlank() }.ifEmpty { null },
                 freshFor(ctx, j.id, j.title))

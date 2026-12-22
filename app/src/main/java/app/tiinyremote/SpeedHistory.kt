@@ -113,6 +113,7 @@ fun SpeedHistoryDialog(st: StudioViewModel, onClose: () -> Unit) {
                         StatCol("Main t/s", { n1(it.bigRate) }),
                         StatCol("Helper t/s", { n1(it.smallRate) }),
                         StatCol("Together", { pc(it.bothGain) }),
+                        StatCol("Took", { TestTime.took(it.took) }),
                         StatCol("Where", { if (it.by == "nas") "NAS" else "Phone" }),
                     ),
                     listOf(StatSort("Newest", compareByDescending<SpeedRecord> { it.at })),
