@@ -80,6 +80,19 @@ class QualityCheckTest {
         assertTrue(QualityMath.TASKS.first { it.id == "needle" }.prompt.length in 8_000..14_000)
     }
 
+    @Test fun aResultFromBeforeTheNewTasksIsTestedAgain() {
+        fun rec(model: String, at: Long, tasks: List<String>) = QualityRecord(at, model, "checked", 9.0, 5.0, tasks.associateWith { 10.0 }, set = QualityMath.QUICK)
+        val now = QualityMath.QUICK_SET.tasks.map { it.id }
+        val before = now - listOf("ledger", "tools", "notool", "memory")
+        assertEquals(9, before.size)
+        // A has only the nine from before; B was tested again; C's newest is the old one (an older full one doesn't count).
+        val l = listOf(rec("A", 1, before), rec("B", 1, before), rec("B", 2, now), rec("C", 1, now), rec("C", 2, before))
+        assertEquals(setOf("B"), QualityMath.complete(l, now))
+        assertEquals(setOf("A", "B", "C"), QualityMath.complete(l, before))   // a set without the new tasks: every result counts
+        // One new task answered is enough: a model that fails the others isn't tested again for ever.
+        assertEquals(setOf("D"), QualityMath.complete(listOf(rec("D", 3, before + "ledger")), now))
+    }
+
     @Test fun theFourNewReferenceTasksCheckTheirAnswers() {
         fun task(id: String) = QualityMath.TASKS.first { it.id == id }
         // The long document: 480 in, 210 out (the correction of 120), 75 more. About 25,000 characters.

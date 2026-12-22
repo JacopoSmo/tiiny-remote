@@ -580,6 +580,19 @@ object QualityMath {
     const val QUICK = "quick2"
     val QUICK_SET = QualitySet(QUICK, "Quick check (checked by the app)", 0L, "built in", TASKS.filter { it.check.isNotBlank() })
 
+    /** The tasks the built-in sets got in 5.8.99. */
+    val ADDED = setOf("ledger", "tools", "notool", "memory")
+
+    /**
+     * The models whose newest result among [records] (one set's, with the task ids [tasks]) is from that set as it is
+     * today: it holds one at least of the tasks [ADDED] since, where the set has them. One is enough: a model that
+     * fails a new task every time is not tested again for ever.
+     */
+    fun complete(records: List<QualityRecord>, tasks: List<String>): Set<String> {
+        val added = ADDED.filter { it in tasks }
+        return records.groupBy { it.model }.filterValues { l -> added.isEmpty() || l.maxBy { it.at }.perTask.keys.any { it in added } }.keys
+    }
+
     /** Every task of [tasks] is checked by code: nobody grades. */
     fun allChecked(tasks: List<QualityTask>) = tasks.isNotEmpty() && tasks.all { it.check.isNotBlank() }
 

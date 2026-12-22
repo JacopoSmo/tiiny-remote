@@ -19,9 +19,10 @@ The Quality test covers more of what models are used for.
   them a correction), **Choosing a tool** (three tools, and a date to work out), **No tool fits** (the answer is
   NONE) and **Conversation memory** (a booking that changes over several turns). The Reference has 17 tasks now,
   the Quick check 13.
-- **Your kept results stay.** A model's earlier Reference or Quick check lacks the four new tasks, so it counts as
-  unfinished: finish it from the Quality test, or let Gaps do it. Until then its average rests on fewer tasks
-  than a newly tested model's.
+- **Your kept results stay,** but they lack the four new tasks, so their averages rest on fewer tasks than a new
+  result's. A model whose newest Quick check or Reference lacks them counts as not tested yet: the automatic Quick
+  check (Test automations, if on) tests those models again whenever the Tiiny is free. Run the Reference again
+  for the models you compare.
 - **The Quality set** gets two of them with fresh numbers each time (long document, conversation memory).
 - **A new prompt for writing a Quality set.** The writer builds each task in two steps: what a good model gets
   right (up to 6 points), and one further demand only the best meet (7 to 10). It has to solve its own task and
