@@ -8,7 +8,7 @@ import java.net.URL
 import java.util.UUID
 
 /** An answer from the Tiiny: HTTP status plus the raw bytes. */
-class Reply(val code: Int, val bytes: ByteArray) {
+class Reply(val code: Int, val bytes: ByteArray, /** The Tiiny's "Retry-After" in seconds, when it sent one. */ val retryAfter: Int? = null) {
     val ok get() = code in 200..299
     val text get() = String(bytes, Charsets.UTF_8)
 
@@ -20,7 +20,7 @@ class Reply(val code: Int, val bytes: ByteArray) {
     }
 
     /** The readable part of an error answer, like Tiiny Studio's err(); a bare "Request failed" with what is known (5.8.86). */
-    fun error(): String = requestFailedSaid(errorText(), Stats.npuMemNow())
+    fun error(): String = requestFailedSaid(queueSaid(errorText(), code, retryAfter), Stats.npuMemNow())
 
     private fun errorText(): String {
         val o = json()
@@ -40,6 +40,19 @@ class Reply(val code: Int, val bytes: ByteArray) {
  * (5.8.86): Tiiny support, 21 Dec, saw Parakeet answer so on a nearly full NPU (memory taken per request) and read
  * fine once memory was freed. Said with the measured memory and what to do; any other message stays as it is.
  */
+/**
+ * The Tiiny takes no more requests of a kind for the moment (5.8.92): HTTP 429, or its queue's own words inside an
+ * answer (the image stream says a full queue as an error event on HTTP 200). Its pages: 10 images may wait per model,
+ * 16 videos; a song or a 3D task runs one at a time; "Retry-After" says how long to wait. The Tiiny's words stay.
+ */
+internal fun queueSaid(msg: String, code: Int, retryAfter: Int?): String {
+    val full = code == 429 || Regex("queue is full|queue_full|task_queue_full", RegexOption.IGNORE_CASE).containsMatchIn(msg)
+    if (!full || msg.contains("Try again in") || msg.contains("Try again when")) return msg
+    val said = msg.trim().trimEnd('.').ifBlank { "HTTP 429" }
+    return "The Tiiny is taking no more requests of this kind just now ($said). Try again " +
+        (retryAfter?.takeIf { it > 0 }?.let { "in $it s." } ?: "when what is running or waiting there has finished.")
+}
+
 internal fun requestFailedSaid(msg: String, mem: Pair<Double, Double>?): String {
     if (!msg.contains("Request failed", ignoreCase = true) || msg.contains("nearly full")) return msg
     val pct = NpuRoom.measuredPct(mem) ?: return msg
@@ -137,7 +150,7 @@ class DeviceClient(url: String, private val key: String) {
         // logged. Errors are short and say what went wrong, so their text is kept.
         val shown = if (code < 400 || bytes.size > 2000 || !looksLikeText(bytes)) "(${bytes.size} bytes)" else String(bytes, Charsets.UTF_8).take(400)
         if (!quiet && (log || code >= 400)) ApiLog.add("$method $path -> HTTP $code: $shown")
-        return Reply(code, bytes)
+        return Reply(code, bytes, conn.getHeaderField("Retry-After")?.trim()?.toIntOrNull())
     }
 
     private fun looksLikeText(b: ByteArray) = b.take(64).all { it >= 9 || it < 0 }
@@ -388,7 +401,7 @@ class DeviceClient(url: String, private val key: String) {
             if (code !in 200..299) {
                 val err = conn.errorStream?.use { it.readBytes() } ?: ByteArray(0)
                 ApiLog.add("POST $path -> HTTP $code: ${String(err).take(300)}")
-                return@work Reply(code, err)
+                return@work Reply(code, err, conn.getHeaderField("Retry-After")?.trim()?.toIntOrNull())
             }
             ApiLog.add("POST $path -> HTTP $code (streaming)")
             conn.inputStream.bufferedReader().use { reader ->

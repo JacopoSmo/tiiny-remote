@@ -7,8 +7,26 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.34** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.35** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.92 (with NAS agent 2.9.35)
+
+Four things from Tiiny's developer pages and the first working memory tests.
+
+- **Memory test: the reading after a load.** It was taken 3 s after the load and could be too early (Qwen-Image-2.1:
+  0.0 GB then, 7.4 GB seconds later). The figure is now read every 3 s until two readings in a row agree, not
+  before the fourth reading (12 s) and for 33 s at most. On the phone and the NAS. A model's test takes about
+  10 s longer for it.
+- **A question no longer waits behind the app's own afterthoughts.** Follow-up suggestions and the summary of a
+  long attached file are sent at low priority when they run on the chat model itself: the Tiiny breaks them off
+  for your next question. With a helper loaded nothing changes: they run on it, beside the chat model. Broken off
+  means: no suggestions or summary for that turn.
+- **A full queue is said as one.** When the Tiiny takes no more images (10 may wait per model), videos (16), or a
+  second song or 3D task, the app says so with the Tiiny's words and how long to wait, where the Tiiny says it.
+- **3D: is the Tiiny free?** Asked once before the first upload (TiinyOS service 0.1.61 or later; earlier ones
+  don't have the request and the upload goes ahead as before).
+- **NAS agent 2.9.35:** the memory test's reading after a load, as above.
 
 ## What's new in 5.8.91 (with NAS agent 2.9.34)
 

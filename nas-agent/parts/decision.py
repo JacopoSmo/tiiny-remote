@@ -312,6 +312,29 @@ def npu_mem_first(jid):
     raise RuntimeError(f"The Tiiny gave no figure for its NPU memory in {MEM_FIRST_WAIT_S} s ({why}).")
 
 
+MEM_STEADY_MB = 64    # two readings this close are the same figure
+MEM_STEADY_FROM = 3   # a figure isn't taken as standing before this many further readings (one every MEM_SETTLE_S)
+MEM_STEADY_MOST = 10  # after this many the last one is taken as it is
+
+
+def mem_steady(jid, first):
+    """The reading after a load, once it stands (2.9.35): read on every [MEM_SETTLE_S] until two in a row agree within
+    [MEM_STEADY_MB], from the [MEM_STEADY_FROM]th on. 22 Dec 2026, 13:36: 3 s after Qwen-Image-2.1 had loaded the
+    Tiiny said 0.0 GB, and 7.4 GB some seconds later. Returns the last reading taken (the first, if no more come)."""
+    last = first
+    for i in range(1, MEM_STEADY_MOST + 1):
+        check_stop(jid, step_ok=False)
+        time.sleep(MEM_SETTLE_S)
+        m = npu_mem()
+        if not m:
+            break
+        same = abs(m[0] - last) <= MEM_STEADY_MB
+        last = m[0]
+        if same and i >= MEM_STEADY_FROM:
+            break
+    return last
+
+
 MEM_EVERY_S = 2   # how often the memory is read while a request of the memory test runs
 MEM_SETTLE_S = 3  # after a load or an unload, before the memory is read
 
@@ -360,7 +383,8 @@ def mem_model(jid, m, say):
     r["load_s"] = round(time.time() - began, 1)
     time.sleep(MEM_SETTLE_S)
     say("reading the NPU's memory")
-    r["loaded"], r["total"] = npu_mem_first(jid)
+    first, r["total"] = npu_mem_first(jid)
+    r["loaded"] = mem_steady(jid, first)
     r["base"] = empty[0] if empty else 0.0
     if not empty:
         r["no_base"] = True

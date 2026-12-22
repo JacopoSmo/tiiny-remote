@@ -211,7 +211,12 @@ fun Tools.song(
 // ---------------- helpers: a chat model writes tags or lyrics ----------------
 
 /** One short answer from a chat model, with thinking off where it can be switched off. */
-fun Tools.chatOnce(c: DeviceClient, model: String, system: String, user: String, maxTokens: Int, timeoutSec: Int = 600): String {
+/**
+ * [low]: the Tiiny may break this request off for any ordinary chat request (its "priority": "low"; nothing is queued
+ * or slowed). Only for work nobody waits for that runs on the chat model itself (5.8.92): beside a helper it disturbs
+ * nothing, and marked low it would be broken off all the same. A request broken off is asked again for 35 s (busy).
+ */
+fun Tools.chatOnce(c: DeviceClient, model: String, system: String, user: String, maxTokens: Int, timeoutSec: Int = 600, low: Boolean = false): String {
     val mode = thinkingMode(c, model)
     // A model that always thinks (gpt-oss) spends tokens on that first, from the same budget: without room for
     // it, a short answer (a chat title) came back empty.
@@ -221,6 +226,7 @@ fun Tools.chatOnce(c: DeviceClient, model: String, system: String, user: String,
             .put(JSONObject().put("role", "system").put("content", system))
             .put(JSONObject().put("role", "user").put("content", user)))
     thinking(body, mode, on = false)
+    if (low) body.put("priority", "low")
     // Only a model with its own sampling values gets them here (the answer temperature): the others as before.
     if (Sampling.of(model, long = false) != null) sampling(body, model, thinking = false)
     val r = c.request("POST", "/v1/chat/completions", body, timeoutSec)

@@ -138,6 +138,30 @@ object MemoryTest {
 
     private const val READ_WAIT_MS = 30_000L
 
+    /** Two readings this close (MB) are the same figure. */
+    const val STEADY_MB = 64.0
+    /** A figure isn't taken as standing before this many further readings (one every [SETTLE_MS]): in the one case
+     *  seen, the figure was there within 10 s of the load and not yet after 3 s. */
+    const val STEADY_FROM = 3
+    /** …and after this many the last one is taken as it is. */
+    const val STEADY_MOST = 10
+
+    /**
+     * The reading after a load, once it stands: [first], then [next] again and again (it waits itself; null: no
+     * figure, or stopped) until two in a row agree within [STEADY_MB], from the [STEADY_FROM]th on, [STEADY_MOST]
+     * at most. Returns the last reading taken.
+     */
+    internal fun steadyOf(first: Double, next: () -> Double?): Double {
+        var last = first
+        for (i in 1..STEADY_MOST) {
+            val now = next() ?: return last
+            val same = Math.abs(now - last) <= STEADY_MB
+            last = now
+            if (same && i >= STEADY_FROM) break
+        }
+        return last
+    }
+
     /**
      * The note of a result measured without the empty NPU's reading (5.8.91). 22 Dec 2026, phone and NAS agent alike:
      * with no model loaded the Tiiny's status lists no NPU at all (HTTP 200, "devices" empty), for 30 s and more, so
@@ -186,7 +210,10 @@ object MemoryTest {
         val loadS = (System.currentTimeMillis() - loadAt) / 1000.0
         Thread.sleep(SETTLE_MS)
         step("reading the NPU's memory")
-        val (loaded, total) = reading(c, stopped)
+        val (first, total) = reading(c, stopped)
+        // Read on until the figure stands (5.8.92): 3 s after Qwen-Image-2.1 had loaded the Tiiny said 0.0 GB, and
+        // 7.4 GB some seconds later (22 Dec 2026, 13:36).
+        val loaded = steadyOf(first) { if (stopped()) null else { Thread.sleep(SETTLE_MS); npuMemWhy(c).first?.first } }
         val base = empty?.first ?: 0.0
         val work = doubleArrayOf(Double.NaN, Double.NaN)
         val secs = doubleArrayOf(Double.NaN, Double.NaN)
