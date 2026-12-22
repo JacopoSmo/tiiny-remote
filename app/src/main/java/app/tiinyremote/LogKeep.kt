@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * 5 s and once more when the app crashes. So 🔬 Analyse still has what led to a crash or a restart in the night.
  */
 object LogKeep {
-    const val KEEP = 1000
+    const val KEEP = 3000 // 1,000 until 5.8.97
     private lateinit var app: Context
     private val writer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "log-keep").apply { isDaemon = true } }
     private val pending = AtomicBoolean(false)

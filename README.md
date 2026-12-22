@@ -105,7 +105,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   Tiiny answers through the tunnel away from home. After a new WireGuard profile: Settings → WireGuard VPN → Forget
   the learnt address.
 - **Activity:** one colour-coded log with filters (⚠ Issues) and a heading per day (5.8.85; a shared log carries a line per day), 🔬 Analyse (your Tiiny explains the log in a new chat of the
-  project Log analysis; ✍ Note adds what you know; also beside errors) and the newest 1,000 entries kept encrypted
+  project Log analysis; ✍ Note adds what you know; also beside errors) and the newest 3,000 entries kept encrypted (1,500 shown and shared at once)
   across restarts and Share (secrets and the phone's own address removed).
   🔍 Search the log.
 - **About:** Settings → ⓘ beside the version: version, links, what data goes where, licence.
