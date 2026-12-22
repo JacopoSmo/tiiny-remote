@@ -399,11 +399,12 @@ class NoBaseTest {
 class FromTheirPagesTest {
     private fun steady(first: Double, more: List<Double>): Double { val it = more.iterator(); return MemoryTest.steadyOf(first) { if (it.hasNext()) it.next() else null } }
 
-    // 22 Dec 2026, 13:36, Qwen-Image-2.1: 0.0 GB 3 s after loading, 7.4 GB (7,578 MB) seconds later.
+    // 7,578 MB is the 7.4 GB Qwen-Image-2.1 showed while it began its first image (22 Dec 2026, 13:36:54).
     @Test fun theReadingAfterALoadIsTakenOnceItStands() {
-        assertEquals(7578.0, steady(0.0, listOf(0.0, 7578.0, 7578.0)), 1e-9)
-        assertEquals(3482.0, steady(3174.0, listOf(3174.0, 3174.0, 3482.0, 3482.0)), 1e-9)   // not before the third further reading
-        assertEquals(3215.0, steady(3174.0, listOf(3200.0, 3210.0, 3215.0, 9999.0)), 1e-9)   // within 64 MB is the same figure
+        // 5.8.93: two readings that agree stand at once. Qwen-Image-2.1 reads 0.0 GB loaded and idle (22 Dec, 14:20).
+        assertEquals(0.0, steady(0.0, listOf(0.0, 7578.0)), 1e-9)
+        assertEquals(3482.0, steady(1000.0, listOf(3174.0, 3482.0, 3482.0, 9.0)), 1e-9)      // still moving: read on
+        assertEquals(3200.0, steady(3174.0, listOf(3200.0, 9999.0)), 1e-9)                   // within 64 MB is the same figure
         assertEquals(3174.0, steady(3174.0, emptyList()), 1e-9)                              // no more figures: the first
         assertEquals(10000.0, steady(0.0, (1..30).map { it * 1000.0 }), 1e-9)                // never standing: the tenth
     }
@@ -428,5 +429,34 @@ class FromTheirPagesTest {
         assertNull(meshSlots(o("""{"error":{"message":"Not Found"}}""")))   // a service before 0.1.61: the upload goes ahead
         assertNull(meshSlots(o("""{"concurrency_limiters":{"runtime":{"available_slots":null}}}""")))
         assertNull(meshSlots(null))
+    }
+}
+
+/** 5.8.93: what a 3D stage's model input gets, and the agent's version out of any answer. */
+class RepairTest {
+    private val shape = org.json.JSONObject().put("task_id", "t1").put("artifact_id", "shape")
+    private val geometry = org.json.JSONObject().put("task_id", "t2").put("artifact_id", "geometry")
+    private val glb = org.json.JSONObject().put("task_id", "t3").put("artifact_id", "glb")
+
+    // 22 Dec 2026, TRELLIS.2-4B: texture lists "mesh_glb" as optional ("Edited GLB to encode before texture inference").
+    // Shape returned "shape", simplify "geometry"; neither is a model file. The stage failed: "Is a directory".
+    @Test fun anOptionalModelInputIsLeftEmptyWithoutAModelFile() {
+        assertNull(meshRefFor("mesh_glb", optional = true, own = null, mesh = null, last = geometry))   // after simplify (40k)
+        assertNull(meshRefFor("mesh_glb", optional = true, own = null, mesh = null, last = shape))      // Polygon budget Full
+        assertEquals(glb, meshRefFor("mesh_glb", optional = true, own = null, mesh = glb, last = geometry))  // a real model file: passed on
+        assertEquals(shape, meshRefFor("shape_artifact", optional = false, own = shape, mesh = null, last = geometry))  // its own result
+    }
+
+    // Hunyuan3D-2.1 (5.8.51): simplify requires a "mesh"; the shape stage calls its result "shape".
+    @Test fun aRequiredModelInputStillGetsTheNewestModel() {
+        assertEquals(shape, meshRefFor("mesh", optional = false, own = null, mesh = null, last = shape))
+        assertEquals(glb, meshRefFor("mesh", optional = false, own = null, mesh = glb, last = shape))
+        assertNull(meshRefFor("image", optional = false, own = null, mesh = glb, last = shape))   // not a model input
+    }
+
+    @Test fun theAgentsVersionComesWithEveryAnswer() {
+        assertEquals("2.9.36", NasAgent.agentOf("TiinyRemoteNasAgent/2.9.36 Python/3.13.1"))
+        assertNull(NasAgent.agentOf("nginx/1.27.3"))
+        assertNull(NasAgent.agentOf(null))
     }
 }

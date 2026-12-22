@@ -313,14 +313,15 @@ def npu_mem_first(jid):
 
 
 MEM_STEADY_MB = 64    # two readings this close are the same figure
-MEM_STEADY_FROM = 3   # a figure isn't taken as standing before this many further readings (one every MEM_SETTLE_S)
+MEM_STEADY_FROM = 1   # from this further reading on a figure that agrees with the one before stands (3 in 2.9.35)
 MEM_STEADY_MOST = 10  # after this many the last one is taken as it is
 
 
 def mem_steady(jid, first):
     """The reading after a load, once it stands (2.9.35): read on every [MEM_SETTLE_S] until two in a row agree within
-    [MEM_STEADY_MB], from the [MEM_STEADY_FROM]th on. 22 Dec 2026, 13:36: 3 s after Qwen-Image-2.1 had loaded the
-    Tiiny said 0.0 GB, and 7.4 GB some seconds later. Returns the last reading taken (the first, if no more come)."""
+    [MEM_STEADY_MB]. Catches a figure that is still moving; a model that takes its memory only at work reads the same
+    low figure twice (Qwen-Image-2.1: 0.0 GB loaded and idle, 22 Dec 2026). Returns the last reading taken (the first,
+    if no more come)."""
     last = first
     for i in range(1, MEM_STEADY_MOST + 1):
         check_stop(jid, step_ok=False)

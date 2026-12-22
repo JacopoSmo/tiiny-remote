@@ -3647,8 +3647,8 @@ class Agent2929(unittest.TestCase):
         # 2.9.31. The figures are the Tiiny's of 21 Dec 2026: 5,830 MB with the small models (here: the empty NPU),
         # unchanged after Qwen-Image-2.1 loaded, 18.9 GB (19,354 MB) while it made an image.
         setup_app()
-        # 2.9.35: after the load the figure is read on until it stands (three more readings here, all the same).
-        readings = iter([(5830.0, 49024.0)] * 5 + [(19354.0, 49024.0), (19354.0, 49024.0), (19354.0, 49024.0)])
+        # 2.9.36: after the load the figure is read once more, and stands when the two agree.
+        readings = iter([(5830.0, 49024.0)] * 3 + [(19354.0, 49024.0), (19354.0, 49024.0), (19354.0, 49024.0)])
         loaded = []
         with mock.patch.object(agent, "only_loaded", lambda j, ms, say: loaded.append(list(ms))), \
                 mock.patch.object(agent, "npu_mem", lambda: next(readings, (19354.0, 49024.0))), \
@@ -3751,17 +3751,17 @@ class Agent2929(unittest.TestCase):
         self.assertEqual((r["base"], r["no_base"], r["loaded"], r["total"]), (0.0, True, 5222.0, 49024.0))
 
     def test_the_reading_after_a_load_is_taken_once_it_stands(self):
-        # 22 Dec 2026, 13:36, Qwen-Image-2.1 on the phone: 0.0 GB 3 s after loading, 7.4 GB (7,578 MB) seconds later.
+        # 7,578 MB is the 7.4 GB Qwen-Image-2.1 showed while it began its first image (22 Dec 2026, 13:36:54).
         setup_app()
 
         def steady(first, more):
             it = iter(more)
             with mock.patch.object(agent, "npu_mem", lambda: next(it, None)), mock.patch.object(agent.time, "sleep"), mock.patch.object(agent, "check_stop"):
                 return agent.mem_steady("j", first)
-        self.assertEqual(steady(0.0, [(0.0, 49024.0), (7578.0, 49024.0), (7578.0, 49024.0)]), 7578.0)
-        # Agreeing at once isn't enough: not before the third further reading.
-        self.assertEqual(steady(3174.0, [(3174.0, 49024.0), (3174.0, 49024.0), (3482.0, 49024.0), (3482.0, 49024.0)]), 3482.0)
-        self.assertEqual(steady(3174.0, [(3200.0, 49024.0), (3210.0, 49024.0), (3215.0, 49024.0), (9999.0, 49024.0)]), 3215.0)  # within 64 MB
+        # 2.9.36: two readings that agree stand at once. Qwen-Image-2.1 reads 0.0 GB loaded and idle (22 Dec, 14:20).
+        self.assertEqual(steady(0.0, [(0.0, 49024.0), (7578.0, 49024.0)]), 0.0)
+        self.assertEqual(steady(1000.0, [(3174.0, 49024.0), (3482.0, 49024.0), (3482.0, 49024.0), (9.0, 49024.0)]), 3482.0)  # still moving: read on
+        self.assertEqual(steady(3174.0, [(3200.0, 49024.0), (9999.0, 49024.0)]), 3200.0)  # within 64 MB is the same figure
         self.assertEqual(steady(3174.0, []), 3174.0)                       # no more figures: the first
         self.assertEqual(steady(0.0, [(float(i * 1000), 49024.0) for i in range(1, 30)]), 10000.0)  # never standing: the tenth
 

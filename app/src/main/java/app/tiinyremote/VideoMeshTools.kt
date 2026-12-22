@@ -386,7 +386,7 @@ internal fun MeshTool(model: ModelInfo?, notReady: String?, st: StudioViewModel,
         Chips(listOf("" to "Default") + t.assetQualities.map { it to (names[it] ?: it) }, asset) { asset = it; st.setSetting("mesh.asset", it) }
     }
     if (t.simplify) {
-        LabelRow("Polygon budget", "simplify before texturing")
+        LabelRow("Polygon budget", "Full skips the simplify step")
         Chips(listOf("0" to "Full", "100000" to "100k", "40000" to "40k", "10000" to "10k"), faces) { faces = it; st.setSetting("mesh.faces", it) }
     }
     if (t.texture) {
