@@ -387,8 +387,14 @@ object ApiLog {
     /** [isProblem] decides the ⚠ when the caller knows better than the wording (e.g. "0 errors" isn't one). */
     private val nextId = java.util.concurrent.atomic.AtomicLong()
 
-    /** Entries kept (in memory, newest first; the newest LogKeep.KEEP also across a restart, unless turned off). */
-    const val MAX = 1200
+    /** Entries kept (in memory, newest first; the newest LogKeep.KEEP also across a restart, unless turned off). 1,200 until 5.8.97. */
+    const val MAX = 3000
+
+    /**
+     * How many the Logs page shows and Share sends at once (5.8.98): the newest of what the filters and the search
+     * leave, so a search still reaches all [MAX]. A full day of tests ran past the 1,000 kept until then.
+     */
+    const val SHOWN = 1500
 
     /**
      * One rule for everything that repeats (5.8.21): a line under [key] is written only when it differs from the last

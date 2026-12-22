@@ -83,7 +83,9 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     // 🔍 Search: within the chosen kinds, the entries holding every word.
     var searching by remember { mutableStateOf(false) }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    val list = entries.filter { (shown.isEmpty() || it.type in shown) && (!problems || it.error) && Find.matchesAny(query, it.text, it.type) }
+    val found = entries.filter { (shown.isEmpty() || it.type in shown) && (!problems || it.error) && Find.matchesAny(query, it.text, it.type) }
+    // The newest 1,500 of them are shown (5.8.98); the kinds and the search reach all 3,000 kept.
+    val list = found.take(ApiLog.SHOWN)
     // Long-press picks entries: then Share and Copy send only those (an error with what came before and after it).
     var picked by remember { mutableStateOf(setOf<Long>()) }
     val pickedEntries = entries.filter { it.id in picked }
@@ -255,6 +257,10 @@ internal fun UnlockScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                         onChoose = { picked = if (k in picked) picked - k else picked + k },
                     )
                 }
+            }
+            if (found.size > list.size) item(key = "more", contentType = "more") {
+                Text("The newest ${"%,d".format(java.util.Locale.UK, list.size)} of ${"%,d".format(java.util.Locale.UK, found.size)} entries are shown. Pick a kind or search to reach the older ones.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         // The day of the entry at the top stays in view once the page's top has scrolled away: on the right, where an

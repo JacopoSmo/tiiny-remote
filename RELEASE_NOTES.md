@@ -10,6 +10,13 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.38** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.98 (NAS agent stays 2.9.38)
+
+- **A longer log.** The app keeps the newest 3,000 entries, also across a restart (1,200 in memory and 1,000 across
+  a restart until now: a full day of tests ran past that). The Logs page shows the newest 1,500, and Share sends
+  those. Picking a kind or searching reaches the older ones too; a line at the end says when more are kept than
+  shown.
+
 ## What's new in 5.8.97 (with NAS agent 2.9.38)
 
 The Translate test after its first runs: fairer, repeatable, and with literary prose.

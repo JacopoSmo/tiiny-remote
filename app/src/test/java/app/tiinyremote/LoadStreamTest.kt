@@ -103,5 +103,10 @@ class LoadStreamTest {
         assertTrue("The Tiiny gave no reason. This has helped:" in NpuRoom.window("d3-lite", 98.0, null, null, false))
     }
 
-    @Test fun theLogKeepsAThousandEntries() = assertEquals(1000, LogKeep.KEEP)
+    // 5.8.98: 3,000 kept (in memory and across a restart), 1,500 shown and shared at once.
+    @Test fun theLogKeepsThreeThousandEntries() {
+        assertEquals(3000, LogKeep.KEEP)
+        assertEquals(LogKeep.KEEP, ApiLog.MAX)
+        assertEquals(1500, ApiLog.SHOWN)
+    }
 }

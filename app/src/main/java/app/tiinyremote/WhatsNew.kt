@@ -29,6 +29,9 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.98" to listOf(
+            Item(SIGN_ACTIVITY, "A longer log", "The newest 3,000 entries are kept, also after a restart; the page shows and shares the newest 1,500. A kind or a search reaches the rest.", "activity", "Activity"),
+        ),
         "5.8.97" to listOf(
             Item(SIGN_TRANSLATE, "Translate test: fairer and repeatable", "Each model alone on the phone too, a fixed seed, and a direction a model graded itself doesn't count. Its statistics start afresh once.", "test", "Test"),
             Item(SIGN_TRANSLATE, "Literary prose", "A fifth level in 11 languages: a passage by an author long out of copyright. Its own column, outside the mark.", "test", "Test"),

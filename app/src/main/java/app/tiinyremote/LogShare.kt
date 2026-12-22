@@ -171,7 +171,7 @@ internal fun buildReport(ctx: Context, s: UiState, types: Set<String>? = null, e
         append(StateLine.build(ctx, s, public)).append('\n')
         append("Status: ").append(s.device).append(ApiLog.redact(s.deviceMessage).takeIf { it.isNotBlank() }?.let { " $it" } ?: "").append("\n\n")
         // The same choice as the Activity screen, so Share sends exactly what's shown.
-        val shown = picked ?: ApiLog.entries.value.filter { (types == null || it.type in types) && (!(errorsOnly || public) || it.error) && !(public && (it.type == "Search" || it.text.startsWith(TraceLog.MARK))) }
+        val shown = picked ?: ApiLog.entries.value.filter { (types == null || it.type in types) && (!(errorsOnly || public) || it.error) && !(public && (it.type == "Search" || it.text.startsWith(TraceLog.MARK))) }.take(ApiLog.SHOWN)
         append("== Log (newest first)")
         if (public) append(": issues only, without Search")
         if (picked != null) append(": ${picked.size} chosen entr${if (picked.size == 1) "y" else "ies"}")
@@ -189,7 +189,7 @@ internal fun shareLog(ctx: Context, s: UiState, types: Set<String>? = null, erro
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, "Tiiny Remote log")
-        // A long log (up to 1200 entries) goes as a .txt file: text handed to another app must stay well under 1 MB,
+        // A long log (up to 1,500 entries) goes as a .txt file: text handed to another app must stay well under 1 MB,
         // or Android refuses it.
         if (report.length > 100_000) runCatching {
             // A name of its own each time (an app that reads it later gets this log, not a newer one); older logs go.
