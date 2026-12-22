@@ -291,13 +291,12 @@ def npu_mem():
     return npu_mem_why()[0]
 
 
-MEM_FIRST_WAIT_S = 30  # how long the first reading (the NPU just emptied) is asked for before the test gives up
+MEM_FIRST_WAIT_S = 30  # how long the reading with the model loaded is asked for before the test gives up
 
 
 def npu_mem_first(jid):
-    """The first reading of a memory test, asked again every [MEM_SETTLE_S] for up to [MEM_FIRST_WAIT_S] (2.9.33). On
-    22 Dec 2026 the agent and the phone both got no figure 3 s after the last unload, eight models running; the same
-    request works every minute otherwise. What the Tiiny answered isn't known: the reason is now said and logged."""
+    """The reading a memory test needs (the model is loaded), asked again every [MEM_SETTLE_S] for up to
+    [MEM_FIRST_WAIT_S]; then the test says what the Tiiny answered (2.9.33)."""
     until, why = time.time() + MEM_FIRST_WAIT_S, ""
     while True:
         m = npu_mem()
@@ -352,12 +351,19 @@ def mem_model(jid, m, say):
     r = {}
     only_loaded(jid, [], say)
     time.sleep(MEM_SETTLE_S)
-    r["base"], r["total"] = npu_mem_first(jid)
+    # The empty NPU (2.9.34): read if the Tiiny says it, asked once. 22 Dec 2026: with no model loaded its status lists
+    # no NPU at all ("devices" empty) for 30 s and more, so the start then counts as nothing and the result says so
+    # ("no_base"): the figure is everything on the NPU with only this model loaded.
+    empty = npu_mem()
     began = time.time()
     only_loaded(jid, [m["id"]], say)
     r["load_s"] = round(time.time() - began, 1)
     time.sleep(MEM_SETTLE_S)
-    r["loaded"] = (npu_mem() or (None,))[0]
+    say("reading the NPU's memory")
+    r["loaded"], r["total"] = npu_mem_first(jid)
+    r["base"] = empty[0] if empty else 0.0
+    if not empty:
+        r["no_base"] = True
     req = m.get("request")
     if isinstance(req, dict) and isinstance(req.get("path"), str) and req["path"].startswith("/v1/"):
         for k, word in (("work", "first"), ("work2", "second")):

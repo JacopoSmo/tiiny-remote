@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.33
+# Tiiny Remote NAS agent 2.9.34
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,10 +69,16 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.33#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.34#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.34 changes (with app 5.8.91):
+
+- **Memory test:** it no longer needs a reading of the empty NPU (with no model loaded the Tiiny's status lists no
+  NPU, 22 Dec 2026). The model is loaded alone and read then; the result carries "no_base" when the empty NPU gave
+  no figure, and its base is 0. Where the Tiiny does report the empty NPU, that reading is the base as before.
 
 What 2.9.33 changes (with app 5.8.90):
 

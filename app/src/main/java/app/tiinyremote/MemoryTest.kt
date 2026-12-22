@@ -94,8 +94,12 @@ object MemoryTest {
     /** The NPU's memory as the Tiiny measures it now: (used, total) in MB; null when it doesn't say. */
     fun npuMem(c: DeviceClient): Pair<Double, Double>? = npuMemWhy(c).first
 
-    /** The NPU's memory (used, total, in MB), or why there is no figure. */
-    internal fun npuMemWhy(c: DeviceClient): Pair<Pair<Double, Double>?, String> {
+    /**
+     * The NPU's memory (used, total, in MB), or why there is no figure. [live]: the app's live status may stand in when it
+     * is fresh (not for the empty NPU's reading: a figure from seconds before would be from before the unload).
+     * [quiet]: no line in the log (the empty NPU, where no figure is the Tiiny's usual answer).
+     */
+    internal fun npuMemWhy(c: DeviceClient, live: Boolean = true, quiet: Boolean = false): Pair<Pair<Double, Double>?, String> {
         val why = try {
             val r = c.request("GET", "/api/v1/npu/status", null, 10, log = false)
             val o = r.json()
@@ -103,27 +107,24 @@ object MemoryTest {
             val used = d?.optDouble("mem_used_mb") ?: Double.NaN
             val total = d?.optDouble("mem_total_mb") ?: Double.NaN
             if (!used.isNaN() && !total.isNaN() && total > 0) return (used to total) to ""
-            "HTTP ${r.code}, ${r.bytes.size} bytes, " + (if (d == null) "no device in it; it holds: " + o.keys().asSequence().joinToString(", ") else "the device holds: " + d.keys().asSequence().joinToString(", "))
+            "HTTP ${r.code}, " + (if (d == null) "no device in the answer; it holds: " + o.keys().asSequence().sorted().joinToString(", ") else "the device holds: " + d.keys().asSequence().sorted().joinToString(", "))
         } catch (e: Exception) {
             e.javaClass.simpleName + (e.message?.let { ": " + it.take(120) } ?: "")
         }
-        // 22 Dec 2026 (5.8.88): this request gave no figure four times running and the test said only "doesn't report",
-        // while the app's live status had the figure. So: the live figure if it is fresh, and the reason in the log.
-        val live = Stats.npuMemSince(System.currentTimeMillis() - LIVE_FRESH_MS)
-        if (LogKeep.changed("mem_test_why", why.hashCode(), "Memory test: asking the Tiiny for its NPU memory gave no figure")) {
-            ApiLog.add("Memory test: asking the Tiiny for its NPU memory gave no figure ($why); " + (if (live != null) "the app's live status has it, and that is used" else "the live status has none either"), "Test", isProblem = live == null)
+        val fresh = if (live) Stats.npuMemSince(System.currentTimeMillis() - LIVE_FRESH_MS) else null
+        // Said once per reason (5.8.91: the answer's size was part of it, 321 or 322 bytes, so it came every 3 s).
+        if (!quiet && LogKeep.changed("mem_test_why", why.hashCode(), "Memory test: asking the Tiiny for its NPU memory gave no figure")) {
+            ApiLog.add("Memory test: asking the Tiiny for its NPU memory gave no figure ($why); " + (if (fresh != null) "the app's live status has it, and that is used" else "the live status has none either"), "Test", isProblem = fresh == null)
         }
-        return live to why
+        return fresh to why
     }
 
     /**
-     * The first reading of a test, with the NPU just emptied. Asked again every [SETTLE_MS] for up to [FIRST_WAIT_MS]
-     * (5.8.90): on 22 Dec 2026 the phone and the NAS agent both got no figure 3 s after the last unload, eight models
-     * running, while the same request works at other times. What the Tiiny answered then isn't known; the reason is
-     * now said.
+     * A reading the test needs (the model is loaded): asked again every [SETTLE_MS] for up to [READ_WAIT_MS], then the
+     * test says what the Tiiny answered.
      */
-    private fun firstReading(c: DeviceClient, stopped: () -> Boolean): Pair<Double, Double> {
-        val until = System.currentTimeMillis() + FIRST_WAIT_MS
+    private fun reading(c: DeviceClient, stopped: () -> Boolean): Pair<Double, Double> {
+        val until = System.currentTimeMillis() + READ_WAIT_MS
         var why = ""
         while (true) {
             val (m, w) = npuMemWhy(c)
@@ -132,10 +133,17 @@ object MemoryTest {
             if (stopped() || System.currentTimeMillis() >= until) break
             Thread.sleep(SETTLE_MS)
         }
-        throw MediaException("The Tiiny gave no figure for its NPU memory in ${FIRST_WAIT_MS / 1000} s ($why).")
+        throw MediaException("The Tiiny gave no figure for its NPU memory in ${READ_WAIT_MS / 1000} s ($why).")
     }
 
-    private const val FIRST_WAIT_MS = 30_000L
+    private const val READ_WAIT_MS = 30_000L
+
+    /**
+     * The note of a result measured without the empty NPU's reading (5.8.91). 22 Dec 2026, phone and NAS agent alike:
+     * with no model loaded the Tiiny's status lists no NPU at all (HTTP 200, "devices" empty), for 30 s and more, so
+     * there is nothing to take off. The figure is then everything on the NPU with only this model loaded.
+     */
+    const val NO_BASE = "the Tiiny reports no memory for the empty NPU: the figure is everything on the NPU with only this model loaded, and the app doesn't reckon with it"
 
     /** How old the live status's memory figure may be to stand in for a reading of the test's own. */
     private const val LIVE_FRESH_MS = 5_000L
@@ -168,14 +176,18 @@ object MemoryTest {
             Tools.stop(c, id)
         }
         Thread.sleep(SETTLE_MS)
-        val (base, total) = firstReading(c, stopped)
+        step("reading the NPU's memory")
+        // The empty NPU: read if the Tiiny says it (asked once, nothing waited for); else the start counts as nothing.
+        val empty = npuMemWhy(c, live = false, quiet = true).first
         step("loading")
         val loadAt = System.currentTimeMillis()
         Tools.makeRoom(c, m.id, Progress({ _, _ -> }, stopped))
         if (m.id !in Tools.runningIds(c, log = false)) throw MediaException("it didn't load")
         val loadS = (System.currentTimeMillis() - loadAt) / 1000.0
         Thread.sleep(SETTLE_MS)
-        val loaded = npuMem(c)?.first ?: Double.NaN
+        step("reading the NPU's memory")
+        val (loaded, total) = reading(c, stopped)
+        val base = empty?.first ?: 0.0
         val work = doubleArrayOf(Double.NaN, Double.NaN)
         val secs = doubleArrayOf(Double.NaN, Double.NaN)
         var after = Double.NaN
@@ -196,7 +208,8 @@ object MemoryTest {
         }
         return MemRecord(
             System.currentTimeMillis(), m.id, m.name, StateLine.tiinyOs.orEmpty(), "phone", total, base, loaded, work[0], work[1], after,
-            loadS, secs[0], secs[1], (System.currentTimeMillis() - began) / 1000.0, m.npuUsage ?: Double.NaN, note,
+            loadS, secs[0], secs[1], (System.currentTimeMillis() - began) / 1000.0, m.npuUsage ?: Double.NaN,
+            listOf(note, if (empty == null) NO_BASE else "").filter { it.isNotBlank() }.joinToString("; "),
         )
     }
 
@@ -215,11 +228,11 @@ object MemoryTest {
                 at, o.optString("id"), o.optString("name"), StateLine.tiinyOs.orEmpty(), "nas", o.optDouble("total"), o.optDouble("base"),
                 o.optDouble("loaded"), o.optDouble("work"), o.optDouble("work2"), o.optDouble("after"), o.optDouble("load_s"),
                 o.optDouble("work_s"), o.optDouble("work2_s"), o.optDouble("took"), m?.npuUsage ?: Double.NaN,
-                when {
+                listOf(when {
                     refused.isNotBlank() -> "its request was refused (${refused.take(120)}): loaded only"
                     !o.has("after") -> m?.let { loadedOnly(it)?.let { w -> "loaded only: $w" } } ?: "loaded only"
                     else -> ""
-                },
+                }, if (o.optBoolean("no_base")) NO_BASE else "").filter { it.isNotBlank() }.joinToString("; "),
             )
         }
     }
@@ -252,6 +265,9 @@ data class MemRecord(
 
     /** Was it at work for the readings (its request went through at least once)? */
     val worked: Boolean get() = !workMb.isNaN()
+
+    /** Measured without the empty NPU's reading: shown, but the app doesn't reckon with it. */
+    val noBase: Boolean get() = MemoryTest.NO_BASE in note
 
     /** [mb] over the empty NPU, as "12.7 GB"; "—" when not read. */
     fun gb(mb: Double): String = if (mb.isNaN()) "—" else String.format(Locale.ROOT, "%.1f GB", ((mb - baseMb) / 1024).coerceAtLeast(0.0))
@@ -492,7 +508,9 @@ internal fun MemInfo(onClose: () -> Unit) {
                     "fits. Some models take more than they register once they work. Then the NPU overfills though the shares add " +
                     "up to less than 100%: an image fails, or a load is accepted and dropped.", style = MaterialTheme.typography.bodyMedium)
                 Text("What happens to each model", style = MaterialTheme.typography.titleMedium)
-                Text("1. Every model is unloaded and the NPU's memory is read.\n2. The model is loaded and the memory read again.\n" +
+                Text("1. Every model is unloaded. The Tiiny reports no memory for an empty NPU, so the start counts as nothing: " +
+                    "the figure is everything on the NPU with only this model loaded. The app shows such a result but doesn't reckon " +
+                    "with it: what the NPU holds beside the model would count for every model.\n2. The model is loaded and the memory is read.\n" +
                     "3. It gets its smallest request, twice: a word for a chat model, one small image for an image model. The " +
                     "memory is read every two seconds meanwhile; the highest reading counts.\n4. The memory is read once more, " +
                     "and the model is unloaded.", style = MaterialTheme.typography.bodyMedium)

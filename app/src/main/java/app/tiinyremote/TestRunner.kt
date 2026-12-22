@@ -582,7 +582,9 @@ class Tests(
         for (r in list) {
             // A model that was at work has shown its whole take; one measured loaded only, what loading took (it may
             // take more once it works, and what is seen in use then counts on top).
-            MemLearn.tested(r.id, r.realPct, r.at, whole = r.worked)
+            // Not from a result without the empty NPU's reading (5.8.91): whatever the NPU holds beside the model would
+            // be counted for every model tested. 21 Dec 2026: d3-lite alone 5.1 GB, all six small models together 6.2 GB.
+            if (!r.noBase) MemLearn.tested(r.id, r.realPct, r.at, whole = r.worked)
             TestTime.note(app, "memory", r.id, r.took)
         }
     }
