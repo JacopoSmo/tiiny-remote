@@ -95,6 +95,8 @@ class ResultStore(private val ctx: Context) {
     fun posterOf(e: ResultEntry) = File(dir, "${e.id}-poster.png")
     /** A video's first frame, for its Gallery tile (5.8.84): read from the file, or taken the first time it plays here. */
     fun frameOf(e: ResultEntry) = File(dir, "${e.id}-frame.jpg")
+    /** A vectorised image's drawing (5.8.95): the SVG beside its picture, shared and saved from the result's card. */
+    fun svgOf(e: ResultEntry) = File(dir, "${e.id}-vector.svg")
     /** What to show for a 3D model: its own picture, else the image it came from, else nothing. */
     fun pictureOf(e: ResultEntry): File? = listOf(renderOf(e), posterOf(e)).firstOrNull { it.exists() }
 
@@ -107,7 +109,7 @@ class ResultStore(private val ctx: Context) {
         val ids = list.map { it.id }.toSet()
         for (e in list) {
             val box = File(trashDir, e.id).apply { mkdirs() }
-            (e.files.map { file(it) } + listOf(renderOf(e), posterOf(e), frameOf(e))).filter { it.exists() }.forEach { f ->
+            (e.files.map { file(it) } + listOf(renderOf(e), posterOf(e), frameOf(e), svgOf(e))).filter { it.exists() }.forEach { f ->
                 if (!f.renameTo(File(box, f.name))) { f.copyTo(File(box, f.name), true); f.delete() }
             }
         }
@@ -160,6 +162,7 @@ class ResultStore(private val ctx: Context) {
         "mp3" -> "audio/mpeg"
         "mp4" -> "video/mp4"
         "glb" -> "model/gltf-binary"
+        "svg" -> "image/svg+xml"
         "txt" -> "text/plain"
         else -> "application/octet-stream"
     }
@@ -226,7 +229,8 @@ class ResultStore(private val ctx: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         val mime = mime(name)
         val (collection, folder) = when {
-            mime.startsWith("image/") -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI to Environment.DIRECTORY_PICTURES
+            // A drawing (SVG) goes to Download: the phone's picture store is for images it can show itself.
+            mime.startsWith("image/") && mime != "image/svg+xml" -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI to Environment.DIRECTORY_PICTURES
             mime.startsWith("audio/") -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI to Environment.DIRECTORY_MUSIC
             mime.startsWith("video/") -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI to Environment.DIRECTORY_MOVIES
             else -> MediaStore.Downloads.EXTERNAL_CONTENT_URI to Environment.DIRECTORY_DOWNLOADS
@@ -242,7 +246,7 @@ class ResultStore(private val ctx: Context) {
             // No stream: nothing was written, so it isn't reported as saved (and the empty entry goes).
             // An image goes without its metadata, as Share sends it (5.8.85: this way out copied the file as it was).
             // What can't be cleaned (another format) is copied as it is, as Share does.
-            val clean = if (mime.startsWith("image/")) runCatching { Metadata.strip(File(dir, name).readBytes()) }.getOrNull() else null
+            val clean = if (mime.startsWith("image/") && mime != "image/svg+xml") runCatching { Metadata.strip(File(dir, name).readBytes()) }.getOrNull() else null
             resolver.openOutputStream(target)?.use { out -> if (clean != null) out.write(clean) else File(dir, name).inputStream().use { it.copyTo(out) } }
                 ?: throw java.io.IOException("no stream")
             "$folder/Tiiny Remote"

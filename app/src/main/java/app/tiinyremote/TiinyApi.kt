@@ -85,10 +85,12 @@ data class ModelInfo(
         get() = moeName.find(id)?.groupValues?.get(1)?.let { "${it}B" } ?: if (id.contains("gpt-oss", true)) "~4B" else null
 
     /** A model to chat with: text or image+text in, text out. Prompt enhancers (Qwen-Image-…-PE) only rewrite image prompts. */
-    val isChat get() = (type == "Text Generation" || type == "Image-Text-to-Text") && !isPromptEnhancer
+    val isChat get() = (type == "Text Generation" || type == "Image-Text-to-Text") && !isPromptEnhancer && !isSvg
+    /** A model that redraws images as SVG (baidu/Unlimited-SVG, 5.8.95): filed with the chat models by the Tiiny, but no chat model. */
+    val isSvg get() = type == "Image-Text-to-Text" && (isSvgName(id) || isSvgName(name))
     /** Qwen-Image's prompt enhancers (…-PE-T2I / -PE-I2I): chat models made to rewrite image prompts, not for tests. */
     val isPromptEnhancer get() = isPromptEnhancerName(id) || isPromptEnhancerName(name) || supported.any { "Prompt Enhance" in it }
-    val seesImages get() = type == "Image-Text-to-Text" || input.contains("Image")
+    val seesImages get() = (type == "Image-Text-to-Text" || input.contains("Image")) && !isSvg
     val isImageGen get() = type == "Text-to-Image" || type == "Image-to-Image"
     /** Same test as Tiiny Studio: "Image Editing" listed, or images accepted as input. */
     val canEditImages get() = isImageGen && ("Image Editing" in supported || IMAGE_WORD.containsMatchIn(input))
@@ -145,7 +147,7 @@ data class StoreModel(
 ) {
     // As ModelInfo has them, from what the Store lists: the Models page's filters work on both lists.
     val isPromptEnhancer get() = isPromptEnhancerName(id) || isPromptEnhancerName(name) || supported.any { "Prompt Enhance" in it }
-    val isChat get() = (type == "Text Generation" || type == "Image-Text-to-Text") && !isPromptEnhancer
+    val isChat get() = (type == "Text Generation" || type == "Image-Text-to-Text") && !isPromptEnhancer && !(isSvgName(id) || isSvgName(name))
     val makesThings get() = isChat && "Tool Use" in supported
     val isMoE get() = moeName.containsMatchIn(id) || id.contains("gpt-oss", true)
     val seesImages get() = isChat && (type == "Image-Text-to-Text" || input.contains("Image"))

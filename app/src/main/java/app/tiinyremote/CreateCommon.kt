@@ -102,6 +102,7 @@ internal val TOOLS = listOf(
     Tool("rerank", "Text Reranking", "Rank documents", "Order texts by how well they answer a question", { it.isReranker }),
     Tool("classify", "Text Classification", "Classify text", "Yes/no, pick-one and score questions about a text", { it.isClassifier }),
     Tool("video", "Text-to-Video", "Video", "Short clips from a description or an image", { it.isVideo }),
+    Tool("vectorise", "Image-Text-to-Text", "Vectorise image", "Redraw an image as an editable drawing (SVG)", { it.isSvg }),
 )
 
 internal val KEYS = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
@@ -421,7 +422,7 @@ internal fun RunPanel(
                         what = when (tool) {
                             "image" -> "the image"; "edit" -> "the edit"; "video" -> "the video"; "mesh" -> "the 3D model"
                             "song", "loop" -> "the music"; "speech" -> "the speech"; "transcribe" -> "the transcript"
-                            "ocr" -> "the text reading"; "describe" -> "the description"; else -> "this job"
+                            "ocr" -> "the text reading"; "describe" -> "the description"; "vectorise" -> "the drawing"; else -> "this job"
                         },
                         detail = if (tool == "video" || tool == "mesh") "The Tiiny cancels it and the NPU is free again. Nothing is saved."
                         else "Nothing is saved. The Tiiny may still finish it in the background, so the NPU can stay busy for a while.",

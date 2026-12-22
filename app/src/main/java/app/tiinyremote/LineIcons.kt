@@ -185,6 +185,8 @@ val LINE_ICONS: Map<String, ImageVector> by lazy {
         "🩺" to "M6 3v5a4 4 0 0 0 8 0V3M10 12v3a4 4 0 0 0 8 0v-1M18 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
         "🛡" to "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM9 12l2 2 4-4",
         "✎" to "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
+        // ✒ Vectorise (5.8.95): a curve between two points with their handles, as a drawing program shows it.
+        "✒" to "M4 18C9 18 15 6 20 6M4 18h6M20 6h-6M10 18h.01M14 6h.01",
         // ⤓ down a long page (5.8.68: Download's sign until then), the mirror of ⤒ below.
         "⤓" to "M12 4v11M7 10l5 5 5-5M5 20h14",
         // Download, save to the phone, Pull (5.8.68): a cloud, the arrow down through its base. Drawn in both
