@@ -46,6 +46,7 @@ internal fun TimingsSection(st: StudioViewModel) {
     Explain("How long things take on your Tiiny, per model: loading, reading, chat answers and images, the newest ${Timings.KEEP} successful " +
         "runs each. The estimates on the pages rest on them, among models of the same NPU share the one quickest to load again " +
         "makes room first, and a run that takes clearly longer than a model's usual is noted in the log.")
+    Explain("When a model was updated, its figures here start afresh: the old version's times say nothing about the new one.")
     TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "Every kept series: runs, middle and quartiles") }
     if (stats) TimingsDialog(st) { stats = false }
 }
