@@ -29,6 +29,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.93" to listOf(
+            Item("🧊", "3D with TRELLIS.2 works again", "Its texture stage failed on every run: the app handed it a folder where it takes an edited model.", "create", "Create"),
+            Item("🧠", "Memory test", "The reading after a load is taken as soon as two readings agree.", "test", "Test"),
+        ),
         "5.8.92" to listOf(
             Item("🧠", "Memory test: the reading after a load", "Read until two readings agree; 3 s after a load the figure could still be missing.", "test", "Test"),
             Item("💬", "Your question goes first", "Follow-up ideas and a long file's summary give way to your next question when they run on the chat model itself.", "chat", "Chat"),

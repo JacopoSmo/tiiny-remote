@@ -140,9 +140,10 @@ object MemoryTest {
 
     /** Two readings this close (MB) are the same figure. */
     const val STEADY_MB = 64.0
-    /** A figure isn't taken as standing before this many further readings (one every [SETTLE_MS]): in the one case
-     *  seen, the figure was there within 10 s of the load and not yet after 3 s. */
-    const val STEADY_FROM = 3
+    /** From this further reading on (one every [SETTLE_MS]) a figure that agrees with the one before stands. 1 since
+     *  5.8.93: 5.8.92 waited for the third, on my misreading of a log (the 7.4 GB "seconds after the load" was the
+     *  model already at work); Qwen-Image-2.1 really reads 0.0 GB loaded and idle (22 Dec 2026, 14:20). */
+    const val STEADY_FROM = 1
     /** …and after this many the last one is taken as it is. */
     const val STEADY_MOST = 10
 

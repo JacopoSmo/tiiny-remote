@@ -34,6 +34,17 @@ internal fun meshWantsExport(error: String) = error.contains("require export=tru
 /** A stage input that wants the model itself ("mesh", "mesh_glb"), not the shape's inner data or an image. */
 internal fun meshInput(name: String) = name == "mesh" || name == "mesh_glb"
 
+/**
+ * What a stage's input [name] gets by reference: its [own] result of that name; else, for an input that wants the
+ * model, the newest result that is a model file ([mesh]), and only for an input the stage requires the newest result
+ * that is the model in some form ([last]; Hunyuan3D-2.1's simplify asks for a "mesh" the shape stage calls otherwise).
+ * 5.8.93: an [optional] model input got [last] too. TRELLIS.2's texture stage lists "mesh_glb" as an optional edited
+ * model; it got the shape's (or simplify's) inner data, a folder on the Tiiny, and failed on every run with "Invalid
+ * replacement mesh_glb: Is a directory" (22 Dec 2026, with and without simplify).
+ */
+internal fun meshRefFor(name: String, optional: Boolean, own: JSONObject?, mesh: JSONObject?, last: JSONObject?): JSONObject? =
+    own ?: if (!meshInput(name)) null else if (optional) mesh else mesh ?: last
+
 /** A result that carries the model in some form: not a preview, a material, a texture, an image or a projection. */
 internal fun modelKind(kind: String) = kind.isNotBlank() && listOf("_preview", "material", "texture", "image", "projection", "condition").none { kind.contains(it) }
 
@@ -234,6 +245,9 @@ private fun Tools.meshMake(
         val names = caps.optJSONObject("inputs")?.optJSONArray(stage)
             ?.let { a -> (0 until a.length()).map { a.optString(it) } }
             ?.takeIf { it.isNotEmpty() } ?: stageInputs(stage)
+        // What the stage can do without (TRELLIS.2's texture: the shape's geometry, and "mesh_glb", an edited model).
+        val optional = caps.optJSONObject("stage_specs")?.optJSONObject(stage)?.optJSONArray("optional_inputs")
+            ?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
         // One start of this stage. [dropGeometry]: without the shape's geometry; [exportToo]: export=true in its settings.
         fun start(dropGeometry: Boolean, exportToo: Boolean): Reply {
             val files = ArrayList<DeviceClient.Part>()
@@ -243,7 +257,7 @@ private fun Tools.meshMake(
                 val field = stageField(name)
                 // A stage that asks for a "mesh" gets the newest model, also when the stage before named it otherwise
                 // (5.8.51: Hunyuan3D-2.1's simplify was refused with "Missing stage input 'mesh'").
-                val ref = refs.optJSONObject(name) ?: (meshRef ?: lastRef)?.takeIf { meshInput(name) }
+                val ref = meshRefFor(name, name in optional, refs.optJSONObject(name), meshRef, lastRef)
                 val file = have[name] ?: have["mesh"]?.takeIf { meshInput(name) }
                 if (useRefs && ref != null) inrefs.put(name, ref)
                 else file?.let { a -> if (files.none { it.field == field }) files.add(DeviceClient.Part(field, a.name, a.mime, a.data)) }
@@ -256,8 +270,6 @@ private fun Tools.meshMake(
         }
         // TRELLIS.2 (package of 9 Dec 2026) lists the shape's geometry as optional for its texture stage and refuses
         // the stage when it comes along without export=true: left out from the start (5.8.50 asked twice each time).
-        val optional = caps.optJSONObject("stage_specs")?.optJSONObject(stage)?.optJSONArray("optional_inputs")
-            ?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
         val noGeometry = stage == "texture" && optional.any { it.startsWith("geometry") }
         var r = start(dropGeometry = noGeometry, exportToo = false)
         // TRELLIS.2's package of 9 Dec 2026 refuses the texture stage as it was asked before ("export_options and

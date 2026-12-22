@@ -159,6 +159,10 @@ object NasAgent {
      */
     fun silent(c: Connectors): Boolean = silentFor(unreachedSince[c.nasUrl.trim()], System.currentTimeMillis())
 
+    /** The agent's version out of its "Server" header ("TiinyRemoteNasAgent/2.9.36 Python/3.13.1"); null: not the agent's. */
+    internal fun agentOf(server: String?): String? =
+        server?.let { Regex("TiinyRemoteNasAgent/([0-9][0-9A-Za-z.]*)").find(it)?.groupValues?.get(1) }
+
     private fun call(c: Connectors, method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 15, log: Boolean = true, goneOk: Boolean = false): Pair<Int, String> {
         val base = c.nasUrl.trim().trimEnd('/')
         val conn = open(c, method, path, timeoutSec)
@@ -171,6 +175,10 @@ object NasAgent {
             }
             val code = conn.responseCode
             unreachedSince.remove(c.nasUrl.trim()) // it answered, whatever it said
+            // The agent names its version in every answer's "Server" header: kept for the log's first line (5.8.93).
+            // It was kept from /status alone, asked by the unlock check and the System test: after a start of the
+            // app without those, the line had no agent version (22 Dec 2026, 14:26).
+            agentOf(conn.getHeaderField("Server"))?.let { StateLine.agent = it }
             val text = (if (code >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
             // Deleting what is gone already isn't a failure (5.8.44: a second tap on ✕ was logged as one).
             if (code == 404 && goneOk) {
@@ -508,7 +516,7 @@ object NasAgent {
     }
 
     /** The NAS agent this app comes with (nas-agent/agent.py's VERSION; a test checks they match). */
-    const val NEWEST = "2.9.35"
+    const val NEWEST = "2.9.36"
 
     /** True when [version] ("2.5.1") is older than [NEWEST]; unknown ("") isn't. */
     fun outdated(version: String): Boolean = older(version, NEWEST)

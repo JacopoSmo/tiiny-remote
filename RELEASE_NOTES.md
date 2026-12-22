@@ -7,8 +7,25 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.35** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.36** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.93 (with NAS agent 2.9.36)
+
+A repair: TRELLIS.2 made no 3D model.
+
+- **3D with TRELLIS.2-4B failed at the texture stage on every run** ("Invalid replacement mesh_glb: Is a
+  directory"), with and without the simplify step. That stage accepts an edited model as an option; the app filled
+  the option with the shape's inner data, which is a folder on the Tiiny and no model file. An optional model
+  input is now filled only from a result that really is a model file. Hunyuan3D-2.1, whose stages require a model
+  that the stage before names otherwise, gets it as before.
+- **Polygon budget:** its line says that "Full" skips the simplify step.
+- **Memory test:** the reading after a load is taken as soon as two readings agree (about 3 s more per model;
+  5.8.92 waited 12 s, on a misreading of a log). A model that takes its memory only at work, like Qwen-Image-2.1,
+  rightly shows 0.0 GB after loading.
+- **The log's first line** names the NAS agent's version after every start of the app (it was missing until the
+  unlock check or the System test had run).
+- **NAS agent 2.9.36:** the memory test's reading, as above.
 
 ## What's new in 5.8.92 (with NAS agent 2.9.35)
 
