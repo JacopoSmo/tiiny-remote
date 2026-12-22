@@ -94,7 +94,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val memLog by t.memHistory.collectAsState()
         Fold("memory", "Memory test", when {
             mem?.startsWith("Testing") == true -> "Running…"
-            memLog.isNotEmpty() -> "${memLog.map { it.id }.distinct().size} models measured · last ${fmt.format(java.util.Date(memLog.maxOf { it.at }))}"
+            memLog.isNotEmpty() -> memLog.map { it.id }.distinct().size.let { "$it model${if (it != 1) "s" else ""} measured" } + " · last ${fmt.format(java.util.Date(memLog.maxOf { it.at }))}"
             else -> "Nothing measured yet"
         }, open = false, openNow = focus == "memory") {
             MemorySection(s, st)
@@ -111,7 +111,7 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         val reuseLog by t.reuseHistory.collectAsState()
         Fold("reuse", "Reuse check", when {
             reuse?.startsWith("Testing") == true -> "Running…"
-            reuseLog.isNotEmpty() -> "${reuseLog.map { it.id }.distinct().size} models checked · last ${fmt.format(java.util.Date(reuseLog.maxOf { it.at }))}"
+            reuseLog.isNotEmpty() -> reuseLog.map { it.id }.distinct().size.let { "$it model${if (it != 1) "s" else ""} checked" } + " · last ${fmt.format(java.util.Date(reuseLog.maxOf { it.at }))}"
             else -> "Nothing checked yet"
         }, open = false, openNow = focus == "reuse") {
             ReuseSection(s, st)

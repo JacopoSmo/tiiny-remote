@@ -74,11 +74,13 @@ def make_room(jid, model, say):
             say(f"unloading {early.split('/')[-1]} (its start failed before with this little free)")
             call("POST", f"/api/v1/models/{urllib.parse.quote(early, safe='')}/stop", timeout=120)
     say(f"loading {model.split('/')[-1]}")
+    began = time.time()
     code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(model, safe='')}/launch", {"model_id": model}, timeout=120)
     if code >= 300:
         raise RuntimeError(f"{model.split('/')[-1]}: {error_text(o)}")
     try:
         wait_loaded(jid, model, limit=LOAD_PATIENCE_S)
+        load_took(model, time.time() - began)  # a making job's load counts too (2.9.33)
         if not early and fits_after_load(had, free) != had:
             fits_set(model, None)  # it started with that little free: the entry no longer holds
     except LoadHung as hung:

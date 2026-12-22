@@ -83,7 +83,8 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     if (history0.isNotEmpty()) CopyAsText(s, "Quality tests (newest first)") { qualityLines(history0) }
     var graderTick by remember { mutableStateOf(0) }
     val ctx = LocalContext.current
-    val nas = remember(s.settings) { NightShift.ready(ctx) }
+    val nasReady = remember(s.settings) { NightShift.ready(ctx) }
+    val nas = TestWhere.nas("quality", nasReady) // "Runs on" (5.8.90): the NAS agent unless the phone was chosen
     val tonight = remember(s.settings) { NightShift.tonight(ctx, s.settings) }
     val recMains = if (s.settings.showRecs) Recs.forTasks(Recs.tasksFor("chat")).map { it.id }.toSet() else emptySet()
     val freshSets by t.freshSets.collectAsState()
@@ -99,6 +100,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     val history by t.qualityHistory.collectAsState()
     // ✓ / ?: has this model been graded on the chosen set of tasks?
     val gradedHere = remember(history, setId) { history.filter { it.set == setId && !it.average.isNaN() }.map { it.model }.toSet() }
+    RunsOnChoice("quality", "Quality test", nasReady)
     Box {
         var pick by remember { mutableStateOf(false) }
         // A test on the NAS leaves the phone free: the next one can be chosen meanwhile (for 🌙 Tonight).

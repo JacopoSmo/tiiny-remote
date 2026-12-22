@@ -479,7 +479,7 @@ def wait_loaded(jid, model, limit=12 * 60):
             e = LoadHung(f"{model.split('/')[-1]} didn't load: the Tiiny dropped it from its list" + (f" ({mem})." if mem else "."))
             e.dropped = True
             raise e
-        time.sleep(5)
+        time.sleep(load_poll(time.time() - started))
     words = "; ".join(w for w in (instance_words(model), npu_memory_words()) if w)
     raise LoadHung(f"{model.split('/')[-1]} didn't finish loading" + (f" ({words})." if words else "."))
 
@@ -571,6 +571,12 @@ def instance_words(model):
         return f"the Tiiny didn't answer ({e})"
 
 
+def load_poll(waited):
+    """How long to sleep before asking again whether a model has loaded: a second at first, so a small model's 2 s
+    aren't kept as 5 (2.9.33: the times are kept and shown), then 5 s as before."""
+    return 1 if waited < 20 else 5
+
+
 def only_loaded(jid, models, say):
     """Only these models on the Tiiny: the others unloaded, the missing ones loaded one after the other in the one
     load order (back_order; each waited for)."""
@@ -581,10 +587,10 @@ def only_loaded(jid, models, say):
     for m in back_order(models):
         if m not in running_ids():
             say(f"loading {m.split('/')[-1]}")
+            began = time.time()
             code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/launch", {"model_id": m}, timeout=120)
             if code >= 300:
                 raise RuntimeError(f"{m.split('/')[-1]}: {error_text(o)}")
-            began = time.time()
             wait_loaded(jid, m)
             load_took(m, time.time() - began)
 
@@ -645,7 +651,9 @@ def load_back(models, say=None, jid=None):
         def one(m, i, n, again):
             name = m.split("/")[-1]
             say(f"Loading back {i} of {n}: {name}" + (" (second try)" if again else ""))
+            began, sent = time.time(), False
             if m not in running_ids():
+                sent = True
                 code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/launch", {"model_id": m}, timeout=120)
                 if code >= 300:
                     return error_text(o)
@@ -655,10 +663,12 @@ def load_back(models, say=None, jid=None):
                 if jid:
                     check_stop(jid, step_ok=False)
                 if m in ready_ids():
+                    if sent:
+                        load_took(m, time.time() - began)  # loading back counts too (2.9.33)
                     return ""
                 if time.time() >= until:
                     break
-                time.sleep(5)
+                time.sleep(load_poll(time.time() - began))
             return f"not ready after {max(1, wait // 60)} min"
 
         def why_words(m, why):

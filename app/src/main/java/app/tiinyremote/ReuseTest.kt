@@ -176,7 +176,8 @@ fun Tests.setReuseSet(ids: List<String>) = prefs.edit().putString("set_reuse.mod
 internal fun ReuseSection(s: UiState, st: StudioViewModel) {
     val ctx = LocalContext.current
     val t = st.tests
-    val nas = remember(s.settings) { NightShift.ready(ctx) }
+    val nasReady = remember(s.settings) { NightShift.ready(ctx) }
+    val nas = TestWhere.nas("reuse", nasReady) // "Runs on" (5.8.90): the NAS agent unless the phone was chosen
     val running by t.reuse.collectAsState()
     val history by t.reuseHistory.collectAsState()
     val testing = running?.startsWith("Testing") == true
@@ -190,6 +191,7 @@ internal fun ReuseSection(s: UiState, st: StudioViewModel) {
         mutableStateOf(t.reuseSet().filter { id -> candidates.any { it.id == id } }.ifEmpty { candidates.filter { it.running }.take(1).map { it.id } })
     }
     val chosen = candidates.filter { it.id in picked }
+    RunsOnChoice("reuse", "Reuse check", nasReady)
     Box {
         var open by remember { mutableStateOf(false) }
         OutlinedButton(onClick = { open = true }, enabled = !testing || nas,

@@ -346,7 +346,8 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     val ctx = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val t = st.tests
-    val nas = remember(s.settings) { NightShift.ready(ctx) }
+    val nasReady = remember(s.settings) { NightShift.ready(ctx) }
+    val nas = TestWhere.nas("temperature", nasReady) // "Runs on" (5.8.90): the NAS agent unless the phone was chosen
     val running by t.temperature.collectAsState()
     val history by t.tempHistory.collectAsState()
     val testing = running?.startsWith("Testing") == true
@@ -372,6 +373,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     }
     val gains = remember(candidates.map { it.id }, worksHere, applied) { candidates.filter { it.id in worksHere && Sampling.own(it.id) == null }.map { it.id }.toSet() }
     var undo by remember { mutableStateOf<List<String>>(emptyList()) }
+    RunsOnChoice("temperature", "Temperature test", nasReady)
     Box {
         var open by remember { mutableStateOf(false) }
         OutlinedButton(onClick = { open = true }, enabled = !testing || nas,
@@ -414,6 +416,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
         } + if (chosen.isEmpty()) "" else " " + TestTime.models(ctx, "temperature", chosen.map { it.id }).said() + ".",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    if (nas) Explain("On the NAS: each model loads in turn; your models come back at the end. The phone can sleep meanwhile.")
     var stats by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     StartRow(start = {
@@ -465,7 +468,6 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             "for Automate, Code's Build and jobs on the NAS; chats keep the model card's values). Models with values of their own stay as they are. " +
             "The profile is there to keep long tasks from going round in circles, not to save time: 📊 Statistics shows what the split cost or saved per model. " +
             "One model at a time: Models → ⓘ → Sampling.")
-    if (nas) Explain("On the NAS: each model loads in turn; your models come back at the end. The phone can sleep meanwhile.")
     if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
     running?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "temperature"); QueueLink() }
