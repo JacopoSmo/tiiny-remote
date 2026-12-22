@@ -1053,10 +1053,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
      * A long attached file, condensed once after its first answer: later questions in the chat send this instead of
      * the whole text, so each answer starts sooner. Kept on the message (index [at]); the full text stays too.
      */
-    private fun summariseFile(id: String, at: Int, c: DeviceClient, model: String, file: PickedFile) {
+    private fun summariseFile(id: String, at: Int, c: DeviceClient, model: String, file: PickedFile, low: Boolean = false) {
         ApiLog.add("Condensing ${file.name} for the next questions…", "Chat")
         try {
-            val sum = Tools.chatOnce(c, model, FILE_SUMMARY_SYSTEM, file.text, 2000, timeoutSec = 300)
+            val sum = Tools.chatOnce(c, model, FILE_SUMMARY_SYSTEM, file.text, 2000, timeoutSec = 300, low = low) // low: on the chat model itself
             // Barely shorter isn't worth sending instead of the real text.
             if (sum.length > file.text.length * 0.6) {
                 ApiLog.add("${file.name}: the condensed text was hardly shorter (${file.text.length} → ${sum.length}); later questions send it whole", "Chat")
@@ -1207,12 +1207,14 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 val ask = "User: ${question.take(1500)}\n\nAssistant: ${answer.takeLast(4000)}"
                 // The helper is unloaded while Chat makes something or keeps a model for more (5.8.47): the chat model
                 // then; also when the helper turns out not to be loaded.
-                val raw = if (NpuGate.creating && who != chatModel) Tools.chatOnce(c, chatModel, SUGGEST_SYSTEM, ask, 100, timeoutSec = 120)
+                // On the chat model itself: at low priority, so the next question breaks it off instead of waiting
+                // behind it (5.8.92). On the helper it runs beside the chat model: ordinary priority, as before.
+                val raw = if (NpuGate.creating && who != chatModel) Tools.chatOnce(c, chatModel, SUGGEST_SYSTEM, ask, 100, timeoutSec = 120, low = true)
                 else try {
-                    Tools.chatOnce(c, who, SUGGEST_SYSTEM, ask, 100, timeoutSec = 120)
+                    Tools.chatOnce(c, who, SUGGEST_SYSTEM, ask, 100, timeoutSec = 120, low = who == chatModel)
                 } catch (e: Exception) {
                     if (who == chatModel || "not loaded" !in e.message.orEmpty()) throw e
-                    Tools.chatOnce(c, chatModel, SUGGEST_SYSTEM, ask, 100, timeoutSec = 120)
+                    Tools.chatOnce(c, chatModel, SUGGEST_SYSTEM, ask, 100, timeoutSec = 120, low = true)
                 }
                 val list = raw.lines()
                     .map { it.trim().replace(Regex("^([-*•]|\\d+[.)])\\s*"), "").trim('"', '“', '”', '*').trim() }
@@ -1757,7 +1759,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                             ApiLog.add("The helper couldn't name the chat (${e.message})", "Chat")
                         }
                     }
-                    if (contextUpTo == null && file != null && file.text.length > (if (helper != null) FILE_SUMMARY_FROM else FILE_SUMMARY_FROM_NO_HELPER) && !chatStop.get()) viewModelScope.launch(Dispatchers.IO) { summariseFile(id, history.size - 1, c, helper ?: model, file) }
+                    if (contextUpTo == null && file != null && file.text.length > (if (helper != null) FILE_SUMMARY_FROM else FILE_SUMMARY_FROM_NO_HELPER) && !chatStop.get()) viewModelScope.launch(Dispatchers.IO) { summariseFile(id, history.size - 1, c, helper ?: model, file, low = helper == null) }
                 }
                 if (!chatStop.get()) {
                     val title = _chatList.value.firstOrNull { it.id == id }?.title ?: "Chat"

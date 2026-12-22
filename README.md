@@ -20,7 +20,8 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   in GB, power and temperature (temperatures via the NAS agent); tap it for the full panel (main and helper model,
   Unload all, and a tap on ⏳ working shows what a model is doing, for whom and how long, with Interrupt; the app's own jobs say what for and how far, with ↗ Go to job, 5.8.53).
 - **Test:** the **speed test** with the fast helper model it's about (a small chat model beside the main one that names
-  chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; ⚡ in the chat's
+  chats, suggests follow-ups, condenses long chats, files and, when it's clearly faster, web pages; without a helper the chat model
+  does follow-ups and a long file's summary itself at low priority, so your next question goes first; ⚡ in the chat's
   options switches it): alone vs. at once, the main model writing code (speculative decoding makes code faster than
   prose), the model's own timings (writing speed alone, the wait for the first word, the draft gain for code), a real
   helper job in seconds (its summary must keep the chat's facts), the repeated start, up to 3 helpers × 12 main models in one go. The helper can load by itself (the chat says so, and it waits for a test on the NAS; a NAS that doesn't answer is asked again after 1, 3 and 5 minutes, then taken as off)
@@ -69,7 +70,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇥ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.34; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.35; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent

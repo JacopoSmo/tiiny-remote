@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.92" to listOf(
+            Item("🧠", "Memory test: the reading after a load", "Read until two readings agree; 3 s after a load the figure could still be missing.", "test", "Test"),
+            Item("💬", "Your question goes first", "Follow-up ideas and a long file's summary give way to your next question when they run on the chat model itself.", "chat", "Chat"),
+            Item("🧊", "3D and full queues", "The app asks whether the Tiiny is free before a 3D upload, and says a full queue with how long to wait.", "create", "Create"),
+        ),
         "5.8.91" to listOf(
             Item("🧠", "The memory test measures", "The Tiiny reports no memory for an empty NPU, and the test waited for it. It now loads the model alone and reads then.", "test", "Test"),
             Item("⏱", "No false alarm for small models", "A load counts as slow only if it is also 5 s over the model's middle.", "test", "Test"),

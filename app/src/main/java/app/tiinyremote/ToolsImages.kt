@@ -61,6 +61,7 @@ internal fun Tools.imageStreamed(c: DeviceClient, body: JSONObject, steps0: Int?
                 failed = o.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: o.optString("error").takeIf { it.isNotBlank() && !it.startsWith("{") }
                     ?: o.optString("message").ifBlank { o.optString("detail").ifBlank { "unknown" } }
+                failed = failed?.let { queueSaid(it, 200, null) } // a full queue comes this way, on HTTP 200
             }
         }
     }

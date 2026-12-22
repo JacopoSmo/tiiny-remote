@@ -38,6 +38,12 @@ internal fun meshInput(name: String) = name == "mesh" || name == "mesh_glb"
 internal fun modelKind(kind: String) = kind.isNotBlank() && listOf("_preview", "material", "texture", "image", "projection", "condition").none { kind.contains(it) }
 
 /** A 3D task the Tiiny answers 404 for, [times] in a row: it no longer has it (three, as one 404 can be a hiccup). */
+/** The free places for a 3D task as the Tiiny's concurrency-status says (0: one is running); null: it doesn't say. */
+internal fun meshSlots(o: JSONObject?): Int? {
+    val limiters = o?.optJSONObject("concurrency_limiters") ?: o?.optJSONObject("data")?.optJSONObject("concurrency_limiters")
+    return limiters?.optJSONObject("runtime")?.takeIf { it.has("available_slots") && !it.isNull("available_slots") }?.optInt("available_slots", -1)?.takeIf { it >= 0 }
+}
+
 internal fun taskGone(code: Int, times: Int) = code == 404 && times >= 3
 
 /** A result that is a model, whatever the Tiiny calls it ("mesh_glb", "shape_mesh", "glb"); never a preview image. */
@@ -180,6 +186,10 @@ private fun Tools.meshMake(
     if (opts.cutoutModel == null && sourceMime == "image/png") source = prepFor3d(source)
     val q = "?model=${c.quote(model)}"
     val caps = c.request("GET", "/v1/3d/capabilities$q", null, 30).json().let { it.optJSONObject("data") ?: JSONObject() }
+    // Is the model free? Asked once, before the first upload (5.8.92; TiinyOS service 0.1.61 has the request, earlier
+    // ones answer 404 and the upload goes ahead as before). Not between this job's own stages.
+    if (meshSlots(runCatching { c.request("GET", "/v1/3d/concurrency-status$q", null, 15, log = false).takeIf { it.ok }?.json() }.getOrNull()) == 0)
+        throw MediaException("The Tiiny is running another 3D task, and it does one at a time. Try again when that one has finished.")
     val plan = mutableListOf("shape")
     if (opts.faces > 0) plan += "simplify"
     if (opts.textured) plan += listOf("texture", "export")
