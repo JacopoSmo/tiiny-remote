@@ -29,6 +29,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.94" to listOf(
+            Item("🖼", "Image sizes as the Tiiny lists them", "Sizes, default steps and the number of reference images come from the Tiiny, not from the model's description.", "create", "Create"),
+            Item("💬", "Why a chat answer failed", "The Tiiny's own warnings and errors for that request go into the log (cut short, never into a bug report).", "chat", "Chat"),
+        ),
         "5.8.93" to listOf(
             Item("🧊", "3D with TRELLIS.2 works again", "Its texture stage failed on every run: the app handed it a folder where it takes an edited model.", "create", "Create"),
             Item("🧠", "Memory test", "The reading after a load is taken as soon as two readings agree.", "test", "Test"),

@@ -10,6 +10,21 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.36** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.94 (NAS agent stays 2.9.36)
+
+Two things from Tiiny's developer pages.
+
+- **Image sizes, steps and reference images as the Tiiny says them.** The app read an image model's sizes and its
+  limit of reference images out of the model's description text, and knew its default number of steps only after
+  a first image. It now asks the Tiiny's image service when the Create page shows the model: Shape and Resolution
+  offer the sizes it lists ("sizes the Tiiny lists"), "model default" shows the number of steps, and an editing
+  model takes as many reference images as the Tiiny allows. What it said is kept; the description stands in for a
+  model the Tiiny hasn't answered for. The time on the button is reckoned as before.
+- **The Tiiny's own word on a chat answer that failed.** Each chat request carries an id; when an answer fails,
+  the app fetches what the Tiiny's log holds for it and writes it into its own log. Those lines can contain text
+  of your request, so only warnings and errors are taken, at most 8, each cut to 200 characters, and they are
+  left out of a 🐞 bug report (which goes to GitHub).
+
 ## What's new in 5.8.93 (with NAS agent 2.9.36)
 
 A repair: TRELLIS.2 made no 3D model.
