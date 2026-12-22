@@ -49,7 +49,7 @@ data class Category(val id: String, val label: String, val icon: String, val too
 internal val CATEGORIES = listOf(
     Category("3d", "3D", "🧊", listOf("mesh")),
     Category("audio", "Audio", "🎧", listOf("transcribe", "loop", "song", "speech")),
-    Category("image", "Image", "🖼", listOf("image", "describe", "edit", "ocr")),
+    Category("image", "Image", "🖼", listOf("image", "describe", "edit", "ocr", "vectorise")),
     Category("text", "Text", "📝", listOf("classify", "embed", "rerank")),
     Category("video", "Video", "🎬", listOf("video")),
 )
@@ -59,7 +59,7 @@ internal val CHOICES = mapOf(
     "image" to ("✦" to "Create"), "describe" to ("👁" to "Describe"), "edit" to ("✎" to "Edit"), "ocr" to (SIGN_OCR to "OCR"),
     "speech" to ("🗣" to "Voice"), "loop" to ("➰" to "Loop"), "song" to ("🎵" to "Song"), "transcribe" to ("👂" to "ASR"),
     "classify" to ("🏷" to "Classification"), "embed" to ("🔗" to "Embedding"), "rerank" to ("🥇" to "Reranking"),
-    "mesh" to ("🧊" to "3D model"), "video" to ("🎬" to "Video"),
+    "mesh" to ("🧊" to "3D model"), "video" to ("🎬" to "Video"), "vectorise" to ("✒" to "Vectorise"),
     // Not a Create choice: a chat answered on the NAS, as the Gallery files it (5.8.84).
     ANSWER to (SIGN_CHAT to "Answer"),
 )
@@ -85,7 +85,7 @@ internal fun choiceLabel(icon: String, word: String): String {
 
 /** Which Create choice made a result: its place in the Gallery, and where "Create more" goes. */
 internal fun toolOf(e: ResultEntry): String = when (e.kind) {
-    "image" -> if (e.title.startsWith("Edited")) "edit" else "image"
+    "image" -> if (e.title.startsWith("Edited")) "edit" else if (e.title == VECTORISED) "vectorise" else "image"
     "description" -> "describe"
     "answer" -> ANSWER
     "ocr" -> "ocr"

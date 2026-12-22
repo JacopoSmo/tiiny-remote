@@ -150,6 +150,7 @@ internal fun ToolScreen(tool: Tool, s: UiState, vm: MainViewModel, st: StudioVie
             "image" -> ImageTool(model, notReady, st, s.models, edit = false)
             "edit" -> ImageTool(model, notReady, st, s.models, edit = true)
             "ocr" -> TextTool(model, notReady, st)
+            "vectorise" -> VectoriseTool(model, notReady, st)
             "describe" -> ReadTool(model, notReady, st, ocr = false)
             "speech" -> SpeechTool(model, notReady, st, s.models)
             "transcribe" -> TranscribeTool(model, notReady, st)

@@ -133,6 +133,8 @@ dependencies {
     implementation("org.bouncycastle:bcprov-jdk18on:1.80")
     // Conscrypt in a newer version than Android's own: TLS with the quantum-safe key exchange X25519MLKEM768 (Tls.kt).
     implementation("org.conscrypt:conscrypt-android:2.9.0")
+    // Drawing an SVG as an image for the Gallery (Create → Vectorise, 5.8.95): Android has no SVG drawing of its own.
+    implementation("com.caverock:androidsvg-aar:1.4")
     // Reading PDFs attached in Chat (text only, on the phone).
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 

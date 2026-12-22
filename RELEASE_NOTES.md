@@ -10,6 +10,22 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.36** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.95 (NAS agent stays 2.9.36)
+
+A new tool in Create.
+
+- **Vectorise (Create → Image → Vectorise).** An image redrawn as a drawing made of shapes (SVG): sharp at any
+  size and editable in a drawing program. Pick an image and start; a logo or diagram takes seconds, a detailed photo
+  can take minutes, one image at a time. The result shows in the Gallery as an image, filed under Vectorise; under
+  it, **Open SVG**, **Save SVG** (to Download) and **Share SVG** handle the drawing itself. Advanced: **Exact** (the
+  same image always gives the same drawing), **Varied, low** (for diagrams, charts and plans) or **Varied, high**
+  (for photos). Needs an SVG model from the Store (baidu/Unlimited-SVG, 10% of the NPU) and TiinyOS service 0.1.62
+  or later. On the phone only; no 🌙 tonight.
+- **An SVG model is no chat model.** The Tiiny files it with the chat models; the app no longer offers it for Chat,
+  Describe, the helper and the tests.
+- The picture of a drawing is made on the phone by a small open-source library (AndroidSVG, Apache 2.0), new in the
+  app with this version.
+
 ## What's new in 5.8.94 (NAS agent stays 2.9.36)
 
 Two things from Tiiny's developer pages.

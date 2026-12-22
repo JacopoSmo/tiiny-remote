@@ -132,6 +132,16 @@ fun ResultCard(
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (e.files.size == 1) OutlinedButton(onClick = { st.editThis(e.files[0]) }) { BtnLabel("Edit this", androidx.compose.material.icons.Icons.Filled.Edit, note = "Open this image in Edit image") }
+                    // A vectorised image: the drawing itself (SVG) beside its picture. The buttons below act on the picture.
+                    val drawing = remember(e.id) { st.store.svgOf(e).takeIf { it.exists() } }
+                    drawing?.let { d ->
+                        val asSvg = e.copy(files = listOf(d.name), text = "")
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.tight), verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+                            TextButton(onClick = { st.open(d.name) }) { BtnLabel("Open SVG", androidx.compose.material.icons.Icons.AutoMirrored.Filled.ExitToApp, tag = "SVG", note = "Open the drawing (SVG) in another app: a browser shows it, a drawing program edits it") }
+                            TextButton(onClick = { st.saveToPhone(asSvg) }) { BtnLabel("Save SVG", symbol = "⇓", tag = "SVG", note = "Save the drawing (SVG) to the phone's Download folder") }
+                            TextButton(onClick = { st.share(asSvg) }) { BtnLabel("Share SVG", androidx.compose.material.icons.Icons.Filled.Share, tag = "SVG", note = "Send the drawing (SVG) to another app") }
+                        }
+                    }
                 }
                 "speech", "loop", "song" -> file?.let { f ->
                     if (e.kind != "speech" && e.text.isNotBlank()) {
