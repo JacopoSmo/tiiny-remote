@@ -24,12 +24,20 @@ object JobTime {
             val checked = tasks != null && (0 until n).all { tasks.optJSONObject(it)?.has("check") == true }
             (if (checked) "quality-checked" else "quality") to ((spec.optJSONArray("models")?.length() ?: 1) * n).toDouble()
         }
-        "temperature", "decision", "memory" -> kind to (spec.optJSONArray("models")?.length() ?: 1).toDouble()
-        "image" -> "image" to spec.optInt("count", 1).toDouble()
+        "temperature", "decision", "memory", "reuse" -> kind to (spec.optJSONArray("models")?.length() ?: 1).toDouble()
+        // Per model (5.8.89): all models shared one average, and a turbo model's 10 s stood beside another's 3 minutes.
+        "image" -> perModel("image", spec) to spec.optInt("count", 1).toDouble()
         "video" -> "video" to (spec.optJSONObject("body")?.let { b -> b.optInt("frames", b.optInt("num_frames", 0)).takeIf { it > 0 }?.let { it / 24.0 } ?: b.optString("seconds").toDoubleOrNull() } ?: 5.0)
         "music" -> "music" to spec.optInt("seconds", 60).toDouble()
         else -> kind to 1.0
     }
+
+    /** "image:Qwen-Image-2.1": the kind with the job's model, where the job names one. */
+    private fun perModel(kind: String, spec: JSONObject): String =
+        (spec.optString("model").ifBlank { spec.optJSONObject("body")?.optString("model").orEmpty() }).substringAfterLast('/').let { if (it.isBlank()) kind else "$kind:$it" }
+
+    /** The first guess for [key] ("image:Qwen-Image-2.1" → the one for "image"). */
+    private fun guess(key: String): Double? = GUESS[key] ?: GUESS[key.substringBefore(':')]
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("job_time", Context.MODE_PRIVATE)
 
@@ -65,7 +73,7 @@ object JobTime {
     /** Seconds per unit of [key] work: learnt, or the first guess. */
     fun per(ctx: Context, key: String): Double {
         val p = prefs(ctx)
-        return if (p.getInt("n_$key", 0) > 0) p.getFloat("per_$key", 0f).toDouble() else GUESS[key] ?: 60.0
+        return if (p.getInt("n_$key", 0) > 0) p.getFloat("per_$key", 0f).toDouble() else guess(key) ?: 60.0
     }
 
     /** About how long [j] takes, in seconds, and from how many earlier jobs (0: a first guess); null if unknown. */
@@ -75,9 +83,30 @@ object JobTime {
         val key = note.substringBefore('|')
         val units = note.split('|').getOrNull(1)?.toDoubleOrNull() ?: return null
         val n = p.getInt("n_$key", 0)
-        val per = if (n > 0) p.getFloat("per_$key", 0f).toDouble() else GUESS[key] ?: return null
+        val per = if (n > 0) p.getFloat("per_$key", 0f).toDouble() else guess(key) ?: return null
         return (per * units).toLong() to n
     }
+
+    /** About how many seconds [j] still needs (5.8.89, for "does tonight's queue fit?"); null: no estimate. */
+    fun left(ctx: Context, j: NasAgent.NasJob, now: Long = System.currentTimeMillis()): Long? {
+        val sec = kept(prefs(ctx).getString("job_${j.id}", null))?.seconds ?: estimate(ctx, j)?.first ?: return null
+        return if (j.status == "running" && j.started > 0) (sec - (now - j.started) / 1000).coerceAtLeast(0L) else sec
+    }
+
+    /**
+     * Whether tonight's jobs fit into the night shift: [seconds] for the [known] of [jobs] jobs that have an
+     * estimate, the night [hours] long. Null: no job waits for the night.
+     */
+    fun fitSaid(seconds: Long, known: Int, jobs: Int, hours: Int): String? {
+        if (jobs == 0) return null
+        if (known == 0) return "Tonight's jobs have no estimate yet; the night shift has $hours h."
+        val some = if (known < jobs) " for $known of the $jobs jobs (the others have no estimate)" else ""
+        return "Tonight's jobs take about ${Tools.fmtDuration(seconds)}$some; the night shift has $hours h." +
+            if (seconds > hours * 3600L) " That won't all fit: what isn't finished goes on the next night." else ""
+    }
+
+    /** The night shift's length in hours, from its two hours of the day (20 to 8: 12). */
+    fun nightHours(from: Int, to: Int): Int = ((to - from + 24) % 24).let { if (it == 0) 24 else it }
 
     /** The line for a job's details: how long it takes, or how long it still has (running). */
     fun text(ctx: Context, j: NasAgent.NasJob): String? {

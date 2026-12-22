@@ -144,6 +144,7 @@ private fun Tools.imageNow(
 ): ResultEntry {
     val body = imageBody(model, prompt, negative, size, steps, guidance, sources)
     val n = count.coerceIn(1, 4)
+    val began = System.currentTimeMillis()
     val verb = if (sources.isEmpty()) "Generating" else "Editing"
     val id = store.newId()
     val files = ArrayList<String>()
@@ -189,6 +190,14 @@ private fun Tools.imageNow(
         }
         if (got == null) break
         files.add(store.saveFile(id, if (n == 1) "image.png" else "image_${i + 1}.png", unb64(got)))
+    }
+    // How long it took against the rule of thumb (5.8.89): what the next estimate for this model rests on, and a note
+    // when it took clearly longer than its usual. Only a run that made every image counts.
+    if (files.size == n && !p.cancelled()) {
+        val (w, h) = size.lowercase().split("x").mapNotNull { it.trim().toIntOrNull() }.let { (it.getOrNull(0) ?: 1024) to (it.getOrNull(1) ?: 1024) }
+        val est = imageEstimate(model, w, h, steps, n, sources.isNotEmpty())
+        Timings.made("image", model, est, (System.currentTimeMillis() - began) / 1000.0)
+            ?.let { ApiLog.add(Timings.said("Making an image", model, it) { r -> "${Math.round(r * est)} s" }, "Create", isProblem = true) }
     }
     val mode = if (sources.isEmpty()) "Image" else "Edited image"
     val details = listOfNotNull(
@@ -336,11 +345,19 @@ private fun Tools.ocrOne(c: DeviceClient, model: String, image: String, p: Progr
     if (text == null && r.code >= 500) {
         val took = (System.currentTimeMillis() - asked) / 1000
         throw MediaException(r.error() + " (HTTP ${r.code} from /v1/ocr after $took s" + (NpuRoom.measured(Stats.npuMemNow())?.let { "; the Tiiny measured $it used just then" } ?: "") + ")." +
-            if (took >= OCR_GAVE_UP_S) " Unlimited-Ocr refuses an image that gives it too many tiles (Tiiny support, 21 Dec); the app sends it a very tall image in parts. A faster reading model (PP-OCRv6-Medium) read the same photo in seconds." else "")
+            if (took >= ocrGaveUp(Timings.usual("ocr", model))) " Unlimited-Ocr refuses an image that gives it too many tiles (Tiiny support, 21 Dec); the app sends it a very tall image in parts. A faster reading model (PP-OCRv6-Medium) read the same photo in seconds." else "")
     }
     if (text == null) throw MediaException(r.error())
+    // Kept (5.8.89) for what is usual for this model; no slow-run note here: a page takes many times a short line.
+    Timings.note("ocr", model, (System.currentTimeMillis() - asked) / 1000.0)
     return text
 }
+
+/**
+ * From how many seconds on a failed read counts as "given up by the Tiiny" (its wording, not a limit on the read):
+ * three times what is usual for the model, at least 30 s; [OCR_GAVE_UP_S] while nothing is measured.
+ */
+internal fun ocrGaveUp(usual: Double?): Long = usual?.let { maxOf(30L, Math.round(it * 3)) } ?: OCR_GAVE_UP_S.toLong()
 
 /**
  * A reading that is the same few syllables over and over is not a text (5.8.58). On 17 Dec GLM-OCR, after several

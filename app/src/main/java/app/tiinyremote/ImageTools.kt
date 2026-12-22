@@ -172,8 +172,11 @@ private fun maxRefs(m: ModelInfo?): Int =
 
 private fun makesTransparent(m: ModelInfo?) = m != null && TRANSPARENT.containsMatchIn(m.desc)
 
-/** Tiiny Studio's first guess before it has timed a model: ~75 s per 512² image at 30 steps (10 s for turbo models). */
-private fun imageEstimate(model: String, w: Int, h: Int, steps: Int?, n: Int, edit: Boolean): Double {
+/**
+ * Tiiny Studio's first guess before it has timed a model: ~75 s per 512² image at 30 steps (10 s for turbo models).
+ * What the model's own runs say of it corrects it (5.8.89, Timings "image").
+ */
+internal fun imageEstimate(model: String, w: Int, h: Int, steps: Int?, n: Int, edit: Boolean): Double {
     val units = (w * h) / (512.0 * 512) * (steps ?: 30) / 30.0 * n * (if (edit) 1.15 else 1.0)
     return (if (model.contains("turbo", true)) 10.0 else 75.0) * units
 }
@@ -484,7 +487,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     }
 
     val stp = if (stepsAuto) null else steps.toInt()
-    val est = imageEstimate(mid, w, h, stp, n, edit)
+    val (est, estRuns) = Timings.scaled("image", mid, imageEstimate(mid, w, h, stp, n, edit))
     val asked = when {
         prompt.text.isBlank() -> if (edit) "Describe the change." else "Describe the image."
         edit && images.isEmpty() -> "Choose an image to edit."
@@ -508,7 +511,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
         return pr to sd
     }
     RunPanel(
-        tool, (if (edit) "Apply edit" else "Generate") + "  ·  ~" + Tools.fmtDuration(Math.round(est).coerceAtLeast(1L)), why == null, why, st,
+        tool, (if (edit) "Apply edit" else "Generate") + "  ·  " + (if (estRuns > 0) "about " else "~") + Tools.fmtDuration(Math.round(est).coerceAtLeast(1L)), why == null, why, st,
         tonightReady = model != null && asked == null,
         tonight = { _ ->
             val (pr, sd) = prepared()

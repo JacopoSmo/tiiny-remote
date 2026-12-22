@@ -7,8 +7,32 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.31** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.32** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.89 (with NAS agent 2.9.32)
+
+A second new test, and times that are kept and used.
+
+- **Reuse check (Test → Reuse check).** How much of a long prompt the Tiiny doesn't read again when the next request
+  begins the same: what keeps a long chat or a project quick. Each ticked chat model is asked two short questions
+  after the same notes of about 20,000 characters; the result is the share of the prompt reused and the seconds of
+  both requests. It is the Temperature test's measurement, run alone. On the phone or the NAS, now or 🌙 tonight.
+- **Timings (Test → Timings).** The app now keeps how long things take on your Tiiny, per model: loading, reading,
+  chat answers and images, the newest 30 successful runs each, from the phone and (loading) from the NAS agent.
+  Until now a load's seconds went to the log and nowhere else. 📊 shows runs, middle and quartiles.
+- **Estimates from it.** An image's time on its button is the model's own ("about 3 min 20 s") once it has made
+  one; before, it is the rule of thumb as ever ("~"). "Loads in …" and the tests' estimates use the measured
+  loading time. A job for the NAS learns its time per model, no longer one average for all image models.
+- **Does tonight fit?** The NAS queue says how long tonight's jobs take together and how long the night shift is,
+  and warns when they won't all fit.
+- **A note when a run is clearly slow.** With 3 to 7 runs: more than 1.5 times the model's middle. From 8 runs:
+  above the upper quartile by 1.5 times the distance between the quartiles, and at least 20% over the middle. For
+  loading, chat answers and images. A slow run stays out of the figures; three in a row become the new usual.
+- **Making room among equals.** Your order stays: the helper, the decision model, the largest first. Among models
+  of the same NPU share (by name until now) the one quickest to load again goes first; one never measured after
+  the measured ones. On the phone and on the NAS.
+- **NAS agent 2.9.32:** the reuse check; its loading times kept and told to the app; the same rule among equals.
 
 ## What's new in 5.8.88 (with NAS agent 2.9.31)
 

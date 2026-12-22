@@ -3700,6 +3700,50 @@ class Agent2929(unittest.TestCase):
         self.assertEqual(sorted(agent.mem_learnt()), ["Qwen/Qwen-Image-2.1"])
         self.assertNotIn(closed, agent.AT_WORK)
 
+    def test_among_equals_the_quickest_to_load_again_makes_room(self):
+        # 2.9.32. Three chat models at 48% (22 Dec 2026: Qwen4-35B-A3B, Sage-A1.5-Turbo, Huihui-Ornith…): by name before.
+        shares = {"Qwen/Qwen4-35B-A3B": 48, "InternScience/Sage-A1.5-Turbo": 48, "huihui-ai/Huihui": 48, "RadixArk/DaisyRose-27B-Turbo": 56}
+        mains = frozenset(shares)
+        self.assertEqual(agent.room_order(shares, 40, mains=mains, reload={}), ["RadixArk/DaisyRose-27B-Turbo"])  # the largest first, as ever
+        small = {k: v for k, v in shares.items() if v == 48}
+        self.assertEqual(agent.room_order(small, 40, mains=mains, reload={}), ["InternScience/Sage-A1.5-Turbo"])  # nothing measured: by name
+        self.assertEqual(agent.room_order(small, 40, mains=mains, reload={"Qwen/Qwen4-35B-A3B": 21.0, "InternScience/Sage-A1.5-Turbo": 29.0}),
+                         ["Qwen/Qwen4-35B-A3B"])
+        # One with no measured time comes after the measured ones.
+        self.assertEqual(agent.room_order(small, 40, mains=mains, reload={"huihui-ai/Huihui": 40.0}), ["huihui-ai/Huihui"])
+
+    def test_loading_times_are_kept_and_their_middle_counts(self):
+        setup_app()
+        agent.save(agent.LOADS_F, {})
+        for secs in (22.0, 25.0, 61.0):  # DaisyRose-27B-Turbo loaded in 21 to 29 s on 21 Dec 2026; one slow load beside
+            agent.load_took("RadixArk/DaisyRose-27B-Turbo", secs)
+        self.assertEqual(agent.load_usual(), {"RadixArk/DaisyRose-27B-Turbo": 25.0})
+        self.assertEqual(len(agent.load(agent.LOADS_F, {})["RadixArk/DaisyRose-27B-Turbo"]), 3)
+
+    def test_reuse_check_asks_twice_with_the_same_beginning(self):
+        setup_app()
+        asked = []
+
+        def fake(jid, model, messages, temp, think, **k):
+            asked.append(messages[0]["content"])
+            return ({"secs": 41.0, "prompt": 5013, "cached": 0} if len(asked) == 1 else {"secs": 6.0, "prompt": 5015, "cached": 4980}), ""
+        with mock.patch.object(agent, "only_loaded", lambda j, ms, say: None), mock.patch.object(agent, "temp_ask", fake), \
+                mock.patch.object(agent, "partial_of", lambda j: {}), mock.patch.object(agent, "partial_keep", lambda j, d: None):
+            res, said = agent.run_reuse({"id": "j1", "spec": {"models": [{"id": "Q/Chat", "name": "Chat"}], "filler": "Note 1.", "q1": "One?", "q2": "Two?"}}, lambda m: None)
+        r = res["results"][0]
+        self.assertEqual((r["prompt"], r["cached"], r["cold_s"], r["warm_s"]), (5015, 4980, 41.0, 6.0))
+        self.assertEqual(said, "1 of 1 models checked")
+        head = asked[0][:asked[0].index("One?")]
+        self.assertTrue(asked[1].startswith(head) and asked[1].endswith("Two?") and head.startswith("Run j1-0-"))
+
+    def test_every_kind_with_a_runner_is_taken_as_a_job(self):
+        # 22 Dec 2026, agent 2.9.31: "Memory test · 4 models: the NAS couldn't take it (unknown kind of job)".
+        setup_app()
+        self.assertEqual(sorted(agent.RUNNERS), sorted(agent.JOB_KINDS))
+        for kind in ("memory", "reuse"):
+            j = agent.new_job({"kind": kind, "when": "night", "title": kind, "spec": {"models": []}})
+            self.assertEqual(j["kind"], kind)
+
     def test_the_log_names_the_route_an_image_came_by(self):
         # 2.9.30: the log of 21 Dec (NAS image done in 205 s) couldn't tell which route had made it.
         setup_app()

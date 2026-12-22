@@ -305,7 +305,7 @@ internal fun ModelsScreen(s: UiState, vm: MainViewModel, st: StudioViewModel, on
                                     m.typeShown.takeIf { it.isNotBlank() },
                                     m.npuUsage?.let { "${Math.round(it)}% NPU" + (RealShare.note(m.id, it)?.let { r -> " ($r)" } ?: "") },
                                     m.sizeBytes.takeIf { it > 0 }?.let { gbSize(it) },
-                                    m.loadTimeSec?.let { "loads in ~$it s" },
+                                    m.loadsIn?.let { "loads in ~$it s" },
                                     if (m.running) "loaded" else "not loaded",
                                     listOfNotNull(
                                         "thinks".takeIf { m.thinks }, "makes things".takeIf { m.makesThings },
@@ -473,7 +473,7 @@ internal fun ModelInfoDialog(m: ModelInfo, onReinstall: (() -> Unit)? = null, on
                     m.npuUsage?.let { "NPU" to "${pct(it)} of the NPU when loaded" + (RealShare.storeNote(m.id, it)?.let { r -> " as the Tiiny registered it at install; $r, and the app reckons with that." + (if (m.protected) "" else " Deleting the model and installing it again from the Store makes the Tiiny register the new share") } ?: RealShare.note(m.id, it)?.let { r -> " as the Tiiny registers it; $r from its first image on (measured by Tiiny support), and the app reckons with that. Deleting the model and installing it again from the Store can make the Tiiny register the real share" } ?: "") },
                     // What this Tiiny was seen to take (5.8.88): the Memory test's reading, or the rise seen in use.
                     MemLearn.line(m.id, Stats.npuMem?.second?.let { it / 1024 })?.let { "Measured" to it },
-                    m.loadTimeSec?.let { "Loading" to "about ${fmtSec(it)}" },
+                    m.loadsIn?.let { "Loading" to "about ${fmtSec(it)}" },
                     if (m.thinks) "Thinking" to (if (m.alwaysThinks) "always reasons; depth Low to High on the chat's Thinking slider" else "Off to Max on the chat's Thinking slider") else null,
                     "Status" to when (m.status) {
                         "running" -> if (m.busy) "loaded, working" else "loaded"
@@ -588,7 +588,7 @@ internal fun ModelCard(
                 val meta = listOfNotNull(
                     m.typeShown.takeIf { it.isNotBlank() },
                     m.npuUsage?.let { "${pct(it)} NPU" + (RealShare.note(m.id, it)?.let { r -> " ($r)" } ?: "") },
-                    m.loadTimeSec?.let { "loads in ~${fmtSec(it)}" },
+                    m.loadsIn?.let { "loads in ~${fmtSec(it)}" },
                     m.sizeBytes.takeIf { it > 0 }?.let { gbSize(it) },
                 ).joinToString(" · ")
                 if (meta.isNotEmpty()) {
@@ -610,7 +610,7 @@ internal fun ModelCard(
                     when {
                         m.running -> if (m.busy) "Loaded · ${tag("working")} ›" else "Loaded"
                         // How far, and about how long still (from the Tiiny's own load time), when it says (5.8.21).
-                        m.status == "loading" -> "Loading" + (m.loadProgress?.let { p -> " · $p%" + (m.loadTimeSec?.let { t -> " · about ${fmtSec(maxOf(1, t * (100 - p) / 100))} left" } ?: "") } ?: "…")
+                        m.status == "loading" -> "Loading" + (m.loadProgress?.let { p -> " · $p%" + (m.loadsIn?.let { t -> " · about ${fmtSec(maxOf(1, t * (100 - p) / 100))} left" } ?: "") } ?: "…")
                         unavailable -> "Not available on the Tiiny"
                         else -> "Not loaded"
                     },

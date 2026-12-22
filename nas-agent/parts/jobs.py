@@ -17,7 +17,9 @@ JOBS_F = os.path.join(DATA, "jobs.json")
 JOBS_DIR = os.path.join(DATA, "jobs")
 NIGHT_F = os.path.join(DATA, "night.json")
 JOB_ID = re.compile(r"[A-Za-z0-9_-]{1,40}")
-JOB_KINDS = ("temperature", "decision", "speed", "quality", "image", "video", "music", "speech", "chat")
+# Every kind a runner exists for (RUNNERS). "memory" was missing in 2.9.31: the agent refused the memory test as an
+# "unknown kind of job" (22 Dec 2026); a test now holds the two lists together.
+JOB_KINDS = ("temperature", "decision", "speed", "quality", "image", "video", "music", "speech", "chat", "memory", "reuse")
 JOB_WAKE = threading.Event()
 JOB_STOP = {}            # job id → "step" (after the current step) or "now"
 JOB_CONNS = set()        # the running job's open connections to the Tiiny (Stop now closes them)
@@ -582,7 +584,34 @@ def only_loaded(jid, models, say):
             code, o = call_json("POST", f"/api/v1/models/{urllib.parse.quote(m, safe='')}/launch", {"model_id": m}, timeout=120)
             if code >= 300:
                 raise RuntimeError(f"{m.split('/')[-1]}: {error_text(o)}")
+            began = time.time()
             wait_loaded(jid, m)
+            load_took(m, time.time() - began)
+
+
+LOADS_F = os.path.join(DATA, "loads.json")
+LOADS_KEEP = 30
+
+
+def load_took(model, secs):
+    """Keeps how long [model] took to load (2.9.32): the newest [LOADS_KEEP], each with its time. The app reads them
+    (/status, "loads") for its estimates, and equal candidates make room by them (room_order)."""
+    try:
+        kept = load(LOADS_F, {})
+        kept[model] = ([[int(time.time() * 1000), round(float(secs), 1)]] + [x for x in kept.get(model) or [] if isinstance(x, list) and len(x) == 2])[:LOADS_KEEP]
+        save(LOADS_F, kept)
+    except Exception:  # noqa: BLE001  (a figure not kept must never cost a load)
+        pass
+
+
+def load_usual():
+    """Model -> the middle of its kept loading times (seconds)."""
+    out = {}
+    for m, rows in (load(LOADS_F, {}) or {}).items():
+        v = sorted(x[1] for x in rows or [] if isinstance(x, list) and len(x) == 2 and isinstance(x[1], (int, float)))
+        if v:
+            out[m] = v[len(v) // 2]
+    return out
 
 
 LOAD_BACK_WAIT_S = 8 * 60  # how long one model may take to come back before the next one is tried

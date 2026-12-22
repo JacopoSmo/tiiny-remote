@@ -116,7 +116,7 @@ class Tests(
                     withContext(Dispatchers.IO) { NightShift.submit(app, kind, "night", title, spec) }.also {
                         onSent(it.id)
                         onQueued()
-                        waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else if (flow === _temperature) "temperature" else if (flow === _memory) "memory" else "quality", it.id)
+                        waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else if (flow === _temperature) "temperature" else if (flow === _memory) "memory" else if (flow === _reuse) "reuse" else "quality", it.id)
                     }
                     NightShift.queuedText(app, title, "The results come into the app in the morning.")
                 } catch (e: Exception) {
@@ -204,6 +204,7 @@ class Tests(
                 decisionStop = false
                 temperatureStop = false
                 memoryStop = false
+                reuseStop = false
                 NpuGate.testing = false
                 deviceBusy.set(false)
                 Background.set(app, kind, null)
@@ -267,6 +268,7 @@ class Tests(
         "decision" -> _decision
         "temperature" -> _temperature
         "memory" -> _memory
+        "reuse" -> _reuse
         else -> _fresh
     }
 
@@ -565,7 +567,7 @@ class Tests(
     internal val _memHistory = MutableStateFlow(
         runCatching { JSONArray(prefs.getString("mem_history", "[]")) }.getOrDefault(JSONArray()).let { a ->
             (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(MemRecord::from) }
-        }.also { MemLearn.load(app) },
+        }.also { MemLearn.load(app); Timings.load(app) },
     )
     val memHistory: StateFlow<List<MemRecord>> = _memHistory.asStateFlow()
 
@@ -583,6 +585,47 @@ class Tests(
             MemLearn.tested(r.id, r.realPct, r.at, whole = r.worked)
             TestTime.note(app, "memory", r.id, r.took)
         }
+    }
+
+    // ---------- the reuse check (5.8.89) ----------
+
+    internal val _reuse = MutableStateFlow<String?>(null)
+    /** The reuse check: "Testing…" while it runs, then one line a model. */
+    val reuse: StateFlow<String?> = _reuse.asStateFlow()
+
+    @Volatile
+    internal var reuseStop = false
+    @Volatile
+    internal var reuseClient: DeviceClient? = null
+
+    internal val _reuseHistory = MutableStateFlow(
+        runCatching { JSONArray(prefs.getString("reuse_history", "[]")) }.getOrDefault(JSONArray()).let { a ->
+            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(ReuseRecord::from) }
+        },
+    )
+    val reuseHistory: StateFlow<List<ReuseRecord>> = _reuseHistory.asStateFlow()
+
+    internal fun keepReuse(list: List<ReuseRecord>) {
+        if (list.isEmpty()) return
+        synchronized(_reuseHistory) {
+            val all = (list + _reuseHistory.value).take(200)
+            prefs.edit().putString("reuse_history", JSONArray(all.map { it.json() }).toString()).apply()
+            _reuseHistory.value = all
+        }
+        for (r in list) TestTime.note(app, "reuse", r.id, r.took)
+    }
+
+    fun clearReuseHistory() {
+        prefs.edit().remove("reuse_history").apply()
+        _reuseHistory.value = emptyList()
+        ApiLog.add("Reuse statistics: cleared by you (Clear history)", "Test")
+    }
+
+    /** The reuse check of [models] on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */
+    fun reuseOnNas(models: List<ModelInfo>, night: Boolean) {
+        if (models.isEmpty()) return
+        val title = "Reuse check · " + if (models.size == 1) models[0].name else count(models.size, "model")
+        onNas(_reuse, "reuse", title, ReuseTest.spec(models), night) { reuseBatch(models) }
     }
 
     /** A NAS quality test's grading times (agent 2.9.31, "grade_took": grader → [seconds, answers graded]). */

@@ -224,7 +224,10 @@ object LoadStream {
                 ends[id] = End(System.currentTimeMillis(), ok, words, startup)
                 TiinyApi.invalidate()
                 when (ok) {
-                    true -> ApiLog.add("Load stream, $name: loaded in $secs s ($events events).", "Models", isProblem = false)
+                    true -> {
+                        ApiLog.add("Load stream, $name: loaded in $secs s ($events events).", "Models", isProblem = false)
+                        Timings.loaded(id, secs.toDouble()) // kept (5.8.89): until now the log's line was all there was
+                    }
                     false -> {
                         ApiLog.add("Load stream, $name: not loaded after $secs s: $words.", "Models", isProblem = true)
                         // What the Tiiny's own model log says (5.8.73); not for an unload someone asked for.

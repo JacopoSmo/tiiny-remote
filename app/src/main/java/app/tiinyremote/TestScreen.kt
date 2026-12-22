@@ -107,6 +107,16 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
             QualitySection(s, st)
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        val reuse by t.reuse.collectAsState()
+        val reuseLog by t.reuseHistory.collectAsState()
+        Fold("reuse", "Reuse check", when {
+            reuse?.startsWith("Testing") == true -> "Running…"
+            reuseLog.isNotEmpty() -> "${reuseLog.map { it.id }.distinct().size} models checked · last ${fmt.format(java.util.Date(reuseLog.maxOf { it.at }))}"
+            else -> "Nothing checked yet"
+        }, open = false, openNow = focus == "reuse") {
+            ReuseSection(s, st)
+        }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
         Fold("speed", "Speed test", speedLog.maxOfOrNull { it.at }?.let { "${speedLog.map { it.big to it.small }.distinct().size} pairs measured · last ${fmt.format(java.util.Date(it))}" } ?: "Nothing measured yet",
             openNow = focus == "speed") {
             SpeedSection(s, vm, st)
@@ -132,11 +142,15 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         Fold("auto", "Test automations", if (autoOn.isEmpty()) "All off" else "On: " + autoOn.joinToString(", "), open = false) {
             AutoTestSwitches(s, t, nas, tonight) { vm.refreshNow() }
         }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        Fold("timings", "Timings", Timings.all().size.let { if (it == 0) "Nothing measured yet" else "$it series kept" }, open = false, openNow = focus == "timings") {
+            TimingsSection(st)
+        }
     }
 }
 
 /** The Test page's parts a Start tile can open. */
-internal val TEST_PARTS = setOf("decision", "memory", "quality", "speed", "system", "temperature")
+internal val TEST_PARTS = setOf("decision", "memory", "quality", "reuse", "speed", "system", "temperature", "timings")
 
 /** The ⓘ beside the speed test: dense vs. mixture-of-experts models, and which to use for what. */
 @Composable

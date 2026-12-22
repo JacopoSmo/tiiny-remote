@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.89" to listOf(
+            Item("♻", "Reuse check", "How much of a long prompt the Tiiny doesn't read again: what keeps long chats and projects quick. Two short requests a model.", "test", "Test"),
+            Item("⏱", "Timings", "Loading, reading, chat and image times are kept per model; estimates rest on them, and a clearly slow run is noted.", "test", "Test"),
+            Item("🌙", "Does tonight fit?", "The NAS queue says how long tonight's jobs take together, and warns when the night is too short.", "automations", "Automate"),
+            Item("⇅", "Room among equals", "Among models of the same NPU share the one quickest to load again makes room first.", "models", "Models"),
+        ),
         "5.8.88" to listOf(
             Item("🧠", "Memory test", "What a model really takes of the NPU's memory: alone on the NPU, read empty, loaded, at work and after. What is found counts from then on.", "test", "Test"),
             Item("⏳", "Test times are measured", "Every estimate is the sum over the models you ticked, from what their tests really took, and says how many are measured.", "test", "Test"),

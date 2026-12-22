@@ -82,7 +82,7 @@ def roles(shares=None):
     return helper, deciders, mains - {helper} - deciders
 
 
-def room_order(shares, need, helper="", deciders=frozenset(), mains=frozenset(), stay=frozenset()):
+def room_order(shares, need, helper="", deciders=frozenset(), mains=frozenset(), stay=frozenset(), reload=None):
     """As the app (Tools.roomOrder, 5.8.65; the user's rule of 18 Dec 2026): the one order in which models make room.
     1 the helper; 2 the decision model (d3-lite), only when the helper goes out before it (its reload was dropped 3 of
     3 times beside the loaded helper and held 7 of 7 times with the helper loaded after it); without a helper to go
@@ -92,7 +92,10 @@ def room_order(shares, need, helper="", deciders=frozenset(), mains=frozenset(),
     decision model goes). [] if nothing is to be freed, or even all can't. (Until 2.9.18: the smallest that frees enough, the helper and d3 last.)"""
     if need <= 0:
         return []
-    by_size = lambda k: (-shares[k], k)  # noqa: E731
+    # Among equals (the same share in whole percent, 2.9.32; by name before) the one quickest to load again goes
+    # first, one with no measured loading time after the measured ones. [reload]: model -> seconds (load_usual).
+    reload = load_usual() if reload is None else reload
+    by_size = lambda k: (-int(shares[k] + 0.5), reload.get(k, float("inf")), k)  # noqa: E731  (halves up, as the app rounds)
     h = helper if helper in shares and helper not in stay else ""
     dec = sorted((k for k in shares if k in deciders and k != h and k not in stay), key=by_size)
     main = sorted((k for k in shares if k in mains and k != h and k not in deciders and k not in stay), key=by_size)
