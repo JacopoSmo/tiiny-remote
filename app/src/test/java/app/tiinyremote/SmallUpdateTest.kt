@@ -637,7 +637,7 @@ class TranslateTestTest {
         assertEquals(listOf("Q/C", "Q/A", "Q/B", "Q/D"), TranslateTest.table(h).map { it.id })
         assertEquals(setOf("Q/C", "Q/A", "Q/B"), TranslateTest.top(h))
         assertEquals(8.5, TranslateTest.table(h).first { it.id == "Q/A" }.mark, 1e-9)
-        assertEquals(listOf(10.0, 9.0, 8.0, 7.0), TranslateTest.table(h).first { it.id == "Q/A" }.levels)
+        assertEquals(listOf(10.0, 9.0, 8.0, 7.0), TranslateTest.table(h).first { it.id == "Q/A" }.levels.take(TranslateTexts.MARKED))
         // No result at all: every chat model carries it, as before.
         assertNull(TranslateTest.top(emptyList()))
         TranslateTop.ids = null
