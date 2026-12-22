@@ -221,6 +221,14 @@ internal fun NightQueue(st: StudioViewModel) {
             queue.count { it.status == "failed" }.let { n -> if (n > 0) " ($n failed: $SIGN_REFRESH tries one again)" else "" },
         style = MaterialTheme.typography.bodyMedium,
     )
+    // Does tonight's work fit into the night (5.8.89)? From each job's own estimate.
+    val fit = remember(queue) {
+        val night = queue.filter { it.active && it.whenToRun == "night" }
+        val left = night.mapNotNull { JobTime.left(ctx, it) }
+        val set = Store(ctx).load()
+        JobTime.fitSaid(left.sum(), left.size, night.size, JobTime.nightHours(set.nightFrom, set.nightTo))
+    }
+    fit?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if ("won't" in it) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
     var shown by remember { mutableStateOf<NasAgent.NasJob?>(null) }
     var out by remember { mutableStateOf<NasAgent.NasJob?>(null) }
     shown?.let { j -> NasJobDialog(queue.firstOrNull { it.id == j.id } ?: j) { shown = null } }

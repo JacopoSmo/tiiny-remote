@@ -158,7 +158,8 @@ object Tools {
      *     18 Dec when it went back in beside the loaded helper, and worked 7 of 7 times with the helper out and loaded
      *     after it. Without a helper to go out first, it comes after the other small models;
      *  3. the other models that aren't a main chat model, the largest first;
-     *  4. the main chat models, the largest first;
+     *  4. the main chat models, the largest first (in 3 and 4, among models of the same share the one quickest to
+     *     load again first: [reload]);
      *  5. [stay], the models the job itself needs for a later step or has just used (Translate's translating, reading
      *     and listening models): only when all of the above isn't enough.
      *
@@ -166,10 +167,16 @@ object Tools {
      * percent of the NPU is free; then any that aren't needed after all stay loaded (the smallest first), so the
      * decision model never goes while the helper stays. Empty: nothing to free, or even all of them aren't enough.
      */
-    fun roomOrder(loaded: Map<String, Double>, need: Double, roles: Roles = roles(), stay: Set<String> = emptySet(), never: Set<String> = emptySet()): List<String> {
+    fun roomOrder(
+        loaded: Map<String, Double>, need: Double, roles: Roles = roles(), stay: Set<String> = emptySet(), never: Set<String> = emptySet(),
+        /** A model's measured loading time in seconds, null: not measured (Timings). */
+        reload: (String) -> Double? = { Timings.usual("load", it) },
+    ): List<String> {
         if (need <= 0) return emptyList()
         val free = loaded.filterKeys { it !in never }
-        val bySize = compareByDescending<String> { free[it] ?: 0.0 }.thenBy { it }
+        // Among equals (the same share in whole percent; 5.8.89, the user's rule of 22 Dec 2026; by name before) the
+        // one quickest to load again goes first; one with no measured loading time after the measured ones.
+        val bySize = compareByDescending<String> { Math.round(free[it] ?: 0.0) }.thenBy { reload(it) ?: Double.MAX_VALUE }.thenBy { it }
         val helper = roles.helper?.takeIf { it in free && it !in stay }
         val deciders = free.keys.filter { it in roles.deciders && it != helper && it !in stay }.sortedWith(bySize)
         val mains = free.keys.filter { it in roles.chat && it != helper && it !in roles.deciders && it !in stay }.sortedWith(bySize)

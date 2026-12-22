@@ -102,6 +102,10 @@ object TempTest {
 
     private fun user(text: String) = JSONObject().put("role", "user").put("content", text)
 
+    /** One plain request for the reuse check (ReuseTest, 5.8.89): no thinking, temperature 0, a short answer. */
+    internal fun plain(c: DeviceClient, model: ModelInfo, text: String, stopped: () -> Boolean): Run =
+        ask(c, model.id, Tools.thinkingMode(c, model.id), JSONArray().put(user(text)), 0.0, think = false, stopped = stopped) { it.put("max_tokens", 200) }
+
     private fun secs(v: Double) = "${Math.round(v)} s"
 
     /** The requests for [model] (it must be loaded), as far as [stopped] lets them go. Runs on a background thread. */

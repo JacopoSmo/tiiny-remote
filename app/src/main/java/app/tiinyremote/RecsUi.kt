@@ -336,7 +336,7 @@ internal fun RecWhyDialog(st: StudioViewModel, id: String, models: List<ModelInf
                     "How it fits: " + listOfNotNull(
                         (m?.npuUsage ?: store?.npuUsage)?.let { "${Math.round(it)}% of the NPU" },
                         (m?.sizeBytes?.takeIf { it > 0 } ?: store?.sizeBytes?.takeIf { it > 0 })?.let { "%.1f GB".format(java.util.Locale.ROOT, it / 1e9) },
-                        m?.loadTimeSec?.let { "loads in about $it s" },
+                        m?.loadsIn?.let { "loads in about $it s" },
                         (m?.versionLabel ?: store?.versionLabel)?.ifBlank { null }?.let { "version $it" },
                     ).joinToString(" · ") + "." + if (m == null) " Not on your Tiiny yet (⇓ in the list downloads it)." else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

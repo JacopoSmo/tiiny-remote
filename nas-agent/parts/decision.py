@@ -385,7 +385,49 @@ def run_memory(j, say):
     return {"results": out}, f"{sum(1 for r in out if not r.get('error'))} of {len(models)} models measured"
 
 
-RUNNERS = {"memory": run_memory, "temperature": run_temperature, "decision": run_decision, "speed": run_speed, "quality": run_quality, "image": run_image, "video": run_video,
+def run_reuse(j, say):
+    """The reuse check (2.9.32): how much of a long prompt the Tiiny doesn't read again. Each model loaded alone, asked
+    twice with the same long beginning (the Temperature test's notes, about 20,000 characters) and another question:
+    the second request's "cached of prompt tokens" and the seconds of both go back. A stamp of its own before the
+    notes makes the first request a fresh one, whatever was asked before."""
+    s = j["spec"]
+    models = [m for m in (s.get("models") or []) if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"]]
+    out = [r for r in partial_of(j["id"]).get("results") or [] if isinstance(r, dict) and r.get("id") and not r.get("error")]
+    done = {r["id"] for r in out}
+    for i, m in enumerate(models):
+        check_stop(j["id"])
+        if m["id"] in done:
+            continue
+
+        def say_m(msg, i=i, m=m):
+            say((f"model {i + 1} of {len(models)}, " if len(models) > 1 else "") + f"{m.get('name', m['id'])}: {msg}")
+        r = {"id": m["id"], "name": m.get("name", m["id"])}
+        began = time.time()
+        try:
+            only_loaded(j["id"], [m["id"]], say_m)
+            head = f"Run {j['id']}-{i}-{int(began)}. " + str(s.get("filler", "")) + "\n\n"
+            say_m("the first request")
+            a, _ = temp_ask(j["id"], m["id"], [{"role": "user", "content": head + str(s.get("q1", ""))}], 0.0, False, more={"max_tokens": 200})
+            if a.get("why"):
+                raise RuntimeError(a["why"])
+            say_m("the second request")
+            b, _ = temp_ask(j["id"], m["id"], [{"role": "user", "content": head + str(s.get("q2", ""))}], 0.0, False, more={"max_tokens": 200})
+            if b.get("why"):
+                raise RuntimeError(b["why"])
+            r.update({"prompt": b.get("prompt", 0), "cached": b.get("cached", 0), "cold_s": round(a.get("secs", 0.0), 1), "warm_s": round(b.get("secs", 0.0), 1)})
+        except (Stopped, NightOver):
+            raise
+        except Exception as e:  # noqa: BLE001
+            check_stop(j["id"], False)
+            log(f"Reuse check, {m.get('name')}: {e}")
+            r["error"] = str(e)[:300]
+        r["took"] = round(time.time() - began, 1)
+        out.append(r)
+        partial_keep(j["id"], {"results": list(out)})
+    return {"results": out}, f"{sum(1 for r in out if not r.get('error'))} of {len(models)} models checked"
+
+
+RUNNERS = {"reuse": run_reuse, "memory": run_memory, "temperature": run_temperature, "decision": run_decision, "speed": run_speed, "quality": run_quality, "image": run_image, "video": run_video,
            "music": run_music, "speech": run_speech, "chat": run_chat}
 
 

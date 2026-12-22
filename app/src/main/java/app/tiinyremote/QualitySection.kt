@@ -218,7 +218,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
     StaleNote(s, t, "quality")
     // How long, measured model by model (5.8.88, TestTime): until 5.8.87 a fixed sum that took every model for the same.
     val took = remember(chosen, set.id, judge?.id, quality) {
-        TestTime.quality(ctx, set.id, chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }.map { it.testKey to it.loadTimeSec },
+        TestTime.quality(ctx, set.id, chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }.map { it.testKey to it.loadsIn },
             set.tasks.size, if (quick) 0 else set.tasks.count { it.check.isBlank() }, judge?.testKey).said()
     }
     Text(

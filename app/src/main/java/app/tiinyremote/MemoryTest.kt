@@ -92,14 +92,29 @@ object MemoryTest {
     }
 
     /** The NPU's memory as the Tiiny measures it now: (used, total) in MB; null when it doesn't say. */
-    fun npuMem(c: DeviceClient): Pair<Double, Double>? = try {
-        val d = c.request("GET", "/api/v1/npu/status", null, 10, log = false).json().optJSONArray("devices")?.optJSONObject(0)
-        val used = d?.optDouble("mem_used_mb") ?: Double.NaN
-        val total = d?.optDouble("mem_total_mb") ?: Double.NaN
-        if (used.isNaN() || total.isNaN() || total <= 0) null else used to total
-    } catch (e: Exception) {
-        null
+    fun npuMem(c: DeviceClient): Pair<Double, Double>? {
+        val why = try {
+            val r = c.request("GET", "/api/v1/npu/status", null, 10, log = false)
+            val o = r.json()
+            val d = o.optJSONArray("devices")?.optJSONObject(0)
+            val used = d?.optDouble("mem_used_mb") ?: Double.NaN
+            val total = d?.optDouble("mem_total_mb") ?: Double.NaN
+            if (!used.isNaN() && !total.isNaN() && total > 0) return used to total
+            "HTTP ${r.code}, ${r.bytes.size} bytes, " + (if (d == null) "no device in it; it holds: " + o.keys().asSequence().joinToString(", ") else "the device holds: " + d.keys().asSequence().joinToString(", "))
+        } catch (e: Exception) {
+            e.javaClass.simpleName + (e.message?.let { ": " + it.take(120) } ?: "")
+        }
+        // 22 Dec 2026 (5.8.88): this request gave no figure four times running and the test said only "doesn't report",
+        // while the app's live status had the figure. So: the live figure if it is fresh, and the reason in the log.
+        val live = Stats.npuMemSince(System.currentTimeMillis() - LIVE_FRESH_MS)
+        if (LogKeep.changed("mem_test_why", why.hashCode(), "Memory test: asking the Tiiny for its NPU memory gave no figure")) {
+            ApiLog.add("Memory test: asking the Tiiny for its NPU memory gave no figure ($why); " + (if (live != null) "the app's live status has it, and that is used" else "the live status has none either"), "Test", isProblem = live == null)
+        }
+        return live
     }
+
+    /** How old the live status's memory figure may be to stand in for a reading of the test's own. */
+    private const val LIVE_FRESH_MS = 5_000L
 
     /** Runs [block] and reads the NPU's memory every two seconds meanwhile: its result and the highest reading (NaN: none). */
     private fun <T> peakWhile(c: DeviceClient, block: () -> T): Pair<T, Double> {

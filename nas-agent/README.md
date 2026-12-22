@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.31
+# Tiiny Remote NAS agent 2.9.32
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,10 +69,19 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.31#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.32#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.32 changes (with app 5.8.89):
+
+- **The reuse check** (a job of the kind "reuse"): each model loaded alone and asked twice with the same long
+  beginning; the second request's "cached of prompt tokens" and both requests' seconds go back.
+- **Loading times kept** (the newest 30 per model, where a job loads a model) and told to the app (`/status`,
+  "loads").
+- **Room among equals:** among models of the same share in whole percent the one quickest to load again makes room
+  first (by name before); one with no measured time after the measured ones. The order is otherwise unchanged.
 
 What 2.9.31 changes (with app 5.8.88):
 

@@ -1106,6 +1106,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         val rate = if (done.tokens < 50 || done.seconds < 1.0) Double.NaN else done.tokens / done.seconds
         if (rate.isNaN() && done.firstAfter <= 0.0) return
         val r = ChatSpeed(System.currentTimeMillis(), model, rate, done.alone, done.firstAfter, done.answerAfter, chars, done.promptTokens, done.cachedTokens)
+        // Seconds per token, where it wrote alone (5.8.89): a note when it writes clearly slower than its usual.
+        if (done.alone && !rate.isNaN() && rate > 0) Timings.note("chat", model, 1.0 / rate)?.let { s ->
+            ApiLog.add("${model.substringAfterLast('/')} wrote at ${SpeedMath.f(rate)} tokens a second; its usual is ${SpeedMath.f(1.0 / s.median)} " +
+                "(the middle of ${s.n} answers). A hot Tiiny or a fault can slow it: 📊 in Test → Timings shows the runs.", "Chat", isProblem = true)
+        }
         val list = synchronized(this) {
             (listOf(r) + _chatSpeeds.value).take(300).also { _chatSpeeds.value = it }
         }

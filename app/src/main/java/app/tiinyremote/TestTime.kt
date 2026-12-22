@@ -22,11 +22,11 @@ object TestTime {
      * quick: 7 jobs, 11,225 s for 315 model-tasks. decision: 841 s for 14 models. temperature: 5,916 s for 28 models.
      * grade: the five graded tasks of the Quality set of 21 Dec, 2,750 s for 60 answers. quality and reference: the
      * jobs' time less their grading at that rate, per model-task (19,895 s for 132; 6,752 s for 156).
-     * memory: not run yet when this was written: a guess (two loads' worth and two short requests).
+     * memory and reuse: not run yet when this was written: a guess (a load and two short requests each).
      */
     internal val SEED = mapOf(
         "quick" to 36.0, "reference" to 43.0, "quality" to 151.0, "grade" to 46.0,
-        "decision" to 60.0, "temperature" to 211.0, "memory" to 90.0,
+        "decision" to 60.0, "temperature" to 211.0, "memory" to 90.0, "reuse" to 90.0,
     )
 
     /** A model whose own loading time the Tiiny doesn't give counts with this (seconds). */
@@ -119,7 +119,7 @@ object TestTime {
         val ms = spec.optJSONArray("models")
         val asked = (0 until (ms?.length() ?: 0)).mapNotNull { ms?.optJSONObject(it) }
         return when (kind) {
-            "decision", "temperature", "memory" -> models(ctx, kind, asked.map { it.optString("id") })
+            "decision", "temperature", "memory", "reuse" -> models(ctx, kind, asked.map { it.optString("id") })
             "quality" -> {
                 val ts = spec.optJSONArray("tasks")
                 val tasks = (0 until (ts?.length() ?: 0)).mapNotNull { ts?.optJSONObject(it) }
