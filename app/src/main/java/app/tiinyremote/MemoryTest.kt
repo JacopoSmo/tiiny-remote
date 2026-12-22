@@ -354,19 +354,19 @@ internal fun MemorySection(s: UiState, st: StudioViewModel) {
     )
     var stats by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
-    androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+    StartRow(start = {
         if (testing) StopAsking(
             "the memory test",
             "Models already through stay in 📊 Statistics; the one it is on isn't kept. Models loaded before are loaded back.",
             onStop = { t.stopMemoryTest() },
-            modifier = Modifier.weight(1f),
             text = "Stop the memory test",
         ) else OutlinedButton(
             onClick = { if (nas) t.memoryOnNas(chosen, night = false) else t.phoneStart("The memory test") { t.memoryBatch(chosen) } },
             enabled = chosen.isNotEmpty() && (nas || s.device == DeviceState.ONLINE),
-            modifier = Modifier.whyOff(off((!nas && s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first.")).weight(1f)
+            modifier = Modifier.whyOff(off((!nas && s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first."))
                 .hint("Loads each model alone and reads the NPU's memory: empty, loaded, at work, after"),
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Memory test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
+    }) {
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All memory results so far, by model") }
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the memory test does")) {
             Icon(Icons.Filled.Info, contentDescription = "What the memory test does", tint = MaterialTheme.colorScheme.onSurfaceVariant)

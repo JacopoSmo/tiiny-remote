@@ -541,17 +541,20 @@ MEM_KEEP = 5    # rises kept per model; the middle one is what the app is told
 MEM_IDLE_S = 30 * 60
 
 
-def mem_learn(used, total, loaded, now=None):
+def mem_learn(used, total, loaded=None, now=None):
     """What a model takes more of the NPU's memory while it works than while it only sits loaded (2.9.31), from the
     telemetry's reading (one a minute, no request more). Tiiny support, 16 Dec 2026: flux-3-image-klein registers
     22% and takes about 35% from its first image on; 22 Dec: Qwen-Image-2.1 left the reading at 6.2 GB when it
     loaded and stood at 18.9 GB while it made an image. A rise is kept only where it can be told whose it is: one
-    model at work for this agent, as many models loaded as at the last reading with none at work, and that reading
-    no older than half an hour. What another program does on the Tiiny meanwhile isn't known here, so the middle of
+    model at work for this agent, the same models loaded as at the last reading with none at work ([loaded]: asked
+    of the Tiiny here, at most 10 s old, so a model loaded in between isn't counted to the one at work), and that
+    reading no older than half an hour. What another program does on the Tiiny meanwhile isn't known here, so the middle of
     the last five rises is what counts, not one."""
     if not isinstance(used, (int, float)) or isinstance(used, bool) or not isinstance(total, (int, float)) or not total:
         return
     now = now or time.time()
+    if loaded is None:
+        loaded = frozenset(running_ids(max_age=10))
     with LOCK:
         for c in [c for c in AT_WORK if c.sock is None]:
             AT_WORK.pop(c, None)
@@ -614,7 +617,7 @@ def telemetry_sample(status=None):
         occ = s.get("occupants") if isinstance(s.get("occupants"), list) else []
         models = sum(len(o.get("activate_model") or []) for o in occ if isinstance(o, dict))
     try:
-        mem_learn(dev.get("mem_used_mb"), total, models)
+        mem_learn(dev.get("mem_used_mb"), total)
     except Exception:  # noqa: BLE001  (learning must never cost a reading)
         pass
     return [t, num(hot), num(dev.get("util_percent")), mem, num((s.get("cpu") or {}).get("total_percent")),

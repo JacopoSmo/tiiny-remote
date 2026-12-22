@@ -241,8 +241,8 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     // One layout for every test's start (5.8.88, the Temperature test's): what it does and how long above, then the
-    // wide ▶ with 📊 and ⓘ beside it, 🌙 Tonight right under it.
-    androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+    // wide ▶ with 📊 and ⓘ beside it (StartRow), 🌙 Tonight right under it.
+    StartRow(start = {
         // The red Stop asks: after this step, or now.
         if (testing) {
             val stopping by st.tests.speedStopping.collectAsState()
@@ -251,7 +251,6 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 "After this step: the current measurement ends first (it isn't saved). Now: breaks off at once. " +
                     "Finished pairs stay in 📊 Statistics; models loaded before are loaded back.",
                 onStop = { st.tests.stopSpeedTest(now = true) },
-                modifier = Modifier.weight(1f),
                 text = if (stopping) "Stopping after this step…" else "Stop the speed test",
                 stopText = "Stop now",
                 extra = if (stopping) null else ("After this step" to { st.tests.stopSpeedTest(now = false) }),
@@ -260,7 +259,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         else if (batch) OutlinedButton(
             onClick = { if (nas) st.tests.speedOnNas(pairList(), cur.speedRuns, night = false) else st.tests.phoneStart("The speed test") { st.tests.speedTestAll(mainList(), helperList(), cur.speedRuns) } },
             enabled = pairs > 0 && !testing,
-            modifier = Modifier.whyOff(off((pairs == 0) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).weight(1f).hint("Each pair is measured alone and both at once"),
+            modifier = Modifier.whyOff(off((pairs == 0) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).hint("Each pair is measured alone and both at once"),
         ) { BtnLabel(/* shown beside: the Models button above says how many pairs */ "Speed tests: " + count(pairs, "pair") + ", one after the other", symbol = SIGN_PLAY) }
         else OutlinedButton(
             onClick = {
@@ -269,8 +268,9 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 }
             },
             enabled = big != null && small != null && !testing,
-            modifier = Modifier.whyOff(off((big == null || small == null) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).weight(1f).hint("Measures the loaded pair: each alone, then both at once"),
+            modifier = Modifier.whyOff(off((big == null || small == null) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).hint("Measures the loaded pair: each alone, then both at once"),
         ) { BtnLabel("Speed test: one at a time or both at once?", symbol = SIGN_PLAY) }
+    }) {
         // As in the other tests: start, 📊 Statistics, ⓘ.
         TextButton(onClick = { history = true }) { BtnLabel("Statistics", symbol = "📊", note = "All speed results so far, pair by pair") }
         IconButton(onClick = { speedInfo = true }, modifier = Modifier.hint("Which models to use, and why")) {

@@ -412,20 +412,20 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     )
     var stats by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
-    androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+    StartRow(start = {
         if (testing) StopAsking(
             "the temperature test",
             "Models already through stay in 📊 Statistics; the one it is on gets no verdict. Models loaded before are loaded back.",
             onStop = { t.stopTemperatureTest() },
-            modifier = Modifier.weight(1f),
             text = "Stop the temperature test",
         ) else OutlinedButton(
             onClick = { if (nas) t.temperatureOnNas(chosen, night = false) else t.phoneStart("The temperature test") { t.temperatureBatch(chosen) } },
             // On the NAS the phone needn't see the Tiiny (as for the other tests): the agent asks it.
             enabled = chosen.isNotEmpty() && (nas || s.device == DeviceState.ONLINE),
-            modifier = Modifier.whyOff(off((!nas && s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first.")).weight(1f)
+            modifier = Modifier.whyOff(off((!nas && s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first."))
                 .hint("Asks one sum three ways, twice, and times them; a few minutes a model"),
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Temperature test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
+    }) {
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All temperature results so far, by model and TiinyOS service version") }
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the temperature test does and asks")) {
             Icon(Icons.Filled.Info, contentDescription = "What the temperature test does and asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)

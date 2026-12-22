@@ -24,15 +24,19 @@ object MemLearn {
     private const val KEEP = 5
 
     /** What is known of one model: the test's share (percent of the NPU's memory; NaN: not tested) and the rises seen. */
-    data class Known(val tested: Double = Double.NaN, val testedAt: Long = 0L, val rises: List<Double> = emptyList(), val nas: Double = Double.NaN) {
+    data class Known(
+        val tested: Double = Double.NaN, val testedAt: Long = 0L, val rises: List<Double> = emptyList(), val nas: Double = Double.NaN,
+        /** Was the model at work in the test? If not ([tested] is what loading took), it may take more once it works. */
+        val whole: Boolean = true,
+    ) {
         /**
          * The floor from ordinary use: the middle of the rises seen on the phone (two at least: one alone may be
          * another program's work), or what the NAS saw, whichever is more.
          */
         val floor: Double get() = listOf(if (rises.size >= 2) SpeedMath.median(rises) else Double.NaN, nas).filter { !it.isNaN() }.maxOrNull() ?: Double.NaN
 
-        /** The share to reckon with: the test's where there is one (it is the whole take), else the floor. */
-        val share: Double get() = if (!tested.isNaN()) tested else floor
+        /** The share to reckon with: the most of what the test read and the floor seen in use. */
+        val share: Double get() = listOf(tested, floor).filter { !it.isNaN() }.maxOrNull() ?: Double.NaN
     }
 
     private val known = java.util.concurrent.ConcurrentHashMap<String, Known>()
@@ -46,13 +50,13 @@ object MemLearn {
         known.clear()
         for (id in o.keys()) o.optJSONObject(id)?.let { e ->
             val r = e.optJSONArray("rises") ?: JSONArray()
-            known[id] = Known(e.optDouble("tested"), e.optLong("at"), (0 until r.length()).map { r.optDouble(it) }.filter { !it.isNaN() }, e.optDouble("nas"))
+            known[id] = Known(e.optDouble("tested"), e.optLong("at"), (0 until r.length()).map { r.optDouble(it) }.filter { !it.isNaN() }, e.optDouble("nas"), e.optBoolean("whole", true))
         }
     }
 
     private fun save() {
         val o = JSONObject()
-        for ((id, k) in known) o.put(id, JSONObject().putNum("tested", k.tested).put("at", k.testedAt).put("rises", JSONArray(k.rises)).putNum("nas", k.nas))
+        for ((id, k) in known) o.put(id, JSONObject().putNum("tested", k.tested).put("at", k.testedAt).put("rises", JSONArray(k.rises)).putNum("nas", k.nas).put("whole", k.whole))
         store?.edit()?.putString("models", o.toString())?.apply()
     }
 
@@ -63,10 +67,10 @@ object MemLearn {
     /** The share (percent) to reckon [id] with where it is more than [said] by [MARGIN]; null otherwise. */
     fun share(id: String, said: Double?): Double? = known[id]?.share?.takeIf { !it.isNaN() && it > (said ?: 0.0) + MARGIN }
 
-    /** The Memory test measured [id]: [pct] of the NPU's memory in all. */
-    fun tested(id: String, pct: Double, at: Long) {
+    /** The Memory test measured [id]: [pct] of the NPU's memory. [whole]: at work too; false: loaded only. */
+    fun tested(id: String, pct: Double, at: Long, whole: Boolean = true) {
         if (pct.isNaN() || pct < 0) return
-        known[id] = (known[id] ?: Known()).copy(tested = pct, testedAt = at)
+        known[id] = (known[id] ?: Known()).copy(tested = pct, testedAt = at, whole = whole)
         save()
     }
 
@@ -98,7 +102,8 @@ object MemLearn {
         val k = known[id] ?: return null
         fun gb(pct: Double) = totalGb?.let { String.format(java.util.Locale.ROOT, " (%.1f GB)", pct * it / 100) }.orEmpty()
         return when {
-            !k.tested.isNaN() -> "${Math.round(k.tested)}% of the NPU's memory${gb(k.tested)} at most, alone on the NPU (Memory test)"
+            !k.tested.isNaN() && k.whole -> "${Math.round(k.share)}% of the NPU's memory${gb(k.share)} at most, alone on the NPU (Memory test)"
+            !k.tested.isNaN() && (k.floor.isNaN() || k.floor <= k.tested) -> "${Math.round(k.tested)}% of the NPU's memory${gb(k.tested)} after loading; not measured at work (Memory test, loaded only)"
             !k.floor.isNaN() -> "at least ${Math.round(k.floor)}%${gb(k.floor)} more while it works than while it only sits loaded (seen in use)"
             else -> null
         }
@@ -106,15 +111,23 @@ object MemLearn {
 
     // ---------- the hook: NpuGate.work tells when a model's request begins and ends ----------
 
-    private class Watch(val model: String, val before: Double, val total: Double) { @Volatile var peak = before; @Volatile var mixed = false }
+    private class Watch(val model: String, val before: Double, val total: Double, val began: Long) { @Volatile var peak = before; @Volatile var mixed = false }
     @Volatile private var watch: Watch? = null
+
+    /** When the app last loaded or unloaded a model (AppStops): a reading from around then isn't whose it seems. */
+    @Volatile private var changedAt = 0L
+    private const val SETTLED_MS = 45_000L
+
+    fun changed(now: Long = System.currentTimeMillis()) { changedAt = now }
 
     /** A request to [model] begins; [solo]: no other request is running. Only then, and with a fresh reading, is it watched. */
     fun begin(model: String?, solo: Boolean): Any? {
         if (!solo) { watch?.mixed = true; return null }
         val (used, total) = Stats.npuMemNow() ?: return null
-        if (model.isNullOrBlank()) return null
-        return Watch(model, used, total).also { watch = it }
+        // The reading to compare with must be from after the last load or unload had settled: a model loaded in
+        // between would be counted to the one at work.
+        if (model.isNullOrBlank() || Stats.npuMemAt < changedAt + SETTLED_MS) return null
+        return Watch(model, used, total, System.currentTimeMillis()).also { watch = it }
     }
 
     /** A new reading of the NPU's memory (the live status, or the app's own asking). */
@@ -126,6 +139,6 @@ object MemLearn {
         if (watch === w) watch = null
         // The reading after the request counts too (a short request may end between two readings).
         Stats.npuMemNow()?.first?.let { if (it > w.peak) w.peak = it }
-        if (!w.mixed && w.peak > w.before) rose(w.model, w.before, w.peak, w.total)
+        if (!w.mixed && changedAt < w.began && w.peak > w.before) rose(w.model, w.before, w.peak, w.total)
     }
 }

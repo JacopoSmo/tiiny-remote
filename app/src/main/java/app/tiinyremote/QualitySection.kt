@@ -239,13 +239,12 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     // One layout for every test's start (5.8.88, the Temperature test's): what it does and how long above, then the
-    // wide ▶ with 📊 and ⓘ beside it, 🌙 Tonight right under it.
-    androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+    // wide ▶ with 📊 and ⓘ beside it (StartRow), 🌙 Tonight right under it.
+    StartRow(start = {
         if (testing) StopAsking(
             "the quality test",
             "The answers and grades finished so far are kept; the rest can be asked again later. Models loaded before are loaded back.",
             onStop = { t.stopQualityTest(now = true) },
-            modifier = Modifier.weight(1f),
             text = "Stop the quality test",
         ) else OutlinedButton(
             onClick = {
@@ -256,8 +255,9 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                 }
             },
             enabled = chosen.isNotEmpty() && judge != null,
-            modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).weight(1f).hint("Each chosen model answers the tasks in turn; a grader marks them"),
+            modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).hint("Each chosen model answers the tasks in turn; a grader marks them"),
         ) { BtnLabel(/* shown beside: the Models button above says how many */ (if (quick) "Quick check" else "Quality test") + ": " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
+    }) {
         TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊", note = "All quality results so far, model by model") }
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the quality test asks")) {
             Icon(Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)

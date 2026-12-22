@@ -578,8 +578,9 @@ class Tests(
             _memHistory.value = all
         }
         for (r in list) {
-            // Only a model that was at work has shown its whole take; one measured loaded only says just what loading took.
-            if (r.worked) MemLearn.tested(r.id, r.realPct, r.at)
+            // A model that was at work has shown its whole take; one measured loaded only, what loading took (it may
+            // take more once it works, and what is seen in use then counts on top).
+            MemLearn.tested(r.id, r.realPct, r.at, whole = r.worked)
             TestTime.note(app, "memory", r.id, r.took)
         }
     }

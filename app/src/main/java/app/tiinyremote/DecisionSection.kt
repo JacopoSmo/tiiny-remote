@@ -168,28 +168,28 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     var stats by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     // One layout for every test's start (5.8.88, the Temperature test's): what it does and how long above, then the
-    // wide ▶ with 📊 and ⓘ beside it, 🌙 Tonight right under it. The time is measured, model by model (TestTime).
+    // wide ▶ with 📊 and ⓘ beside it (StartRow), 🌙 Tonight right under it. The time is measured, model by model (TestTime).
     val timeCtx = androidx.compose.ui.platform.LocalContext.current
     Text(
         (if (nas) "On the NAS: each" else "Each") + " model loads in turn and answers 18 questions; your models come back at the end." +
             if (chosenList.isEmpty()) "" else " " + TestTime.models(timeCtx, "decision", chosenList.map { it.id }).said() + ".",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
+    StartRow(start = {
         // ■ Stop while it runs (5.8.28), on the phone and when followed on the NAS.
         if (testing) StopAsking(
             "the decision test",
             "Models already through stay in 📊 Statistics; the one it is on isn't kept. Models loaded before are loaded back.",
             onStop = { t.stopDecisionTest() },
-            modifier = Modifier.weight(1f),
             text = "Stop the decision test",
         ) else OutlinedButton(
             onClick = { if (nas) t.decisionOnNas(chosenList, night = false) else t.phoneStart("The decision test") { t.decisionBatch(chosenList) } },
             enabled = chosenList.isNotEmpty() && !testing,
-            modifier = Modifier.whyOff(off(chosenList.isEmpty() to "Pick models first.", testing to WhyOff.TESTING)).weight(1f)
+            modifier = Modifier.whyOff(off(chosenList.isEmpty() to "Pick models first.", testing to WhyOff.TESTING))
                 .hint("Each model says, for 18 questions, how deeply to think about them"),
             // The app's own label (5.8.88): it was plain text and kept its words with Labels on "Pictograms only".
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Decision test: " + count(chosenList.size, "model"), symbol = SIGN_PLAY) }
+    }) {
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All decision results so far, model by model") }
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the decision test asks")) {
             Icon(Icons.Filled.Info, contentDescription = "What the decision test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)

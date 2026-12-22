@@ -182,6 +182,11 @@ class MeasuredTest {
         MemLearn.rose("Q/Img", 5830.0, 19000.0, 49024.0)
         assertEquals(27.2, MemLearn.share("Q/Img", 10.0)!!, 0.1)
         assertTrue(MemLearn.line("Q/Img", 47.9)!!.startsWith("at least 27% (13.0 GB) more while it works"))
+        // Measured loaded only (0% came with the load): what was seen in use still counts, on top.
+        MemLearn.tested("Q/Img", 0.0, 1L, whole = false)
+        assertEquals(27.2, MemLearn.share("Q/Img", 10.0)!!, 0.1)
+        MemLearn.tested("Q/Asr", 9.0, 1L, whole = false)
+        assertTrue(MemLearn.line("Q/Asr", 47.9)!!.contains("after loading; not measured at work"))
         MemLearn.forget()
     }
 
@@ -203,6 +208,13 @@ class MeasuredTest {
         assertEquals("extremely urgent", scoreLevel("3", "extremely urgent", levels))
         assertEquals("urgent", scoreLevel("2", "", levels))
         assertEquals("7", scoreLevel("7", "", levels))
+    }
+
+    // NarrowLayoutTest, 22 Dec 2026: "Quality test: 0 models" needs 186 dp and was left 84 beside 📊 and ⓘ.
+    @Test fun theStartButtonTakesTheLineWhenItsWordDoesNotFit() {
+        assertFalse(startBeside(start = 186, side = 208, gap = 8, full = 300))
+        assertTrue(startBeside(start = 84, side = 208, gap = 8, full = 300))
+        assertTrue(startBeside(start = 56, side = 96, gap = 8, full = 300)) // pictograms only
     }
 
     @Test fun theQueueSaysWhatThePageSaid() {

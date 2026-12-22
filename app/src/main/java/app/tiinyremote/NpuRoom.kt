@@ -24,8 +24,8 @@ import java.util.Locale
 internal object AppStops {
     const val FOR_MS = 60_000L
     private val at = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    fun mark(id: String, now: Long = System.currentTimeMillis()) { at[id] = now }
-    fun clear(id: String) { at.remove(id) }
+    fun mark(id: String, now: Long = System.currentTimeMillis()) { at[id] = now; MemLearn.changed(now) }
+    fun clear(id: String) { at.remove(id); MemLearn.changed() }
     fun recent(id: String, now: Long = System.currentTimeMillis()): Boolean = now - (at[id] ?: 0L) < FOR_MS || now - (at["*"] ?: 0L) < FOR_MS
     internal fun forget() = at.clear()
 }
