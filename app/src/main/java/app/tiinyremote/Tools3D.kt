@@ -188,7 +188,7 @@ private fun Tools.meshMake(
     val caps = c.request("GET", "/v1/3d/capabilities$q", null, 30).json().let { it.optJSONObject("data") ?: JSONObject() }
     // Is the model free? Asked once, before the first upload (5.8.92; TiinyOS service 0.1.61 has the request, earlier
     // ones answer 404 and the upload goes ahead as before). Not between this job's own stages.
-    if (meshSlots(runCatching { c.request("GET", "/v1/3d/concurrency-status$q", null, 15, log = false).takeIf { it.ok }?.json() }.getOrNull()) == 0)
+    if (meshSlots(runCatching { c.request("GET", "/v1/3d/concurrency-status$q", null, 15, log = false, quiet = true).takeIf { it.ok }?.json() }.getOrNull()) == 0)
         throw MediaException("The Tiiny is running another 3D task, and it does one at a time. Try again when that one has finished.")
     val plan = mutableListOf("shape")
     if (opts.faces > 0) plan += "simplify"
