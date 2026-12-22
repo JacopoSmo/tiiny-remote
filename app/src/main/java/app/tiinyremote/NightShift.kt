@@ -39,7 +39,7 @@ object NightShift {
         kind == "temperature" -> "2.9.9"
         kind == "memory" -> "2.9.31"
         kind == "reuse" -> "2.9.32"
-        kind == "translate" -> "2.9.37"
+        kind == "translate" -> "2.9.38" // the fixed seed (5.8.97)
         kind == "decision" -> "2.9.9" // asks with the question quoted (5.8.28); an older agent would ask the old way
         kind == "quality" && spec.has("think_room") -> "2.7.9" // twice the room from the start (Gaps' "more room")
         kind == "quality" && spec.optJSONArray("models")?.length() == 0 -> "2.5.9" // grade-only: the grader's own answers
@@ -448,7 +448,8 @@ object NightShift {
                 if ("HTTP 404" !in (e.message ?: "")) ApiLog.add("Couldn't bring in \"${j.title}\" from the NAS: ${e.message}", "Automate", isProblem = true)
             }
         }
-        if (texts.isNotEmpty()) ApiLog.add("From the NAS: " + texts.joinToString(" | ") { it.lineSequence().first() }, "Automate")
+        // A result's first line, and for a result whose first line is only a heading (the Translate test: "…:") the rest too.
+        if (texts.isNotEmpty()) ApiLog.add("From the NAS: " + texts.joinToString(" | ") { t -> t.lineSequence().first().let { if (it.endsWith(":")) t.lines().filter { l -> l.isNotBlank() }.joinToString(" | ") else it } }, "Automate")
         return texts to all.filter { it.active || (it.status == "failed" && it.kind in MADE) }
     }
 

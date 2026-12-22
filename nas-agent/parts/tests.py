@@ -46,8 +46,9 @@ def speed_one(jid, model, story):
 TIMINGS_SEEN = set()
 
 
-def chat_once(model, system_text, user, max_tokens, timeout=600):
-    """As the app's helper asks (Tools.chatOnce): thinking off, or low for a model that always thinks."""
+def chat_once(model, system_text, user, max_tokens, timeout=600, seed=None, temperature=None):
+    """As the app's helper asks (Tools.chatOnce): thinking off, or low for a model that always thinks. [seed],
+    [temperature] (2.9.38, the Translate test): fixed, so the same request gives the same answer next time."""
     mode = thinking_mode(model)
     body = {"model": model, "stream": False, "max_tokens": max_tokens + (1024 if mode == "always" else 0),
             "messages": [{"role": "system", "content": system_text}, {"role": "user", "content": user}]}
@@ -55,6 +56,10 @@ def chat_once(model, system_text, user, max_tokens, timeout=600):
         body["reasoning_effort"] = "low"
     else:
         body["chat_template_kwargs"] = {"enable_thinking": False}
+    if isinstance(seed, int) and not isinstance(seed, bool):
+        body["seed"] = seed
+    if isinstance(temperature, (int, float)) and not isinstance(temperature, bool):
+        body["temperature"] = temperature
     code, o = call_json("POST", "/v1/chat/completions", body, timeout)
     if code >= 300:
         raise RuntimeError(error_text(o))

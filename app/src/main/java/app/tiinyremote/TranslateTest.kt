@@ -34,7 +34,7 @@ import org.json.JSONObject
 
 /**
  * Test → Translate test (5.8.96): which models really translate well, measured on your own Tiiny. Each ticked model
- * translates the app's fixed texts (TranslateTexts: one to three sentences, four rising levels) in every direction
+ * translates the app's fixed texts (TranslateTexts: one to three sentences, four rising levels and literary prose) in every direction
  * between the languages you pick (up to five: 20 directions), with the Translate page's own prompt. Then a grader
  * marks each direction's translations against the app's key (what must be right), 0 to 10 each. The grader's own
  * translations go to a second grader where one is known. The three best by the table carry "Translates" in Models.
@@ -93,7 +93,7 @@ object TranslateTest {
         .put("langs", JSONArray(langs))
         .put("texts", JSONObject().apply { for (l in langs) put(l, JSONArray(TranslateTexts.TEXTS.getValue(l).map { JSONObject().put("text", it.text).put("key", it.key) })) })
         .put("systems", JSONObject().apply { for (l in langs) put(l, translateSystem(l)) })
-        .put("grade_system", GRADE_SYSTEM).put("grade_scale", GRADE_SCALE)
+        .put("grade_system", GRADE_SYSTEM).put("grade_scale", GRADE_SCALE).put("seed", QUALITY_SEED)
 
     fun fromNas(res: JSONObject, at: Long): List<TranslateRecord> {
         val a = res.optJSONArray("results") ?: return emptyList()
@@ -109,32 +109,44 @@ object TranslateTest {
 
     fun failedOnNas(res: JSONObject): String = res.optJSONArray("errors")?.let { a -> (0 until a.length()).joinToString("; ") { a.optString(it) } }.orEmpty()
 
-    /** A model as the table ranks it: the mean of all its marks, over the newest result of each direction. */
+    /**
+     * A model as the table ranks it: [mark] is the mean of its marks in the first four levels (prose stays out), over
+     * the newest result of each direction it didn't grade itself ([counted] of [directions]). NaN: nothing counts.
+     */
     data class ModelMark(
         val id: String, val name: String, val mark: Double, val levels: List<Double>, val directions: Int,
-        val langs: List<String>, val judges: List<String>, val at: Long, val took: Double, val os: String,
+        val langs: List<String>, val judges: List<String>, val at: Long, val took: Double, val os: String, val counted: Int = directions,
     )
 
     private fun mean(l: List<Double>) = l.filter { !it.isNaN() }.let { if (it.isEmpty()) Double.NaN else it.average() }
 
-    /** The table, best first: per model the newest result of each direction. */
+    /**
+     * The table, best first: per model the newest result of each direction. A direction the model graded itself
+     * doesn't count (5.8.97: DaisyRose led the table with 9.9 on two directions it had marked itself); a model with
+     * nothing that counts comes last, without a mark.
+     */
     fun table(history: List<TranslateRecord>): List<ModelMark> = history.groupBy { it.id }.map { (id, all) ->
         val l = all.groupBy { it.from to it.to }.values.map { d -> d.maxBy { it.at } }
+        val fair = l.filter { !it.own }
         ModelMark(
-            id, l.maxBy { it.at }.name, mean(l.flatMap { it.marks }), TranslateTexts.LEVELS.indices.map { n -> mean(l.mapNotNull { it.marks.getOrNull(n) }) },
+            id, l.maxBy { it.at }.name, mean(fair.flatMap { it.marks.take(TranslateTexts.MARKED) }),
+            TranslateTexts.LEVELS.indices.map { n -> mean(fair.mapNotNull { it.marks.getOrNull(n) }) },
             l.size, l.flatMap { listOf(it.from, it.to) }.distinct().sorted(), l.map { it.judge }.distinct().sorted(), l.maxOf { it.at },
-            l.sumOf { r -> listOf(r.took, r.gradedS).filter { it.isFinite() }.sum() }, l.maxBy { it.at }.os,
+            l.sumOf { r -> listOf(r.took, r.gradedS).filter { it.isFinite() }.sum() }, l.maxBy { it.at }.os, fair.size,
         )
-    }.filter { !it.mark.isNaN() }.sortedWith(compareByDescending<ModelMark> { it.mark }.thenBy { it.name.lowercase() })
+    }.sortedWith(compareBy<ModelMark> { it.mark.isNaN() }.thenByDescending { it.mark }.thenBy { it.name.lowercase() })
 
-    /** The ids of the [TOP] best models; null: no model has a result (then every chat model counts as before). */
-    fun top(history: List<TranslateRecord>): Set<String>? = table(history).takeIf { it.isNotEmpty() }?.take(TOP)?.map { it.id }?.toSet()
+    /** The ids of the [TOP] best models; null: no model has a mark that counts (then every chat model counts as before). */
+    fun top(history: List<TranslateRecord>): Set<String>? = table(history).filter { !it.mark.isNaN() }.takeIf { it.isNotEmpty() }?.take(TOP)?.map { it.id }?.toSet()
 
     fun f(v: Double): String = if (v.isNaN()) "—" else String.format(java.util.Locale.UK, "%.1f", v)
 
     fun summary(list: List<TranslateRecord>): String = if (list.isEmpty()) "Translate test: nothing was graded." else
         "Translate test, ${count(list.map { it.id }.distinct().size, "model")}, ${count(list.map { it.from to it.to }.distinct().size, "direction")}:\n" +
-            table(list).joinToString("\n") { "${it.name}: ${f(it.mark)}/10 (" + TranslateTexts.LEVELS.indices.joinToString(", ") { n -> "${TranslateTexts.LEVELS[n]} ${f(it.levels[n])}" } + ")" }
+            table(list).joinToString("\n") {
+                "${it.name}: " + (if (it.mark.isNaN()) "graded only by itself, so not ranked" else "${f(it.mark)}/10 (" +
+                    TranslateTexts.LEVELS.indices.filter { n -> !it.levels[n].isNaN() }.joinToString(", ") { n -> "${TranslateTexts.LEVELS[n]} ${f(it.levels[n])}" } + ")")
+            }
 }
 
 /**
@@ -153,12 +165,16 @@ data class TranslateRecord(
     val marks: List<Double>, val judge: String, val judgeId: String = "", val took: Double = Double.NaN, val gradedS: Double = Double.NaN,
     val texts: List<String> = emptyList(), val whys: List<String> = emptyList(),
 ) {
-    val mark: Double get() = marks.filter { !it.isNaN() }.let { if (it.isEmpty()) Double.NaN else it.average() }
+    /** The direction's mark: the first four levels (prose stays out). */
+    val mark: Double get() = marks.take(TranslateTexts.MARKED).filter { !it.isNaN() }.let { if (it.isEmpty()) Double.NaN else it.average() }
+
+    /** Graded by the model itself (no second grader was known): shown, but it doesn't count in the table. */
+    val own: Boolean get() = if (judgeId.isNotBlank()) judgeId == id else judge == name
 
     /** The idiom or hard-case text of this source language isn't confirmed by a speaker or a second source. */
     val unreviewed: Boolean get() = TranslateTexts.TEXTS[from]?.any { !it.reviewed } == true
 
-    fun line(): String = "$name, $from → $to: ${TranslateTest.f(mark)}/10 (" + marks.joinToString(", ") { TranslateTest.f(it) } + "), graded by $judge"
+    fun line(): String = "$name, $from → $to: ${TranslateTest.f(mark)}/10 (" + marks.joinToString(", ") { TranslateTest.f(it) } + "), graded by " + if (own) "itself (doesn't count in the table)" else judge
 
     /** The log's line: the marks, and what the model wrote where a mark is 4 or less (to see what went wrong). */
     fun logLine(): String = line() + marks.indices.filter { marks[it] <= 4.0 }.joinToString("") { n ->
@@ -204,10 +220,18 @@ fun Tests.translateBatch(models: List<ModelInfo>, langs: List<String>, judge: Mo
                 val answers = LinkedHashMap<Triple<String, String, String>, Pair<List<String>, Double>>() // (model, from, to) → what it wrote, seconds
                 val done = ArrayList<TranslateRecord>()
                 val missed = ArrayList<String>()
+                // Each model alone on the Tiiny, as on the NAS (5.8.97): until then only as much was unloaded as the model
+                // needed, so a phone run had eight other models beside it (89% and 97% of the NPU, 22 Dec 2026).
                 fun load(m: ModelInfo, said: String) {
+                    for (id in Tools.runningIds(c, log = false)) if (id != m.id) {
+                        _translate.value = "Testing: ${said}unloading ${id.substringAfterLast('/')}…"
+                        Tools.stop(c, id)
+                        unloaded += id
+                    }
                     if (m.id !in Tools.runningIds(c, log = false)) {
                         _translate.value = "Testing: ${said}loading ${m.name}…"
                         unloaded += Tools.makeRoom(c, m.id, p)
+                        if (m.id !in Tools.runningIds(c, log = false)) throw MediaException("it didn't load")
                     }
                 }
                 try {
@@ -225,7 +249,7 @@ fun Tests.translateBatch(models: List<ModelInfo>, langs: List<String>, judge: Mo
                                     var why = ""
                                     val got = TranslateTexts.TEXTS.getValue(a).map { t ->
                                         if (translateStop) "" else try {
-                                            Tools.chatOnce(c, m.id, translateSystem(b), t.text, TranslateTest.ROOM, timeoutSec = 300)
+                                            Tools.chatOnce(c, m.id, translateSystem(b), t.text, TranslateTest.ROOM, timeoutSec = 300, seed = QUALITY_SEED, temperature = 0.0)
                                         } catch (e: Exception) { why = e.message.orEmpty(); "" }
                                     }
                                     if (translateStop) break
@@ -235,8 +259,6 @@ fun Tests.translateBatch(models: List<ModelInfo>, langs: List<String>, judge: Mo
                             }
                         } catch (e: Exception) {
                             if (!translateStop) { missed += m.name; ApiLog.add("Translate test, ${m.name}: ${e.message}", "Test", isProblem = true) }
-                        } finally {
-                            if (m.id !in before && m.id != judge.id) runCatching { Tools.stop(c, m.id) }
                         }
                     }
                     for (g in listOfNotNull(judge, judge2)) {
@@ -261,7 +283,7 @@ fun Tests.translateBatch(models: List<ModelInfo>, langs: List<String>, judge: Mo
                                     for (again in 0..1) {
                                         if (translateStop) break
                                         marks = try {
-                                            TranslateTest.parseMarks(Tools.chatOnce(c, g.id, TranslateTest.GRADE_SYSTEM, prompt, TranslateTest.ROOM, timeoutSec = 300), asked.size)
+                                            TranslateTest.parseMarks(Tools.chatOnce(c, g.id, TranslateTest.GRADE_SYSTEM, prompt, TranslateTest.ROOM, timeoutSec = 300, seed = QUALITY_SEED, temperature = 0.0), asked.size)
                                         } catch (e: Exception) { why = e.message.orEmpty(); emptyList() }
                                         if (marks.any { it.first != null }) break
                                     }
@@ -282,12 +304,12 @@ fun Tests.translateBatch(models: List<ModelInfo>, langs: List<String>, judge: Mo
                             }
                         } catch (e: Exception) {
                             if (!translateStop) { missed += "${g.name} (couldn't grade)"; ApiLog.add("Translate test, the grader ${g.name}: ${e.message}", "Test", isProblem = true) }
-                        } finally {
-                            if (g.id !in before) runCatching { Tools.stop(c, g.id) }
                         }
                     }
                 } finally {
-                    runCatching { Tools.loadBack(c, unloaded.filter { it in before }, "Translate test") }
+                    // What the test loaded goes; what was loaded before comes back (best effort).
+                    for (id in Tools.runningIds(c, log = false)) if (id !in before) runCatching { Tools.stop(c, id) }
+                    runCatching { Tools.loadBack(c, before.toList(), "Translate test") }
                 }
                 keepTranslate(done)
                 for (r in done) ApiLog.add("Translate test, ${r.logLine()}", "Test", isProblem = false)
@@ -345,7 +367,8 @@ internal fun TranslateTestSection(s: UiState, st: StudioViewModel) {
     val candidates = s.models.filter { it.isChat }.sortedBy { it.name.lowercase() }
     val tested = remember(history) { history.map { it.id }.toSet() }
     Explain("Which models really translate well, measured on your Tiiny. Each ticked model translates short fixed texts of four " +
-        "rising levels in every direction between the languages you pick; a grader marks each one from 0 to 10.")
+        "rising levels, and a passage of literary prose where there is one, in every direction between the languages you pick.")
+    Explain("A grader marks each translation from 0 to 10. Each model runs alone on the Tiiny; your models are loaded back at the end.")
     Explain("The best three by the table carry \"Translates\" in Models. Until a model has a result here, every chat model carries it.")
     var picked by remember(candidates.map { it.id }) {
         mutableStateOf(t.translateSet().filter { id -> candidates.any { it.id == id } }.ifEmpty { candidates.filter { it.running }.take(1).map { it.id } })
@@ -356,6 +379,7 @@ internal fun TranslateTestSection(s: UiState, st: StudioViewModel) {
     val chosen = candidates.filter { it.id in picked }
     val judge2 = judge?.let { t.secondGrader(s.models, it, chosen) }
     val pairs = TranslateTest.pairs(langs)
+    val each = pairs.sumOf { TranslateTexts.TEXTS.getValue(it.first).size } // a language with a prose passage has five texts
     RunsOnChoice("translate", "Translate test", nasReady)
     Box {
         var open by remember { mutableStateOf(false) }
@@ -406,14 +430,14 @@ internal fun TranslateTestSection(s: UiState, st: StudioViewModel) {
             graders.firstOrNull { it.id == id }?.let { t.setTranslateGrader(it); graderTick++ }
         }
     }
-    val est = remember(chosen, langs, judge?.id, history) { TestTime.translate(ctx, chosen.map { it.id }, pairs.size, judge?.id) }
+    val est = remember(chosen, langs, judge?.id, history) { TestTime.translate(ctx, chosen.map { it.id }, pairs.size, judge?.id, each) }
     Text(
         when {
             judge == null -> "No chat model on the Tiiny to grade the translations."
             langs.size < 2 -> "Pick two languages at least: every direction between them is tested."
-            chosen.isEmpty() -> "Pick the models to test. ${count(langs.size, "language")}: ${count(pairs.size, "direction")}, ${pairs.size * TranslateTexts.LEVELS.size} translations a model."
-            else -> (if (nas) "On the NAS: " else "") + "${count(pairs.size, "direction")}, ${pairs.size * TranslateTexts.LEVELS.size} translations a model; then ${judge.name} grades them" +
-                (if (chosen.any { it.id == judge.id }) (judge2?.let { ", and ${it.name} grades ${judge.name}'s own" } ?: " (its own too: no second grader is known)") else "") +
+            chosen.isEmpty() -> "Pick the models to test. ${count(langs.size, "language")}: ${count(pairs.size, "direction")}, $each translations a model."
+            else -> (if (nas) "On the NAS: " else "") + "${count(pairs.size, "direction")}, $each translations a model; then ${judge.name} grades them" +
+                (if (chosen.any { it.id == judge.id }) (judge2?.let { ", and ${it.name} grades ${judge.name}'s own" } ?: " (its own too, which then don't count: no second grader is known)") else "") +
                 ". " + est.said() + "."
         },
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -459,7 +483,7 @@ internal fun TranslateStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
     val ids = st.tests.knownIds()
     val all = all0.filter { !installedOnly.value || it.id in ids || on(it.name) }
     val table = TranslateTest.table(all)
-    val top = table.take(TranslateTest.TOP).map { it.id }.toSet()
+    val top = table.filter { !it.mark.isNaN() }.take(TranslateTest.TOP).map { it.id }.toSet()
     val rows = all.groupBy { Triple(it.id, it.from, it.to) }.values.map { l -> l.maxBy { it.at } }
         .sortedWith(compareBy<TranslateRecord> { it.name.lowercase() }.thenBy { it.from }.thenBy { it.to })
     val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", SCREEN)
@@ -479,7 +503,7 @@ internal fun TranslateStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol<TranslateTest.ModelMark>("Model", { (if (it.id in top) "$SIGN_TRANSLATE " else "") + it.name }, cap = NAME_CAP),
                             StatCol("Mark", { TranslateTest.f(it.mark) }, { it.mark.real() }),
                         ) + TranslateTexts.LEVELS.indices.map { n -> StatCol<TranslateTest.ModelMark>(TranslateTexts.LEVELS[n], { TranslateTest.f(it.levels[n]) }, { it.levels[n].real() }) } + listOf(
-                            StatCol<TranslateTest.ModelMark>("Directions", { it.directions.toString() }),
+                            StatCol<TranslateTest.ModelMark>("Directions", { if (it.counted == it.directions) it.directions.toString() else "${it.directions} (${it.counted} count)" }),
                             StatCol("Languages", { it.langs.joinToString(", ") }),
                             StatCol("Graded by", { it.judges.joinToString(", ") }),
                             StatCol("Took", { TestTime.took(it.took) }),
@@ -499,7 +523,7 @@ internal fun TranslateStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol("To", { it.to }),
                             StatCol("Mark", { TranslateTest.f(it.mark) }, { it.mark.real() }),
                         ) + TranslateTexts.LEVELS.indices.map { n -> StatCol<TranslateRecord>(TranslateTexts.LEVELS[n], { TranslateTest.f(it.marks.getOrElse(n) { Double.NaN }) }, { it.marks.getOrNull(n).real() }) } + listOf(
-                            StatCol<TranslateRecord>("Graded by", { it.judge }),
+                            StatCol<TranslateRecord>("Graded by", { if (it.own) "itself" else it.judge }),
                             StatCol("When", { whenAt(it.at) }),
                             StatCol("Where", { if (it.by == "nas") "NAS" else "Phone" }),
                         ),
@@ -512,8 +536,9 @@ internal fun TranslateStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                 }
                 MarksKey(SIGN_TRANSLATE to "carries \"Translates\" in Models: the best three", "🏆" to "the best of a column", "—" to "not graded",
                     "~" to "idiom and hard-case texts of this source language are unreviewed", "?" to "TiinyOS service version not known")
-                Explain("Mark: the mean of all marks, 0 to 10, over each direction's newest result. Models tested with other languages " +
-                    "aren't strictly comparable: a table is fairest when all models ran the same languages.")
+                Explain("Mark: the mean of the first four levels, 0 to 10, over each direction's newest result. Prose has its own column and " +
+                    "stays out of it. A direction a model graded itself doesn't count.")
+                Explain("Models tested with other languages aren't strictly comparable: a table is fairest when all models ran the same languages.")
                 Explain("The log holds each direction's marks, and what the model wrote where a mark is 4 or less.")
             }
         },
@@ -536,14 +561,16 @@ internal fun TranslateInfo(langs: List<String>, onClose: () -> Unit) {
                 Text("Why", style = MaterialTheme.typography.titleMedium)
                 Text("Every chat model translates somehow. This finds the ones that do it well on your Tiiny, in the languages you " +
                     "use, so \"Translates\" in Models means something.", style = MaterialTheme.typography.bodyMedium)
-                Text("The four levels", style = MaterialTheme.typography.titleMedium)
+                Text("The levels", style = MaterialTheme.typography.titleMedium)
                 for ((n, note) in TranslateTexts.LEVEL_NOTES.withIndex()) Text("${n + 1}. $note", style = MaterialTheme.typography.bodyMedium)
                 Text("How it runs", style = MaterialTheme.typography.titleMedium)
                 Text("Each model is loaded in turn and translates every text of a language into each other chosen language, with the " +
-                    "Translate page's own prompt, without thinking. Then the grader is loaded and marks each direction's four " +
-                    "translations against the key: what must be right.", style = MaterialTheme.typography.bodyMedium)
-                Text("The grader's own translations go to the best other model by quality, where one is known. A text a model gave no " +
-                    "translation for counts 0.", style = MaterialTheme.typography.bodyMedium)
+                    "Translate page's own prompt, without thinking. Then the grader is loaded and marks each direction's " +
+                    "translations against the key: what must be right. Each model runs alone on the Tiiny, with a fixed seed, so a second run gives the same translations.", style = MaterialTheme.typography.bodyMedium)
+                Text("The grader's own translations go to the best other model by quality, where one is known; graded by itself, " +
+                    "they don't count in the table. A text a model gave no translation for counts 0.", style = MaterialTheme.typography.bodyMedium)
+                Text("Literary prose has a passage in ${TranslateTexts.PROSE.size} of the ${TranslateTexts.LANGUAGES.size} languages so far: " +
+                    TranslateTexts.PROSE.keys.sorted().joinToString(", ") + ". Each is taken letter for letter from the e-book named with it.", style = MaterialTheme.typography.bodyMedium)
                 Text("Limits", style = MaterialTheme.typography.titleMedium)
                 Text("The texts are short and fixed, written for the app; a model that learnt them by heart isn't likely, but the marks " +
                     "are a model's opinion of another model, not a translator's verdict.", style = MaterialTheme.typography.bodyMedium)
@@ -554,7 +581,7 @@ internal fun TranslateInfo(langs: List<String>, onClose: () -> Unit) {
                     Text(l, style = MaterialTheme.typography.titleSmall)
                     for ((n, x) in TranslateTexts.TEXTS.getValue(l).withIndex()) {
                         Text("${TranslateTexts.LEVELS[n]}${if (x.reviewed) "" else " (unreviewed)"}: ${x.text}", style = MaterialTheme.typography.bodyMedium)
-                        Text("Must get right: ${x.key}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Must get right: ${x.key}" + if (x.source.isBlank()) "" else " Source: ${x.source}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

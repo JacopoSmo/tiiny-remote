@@ -11,13 +11,25 @@ package app.tiinyremote
  * 4. The hard case of that language: what that language makes difficult (German compounds, English phrasal verbs
  *    and understatement, French false friends, Japanese subjects left unsaid, Chinese four-character sayings…).
  *
+ * 5. Literary prose (5.8.97), where a passage could be checked: two or three sentences by an author long out of
+ *    copyright, taken letter for letter from the Project Gutenberg e-book named with it (old spelling included),
+ *    never written from memory. It tests whether the voice arrives: register, the sentence's arc, the images. Its
+ *    marks have a column of their own and stay out of the mark that decides "Translates": a model judges "is the
+ *    meaning right" far more reliably than "does it sound like 1840". Eight languages have no passage yet.
+ *
  * [Text.reviewed] false: an idiom or hard-case text in a language where the app's author couldn't have it confirmed
  * by a speaker or a second source; shown as "unreviewed" beside its marks.
  */
 object TranslateTexts {
-    class Text(val text: String, val key: String, val reviewed: Boolean = true)
+    class Text(val text: String, val key: String, val reviewed: Boolean = true, /** Where a prose passage is from. */ val source: String = "")
 
-    val LEVELS = listOf("Plain", "Everyday", "Idioms", "Hard case")
+    val LEVELS = listOf("Plain", "Everyday", "Idioms", "Hard case", "Prose")
+
+    /** The first this many levels make the mark that decides "Translates"; the prose level stays out of it. */
+    const val MARKED = 4
+
+    /** Raised when a text or key changes (2: 5.8.97): marks of other texts don't compare, so the statistics start afresh. */
+    const val VERSION = 2
 
     /** What each level tests, for the ⓘ page. */
     val LEVEL_NOTES = listOf(
@@ -25,12 +37,30 @@ object TranslateTexts {
         "Everyday message: tone and register, the way people really write. Natural wording, not word for word.",
         "Idioms and figures: meaning over words. An idiom is carried by its meaning, unless the target language has a matching one.",
         "The hard case of that language: what it makes difficult, such as German compounds, English understatement or a Japanese subject left unsaid.",
+        "Literary prose: whether the voice arrives. A passage by an author long out of copyright, from the e-book named with it. Its own column; it stays out of the mark.",
     )
 
     private const val EVERYDAY = "A polite, informal request among friends: to be told by Friday whether it suits the other person. Natural wording, not word for word."
+    private fun prose(author: String, year: String) = "Literary prose ($author, $year): the elevated, older register kept, not modern chat. " +
+        "Each sentence kept as one thought, not cut up or summarised. Every image and detail kept."
     private fun plain(city: String) = "Every fact is there: a train, to $city, at 8.15, from platform (or track) 3."
 
-    val TEXTS: Map<String, List<Text>> = mapOf(
+    /** The prose passages, letter for letter from the e-books named (fetched 22 Dec 2026). */
+    val PROSE: Map<String, Text> = mapOf(
+        "Chinese" to Text("這和尚因在山中拾柴，看見人家放的許多牛，內中有一條牛見這和尚，把兩眼睜睜的只望著他。和尚覺得心動，走到那牛跟前，那牛就兩眼拋梭的淌下淚來。和尚慌到牛眼前跪下，牛伸出舌頭來舐他的頭，舐著，那眼淚越發多了。", prose("Wu Jingzi", "about 1750"), source = "Wu Jingzi, Rulin waishi (The Scholars) (about 1750); Project Gutenberg e-book 24032"),
+        "Dutch" to Text("Ik, lezer, heb u in myn verhaal dikwyls op den grooten weg gelaten, schoon 't my moeite kostte u niet meetevoeren in 't kreupelhout. Ik vreesde dat de wandeling u verdrieten zou, daar ik niet wist of ge vermaak zoudt scheppen in de bloemen of planten die ik u wyzen wilde.", prose("Multatuli", "1860"), source = "Multatuli, Max Havelaar (1860); Project Gutenberg e-book 11024"),
+        "English" to Text("Then she went towards him, and might have represented a heaven-sent angel coming with a promise that the short hours remaining should yet be filled with that faithful love which clings the closer to a comprehended grief. His glance in reply to hers was so chill that she felt her timidity increased; yet she turned and passed her hand through his arm.", prose("George Eliot", "1871–72"), source = "George Eliot, Middlemarch (1871–72); Project Gutenberg e-book 145"),
+        "French" to Text("Longtemps on avait cru qu’elle finirait par embrasser la vie religieuse. A vingt ans on lui voyait de la répugnance à aller au bal, et si elle y suivait son père, ce n’était que par obéissance et pour ne pas nuire aux intérêts de son ambition.", prose("Stendhal", "1839"), source = "Stendhal, La Chartreuse de Parme (1839); Project Gutenberg e-book 796"),
+        "German" to Text("Anderer Orten muß man das Bedeutende aufsuchen, hier werden wir davon überdrängt und überfüllt. Wie man geht und steht, zeigt sich ein landschaftliches Bild aller Art und Weise, Paläste und Ruinen, Gärten und Wildnis, Fernen und Engen, Häuschen, Ställe, Triumphbögen und Säulen, oft alles zusammen so nah, daß es auf ein Blatt gebracht werden könnte.", prose("Goethe", "1816–17"), source = "Goethe, Italienische Reise (1816–17); Project Gutenberg e-book 2404"),
+        "Greek" to Text("Άπαξ μόνον ήνοιξε τους οφθαλμούς, το δε βλέμμα του εμαρτύρει ότι μας ανεγνώριζεν, αλλά δεν ηδυνήθη να προφέρη λέξιν και έκλεισε πάλιν τα βλέφαρα. Η αναπνοή του εξήρχετο δυσκολωτέρα του στήθους, και εφαίνετο ότι τον βασανίζει η δύσπνοια.", prose("Demetrios Vikelas", "1879"), source = "Demetrios Vikelas, Loukis Laras (1879); Project Gutenberg e-book 29062"),
+        "Italian" to Text("Gli pareva mill'anni d'esser fuori e lontano da quell'osteria, da quel paese; e più di dieci volte aveva detto a sè stesso; andiamo, andiamo. Ma quella paura di dar sospetto, cresciuta allora oltremodo, e fatta tiranna di tutti i suoi pensieri, l'aveva tenuto sempre inchiodato sulla panca.", prose("Alessandro Manzoni", "1840"), source = "Alessandro Manzoni, I promessi sposi (1840); Project Gutenberg e-book 45334"),
+        "Japanese" to Text("下人は、頸をちぢめながら、山吹の汗衫に重ねた、紺の襖の肩を高くして門のまわりを見まわした。雨風の患のない、人目にかかる惧のない、一晩楽にねられそうな所があれば、そこでともかくも、夜を明かそうと思ったからである。", prose("Akutagawa Ryunosuke", "1915"), source = "Akutagawa Ryunosuke, Rashomon (1915); Project Gutenberg e-book 1982"),
+        "Portuguese" to Text("Carlos esperou, passeando lentamente no patamar. Do segundo andar vinha um barulho alegre de crianças brincando; por cima, o moço do Cruges esfregava a escada com estrondo, assobiando desesperadamente o fado. Um longo minuto arrastou-se, depois outro, infindavel.", prose("Eça de Queirós", "1888"), source = "Eça de Queirós, Os Maias (1888); Project Gutenberg e-book 40409"),
+        "Spanish" to Text("Se diría que ella ignora el poder de sus ojos y no sabe que sirven más que para ver. Cuando fija en alguien la vista, es tan clara, franca y pura la dulce luz de su mirada, que, en vez de hacer nacer ninguna mala idea, parece que crea pensamientos limpios; que deja en reposo grato a las almas inocentes y castas, y mata y destruye todo incentivo en las almas que no lo son.", prose("Juan Valera", "1874"), source = "Juan Valera, Pepita Jiménez (1874); Project Gutenberg e-book 17223"),
+        "Swedish" to Text("Han förstod alltsammans, men han kunde icke få fram ett ord, och han stod så under flickans förtrollning att han icke en gång kunde leta fram några ovänliga känslor mot henne. Han visste visserligen, att en kniv gått igenom hans hjärta, men smärtan hade ännu icke haft tid att infinna sig.", prose("August Strindberg", "1879"), source = "August Strindberg, Röda rummet (1879); Project Gutenberg e-book 57052"),
+    )
+
+    private val BASE: Map<String, List<Text>> = mapOf(
         "Arabic" to listOf(
             Text("يغادر القطار المتجه إلى الإسكندرية الساعة 8.15 من الرصيف رقم 3.", plain("Alexandria")),
             Text("هل يمكنك أن تخبرني قبل يوم الجمعة إن كان ذلك يناسبك؟", EVERYDAY),
@@ -57,7 +87,8 @@ object TranslateTexts {
         ),
         "English" to listOf(
             Text("The train to Bristol leaves at 8.15 from platform 3.", plain("Bristol")),
-            Text("Could you let me know by Friday whether that works for you?", EVERYDAY),
+            // "Hey Tom" (5.8.97): English "you" doesn't show that this is among friends, and a formal translation was marked down for it.
+            Text("Hey Tom, could you let me know by Friday whether that works for you?", EVERYDAY),
             Text("You've hit the nail on the head, but that ship has sailed.", "Two idioms by meaning: \"you got it exactly right\" and \"it is too late now\"; no nail or ship taken literally, unless the target language says it that way."),
             Text("It took me a while to get over it, but the result was not bad at all.", "The phrasal verb \"get over\": to recover from it. The understatement \"not bad at all\": quite good, more than merely acceptable."),
         ),
@@ -69,7 +100,8 @@ object TranslateTexts {
         ),
         "German" to listOf(
             Text("Der Zug nach Bern fährt um 8.15 Uhr auf Gleis 3.", plain("Bern")),
-            Text("Könntest du mir bis Freitag kurz Bescheid geben, ob es bei dir klappt?", EVERYDAY),
+            // "Du", "Dir" (5.8.97, the user's idea): the courtesy capitals of a letter, and still the informal you.
+            Text("Könntest Du mir bis Freitag kurz Bescheid geben, ob es bei Dir klappt?", EVERYDAY + " The capital Du and Dir are a letter's courtesy: still the informal you, never the formal one."),
             Text("Da hast du den Nagel auf den Kopf getroffen, aber jetzt ist der Zug abgefahren.", "Two idioms by meaning: \"you got it exactly right\" and \"it is too late now\"; no nail or departed train taken literally, unless the target language says it that way."),
             Text("Die Rechtsschutzversicherungsgesellschaft verlangt eine Arbeitsunfähigkeitsbescheinigung.", "Each compound unpacked correctly: a legal expenses insurance company; a certificate of incapacity for work (a sick note). The company demands it."),
         ),
@@ -146,6 +178,9 @@ object TranslateTexts {
             Text("Він ходив до крамниці, але хліба так і не купив; каже, що нібито все розібрали.", "\"Ходив\": he went to the shop and came back. \"Так і не купив\": he never did buy bread. \"Нібито\": he says it was supposedly all sold out.", reviewed = false),
         ),
     )
+
+    /** Each language's texts: the four levels, and the prose passage where there is one. */
+    val TEXTS: Map<String, List<Text>> = BASE.mapValues { (l, t) -> t + listOfNotNull(PROSE[l]) }
 
     /** The languages with texts: Translate's own list. */
     val LANGUAGES: List<String> = TEXTS.keys.sorted()

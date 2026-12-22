@@ -216,7 +216,11 @@ fun Tools.song(
  * or slowed). Only for work nobody waits for that runs on the chat model itself (5.8.92): beside a helper it disturbs
  * nothing, and marked low it would be broken off all the same. A request broken off is asked again for 35 s (busy).
  */
-fun Tools.chatOnce(c: DeviceClient, model: String, system: String, user: String, maxTokens: Int, timeoutSec: Int = 600, low: Boolean = false): String {
+fun Tools.chatOnce(
+    c: DeviceClient, model: String, system: String, user: String, maxTokens: Int, timeoutSec: Int = 600, low: Boolean = false,
+    /** A fixed seed and temperature (the Translate test, 5.8.97): the same request gives the same answer next time. */
+    seed: Int? = null, temperature: Double? = null,
+): String {
     val mode = thinkingMode(c, model)
     // A model that always thinks (gpt-oss) spends tokens on that first, from the same budget: without room for
     // it, a short answer (a chat title) came back empty.
@@ -229,6 +233,8 @@ fun Tools.chatOnce(c: DeviceClient, model: String, system: String, user: String,
     if (low) body.put("priority", "low")
     // Only a model with its own sampling values gets them here (the answer temperature): the others as before.
     if (Sampling.of(model, long = false) != null) sampling(body, model, thinking = false)
+    if (seed != null) body.put("seed", seed)
+    if (temperature != null) body.put("temperature", temperature)
     val r = c.request("POST", "/v1/chat/completions", body, timeoutSec)
     if (!r.ok) throw MediaException(r.error())
     val text = r.json().optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content") ?: ""

@@ -637,7 +637,12 @@ class Tests(
     internal var translateClient: DeviceClient? = null
 
     internal val _translateHistory = MutableStateFlow(
-        runCatching { JSONArray(prefs.getString("translate_history", "[]")) }.getOrDefault(JSONArray()).let { a ->
+        // Other texts, other marks (5.8.97): what was graded on an earlier set of texts doesn't compare, so it goes.
+        (if (prefs.getInt("translate_texts", 1) == TranslateTexts.VERSION) prefs.getString("translate_history", "[]") else {
+            if (prefs.contains("translate_history")) ApiLog.add("Translate statistics start afresh: the test's texts changed, and marks of the old ones don't compare.", "Test")
+            prefs.edit().remove("translate_history").putInt("translate_texts", TranslateTexts.VERSION).apply()
+            "[]"
+        }).let { kept -> runCatching { JSONArray(kept) }.getOrDefault(JSONArray()) }.let { a ->
             (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(TranslateRecord::from) }
         }.also { TranslateTop.ids = TranslateTest.top(it) },
     )

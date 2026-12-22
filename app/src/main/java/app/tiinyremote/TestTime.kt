@@ -27,9 +27,9 @@ object TestTime {
     internal val SEED = mapOf(
         "quick" to 36.0, "reference" to 43.0, "quality" to 151.0, "grade" to 46.0,
         "decision" to 60.0, "temperature" to 211.0, "memory" to 90.0, "reuse" to 90.0,
-        // The Translate test (5.8.96), not run yet when this was written: a guess for one translation of one to three
-        // sentences, and for one direction's four marks.
-        "translate" to 8.0, "tgrade" to 25.0,
+        // The Translate test: one translation of one to three sentences, and one direction's marks. From the first runs
+        // (22 Dec 2026, phone): 24 translations in 56 s, 6 directions graded in 90 s. 5.8.96 guessed 8 s and 25 s.
+        "translate" to 2.5, "tgrade" to 15.0,
     )
 
     /** A model whose own loading time the Tiiny doesn't give counts with this (seconds). */
@@ -107,9 +107,9 @@ object TestTime {
      * The Translate test: each of [ids] translates the four texts in [directions] directions and is loaded once; then
      * [grader] (a model's id) is loaded and marks each model's directions, one request a direction.
      */
-    fun translate(ctx: Context, ids: List<String>, directions: Int, grader: String?): Estimate {
+    fun translate(ctx: Context, ids: List<String>, directions: Int, grader: String?, texts: Int = directions * TranslateTexts.LEVELS.size): Estimate {
         val grading = if (grader == null) 0.0 else LOAD_S + (per(ctx, "tgrade", grader) ?: SEED.getValue("tgrade")) * directions * ids.size
-        return reckon(all(ctx, "translate"), ids, directions * TranslateTexts.LEVELS.size.toDouble(), SEED.getValue("translate"), ids.size * LOAD_S + grading)
+        return reckon(all(ctx, "translate"), ids, texts.toDouble(), SEED.getValue("translate"), ids.size * LOAD_S + grading)
     }
 
     /** The kind a Quality record's time is kept under, by its set. */
