@@ -94,7 +94,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
             // One of ours already waiting or running: nothing new until it's done.
             // A test of ours waiting, running, or done with its results not yet in the app: nothing new until
             // they're in (Gaps at 07:39 sent 8 Reference tests again whose new results came in 3 minutes later).
-            jobs.firstOrNull { it.kind in setOf("quality", "speed", "decision", "temperature", "memory", "reuse") && (it.active || it.status == "done") }?.let { j ->
+            jobs.firstOrNull { it.kind in setOf("quality", "speed", "decision", "temperature", "memory", "reuse", "translate") && (it.active || it.status == "done") }?.let { j ->
                 // Said once per waiting job, not every 10 minutes.
                 if (autoWaitSaid != j.id) ApiLog.add(
                     "Tests by themselves: \"${j.title}\" " + (if (j.active) "is queued or running on the NAS" else "is done; its results aren't in the app yet") +

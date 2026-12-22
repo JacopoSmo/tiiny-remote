@@ -551,3 +551,101 @@ class VectoriseTest {
         assertTrue("vectorise" in CATEGORIES.first { it.id == "image" }.tools)
     }
 }
+
+/** 5.8.96: the Translate test, and a model's kept figures starting afresh when it was updated. */
+class TranslateTestTest {
+    @Test fun everyLanguageOfTranslateHasItsFourTexts() {
+        val page = (TRANSLATE_LANGUAGES + listOf("Arabic", "Greek", "Hindi", "Korean", "Russian", "Swedish", "Turkish", "Ukrainian")).sorted()
+        assertEquals(page, TranslateTexts.LANGUAGES)
+        assertEquals(19, TranslateTexts.LANGUAGES.size)
+        for ((l, texts) in TranslateTexts.TEXTS) {
+            assertEquals(l, TranslateTexts.LEVELS.size, texts.size)
+            assertTrue(l, texts.all { it.text.isNotBlank() && it.key.isNotBlank() && it.text.length < 200 })
+            // The plain and the everyday text are never "unreviewed": only the idiom and the hard case can be.
+            assertTrue(l, texts[0].reviewed && texts[1].reviewed)
+            // The plain text's facts are the same everywhere: 8.15 and platform 3.
+            assertTrue(l, "8" in texts[0].text && "15" in texts[0].text && ("3" in texts[0].text || "třetího" in texts[0].text || "третьей" in texts[0].text || "третьої" in texts[0].text))
+        }
+    }
+
+    @Test fun fiveLanguagesAreTwentyDirections() {
+        assertEquals(20, TranslateTest.pairs(listOf("Czech", "English", "French", "German", "Italian")).size)
+        assertEquals(listOf("English" to "German", "German" to "English"), TranslateTest.pairs(listOf("English", "German")))
+        assertTrue(TranslateTest.pairs(listOf("English")).isEmpty())
+    }
+
+    // Word for word what the NAS agent builds (its test checks the same lines).
+    @Test fun theGraderSeesSourceKeyAndTranslation() {
+        val p = TranslateTest.gradePrompt("German", "English", listOf(Triple("Der Zug.", "train", "The train."), Triple("Der Nagel.", "exactly right", "<Der Nagel.>")))
+        assertTrue(p.startsWith("Source language: German. Target language: English.\n\n1. Source: Der Zug.\n   Must get right: train\n   Translation: The train.\n\n"))
+        assertTrue("2. Source: Der Nagel.\n   Must get right: exactly right\n   Translation: <Der Nagel.>" in p)
+        assertTrue(p.endsWith(TranslateTest.GRADE_SCALE.replace("{language}", "English")) && "{language}" !in p)
+    }
+
+    @Test fun marksAreReadFromWhatGradersWrite() {
+        assertEquals(listOf(8.0 to "fine", null to "", null to ""), TranslateTest.parseMarks("Here: {\"1\": {\"mark\": 8, \"why\": \"fine\"}, \"2\": {\"mark\": 11}}", 3))
+        assertEquals(listOf(6.0 to "", 3.0 to ""), TranslateTest.parseMarks("{\"1\": 6, \"2\": \"3\"}", 2))
+        // A cut answer (no closing brace) still gives the marks it holds.
+        assertEquals(10.0, TranslateTest.parseMarks("{\"1\": {\"mark\": 10, \"why\": \"good\"}, \"2\": {\"mark\": 2, \"why\": \"wro", 2)[0].first!!, 1e-9)
+        assertTrue(TranslateTest.parseMarks("I can't grade this.", 2).all { it.first == null })
+    }
+
+    private fun rec(id: String, from: String, to: String, marks: List<Double>, at: Long = 1L) =
+        TranslateRecord(at, id, id.substringAfter('/'), "0.1.64", "phone", from, to, marks, "Judge")
+
+    @Test fun theBestThreeCarryTranslates() {
+        val h = listOf(
+            rec("Q/A", "German", "English", listOf(10.0, 9.0, 8.0, 7.0)), rec("Q/B", "German", "English", listOf(6.0, 6.0, 6.0, 6.0)),
+            rec("Q/C", "German", "English", listOf(9.0, 9.0, 9.0, 9.0)), rec("Q/D", "German", "English", listOf(2.0, 2.0, 2.0, 2.0)),
+            // An older, better result of D for the same direction doesn't count: the newest one does.
+            rec("Q/D", "German", "English", listOf(10.0, 10.0, 10.0, 10.0), at = 0L),
+        )
+        assertEquals(listOf("Q/C", "Q/A", "Q/B", "Q/D"), TranslateTest.table(h).map { it.id })
+        assertEquals(setOf("Q/C", "Q/A", "Q/B"), TranslateTest.top(h))
+        assertEquals(8.5, TranslateTest.table(h).first { it.id == "Q/A" }.mark, 1e-9)
+        assertEquals(listOf(10.0, 9.0, 8.0, 7.0), TranslateTest.table(h).first { it.id == "Q/A" }.levels)
+        // No result at all: every chat model carries it, as before.
+        assertNull(TranslateTest.top(emptyList()))
+        TranslateTop.ids = null
+        assertTrue(TranslateTop.has("Q/Any"))
+        TranslateTop.ids = TranslateTest.top(h)
+        assertTrue(TranslateTop.has("Q/A") && !TranslateTop.has("Q/D"))
+        TranslateTop.ids = null
+    }
+
+    @Test fun aRecordSurvivesBeingKept() {
+        val r = rec("Q/A", "Turkish", "English", listOf(10.0, Double.NaN, 4.0, 0.0)).copy(took = 31.5, gradedS = 12.0, judgeId = "Q/J")
+        val back = TranslateRecord.from(JSONObject(r.json().toString()))
+        assertEquals(r.copy(texts = emptyList(), whys = emptyList()), back.copy(marks = r.marks).also { assertTrue(back.marks[1].isNaN() && back.marks[2] == 4.0) })
+        assertTrue(r.unreviewed && !rec("Q/A", "German", "English", listOf(1.0)).unreviewed)
+        assertEquals(14.0 / 3, r.mark, 1e-9)
+    }
+
+    @Test fun theSpecCarriesEverythingTheNasAsks() {
+        val a = ModelInfo(id = "Q/A", name = "A", type = "Text Generation", npuUsage = 10.0, loadTimeSec = 5, status = "stopped", busy = false)
+        val s = TranslateTest.spec(listOf(a), a, null, listOf("English", "German"))
+        assertEquals(4, s.getJSONObject("texts").getJSONArray("German").length())
+        assertEquals(translateSystem("German"), s.getJSONObject("systems").getString("German"))
+        assertTrue(!s.has("judge2") && s.getString("grade_scale") == TranslateTest.GRADE_SCALE)
+        assertEquals("translate" to 2.0, JobTime.units("translate", s))
+    }
+}
+
+class ModelFreshTest {
+    // 22 Dec 2026: Qwen-Image-2.1 was updated (133 s an image, before 205 s; 63% of the NPU, before 52%).
+    @Test fun onlyAnUpdatedModelStartsAfresh() {
+        val kept = mapOf("Qwen/Qwen-Image-2.1" to "20261101", "vllm-sr/d3-lite" to "20261029", "new/Model" to "")
+        val now = mapOf("Qwen/Qwen-Image-2.1" to "20261222", "vllm-sr/d3-lite" to "20261029", "new/Model" to "20261218", "blank/Now" to "")
+        assertEquals(listOf("Qwen/Qwen-Image-2.1"), ModelFresh.changed(kept, now))
+        assertTrue(ModelFresh.changed(emptyMap(), now).isEmpty())   // seen for the first time: nothing to forget
+    }
+
+    @Test fun aModelsTestDurationsAreToldByIdNameAndPair() {
+        val names = setOf("Qwen3.8-27B")
+        assertTrue(TestTime.isOf("reuse|Qwen/Qwen3.8-27B", "Qwen/Qwen3.8-27B", names))
+        assertTrue(TestTime.isOf("quality|Qwen3.8-27B", "Qwen/Qwen3.8-27B", names))
+        assertTrue(TestTime.isOf("speed|Qwen3.8-27B + d3-lite", "Qwen/Qwen3.8-27B", names))
+        assertTrue(!TestTime.isOf("speed|DaisyRose-27B-Turbo + d3-lite", "Qwen/Qwen3.8-27B", names))
+        assertTrue(!TestTime.isOf("quality|Qwen3.8-27B-Turbo", "Qwen/Qwen3.8-27B", names))
+    }
+}

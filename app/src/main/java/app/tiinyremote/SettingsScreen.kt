@@ -285,7 +285,7 @@ internal fun PictogramLegend(onClose: () -> Unit) {
                     "Decision" to "Decision model (d3-lite): with Thinking on Auto, how deeply to think; easy questions to the helper",
                     "Socratic" to "Chat: Socratic mode (guides with questions)",
                     "Student" to "Chat: Student mode (teaches step by step)",
-                    "Translates" to "Can translate (every chat model); also the Translate page",
+                    "Translates" to "Translates well: the best three of Test → Translate test (every chat model until it has run); also the Translate page",
                     "Coding" to "Good at code (made for it, or 20B parameters or more); also Models → Types → Coding",
                     "Automate" to "Automate: agents and processes",
                 )

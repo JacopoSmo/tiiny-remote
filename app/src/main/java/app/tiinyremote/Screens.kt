@@ -672,7 +672,7 @@ internal val FILTERS = listOf<Triple<String, String, (ModelInfo) -> Boolean>>(
     Triple("moe", "Mixture of experts", { it.isMoE }),
     Triple("sees", "Sees images", { it.isChat && it.seesImages }),
     Triple("thinks", "Thinks", { it.thinks }),
-    Triple("translate", "Translates", { it.isChat }),
+    Triple("translate", "Translates", { it.isChat && TranslateTop.has(it.id) }),
 )
 
 /** Each filter chip's long-press note (5.8.76: all six shared one, so with pictograms only none said which it was). */
@@ -682,7 +682,7 @@ internal val FILTER_NOTES = mapOf(
     "moe" to "Mixture of experts: only models built from several experts",
     "sees" to "Sees images: only chat models that can look at an image",
     "thinks" to "Thinks: only models that can think before they answer",
-    "translate" to "Translates: only models that can translate (every chat model)",
+    "translate" to "Translates: only the best three of Test → Translate test (every chat model until it has run)",
 )
 
 /** The same filters for the Store's models (from what the Store lists), by the same keys. */
@@ -692,7 +692,7 @@ internal val STORE_FILTERS = mapOf<String, (StoreModel) -> Boolean>(
     "moe" to { it.isMoE },
     "sees" to { it.seesImages },
     "thinks" to { it.thinksToo },
-    "translate" to { it.isChat },
+    "translate" to { it.isChat && TranslateTop.has(it.id) },
 )
 
 internal val SORTS = listOf("name" to "Name", "npu" to "NPU load", "rec" to "Recommended", "type" to "Type")

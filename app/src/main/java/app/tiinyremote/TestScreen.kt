@@ -146,11 +146,22 @@ internal fun TestScreen(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         Fold("timings", "Timings", Timings.all().size.let { if (it == 0) "Nothing measured yet" else "$it series kept" }, open = false, openNow = focus == "timings") {
             TimingsSection(st)
         }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        val translate by t.translate.collectAsState()
+        val translateLog by t.translateHistory.collectAsState()
+        Fold("translate", "Translate test", when {
+            translate?.startsWith("Testing") == true -> "Running…"
+            translateLog.isNotEmpty() -> TranslateTest.table(translateLog).firstOrNull()?.let { "Best: ${it.name}, ${TranslateTest.f(it.mark)}/10 · " }.orEmpty() +
+                "last ${fmt.format(java.util.Date(translateLog.maxOf { it.at }))}"
+            else -> "Nothing tested yet"
+        }, open = false, openNow = focus == "translate") {
+            TranslateTestSection(s, st)
+        }
     }
 }
 
 /** The Test page's parts a Start tile can open. */
-internal val TEST_PARTS = setOf("decision", "memory", "quality", "reuse", "speed", "system", "temperature", "timings")
+internal val TEST_PARTS = setOf("decision", "memory", "quality", "reuse", "speed", "system", "temperature", "timings", "translate")
 
 /** The ⓘ beside the speed test: dense vs. mixture-of-experts models, and which to use for what. */
 @Composable

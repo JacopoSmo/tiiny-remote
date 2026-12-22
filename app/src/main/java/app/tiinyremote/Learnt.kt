@@ -27,6 +27,14 @@ object Learnt {
     /** The image model's own step count, or null: not learnt yet. */
     fun steps(model: String): Int? = steps[model] ?: prefs?.getInt("steps|$model", 0)?.takeIf { it > 0 }?.also { steps[model] = it }
 
+    /** [model] was updated (5.8.96): its step count is learnt again; null: every model's. */
+    fun forgetSteps(model: String?) {
+        val p = prefs ?: return
+        val keys = p.all.keys.filter { it.startsWith("steps|") && (model == null || it == "steps|$model") }
+        if (model == null) steps.clear() else steps.remove(model)
+        if (keys.isNotEmpty()) p.edit().apply { keys.forEach { remove(it) } }.apply()
+    }
+
     fun setSteps(model: String, n: Int) {
         if (model.isBlank() || n <= 0 || steps(model) == n) return
         steps[model] = n

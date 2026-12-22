@@ -72,6 +72,13 @@ object Timings {
     }
 
     /** The middle and quartiles of [values] (quartiles between two figures by their distance); null: no figure. */
+    /** [model] was updated (5.8.96): its runs of every kind go; what the NAS agent told before doesn't come back. */
+    fun forget(model: String) {
+        for (k in runs.keys.filter { it.substringAfter('|') == model }) { runs.remove(k); late.remove(k) }
+        seenNas[model] = System.currentTimeMillis()
+        save()
+    }
+
     fun spread(values: List<Double>): Spread? {
         val v = values.filter { it.isFinite() }.sorted()
         if (v.isEmpty()) return null

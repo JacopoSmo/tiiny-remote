@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.36
+# Tiiny Remote NAS agent 2.9.37
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,10 +69,20 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.36#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.37#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.37 changes (with app 5.8.96):
+
+- **Translate test:** a new kind of job. Each model alone on the Tiiny translates the app's fixed texts in every
+  direction between the chosen languages; then the grader marks each direction against the app's key. Texts,
+  prompts and the scale come with the job, so the phone's run and the NAS's ask the same. Each graded direction is
+  kept if the job is stopped.
+- **A model's figures start afresh when it was updated:** its loading times and what it takes of the NPU's memory
+  at work. The agent reads the Tiiny's model list every half hour and compares each model's version. Once, at the
+  first check, everything kept starts afresh: no figure so far had a version with it.
 
 What 2.9.36 changes (with app 5.8.93):
 

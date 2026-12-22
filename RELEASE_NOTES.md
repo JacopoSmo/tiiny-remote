@@ -7,8 +7,41 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.36** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.37** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.96 (with NAS agent 2.9.37)
+
+A new test, and measurements that follow a model's updates.
+
+- **Translate test (Test → Translate test).** Which models really translate well, measured on your Tiiny. Pick the
+  models, two to five of Translate's 19 languages, and a grader. Each model translates four short fixed texts per
+  language in every direction between them (five languages: 20 directions, 80 translations a model), with the
+  Translate page's own prompt. Then the grader marks each translation from 0 to 10 against a key: what must be
+  right. The grader's own translations go to the best other model by quality, where one is known.
+- **Four levels, rising:** Plain (every fact there), Everyday message (tone, not word for word), Idioms and figures
+  (meaning over words), and the hard case of each language (German compounds, English understatement, French false
+  friends, a Japanese subject left unsaid, Chinese four-character sayings). ⓘ shows every text of your languages
+  and its key.
+- **Unreviewed texts are marked (~):** the idiom and hard-case texts in Arabic, Greek, Hindi, Korean, Turkish and
+  Ukrainian weren't confirmed by a speaker or a second source. Their marks count; the table says which directions
+  they are.
+- **"Translates" now means something.** In Models and the Store it marks the best three of the test's table (📊
+  Statistics, By model). Until a model has a result, every chat model carries it, as before. The Translate page
+  still offers every chat model.
+- **Runs on the NAS agent or this phone, now or 🌙 Tonight,** like the other tests, with a time estimate that
+  learns from each run. The log holds each direction's marks, and what a model wrote where a mark is 4 or less.
+- **Not in this version yet:** the fifth level, literary prose, follows as its own version. Recommendations don't
+  use the table yet.
+- **A model's measurements start afresh when it was updated.** The updated Qwen-Image-2.1 makes an image in 133 s
+  where the version before took 205 s; old and new runs mixed spoil every estimate. When the Tiiny lists another
+  version of a model, that model's timings, test durations, learnt memory share, learnt steps and job time start
+  afresh, and the log says so. Other models keep theirs. Test results stay; they are marked out of date as before.
+- **Once, at the first start of 5.8.96, all kept measurements start afresh,** because none had its model's version
+  with it: 📊 Timings is empty, estimates fall back to rules of thumb until a model has run again, and the learnt
+  memory shares come back with the next Memory test (🌙 Tonight suits it). Test results and statistics stay.
+- **NAS agent 2.9.37:** runs the Translate test, and starts a model's loading times and memory figures afresh
+  when it was updated (once for all at its first check).
 
 ## What's new in 5.8.95 (NAS agent stays 2.9.36)
 

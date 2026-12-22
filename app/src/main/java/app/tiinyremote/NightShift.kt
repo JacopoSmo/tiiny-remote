@@ -39,6 +39,7 @@ object NightShift {
         kind == "temperature" -> "2.9.9"
         kind == "memory" -> "2.9.31"
         kind == "reuse" -> "2.9.32"
+        kind == "translate" -> "2.9.37"
         kind == "decision" -> "2.9.9" // asks with the question quoted (5.8.28); an older agent would ask the old way
         kind == "quality" && spec.has("think_room") -> "2.7.9" // twice the room from the start (Gaps' "more room")
         kind == "quality" && spec.optJSONArray("models")?.length() == 0 -> "2.5.9" // grade-only: the grader's own answers
@@ -86,6 +87,13 @@ object NightShift {
         fun names(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { name(a!!.optJSONObject(it)) }
         fun prompt(p: String) = if (p.length > 1500) p.take(1500) + "…" else p
         return when (kind) {
+            "translate" -> {
+                val langs = spec.optJSONArray("langs")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
+                "Translate test: each model translates four short texts of rising difficulty in every direction between " +
+                    "${langs.joinToString(", ")} (${count(langs.size * (langs.size - 1), "direction")}). Then ${name(spec.optJSONObject("judge"))} grades them" +
+                    (spec.optJSONObject("judge2")?.let { ", and ${name(it)} the grader's own" } ?: "") + ". Each model loaded in turn (the others come back afterwards):\n" +
+                    names(spec.optJSONArray("models")).joinToString("\n") { "• $it" }
+            }
             "reuse" -> "Reuse check: two short questions after the same long notes (about 20,000 characters), to see how much of a long " +
                 "prompt the Tiiny doesn't read again. Each model loaded in turn (the others come back afterwards):\n" +
                 names(spec.optJSONArray("models")).joinToString("\n") { "• $it" }
@@ -312,7 +320,7 @@ object NightShift {
         if (unfinished) {
             val has = when (j.kind) {
                 "speed" -> (res.optJSONArray("raws")?.length() ?: 0) > 0
-                "decision", "temperature", "memory", "reuse" -> (res.optJSONArray("results")?.length() ?: 0) > 0
+                "decision", "temperature", "memory", "reuse", "translate" -> (res.optJSONArray("results")?.length() ?: 0) > 0
                 "quality" -> (res.optJSONObject("raw")?.optJSONArray("answers")?.length() ?: 0) > 0
                 else -> false
             }
@@ -336,6 +344,12 @@ object NightShift {
                 val list = (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(DecisionRecord::from) }
                 tests.keepDecision(list, at = j.finished.takeIf { it > 0 } ?: System.currentTimeMillis(), by = "nas")
                 DecisionTest.summary(list)
+            }
+            "translate" -> {
+                val list = TranslateTest.fromNas(res, j.finished.takeIf { it > 0 } ?: System.currentTimeMillis())
+                tests.keepTranslate(list)
+                for (r in list) ApiLog.add("Translate test, ${r.logLine()}", "Test", isProblem = false)
+                TranslateTest.summary(list) + TranslateTest.failedOnNas(res).let { if (it.isBlank()) "" else "\nNot through: $it" }
             }
             "reuse" -> {
                 val list = ReuseTest.fromNas(res, j.finished.takeIf { it > 0 } ?: System.currentTimeMillis())

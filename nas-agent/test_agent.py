@@ -3765,6 +3765,85 @@ class Agent2929(unittest.TestCase):
         self.assertEqual(steady(3174.0, []), 3174.0)                       # no more figures: the first
         self.assertEqual(steady(0.0, [(float(i * 1000), 49024.0) for i in range(1, 30)]), 10000.0)  # never standing: the tenth
 
+    def test_the_translate_test_runs_every_direction_and_the_grader_marks_them(self):
+        setup_app()
+        asked, loaded = [], []
+
+        def fake(model, system_text, user, max_tokens, timeout=600):
+            asked.append((model, system_text, user))
+            if model == "Q/Judge":
+                return '{"1": {"mark": 9, "why": "all facts there"}, "2": {"mark": 4, "why": "the idiom word for word"}}'
+            return "" if False else f"<{user}>"
+        spec = {"models": [{"id": "Q/Chat", "name": "Chat"}], "judge": {"id": "Q/Judge", "name": "Judge"}, "langs": ["German", "English"],
+                "texts": {"German": [{"text": "Der Zug.", "key": "train"}, {"text": "Der Nagel.", "key": "exactly right"}],
+                          "English": [{"text": "The train.", "key": "train"}, {"text": "The nail.", "key": "exactly right"}]},
+                "systems": {"German": "Into German.", "English": "Into English."}, "grade_system": "You grade.", "grade_scale": "Marks 0 to 10 for {language}."}
+        with mock.patch.object(agent, "only_loaded", lambda j, ms, say: loaded.append(list(ms))), mock.patch.object(agent, "chat_once", fake), \
+                mock.patch.object(agent, "partial_of", lambda j: {}), mock.patch.object(agent, "partial_keep", lambda j, d: None):
+            res, said = agent.run_translate({"id": "j1", "spec": spec}, lambda m: None)
+        self.assertEqual(said, "2 of 2 directions graded")
+        self.assertEqual(loaded, [["Q/Chat"], ["Q/Judge"]])
+        r = res["results"][0]
+        self.assertEqual((r["from"], r["to"], r["marks"], r["judge"]), ("German", "English", [9.0, 4.0], "Judge"))
+        # The translations go out with the target's prompt; the grader sees the source, the key and the translation.
+        self.assertEqual(asked[0], ("Q/Chat", "Into English.", "Der Zug."))
+        graded = [a for a in asked if a[0] == "Q/Judge"][0][2]
+        self.assertIn("Source language: German. Target language: English.", graded)
+        self.assertIn("2. Source: Der Nagel.\n   Must get right: exactly right\n   Translation: <Der Nagel.>", graded)
+        self.assertTrue(graded.endswith("Marks 0 to 10 for English."))
+
+    def test_the_graders_own_translations_go_to_the_second_grader(self):
+        setup_app()
+        graded_by = []
+
+        def fake(model, system_text, user, max_tokens, timeout=600):
+            if system_text == "You grade.":
+                graded_by.append(model)
+                return '{"1": 7}'
+            return "x"
+        spec = {"models": [{"id": "Q/Judge", "name": "Judge"}, {"id": "Q/Chat", "name": "Chat"}], "judge": {"id": "Q/Judge", "name": "Judge"},
+                "judge2": {"id": "Q/Second", "name": "Second"}, "langs": ["German", "English"],
+                "texts": {"German": [{"text": "a", "key": "k"}], "English": [{"text": "b", "key": "k"}]},
+                "systems": {"German": "G", "English": "E"}, "grade_system": "You grade.", "grade_scale": "s"}
+        with mock.patch.object(agent, "only_loaded", lambda j, ms, say: None), mock.patch.object(agent, "chat_once", fake), \
+                mock.patch.object(agent, "partial_of", lambda j: {}), mock.patch.object(agent, "partial_keep", lambda j, d: None):
+            res, _ = agent.run_translate({"id": "j1", "spec": spec}, lambda m: None)
+        self.assertEqual(sorted(graded_by), ["Q/Judge", "Q/Judge", "Q/Second", "Q/Second"])
+        self.assertEqual({(r["id"], r["judge"]) for r in res["results"]}, {("Q/Judge", "Second"), ("Q/Chat", "Judge")})
+
+    def test_translate_marks_are_read_from_what_graders_write(self):
+        self.assertEqual(agent.translate_marks('Here: {"1": {"mark": 8, "why": "fine"}, "2": {"mark": 11}}', 3), [(8.0, "fine"), (None, ""), (None, "")])
+        self.assertEqual(agent.translate_marks('{"1": 6, "2": "3"}', 2), [(6.0, ""), (3.0, "")])
+        # A cut answer (no closing brace) still gives the marks it holds.
+        self.assertEqual(agent.translate_marks('{"1": {"mark": 10, "why": "good"}, "2": {"mark": 2, "why": "wro', 2)[0][0], 10.0)
+
+    def test_a_models_kept_figures_start_afresh_with_another_version(self):
+        # 22 Dec 2026: Qwen-Image-2.1 was updated and made an image in 133 s where the version before took 205 s.
+        setup_app()
+        self.assertEqual(agent.versions_changed({"Q/Image": "20261101", "Q/Chat": "1"}, {"Q/Image": "20261222", "Q/Chat": "1", "Q/New": "5"}), ["Q/Image"])
+        agent.save(agent.LOADS_F, {"Q/Image": [[1, 20.0]], "Q/Chat": [[1, 9.0]]})
+        agent.save(agent.MEM_F, {"Q/Image": {"rises": [12000], "total": 49024}})
+        agent.save(agent.VERSIONS_F, {"Q/Image": "20261101", "Q/Chat": "1"})
+        listed = {"data": [{"id": "Q/Image", "version_label": "20261222"}, {"id": "Q/Chat", "version_label": "1"}]}
+        with mock.patch.object(agent, "tiiny", lambda path, **k: listed), mock.patch.dict(agent.VERSIONS_SEEN, {"at": 0.0}):
+            self.assertEqual(agent.versions_check(now=10_000.0), ["Q/Image"])
+            self.assertEqual(agent.versions_check(now=10_060.0), [])  # asked every half hour, not every minute
+        self.assertEqual(agent.load(agent.LOADS_F, {}), {"Q/Chat": [[1, 9.0]]})
+        self.assertEqual(agent.load(agent.MEM_F, {}), {})
+        self.assertEqual(agent.load(agent.VERSIONS_F, {})["Q/Image"], "20261222")
+
+    def test_the_first_version_check_starts_everything_afresh_once(self):
+        setup_app()
+        for f in (agent.VERSIONS_F,):
+            if os.path.exists(f):
+                os.remove(f)
+        agent.save(agent.LOADS_F, {"Q/Chat": [[1, 9.0]]})
+        listed = {"data": [{"id": "Q/Chat", "version_label": "1"}]}
+        with mock.patch.object(agent, "tiiny", lambda path, **k: listed), mock.patch.dict(agent.VERSIONS_SEEN, {"at": 0.0}):
+            agent.versions_check(now=10_000.0)
+        self.assertEqual(agent.load(agent.LOADS_F, None), {})
+        self.assertEqual(agent.load(agent.VERSIONS_F, None), {"Q/Chat": "1"})
+
     def test_a_missing_memory_figure_says_why(self):
         # 22 Dec 2026: "The Tiiny doesn't report its NPU memory" eight times, and nothing said what it had answered.
         setup_app()
