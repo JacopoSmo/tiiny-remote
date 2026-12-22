@@ -158,7 +158,8 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     val testing = speed?.startsWith("Testing") == true
     val ctx = LocalContext.current
     // On the NAS when it's set up (the phone can sleep meanwhile); 🌙 Tonight with the night shift on.
-    val nas = remember(cur) { NightShift.ready(ctx) }
+    val nasReady = remember(cur) { NightShift.ready(ctx) }
+    val nas = TestWhere.nas("speed", nasReady) // "Runs on" (5.8.90): the NAS agent unless the phone was chosen
     // ✓ / ?: has this model been speed-tested in this role (as helper, as main model)?
     val speedLog by st.tests.speedHistory.collectAsState()
     val testedHelpers = remember(speedLog) { speedLog.map { it.small }.toSet() }
@@ -166,6 +167,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     fun mainList() = testMains.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
     fun helperList() = testHelpers.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }
     fun pairList() = mainList().flatMap { m -> helperList().filter { it.id != m.id }.map { m to it } }
+    RunsOnChoice("speed", "Speed test", nasReady)
     Box {
         var pick by remember { mutableStateOf(false) }
         // A test on the NAS leaves the phone free: the next one can be chosen meanwhile (for 🌙 Tonight).

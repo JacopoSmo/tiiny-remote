@@ -52,6 +52,11 @@ def main():
             if not sign or "tag =" in rest or "/* shown beside" in args:
                 continue
             bad.append(f"{f}:{src.count(chr(10), 0, m.start()) + 1}: {word.group(1)[:70]}")
+    # Create's run buttons get their word from the caller ("Generate  ·  about 3 min"): the changing part must reach
+    # the label as its tag (5.8.90: with pictograms only the time was dropped with the word).
+    panel = root / "java/app/tiinyremote/CreateCommon.kt"
+    if panel.exists() and "tag = runTag(label)" not in panel.read_text(encoding="utf-8"):
+        bad.append(f"{panel}: RunPanel's button must carry tag = runTag(label)")
     for b in bad:
         print(b)
     print(f"{len(bad)} button(s) whose changing word is lost with pictograms only (add tag = …)")

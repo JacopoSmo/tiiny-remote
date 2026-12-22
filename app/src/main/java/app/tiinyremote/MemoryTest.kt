@@ -92,14 +92,17 @@ object MemoryTest {
     }
 
     /** The NPU's memory as the Tiiny measures it now: (used, total) in MB; null when it doesn't say. */
-    fun npuMem(c: DeviceClient): Pair<Double, Double>? {
+    fun npuMem(c: DeviceClient): Pair<Double, Double>? = npuMemWhy(c).first
+
+    /** The NPU's memory (used, total, in MB), or why there is no figure. */
+    internal fun npuMemWhy(c: DeviceClient): Pair<Pair<Double, Double>?, String> {
         val why = try {
             val r = c.request("GET", "/api/v1/npu/status", null, 10, log = false)
             val o = r.json()
             val d = o.optJSONArray("devices")?.optJSONObject(0)
             val used = d?.optDouble("mem_used_mb") ?: Double.NaN
             val total = d?.optDouble("mem_total_mb") ?: Double.NaN
-            if (!used.isNaN() && !total.isNaN() && total > 0) return used to total
+            if (!used.isNaN() && !total.isNaN() && total > 0) return (used to total) to ""
             "HTTP ${r.code}, ${r.bytes.size} bytes, " + (if (d == null) "no device in it; it holds: " + o.keys().asSequence().joinToString(", ") else "the device holds: " + d.keys().asSequence().joinToString(", "))
         } catch (e: Exception) {
             e.javaClass.simpleName + (e.message?.let { ": " + it.take(120) } ?: "")
@@ -110,8 +113,29 @@ object MemoryTest {
         if (LogKeep.changed("mem_test_why", why.hashCode(), "Memory test: asking the Tiiny for its NPU memory gave no figure")) {
             ApiLog.add("Memory test: asking the Tiiny for its NPU memory gave no figure ($why); " + (if (live != null) "the app's live status has it, and that is used" else "the live status has none either"), "Test", isProblem = live == null)
         }
-        return live
+        return live to why
     }
+
+    /**
+     * The first reading of a test, with the NPU just emptied. Asked again every [SETTLE_MS] for up to [FIRST_WAIT_MS]
+     * (5.8.90): on 22 Dec 2026 the phone and the NAS agent both got no figure 3 s after the last unload, eight models
+     * running, while the same request works at other times. What the Tiiny answered then isn't known; the reason is
+     * now said.
+     */
+    private fun firstReading(c: DeviceClient, stopped: () -> Boolean): Pair<Double, Double> {
+        val until = System.currentTimeMillis() + FIRST_WAIT_MS
+        var why = ""
+        while (true) {
+            val (m, w) = npuMemWhy(c)
+            if (m != null) return m
+            why = w
+            if (stopped() || System.currentTimeMillis() >= until) break
+            Thread.sleep(SETTLE_MS)
+        }
+        throw MediaException("The Tiiny gave no figure for its NPU memory in ${FIRST_WAIT_MS / 1000} s ($why).")
+    }
+
+    private const val FIRST_WAIT_MS = 30_000L
 
     /** How old the live status's memory figure may be to stand in for a reading of the test's own. */
     private const val LIVE_FRESH_MS = 5_000L
@@ -144,7 +168,7 @@ object MemoryTest {
             Tools.stop(c, id)
         }
         Thread.sleep(SETTLE_MS)
-        val (base, total) = npuMem(c) ?: throw MediaException("The Tiiny doesn't report its NPU memory.")
+        val (base, total) = firstReading(c, stopped)
         step("loading")
         val loadAt = System.currentTimeMillis()
         Tools.makeRoom(c, m.id, Progress({ _, _ -> }, stopped))
@@ -319,7 +343,8 @@ fun Tests.setMemorySet(ids: List<String>) = prefs.edit().putString("set_memory.m
 internal fun MemorySection(s: UiState, st: StudioViewModel) {
     val ctx = LocalContext.current
     val t = st.tests
-    val nas = remember(s.settings) { NightShift.ready(ctx) }
+    val nasReady = remember(s.settings) { NightShift.ready(ctx) }
+    val nas = TestWhere.nas("memory", nasReady) // "Runs on" (5.8.90): the NAS agent unless the phone was chosen
     val running by t.memory.collectAsState()
     val history by t.memHistory.collectAsState()
     val testing = running?.startsWith("Testing") == true
@@ -332,6 +357,7 @@ internal fun MemorySection(s: UiState, st: StudioViewModel) {
         "reckoned with from then on and shown on the model's card.")
     var picked by remember(candidates.map { it.id }) { mutableStateOf(t.memorySet().filter { id -> candidates.any { it.id == id } }) }
     val chosen = candidates.filter { it.id in picked }
+    RunsOnChoice("memory", "Memory test", nasReady)
     Box {
         var open by remember { mutableStateOf(false) }
         OutlinedButton(onClick = { open = true }, enabled = !testing || nas,

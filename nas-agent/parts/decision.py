@@ -268,17 +268,49 @@ def run_temperature(j, say):
     return {"results": out}, f"{sum(1 for r in out if not r.get('error'))} of {len(models)} models tested"
 
 
-def npu_mem():
-    """(used MB, total MB) of the NPU's memory as the Tiiny measures it, or None when it doesn't say."""
+def npu_mem_why():
+    """((used MB, total MB), "") as the Tiiny measures its NPU's memory, or (None, why there is no figure). The reason
+    names the answer's fields and the two values only: nothing that identifies the device."""
     try:
         s = tiiny("/api/v1/npu/status", timeout=10, retries=False)
-        dev = s["devices"][0] if isinstance(s.get("devices"), list) and s.get("devices") else {}
-        used, total = dev.get("mem_used_mb"), dev.get("mem_total_mb")
-        if isinstance(used, (int, float)) and isinstance(total, (int, float)) and total:
-            return float(used), float(total)
-    except Exception:  # noqa: BLE001
-        pass
-    return None
+        if not isinstance(s, dict):
+            return None, f"the answer is a {type(s).__name__}, not an object"
+        devs = s.get("devices")
+        if not (isinstance(devs, list) and devs and isinstance(devs[0], dict)):
+            return None, "no device in the answer; it holds: " + ", ".join(sorted(map(str, s)))[:200]
+        used, total = devs[0].get("mem_used_mb"), devs[0].get("mem_total_mb")
+        if isinstance(used, (int, float)) and not isinstance(used, bool) and isinstance(total, (int, float)) and not isinstance(total, bool) and total:
+            return (float(used), float(total)), ""
+        return None, f"mem_used_mb is {used!r}, mem_total_mb is {total!r}"[:200]
+    except Exception as e:  # noqa: BLE001
+        return None, f"{type(e).__name__}: {e}"[:200]
+
+
+def npu_mem():
+    """(used MB, total MB) of the NPU's memory as the Tiiny measures it, or None when it doesn't say."""
+    return npu_mem_why()[0]
+
+
+MEM_FIRST_WAIT_S = 30  # how long the first reading (the NPU just emptied) is asked for before the test gives up
+
+
+def npu_mem_first(jid):
+    """The first reading of a memory test, asked again every [MEM_SETTLE_S] for up to [MEM_FIRST_WAIT_S] (2.9.33). On
+    22 Dec 2026 the agent and the phone both got no figure 3 s after the last unload, eight models running; the same
+    request works every minute otherwise. What the Tiiny answered isn't known: the reason is now said and logged."""
+    until, why = time.time() + MEM_FIRST_WAIT_S, ""
+    while True:
+        m = npu_mem()
+        if m:
+            return m
+        m, why = npu_mem_why()  # asked once more, for the reason
+        if m:
+            return m
+        if time.time() >= until:
+            break
+        check_stop(jid, step_ok=False)
+        time.sleep(MEM_SETTLE_S)
+    raise RuntimeError(f"The Tiiny gave no figure for its NPU memory in {MEM_FIRST_WAIT_S} s ({why}).")
 
 
 MEM_EVERY_S = 2   # how often the memory is read while a request of the memory test runs
@@ -320,10 +352,7 @@ def mem_model(jid, m, say):
     r = {}
     only_loaded(jid, [], say)
     time.sleep(MEM_SETTLE_S)
-    base = npu_mem()
-    if base is None:
-        raise RuntimeError("The Tiiny doesn't report its NPU memory.")
-    r["base"], r["total"] = base
+    r["base"], r["total"] = npu_mem_first(jid)
     began = time.time()
     only_loaded(jid, [m["id"]], say)
     r["load_s"] = round(time.time() - began, 1)

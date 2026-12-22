@@ -7,8 +7,26 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.32** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.33** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.90 (with NAS agent 2.9.33)
+
+Fixes from the first day with 5.8.89.
+
+- **Runs on, in every test.** Decision, Memory, Quality, Reuse check, Speed and Temperature each have "Runs on":
+  NAS agent or This phone, remembered per test. Until now a set-up NAS agent took every test and the phone couldn't
+  be chosen. It starts on NAS agent, as before; 🌙 tonight is the NAS's either way.
+- **Memory test: it measured nothing.** Its first reading, 3 s after the NPU was emptied, got no figure, on the phone
+  and on the NAS alike, and the test said only "The Tiiny doesn't report its NPU memory". Why the Tiiny gave none
+  then isn't known yet. The reading is now asked again for up to 30 s, and the test and the log say what came back.
+- **The time on Create's buttons with pictograms only.** "Generate · about 3 min" lost its time together with its
+  word; the time now stands beside the pictogram. For images, songs, loops, transcripts, video and 3D.
+- **Timings: the NAS's loads all count.** Loading back after a test and a making job's load are timed too, and to
+  the second (the agent asked every 5 s, so a 2 s load read as 5).
+- **Temperature test:** its "On the NAS" line stands above the start button, as in the other tests.
+- "1 model checked", not "1 models checked".
+- **NAS agent 2.9.33:** the memory test's reading and reason, and the loading times, as above.
 
 ## What's new in 5.8.89 (with NAS agent 2.9.32)
 

@@ -42,7 +42,8 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     val cur = s.settings
     val t = st.tests
     val ctx = LocalContext.current
-    val nas = remember(cur) { NightShift.ready(ctx) }
+    val nasReady = remember(cur) { NightShift.ready(ctx) }
+    val nas = TestWhere.nas("decision", nasReady) // "Runs on" (5.8.90): the NAS agent unless the phone was chosen
     val history by t.decisionHistory.collectAsState()
     if (history.isNotEmpty()) CopyAsText(s, "Decision tests (newest first)") { decisionLines(history) }
     val decision by t.decision.collectAsState()
@@ -135,6 +136,7 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
             .ifEmpty { candidates.filter { DecisionTest.fits(it.npuUsage) }.map { it.id } })
     }
     val chosenList = candidates.filter { it.id in picked }
+    RunsOnChoice("decision", "Decision test", nasReady)
     Box {
         var open by remember { mutableStateOf(false) }
         OutlinedButton(onClick = { open = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the test"), enabled = !testing || nas) {

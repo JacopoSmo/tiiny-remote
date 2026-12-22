@@ -29,6 +29,11 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.90" to listOf(
+            Item("🎓", "Runs on, in every test", "Each test can run on the NAS agent or on this phone; the choice is remembered per test.", "test", "Test"),
+            Item("🧠", "Memory test", "Its first reading is asked again for up to 30 s, and it says what the Tiiny answered when no figure comes.", "test", "Test"),
+            Item("⏱", "Times on Create's buttons", "With pictograms only the time stands beside the pictogram; it was dropped with the word.", "create", "Create"),
+        ),
         "5.8.89" to listOf(
             Item("♻", "Reuse check", "How much of a long prompt the Tiiny doesn't read again: what keeps long chats and projects quick. Two short requests a model.", "test", "Test"),
             Item("⏱", "Timings", "Loading, reading, chat and image times are kept per model; estimates rest on them, and a clearly slow run is noted.", "test", "Test"),

@@ -3736,6 +3736,30 @@ class Agent2929(unittest.TestCase):
         head = asked[0][:asked[0].index("One?")]
         self.assertTrue(asked[1].startswith(head) and asked[1].endswith("Two?") and head.startswith("Run j1-0-"))
 
+    def test_a_missing_memory_figure_says_why(self):
+        # 22 Dec 2026: "The Tiiny doesn't report its NPU memory" eight times, and nothing said what it had answered.
+        setup_app()
+        with mock.patch.object(agent, "tiiny", return_value={"devices": [{"mem_used_mb": 6769, "mem_total_mb": 49024, "sn": "x"}]}):
+            self.assertEqual(agent.npu_mem_why(), ((6769.0, 49024.0), ""))
+        with mock.patch.object(agent, "tiiny", return_value={"devices": [], "npu": {}, "cpu": {}}):
+            self.assertEqual(agent.npu_mem_why(), (None, "no device in the answer; it holds: cpu, devices, npu"))
+        with mock.patch.object(agent, "tiiny", return_value={"devices": [{"mem_used_mb": None, "mem_total_mb": 49024, "sn": "secret"}]}):
+            m, why = agent.npu_mem_why()
+            self.assertEqual((m, why), (None, "mem_used_mb is None, mem_total_mb is 49024"))
+        with mock.patch.object(agent, "tiiny", side_effect=TimeoutError("timed out")):
+            self.assertEqual(agent.npu_mem_why(), (None, "TimeoutError: timed out"))
+        # The first reading is asked again: two empty answers, then the figure.
+        answers = [{"devices": []}, {"devices": []}, {"devices": [{"mem_used_mb": 100, "mem_total_mb": 49024}]}]
+        with mock.patch.object(agent, "tiiny", side_effect=answers), mock.patch.object(agent.time, "sleep"), mock.patch.object(agent, "check_stop"):
+            self.assertEqual(agent.npu_mem_first("j"), (100.0, 49024.0))
+        with mock.patch.object(agent, "tiiny", return_value={"devices": []}), mock.patch.object(agent, "MEM_FIRST_WAIT_S", 0), mock.patch.object(agent, "check_stop"):
+            with self.assertRaises(RuntimeError) as e:
+                agent.npu_mem_first("j")
+            self.assertIn("gave no figure for its NPU memory in 0 s (no device in the answer; it holds: devices)", str(e.exception))
+
+    def test_a_load_is_asked_about_every_second_at_first(self):
+        self.assertEqual([agent.load_poll(s) for s in (0, 2, 19.9, 20, 300)], [1, 1, 1, 5, 5])
+
     def test_every_kind_with_a_runner_is_taken_as_a_job(self):
         # 22 Dec 2026, agent 2.9.31: "Memory test · 4 models: the NAS couldn't take it (unknown kind of job)".
         setup_app()

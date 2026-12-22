@@ -459,7 +459,7 @@ internal fun RunPanel(
             modifier = Modifier.whyOff(off(busyElsewhere to "Something else is being made: wait until it's done.", !ready to "Fill in what's needed above first.")).fillMaxWidth().hint("Make it now; the model is loaded first if needed"),
         ) {
             // The tool's own sign before its word (picto and word, as every button).
-            if (busyElsewhere) Text("Busy with another tool…") else BtnLabel(label, symbol = CHOICES[tool]?.first ?: "▶")
+            if (busyElsewhere) Text("Busy with another tool…") else BtnLabel(label, symbol = CHOICES[tool]?.first ?: "▶", tag = runTag(label))
         }
         // 🌙 Tonight: the same, made by the NAS agent in the night shift (Settings → Night shift).
         if (tonight != null) {
