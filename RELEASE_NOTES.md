@@ -10,6 +10,25 @@ Download the .apk below on your phone and open it to install or update (or in th
 - Update the NAS agent to **2.9.38** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
 
+## What's new in 5.8.99 (NAS agent stays 2.9.38)
+
+The Quality test covers more of what models are used for.
+
+- **Four new tasks with one right answer,** checked by the app, in the Reference and so in the Quick check:
+  **Long document** (a harbour's log of about 25,000 characters; the answer needs four entries far apart, one of
+  them a correction), **Choosing a tool** (three tools, and a date to work out), **No tool fits** (the answer is
+  NONE) and **Conversation memory** (a booking that changes over several turns). The Reference has 17 tasks now,
+  the Quick check 13.
+- **Your kept results stay.** A model's earlier Reference or Quick check lacks the four new tasks, so it counts as
+  unfinished: finish it from the Quality test, or let Gaps do it. Until then its average rests on fewer tasks
+  than a newly tested model's.
+- **The Quality set** gets two of them with fresh numbers each time (long document, conversation memory).
+- **A new prompt for writing a Quality set.** The writer builds each task in two steps: what a good model gets
+  right (up to 6 points), and one further demand only the best meet (7 to 10). It has to solve its own task and
+  put the worked answer in the rubric.
+- **Not in this version:** a task that reads an image, a second model checking the writer's tasks, and the
+  changes to the Speed, Decision and Temperature tests.
+
 ## What's new in 5.8.98 (NAS agent stays 2.9.38)
 
 - **A longer log.** The app keeps the newest 3,000 entries, also across a restart (1,200 in memory and 1,000 across

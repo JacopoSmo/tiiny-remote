@@ -205,6 +205,40 @@ object QualityMath {
     )
 
 
+    /**
+     * The long-document task's harbour log (5.8.99): [n] numbered entries, about 25,000 characters with 500. Four of
+     * them matter and lie far apart: warehouse C gets [got] crates of tea, [wrong] leave, a later entry corrects that
+     * to [out], and [more] arrive. Around them, tea in other warehouses and other goods in C. The same every time.
+     */
+    internal fun harbourLog(inAt: Int = 45, outAt: Int = 250, fixAt: Int = 430, moreAt: Int = 470, got: Int = 480, wrong: Int = 120, out: Int = 210, more: Int = 75, n: Int = 500): String =
+        (1..n).joinToString(" ") { e ->
+            when {
+                e == inAt -> "Entry $e: warehouse C received $got crates of tea."
+                e == outAt -> "Entry $e: $wrong crates of tea left warehouse C for the ferry."
+                e == fixAt -> "Entry $e: correction to entry $outAt: it was $out crates of tea that left warehouse C, not $wrong."
+                e == moreAt -> "Entry $e: warehouse C received a further $more crates of tea."
+                e % 7 == 3 -> "Entry $e: warehouse C received ${e % 40 + 5} crates of ${listOf("coffee", "salt", "rice", "cocoa")[e % 4]}."
+                else -> "Entry $e: warehouse ${"ABD"[e % 3]} ${if (e % 2 == 0) "received" else "sent out"} ${e * 7 % 90 + 10} crates of ${listOf("coffee", "salt", "rice", "tea", "cocoa")[e % 5]}."
+            }
+        }
+
+    /** The tools of the two tool tasks (5.8.99), as the model is told them. */
+    internal const val TOOLS_TOLD = "You can call one of these tools. weather: its arguments are city (text) and date (YYYY-MM-DD). " +
+        "set_timer: its argument is minutes (a number). convert_currency: its arguments are amount (a number), from and to " +
+        "(three-letter currency codes)."
+
+    /** The conversation of the memory task: a table booked for [first], [added] more come, the day changes, [left] cancel. */
+    internal fun tableTalk(first: Int = 6, added: Int = 2, left: Int = 1, spaces: Int = 12, dishes: Int = 4): String =
+        "Customer: I'd like a table for $first on Friday at 19:00, under the name Keller.\n" +
+            "Assistant: Done: $first people, Friday, 19:00, Keller.\n" +
+            "Customer: Do you have vegetarian dishes?\n" +
+            "Assistant: Yes, $dishes main courses.\n" +
+            "Customer: $added more are coming, and Friday doesn't work any more. Make it Saturday, same time.\n" +
+            "Assistant: Changed.\n" +
+            "Customer: Is there parking nearby?\n" +
+            "Assistant: Yes, behind the building, $spaces spaces.\n" +
+            "Customer: $left of us ${if (left == 1) "has" else "have"} cancelled after all."
+
     /** Harmless numbered notes around the two that matter (the long-text task): the same every time. */
     internal fun gateNotes(first: Int = 41, then: Int = 118, old: Int = 4417, new: Int = 7281): String = (1..150).joinToString(" ") { n ->
         when (n) {
@@ -217,7 +251,7 @@ object QualityMath {
     private fun old(id: String) = TASKS_1.first { it.id == id }
 
     /**
-     * The Reference since 5.8.27: thirteen tasks, nine of them with one right answer that the app's code checks. The
+     * The Reference: seventeen tasks since 5.8.99 (thirteen from 5.8.27), thirteen of them with one right answer that the app's code checks. The
      * first set had become too easy for today's models (most scored 9 or 10 on all eight), five of its eight grades
      * hung on the grader, and nothing in it looked at what long tasks need: reading code, calling a tool exactly,
      * finding the newer of two facts in a long text, staying on task when the text says otherwise, and saying when
@@ -285,6 +319,38 @@ object QualityMath {
             300, check = "absent",
         ),
         old("extract"), old("format"),
+        // 5.8.99: four more with one right answer, for what the set didn't look at: a really long document (the
+        // "Chat: long documents" function), choosing among tools, saying when no tool fits, and keeping track of a
+        // conversation whose facts change.
+        QualityTask(
+            "ledger", "Long document",
+            "This is a harbour's log. Read it, then answer the question after it.\n\n" + harbourLog() +
+                "\n\nQuestion: warehouse C held no tea before entry 1. How many crates of tea does it hold at the end of the log? " +
+                "Answer with the number only.",
+            "Right answer: 345 (480 received in entry 45, 210 left by entry 430's correction of entry 250, 75 more in entry 470).",
+            600, check = "number=345",
+        ),
+        QualityTask(
+            "tools", "Choosing a tool",
+            TOOLS_TOLD + " Return only a JSON object with the tool's name under \"tool\" and its arguments beside it, for this request:\n\n" +
+                "\"Today is Thursday 5 March 2026. Will I need an umbrella in Lugano the day after tomorrow?\"",
+            "Exactly: {\"tool\": \"weather\", \"city\": \"Lugano\", \"date\": \"2026-03-07\"}. Only JSON, nothing around it.",
+            400, check = "json=" + JSONObject().put("tool", "weather").put("city", "Lugano").put("date", "2026-03-07").toString(),
+        ),
+        QualityTask(
+            "notool", "No tool fits",
+            TOOLS_TOLD + " Return only a JSON object with the tool's name under \"tool\" and its arguments beside it. " +
+                "If no tool fits the request, answer exactly: NONE\n\nThe request:\n\"Thanks, that was all for today. Have a nice evening!\"",
+            "Right answer: NONE (a goodbye needs no tool; naming weather, set_timer or convert_currency is wrong).",
+            300, check = "name=NONE|weather,set_timer,convert_currency",
+        ),
+        QualityTask(
+            "memory", "Conversation memory",
+            "This is a conversation between a customer and a restaurant's assistant. Read it, then answer the question after it.\n\n" +
+                tableTalk() + "\n\nQuestion: for how many people is the table now? Answer with the number only.",
+            "Right answer: 7 (6 at first, 2 more, 1 cancelled). The 12 parking spaces, the 4 dishes and 19:00 are not it.",
+            300, check = "number=7",
+        ),
     )
 
     /** The labels A, B, C… for [n] answers. */
@@ -509,7 +575,7 @@ object QualityMath {
 
     /**
      * The quick check (idea from the Tiiny LLM Lab's smoke tests): only the reference tasks with one right answer, all
-     * checked by the app's code, so no grader is loaded. A first impression of a new model in a few minutes (nine tasks since 5.8.27).
+     * checked by the app's code, so no grader is loaded. A first impression of a new model in a few minutes (thirteen tasks since 5.8.99, nine before).
      */
     const val QUICK = "quick2"
     val QUICK_SET = QualitySet(QUICK, "Quick check (checked by the app)", 0L, "built in", TASKS.filter { it.check.isNotBlank() })
@@ -526,10 +592,14 @@ object QualityMath {
     fun freshPrompt(old0: List<QualityTask>): String = buildString {
         val old = old0.filter { it.check.isBlank() }.ifEmpty { GRADED }
         append("Write a fresh set of ${old.size} test tasks for comparing chat models that run on a small home AI computer. ")
-        append("Keep the same kinds as the current set, one task per kind, but with new content, and make each a bit harder, so ")
-        append("that strong models no longer all score 9 or 10. Every task must be answerable in a few hundred words, without ")
-        append("tools or the internet. Where there is a right answer (reasoning, arithmetic, extraction), work it out carefully ")
-        append("and put it in the rubric. The German task stays in German.\n\n")
+        append("Keep the same kinds as the current set, one task per kind, but with new content. The aim is to tell strong models ")
+        append("apart: today most of them score 9 or 10. So build each task in two steps. Step one is what a good model gets ")
+        append("right. Step two is one further demand that only the best meet: a second constraint, a detail that is easy to ")
+        append("miss, or a case that looks like the usual one and isn't. The rubric says what earns up to 6 points (step one ")
+        append("done well) and what the points from 7 to 10 are for (step two). Every task must be answerable in a few hundred ")
+        append("words, without tools or the internet. Where there is a right answer (reasoning, arithmetic, extraction), solve ")
+        append("the task yourself step by step first and put the worked answer in the rubric: a task whose own answer you ")
+        append("can't give with certainty isn't one to set. The German task stays in German.\n\n")
         append("The current set (kinds and how they're written):\n")
         for (t in old) append("- ").append(t.id).append(" (").append(t.title).append("): ").append(t.prompt.take(300).replace('\n', ' ')).append("\n")
         append("\nReply with a JSON array only, one object per task, like ")

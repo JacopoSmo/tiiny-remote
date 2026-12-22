@@ -29,6 +29,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.99" to listOf(
+            Item("🎓", "Four new Quality tasks", "A long document, choosing a tool, no tool fits, and a conversation whose facts change: all checked by the app. Kept results count as unfinished until they have them.", "test", "Test"),
+            Item("🎓", "A new prompt for Quality sets", "Each task in two steps: what a good model gets right, and one demand only the best meet.", "test", "Test"),
+        ),
         "5.8.98" to listOf(
             Item(SIGN_ACTIVITY, "A longer log", "The newest 3,000 entries are kept, also after a restart; the page shows and shares the newest 1,500. A kind or a search reaches the rest.", "activity", "Activity"),
         ),
