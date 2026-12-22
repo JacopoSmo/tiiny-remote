@@ -133,6 +133,8 @@ class DeviceClient(url: String, private val key: String) {
         conn.readTimeout = timeoutSec * 1000
         if (key.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer $key")
         conn.setRequestProperty("Accept", "*/*")
+        // A chat request carries an id of the app's own (5.8.94): the Tiiny keeps its log lines under it (TraceLog).
+        if (method == "POST" && path.startsWith("/v1/chat/completions")) TraceLog.next()?.let { conn.setRequestProperty("x-tiiny-trace-id", it) }
         return conn
     }
 
@@ -207,6 +209,7 @@ class DeviceClient(url: String, private val key: String) {
     fun request(method: String, path: String, body: JSONObject? = null, timeoutSec: Int = 60, log: Boolean = true, quiet: Boolean = false): Reply =
         requestRaw(method, path, body, timeoutSec, log, quiet).also { r ->
             if (path.startsWith("/v1/chat/completions") && r.code in 200..299) countUsage(runCatching { r.json() }.getOrNull())
+            if (method == "POST" && path.startsWith("/v1/chat/completions") && r.code >= 400) TraceLog.after(this, r.error())
         }
 
     private fun requestRaw(method: String, path: String, body: JSONObject?, timeoutSec: Int, log: Boolean, quiet: Boolean): Reply =
@@ -326,6 +329,10 @@ class DeviceClient(url: String, private val key: String) {
             while (true) {
                 try {
                     return@track stream(body, onDelta, stop)
+                } catch (e: MediaException) {
+                    // A chat answer that failed: what the Tiiny's own log says about this request, if anything (5.8.94).
+                    if (!stop()) TraceLog.after(this, e.message)
+                    throw e
                 } catch (e: Busy) {
                     if (++tries > 3 || stop()) throw MediaException(e.message ?: "The Tiiny is busy.")
                     ApiLog.add("/v1/chat/completions: the Tiiny is busy; trying again in ${wait / 1000} s")

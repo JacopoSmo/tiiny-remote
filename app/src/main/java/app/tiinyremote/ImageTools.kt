@@ -100,7 +100,8 @@ private fun aspectKey(w: Int, h: Int): String {
 }
 
 private fun shapesFor(m: ModelInfo?): Pair<Boolean, List<Shape>> {
-    val list = modelSizes(m) ?: return false to ASPECTS
+    // The Tiiny's own list where it gave one (5.8.94), else what the model's description names.
+    val list = ImageFacts.sizes(m?.id) ?: modelSizes(m) ?: return false to ASPECTS
     val groups = LinkedHashMap<String, MutableList<Pair<Int, Int>>>()
     // Only the usual shapes: a size far from all of them (an odd one like 75:56 would be) isn't offered.
     for ((w, h) in list) aspectKey(w, h).takeIf { it in USUAL }?.let { groups.getOrPut(it) { ArrayList() }.add(w to h) }
@@ -166,9 +167,9 @@ private fun resOptions(verified: Boolean, shapes: List<Shape>, aspect: String, r
     return (g ?: shapes.first()).sizes.map { maxOf(it.first, it.second) }
 }
 
-/** How many reference pictures an editing model takes ("up to N reference images" in its description). */
+/** How many reference pictures an editing model takes: as the Tiiny says (5.8.94), else "up to N reference images" in its description. */
 private fun maxRefs(m: ModelInfo?): Int =
-    if (m?.canEditImages != true) 0 else MAX_REFS.find(m.desc)?.groupValues?.get(1)?.toIntOrNull() ?: 1
+    if (m?.canEditImages != true) 0 else ImageFacts.refs(m.id) ?: MAX_REFS.find(m.desc)?.groupValues?.get(1)?.toIntOrNull() ?: 1
 
 private fun makesTransparent(m: ModelInfo?) = m != null && TRANSPARENT.containsMatchIn(m.desc)
 
@@ -229,9 +230,14 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     val helper by st.helper.collectAsState()
     val editSource by st.editSource.collectAsState()
     val mid = model?.id ?: ""
-    val refs = maxOf(1, maxRefs(model))
+    // What the Tiiny says about this model (sizes, default steps, reference images): asked when the page shows it.
+    val facts by ImageFacts.changes.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(mid, model?.running) {
+        if (mid.isNotBlank()) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { ImageFacts.ask(st.client(), mid) } }
+    }
+    val refs = remember(mid, facts) { maxOf(1, maxRefs(model)) }
     val transparentOk = !edit && makesTransparent(model)
-    val (verified, shapes) = remember(mid) { shapesFor(model) }
+    val (verified, shapes) = remember(mid, facts) { shapesFor(model) }
 
     // The prompt stays (also after the app closes) until you clear it with ✕.
     val draftKey = if (edit) "draft.edit" else "draft.image"
@@ -381,7 +387,7 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
     val shapeIds = shapes.map { it.id } + (if (edit) listOf("src") else emptyList())
     val asp = aspect.takeIf { it in shapeIds } ?: shapeIds.first()
     val (w, h) = sizeFor(verified, shapes, asp, res, src)
-    LabelRow("Shape", "$w × $h" + if (verified) " · sizes this model supports" else "")
+    LabelRow("Shape", "$w × $h" + if (!verified) "" else if (ImageFacts.sizes(mid) != null) " · sizes the Tiiny lists" else " · sizes this model supports")
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.gap)) {
         for (sh in shapes) ShapeButton(sh, sh.id, asp == sh.id) {
             aspect = sh.id
@@ -453,7 +459,8 @@ internal fun ImageTool(model: ModelInfo?, notReady: String?, st: StudioViewModel
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Steps" + if (stepsAuto) "" else "  ${steps.toInt()}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                     Checkbox(checked = stepsAuto, onCheckedChange = { stepsAuto = it; st.setSetting("img.$mid.stepsAuto", if (it) "1" else "0") })
-                    Text("model default", style = MaterialTheme.typography.labelMedium)
+                    // The number where it is known: as the Tiiny says (5.8.94), else as a first image showed.
+                    Text("model default" + ((ImageFacts.steps(mid) ?: Learnt.steps(mid))?.let { ": $it" } ?: ""), style = MaterialTheme.typography.labelMedium)
                 }
                 Slider(
                     value = steps,

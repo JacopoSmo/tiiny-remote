@@ -57,7 +57,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   Very high, Max, Manual with a room you type; room 4k · 8k · 16k · 24k · 48k, learnt per model from its answers), "Can make things" (images, voice, music from the chat), up to 3 images (1 for a model that refused more; older ones shrink to 1024 px unless marked ◎ Full size) and files attached with ＋ (PDF, Word, Excel,
   PowerPoint, text, read on the phone), 🎤 dictation with the Tiiny's Transcribe (ASR) model, History with each chat's last
   model, Save or incognito, web search (your SearXNG, else Tavily, Bing,
-  DuckDuckGo or Wikipedia from the phone), follow-up suggestions, Socratic and Student modes, Summarise, Translate
+  DuckDuckGo or Wikipedia from the phone), follow-up suggestions, the Tiiny's own warnings and errors in the log when an answer fails, Socratic and Student modes, Summarise, Translate
   an answer, ✎ to shorten or reword your message, and ⤒ ⤓ to step through a long chat or jump to its top or end.
   🔍 Search (Chat options) and History; 🔁 Another model under an answer; an error offers its next step as a button.
   Share to the app from others (text, images, documents); a message sent while the Tiiny can't be reached waits (⏳ Queued), and one sent while a test, a NAS job or another answer has the Tiiny waits for that (⏳ Waiting for: …; ⏩ Send now sends it anyway, after asking once more, since beside a running job it may time out), in Chat, Code and Translate.

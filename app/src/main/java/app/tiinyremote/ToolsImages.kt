@@ -23,7 +23,7 @@ import app.tiinyremote.Tools.MeshOptions
 private var imageWhy: String? = null
 
 internal fun Tools.imageStreamed(c: DeviceClient, body: JSONObject, steps0: Int?, every: Int, p: Progress, again: Boolean = true): String? {
-    val steps = steps0 ?: modelSteps[body.optString("model")] ?: Learnt.steps(body.optString("model"))
+    val steps = steps0 ?: modelSteps[body.optString("model")] ?: Learnt.steps(body.optString("model")) ?: ImageFacts.steps(body.optString("model"))
     val (w, h) = body.optString("size").split("x").mapNotNull { it.trim().toIntOrNull() }.let { if (it.size == 2) it[0] to it[1] else return null }
     val s = JSONObject(body.toString()).put("width", w).put("height", h).put("app_id", Work.IMAGE_APP_ID)
     s.remove("size"); s.remove("n"); s.remove("response_format")

@@ -171,7 +171,7 @@ internal fun buildReport(ctx: Context, s: UiState, types: Set<String>? = null, e
         append(StateLine.build(ctx, s, public)).append('\n')
         append("Status: ").append(s.device).append(ApiLog.redact(s.deviceMessage).takeIf { it.isNotBlank() }?.let { " $it" } ?: "").append("\n\n")
         // The same choice as the Activity screen, so Share sends exactly what's shown.
-        val shown = picked ?: ApiLog.entries.value.filter { (types == null || it.type in types) && (!(errorsOnly || public) || it.error) && !(public && it.type == "Search") }
+        val shown = picked ?: ApiLog.entries.value.filter { (types == null || it.type in types) && (!(errorsOnly || public) || it.error) && !(public && (it.type == "Search" || it.text.startsWith(TraceLog.MARK))) }
         append("== Log (newest first)")
         if (public) append(": issues only, without Search")
         if (picked != null) append(": ${picked.size} chosen entr${if (picked.size == 1) "y" else "ies"}")

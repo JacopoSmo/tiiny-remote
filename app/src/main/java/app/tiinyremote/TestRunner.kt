@@ -567,7 +567,7 @@ class Tests(
     internal val _memHistory = MutableStateFlow(
         runCatching { JSONArray(prefs.getString("mem_history", "[]")) }.getOrDefault(JSONArray()).let { a ->
             (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(MemRecord::from) }
-        }.also { MemLearn.load(app); Timings.load(app); TestWhere.load(app) },
+        }.also { MemLearn.load(app); Timings.load(app); TestWhere.load(app); ImageFacts.load(app) },
     )
     val memHistory: StateFlow<List<MemRecord>> = _memHistory.asStateFlow()
 
