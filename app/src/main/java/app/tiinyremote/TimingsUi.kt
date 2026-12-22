@@ -83,13 +83,13 @@ internal fun TimingsDialog(st: StudioViewModel, onClose: () -> Unit) {
                     "faster speed. An image counts as times the page's rule of thumb, so one figure serves every size.")
                 Explain("A slow run: with ${Timings.MIN_RUNS} to ${Timings.SPREAD_RUNS - 1} runs, more than ${Timings.FEW_FACTOR} times the middle. " +
                     "From ${Timings.SPREAD_RUNS} runs: above the upper quartile by ${Timings.FENCE} times the distance between the quartiles, and at " +
-                    "least ${Math.round((Timings.LEAST_FACTOR - 1) * 100)}% over the middle. A slow run is noted in the log and stays out of " +
+                    "least ${Math.round((Timings.LEAST_FACTOR - 1) * 100)}% over the middle. A load must also be ${Math.round(Timings.LOAD_LEAST_S)} s over its middle. A slow run is noted in the log and stays out of " +
                     "these figures; ${Timings.NEW_USUAL} in a row become the new usual.")
             }
         },
         confirmButton = {
             StatsActions("Timings", {
-                rows.joinToString("\n") { "${it.model.substringAfterLast('/')}, ${it.what}: ${it.spread.n} runs, middle ${it.shown(it.spread.median)}, quartiles ${it.shown(it.spread.q1)} and ${it.shown(it.spread.q3)}" }
+                rows.joinToString("\n") { "${it.model.substringAfterLast('/')}, ${it.what}: ${count(it.spread.n, "run")}, middle ${it.shown(it.spread.median)}, quartiles ${it.shown(it.spread.q1)} and ${it.shown(it.spread.q3)}" }
             }, rows.isNotEmpty(), { Timings.clear(); ApiLog.add("Timings: cleared by you (Clear history)", "Test"); cleared++ }, onClose)
         },
     )

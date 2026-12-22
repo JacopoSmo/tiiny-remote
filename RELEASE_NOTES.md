@@ -7,8 +7,25 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.33** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.34** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.91 (with NAS agent 2.9.34)
+
+The memory test measures.
+
+- **Memory test: why it measured nothing, and the fix.** With no model loaded the Tiiny's status lists no NPU at
+  all, so there is no memory figure for the empty NPU (22 Dec 2026, on the phone and the NAS alike, for 30 s and
+  more). The test waited for that figure and never loaded the model. It now loads the model alone and reads then:
+  the figure is everything on the NPU with only this model loaded, and 📊 says so in the result's note. Where a
+  Tiiny does report its empty NPU, that reading is taken off as before.
+- **Its progress line** says "reading the NPU's memory" (it stayed on "unloading"), and a reading that fails is
+  written to the log once, not every 3 s.
+- **Timings: no false alarm for small models.** Loads are counted in whole seconds, so 2 s for a model of 1 s was
+  "twice its usual". A load now counts as slow only if it is also 5 s over the model's middle.
+- **Speed test:** with pictograms only, the stop button shows "after this step" while such a stop is pending.
+- "1 run", not "1 runs".
+- **NAS agent 2.9.34:** the memory test as above.
 
 ## What's new in 5.8.90 (with NAS agent 2.9.33)
 

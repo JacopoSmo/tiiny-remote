@@ -218,9 +218,11 @@ fun StopAsking(
     text: String = "Stop",
     stopText: String = "Stop",
     extra: Pair<String, () -> Unit>? = null,
+    /** What must show beside the ■ with pictograms only too (a stop that is pending). */
+    tag: String? = null,
 ) {
     var ask by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    StopButton(onClick = { ask = true }, modifier = modifier, text = text, note = "Stop it; asks first and says what is kept")
+    StopButton(onClick = { ask = true }, modifier = modifier, text = text, note = "Stop it; asks first and says what is kept", tag = tag)
     if (ask) StopAsk(what, detail, onStop, onClose = { ask = false }, stopText = stopText, extra = extra)
 }
 

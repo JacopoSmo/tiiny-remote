@@ -3736,6 +3736,19 @@ class Agent2929(unittest.TestCase):
         head = asked[0][:asked[0].index("One?")]
         self.assertTrue(asked[1].startswith(head) and asked[1].endswith("Two?") and head.startswith("Run j1-0-"))
 
+    def test_the_memory_test_goes_on_without_the_empty_reading(self):
+        # 22 Dec 2026 12:41: no model loaded, and the Tiiny's status listed no NPU for 30 s; d3-lite was never loaded.
+        # Now the model is loaded and read; the figures are the Tiiny's with d3-lite alone (5.1 of 47.9 GB, 21 Dec).
+        setup_app()
+        readings = iter([None, (5222.0, 49024.0)])
+        loaded = []
+        with mock.patch.object(agent, "only_loaded", lambda j, ms, say: loaded.append(list(ms))), \
+                mock.patch.object(agent, "npu_mem", lambda: next(readings, (5222.0, 49024.0))), \
+                mock.patch.object(agent, "MEM_SETTLE_S", 0):
+            r = agent.mem_model("j", {"id": "vllm-sr/d3-lite"}, lambda m: None)
+        self.assertEqual(loaded, [[], ["vllm-sr/d3-lite"]])
+        self.assertEqual((r["base"], r["no_base"], r["loaded"], r["total"]), (0.0, True, 5222.0, 49024.0))
+
     def test_a_missing_memory_figure_says_why(self):
         # 22 Dec 2026: "The Tiiny doesn't report its NPU memory" eight times, and nothing said what it had answered.
         setup_app()

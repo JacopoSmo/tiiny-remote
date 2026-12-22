@@ -26,6 +26,8 @@ object Timings {
     const val FENCE = 1.5
     /** …and at least this many times the middle, so a model whose times barely vary doesn't warn at every wobble. */
     const val LEAST_FACTOR = 1.2
+    /** A load is slow only if it is also this many seconds over the middle: loads are counted in whole seconds, and 2 s for a model of 1 s is no slow run. */
+    const val LOAD_LEAST_S = 5.0
     /** This many slow runs in a row are the new usual (a TiinyOS update, say): they become the baseline. */
     const val NEW_USUAL = 3
 
@@ -88,12 +90,13 @@ object Timings {
      * quartile plus [FENCE] interquartile ranges, and at least [LEAST_FACTOR] times the middle. The middle and the
      * quartiles, not the mean and the standard deviation: these times are skewed, and one very slow run pulls a mean up.
      */
-    fun slow(base: List<Double>, value: Double): Slow? {
+    fun slow(base: List<Double>, value: Double, over: Double = 0.0): Slow? {
         if (base.size < MIN_RUNS || !value.isFinite() || value <= 0) return null
         val s = spread(base) ?: return null
         if (s.median <= 0) return null
         val limit = if (s.n < SPREAD_RUNS) s.median * FEW_FACTOR else maxOf(s.q3 + FENCE * (s.q3 - s.q1), s.median * LEAST_FACTOR)
-        return if (value > limit) Slow(value / s.median, s.median, s.n) else null
+        // [over]: and at least that much above the middle, in the figure's own unit (5.8.91, for loads).
+        return if (value > limit && value - s.median >= over) Slow(value / s.median, s.median, s.n) else null
     }
 
     /**
@@ -105,7 +108,7 @@ object Timings {
         if (model.isBlank() || !value.isFinite() || value <= 0) return null
         val k = key(work, model)
         val base = runs[k].orEmpty()
-        val verdict = slow(base, value)
+        val verdict = slow(base, value, if (work == "load") LOAD_LEAST_S else 0.0)
         if (verdict == null) {
             late.remove(k)
             runs[k] = (listOf(value) + base).take(KEEP)

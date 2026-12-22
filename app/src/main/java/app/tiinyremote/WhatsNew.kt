@@ -29,6 +29,10 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.91" to listOf(
+            Item("🧠", "The memory test measures", "The Tiiny reports no memory for an empty NPU, and the test waited for it. It now loads the model alone and reads then.", "test", "Test"),
+            Item("⏱", "No false alarm for small models", "A load counts as slow only if it is also 5 s over the model's middle.", "test", "Test"),
+        ),
         "5.8.90" to listOf(
             Item("🎓", "Runs on, in every test", "Each test can run on the NAS agent or on this phone; the choice is remembered per test.", "test", "Test"),
             Item("🧠", "Memory test", "Its first reading is asked again for up to 30 s, and it says what the Tiiny answered when no figure comes.", "test", "Test"),

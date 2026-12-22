@@ -254,6 +254,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                     "Finished pairs stay in 📊 Statistics; models loaded before are loaded back.",
                 onStop = { st.tests.stopSpeedTest(now = true) },
                 text = if (stopping) "Stopping after this step…" else "Stop the speed test",
+                tag = if (stopping) "after this step" else null, // 5.8.91: with pictograms only nothing said the stop was pending
                 stopText = "Stop now",
                 extra = if (stopping) null else ("After this step" to { st.tests.stopSpeedTest(now = false) }),
             )
