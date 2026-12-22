@@ -20,7 +20,7 @@ A new tool in Create.
   it, **Open SVG**, **Save SVG** (to Download) and **Share SVG** handle the drawing itself. Advanced: **Exact** (the
   same image always gives the same drawing), **Varied, low** (for diagrams, charts and plans) or **Varied, high**
   (for photos). Needs an SVG model from the Store (baidu/Unlimited-SVG, 10% of the NPU) and TiinyOS service 0.1.62
-  or later. On the phone only; no 🌙 tonight.
+  or later. On the phone only; no 🌙 tonight. Start has it too: "Vectorise an image (SVG)", after "Make a 3D model".
 - **An SVG model is no chat model.** The Tiiny files it with the chat models; the app no longer offers it for Chat,
   Describe, the helper and the tests.
 - The picture of a drawing is made on the phone by a small open-source library (AndroidSVG, Apache 2.0), new in the

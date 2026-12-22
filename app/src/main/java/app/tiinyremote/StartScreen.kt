@@ -103,6 +103,7 @@ fun StartScreen(st: StudioViewModel, goTab: (Int) -> Unit, openTool: (String) ->
         Task("loop", "➰", "Make a music loop", "Short loops at a set tempo and key") { tool("loop") },
         Task("video", "🎬", "Make a short video", "From a scene or an image") { tool("video") },
         Task("mesh", "🧊", "Make a 3D model", "From an image") { tool("mesh") },
+        Task("vectorise", "✒", "Vectorise an image (SVG)", "A logo, a diagram, a drawing") { tool("vectorise") },
         Task("gallery", SIGN_GALLERY, "See what you made", "Images, sound, video, 3D, texts") { goTab(6) },
         Task("decisiontest", "🔀", "Decision test", decisionLatest ?: "Which model decides how deeply to think?") { goTab(10); Nav.focus.value = "decision" },
         Task("qualitytest", "🎓", "Quality test", qualityLatest ?: "Which model answers best?") { goTab(10); Nav.focus.value = "quality" },
