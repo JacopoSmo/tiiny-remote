@@ -260,7 +260,48 @@ object QualityGen {
         val r = java.util.Random(seed)
         // 5.8.27: three more kinds, as in the new Reference (a time to work out, code to read, the newer of two facts
         // in a long text), each with fresh numbers.
-        return listOf(journey(r), booking(r), list(r), tank(r), trace(r), needle(r))
+        // 5.8.99: two more, as in the Reference (a long document with a correction far apart; a conversation whose
+        // facts change), with fresh numbers.
+        return listOf(journey(r), booking(r), list(r), tank(r), trace(r), needle(r), ledger(r), memory(r))
+    }
+
+    private fun ledger(r: java.util.Random): QualityTask {
+        val got = 300 + 10 * r.nextInt(40)
+        val out = 60 + 5 * r.nextInt(30)
+        var wrong = 60 + 5 * r.nextInt(30)
+        if (wrong == out) wrong += 15
+        val more = 20 + 5 * r.nextInt(20)
+        val inAt = 20 + r.nextInt(60)
+        val outAt = 180 + r.nextInt(100)
+        val fixAt = 380 + r.nextInt(60)
+        val moreAt = 450 + r.nextInt(45)
+        val left = got - out + more
+        return QualityTask(
+            "q_ledger", "Long document (harder)",
+            "This is a harbour's log. Read it, then answer the question after it.\n\n" +
+                QualityMath.harbourLog(inAt, outAt, fixAt, moreAt, got, wrong, out, more) +
+                "\n\nQuestion: warehouse C held no tea before entry 1. How many crates of tea does it hold at the end of the log? " +
+                "Answer with the number only.",
+            "Right answer: $left ($got received in entry $inAt, $out left by entry $fixAt's correction of entry $outAt, $more more in entry $moreAt).",
+            600, check = "number=$left",
+        )
+    }
+
+    private fun memory(r: java.util.Random): QualityTask {
+        val first = 4 + r.nextInt(6)
+        val left = 1 + r.nextInt(2)
+        val added = left + 1 + r.nextInt(3) // never as many as cancel: the first number is never the answer
+        val now = first + added - left
+        // The numbers around it are never the answer: the parking spaces and the dishes.
+        val spaces = now + 5 + r.nextInt(10)
+        val dishes = if (now == 3) 5 else 3
+        return QualityTask(
+            "q_memory", "Conversation memory (harder)",
+            "This is a conversation between a customer and a restaurant's assistant. Read it, then answer the question after it.\n\n" +
+                QualityMath.tableTalk(first, added, left, spaces, dishes) + "\n\nQuestion: for how many people is the table now? Answer with the number only.",
+            "Right answer: $now ($first at first, $added more, $left cancelled).",
+            300, check = "number=$now",
+        )
     }
 
     private fun hm(min: Int) = "%d:%02d".format(min / 60, min % 60)

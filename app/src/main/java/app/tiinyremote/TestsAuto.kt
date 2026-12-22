@@ -41,7 +41,10 @@ fun Tests.testable(models: List<ModelInfo>): List<ModelInfo> {
 internal fun Tests.untested(models: List<ModelInfo>, set: String): List<ModelInfo> {
     val sent = JSONObject(prefs.getString("auto_sent_$set", "{}") ?: "{}")
     val recent = System.currentTimeMillis() - 6 * 3600_000L
-    val done = _qualityHistory.value.filter { it.set == set && !it.average.isNaN() }.map { it.model }.toSet() +
+    // A result counts when the model's newest one is from the set as it is today (5.8.99: the Reference and the Quick
+    // check got four more tasks; a result from before has none of them, so the model is tested again).
+    val tasks = taskSet(set).tasks.map { it.id }
+    val done = QualityMath.complete(_qualityHistory.value.filter { it.set == set && !it.average.isNaN() }, tasks) +
         sent.keys().asSequence().filter { sent.optLong(it) > recent }.toSet()
     val versions = JSONObject(prefs.getString("quick_versions", "{}") ?: "{}")
     return testable(models).filter { m ->

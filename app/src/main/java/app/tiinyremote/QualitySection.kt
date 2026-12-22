@@ -386,7 +386,7 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
     val gapCount = remember(s.models, history, speedLog, freshSets) { t.gaps(s.models).count }
     fun open(set: String) = chats.count { m -> history.none { it.set == set && it.model == m.testKey && !it.average.isNaN() } }
     for ((level, title, text, needsNight) in listOf(
-        Quad(QualityMath.QUICK, "Quick check", "The floor: the Reference's 9 tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
+        Quad(QualityMath.QUICK, "Quick check", "The floor: the Reference's 13 tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
         Quad(QualityMath.REFERENCE, "Reference", "The 13 fixed tasks (strong or weak; renewed in 5.8.27, so every model owes them once). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
         Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). Models without results run in a night shift with nothing else queued, up to 4 a night. ${open(q.id)} without results." }
             ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
@@ -611,9 +611,10 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                 PromptBox(QualityMath.GRADE_INTRO.trim() + "\n\n[the task, what a good answer does, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
                 Text("For a new Quality set, the best model by quality is asked", style = MaterialTheme.typography.titleSmall)
                 PromptBox(QualityMath.freshPrompt(set.tasks))
-                Explain("Three levels. Quick check, the floor: the 9 tasks with one right answer (arithmetic, reasoning, reading code, a tool " +
-                        "call, a long text, staying on task, saying what isn't there, data extraction, following instructions), checked by the " +
-                        "app's code, so no grader is loaded. Reference: those 9 and 4 graded tasks (summary, translation, code, a German " +
+                Explain("Three levels. Quick check, the floor: the 13 tasks with one right answer (arithmetic, reasoning, reading code, a tool " +
+                        "call, a long text, staying on task, saying what isn't there, data extraction, following instructions, a long document, " +
+                        "choosing a tool, no tool fits, conversation memory), checked by the " +
+                        "app's code, so no grader is loaded. Reference: those 13 and 4 graded tasks (summary, translation, code, a German " +
                         "letter). It was renewed once, in 5.8.27: the first had become too easy and leaned on the grader, and its results stay " +
                         "under \"until 5.8.26\". It otherwise never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
                         "writes 4 harder graded tasks, and the app adds 6 harder ones with one right answer it makes itself, so their " +

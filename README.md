@@ -36,7 +36,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   costs time on your Tiiny, for up to 12 models in turn, on the phone or the NAS, with statistics per model and TiinyOS service version.
   Every test says at its top when its results are out of date (a model or TiinyOS updated since). The **quality test**: up to 12 models answer the same tasks (a stop keeps the answers and grades finished so far; a missing answer has no grade and is offered again), graded blind by the best
   model by quality so far (its own answers by the second best, also afterwards for an older test). Tasks with one right answer are checked by the app's code; every answer and every grading is asked with a fixed seed, so results repeat (the statistics mark an answer that is word for word the one from last time); a model whose thinking runs out of room gets twice the room, then answers without thinking. Three levels: Quick check (the
-  floor: 9 checked tasks, no grader), Reference (those 9 and 4 graded; fixed, comparable over months; renewed once in
+  floor: 13 checked tasks, no grader), Reference (those 13 and 4 graded; fixed, comparable over months; renewed once in
   5.8.27) and Quality (harder: 4 written by the best model plus 6 the app makes; renewed once a month with the night shift, or when too easy; one of the top 3 can be chosen to write the whole next set or break ties). Switches let the NAS run them by itself:
   the quick check (in the night with the night shift on, else whenever the Tiiny is free), the Reference, Quality, the decision and the temperature test in an empty night shift, and **Gaps** (results
   out of date or incomplete: updated models, another grader, speed pairs with "—" columns, the kept tests' missing

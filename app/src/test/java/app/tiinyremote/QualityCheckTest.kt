@@ -47,7 +47,8 @@ class QualityCheckTest {
         val scores = QualityMath.analyze(done, listOf(task))
         assertEquals(10.0, scores.first { it.model == "M1" }.perTask.getValue("math"), 1e-9)
         assertTrue(QualityMath.allChecked(QualityMath.QUICK_SET.tasks))
-        assertEquals(9, QualityMath.QUICK_SET.tasks.size)
+        assertEquals(13, QualityMath.QUICK_SET.tasks.size)   // nine until 5.8.98
+        assertEquals(17, QualityMath.TASKS.size)
         assertEquals(3, QualityMath.QUICK_1_SET.tasks.size)
     }
 
@@ -79,9 +80,51 @@ class QualityCheckTest {
         assertTrue(QualityMath.TASKS.first { it.id == "needle" }.prompt.length in 8_000..14_000)
     }
 
+    @Test fun aResultFromBeforeTheNewTasksIsTestedAgain() {
+        fun rec(model: String, at: Long, tasks: List<String>) = QualityRecord(at, model, "checked", 9.0, 5.0, tasks.associateWith { 10.0 }, set = QualityMath.QUICK)
+        val now = QualityMath.QUICK_SET.tasks.map { it.id }
+        val before = now - listOf("ledger", "tools", "notool", "memory")
+        assertEquals(9, before.size)
+        // A has only the nine from before; B was tested again; C's newest is the old one (an older full one doesn't count).
+        val l = listOf(rec("A", 1, before), rec("B", 1, before), rec("B", 2, now), rec("C", 1, now), rec("C", 2, before))
+        assertEquals(setOf("B"), QualityMath.complete(l, now))
+        assertEquals(setOf("A", "B", "C"), QualityMath.complete(l, before))   // a set without the new tasks: every result counts
+        // One new task answered is enough: a model that fails the others isn't tested again for ever.
+        assertEquals(setOf("D"), QualityMath.complete(listOf(rec("D", 3, before + "ledger")), now))
+    }
+
+    @Test fun theFourNewReferenceTasksCheckTheirAnswers() {
+        fun task(id: String) = QualityMath.TASKS.first { it.id == id }
+        // The long document: 480 in, 210 out (the correction of 120), 75 more. About 25,000 characters.
+        assertTrue(task("ledger").prompt.length in 20_000..32_000)
+        assertEquals(10, QualityCheck.score(task("ledger").check, "345")!!.first)
+        assertEquals(2, QualityCheck.score(task("ledger").check, "435")!!.first)          // with the uncorrected 120
+        val log = QualityMath.harbourLog()
+        assertTrue("Entry 45: warehouse C received 480 crates of tea." in log && "Entry 430: correction to entry 250" in log)
+        // No other entry puts tea into warehouse C or takes it out.
+        assertEquals(4, Regex("Entry \\d+: [^.]*warehouse C[^.]*tea[^.]*\\.|Entry \\d+: [^.]*tea[^.]*warehouse C[^.]*\\.").findAll(log).count())
+        // Choosing a tool: the day after Thursday 5 March 2026 next is Saturday the 7th.
+        assertEquals(10, QualityCheck.score(task("tools").check, "{\"tool\": \"weather\", \"city\": \"Lugano\", \"date\": \"2026-03-07\"}")!!.first)
+        assertTrue(QualityCheck.score(task("tools").check, "{\"tool\": \"weather\", \"city\": \"Lugano\", \"date\": \"2026-03-06\"}")!!.first < 10)
+        assertEquals(java.time.DayOfWeek.THURSDAY, java.time.LocalDate.of(2026, 3, 5).dayOfWeek)
+        // No tool fits.
+        assertEquals(10, QualityCheck.score(task("notool").check, "NONE")!!.first)
+        assertEquals(2, QualityCheck.score(task("notool").check, "{\"tool\": \"set_timer\", \"minutes\": 0}")!!.first)
+        // The conversation: 6, then 2 more, then 1 fewer.
+        assertEquals(10, QualityCheck.score(task("memory").check, "7")!!.first)
+        assertEquals(2, QualityCheck.score(task("memory").check, "8")!!.first)
+    }
+
     @Test fun generatedTasksCheckTheirOwnAnswers() {
         val tasks = QualityGen.tasks(42L)
-        assertEquals(6, tasks.size)
+        assertEquals(8, tasks.size)
+        // 5.8.99: the long document and the conversation, each right by its own figures and wrong by the others in it.
+        for (t in tasks.drop(6)) {
+            val want = t.check.removePrefix("number=")
+            assertEquals(10, QualityCheck.score(t.check, want)!!.first)
+            assertEquals(2, QualityCheck.score(t.check, (want.toInt() + 1).toString())!!.first)
+            assertTrue(t.rubric.startsWith("Right answer: $want "))
+        }
         for (t in tasks.drop(3)) assertTrue(t.check.isNotBlank() && t.rubric.startsWith("Right answer: "))
         // Each new kind passes its own check with its own right answer.
         assertEquals(10, QualityCheck.score(tasks[3].check, tasks[3].check.removePrefix("time="))!!.first)
