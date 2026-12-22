@@ -370,7 +370,7 @@ class NoBaseTest {
         assertTrue(Timings.note("load", "OpenMOSS-Team/MOSS-TTS-Nano-100M", 9.0) != null)    // 8 s over: slow
         for (v in listOf(11.0, 12.0, 14.0, 14.0)) assertNull(Timings.note("load", "Qwen/Qwen3.5-9B-Turbo", v))
         assertNull(Timings.note("load", "Qwen/Qwen3.5-9B-Turbo", 17.0))                       // within 1.5 times
-        assertTrue(Timings.note("load", "Qwen/Qwen3.5-9B-Turbo", 21.0) != null)
+        assertTrue(Timings.note("load", "Qwen/Qwen3.5-9B-Turbo", 22.0) != null)   // the middle is 14 s by now: more than 21 s is slow
         // The rule for other kinds of work is as it was: no seconds asked on top.
         assertTrue(Timings.slow(listOf(1.0, 1.0, 1.0), 2.0) != null)
         assertNull(Timings.slow(listOf(1.0, 1.0, 1.0), 2.0, Timings.LOAD_LEAST_S))
