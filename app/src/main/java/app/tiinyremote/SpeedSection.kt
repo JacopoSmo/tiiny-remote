@@ -223,8 +223,26 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
     ) { vm.setDisplay(cur.copy(speedRuns = it.toInt())) }
     if (history) SpeedHistoryDialog(st) { history = false }
     StaleNote(s, st.tests, "speed")
-    // The start button keeps its width; 📊 and ⓘ go beside it, or below on a narrow phone (5.8.41).
-    TextWithButtons(text = {
+    Text(
+        when {
+            batch && pairs == 0 -> "Choose at least one helper and one other main model."
+            batch -> (if (nas) "On the NAS: " else "") + "Tests $pairs pair${if (pairs != 1) "s" else ""} one after the other, ${if (cur.speedRuns == 1) "once" else "${cur.speedRuns} times"} each: " +
+                "only that pair is loaded for its test, your models are loaded back at the end. " +
+                TestTime.speed(ctx, pairList().map { (b, h) -> TestTime.pair(b.testKey, h.testKey) }, cur.speedRuns).said("pair") + "; it keeps going in the background. Each pair goes to 📊 Statistics."
+            helper.isBlank() -> "Choose a helper first."
+            small == null -> "Load the helper and your chat model to run the speed test."
+            big == null -> "Load your chat model too to run the speed test."
+            else -> (if (nas) "On the NAS: " else "") + "Tests ${big.name} and ${small.name}, alone and at the same time, " +
+                (if (cur.speedRuns == 1) "once. Results vary from run to run: 3–5 runs give a steadier average. "
+                else "${cur.speedRuns} times with short pauses between, and averages the results. ") +
+                TestTime.speed(ctx, listOf(TestTime.pair(big.testKey, small.testKey)), cur.speedRuns).said("pair") + "."
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    // One layout for every test's start (5.8.88, the Temperature test's): what it does and how long above, then the
+    // wide ▶ with 📊 and ⓘ beside it, 🌙 Tonight right under it.
+    androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         // The red Stop asks: after this step, or now.
         if (testing) {
             val stopping by st.tests.speedStopping.collectAsState()
@@ -233,6 +251,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 "After this step: the current measurement ends first (it isn't saved). Now: breaks off at once. " +
                     "Finished pairs stay in 📊 Statistics; models loaded before are loaded back.",
                 onStop = { st.tests.stopSpeedTest(now = true) },
+                modifier = Modifier.weight(1f),
                 text = if (stopping) "Stopping after this step…" else "Stop the speed test",
                 stopText = "Stop now",
                 extra = if (stopping) null else ("After this step" to { st.tests.stopSpeedTest(now = false) }),
@@ -241,8 +260,8 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         else if (batch) OutlinedButton(
             onClick = { if (nas) st.tests.speedOnNas(pairList(), cur.speedRuns, night = false) else st.tests.phoneStart("The speed test") { st.tests.speedTestAll(mainList(), helperList(), cur.speedRuns) } },
             enabled = pairs > 0 && !testing,
-            modifier = Modifier.whyOff(off((pairs == 0) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).hint("Each pair is measured alone and both at once"),
-        ) { BtnLabel("Speed tests: " + count(pairs, "pair") + ", one after the other", symbol = SIGN_PLAY, tag = "$pairs") }
+            modifier = Modifier.whyOff(off((pairs == 0) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).weight(1f).hint("Each pair is measured alone and both at once"),
+        ) { BtnLabel(/* shown beside: the Models button above says how many pairs */ "Speed tests: " + count(pairs, "pair") + ", one after the other", symbol = SIGN_PLAY) }
         else OutlinedButton(
             onClick = {
                 if (big != null && small != null) {
@@ -250,10 +269,9 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
                 }
             },
             enabled = big != null && small != null && !testing,
-            modifier = Modifier.whyOff(off((big == null || small == null) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).hint("Measures the loaded pair: each alone, then both at once"),
+            modifier = Modifier.whyOff(off((big == null || small == null) to "Pick a main model and a helper first.", testing to WhyOff.TESTING)).weight(1f).hint("Measures the loaded pair: each alone, then both at once"),
         ) { BtnLabel("Speed test: one at a time or both at once?", symbol = SIGN_PLAY) }
-    }) {
-        // As in the quality test: start, 📊 Statistics, ⓘ.
+        // As in the other tests: start, 📊 Statistics, ⓘ.
         TextButton(onClick = { history = true }) { BtnLabel("Statistics", symbol = "📊", note = "All speed results so far, pair by pair") }
         IconButton(onClick = { speedInfo = true }, modifier = Modifier.hint("Which models to use, and why")) {
             Icon(Icons.Filled.Info, contentDescription = "Which models to use, and why", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -268,22 +286,6 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         },
         enabled = if (batch) pairs > 0 else big != null && small != null,
         whyNot = "Pick a main model and a helper first.",
-    )
-    Text(
-        when {
-            batch && pairs == 0 -> "Choose at least one helper and one other main model."
-            batch -> (if (nas) "On the NAS: " else "") + "Tests $pairs pair${if (pairs != 1) "s" else ""} one after the other, ${if (cur.speedRuns == 1) "once" else "${cur.speedRuns} times"} each: " +
-                "only that pair is loaded for its test, your models are loaded back at the end. " +
-                "About ${Tools.fmtDuration(pairs * SpeedMath.pairMinutes(cur.speedRuns) * 60)}; it keeps going in the background. Each pair goes to 📊 Statistics."
-            helper.isBlank() -> "Choose a helper first."
-            small == null -> "Load the helper and your chat model to run the speed test."
-            big == null -> "Load your chat model too to run the speed test."
-            else -> (if (nas) "On the NAS: " else "") + "Tests ${big.name} and ${small.name}, alone and at the same time, " +
-                (if (cur.speedRuns == 1) "once (about ${SpeedMath.pairMinutes(1)} minutes). Results vary from run to run: 3–5 runs give a steadier average."
-                else "${cur.speedRuns} times with short pauses between, and averages the results (about ${SpeedMath.pairMinutes(cur.speedRuns)} minutes).")
-        },
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     speed?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "speed"); QueueLink() }

@@ -14,7 +14,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -168,21 +167,29 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     }
     var stats by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
-    TextWithButtons(text = {
+    // One layout for every test's start (5.8.88, the Temperature test's): what it does and how long above, then the
+    // wide ▶ with 📊 and ⓘ beside it, 🌙 Tonight right under it. The time is measured, model by model (TestTime).
+    val timeCtx = androidx.compose.ui.platform.LocalContext.current
+    Text(
+        (if (nas) "On the NAS: each" else "Each") + " model loads in turn and answers 18 questions; your models come back at the end." +
+            if (chosenList.isEmpty()) "" else " " + TestTime.models(timeCtx, "decision", chosenList.map { it.id }).said() + ".",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         // ■ Stop while it runs (5.8.28), on the phone and when followed on the NAS.
         if (testing) StopAsking(
             "the decision test",
             "Models already through stay in 📊 Statistics; the one it is on isn't kept. Models loaded before are loaded back.",
             onStop = { t.stopDecisionTest() },
+            modifier = Modifier.weight(1f),
             text = "Stop the decision test",
         ) else OutlinedButton(
             onClick = { if (nas) t.decisionOnNas(chosenList, night = false) else t.phoneStart("The decision test") { t.decisionBatch(chosenList) } },
             enabled = chosenList.isNotEmpty() && !testing,
-            modifier = Modifier.whyOff(off(chosenList.isEmpty() to "Pick models first.", testing to WhyOff.TESTING)).hint("Each model says, for 18 questions, how deeply to think about them"),
-        ) {
-            Text("▶ Decision test: ${chosenList.size} model${if (chosenList.size != 1) "s" else ""}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }) {
+            modifier = Modifier.whyOff(off(chosenList.isEmpty() to "Pick models first.", testing to WhyOff.TESTING)).weight(1f)
+                .hint("Each model says, for 18 questions, how deeply to think about them"),
+            // The app's own label (5.8.88): it was plain text and kept its words with Labels on "Pictograms only".
+        ) { BtnLabel(/* shown beside: the Models button above says how many */ "Decision test: " + count(chosenList.size, "model"), symbol = SIGN_PLAY) }
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All decision results so far, model by model") }
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the decision test asks")) {
             Icon(Icons.Filled.Info, contentDescription = "What the decision test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -190,8 +197,6 @@ internal fun DecisionSection(s: UiState, vm: MainViewModel, st: StudioViewModel)
     }
     if (info) DecisionInfo { info = false }
     TonightButton(onClick = { t.decisionOnNas(chosenList, night = true) }, enabled = chosenList.isNotEmpty(), whyNot = "Pick models first.")
-    Explain((if (nas) "On the NAS: " else "") + "each model loads in turn and answers 18 questions; your models come back " +
-            "at the end. About a minute a model.")
     decision?.let {
         SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "decision"); QueueLink() }
         // A failed test: its likely fix as a button (5.8.21).
@@ -257,6 +262,7 @@ internal fun DecisionStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                             StatCol("Model", { it.name }, cap = NAME_CAP),
                             StatCol("Right", { "${it.right}/${it.asked}" }),
                             StatCol("s per question", { if (it.medianSec.isNaN()) "—" else SpeedMath.f(it.medianSec) }),
+                            StatCol("Took", { TestTime.took(it.took) }),
                             StatCol("Where", { if (it.by == "nas") "NAS" else "Phone" }),
                             // Old runs said (5.8.30): 5 of 18 beside 18 of 18 looked like a model changing overnight.
                             StatCol("Asked", { if (it.current) "as now" else "until 5.8.27" }),

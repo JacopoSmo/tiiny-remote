@@ -116,7 +116,7 @@ class Tests(
                     withContext(Dispatchers.IO) { NightShift.submit(app, kind, "night", title, spec) }.also {
                         onSent(it.id)
                         onQueued()
-                        waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else if (flow === _temperature) "temperature" else "quality", it.id)
+                        waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else if (flow === _temperature) "temperature" else if (flow === _memory) "memory" else "quality", it.id)
                     }
                     NightShift.queuedText(app, title, "The results come into the app in the morning.")
                 } catch (e: Exception) {
@@ -203,6 +203,7 @@ class Tests(
                 qualityStop = false
                 decisionStop = false
                 temperatureStop = false
+                memoryStop = false
                 NpuGate.testing = false
                 deviceBusy.set(false)
                 Background.set(app, kind, null)
@@ -265,6 +266,7 @@ class Tests(
         "quality" -> _quality
         "decision" -> _decision
         "temperature" -> _temperature
+        "memory" -> _memory
         else -> _fresh
     }
 
@@ -443,12 +445,17 @@ class Tests(
         (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { o -> QualityRecord.from(o) } }
             .filter { !isPromptEnhancerName(it.model) }
     } catch (e: Exception) {
+        // Not silently empty (5.8.88): the next result kept would have written over what couldn't be read.
+        prefs.getString("quality_history", null)?.let { prefs.edit().putString("quality_history.unreadable", it).apply() }
+        ApiLog.add("Quality statistics couldn't be read (${e.message}): kept aside on the phone, the list starts empty", "Test", isProblem = true)
         emptyList()
     }
 
     fun clearQualityHistory() {
         prefs.edit().remove("quality_history").apply()
         _qualityHistory.value = emptyList()
+        // Said in the log (5.8.88): on 22 Dec 2026 results were gone and nothing told whether they had been cleared.
+        ApiLog.add("Quality statistics: cleared by you (Clear history)", "Test")
     }
 
     // ---------- three levels: Quick check (the floor), Reference (fixed), Quality (the one current set) ----------
@@ -489,6 +496,7 @@ class Tests(
         // The versions they were measured with (a NAS result: as the phone sees the models now).
         noteVersions(list.mapNotNull { r -> (installedModels + knownModels).firstOrNull { it.id == r.id }?.let { "decision:${it.testKey}" to it.versionLabel } }.toMap())
         synchronized(_decisionHistory) {
+            for (r in list) TestTime.note(app, "decision", r.id, r.took)
             val all = (list.map { it.copy(at = at, by = by) } + _decisionHistory.value).take(200)
             prefs.edit().putString("decision_history", JSONArray(all.map { it.json() }).toString()).apply()
             _decisionHistory.value = all
@@ -498,6 +506,7 @@ class Tests(
     fun clearDecisionHistory() {
         prefs.edit().remove("decision_history").apply()
         _decisionHistory.value = emptyList()
+        ApiLog.add("Decision statistics: cleared by you (Clear history)", "Test")
     }
 
     /** The decision test of [models] on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */
@@ -528,6 +537,7 @@ class Tests(
     internal fun keepTemp(list: List<TempRecord>) {
         if (list.isEmpty()) return
         synchronized(_tempHistory) {
+            for (r in list) TestTime.note(app, "temperature", r.id, r.took)
             val all = (list + _tempHistory.value).take(120)
             prefs.edit().putString("temp_history", JSONArray(all.map { it.json() }).toString()).apply()
             _tempHistory.value = all
@@ -538,6 +548,62 @@ class Tests(
     fun clearTempHistory() {
         prefs.edit().remove("temp_history").apply()
         _tempHistory.value = emptyList()
+        ApiLog.add("Temperature statistics: cleared by you (Clear history)", "Test")
+    }
+
+    // ---------- the memory test (5.8.88) ----------
+
+    internal val _memory = MutableStateFlow<String?>(null)
+    /** The memory test: "Testing…" while it runs, then one line a model. */
+    val memory: StateFlow<String?> = _memory.asStateFlow()
+
+    @Volatile
+    internal var memoryStop = false
+    @Volatile
+    internal var memoryClient: DeviceClient? = null
+
+    internal val _memHistory = MutableStateFlow(
+        runCatching { JSONArray(prefs.getString("mem_history", "[]")) }.getOrDefault(JSONArray()).let { a ->
+            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(MemRecord::from) }
+        }.also { MemLearn.load(app) },
+    )
+    val memHistory: StateFlow<List<MemRecord>> = _memHistory.asStateFlow()
+
+    /** Keeps the readings, and hands them on: what each model took (MemLearn) and how long its test took (TestTime). */
+    internal fun keepMem(list: List<MemRecord>) {
+        if (list.isEmpty()) return
+        synchronized(_memHistory) {
+            val all = (list + _memHistory.value).take(200)
+            prefs.edit().putString("mem_history", JSONArray(all.map { it.json() }).toString()).apply()
+            _memHistory.value = all
+        }
+        for (r in list) {
+            // Only a model that was at work has shown its whole take; one measured loaded only says just what loading took.
+            if (r.worked) MemLearn.tested(r.id, r.realPct, r.at)
+            TestTime.note(app, "memory", r.id, r.took)
+        }
+    }
+
+    /** A NAS quality test's grading times (agent 2.9.31, "grade_took": grader → [seconds, answers graded]). */
+    internal fun noteGrading(o: JSONObject?) {
+        o ?: return
+        for (g in o.keys()) o.optJSONArray(g)?.let { a ->
+            val n = a.optInt(1)
+            if (n > 0) TestTime.note(app, "grade", g, a.optDouble(0) / n)
+        }
+    }
+
+    fun clearMemHistory() {
+        prefs.edit().remove("mem_history").apply()
+        _memHistory.value = emptyList()
+        ApiLog.add("Memory statistics: cleared by you (Clear history); what was learnt of the models' memory stays", "Test")
+    }
+
+    /** The memory test of [models] on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */
+    fun memoryOnNas(models: List<ModelInfo>, night: Boolean) {
+        if (models.isEmpty()) return
+        val title = "Memory test · " + if (models.size == 1) models[0].name else count(models.size, "model")
+        onNas(_memory, "memory", title, MemoryTest.spec(models), night) { memoryBatch(models) }
     }
 
     /** The temperature test of [models] on the NAS: now ([night] false) or tonight; without the NAS, on the phone. */

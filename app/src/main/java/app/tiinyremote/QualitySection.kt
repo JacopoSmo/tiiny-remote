@@ -104,7 +104,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         // A test on the NAS leaves the phone free: the next one can be chosen meanwhile (for 🌙 Tonight).
         OutlinedButton(onClick = { pick = true }, modifier = Modifier.whyOff(off((testing && !nas) to WhyOff.TESTING)).fillMaxWidth().hint("Choose which models take the test, up to $QUALITY_MOST"), enabled = !testing || nas) {
             Text(
-                "Models: " + (if (chosen.isEmpty()) "choose up to $QUALITY_MOST" else "${chosen.size} chosen") + "  ▾",
+                "Models: " + (if (chosen.isEmpty()) "choose up to $QUALITY_MOST" else "${chosen.size} of ${chatModels.size}") + "  ▾",
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -216,11 +216,36 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         text = "Stop writing the set",
     )
     StaleNote(s, t, "quality")
-    TextWithButtons(text = {
+    // How long, measured model by model (5.8.88, TestTime): until 5.8.87 a fixed sum that took every model for the same.
+    val took = remember(chosen, set.id, judge?.id, quality) {
+        TestTime.quality(ctx, set.id, chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }.map { it.testKey to it.loadTimeSec },
+            set.tasks.size, if (quick) 0 else set.tasks.count { it.check.isBlank() }, judge?.testKey).said()
+    }
+    Text(
+        when {
+            quick && chosen.isEmpty() -> "Choose the models to check. Each answers the ${set.tasks.size} tasks with one right answer; the app checks them. No grader."
+            quick -> (if (nas) "On the NAS: " else "") + "Each model answers the ${set.tasks.size} tasks with one right answer; the app checks them (no grader). " +
+                took + "; it keeps going in the background, and your models are loaded back at the end."
+            judge == null -> "No chat model on the Tiiny to grade the answers."
+            chosen.isEmpty() -> "Choose the models to compare. Each answers the same ${set.tasks.size} tasks; then ${judge.name} grades them."
+            else -> (if (nas) "On the NAS: " else "") + "Each model answers the same ${set.tasks.size} tasks; then ${judge.name} grades each task's " +
+                "answers side by side, without knowing who wrote which" + (if (chosen.any { it == judge.id }) {
+                    val j2 = t.secondGrader(s.models, judge, chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } })
+                    j2?.let { "; its own answers by ${it.name}" } ?: ""
+                } else "") + ". $took; " +
+                "it keeps going in the background, and your models are loaded back at the end."
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    // One layout for every test's start (5.8.88, the Temperature test's): what it does and how long above, then the
+    // wide ▶ with 📊 and ⓘ beside it, 🌙 Tonight right under it.
+    androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
         if (testing) StopAsking(
             "the quality test",
             "The answers and grades finished so far are kept; the rest can be asked again later. Models loaded before are loaded back.",
             onStop = { t.stopQualityTest(now = true) },
+            modifier = Modifier.weight(1f),
             text = "Stop the quality test",
         ) else OutlinedButton(
             onClick = {
@@ -231,31 +256,13 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
                 }
             },
             enabled = chosen.isNotEmpty() && judge != null,
-            modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).hint("Each chosen model answers the tasks in turn; a grader marks them"),
-        ) { BtnLabel((if (quick) "Quick check" else "Quality test") + ": " + count(chosen.size, "model"), symbol = SIGN_PLAY, tag = "${chosen.size}") }
-    }) {
+            modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.", (judge == null) to "No grader: pick one first.")).weight(1f).hint("Each chosen model answers the tasks in turn; a grader marks them"),
+        ) { BtnLabel(/* shown beside: the Models button above says how many */ (if (quick) "Quick check" else "Quality test") + ": " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
         TextButton(onClick = { results = true }) { BtnLabel("Statistics", symbol = "📊", note = "All quality results so far, model by model") }
         IconButton(onClick = { info = true }, modifier = Modifier.hint("What the quality test asks")) {
             Icon(Icons.Filled.Info, contentDescription = "What the quality test asks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    Text(
-        when {
-            quick && chosen.isEmpty() -> "Choose the models to check. Each answers the ${set.tasks.size} tasks with one right answer; the app checks them. No grader."
-            quick -> (if (nas) "On the NAS: " else "") + "Each model answers the ${set.tasks.size} tasks with one right answer; the app checks them (no grader). " +
-                "About ${Tools.fmtDuration(chosen.size * set.tasks.size * 40L + chosen.size * 60L)}; it keeps going in the background, and your models are loaded back at the end."
-            judge == null -> "No chat model on the Tiiny to grade the answers."
-            chosen.isEmpty() -> "Choose the models to compare. Each answers the same ${set.tasks.size} tasks; then ${judge.name} grades them."
-            else -> (if (nas) "On the NAS: " else "") + "Each model answers the same ${set.tasks.size} tasks; then ${judge.name} grades each task's " +
-                "answers side by side, without knowing who wrote which" + (if (chosen.any { it == judge.id }) {
-                    val j2 = t.secondGrader(s.models, judge, chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } })
-                    j2?.let { "; its own answers by ${it.name}" } ?: ""
-                } else "") + ". About ${Tools.fmtDuration((chosen.size * set.tasks.size * 60L) + set.tasks.size * 120L + chosen.size * 60L)}; " +
-                "it keeps going in the background, and your models are loaded back at the end."
-        },
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
     if (judge != null) TonightButton(
         onClick = {
             val models = chosen.mapNotNull { id -> chatModels.firstOrNull { it.id == id } }

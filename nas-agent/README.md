@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.30
+# Tiiny Remote NAS agent 2.9.31
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,10 +69,19 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.30#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.31#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.31 changes (with app 5.8.88):
+
+- **The memory test** (a job of the kind "memory"): each model alone on the NPU in turn; the NPU's memory read
+  empty, loaded, while the app's smallest request runs twice (every 2 s, the highest reading), and after.
+- **Times for the app's estimates:** each model's decision and temperature test and each pair's speed test say how
+  long they took, loading included; a quality test says what its grading took, per grader.
+- **Memory seen at work:** with the telemetry's reading (one a minute, no request more) the agent notes how far
+  the NPU's memory rises while one model alone works for it, and tells the app (`/status`, "memory").
 
 What 2.9.30 changes (with app 5.8.87):
 

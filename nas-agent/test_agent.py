@@ -3643,6 +3643,63 @@ class Agent2929(unittest.TestCase):
                 agent.make_images("j", {"body": {"size": "512x512"}}, lambda m: None)
         self.assertIn("upload TCIM tensor failed. The NPU's memory was probably too full", str(e.exception))
 
+    def test_memory_test_reads_empty_loaded_at_work_and_after(self):
+        # 2.9.31. The figures are the Tiiny's of 21 Dec 2026: 5,830 MB with the small models (here: the empty NPU),
+        # unchanged after Qwen-Image-2.1 loaded, 18.9 GB (19,354 MB) while it made an image.
+        setup_app()
+        readings = iter([(5830.0, 49024.0), (5830.0, 49024.0), (19354.0, 49024.0), (19354.0, 49024.0), (19354.0, 49024.0)])
+        loaded = []
+        with mock.patch.object(agent, "only_loaded", lambda j, ms, say: loaded.append(list(ms))), \
+                mock.patch.object(agent, "npu_mem", lambda: next(readings, (19354.0, 49024.0))), \
+                mock.patch.object(agent, "MEM_SETTLE_S", 0), \
+                mock.patch.object(agent, "call", lambda *a, **k: (200, b"{}")):
+            r = agent.mem_model("j", {"id": "Qwen/Qwen-Image-2.1", "request": {"path": "/v1/images/generations", "body": {"model": "Qwen/Qwen-Image-2.1"}}}, lambda m: None)
+        self.assertEqual(loaded, [[], ["Qwen/Qwen-Image-2.1"]])  # everything off first, then the model alone
+        self.assertEqual((r["base"], r["total"], r["loaded"], r["work"], r["work2"], r["after"]), (5830.0, 49024.0, 5830.0, 19354.0, 19354.0, 19354.0))
+
+    def test_memory_test_keeps_the_loading_figures_when_the_request_is_refused(self):
+        setup_app()
+        with mock.patch.object(agent, "only_loaded", lambda j, ms, say: None), \
+                mock.patch.object(agent, "npu_mem", lambda: (26700.0, 49024.0)), mock.patch.object(agent, "MEM_SETTLE_S", 0), \
+                mock.patch.object(agent, "call", lambda *a, **k: (422, b'{"error":"voice is required"}')):
+            r = agent.mem_model("j", {"id": "Q/Tts", "request": {"path": "/v1/audio/speech", "body": {}}}, lambda m: None)
+        self.assertEqual(r["loaded"], 26700.0)
+        self.assertIn("HTTP 422", r["refused"])
+        self.assertNotIn("work", r)
+        # A kind with no small request: loaded only, nothing asked.
+        with mock.patch.object(agent, "only_loaded", lambda j, ms, say: None), \
+                mock.patch.object(agent, "npu_mem", lambda: (26700.0, 49024.0)), mock.patch.object(agent, "MEM_SETTLE_S", 0), \
+                mock.patch.object(agent, "call", side_effect=AssertionError("nothing is asked")):
+            r = agent.mem_model("j", {"id": "Q/Video"}, lambda m: None)
+        self.assertNotIn("after", r)
+
+    def test_memory_is_learnt_only_where_it_can_be_told_whose_it_is(self):
+        setup_app()
+        agent.save(agent.MEM_F, {})
+        agent.MEM_IDLE.clear(); agent.MEM_NOW.clear(); agent.AT_WORK.clear()
+        open_conn, closed = mock.Mock(sock=object()), mock.Mock(sock=None)
+        agent.mem_learn(5830, 49024, 6, now=1000.0)                       # nothing at work: the reading to compare with
+        agent.AT_WORK[open_conn] = "Qwen/Qwen-Image-2.1"
+        agent.mem_learn(19354, 49024, 6, now=1060.0)                      # one model at work, as many loaded
+        agent.mem_learn(18000, 49024, 6, now=1120.0)                      # lower later: the highest counts
+        self.assertEqual(agent.mem_learnt(), {})                          # kept once the work is over
+        open_conn.sock = None
+        agent.mem_learn(5830, 49024, 6, now=1180.0)
+        self.assertEqual(agent.mem_learnt()["Qwen/Qwen-Image-2.1"]["rise_mb"], 13524)
+        # Two models at work, or another number of models loaded than at the idle reading: nothing kept.
+        a, b = mock.Mock(sock=object()), mock.Mock(sock=object())
+        agent.AT_WORK[a], agent.AT_WORK[b] = "Q/A", "Q/B"
+        agent.mem_learn(30000, 49024, 6, now=1240.0)
+        a.sock = b.sock = None
+        agent.mem_learn(5830, 49024, 6, now=1300.0)
+        c = mock.Mock(sock=object())
+        agent.AT_WORK[c] = "Q/A"
+        agent.mem_learn(30000, 49024, 7, now=1360.0)
+        c.sock = None
+        agent.mem_learn(5830, 49024, 7, now=1420.0)
+        self.assertEqual(sorted(agent.mem_learnt()), ["Qwen/Qwen-Image-2.1"])
+        self.assertNotIn(closed, agent.AT_WORK)
+
     def test_the_log_names_the_route_an_image_came_by(self):
         # 2.9.30: the log of 21 Dec (NAS image done in 205 s) couldn't tell which route had made it.
         setup_app()

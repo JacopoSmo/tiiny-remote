@@ -74,6 +74,7 @@ def run_decision(j, say):
         kind = m.get("kind", "chat")
         if any(r["id"] == m["id"] for r in out):
             continue
+        began = time.time()
 
         def say_m(msg, i=i):
             say(f"model {i + 1} of {len(models)}, {msg}" if len(models) > 1 else msg)
@@ -126,6 +127,7 @@ def run_decision(j, say):
              "wrong": sum(1 for k, (_q, w) in enumerate(qs) if w != "low" and sent[k]) if kind == "classify" else -1}
         if isinstance(m.get("npu"), (int, float)):
             r["npu"] = m["npu"]
+        r["took"] = round(time.time() - began, 1)  # loading included (2.9.31): what the app's estimates rest on
         out.append(r)
         partial_keep(j["id"], {"results": list(out)})
     return {"results": out}, f"{sum(1 for r in out if not r.get('error'))} of {len(models)} models tested"
@@ -249,9 +251,11 @@ def run_temperature(j, say):
         def say_m(msg, i=i, m=m):
             say((f"model {i + 1} of {len(models)}, " if len(models) > 1 else "") + f"{m.get('name', m['id'])}: {msg}")
         r = {"id": m["id"], "name": m.get("name", m["id"]), "think": m.get("think", 0.93), "answer": m.get("answer", 0.7), "phases": []}
+        began = time.time()
         try:
             only_loaded(j["id"], [m["id"]], say_m)
             r["phases"] = temp_model(j["id"], m, s, say_m)
+            r["took"] = round(time.time() - began, 1)  # loading included (2.9.31): what the app's estimates rest on
         except (Stopped, NightOver):
             # The model it was on has no verdict: not kept (it is tested from its start when the job goes on).
             raise
@@ -264,7 +268,124 @@ def run_temperature(j, say):
     return {"results": out}, f"{sum(1 for r in out if not r.get('error'))} of {len(models)} models tested"
 
 
-RUNNERS = {"temperature": run_temperature, "decision": run_decision, "speed": run_speed, "quality": run_quality, "image": run_image, "video": run_video,
+def npu_mem():
+    """(used MB, total MB) of the NPU's memory as the Tiiny measures it, or None when it doesn't say."""
+    try:
+        s = tiiny("/api/v1/npu/status", timeout=10, retries=False)
+        dev = s["devices"][0] if isinstance(s.get("devices"), list) and s.get("devices") else {}
+        used, total = dev.get("mem_used_mb"), dev.get("mem_total_mb")
+        if isinstance(used, (int, float)) and isinstance(total, (int, float)) and total:
+            return float(used), float(total)
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
+MEM_EVERY_S = 2   # how often the memory is read while a request of the memory test runs
+MEM_SETTLE_S = 3  # after a load or an unload, before the memory is read
+
+
+class MemPeak:
+    """The highest reading of the NPU's memory while a request runs, read every [MEM_EVERY_S] s on a thread of its own
+    (the request holds this one). 22 Dec 2026: an image model's memory came only while it made an image."""
+
+    def __init__(self):
+        self.peak, self._stop, self._t = None, threading.Event(), None
+
+    def __enter__(self):
+        app = getattr(CTX, "app", "normal")
+
+        def loop():
+            CTX.app = app  # the thread asks the same app's Tiiny
+            while not self._stop.wait(MEM_EVERY_S):
+                m = npu_mem()
+                if m and (self.peak is None or m[0] > self.peak):
+                    self.peak = m[0]
+        self._t = threading.Thread(target=loop, daemon=True)
+        self._t.start()
+        return self
+
+    def __exit__(self, *_exc):
+        self._stop.set()
+        if self._t is not None:
+            self._t.join(timeout=15)
+        return False
+
+
+def mem_model(jid, m, say):
+    """One model's memory, measured with nothing else loaded: the NPU empty, the model loaded, at work twice (the
+    highest reading of each request), and after. The request is the app's (its smallest for the model's kind); a
+    model whose kind has none is measured loaded only. A request the Tiiny refuses leaves the loading figures and
+    says so: nothing is made up."""
+    r = {}
+    only_loaded(jid, [], say)
+    time.sleep(MEM_SETTLE_S)
+    base = npu_mem()
+    if base is None:
+        raise RuntimeError("The Tiiny doesn't report its NPU memory.")
+    r["base"], r["total"] = base
+    began = time.time()
+    only_loaded(jid, [m["id"]], say)
+    r["load_s"] = round(time.time() - began, 1)
+    time.sleep(MEM_SETTLE_S)
+    r["loaded"] = (npu_mem() or (None,))[0]
+    req = m.get("request")
+    if isinstance(req, dict) and isinstance(req.get("path"), str) and req["path"].startswith("/v1/"):
+        for k, word in (("work", "first"), ("work2", "second")):
+            check_stop(jid)
+            say(f"its {word} request")
+            code, raw = 0, b""
+            for attempt in range(4):
+                with MemPeak() as p:
+                    asked = time.time()
+                    code, raw = call("POST", req["path"], req.get("body"), int(req.get("timeout", 900)))
+                    secs = time.time() - asked
+                # "backend fail" for a moment just after a load: asked again, as everywhere.
+                if code < 300 or b"backend fail" not in raw[:2000] or attempt == 3:
+                    break
+                time.sleep(10)
+            if code >= 300:
+                r["refused"] = f"HTTP {code}: " + raw[:200].decode("utf-8", "replace")
+                break
+            now = npu_mem()
+            seen = [x for x in (p.peak, now[0] if now else None) if x is not None]
+            r[k] = max(seen) if seen else None
+            r[k + "_s"] = round(secs, 1)
+        time.sleep(MEM_SETTLE_S)
+        r["after"] = (npu_mem() or (None,))[0]
+    return r
+
+
+def run_memory(j, say):
+    """The memory test (2.9.31): each model alone on the NPU in turn; the readings go back, the app reckons."""
+    s = j["spec"]
+    models = [m for m in (s.get("models") or []) if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"]]
+    out = [r for r in partial_of(j["id"]).get("results") or [] if isinstance(r, dict) and r.get("id") and not r.get("error")]
+    done = {r["id"] for r in out}
+    for i, m in enumerate(models):
+        check_stop(j["id"])
+        if m["id"] in done:
+            continue
+
+        def say_m(msg, i=i, m=m):
+            say((f"model {i + 1} of {len(models)}, " if len(models) > 1 else "") + f"{m.get('name', m['id'])}: {msg}")
+        r = {"id": m["id"], "name": m.get("name", m["id"])}
+        began = time.time()
+        try:
+            r.update(mem_model(j["id"], m, say_m))
+        except (Stopped, NightOver):
+            raise
+        except Exception as e:  # noqa: BLE001
+            check_stop(j["id"], False)
+            log(f"Memory test, {m.get('name')}: {e}")
+            r["error"] = str(e)[:300]
+        r["took"] = round(time.time() - began, 1)
+        out.append(r)
+        partial_keep(j["id"], {"results": list(out)})
+    return {"results": out}, f"{sum(1 for r in out if not r.get('error'))} of {len(models)} models measured"
+
+
+RUNNERS = {"memory": run_memory, "temperature": run_temperature, "decision": run_decision, "speed": run_speed, "quality": run_quality, "image": run_image, "video": run_video,
            "music": run_music, "speech": run_speech, "chat": run_chat}
 
 

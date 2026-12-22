@@ -1,5 +1,5 @@
 """A button with a sign whose word carries something that changes (a number, a name, a time: "Update all (2)",
-"Stop (0:12)") shows it with Labels on "Pictograms only" too (5.8.61): BtnLabel(…, tag = …), the short text that stays
+"Stop (0:12)", or one put together with count(…)) shows it with Labels on "Pictograms only" too (5.8.61): BtnLabel(…, tag = …), the short text that stays
 beside the sign. Where the same is already said right beside the button, the call carries /* shown beside: … */ instead.
 Fails the build for a BtnLabel with a sign, a "$" in its word and neither."""
 import pathlib
@@ -19,10 +19,35 @@ def main():
             if src[max(0, m.start() - 4):m.start()] == "fun ":
                 continue
             args, _ = call_span(src, m.start())
-            word = re.match(r'\(\s*(?:/\*.*?\*/\s*)?"((?:[^"\\]|\\.)*)"', args, re.S)
-            if not word or "$" not in word.group(1).replace("\\$", ""):
+            # The word: the first argument whole (5.8.88). It was only looked at when it began with a text holding "$",
+            # so a word put together with count(…) ("Temperature test: " + count(n, "model")) went by unseen.
+            first, depth, quote, i = "", 0, False, 1
+            while i < len(args):
+                ch = args[i]
+                if quote:
+                    if ch == "\\":
+                        first += args[i:i + 2]
+                        i += 2
+                        continue
+                    quote = ch != '"'
+                elif ch == '"':
+                    quote = True
+                elif ch in "([{":
+                    depth += 1
+                elif ch in ")]}":
+                    if depth == 0:
+                        break
+                    depth -= 1
+                elif ch == "," and depth == 0:
+                    break
+                first += ch
+                i += 1
+            if "$" not in first.replace("\\$", "") and "count(" not in first:
                 continue
-            rest = args[word.end():]
+            word = re.search(r'"((?:[^"\\]|\\.)*)"', first)
+            if not word:
+                continue
+            rest = args[i:]
             sign = "symbol =" in rest or "icon =" in rest or re.match(r"\s*,\s*[A-Za-z_.]*(Icons?\b|Icon\b)", rest)
             if not sign or "tag =" in rest or "/* shown beside" in args:
                 continue

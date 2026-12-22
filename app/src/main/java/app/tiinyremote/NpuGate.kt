@@ -32,13 +32,17 @@ object NpuGate {
     /** How many requests are writing right now (2 or more: models working side by side). */
     val count get() = working.get()
 
-    /** Runs a request that has a model at work (a chat answer, a creation…). */
-    fun <T> work(block: () -> T): T {
-        working.incrementAndGet()
+    /**
+     * Runs a request that has a model at work (a chat answer, a creation…). [model]: whose request it is, where the
+     * caller knows (5.8.88): the NPU's memory is watched meanwhile, for what the model really takes (MemLearn).
+     */
+    fun <T> work(model: String? = null, block: () -> T): T {
+        val watched = MemLearn.begin(model, working.incrementAndGet() == 1)
         try {
             return block()
         } finally {
             working.decrementAndGet()
+            MemLearn.end(watched)
         }
     }
 

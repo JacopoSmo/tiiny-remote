@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.88" to listOf(
+            Item("🧠", "Memory test", "What a model really takes of the NPU's memory: alone on the NPU, read empty, loaded, at work and after. What is found counts from then on.", "test", "Test"),
+            Item("⏳", "Test times are measured", "Every estimate is the sum over the models you ticked, from what their tests really took, and says how many are measured.", "test", "Test"),
+            Item("▶", "One start for every test", "The wide ▶ with 📊 and ⓘ beside it, 🌙 Tonight under it; the Decision test's button follows Labels.", "test", "Test"),
+            Item("🔒", "The VPN isn't asked for at home", "The app looks again whether you're home before it asks WireGuard once more.", "settings", "Settings"),
+        ),
         "5.8.87" to listOf(
             Item("🎓", "The Test page tidied", "No fixed model names or old figures in \"Which model for what?\", start buttons that follow Labels, one time estimate, one dash.", "test", "Test"),
             Item("✦", "New Quality set says what it will write", "With no results yet the button stayed lit and nothing said what a tap would do.", "test", "Test"),

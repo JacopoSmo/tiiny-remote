@@ -447,7 +447,7 @@ internal fun SystemTestSection(s: UiState, vm: MainViewModel, st: StudioViewMode
         }
         if (report.running) DangerButton("Stop", { st.tests.stopSystemTest() }, Modifier.padding(start = 8.dp), symbol = "■", note = "Ends the system test now; the checks done so far stay in the list")
         androidx.compose.material3.IconButton(onClick = { info = true }, modifier = Modifier.hint("What the system test checks")) {
-            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the system test checks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(androidx.compose.material.icons.Icons.Filled.Info, contentDescription = "What the system test checks", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     if (info) SystemTestInfo { info = false }

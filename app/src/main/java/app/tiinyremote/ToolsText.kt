@@ -85,6 +85,10 @@ fun Tools.rerank(c: DeviceClient, store: ResultStore, model: String, query: Stri
  * Asks a classification model typed questions about a text (POST /v1/systemone): yes/no ("noul"),
  * pick one ("choice") or a score on a scale ("score"). The answers are probabilities, not generated text.
  */
+/** A score level's name: the Tiiny's own ([said]), else the level at that place in [levels] (counted from 0), else its number. */
+internal fun scoreLevel(key: String, said: String, levels: List<String>): String =
+    said.ifBlank { key.toIntOrNull()?.let { levels.getOrNull(it) } ?: key }
+
 fun Tools.classify(c: DeviceClient, store: ResultStore, model: String, state: String, questions: List<Question>, p: Progress): ResultEntry {
     p.update("Classifying", null)
     val qs = JSONObject()
@@ -128,11 +132,16 @@ fun Tools.classify(c: DeviceClient, store: ResultStore, model: String, state: St
                 else -> {
                     val sc = a.optDouble("score", Double.NaN)
                     val levels = q.options
-                    // The Tiiny's answer as it came (5.8.87): nothing written down says which scale the score is on
-                    // (0 to 1, or 0 to the number of levels less one), and the level named beside it depends on that.
-                    ApiLog.add("Classify, a score question with ${levels.size} levels: the Tiiny answered ${a.toString().take(300)}", "Create")
+                    // The scale (seen 22 Dec 2026 with the log line 5.8.87 added for it): 0 to the number of levels less one.
                     val nearest = if (sc.isNaN()) null else levels.getOrNull(Math.round(sc).toInt())
                     append("   ${if (sc.isNaN()) "(no answer)" else "%.2f".format(java.util.Locale.ENGLISH, sc)}${nearest?.let { " ≈ $it" } ?: ""}\n")
+                    // How likely each level is (5.8.88), as for a pick-one question. The Tiiny counts the levels from 0 and
+                    // names them itself ("legend"); seen 22 Dec 2026: 2.67 of 0 to 3, with 73% for the top level.
+                    a.optJSONObject("probabilities")?.let { pr ->
+                        val legend = a.optJSONObject("legend")
+                        pr.keys().asSequence().map { it to pr.optDouble(it) }.filter { !it.second.isNaN() }.sortedBy { it.first.toIntOrNull() ?: Int.MAX_VALUE }
+                            .forEach { (k, v) -> append("   · ${scoreLevel(k, legend?.optString(k).orEmpty(), levels)}: ${pct(v)}\n") }
+                    }
                 }
             }
         }

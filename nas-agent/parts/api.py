@@ -187,6 +187,7 @@ class Handler(BaseHTTPRequestHandler):
             STATUS_SEEN[CTX.app] = err
             return self.reply(200, {"version": VERSION, "features": FEATURES, "automations": len(config().get("automations", [])),
                                     "tiiny_ok": not err, "tiiny_error": err, "app": CTX.app, "encrypted": self.encrypted(),
+                                    "memory": mem_learnt(),
                                     "running": sorted(r.split(":", 1)[1] for r in list(RUNNING) if r.startswith(CTX.app + ":")),
                                     "jobs": sum(1 for j in jobs_all() if j.get("app", "normal") == CTX.app and j.get("status") in ("queued", "running"))})
         if path == "/backups":

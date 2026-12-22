@@ -217,11 +217,27 @@ internal fun MainViewModel.switchVpn(up: Boolean, reason: String?) {
         // WireGuard asleep in the background may miss the first command: send it up to three times.
         var done = false
         val before = Vpn.addresses(app)
+        // Asked to come on because you seemed away: before every further ask, is this home after all? 22 Dec 2026,
+        // 07:04:07: the phone had just woken, the app took it for away and asked; a second later it reached the Tiiny
+        // at home, and went on asking for 41 seconds, opened WireGuard and reported a failure.
+        var homeAgain = false
+        fun home() = up && reason != null && runCatching { Vpn.onHomeNetwork(app, st.tiinyUrl, st.tiinyUrlAlt) }.getOrNull() == true
         for (attempt in 1..3) {
-            if (attempt > 1) log("  No reaction from WireGuard yet, asking again ($attempt/3)…")
+            if (attempt > 1) {
+                if (home()) { homeAgain = true; break }
+                log("  No reaction from WireGuard yet, asking again ($attempt/3)…")
+            }
             Vpn.setTunnel(app, st.wgTunnel, up)
             done = waitForVpn(up, before, seconds = 5)
             if (done) break
+        }
+        if (!done && !homeAgain && home()) homeAgain = true
+        if (homeAgain) {
+            _state.update { it.copy(vpn = it.vpn.copy(switching = false)) }
+            updateVpnStatus()
+            log("You're on your home network after all: the VPN isn't needed, WireGuard is left alone.")
+            refresh()
+            return@launch
         }
         // WireGuard is asleep: wake it by opening it, ask once more, then come back here.
         if (!done) {

@@ -208,6 +208,8 @@ data class DecisionRecord(
     val answered: Int = 0,
     /** How it was asked ([DecisionTest.METHOD]): results of another way stand apart, they don't compare. */
     val v: Int = 1,
+    /** How long the model's test took, loading included (seconds; NaN before 5.8.88): what the estimates rest on. */
+    val took: Double = Double.NaN,
 ) {
     val current get() = v >= DecisionTest.METHOD || kind == "classify"
 
@@ -222,13 +224,13 @@ data class DecisionRecord(
 
     fun json(): JSONObject = JSONObject().put("at", at).put("id", id).put("name", name).put("kind", kind).put("right", right)
         .put("asked", asked).put("failed", failed).put("easy", easySent).put("wrong", wrongSent).put("by", by).put("answered", answered).put("v", v)
-        .apply { if (!medianSec.isNaN()) put("median", medianSec); if (!npu.isNaN()) put("npu", npu) }
+        .apply { if (!medianSec.isNaN()) put("median", medianSec); if (!npu.isNaN()) put("npu", npu) }.putNum("took", took)
 
     companion object {
         fun from(o: JSONObject) = DecisionRecord(
             o.optLong("at"), o.optString("id"), o.optString("name"), o.optString("kind", "chat"), o.optInt("right"),
             o.optInt("asked", DecisionTest.QUESTIONS.size), o.optDouble("median"), o.optInt("failed"), o.optDouble("npu"),
-            o.optInt("easy", -1), o.optInt("wrong", -1), o.optString("by", "phone"), o.optInt("answered", 0), o.optInt("v", 1),
+            o.optInt("easy", -1), o.optInt("wrong", -1), o.optString("by", "phone"), o.optInt("answered", 0), o.optInt("v", 1), o.optDouble("took"),
         )
     }
 }

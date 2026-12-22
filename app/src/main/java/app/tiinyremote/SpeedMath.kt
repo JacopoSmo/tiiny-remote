@@ -57,6 +57,8 @@ data class SpeedRecord(
     val bigDecode: Double = Double.NaN, val bigCodeDecode: Double = Double.NaN,
     /** What may have skewed it ("NPU fault", "hot: 83 °C"); blank: nothing seen. */
     val note: String = "",
+    /** How long the pair's test took (seconds; on the NAS with loading; NaN before 5.8.88). */
+    val took: Double = Double.NaN,
 ) {
     fun json(): JSONObject = JSONObject().put("at", at).put("big", big).put("small", small).put("runs", runs)
         .putNum("big_rate", bigRate).putNum("small_rate", smallRate).putNum("both", bothGain).putNum("helper", helperGain).put("outliers", outliers)
@@ -70,6 +72,7 @@ data class SpeedRecord(
             if (!bigCodeRate.isNaN()) put("big_code_rate", bigCodeRate)
             if (!bigDecode.isNaN()) put("big_decode", bigDecode)
             if (!bigCodeDecode.isNaN()) put("big_code_decode", bigCodeDecode)
+            putNum("took", took)
         }
 
     companion object {
@@ -78,7 +81,7 @@ data class SpeedRecord(
             o.optDouble("big_rate"), o.optDouble("small_rate"), o.optDouble("both"), o.optDouble("helper"), o.optInt("outliers"),
             o.optDouble("small_job"), o.optDouble("big_job"), o.optDouble("prefix_cold"), o.optDouble("prefix_same"),
             o.optString("by", "phone").ifBlank { "phone" }, note = o.optString("note"), bigCodeRate = o.optDouble("big_code_rate"),
-            bigDecode = o.optDouble("big_decode"), bigCodeDecode = o.optDouble("big_code_decode"),
+            bigDecode = o.optDouble("big_decode"), bigCodeDecode = o.optDouble("big_code_decode"), took = o.optDouble("took"),
         )
 
         /**

@@ -240,7 +240,7 @@ fun ClearX(visible: Boolean, onClear: () -> Unit, modifier: Modifier = Modifier,
         onClick = { if (armed) { armed = false; onClear() } else armed = true },
         modifier = modifier.hint(what.replaceFirstChar { it.uppercase() } + " (tap twice)"),
     ) {
-        androidx.compose.material3.Icon(
+        Icon(
             androidx.compose.material.icons.Icons.Filled.Close,
             contentDescription = if (armed) "Tap again to $what" else what.replaceFirstChar { it.uppercase() },
             tint = if (armed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

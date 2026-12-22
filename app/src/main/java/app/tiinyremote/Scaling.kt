@@ -218,7 +218,7 @@ fun MenuTop(title: String, onClose: () -> Unit) {
     ) {
         Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
         androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close the list")) {
-            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close the list")
+            Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close the list")
         }
     }
 }

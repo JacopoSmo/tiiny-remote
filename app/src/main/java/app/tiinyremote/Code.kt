@@ -689,7 +689,7 @@ private fun WebPreview(file: java.io.File, onToBox: (String) -> Unit, onClose: (
                             ApiLog.add("Code: couldn't open the page in the browser: ${e.message}", "Code", isProblem = true)
                         }
                     }) { BtnLabel("Open in Chrome", symbol = "🌐", tag = "Chrome", note = "The page in Chrome, served only to this phone: camera, microphone and the rest work there. It loads from the sites you allowed for previews, as in here") }
-                    androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close")) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
+                    androidx.compose.material3.IconButton(onClick = onClose, modifier = Modifier.hint("Close")) { Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "Close") }
                 }
                 // Sites the page tried to load from, not allowed yet: allowed here once, then the page loads again.
                 val waiting by SiteConsent.waiting.collectAsState()

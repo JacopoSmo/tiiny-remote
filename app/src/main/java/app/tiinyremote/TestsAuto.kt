@@ -94,7 +94,7 @@ fun Tests.autoTests(models: List<ModelInfo>, nightOn: Boolean, asked: Boolean = 
             // One of ours already waiting or running: nothing new until it's done.
             // A test of ours waiting, running, or done with its results not yet in the app: nothing new until
             // they're in (Gaps at 07:39 sent 8 Reference tests again whose new results came in 3 minutes later).
-            jobs.firstOrNull { it.kind in setOf("quality", "speed", "decision", "temperature") && (it.active || it.status == "done") }?.let { j ->
+            jobs.firstOrNull { it.kind in setOf("quality", "speed", "decision", "temperature", "memory") && (it.active || it.status == "done") }?.let { j ->
                 // Said once per waiting job, not every 10 minutes.
                 if (autoWaitSaid != j.id) ApiLog.add(
                     "Tests by themselves: \"${j.title}\" " + (if (j.active) "is queued or running on the NAS" else "is done; its results aren't in the app yet") +
@@ -351,6 +351,8 @@ fun Tests.keepQuality(
     setIncomplete((if (gapTest) emptyList() else listOf(LastQuality(raw, at, by))) + _incomplete.value.filter { it.at != replaces })
     // Tried by Gaps and still missing something: the same test, so Gaps doesn't try it again every night.
     if (replaces > 0 && json("gaps_tried").has("inc:$replaces")) prefs.edit().putString("gaps_tried", json("gaps_tried").put("inc:$at", at).toString()).apply()
+    // What a task's answer takes each model (5.8.88): the seconds the records carry, kept apart from the results.
+    for (r in recs) TestTime.note(app, TestTime.qualityKind(r.set), r.model, r.secs)
     prefs.edit().putString("quality_history", JSONArray(list.map { it.json() }).toString()).apply()
     _qualityHistory.value = list
     noteOs("quality")
@@ -454,6 +456,8 @@ internal fun Tests.grade(c: DeviceClient, judge: String, prompt: String, title: 
     val first = done.content
     // Measured, to set GRADE_ROOM from what grading really takes: time, thinking, and whether it hit the cap.
     val secs = ((System.nanoTime() - t0) / 1e9).toLong()
+    // What grading one answer takes this grader (5.8.88), under the name its records carry, as the NAS notes it.
+    TestTime.note(app, "grade", (installedModels + knownModels).firstOrNull { it.id == judge }?.testKey ?: judge, secs.toDouble() / answers.coerceAtLeast(1))
     val empty = first.withoutThinking().isBlank()
     ApiLog.add(
         "Quality test: grading $title: ${secs / 60} min ${secs % 60} s, ${(done.reasoning.length + first.length) / 1000}k characters" +
