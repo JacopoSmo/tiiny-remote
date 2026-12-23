@@ -36,7 +36,7 @@ import org.json.JSONObject
  * Temperature test (5.8.27): what a looser temperature for thinking and a tighter one for the answer cost and
  * bring on this Tiiny. A request carries one temperature, so the real split takes two requests: think, stop at the
  * end of the thinking, then write the answer. The test asks one small sum three ways, once after a short and once
- * after a long conversation, and times them:
+ * after a long conversation, and (5.8.101) a longer task with several steps the same three ways, and times them:
  *  - one request, as today (the thinking temperature throughout);
  *  - split, continued: the second request starts the answer with the thinking already in it (needs the Tiiny to
  *    continue a started answer);
@@ -55,13 +55,36 @@ object TempTest {
         "less than Anna. How much does Ben pay? Give the amount in francs on the last line."
 
     /** Ben pays 19.52 (5x − 10 = 87.60). */
-    fun right(answer: String) = Regex("19[.,]52").containsMatchIn(answer)
+    fun right(answer: String) = Regex(RIGHT).containsMatchIn(answer)
+    const val RIGHT = "19[.,]52"
+
+    /**
+     * The longer task (5.8.101): four steps, and an answer that explains them, so the thinking and the answer are
+     * both long enough for their temperatures to matter. One sum said little: every model got it right every way.
+     */
+    const val QUESTION_2 = "A workshop makes chairs and tables. A chair takes 3 hours of work and a table takes 5 hours. Last week the " +
+        "workshop worked 61 hours and made 15 pieces in all. A chair sells for 80 francs and a table for 140 francs. The materials cost " +
+        "25 francs for a chair and 45 francs for a table, and each hour of work costs the workshop 15 francs. What was last week's " +
+        "profit in francs? Explain each step briefly, then give the amount on the last line."
+
+    /**
+     * 230: 7 chairs and 8 tables (c + t = 15, 3c + 5t = 61); sold for 560 + 1,120 = 1,680; materials 175 + 360 = 535;
+     * work 61 × 15 = 915; 1,680 − 535 − 915 = 230. None of the steps' own figures holds "230".
+     */
+    const val RIGHT_2 = "(?<![\\d.,'’])230(?![\\d'’]|[.,]\\d)"
+    fun right2(answer: String) = Regex(RIGHT_2).containsMatchIn(answer)
 
     /** About 20,000 characters of harmless notes before the question: what a long chat costs to read again. */
     fun filler(): String = (1..260).joinToString(" ") { "Note $it: the delivery for stand $it comes on day ${it % 28 + 1} with ${it * 3 % 17 + 2} crates." }
 
     const val SHORT = "Short question"
     const val LONG = "Long conversation (about 20,000 characters before the question)"
+    const val HARD = "Longer task (several steps)"
+
+    /** What is asked: a name, whether the long conversation comes first, the question, and its right answer (a pattern). */
+    class Task(val name: String, val long: Boolean, val question: String, val right: String)
+
+    val TASKS = listOf(Task(SHORT, false, QUESTION, RIGHT), Task(LONG, true, QUESTION, RIGHT), Task(HARD, false, QUESTION_2, RIGHT_2))
     const val HANDOVER_HEAD = "\n\nYour reasoning so far:\n"
     const val HANDOVER_TAIL = "\n\nGive the final answer now."
 
@@ -82,7 +105,7 @@ object TempTest {
     class Phase(val name: String, val one: Run?, val a: Run? = null, val b: Run? = null, val h: Run? = null)
 
     /** One request, timed by the clock. [stopAtThink]: asked to end where the thinking ends; cut here if it writes on. */
-    private fun ask(c: DeviceClient, model: String, mode: String, messages: JSONArray, temp: Double, think: Boolean, stopped: () -> Boolean, stopAtThink: Boolean = false, more: (JSONObject) -> Unit = {}): Run {
+    private fun ask(c: DeviceClient, model: String, mode: String, messages: JSONArray, temp: Double, think: Boolean, stopped: () -> Boolean, stopAtThink: Boolean = false, ok: String = RIGHT, more: (JSONObject) -> Unit = {}): Run {
         val body = JSONObject().put("model", model).put("messages", messages).put("stream", true).put("max_tokens", 6000)
         Tools.thinking(body, mode, think)
         Tools.sampling(body, model, think)
@@ -93,7 +116,7 @@ object TempTest {
         val t0 = System.nanoTime()
         return try {
             val d = c.streamChat(body, { text, _ -> if (text.isNotBlank()) wrote = true }, { stopped() || (stopAtThink && wrote) })
-            Run((System.nanoTime() - t0) / 1e9, right(d.content), reasoning = d.reasoning, prompt = d.promptTokens, cached = d.cachedTokens,
+            Run((System.nanoTime() - t0) / 1e9, Regex(ok).containsMatchIn(d.content), reasoning = d.reasoning, prompt = d.promptTokens, cached = d.cachedTokens,
                 thought = d.reasoning.length > 200, why = if (stopAtThink && wrote) "wrote on" else null)
         } catch (e: Exception) {
             Run((System.nanoTime() - t0) / 1e9, false, why = e.message ?: e.javaClass.simpleName)
@@ -112,23 +135,25 @@ object TempTest {
     fun measure(c: DeviceClient, model: ModelInfo, think: Double, answer: Double, stopped: () -> Boolean, step: (String) -> Unit): List<Phase> {
         val mode = Tools.thinkingMode(c, model.id)
         val out = ArrayList<Phase>()
-        for ((name, before) in listOf(SHORT to "", LONG to filler() + "\n\n")) {
+        for (task in TASKS) {
             if (stopped()) break
-            val q = before + QUESTION
+            val name = task.name
+            val ok = task.right
+            val q = (if (task.long) filler() + "\n\n" else "") + task.question
             step("$name: one request…")
-            val one = ask(c, model.id, mode, JSONArray().put(user(q)), think, think = true, stopped = stopped)
+            val one = ask(c, model.id, mode, JSONArray().put(user(q)), think, think = true, stopped = stopped, ok = ok)
             if (stopped()) break
             if (one.why != null) { out += Phase(name, one); continue }
             step("$name: thinking alone…")
-            val a = ask(c, model.id, mode, JSONArray().put(user(q)), think, think = true, stopped = stopped, stopAtThink = true)
+            val a = ask(c, model.id, mode, JSONArray().put(user(q)), think, think = true, stopped = stopped, stopAtThink = true, ok = ok)
             if (stopped()) { out += Phase(name, one); break } // a request cut by Stop says nothing
             if ((a.why != null && a.why != "wrote on") || !a.reasoned) { out += Phase(name, one, a); continue }
             step("$name: the answer, continued…")
             val b = ask(c, model.id, mode, JSONArray().put(user(q)).put(JSONObject().put("role", "assistant").put("content", "<think>\n${a.reasoning.trim()}\n</think>\n\n")),
-                answer, think = true, stopped = stopped) { it.put("continue_final_message", true).put("add_generation_prompt", false) }
+                answer, think = true, stopped = stopped, ok = ok) { it.put("continue_final_message", true).put("add_generation_prompt", false) }
             if (stopped()) { out += Phase(name, one, a); break }
             step("$name: the answer, handed over…")
-            val h = ask(c, model.id, mode, JSONArray().put(user(q + HANDOVER_HEAD + a.reasoning.trim() + HANDOVER_TAIL)), answer, think = false, stopped = stopped)
+            val h = ask(c, model.id, mode, JSONArray().put(user(q + HANDOVER_HEAD + a.reasoning.trim() + HANDOVER_TAIL)), answer, think = false, stopped = stopped, ok = ok)
             if (stopped()) { out += Phase(name, one, a, b); break }
             out += Phase(name, one, a, b, h)
         }
@@ -147,6 +172,9 @@ object TempTest {
         var prompt = -1
         val extra = HashMap<String, Double>()
         val alone = HashMap<String, Double>()
+        // How many of the conversations each way got right (5.8.101), over those asked all three ways.
+        var asked3 = 0
+        val rights = IntArray(3)
         for (p in phases) {
             val one = p.one ?: continue
             if (one.why != null) { lines += "${p.name}: the request failed (${one.why})."; continue }
@@ -167,7 +195,12 @@ object TempTest {
             lines += "${p.name}: one request ${secs(one.seconds)} (${if (one.right) "right" else "wrong"}) · " +
                 part("split, continued", b, a.seconds + b.seconds) + " · " + part("split, handed over", h, a.seconds + h.seconds)
             if (took) extra[p.name] = a.seconds + b.seconds - one.seconds
+            asked3++
+            if (one.right) rights[0]++
+            if (b.right && b.why == null) rights[1]++
+            if (h.right && (h.why == null || h.why == "wrote on")) rights[2]++
         }
+        if (asked3 > 1) lines += "Right answers: one request ${rights[0]} of $asked3 · split, continued ${rights[1]} of $asked3 · split, handed over ${rights[2]} of $asked3."
         if (stopped) lines += "Stopped before the end."
         stops?.let { lines += "Stops at the end of the thinking when asked: " + if (it) "yes" else "no (it wrote on, and was cut off here; the Tiiny may finish that answer by itself first)" }
         continues?.let { lines += "Continues a started answer: " + if (it) "yes" else "no ($whyNot)" }
@@ -181,12 +214,14 @@ object TempTest {
         lines += when (verdict) {
             "stopped" -> "No verdict: the test was stopped."
             "works" -> "The split works on this Tiiny" + (extra.values.maxOrNull()?.let { "; it added at most ${secs(maxOf(0.0, it))} here" } ?: "") +
-                ". One sum says little about quality: the times and the two yes are what counts."
+                ". A few sums say little about quality: the times and the two yes are what counts."
             "no" -> "The real split isn't possible on this Tiiny as it is; \"handed over\" works anywhere, at the times above."
             else -> "No verdict: the test didn't get far enough."
         }
         return TempRecord(at, id, name, StateLine.tiinyOs.orEmpty(), think, answer, verdict, stops, continues,
-            alone[SHORT] ?: Double.NaN, extra[SHORT] ?: Double.NaN, alone[LONG] ?: Double.NaN, extra[LONG] ?: Double.NaN, cached, prompt, lines.joinToString("\n"), by)
+            alone[SHORT] ?: Double.NaN, extra[SHORT] ?: Double.NaN, alone[LONG] ?: Double.NaN, extra[LONG] ?: Double.NaN, cached, prompt, lines.joinToString("\n"), by,
+            oneHard = alone[HARD] ?: Double.NaN, addHard = extra[HARD] ?: Double.NaN,
+            rights = if (asked3 > 0) "${rights[0]}/${rights[1]}/${rights[2]} of $asked3" else "")
     }
 
     /** What the NAS agent needs to ask exactly as the app does (agent 2.9.9). */
@@ -195,8 +230,10 @@ object TempTest {
             val own = Sampling.own(m.id) ?: Sampling.LONG
             JSONObject().put("id", m.id).put("name", m.name).put("think", own.think).put("answer", own.answer)
         }))
-        .put("question", QUESTION).put("right", "19[.,]52").put("filler", filler())
+        .put("question", QUESTION).put("right", RIGHT).put("filler", filler())
         .put("phases", JSONArray(listOf(SHORT, LONG))).put("handover_head", HANDOVER_HEAD).put("handover_tail", HANDOVER_TAIL)
+        // Agent 2.9.40 asks these, the longer task among them; an older one asks the two conversations above.
+        .put("tasks", JSONArray(TASKS.map { JSONObject().put("name", it.name).put("long", it.long).put("question", it.question).put("right", it.right) }))
 
     /** The NAS agent's measurements into records. */
     fun fromNas(res: JSONObject, at: Long): List<TempRecord> {
@@ -233,12 +270,16 @@ data class TempRecord(
     val cached: Int, val prompt: Int, val report: String, val by: String = "phone",
     /** How long the model's test took, loading included (seconds; NaN before 5.8.88). */
     val took: Double = Double.NaN,
+    /** The longer task (5.8.101): one request's seconds and what the split added; NaN: not asked or not measured. */
+    val oneHard: Double = Double.NaN, val addHard: Double = Double.NaN,
+    /** Right answers one request / continued / handed over, "3/2/3 of 3"; blank: not counted (before 5.8.101). */
+    val rights: String = "",
 ) {
     val works get() = when (verdict) { "works" -> "yes"; "no" -> "no"; "stopped" -> "stopped"; else -> "—" }
 
     fun line() = "$name" + (if (os.isNotBlank()) " (TiinyOS $os)" else "") + ": the split " + when (verdict) {
-        "works" -> "works" + listOf("short" to addShort, "long" to addLong).filter { !it.second.isNaN() }
-            .joinToString("") { (k, v) -> ", ${if (v >= 0) "+" else "−"}${Math.round(Math.abs(v))} s after a $k conversation" }
+        "works" -> "works" + listOf("after a short conversation" to addShort, "after a long conversation" to addLong, "on the longer task" to addHard).filter { !it.second.isNaN() }
+            .joinToString("") { (k, v) -> ", ${if (v >= 0) "+" else "−"}${Math.round(Math.abs(v))} s $k" } + (if (rights.isBlank()) "" else "; right $rights")
         "no" -> "isn't possible (stops where asked: ${yn(stops)}; continues a started answer: ${yn(continues)})"
         "stopped" -> "wasn't judged: the test was stopped"
         else -> "wasn't judged: the test didn't get far enough"
@@ -248,6 +289,7 @@ data class TempRecord(
         .put("prompt", prompt).put("report", report).put("by", by).apply {
             putNum("think", think); putNum("answer", answer); putNum("one_short", oneShort); putNum("add_short", addShort)
             putNum("one_long", oneLong); putNum("add_long", addLong); putNum("took", took)
+            putNum("one_hard", oneHard); putNum("add_hard", addHard); if (rights.isNotBlank()) put("rights", rights)
             stops?.let { put("stops", it) }; continues?.let { put("continues", it) }
         }
 
@@ -259,6 +301,7 @@ data class TempRecord(
             if (o.has("stops")) o.optBoolean("stops") else null, if (o.has("continues")) o.optBoolean("continues") else null,
             o.optDouble("one_short"), o.optDouble("add_short"), o.optDouble("one_long"), o.optDouble("add_long"),
             o.optInt("cached", -1), o.optInt("prompt", -1), o.optString("report"), o.optString("by", "phone"), o.optDouble("took"),
+            o.optDouble("one_hard"), o.optDouble("add_hard"), o.optString("rights"),
         )
     }
 }
@@ -356,7 +399,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
     // Tested on the TiinyOS there now: a model's ✓ in the list.
     val tested = remember(history, osNow) { history.filter { it.os == osNow && it.verdict in setOf("works", "no") }.map { it.id }.toSet() }
     Explain("A looser temperature while a model thinks and a tighter one for its answer helps on long tasks. One request carries " +
-        "one temperature; the real split takes two. This asks one small sum three ways, after a short and a long conversation, " +
+        "one temperature; the real split takes two. This asks one small sum three ways, after a short and a long conversation, and a longer task with several steps, " +
         "and says whether your Tiiny can do the split and what it costs in seconds. A few minutes a model; each is loaded for it.")
     StaleNote(s, t, "temperature")
     var picked by remember(candidates.map { it.id }) {
@@ -430,7 +473,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             // On the NAS the phone needn't see the Tiiny (as for the other tests): the agent asks it.
             enabled = chosen.isNotEmpty() && (nas || s.device == DeviceState.ONLINE),
             modifier = Modifier.whyOff(off((!nas && s.device != DeviceState.ONLINE) to WhyOff.TIINY, chosen.isEmpty() to "Pick models first."))
-                .hint("Asks one sum three ways, twice, and times them; a few minutes a model"),
+                .hint("Asks a sum three ways, twice, then a longer task, and times them; a few minutes a model"),
         ) { BtnLabel(/* shown beside: the Models button above says how many */ "Temperature test: " + count(chosen.size, "model"), symbol = SIGN_PLAY) }
     }) {
         TextButton(onClick = { stats = true }) { BtnLabel("Statistics", symbol = "📊", note = "All temperature results so far, by model and TiinyOS service version") }
@@ -470,7 +513,7 @@ internal fun TempSection(s: UiState, st: StudioViewModel) {
             "One model at a time: Models → ⓘ → Sampling.")
     if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
     running?.let {
-        SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "temperature"); QueueLink() }
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "temperature"); QueueLink() }
         if (Regex("(?i)failed|couldn't|can't|error").containsMatchIn(it)) NextStepButtons(it, analyse = true)
     }
     // The newest report in full (each model's is in the log and in 📊 Statistics → Share).
@@ -531,6 +574,9 @@ internal fun TempStatsDialog(st: StudioViewModel, onClose: () -> Unit) {
                         StatCol("One request", { if (it.oneShort.isNaN()) "—" else "${Math.round(it.oneShort)} s" }, { it.oneShort }, higherBetter = false),
                         StatCol("Split, short", { add(it.addShort) }, { it.addShort }, higherBetter = false),
                         StatCol("Split, long", { add(it.addLong) }, { it.addLong }, higherBetter = false),
+                        StatCol("Longer task", { if (it.oneHard.isNaN()) "—" else "${Math.round(it.oneHard)} s" }, { it.oneHard }, higherBetter = false),
+                        StatCol("Split, task", { add(it.addHard) }, { it.addHard }, higherBetter = false),
+                        StatCol("Right", { it.rights.ifBlank { "—" } }),
                         StatCol("Reused", { if (it.prompt <= 0) "—" else "${it.cached}/${it.prompt}" }),
                         StatCol("Temperatures", { "${Sampling.num(it.think)} / ${Sampling.num(it.answer)}" }),
                         StatCol("Took", { TestTime.took(it.took) }),
@@ -582,7 +628,9 @@ internal fun TempInfo(onClose: () -> Unit) {
                 Text("One small sum with one right answer:", style = MaterialTheme.typography.bodyMedium)
                 Text("\"${TempTest.QUESTION}\" (Right: 19.52.)", style = MaterialTheme.typography.bodySmall)
                 Text("Twice: once by itself, and once after about 20,000 characters of harmless notes (what a long chat costs to " +
-                    "read again). Each time four requests:", style = MaterialTheme.typography.bodyMedium)
+                    "read again). Then a longer task with several steps, where the thinking and the answer are both long:", style = MaterialTheme.typography.bodyMedium)
+                Text("\"${TempTest.QUESTION_2}\" (Right: 230.)", style = MaterialTheme.typography.bodySmall)
+                Text("Each of the three times four requests:", style = MaterialTheme.typography.bodyMedium)
                 for (l in listOf(
                     "One request, as today: the thinking temperature throughout.",
                     "Thinking alone: the same, asked to stop where the thinking ends. If it writes on, it is cut off here.",

@@ -60,6 +60,12 @@ import java.util.Locale
 /** Marks a message about something put in tonight's queue: [QueueLink] goes with it. */
 internal const val QUEUED = "tonight's queue"
 
+/** A test for now, sent behind the one the NAS is running (5.8.101). */
+internal const val QUEUED_BEHIND = "🏠 Queued on the NAS behind the running test"
+
+/** A test's line that says it waits in the NAS's queue: for tonight, or behind a running test. */
+internal fun String.isQueued() = QUEUED in this || QUEUED_BEHIND in this
+
 /** How the NAS job a line waits for is doing right now: running (with its step) or failed; nothing while it waits. */
 @Composable
 internal fun NasJobState(st: StudioViewModel, line: String) {

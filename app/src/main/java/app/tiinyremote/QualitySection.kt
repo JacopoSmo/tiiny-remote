@@ -209,7 +209,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         val say = remember(history, s.models) { t.freshSay(writer, s.models) }
         Text("No installed model has a Quality result yet, so there is no ranking to choose a writer from. $say", style = MaterialTheme.typography.bodySmall)
     }
-    fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (QUEUED in it) { NasJobState(st, "fresh"); QueueLink() } }
+    fresh?.let { SignText(it, style = MaterialTheme.typography.bodySmall); if (it.isQueued()) { NasJobState(st, "fresh"); QueueLink() } }
     // Written on the phone: a stop of its own (it had none; the model wrote on for minutes).
     if (fresh?.startsWith("Writing") == true) StopAsking(
         "writing the new Quality set",
@@ -273,7 +273,7 @@ internal fun QualitySection(s: UiState, st: StudioViewModel) {
         enabled = chosen.isNotEmpty(), modifier = Modifier.whyOff(off(chosen.isEmpty() to "Pick models first.")),
     )
     quality?.let {
-        SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "quality"); QueueLink() }
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "quality"); QueueLink() }
         // A failed test: its likely fix as a button (5.8.21).
         if (Regex("(?i)failed|couldn't|can't|error|stopped").containsMatchIn(it)) NextStepButtons(it, analyse = true)
     }
@@ -386,7 +386,7 @@ internal fun AutoTestSwitches(s: UiState, t: Tests, nas: Boolean, tonight: Boole
     val gapCount = remember(s.models, history, speedLog, freshSets) { t.gaps(s.models).count }
     fun open(set: String) = chats.count { m -> history.none { it.set == set && it.model == m.testKey && !it.average.isNaN() } }
     for ((level, title, text, needsNight) in listOf(
-        Quad(QualityMath.QUICK, "Quick check", "The floor: the Reference's 13 tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
+        Quad(QualityMath.QUICK, "Quick check", "The floor: the Reference's 14 tasks with one right answer, checked by the app. Every chat model once, and again after an update; whenever the Tiiny is free, day or night. ${open(QualityMath.QUICK)} not checked yet.", false),
         Quad(QualityMath.REFERENCE, "Reference", "The 13 fixed tasks (strong or weak; renewed in 5.8.27, so every model owes them once). Models without results run in a night shift with nothing else queued, up to 8 a night. ${open(QualityMath.REFERENCE)} without results.", true),
         Quad("quality", "Quality", freshSets.firstOrNull()?.let { q -> "The current Quality set (the best among the strong). Models without results run in a night shift with nothing else queued, up to 4 a night. ${open(q.id)} without results." }
             ?: "No Quality set yet: ✦ New Quality set above (or once a month by itself with the night shift on).", true),
@@ -600,7 +600,7 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                 )
                 for (task in set.tasks) {
                     Text(task.title, style = MaterialTheme.typography.titleSmall)
-                    PromptBox(task.prompt)
+                    PromptBox(task.prompt + if (task.image.isBlank()) "" else "\n\n[With an image the app draws: the number ${task.image.substringBefore(':')} in large digits and, under it, a row of red squares and blue circles.]")
                     Text(
                         if (task.check.isNotBlank()) "Checked by the app's code (one right answer, no grader): ${task.rubric}" else "What the grader checks: ${task.rubric}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -611,11 +611,13 @@ internal fun QualityTasksInfo(set: QualitySet, onClose: () -> Unit) {
                 PromptBox(QualityMath.GRADE_INTRO.trim() + "\n\n[the task, what a good answer does, then each answer as A, B, C…]\n\n" + QualityMath.GRADE_OUTRO)
                 Text("For a new Quality set, the best model by quality is asked", style = MaterialTheme.typography.titleSmall)
                 PromptBox(QualityMath.freshPrompt(set.tasks))
-                Explain("Three levels. Quick check, the floor: the 13 tasks with one right answer (arithmetic, reasoning, reading code, a tool " +
+                Text("Before its tasks are used, the best other model checks them", style = MaterialTheme.typography.titleSmall)
+                PromptBox(QualityMath.CHECK_HEAD.trim() + "\n[the writer's reply]")
+                Explain("Three levels. Quick check, the floor: the 14 tasks with one right answer (arithmetic, reasoning, reading code, a tool " +
                         "call, a long text, staying on task, saying what isn't there, data extraction, following instructions, a long document, " +
-                        "choosing a tool, no tool fits, conversation memory), checked by the " +
-                        "app's code, so no grader is loaded. Reference: those 13 and 4 graded tasks (summary, translation, code, a German " +
-                        "letter). It was renewed once, in 5.8.27: the first had become too easy and leaned on the grader, and its results stay " +
+                        "choosing a tool, no tool fits, conversation memory, reading an image), checked by the " +
+                        "app's code, so no grader is loaded. Reference: those 14 and 4 graded tasks (summary, translation, code, a German " +
+                        "letter). A model that doesn't see images isn't asked the image task and has no grade for it. It was renewed once, in 5.8.27: the first had become too easy and leaned on the grader, and its results stay " +
                         "under \"until 5.8.26\". It otherwise never changes, so its grades stay comparable over months (strong or weak). Quality: the best model by quality " +
                         "writes 4 harder graded tasks, and the app adds 6 harder ones with one right answer it makes itself, so their " +
                         "answers are right by construction (the best among the strong). A new Quality set replaces the one before: when " +

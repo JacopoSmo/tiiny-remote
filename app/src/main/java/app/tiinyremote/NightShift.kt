@@ -41,6 +41,8 @@ object NightShift {
         kind == "reuse" -> "2.9.32"
         kind == "translate" -> "2.9.38" // the fixed seed (5.8.97)
         kind == "decision" -> "2.9.9" // asks with the question quoted (5.8.28); an older agent would ask the old way
+        // A task with an image (5.8.101): an older agent would ask it without the image, and of models that don't see any.
+        kind == "quality" && spec.optJSONArray("tasks")?.let { a -> (0 until a.length()).any { a.optJSONObject(it)?.has("image") == true } } == true -> "2.9.40"
         kind == "quality" && spec.has("think_room") -> "2.7.9" // twice the room from the start (Gaps' "more room")
         kind == "quality" && spec.optJSONArray("models")?.length() == 0 -> "2.5.9" // grade-only: the grader's own answers
         else -> null
@@ -100,7 +102,7 @@ object NightShift {
             "memory" -> "Memory test: each model alone on the NPU in turn, the NPU's memory read empty, with the model loaded, while its " +
                 "smallest request runs (twice) and after. Everything is unloaded for it; your models come back afterwards:\n" +
                 names(spec.optJSONArray("models")).joinToString("\n") { "• $it" }
-            "temperature" -> "Temperature test: one small sum asked four ways, after a short and a long conversation, to see whether " +
+            "temperature" -> "Temperature test: one small sum asked four ways, after a short and a long conversation, and a longer task the same way, to see whether " +
                 "the Tiiny can think at one temperature and answer at another, and what that costs in time. Each model loaded in turn " +
                 "(the others come back afterwards):\n" + names(spec.optJSONArray("models")).joinToString("\n") { "• $it" }
             "decision" -> "Decision test: ${spec.optJSONArray("questions")?.length() ?: 0} questions with a known depth (Low, Medium, High), " +
@@ -168,6 +170,7 @@ object NightShift {
     // "context" (5.8.31, agent 2.9.12): the model's context window where the Tiiny says it, so a grader's room is
     // never set beyond what its window leaves after the prompt. Older agents ignore it.
     private fun m(x: ModelInfo) = JSONObject().put("id", x.id).put("name", x.testKey).apply { x.contextWindow?.let { put("context", it) } }
+        .put("sees_images", x.seesImages) // agent 2.9.40: a task with an image is asked only of models that see one
 
     fun speedSpec(pairs: List<Pair<ModelInfo, ModelInfo>>, runs: Int): JSONObject = JSONObject()
         .put("runs", runs.coerceIn(1, 5))
@@ -220,8 +223,10 @@ object NightShift {
     }
 
     /** A fresh set of quality tasks, written in the night shift by [judge] (its answer comes back as a chat job's). */
-    fun freshSpec(judge: ModelInfo, prompt: String): JSONObject = JSONObject().put("model", judge.id)
+    fun freshSpec(judge: ModelInfo, prompt: String, checker: ModelInfo? = null): JSONObject = JSONObject().put("model", judge.id)
         .put("system", QualityMath.FRESH_SYSTEM).put("prompt", prompt).put("max_tokens", FRESH_TOKENS).put("thinking", "off")
+        // Agent 2.9.40: a second model checks the tasks in the same job (its reply comes back beside the writer's).
+        .apply { if (checker != null) put("check", JSONObject().put("model", checker.id).put("name", checker.name).put("system", QualityMath.CHECK_SYSTEM).put("head", QualityMath.CHECK_HEAD).put("max_tokens", FRESH_TOKENS).put("seed", QUALITY_SEED)) }
 
     /** The recommendation review's rounds for [model], one question after the other (agent 2.5.11). */
     fun recsSpec(model: ModelInfo, rs: List<Recs.Round>): JSONObject = JSONObject().put("model", model.id)
@@ -372,7 +377,7 @@ object NightShift {
             "quality" -> tests.noteGrading(res.optJSONObject("raw")?.optJSONObject("grade_took")).let { _ -> tests.keepQuality(QualityMath.raw(res.optJSONObject("raw") ?: JSONObject()), "nas", note, replaces = tests.againOf(j.id), ranAt = j.finished, started = j.started.takeIf { it > 0 } ?: j.created, redo = tests.redoOf(j.id)) }
             "chat" -> if (isFresh(j.title)) tests.keepFresh(res.optString("text"), byOf(j.title, "the strongest model"),
                 j.title.substringAfter(" · tasks ", "").substringBefore(" · ").split(',').filter { it.isNotBlank() }.ifEmpty { null },
-                freshFor(ctx, j.id, j.title))
+                freshFor(ctx, j.id, j.title), res.optString("check").takeIf { it.isNotBlank() }, res.optString("check_by"))
             else if (isRecs(j.title)) try {
                 "Recommendations updated on the NAS: " + Recs.fromNas(ctx, j.id, byOf(j.title, "the Tiiny's AI"), res.optJSONArray("texts"), res.optJSONArray("research"))
             } catch (e: MediaException) {

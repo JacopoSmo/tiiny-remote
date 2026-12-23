@@ -468,7 +468,7 @@ internal fun MemorySection(s: UiState, st: StudioViewModel) {
     TonightButton(onClick = { t.memoryOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty(), whyNot = "Pick models first.")
     if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
     running?.let {
-        SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "memory"); QueueLink() }
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "memory"); QueueLink() }
         if (Regex("(?i)failed|couldn't|can't|error").containsMatchIn(it)) NextStepButtons(it, analyse = true)
     }
     if (stats) MemStatsDialog(st) { stats = false }

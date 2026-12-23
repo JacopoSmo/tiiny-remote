@@ -29,15 +29,15 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   models (like d3) answer the same 18 questions on how deeply to think (a chat model gets the question quoted, to rate and not to answer; replies that answer instead are counted; follow-ups are rated with the question before), ranked with those at most 9% of the NPU first
   (a decision model stays loaded); the decision model is chosen there, with "Easy questions to the helper". The
   **system test** checks every connection and setting at once, read-only, with why and what to do for each ✗, and ⬆ where it works and an update is out (the day's first one also writes the models installed and the Store to the log; ■ Stop ends it at once). The
-  tests that the NAS agent can run each have "Runs on": NAS agent or This phone. The
+  tests that the NAS agent can run each have "Runs on": NAS agent or This phone; a second test started for now while the NAS runs one waits there behind it. The
   **reuse check** measures how much of a long prompt the Tiiny doesn't read again when the next request begins the same. A **Translate test** finds the models that really translate well: each translates short fixed texts of four rising levels, and a passage of literary prose in 11 languages, in every direction between up to five of the 19 languages, a grader marks them (its own go to the best other model), and the best three carry "Translates" in Models. **Timings** keeps how long loading, reading, chat answers and images take per model: estimates rest on it, and a clearly slow run is noted. The
   **memory test** measures what a model really takes of the NPU's memory (alone on the NPU: loaded, at work, after; the Tiiny reports no memory for an empty NPU), and the app reckons with it where it is more than the model registers and the model was at work. The
   **temperature test** measures whether thinking and answering as two requests (so each can have its own temperature)
-  costs time on your Tiiny, for up to 12 models in turn, on the phone or the NAS, with statistics per model and TiinyOS service version.
+  costs time on your Tiiny (a small sum after a short and a long conversation, and a longer task with several steps), for up to 12 models in turn, on the phone or the NAS, with statistics per model and TiinyOS service version.
   Every test says at its top when its results are out of date (a model or TiinyOS updated since). The **quality test**: up to 12 models answer the same tasks (a stop keeps the answers and grades finished so far; a missing answer has no grade and is offered again), graded blind by the best
   model by quality so far (its own answers by the second best, also afterwards for an older test). Tasks with one right answer are checked by the app's code; every answer and every grading is asked with a fixed seed, so results repeat (the statistics mark an answer that is word for word the one from last time); a model whose thinking runs out of room gets twice the room, then answers without thinking. Three levels: Quick check (the
-  floor: 13 checked tasks, no grader), Reference (those 13 and 4 graded; fixed, comparable over months; renewed once in
-  5.8.27) and Quality (harder: 4 written by the best model plus 6 the app makes; renewed once a month with the night shift, or when too easy; one of the top 3 can be chosen to write the whole next set or break ties). Switches let the NAS run them by itself:
+  floor: 14 checked tasks, no grader; the image task only for models that see images), Reference (those 14 and 4 graded; fixed, comparable over months; renewed once in
+  5.8.27) and Quality (harder: 4 written by the best model plus 6 the app makes; renewed once a month with the night shift, or when too easy; one of the top 3 can be chosen to write the whole next set or break ties; the writer sees the last results per task, and the best other model checks its tasks before they are used). Switches let the NAS run them by itself:
   the quick check (in the night with the night shift on, else whenever the Tiiny is free), the Reference, Quality, the decision and the temperature test in an empty night shift, and **Gaps** (results
   out of date or incomplete: updated models, another grader, speed pairs with "—" columns, the kept tests' missing
   answers, renewed Quality-set tasks, tasks answered without thinking, asked again with twice the room) when nothing is new. The Reference keeps its grader, so its results compare over months. The Test page's
@@ -70,7 +70,7 @@ the same way [Tiiny Studio](https://github.com/thezolon/tiiny-studio) does.
   🔍 Search the conversation and the project's files; Find a project.
   GitHub: new branches made from the main one, and ⇥ Pull request after a push.
 - **Automate:** agents and processes at set times (news, web, calendar, email via IMAP from up to 5 accounts, read-only; Proton Mail through Proton's Bridge on the NAS), on the phone or
-  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.39; the app says when it's older than the one it comes with). Results can be sorted,
+  around the clock on a NAS with the NAS agent (`nas-agent/`, a small Docker service, 2.9.40; the app says when it's older than the one it comes with). Results can be sorted,
   marked, shared and deleted (Undo), on the NAS too. Connectors: the phone's calendar (⊘ Revoke gives the access back),
   email accounts tested one after another, set-up guides (📜), and the NAS agent's Test listing each encrypted link
   and whether its key exchange is quantum-safe. 🔑 New key gives the agent a new token and certificate; with agent

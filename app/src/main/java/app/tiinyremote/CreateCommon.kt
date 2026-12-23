@@ -513,7 +513,7 @@ internal fun RunPanel(
                     style = MaterialTheme.typography.bodySmall,
                     color = if (job?.status == "failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (QUEUED in it && !doneNow) QueueLink()
+                if (it.isQueued() && !doneNow) QueueLink()
             }
         }
     }

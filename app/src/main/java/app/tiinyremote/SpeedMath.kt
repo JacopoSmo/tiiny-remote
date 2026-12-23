@@ -59,7 +59,16 @@ data class SpeedRecord(
     val note: String = "",
     /** How long the pair's test took (seconds; on the NAS with loading; NaN before 5.8.88). */
     val took: Double = Double.NaN,
+    /**
+     * The long prompt of the repeated-start check (5.8.101): its length in characters (0 before), and the helper's
+     * first word after reading it fresh. With [prefixCold] that is how fast a model reads a long prompt.
+     */
+    val prefixChars: Int = 0, val smallPrefixCold: Double = Double.NaN,
 ) {
+    /** Characters a second the main model read of the long prompt before its first word; NaN: not measured. */
+    val bigReads: Double get() = SpeedMath.reads(prefixChars, prefixCold)
+    val smallReads: Double get() = SpeedMath.reads(prefixChars, smallPrefixCold)
+
     fun json(): JSONObject = JSONObject().put("at", at).put("big", big).put("small", small).put("runs", runs)
         .putNum("big_rate", bigRate).putNum("small_rate", smallRate).putNum("both", bothGain).putNum("helper", helperGain).put("outliers", outliers)
         .put("by", by)
@@ -73,6 +82,8 @@ data class SpeedRecord(
             if (!bigDecode.isNaN()) put("big_decode", bigDecode)
             if (!bigCodeDecode.isNaN()) put("big_code_decode", bigCodeDecode)
             putNum("took", took)
+            if (prefixChars > 0) put("prefix_chars", prefixChars)
+            if (!smallPrefixCold.isNaN()) put("small_prefix_cold", smallPrefixCold)
         }
 
     companion object {
@@ -82,6 +93,7 @@ data class SpeedRecord(
             o.optDouble("small_job"), o.optDouble("big_job"), o.optDouble("prefix_cold"), o.optDouble("prefix_same"),
             o.optString("by", "phone").ifBlank { "phone" }, note = o.optString("note"), bigCodeRate = o.optDouble("big_code_rate"),
             bigDecode = o.optDouble("big_decode"), bigCodeDecode = o.optDouble("big_code_decode"), took = o.optDouble("took"),
+            prefixChars = o.optInt("prefix_chars"), smallPrefixCold = o.optDouble("small_prefix_cold"),
         )
 
         /**
@@ -164,9 +176,18 @@ object SpeedMath {
      */
     fun reuses(p: PrefixCheck): Boolean = p.cold - p.same >= maxOf(0.5, p.cold * 0.4)
 
+    /**
+     * How fast a long prompt is read (5.8.101): its characters over the seconds until the first word, read fresh.
+     * Characters, not tokens: the first word comes before the Tiiny says how many tokens it counted. NaN: not measured.
+     */
+    fun reads(chars: Int, cold: Double): Double = if (chars <= 0 || cold.isNaN() || cold <= 0) Double.NaN else chars / cold
+
+    /** [reads] in words: "1.6k characters/s". */
+    fun readsText(v: Double): String = if (v.isNaN()) "—" else if (v >= 1000) "${f(v / 1000)}k characters/s" else "${Math.round(v)} characters/s"
+
     fun prefixText(p: PrefixCheck): String {
         val k = "${Math.round(p.chars / 1000.0)}k characters"
-        return "Repeated start (${p.model}, $k): first word ${f(p.cold)} s fresh, ${f(p.same)} s the same again, " +
+        return "Repeated start (${p.model}, $k): first word ${f(p.cold)} s fresh (it reads ${readsText(reads(p.chars, p.cold))}), ${f(p.same)} s the same again, " +
             "${f(p.newEnd)} s with a new question: " +
             if (reuses(p)) "the Tiiny reuses what it has read, so long chats start sooner." else "the Tiiny reads everything again each time."
     }
@@ -206,11 +227,13 @@ object SpeedMath {
         fun verdict(l: List<Double>, out: List<Double>) =
             verdictWord(l.average()) + (if (l.size > 1) ", runs ${l.joinToString(" / ") { pct(it) }}" else "") + outText(out) { pct(it) }
         val bigPrefix = raw.prefix.firstOrNull { it.model == raw.bigName }
+        val smallPrefix = raw.prefix.firstOrNull { it.model == raw.smallName }
         val record = SpeedRecord(
             at, raw.bigName, raw.smallName, raw.runs.size, bigRate, smallRate, bothOk.average(), helperOk.average(),
             bigOut.size + smallOut.size + bothOut.size + helperOut.size + smallJobOut.size + bigJobOut.size + codeOut.size, smallJob, bigJob,
             bigPrefix?.cold ?: Double.NaN, bigPrefix?.same ?: Double.NaN, by, bigCodeRate = codeRate,
             bigDecode = bigDecode, bigCodeDecode = codeDecode,
+            prefixChars = (bigPrefix ?: smallPrefix)?.chars ?: 0, smallPrefixCold = smallPrefix?.cold ?: Double.NaN,
         )
         val faster = (smallRate / bigRate - 1) * 100
         val pages = if (smallRate >= bigRate * PAGE_RULE)
@@ -355,6 +378,17 @@ data class PairStats(
     var draftGainOf: Double = Double.NaN
         private set
 
+    /**
+     * The long prompt (5.8.101): the main model's first word after reading it fresh (seconds), and how fast the main
+     * model and the helper read it (characters a second). Each per test, then averaged; NaN: not measured.
+     */
+    var longStart: Double = Double.NaN
+        private set
+    var bigReads: Double = Double.NaN
+        private set
+    var smallReads: Double = Double.NaN
+        private set
+
     companion object {
         /** The answer length the speed test asks for (max_tokens). */
         const val FIRST_WAIT_TOKENS = 300.0
@@ -378,6 +412,9 @@ data class PairStats(
                     else maxOf(0.0, FIRST_WAIT_TOKENS / r.bigRate - FIRST_WAIT_TOKENS / r.bigDecode)
                 })
                 draftGainOf = avg(l.map { r -> if (r.bigDecode.isNaN() || r.bigCodeDecode.isNaN() || r.bigDecode <= 0) Double.NaN else r.bigCodeDecode / r.bigDecode })
+                longStart = avg(l.map { it.prefixCold })
+                bigReads = avg(l.map { it.bigReads })
+                smallReads = avg(l.map { it.smallReads })
             }
         }
     }

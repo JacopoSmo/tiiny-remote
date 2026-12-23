@@ -384,6 +384,16 @@ def quality_job(j, say):
     fresh2 = set()  # second grades made in this start
     for i, m in enumerate(models):
         todo = [t for t in tasks if not any(a["task"] == t["id"] and a["model"] == m["name"] for a in given)]
+        # A task with an image (2.9.40) is asked only of a model that sees images: the others get the app's mark instead
+        # of an answer (no grade for it, not missing, not asked again). Not "asked": no grade of before goes stale by it.
+        blind = [t for t in todo if t.get("image") and not m.get("sees_images")]
+        for t in blind:
+            answers.append({"task": t["id"], "model": m["name"], "secs": 0.0,
+                            "text": str(t.get("not_asked") or "(not asked: this model doesn't see images)")})
+        if blind:
+            log(f"Quality test: {m['name']} doesn't see images: {', '.join(repr(t.get('title', t['id'])) for t in blind)} not asked")
+            todo = [t for t in todo if t not in blind]
+            keep()
         if not todo:
             continue
         check_stop(jid)
@@ -463,6 +473,10 @@ def quality_job(j, say):
                 qwen = "qwen" in m["id"].lower()
                 body = {"model": m["id"], "temperature": (0.6 if thinks else 0.7) if qwen else 0.3, "max_tokens": base + (room if thinks else 0),
                         "messages": [{"role": "system", "content": s["answer_system"]}, {"role": "user", "content": t["prompt"]}]}
+                if isinstance(t.get("image"), str) and t["image"].startswith("data:image/"):
+                    # With its image, as the app sends one in a chat: the image first, then the text.
+                    body["messages"][1]["content"] = [{"type": "image_url", "image_url": {"url": t["image"]}},
+                                                      {"type": "text", "text": t["prompt"]}]
                 if qwen:
                     body["top_p"] = 0.95 if thinks else 0.8
                 if isinstance(s.get("seed"), int):

@@ -3891,6 +3891,92 @@ class Agent2929(unittest.TestCase):
         self.assertEqual([r["marks"] for r in res["results"]], [[9.0, 6.0], [9.0, 6.0]])
         self.assertEqual(len(asked), 4)   # per direction: all items once, then the one without a mark
 
+    def test_the_temperature_test_asks_the_tasks_the_app_sends(self):
+        setup_app()
+        asked = []
+
+        def fake(jid, model, messages, temp, think, stop_at_think=False, more=None, right=""):
+            asked.append((messages[0]["content"], right))
+            return {"secs": 1.0, "right": True, "prompt": 0, "cached": 0, "thought": False, "reasoned": True}, "thinking"
+        s = {"question": "old?", "right": "1", "filler": "FILL", "phases": ["Short", "Long"],
+             "tasks": [{"name": "Short", "long": False, "question": "sum?", "right": "19[.,]52"},
+                       {"name": "Long", "long": True, "question": "sum?", "right": "19[.,]52"},
+                       {"name": "Longer task", "long": False, "question": "workshop?", "right": "230"}]}
+        with mock.patch.object(agent, "temp_ask", fake):
+            phases = agent.temp_model("j", {"id": "Q/M"}, s, lambda m: None)
+            self.assertEqual([p["name"] for p in phases], ["Short", "Long", "Longer task"])
+            self.assertEqual(asked[0], ("sum?", "19[.,]52"))
+            self.assertTrue(asked[4][0].startswith("FILL\n\nsum?"))
+            self.assertEqual(asked[8], ("workshop?", "230"))
+            self.assertTrue(all(set(p) == {"name", "one", "a", "b", "h"} for p in phases))
+            # An app before 5.8.101 sends no tasks: the two conversations of before.
+            del asked[:]
+            old = agent.temp_model("j", {"id": "Q/M"}, {k: v for k, v in s.items() if k != "tasks"}, lambda m: None)
+            self.assertEqual([p["name"] for p in old], ["Short", "Long"])
+            self.assertEqual(asked[0], ("old?", "1"))
+        # The longer task's right answer, as the app sends it, read here as the app reads it.
+        right2 = r"(?<![\d.,'’])230(?![\d'’]|[.,]\d)"
+        self.assertTrue(agent.re.search(right2, "profit: 230 francs"))
+        self.assertFalse(agent.re.search(right2, "1,230"))
+
+    def test_a_second_model_checks_what_the_first_wrote(self):
+        setup_app()
+        loaded, bodies = [], []
+
+        def fake_stream(jid, model, body, say, info=None):
+            bodies.append(body)
+            return ("[tasks]" if model == "Q/Writer" else '[{"id": "code", "ok": false}]'), 3.0
+        spec = {"model": "Q/Writer", "system": "S", "prompt": "write", "thinking": "off",
+                "check": {"model": "Q/Checker", "name": "Checker", "system": "CS", "head": "Check these:\n", "seed": 7}}
+        with mock.patch.object(agent, "make_room", lambda jid, m, say: loaded.append(m)), \
+                mock.patch.object(agent, "chat_streamed_retry", fake_stream):
+            res, _ = agent.run_chat({"id": "j", "spec": spec}, lambda m: None)
+            self.assertEqual(loaded, ["Q/Writer", "Q/Checker"])
+            self.assertEqual(res["text"], "[tasks]")
+            self.assertEqual((res["check"], res["check_by"]), ('[{"id": "code", "ok": false}]', "Checker"))
+            self.assertEqual(bodies[1]["messages"][1]["content"], "Check these:\n[tasks]")
+            self.assertEqual(bodies[1]["seed"], 7)
+            # Without a check in the job: as before.
+            res2, _ = agent.run_chat({"id": "j", "spec": {k: v for k, v in spec.items() if k != "check"}}, lambda m: None)
+            self.assertEqual(set(res2), {"text", "secs"})
+
+        # The checker failing costs the check, not the answer.
+        def broken(jid, model, body, say, info=None):
+            if model == "Q/Checker":
+                raise RuntimeError("HTTP 400")
+            return "[tasks]", 3.0
+        with mock.patch.object(agent, "make_room", lambda jid, m, say: None), mock.patch.object(agent, "chat_streamed_retry", broken):
+            res3, _ = agent.run_chat({"id": "j", "spec": spec}, lambda m: None)
+            self.assertEqual(res3["text"], "[tasks]")
+            self.assertNotIn("check", res3)
+
+    def test_an_image_task_goes_with_its_image_and_only_to_models_that_see(self):
+        setup_app()
+        bodies = []
+
+        def fake_stream(jid, model, body, say, info=None):
+            bodies.append(body)
+            return "5833", 2.0
+        img = "data:image/png;base64,AAAA"
+        spec = {"models": [{"id": "Q/Sees", "name": "Sees", "sees_images": True}, {"id": "Q/Blind", "name": "Blind", "sees_images": False}],
+                "judge": {"id": "Q/J", "name": "J"}, "set": "quick2", "answer_system": "A", "seed": 1,
+                "grade": {"intro": "", "outro": ""}, "order": {"n": ["Sees", "Blind"], "image": ["Sees", "Blind"]},
+                "tasks": [{"id": "n", "title": "Number", "prompt": "7?", "rubric": "7", "max_tokens": 300, "check": "number=7"},
+                          {"id": "image", "title": "Reading an image", "prompt": "add", "rubric": "5833", "max_tokens": 300,
+                           "check": "number=5833", "image": img, "not_asked": "(not asked: this model doesn't see images)"}]}
+        with mock.patch.object(agent, "only_loaded", lambda j, ms, say: None), mock.patch.object(agent, "chat_streamed_retry", fake_stream), \
+                mock.patch.object(agent, "thinking_mode", lambda m: "none"), mock.patch.object(agent, "partial_of", lambda j: {}), \
+                mock.patch.object(agent, "partial_keep", lambda j, d: None), mock.patch.object(agent, "npu_fault", lambda since: None):
+            res, _ = agent.quality_job({"id": "j", "spec": spec}, lambda m: None)
+        got = {(a["model"], a["task"]): a["text"] for a in res["raw"]["answers"]}
+        self.assertEqual(got[("Sees", "image")], "5833")
+        self.assertEqual(got[("Blind", "image")], "(not asked: this model doesn't see images)")
+        self.assertEqual(got[("Blind", "n")], "5833")   # asked its other task as ever
+        self.assertEqual(len(bodies), 3)                # the blind model's image task never went to the Tiiny
+        with_image = [b for b in bodies if isinstance(b["messages"][1]["content"], list)]
+        self.assertEqual(len(with_image), 1)
+        self.assertEqual(with_image[0]["messages"][1]["content"], [{"type": "image_url", "image_url": {"url": img}}, {"type": "text", "text": "add"}])
+
     def test_a_missing_memory_figure_says_why(self):
         # 22 Dec 2026: "The Tiiny doesn't report its NPU memory" eight times, and nothing said what it had answered.
         setup_app()

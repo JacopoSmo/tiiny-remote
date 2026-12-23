@@ -7,8 +7,33 @@ Download the .apk below on your phone and open it to install or update (or in th
   the next Quality set all offered, and nothing loads by itself while a test runs.
 - **A calmer app:** Start sorts and colours its tiles (learning from use only after 3 taps in 12 hours), Installed
   and the Store look alike, every model menu keeps names on one line, and Undo is always one tap away.
-- Update the NAS agent to **2.9.39** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
+- Update the NAS agent to **2.9.40** (Automate → Connectors → Set up NAS, step 5: it sets the fixed version in the
   setup file; built on the NAS yourself, the line below it builds it again).
+
+## What's new in 5.8.101 (with NAS agent 2.9.40)
+
+The rest of the test rework, and two things the first day of 5.8.100 showed.
+
+- **Quality test: an image to read.** A new checked task in the Reference and the Quick check: the app draws an
+  image with a four-digit number and a row of coloured shapes, and the model adds the red squares to the number.
+  A model that doesn't see images isn't asked it and has no grade for it, so its average rests on the other tasks.
+  Quick check is now 14 tasks, the Reference 18. Models tested before get the task with their next Quick check or
+  Reference run; they are not sent again by themselves.
+- **New Quality set: checked before it is used.** The writer now sees how the models did on each kind last time,
+  so it knows which tasks have become too easy. Then the best other model works the new tasks through: a task
+  that can't be answered, or whose rubric has a wrong answer, isn't taken, and the task before stays. The log
+  says what was checked and why a task was left out.
+- **Temperature test: a longer task.** Beside the small sum, a task with four steps and an explained answer, asked
+  the same three ways. The report counts the right answers per way, and 📊 Statistics has the new columns Longer
+  task, Split, task and Right.
+- **Speed test: how fast a long prompt is read.** The repeated-start check has measured the first word after a
+  long text since 4.8.0; now 📊 Statistics shows it as Long prompt, with Main reads and Helper reads in
+  thousands of characters a second. Results from before show the wait only: the text's length wasn't kept.
+- **A second test for now is queued on the NAS** behind the one it is running, instead of being refused with
+  "The Tiiny is busy". Its result comes into the app when it is done.
+- **"NPU memory with no model loaded: 11.3 GB" no longer appears** when that figure belongs to a model loaded in
+  the same second: the model list gets a moment to catch up before the line is written.
+- **NAS agent 2.9.40:** the image task, the second model's check, and the Temperature test's longer task.
 
 ## What's new in 5.8.100 (with NAS agent 2.9.39)
 

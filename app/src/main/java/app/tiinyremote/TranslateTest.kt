@@ -486,7 +486,7 @@ internal fun TranslateTestSection(s: UiState, st: StudioViewModel) {
     if (judge != null) TonightButton(onClick = { t.translateOnNas(chosen, langs, judge, judge2, night = true) }, enabled = ready, whyNot = if (chosen.isEmpty()) "Pick models first." else "Pick two languages at least.")
     if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
     running?.let {
-        SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "translate"); QueueLink() }
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "translate"); QueueLink() }
         if (Regex("(?i)failed|couldn't|can't|error").containsMatchIn(it)) NextStepButtons(it, analyse = true)
     }
     if (stats) TranslateStatsDialog(st) { stats = false }

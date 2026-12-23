@@ -491,6 +491,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var memNote: kotlinx.coroutines.Job? = null
     private val MEM_SETTLE_MS = 6_000L
     private val MEM_WAIT_MS = 30_000L
+    private val MEM_CONFIRM_MS = 3_000L
 
     /**
      * Which models are on the NPU, logged each time that changes (also when Tiiny Studio loads or stops one), so the log
@@ -520,6 +521,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var mem = Stats.npuMemSince(from)
             var waited = 0L
             while (mem == null && waited < MEM_WAIT_MS) { kotlinx.coroutines.delay(2_000); waited += 2_000; mem = Stats.npuMemSince(from) }
+            // 5.8.101: the figure can be ahead of the model list. 23 Dec 2026, 09:43:11: "with no model loaded: 11.3 GB",
+            // and in the same second the list showed Qwen3.5-9B-Turbo loaded, whose 11.3 GB it was. So the list gets a
+            // moment to catch up: a change cancels this note, and the newest figure is the one written.
+            if (mem != null) { kotlinx.coroutines.delay(MEM_CONFIRM_MS); mem = Stats.npuMemSince(from) ?: mem }
             val with = "NPU memory with " + (if (on.isEmpty()) "no model loaded" else "these ${on.size} loaded (${Math.round(total)}% registered)")
             val said = NpuRoom.measured(mem)
             if (said != null) ApiLog.add("$with: the Tiiny measures $said used.", "Models")

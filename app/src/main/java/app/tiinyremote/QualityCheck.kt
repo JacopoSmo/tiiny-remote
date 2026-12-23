@@ -228,6 +228,7 @@ object QualityCheck {
         val o = JSONObject()
         for ((i, m) in shown.withIndex()) {
             val a = answers.firstOrNull { it.task == task.id && it.model == m }?.text.orEmpty()
+            if (a == QualityMath.NOT_ASKED) continue // not asked (it doesn't see images): no grade, not a wrong answer
             val (score, why) = score(task.check, a) ?: continue
             o.put(labels[i], JSONObject().put("score", score).put("why", why))
         }

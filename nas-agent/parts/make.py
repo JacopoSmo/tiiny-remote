@@ -518,4 +518,29 @@ def run_chat(j, say):
         text = (text + "\n\n" if text else "") + "(Ended with ⏩ Answer now" + ("." if text else " while it was still thinking: no answer written yet.") + ")"
     if not text:
         raise RuntimeError("The model sent an empty answer (its thinking may have used up all its room).")
-    return {"text": text, "secs": secs}, "an answer"
+    out = {"text": text, "secs": secs}
+    # A second model checks what the first wrote (2.9.40; a new Quality set's tasks, sent by app 5.8.101): its reply
+    # goes back beside the answer. Its failing costs the check, not the answer.
+    chk = s.get("check")
+    if isinstance(chk, dict) and isinstance(chk.get("model"), str) and chk["model"]:
+        name = str(chk.get("name") or chk["model"].split("/")[-1])
+        try:
+            check_stop(jid)
+            make_room(jid, chk["model"], say)
+            say(f"{name} checks it")
+            body2 = {"model": chk["model"], "max_tokens": int(chk.get("max_tokens", 8000)), "priority": LOW_PRIORITY,
+                     "messages": [{"role": "system", "content": str(chk.get("system") or "")},
+                                  {"role": "user", "content": str(chk.get("head") or "") + text}]}
+            if isinstance(chk.get("seed"), int) and not isinstance(chk.get("seed"), bool):
+                body2["seed"] = chk["seed"]
+            qwen_sampling(body2, chk["model"], True)
+            checked, _ = chat_streamed_retry(jid, chk["model"], body2, say, {})
+            if checked:
+                out["check"], out["check_by"] = checked, name
+        except (Stopped, NightOver):
+            raise
+        except Exception as e:  # noqa: BLE001
+            check_stop(jid, False)
+            log(f"{name} couldn't check the answer ({e}); it goes back unchecked")
+            out["check_by"] = name
+    return out, "an answer"

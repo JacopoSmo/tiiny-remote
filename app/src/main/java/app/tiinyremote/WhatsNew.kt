@@ -29,6 +29,12 @@ object WhatsNew {
 
     /** Newest first. Each version's own changes. */
     private val BY_VERSION: List<Pair<String, List<Item>>> = listOf(
+        "5.8.101" to listOf(
+            Item("🎓", "Quality: an image to read", "A new checked task for models that see images; the others aren't asked it. A new Quality set is checked by a second model first.", "test", "Test"),
+            Item("💭", "Temperature: a longer task", "Four steps and an explained answer, asked the same three ways; the report counts the right answers.", "test", "Test"),
+            Item("📊", "Speed: long prompts", "Statistics now show the wait after a long prompt and how fast it is read.", "test", "Test"),
+            Item("🏠", "NAS agent 2.9.40", "A second test for now waits on the NAS behind the running one. Update the agent: Automate → Connectors → Set up NAS, step 5.", "automations", "Automate"),
+        ),
         "5.8.100" to listOf(
             Item("🧠", "Memory results count", "A model measured alone and at work now counts for the room reckoning; last night's results are taken at once. Loaded only doesn't count.", "test", "Test"),
             Item(SIGN_TRANSLATE, "Translate test", "The grader gets a mark that counts, a translation without a mark is asked again, and the Spanish hard case names its person.", "test", "Test"),

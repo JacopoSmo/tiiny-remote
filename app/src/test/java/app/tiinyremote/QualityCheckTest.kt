@@ -47,8 +47,8 @@ class QualityCheckTest {
         val scores = QualityMath.analyze(done, listOf(task))
         assertEquals(10.0, scores.first { it.model == "M1" }.perTask.getValue("math"), 1e-9)
         assertTrue(QualityMath.allChecked(QualityMath.QUICK_SET.tasks))
-        assertEquals(13, QualityMath.QUICK_SET.tasks.size)   // nine until 5.8.98
-        assertEquals(17, QualityMath.TASKS.size)
+        assertEquals(14, QualityMath.QUICK_SET.tasks.size)   // nine until 5.8.98, thirteen until 5.8.100
+        assertEquals(18, QualityMath.TASKS.size)
         assertEquals(3, QualityMath.QUICK_1_SET.tasks.size)
     }
 
