@@ -291,7 +291,7 @@ internal fun SpeedSection(s: UiState, vm: MainViewModel, st: StudioViewModel) {
         whyNot = "Pick a main model and a helper first.",
     )
     speed?.let {
-        SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "speed"); QueueLink() }
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "speed"); QueueLink() }
         // A failed test: its likely fix as a button (5.8.21).
         // A test you stopped isn't a failure (5.8.31): no fix is offered for it.
         if (!it.contains("stopped by you", ignoreCase = true) && Regex("(?i)failed|couldn't|can't|error|stopped").containsMatchIn(it)) NextStepButtons(it, analyse = true)

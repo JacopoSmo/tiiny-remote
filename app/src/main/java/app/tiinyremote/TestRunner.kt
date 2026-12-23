@@ -107,25 +107,37 @@ class Tests(
         onSent: (String) -> Unit = {},
         fallback: () -> Unit,
     ) {
-        if (night) {
+        // Into the NAS's queue without following it there: for tonight, or (5.8.101) behind the test it is running.
+        fun queue(whenToRun: String, said: () -> String) {
             // One tap, one job: a second tap while it's being sent does nothing (it showed nothing, so it was tapped again).
             if (flow.value == SENDING) return
             flow.value = SENDING
             scope.launch {
                 flow.value = try {
-                    withContext(Dispatchers.IO) { NightShift.submit(app, kind, "night", title, spec) }.also {
+                    withContext(Dispatchers.IO) { NightShift.submit(app, kind, whenToRun, title, spec) }.also {
                         onSent(it.id)
                         onQueued()
                         waitFor(if (flow === _speed) "speed" else if (flow === _decision) "decision" else if (flow === _temperature) "temperature" else if (flow === _memory) "memory" else if (flow === _reuse) "reuse" else if (flow === _translate) "translate" else "quality", it.id)
                     }
-                    NightShift.queuedText(app, title, "The results come into the app in the morning.")
+                    said()
                 } catch (e: Exception) {
                     "Couldn't send it to the NAS: ${e.message}"
                 }
             }
+        }
+        if (night) {
+            queue("night") { NightShift.queuedText(app, title, "The results come into the app in the morning.") }
             return
         }
         if (flow.value?.startsWith("Testing") == true) return
+        // 5.8.101: the NAS runs its jobs one after the other, so a second test for now waits there behind the one it is
+        // running, instead of being refused here (23 Dec 2026: "I queued the second job but the queue did not work").
+        // Only behind a test on the NAS: a test or job the phone itself runs still refuses it, as before.
+        if (deviceBusy.get() && followedJob != null) {
+            queue("now") { "$QUEUED_BEHIND: $title. It starts when that one is done, and its result comes into the app then." }
+            ApiLog.add("$title: sent to the NAS behind the test it is running", "Test")
+            return
+        }
         if (!deviceBusy.compareAndSet(false, true)) {
             note("The Tiiny is busy with a job: run the test when it's done.")
             return
@@ -288,7 +300,7 @@ class Tests(
     /** The queue as it is now: a line waiting for a job that's gone (taken out with ✕) forgets it. */
     fun queueSeen(active: List<NasAgent.NasJob>) {
         val ids = active.map { it.id }.toSet()
-        for ((line, id) in _pending.value) if (id !in ids && flowOf(line).value?.let { QUEUED in it } == true) {
+        for ((line, id) in _pending.value) if (id !in ids && flowOf(line).value?.isQueued() == true) {
             _pending.value = _pending.value - line
             flowOf(line).value = null
         }

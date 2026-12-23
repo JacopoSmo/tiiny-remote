@@ -1,4 +1,4 @@
-# Tiiny Remote NAS agent 2.9.39
+# Tiiny Remote NAS agent 2.9.40
 
 Works for Tiiny Remote around the clock, also when your phone is off or away:
 
@@ -69,10 +69,19 @@ hostname -I                                     # the NAS's address for the app
 
 The setup file names a fixed version of the image (since 2.9.5), so an update is a choice, never whatever
 "latest" is at the time. To update, set the version the app expects (it says which) and start it:
-`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.39#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
+`sed -i 's#tiiny-remote-agent:[A-Za-z0-9.]*$#tiiny-remote-agent:2.9.40#' docker-compose.yml && sudo docker compose pull && sudo docker compose up -d`
 (the app's step 5 has the command with the right version). Built on the NAS instead (a `build:` line in the setup
 file)? Build it again: `sudo docker compose up -d --build`. Optionally free space by deleting the old images
 nothing uses any more: `sudo docker image prune -f`.
+
+What 2.9.40 changes (with app 5.8.101):
+
+- **Quality test: a task with an image.** The image goes with the task, and a model that doesn't see images isn't
+  asked it (the app's mark stands for its answer: no grade, not missing).
+- **New Quality set: a second model checks.** A job that writes tasks can name a second model; it works the tasks
+  through, and its reply goes back beside the writer's. Its failing costs the check, not the tasks.
+- **Temperature test: the tasks the app sends.** Each with its own question and right answer, the longer task among
+  them. An app before 5.8.101 sends none and gets the two conversations of before.
 
 What 2.9.39 changes (with app 5.8.100):
 

@@ -302,7 +302,7 @@ fun Tests.keepQuality(
     val sameAs = HashMap<String, MutableSet<String>>()
     val differs = HashMap<String, MutableSet<String>>()
     for (a in raw.answers) {
-        if (a.text.isBlank()) continue
+        if (a.text.isBlank() || a.text == QualityMath.NOT_ASKED) continue
         val key = "${raw.set}:${a.model}:${a.task}"
         val mark = java.security.MessageDigest.getInstance("SHA-256").digest(a.text.trim().toByteArray()).take(8).joinToString("") { "%02x".format(it) }
         if (marks.has(key)) (if (marks.optString(key) == mark) sameAs else differs).getOrPut(a.model) { HashSet() }.add(a.task)
@@ -405,7 +405,11 @@ internal fun Tests.answer(c: DeviceClient, model: String, task: QualityTask, thi
         .put("max_tokens", task.maxTokens + room)
         .put("messages", JSONArray()
             .put(JSONObject().put("role", "system").put("content", QualityMath.ANSWER_SYSTEM))
-            .put(JSONObject().put("role", "user").put("content", task.prompt)))
+            // With its image (5.8.101), as the app's chats send one: the image first, then the text.
+            .put(JSONObject().put("role", "user").put("content", QualityImage.url(task.image).takeIf { it.isNotBlank() }?.let { url ->
+                JSONArray().put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", url)))
+                    .put(JSONObject().put("type", "text").put("text", task.prompt))
+            } ?: task.prompt)))
     var secs = 0.0
     fun ask(b: JSONObject, what: String): Pair<String, Boolean> {
         val t0 = System.nanoTime()
@@ -521,7 +525,15 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                 try {
                     for ((i, m) in models.withIndex()) {
                         if (qualityStop) break
-                        val todo = tasks.filter { t -> given.none { it.task == t.id && it.model == m.testKey } }
+                        val notYet = tasks.filter { t -> given.none { it.task == t.id && it.model == m.testKey } }
+                        // An image task for a model that doesn't see images (5.8.101): not asked, no grade for it. Marked
+                        // before the model is loaded, and not "asked": no grade of before goes stale by it.
+                        val blind = notYet.filter { it.image.isNotBlank() && !m.seesImages }
+                        for (t in blind) if (answers.none { it.task == t.id && it.model == m.testKey }) {
+                            answers += QualityAnswer(t.id, m.testKey, QualityMath.NOT_ASKED, 0.0)
+                            ApiLog.add("Quality test: ${m.name} doesn't see images: \"${t.title}\" isn't asked, and it has no grade for it", "Test")
+                        }
+                        val todo = notYet - blind.toSet()
                         if (todo.isEmpty()) continue
                         // A model that won't load costs its own answers, not everybody's (5.8.28).
                         try {

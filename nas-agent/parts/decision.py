@@ -208,13 +208,19 @@ def temp_ask(jid, model, messages, temp, think, stop_at_think=False, more=None, 
 
 
 def temp_model(jid, m, s, say):
-    """The two conversations for one loaded model: the four requests each, as far as they go (as TempTest.measure)."""
+    """The conversations for one loaded model: the four requests each, as far as they go (as TempTest.measure).
+    [tasks] (2.9.40, sent by app 5.8.101): each with its own question and right answer, the longer task among them;
+    without them the two conversations of before."""
     question, right = str(s.get("question", "")), str(s.get("right", ""))
     names = [str(x) for x in (s.get("phases") or ["Short question", "Long conversation"])][:2]
+    asks = [(n, long, question, right) for n, long in zip(names, [False, True])]
+    sent = [t for t in (s.get("tasks") or []) if isinstance(t, dict) and isinstance(t.get("question"), str) and t["question"]]
+    if sent:
+        asks = [(str(t.get("name", "")), bool(t.get("long")), t["question"], str(t.get("right", ""))) for t in sent][:6]
     think, answer = float(m.get("think", 0.93)), float(m.get("answer", 0.7))
     phases = []
-    for name, before in zip(names, ["", str(s.get("filler", "")) + "\n\n"]):
-        q = before + question
+    for name, long, question, right in asks:
+        q = (str(s.get("filler", "")) + "\n\n" if long else "") + question
         say(f"{name}: one request")
         one, _ = temp_ask(jid, m["id"], [{"role": "user", "content": q}], think, True, right=right)
         ph = {"name": name, "one": one}

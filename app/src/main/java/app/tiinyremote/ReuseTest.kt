@@ -244,7 +244,7 @@ internal fun ReuseSection(s: UiState, st: StudioViewModel) {
     TonightButton(onClick = { t.reuseOnNas(chosen, night = true) }, enabled = chosen.isNotEmpty(), whyNot = "Pick models first.")
     if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
     running?.let {
-        SignText(it, style = MaterialTheme.typography.bodyMedium); if (QUEUED in it) { NasJobState(st, "reuse"); QueueLink() }
+        SignText(it, style = MaterialTheme.typography.bodyMedium); if (it.isQueued()) { NasJobState(st, "reuse"); QueueLink() }
         if (Regex("(?i)failed|couldn't|can't|error").containsMatchIn(it)) NextStepButtons(it, analyse = true)
     }
     if (stats) ReuseStatsDialog(st) { stats = false }

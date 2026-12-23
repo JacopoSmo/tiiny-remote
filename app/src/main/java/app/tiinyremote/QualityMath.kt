@@ -22,6 +22,11 @@ data class QualityTask(
      * it and grades it for the others; its own answer is graded by the second best at that task.
      */
     val by: String = "",
+    /**
+     * An image that goes with the prompt (5.8.101): what [QualityImage.url] makes of it ("5830:3:4"); blank: none. A
+     * model that doesn't see images isn't asked such a task ([QualityMath.NOT_ASKED]) and has no grade for it.
+     */
+    val image: String = "",
 )
 
 /**
@@ -120,6 +125,12 @@ object QualityMath {
     fun rests(at: Long, now: Long, days: Int): Boolean = at > 0 && now - at < days * 86_400_000L
 
     const val ANSWER_SYSTEM = "You are a helpful assistant. Answer the task as well as you can."
+
+    /**
+     * What stands for the answer of a model that wasn't asked a task because it can't take it (5.8.101: an image task,
+     * a model that doesn't see images). Not an answer: it gets no grade, isn't missing, and isn't asked again.
+     */
+    const val NOT_ASKED = "(not asked: this model doesn't see images)"
 
     /** The first Reference (until 5.8.26): kept so its results still read with their tasks. */
     val TASKS_1: List<QualityTask> = listOf(
@@ -251,7 +262,7 @@ object QualityMath {
     private fun old(id: String) = TASKS_1.first { it.id == id }
 
     /**
-     * The Reference: seventeen tasks since 5.8.99 (thirteen from 5.8.27), thirteen of them with one right answer that the app's code checks. The
+     * The Reference: eighteen tasks since 5.8.101 (seventeen from 5.8.99, thirteen from 5.8.27), fourteen of them with one right answer that the app's code checks. The
      * first set had become too easy for today's models (most scored 9 or 10 on all eight), five of its eight grades
      * hung on the grader, and nothing in it looked at what long tasks need: reading code, calling a tool exactly,
      * finding the newer of two facts in a long text, staying on task when the text says otherwise, and saying when
@@ -350,6 +361,14 @@ object QualityMath {
                 tableTalk() + "\n\nQuestion: for how many people is the table now? Answer with the number only.",
             "Right answer: 7 (6 at first, 2 more, 1 cancelled). The 12 parking spaces, the 4 dishes and 19:00 are not it.",
             300, check = "number=7",
+        ),
+        QualityTask(
+            "image", "Reading an image",
+            "The image shows a four-digit number and, under it, a row of coloured shapes. Add the number of red squares to the " +
+                "four-digit number. Answer with the result only.",
+            "Right answer: 5833 (the number shown is 5830, and there are 3 red squares; the 4 blue circles don't count). " +
+                "5830 or 5837 is wrong.",
+            300, check = "number=5833", image = QualityImage.REFERENCE,
         ),
     )
 
@@ -450,7 +469,7 @@ object QualityMath {
         return models.map { m ->
             val scores = per.getValue(m)
             val valid = scores.values.filter { !it.isNaN() }
-            val secs = raw.answers.filter { it.model == m && it.text.isNotBlank() }.map { it.secs }
+            val secs = raw.answers.filter { it.model == m && it.text.isNotBlank() && it.text != NOT_ASKED }.map { it.secs }
             QualityScore(m, scores, if (valid.isEmpty()) Double.NaN else valid.average(), if (secs.isEmpty()) Double.NaN else secs.average(), notes.getValue(m))
         }.sortedByDescending { if (it.average.isNaN()) -1.0 else it.average }
     }
@@ -560,6 +579,8 @@ object QualityMath {
     fun tasksJson(tasks: List<QualityTask> = TASKS): JSONArray = JSONArray(tasks.map {
         JSONObject().put("id", it.id).put("title", it.title).put("prompt", it.prompt).put("rubric", it.rubric).put("max_tokens", it.maxTokens)
             .also { o -> if (it.check.isNotBlank()) o.put("check", it.check); if (it.by.isNotBlank()) o.put("by", it.by) }
+            // The image itself for the NAS agent (2.9.40), and what it was made from, to read a kept set back.
+            .also { o -> if (it.image.isNotBlank()) o.put("image", QualityImage.url(it.image)).put("image_key", it.image).put("not_asked", NOT_ASKED) }
     })
 
     // ---------- the task sets: the fixed reference, and fresh ones the Tiiny's strongest model writes ----------
@@ -575,7 +596,7 @@ object QualityMath {
 
     /**
      * The quick check (idea from the Tiiny LLM Lab's smoke tests): only the reference tasks with one right answer, all
-     * checked by the app's code, so no grader is loaded. A first impression of a new model in a few minutes (thirteen tasks since 5.8.99, nine before).
+     * checked by the app's code, so no grader is loaded. A first impression of a new model in a few minutes (fourteen tasks since 5.8.101 with the image task, thirteen since 5.8.99, nine before).
      */
     const val QUICK = "quick2"
     val QUICK_SET = QualitySet(QUICK, "Quick check (checked by the app)", 0L, "built in", TASKS.filter { it.check.isNotBlank() })
@@ -602,7 +623,11 @@ object QualityMath {
     /** The kinds the grader grades: the Quality set's model-written part (those with one right answer the app makes). */
     val GRADED = TASKS.filter { it.check.isBlank() }
 
-    fun freshPrompt(old0: List<QualityTask>): String = buildString {
+    /**
+     * [results] (5.8.101): per task id, the models' newest grades in the set being renewed (their average, and how many
+     * models). The writer sees which kinds no longer tell the models apart.
+     */
+    fun freshPrompt(old0: List<QualityTask>, results: Map<String, Pair<Double, Int>> = emptyMap()): String = buildString {
         val old = old0.filter { it.check.isBlank() }.ifEmpty { GRADED }
         append("Write a fresh set of ${old.size} test tasks for comparing chat models that run on a small home AI computer. ")
         append("Keep the same kinds as the current set, one task per kind, but with new content. The aim is to tell strong models ")
@@ -613,12 +638,51 @@ object QualityMath {
         append("words, without tools or the internet. Where there is a right answer (reasoning, arithmetic, extraction), solve ")
         append("the task yourself step by step first and put the worked answer in the rubric: a task whose own answer you ")
         append("can't give with certainty isn't one to set. The German task stays in German.\n\n")
+        val known = old.filter { results[it.id]?.let { r -> r.second > 0 && !r.first.isNaN() } == true }
+        if (known.isNotEmpty()) append("After each kind below stands how the models did on it last time. Where the average is 9 or more, " +
+            "the task was too easy: put most of the new difficulty there.\n\n")
         append("The current set (kinds and how they're written):\n")
-        for (t in old) append("- ").append(t.id).append(" (").append(t.title).append("): ").append(t.prompt.take(300).replace('\n', ' ')).append("\n")
+        for (t in old) {
+            append("- ").append(t.id).append(" (").append(t.title).append("): ").append(t.prompt.take(300).replace('\n', ' '))
+            if (t in known) results.getValue(t.id).let { (avg, n) -> append(" [last time: ").append(SpeedMath.f(avg)).append(" of 10 on average, ").append(n).append(if (n == 1) " model]" else " models]") }
+            append("\n")
+        }
         append("\nReply with a JSON array only, one object per task, like ")
         append("[{\"id\": \"summary\", \"title\": \"Summary\", \"prompt\": \"the whole task as the model gets it\", ")
         append("\"rubric\": \"what a good answer does, with the right answer where there is one\", \"max_tokens\": 1500}]. ")
         append("Use the same ids as the current set.")
+    }
+
+    /** What the second model is asked before a writer's tasks are used (5.8.101), in front of the writer's reply. */
+    const val CHECK_SYSTEM = "You check test tasks for AI chat models before they are used. You answer with JSON only."
+    const val CHECK_HEAD = "Another model wrote the test tasks below as a JSON list. Each has a prompt (the whole task as the tested " +
+        "model gets it) and a rubric (what a good answer does, with the right answer where there is one). Check each task before it is " +
+        "used. Work the task yourself, step by step. Then decide two things. Is the task clear and answerable as written, in a few hundred " +
+        "words, without tools or the internet? And where the rubric names a right answer: is that answer correct? Set ok to false only " +
+        "for a real fault: a task that is ambiguous or can't be answered, or a rubric whose answer is wrong. A task that is merely hard " +
+        "is fine. Reply with a JSON array only, one object per task, like " +
+        "[{\"id\": \"reasoning\", \"ok\": true, \"why\": \"one short reason\"}].\n\nThe tasks:\n"
+
+    fun checkPrompt(reply: String): String = CHECK_HEAD + reply.withoutThinking().trim()
+
+    /**
+     * The second model's verdicts: task id → (ok, the short reason). The JSON array anywhere in its reply; an entry
+     * without an id or a yes/no is left out, so its task counts as not checked (and is used). Empty: nothing usable.
+     */
+    fun parseCheck(reply: String): Map<String, Pair<Boolean, String>> {
+        val text = reply.withoutThinking()
+        val start = text.indexOf('[')
+        val end = text.lastIndexOf(']')
+        if (start !in 0 until end) return emptyMap()
+        val a = try { JSONArray(text.substring(start, end + 1)) } catch (e: Exception) { return emptyMap() }
+        val out = LinkedHashMap<String, Pair<Boolean, String>>()
+        for (i in 0 until a.length()) {
+            val o = a.optJSONObject(i) ?: continue
+            val id = o.optString("id").lowercase().replace(Regex("[^a-z0-9_]"), "").take(20)
+            val ok = o.opt("ok") as? Boolean ?: continue
+            if (id.isNotBlank()) out[id] = ok to o.optString("why").trim().take(200)
+        }
+        return out
     }
 
     /**
@@ -655,7 +719,7 @@ object QualityMath {
     fun setFrom(o: JSONObject): QualitySet? {
         val a = o.optJSONArray("tasks") ?: return null
         val tasks = (0 until a.length()).mapNotNull { i ->
-            a.optJSONObject(i)?.let { QualityTask(it.optString("id"), it.optString("title"), it.optString("prompt"), it.optString("rubric"), it.optInt("max_tokens", 1500), it.optString("check"), it.optString("by")) }
+            a.optJSONObject(i)?.let { QualityTask(it.optString("id"), it.optString("title"), it.optString("prompt"), it.optString("rubric"), it.optInt("max_tokens", 1500), it.optString("check"), it.optString("by"), it.optString("image_key")) }
         }
         if (tasks.isEmpty() || o.optString("id").isBlank()) return null
         return QualitySet(o.optString("id"), o.optString("title"), o.optLong("made"), o.optString("by"), tasks)
@@ -672,7 +736,9 @@ object QualityMath {
         val grades = tasks.filter { t ->
             val v = raw.verdicts[t.id]
             val shown = raw.order[t.id] ?: return@filter v.isNullOrBlank()
-            v.isNullOrBlank() || parseVerdict(v, labels(shown.size)).size < shown.size
+            // A model that wasn't asked the task (NOT_ASKED) has no grade to wait for.
+            val due = shown.count { m -> raw.answers.none { it.model == m && it.task == t.id && it.text == NOT_ASKED } }
+            due > 0 && (v.isNullOrBlank() || parseVerdict(v, labels(shown.size)).size < due)
         }.map { it.id }
         return answers to grades
     }
