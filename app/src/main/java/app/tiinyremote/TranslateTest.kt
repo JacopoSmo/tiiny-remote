@@ -288,6 +288,14 @@ fun Tests.translateBatch(models: List<ModelInfo>, langs: List<String>, judge: Mo
                                         if (marks.any { it.first != null }) break
                                     }
                                     if (translateStop) break
+                                    // An item the answer held no mark for is asked again by itself, once (5.8.100).
+                                    if (marks.any { it.first != null }) marks = asked.indices.map { k2 ->
+                                        marks.getOrNull(k2)?.takeIf { it.first != null } ?: if (translateStop) (null to "") else try {
+                                            val n = asked[k2]
+                                            TranslateTest.parseMarks(Tools.chatOnce(c, g.id, TranslateTest.GRADE_SYSTEM, TranslateTest.gradePrompt(a, b, listOf(Triple(src[n].text, src[n].key, got[n]))),
+                                                TranslateTest.ROOM, timeoutSec = 300, seed = QUALITY_SEED, temperature = 0.0), 1)[0]
+                                        } catch (e: Exception) { null to "" }
+                                    }
                                     if (marks.none { it.first != null }) {
                                         missed += "${m.name}, $a to $b (not graded)"
                                         ApiLog.add("Translate test, ${m.name}, $a to $b: not graded (${why.ifBlank { "no mark in the answer of ${g.name}" }})", "Test", isProblem = true)
@@ -353,6 +361,17 @@ fun Tests.translateGrader(models: List<ModelInfo>): ModelInfo? {
     return testable(models).firstOrNull { kept.isNotBlank() && it.testKey == kept } ?: bestModel(models) ?: testable(models).firstOrNull()
 }
 
+/**
+ * Who marks the grader's own translations when the Quality test names no second grader (5.8.100): the best other
+ * model of the Translate table that is on the Tiiny. 23 Dec 2026: DaisyRose graded 12 models and then itself, so the
+ * likely best translator stood outside the table.
+ */
+fun Tests.translateSecond(models: List<ModelInfo>, judge: ModelInfo, tested: List<ModelInfo>): ModelInfo? {
+    if (tested.none { it.id == judge.id }) return null
+    val chats = testable(models)
+    return TranslateTest.table(_translateHistory.value).filter { !it.mark.isNaN() && it.id != judge.id }.firstNotNullOfOrNull { m -> chats.firstOrNull { it.id == m.id } }
+}
+
 fun Tests.setTranslateGrader(m: ModelInfo) = prefs.edit().putString("translate_grader", m.testKey).apply()
 
 @Composable
@@ -377,7 +396,7 @@ internal fun TranslateTestSection(s: UiState, st: StudioViewModel) {
     var graderTick by remember { mutableStateOf(0) }
     val judge = remember(s.models, graderTick) { t.translateGrader(s.models) }
     val chosen = candidates.filter { it.id in picked }
-    val judge2 = judge?.let { t.secondGrader(s.models, it, chosen) }
+    val judge2 = judge?.let { t.secondGrader(s.models, it, chosen) ?: t.translateSecond(s.models, it, chosen) }
     val pairs = TranslateTest.pairs(langs)
     val each = pairs.sumOf { TranslateTexts.TEXTS.getValue(it.first).size } // a language with a prose passage has five texts
     RunsOnChoice("translate", "Translate test", nasReady)
@@ -567,7 +586,7 @@ internal fun TranslateInfo(langs: List<String>, onClose: () -> Unit) {
                 Text("Each model is loaded in turn and translates every text of a language into each other chosen language, with the " +
                     "Translate page's own prompt, without thinking. Then the grader is loaded and marks each direction's " +
                     "translations against the key: what must be right. Each model runs alone on the Tiiny, with a fixed seed, so a second run gives the same translations.", style = MaterialTheme.typography.bodyMedium)
-                Text("The grader's own translations go to the best other model by quality, where one is known; graded by itself, " +
+                Text("The grader's own translations go to the best other model by quality, or else to the best other model of this test's table; graded by itself, " +
                     "they don't count in the table. A text a model gave no translation for counts 0.", style = MaterialTheme.typography.bodyMedium)
                 Text("Literary prose has a passage in ${TranslateTexts.PROSE.size} of the ${TranslateTexts.LANGUAGES.size} languages so far: " +
                     TranslateTexts.PROSE.keys.sorted().joinToString(", ") + ". Each is taken letter for letter from the e-book named with it.", style = MaterialTheme.typography.bodyMedium)

@@ -44,6 +44,10 @@ object ModelLogs {
         else -> reason
     }
 
+    /** The plain conclusion when a load was pushed out (5.8.100): the cause is the other load, not the model. */
+    fun evicted(reason: String, name: String): String =
+        if (reason == "scheduler_eviction") " So nothing is wrong with $name: another model was loading at the same time and the Tiiny made room for it." else ""
+
     /** A session that didn't end by an ordinary stop or unload: it failed to start or was pushed out. */
     fun unusual(o: JSONObject) = s(o, "status") == "failed" || s(o, "stop_reason") in setOf("scheduler_eviction", "startup_failed")
 
@@ -109,7 +113,7 @@ object ModelLogs {
                         val sid = s(o, "session_id")
                         if (!said.add(sid)) continue
                         val lines = items(get(c, "/sessions/" + URLEncoder.encode(sid, "UTF-8") + "/entries?order=desc&limit=12")).reversed().map { entryLine(it) }
-                        ApiLog.add("The Tiiny's model log, " + sessionLine(o) + "." +
+                        ApiLog.add("The Tiiny's model log, " + sessionLine(o) + "." + evicted(s(o, "stop_reason"), id.substringAfterLast('/')) +
                             (if (lines.isEmpty()) " No lines came with it." else " Its last ${lines.size} line(s):\n" + lines.joinToString("\n")), "Models", isProblem = true)
                     }
                     if (due.isNotEmpty() || newest.none { s(it, "ended_at").isBlank() }) break

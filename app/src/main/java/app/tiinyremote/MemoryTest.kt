@@ -56,6 +56,8 @@ object MemoryTest {
      * result says so. [image]: a small image as a data address, for the reading models.
      */
     fun request(m: ModelInfo, image: () -> String = ::smallImage): Req? = when {
+        // 5.8.100: an SVG model draws, it doesn't chat (23 Dec 2026: "Model 'baidu/Unlimited-SVG' does not support chat").
+        m.isSvg -> Req("/v1/svg/vectorize", svgBody(m.id, image(), null), 600)
         m.type == "Text Generation" || m.type == "Image-Text-to-Text" -> Req("/v1/chat/completions", JSONObject().put("model", m.id)
             .put("stream", false).put("max_tokens", 8).put("temperature", 0.0)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", "Say OK."))), 300)
@@ -69,6 +71,9 @@ object MemoryTest {
         m.type == "Image-to-Text" -> Req("/v1/ocr?model=" + java.net.URLEncoder.encode(m.id, "UTF-8"), JSONObject().put("input", image()).put("response_format", "json"), 300)
         else -> null
     }
+
+    /** A result the room reckoning takes: one with the empty NPU's reading, or one of a model that was at work. */
+    fun counts(r: MemRecord): Boolean = !r.noBase || r.worked
 
     /** Why [m] is measured loaded only; null: it gets its request. */
     fun loadedOnly(m: ModelInfo): String? = when {
@@ -168,7 +173,10 @@ object MemoryTest {
      * with no model loaded the Tiiny's status lists no NPU at all (HTTP 200, "devices" empty), for 30 s and more, so
      * there is nothing to take off. The figure is then everything on the NPU with only this model loaded.
      */
-    const val NO_BASE = "the Tiiny reports no memory for the empty NPU: the figure is everything on the NPU with only this model loaded, and the app doesn't reckon with it"
+    const val NO_BASE = "the Tiiny reports no memory for the empty NPU: the figure is everything on the NPU with only this model loaded"
+
+    /** How a result with that note is known, also one kept before 5.8.100, whose note went on "and the app doesn't reckon with it". */
+    const val NO_BASE_START = "the Tiiny reports no memory for the empty NPU"
 
     /** How old the live status's memory figure may be to stand in for a reading of the test's own. */
     private const val LIVE_FRESH_MS = 5_000L
@@ -294,8 +302,8 @@ data class MemRecord(
     /** Was it at work for the readings (its request went through at least once)? */
     val worked: Boolean get() = !workMb.isNaN()
 
-    /** Measured without the empty NPU's reading: shown, but the app doesn't reckon with it. */
-    val noBase: Boolean get() = MemoryTest.NO_BASE in note
+    /** Measured without the empty NPU's reading: reckoned with when the model was at work ([MemoryTest.counts]). */
+    val noBase: Boolean get() = MemoryTest.NO_BASE_START in note
 
     /** [mb] over the empty NPU, as "12.7 GB"; "—" when not read. */
     fun gb(mb: Double): String = if (mb.isNaN()) "—" else String.format(Locale.ROOT, "%.1f GB", ((mb - baseMb) / 1024).coerceAtLeast(0.0))
@@ -537,8 +545,8 @@ internal fun MemInfo(onClose: () -> Unit) {
                     "up to less than 100%: an image fails, or a load is accepted and dropped.", style = MaterialTheme.typography.bodyMedium)
                 Text("What happens to each model", style = MaterialTheme.typography.titleMedium)
                 Text("1. Every model is unloaded. The Tiiny reports no memory for an empty NPU, so the start counts as nothing: " +
-                    "the figure is everything on the NPU with only this model loaded. The app shows such a result but doesn't reckon " +
-                    "with it: what the NPU holds beside the model would count for every model.\n2. The model is loaded and the memory is read.\n" +
+                    "the figure is everything on the NPU with only this model loaded. The app reckons with it when the model was at work; " +
+                    "a model that was only loaded keeps its registered share.\n2. The model is loaded and the memory is read.\n" +
                     "3. It gets its smallest request, twice: a word for a chat model, one small image for an image model. The " +
                     "memory is read every two seconds meanwhile; the highest reading counts.\n4. The memory is read once more, " +
                     "and the model is unloaded.", style = MaterialTheme.typography.bodyMedium)

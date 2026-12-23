@@ -80,6 +80,8 @@ def worker():
             if j:
                 run_job(j)
                 JOB_WAKE.set()  # straight on to the next one
+            else:
+                handed_back()
             with LOCK:
                 apps = list(load(NIGHT_F, {}).keys())
             for app in apps:

@@ -3846,6 +3846,51 @@ class Agent2929(unittest.TestCase):
         self.assertEqual(agent.load(agent.LOADS_F, None), {})
         self.assertEqual(agent.load(agent.VERSIONS_F, None), {"Q/Chat": "1"})
 
+    def test_models_are_not_loaded_back_when_the_next_job_starts_at_once(self):
+        # 22 Dec 2026: seven models came back after a stopped job and the next job unloaded them in the same second.
+        setup_app()
+        back = []
+        agent.take_handed()
+        with mock.patch.object(agent, "load_back", lambda models, *a, **k: back.append(list(models))), mock.patch.object(agent, "held", lambda: False):
+            with mock.patch.object(agent, "jobs_all", lambda: [{"id": "n", "status": "queued", "when": "now"}]):
+                self.assertTrue(agent.job_waits())
+                with mock.patch.object(agent, "held", lambda: True):
+                    self.assertFalse(agent.job_waits())         # the phone holds the Tiiny: nothing starts at once
+                agent.hand_on(["Q/Chat"])
+                agent.handed_back()
+                self.assertEqual(back, [])                      # a job waits: it takes them over
+            with mock.patch.object(agent, "jobs_all", lambda: [{"id": "n", "status": "done", "when": "now"}]):
+                self.assertFalse(agent.job_waits())
+                agent.handed_back()                             # nobody left to take them: they come back
+                self.assertEqual(back, [["Q/Chat"]])
+                agent.handed_back()
+                self.assertEqual(back, [["Q/Chat"]])            # once
+                self.assertIsNone(agent.take_handed())
+            # A night job waits only while its app's night shift is open.
+            with mock.patch.object(agent, "jobs_all", lambda: [{"id": "n", "status": "queued", "when": "night"}]):
+                with mock.patch.object(agent, "night_open", lambda c, **k: False):
+                    self.assertFalse(agent.job_waits())
+                with mock.patch.object(agent, "night_open", lambda c, **k: True):
+                    self.assertTrue(agent.job_waits())
+
+    def test_an_item_without_a_mark_is_asked_again_by_itself(self):
+        setup_app()
+        asked = []
+
+        def fake(model, system_text, user, max_tokens, timeout=600, seed=None, temperature=None):
+            if system_text != "You grade.":
+                return "x"
+            asked.append(user)
+            return '{"1": 9}' if "2. Source" in user else '{"1": 6}'   # the first answer forgets item 2
+        spec = {"models": [{"id": "Q/Chat", "name": "Chat"}], "judge": {"id": "Q/Judge", "name": "Judge"}, "langs": ["German", "English"],
+                "texts": {"German": [{"text": "a", "key": "k"}, {"text": "b", "key": "k"}], "English": [{"text": "c", "key": "k"}, {"text": "d", "key": "k"}]},
+                "systems": {"German": "G", "English": "E"}, "grade_system": "You grade.", "grade_scale": "s"}
+        with mock.patch.object(agent, "only_loaded", lambda j, ms, say: None), mock.patch.object(agent, "chat_once", fake), \
+                mock.patch.object(agent, "partial_of", lambda j: {}), mock.patch.object(agent, "partial_keep", lambda j, d: None):
+            res, _ = agent.run_translate({"id": "j1", "spec": spec}, lambda m: None)
+        self.assertEqual([r["marks"] for r in res["results"]], [[9.0, 6.0], [9.0, 6.0]])
+        self.assertEqual(len(asked), 4)   # per direction: all items once, then the one without a mark
+
     def test_a_missing_memory_figure_says_why(self):
         # 22 Dec 2026: "The Tiiny doesn't report its NPU memory" eight times, and nothing said what it had answered.
         setup_app()

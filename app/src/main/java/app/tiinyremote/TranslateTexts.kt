@@ -157,7 +157,8 @@ object TranslateTexts {
             Text("El tren a Sevilla sale a las 8.15 del andén 3.", plain("Seville")),
             Text("¿Me podrías avisar antes del viernes si te viene bien?", EVERYDAY),
             Text("Has dado en el clavo, pero ya es agua pasada.", "Two idioms by meaning: \"you got it exactly right\" and \"it is in the past now, it no longer matters\"; no nail or water taken literally, unless the target language says it that way."),
-            Text("Ojalá hubiera venido antes; la abuelita le había guardado un cafecito.", "The subjunctive wish: if only he (or she) had come earlier. The diminutives carry affection: granny had kept a little coffee for him (or her)."),
+            // "Luis" (5.8.100): without a name the verb is "I" as well as "he", and "if only I had come" was marked down.
+            Text("Ojalá Luis hubiera venido antes; la abuelita le había guardado un cafecito.", "The subjunctive wish: if only Luis had come earlier. The diminutives carry affection: granny had kept a little coffee for him."),
         ),
         "Swedish" to listOf(
             Text("Tåget till Uppsala går klockan 8.15 från spår 3.", plain("Uppsala")),

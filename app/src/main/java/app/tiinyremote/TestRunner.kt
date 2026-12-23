@@ -573,6 +573,8 @@ class Tests(
     )
     val memHistory: StateFlow<List<MemRecord>> = _memHistory.asStateFlow()
 
+    init { countKeptMem() }
+
     /** Keeps the readings, and hands them on: what each model took (MemLearn) and how long its test took (TestTime). */
     internal fun keepMem(list: List<MemRecord>) {
         if (list.isEmpty()) return
@@ -581,12 +583,31 @@ class Tests(
             prefs.edit().putString("mem_history", JSONArray(all.map { it.json() }).toString()).apply()
             _memHistory.value = all
         }
+        feedMem(list)
+    }
+
+    /**
+     * Once (5.8.100): the Memory results kept before such results counted are taken now, the newest of each model, when
+     * it was measured after the model's figures last started afresh. The night of 22 Dec 2026 measured 49 models.
+     */
+    internal fun countKeptMem() {
+        if (prefs.getBoolean("mem_nobase_counted", false)) return
+        prefs.edit().putBoolean("mem_nobase_counted", true).apply()
+        val l = _memHistory.value.filter { it.noBase && it.worked && it.at >= ModelFresh.since(it.id) }.groupBy { it.id }.values.map { d -> d.maxBy { it.at } }
+        for (r in l) MemLearn.tested(r.id, r.realPct, r.at, whole = true)
+        if (l.isNotEmpty()) ApiLog.add("Memory test: the kept results of ${count(l.size, "model")} measured at work now count for the room reckoning.", "Test")
+    }
+
+    private fun feedMem(list: List<MemRecord>) {
         for (r in list) {
             // A model that was at work has shown its whole take; one measured loaded only, what loading took (it may
             // take more once it works, and what is seen in use then counts on top).
             // Not from a result without the empty NPU's reading (5.8.91): whatever the NPU holds beside the model would
             // be counted for every model tested. 21 Dec 2026: d3-lite alone 5.1 GB, all six small models together 6.2 GB.
-            if (!r.noBase) MemLearn.tested(r.id, r.realPct, r.at, whole = r.worked)
+            // 5.8.100 (decided 23 Dec 2026): such a result counts when the model was at work. Each model is measured alone,
+            // so the figure is its own; 49 models measured so agree with their registered share within a point, and
+            // HiDream-O1-Image-Dev takes 34% where it registers 23%. Loaded only, it doesn't count: several read 0.0 GB.
+            if (MemoryTest.counts(r)) MemLearn.tested(r.id, r.realPct, r.at, whole = r.worked)
             TestTime.note(app, "memory", r.id, r.took)
         }
     }
@@ -647,6 +668,21 @@ class Tests(
         }.also { TranslateTop.ids = TranslateTest.top(it) },
     )
     val translateHistory: StateFlow<List<TranslateRecord>> = _translateHistory.asStateFlow()
+
+    init {
+        // Once (5.8.100): the Spanish hard-case text names its person now, so its marks so far go; the rest stays
+        // (a whole run of 13 models and five languages took 2 h 37 min).
+        if (!prefs.getBoolean("translate_es4", false)) {
+            val l = _translateHistory.value
+            val fixed = l.map { r -> if (r.from == "Spanish" && r.marks.size > 3 && !r.marks[3].isNaN()) r.copy(marks = r.marks.mapIndexed { n, m -> if (n == 3) Double.NaN else m }) else r }
+            prefs.edit().putBoolean("translate_es4", true).apply { if (fixed != l) putString("translate_history", JSONArray(fixed.map { it.json() }).toString()) }.apply()
+            if (fixed != l) {
+                _translateHistory.value = fixed
+                TranslateTop.ids = TranslateTest.top(fixed)
+                ApiLog.add("Translate statistics: the marks of the Spanish hard-case text are taken out, because its wording changed; all other marks stay.", "Test")
+            }
+        }
+    }
 
     /** Kept: each direction's marks (not what was written: that is in the log). The newest 4,000 directions. */
     internal fun keepTranslate(list: List<TranslateRecord>) {
