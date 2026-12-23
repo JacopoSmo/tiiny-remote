@@ -602,7 +602,10 @@ fun Tests.keepFresh(reply: String, by: String, ids: List<String>? = null, base: 
         ?: return "$by's reply had no usable set of tasks (it should be a JSON list). Try again, or with another model."
     // A task the second model found a fault in gives way to the one of the same kind in the set before (same id).
     val bad = checkedOut(written, by, check, checker)
-    val before = (freshBase() ?: chosenTaskSet()).tasks.filter { it.check.isBlank() }.associateBy { it.id }
+    // It keeps its own writer: a task without one named was its set's author's, not the new writer's.
+    val baseSet = freshBase() ?: chosenTaskSet()
+    val baseBy = knownModels.firstOrNull { it.name == baseSet.by || it.testKey == baseSet.by }?.testKey.orEmpty()
+    val before = baseSet.tasks.filter { it.check.isBlank() }.associateBy { it.id }.mapValues { (_, o) -> if (o.by.isBlank()) o.copy(by = baseBy) else o }
     val tasks = written.mapNotNull { t -> if (t.id in bad) before[t.id] else t.copy(by = key) }
     if (tasks.none { it.id !in bad }) return "$checker found a fault in each of $by's new tasks: no new set. The log has the reasons."
     val set = addFreshSet(tasks, by)

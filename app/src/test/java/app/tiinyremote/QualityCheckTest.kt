@@ -83,7 +83,7 @@ class QualityCheckTest {
     @Test fun aResultFromBeforeTheNewTasksIsTestedAgain() {
         fun rec(model: String, at: Long, tasks: List<String>) = QualityRecord(at, model, "checked", 9.0, 5.0, tasks.associateWith { 10.0 }, set = QualityMath.QUICK)
         val now = QualityMath.QUICK_SET.tasks.map { it.id }
-        val before = now - listOf("ledger", "tools", "notool", "memory")
+        val before = now - listOf("ledger", "tools", "notool", "memory", "image")   // "image" came with 5.8.101; it isn't one of ADDED
         assertEquals(9, before.size)
         // A has only the nine from before; B was tested again; C's newest is the old one (an older full one doesn't count).
         val l = listOf(rec("A", 1, before), rec("B", 1, before), rec("B", 2, now), rec("C", 1, now), rec("C", 2, before))

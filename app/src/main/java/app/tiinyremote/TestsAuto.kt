@@ -525,7 +525,15 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                 try {
                     for ((i, m) in models.withIndex()) {
                         if (qualityStop) break
-                        val todo = tasks.filter { t -> given.none { it.task == t.id && it.model == m.testKey } }
+                        val notYet = tasks.filter { t -> given.none { it.task == t.id && it.model == m.testKey } }
+                        // An image task for a model that doesn't see images (5.8.101): not asked, no grade for it. Marked
+                        // before the model is loaded, and not "asked": no grade of before goes stale by it.
+                        val blind = notYet.filter { it.image.isNotBlank() && !m.seesImages }
+                        for (t in blind) if (answers.none { it.task == t.id && it.model == m.testKey }) {
+                            answers += QualityAnswer(t.id, m.testKey, QualityMath.NOT_ASKED, 0.0)
+                            ApiLog.add("Quality test: ${m.name} doesn't see images: \"${t.title}\" isn't asked, and it has no grade for it", "Test")
+                        }
+                        val todo = notYet - blind.toSet()
                         if (todo.isEmpty()) continue
                         // A model that won't load costs its own answers, not everybody's (5.8.28).
                         try {
@@ -579,14 +587,6 @@ fun Tests.qualityTest(models: List<ModelInfo>, judge: ModelInfo, again: LastQual
                             var gaveUp = false
                             while (pos < queue.size && !qualityStop) {
                                 val task = queue[pos++]
-                                // An image task for a model that doesn't see images (5.8.101): not asked, no grade for it.
-                                if (task.image.isNotBlank() && !m.seesImages) {
-                                    if (answers.none { it.task == task.id && it.model == m.testKey }) {
-                                        answers += QualityAnswer(task.id, m.testKey, QualityMath.NOT_ASKED, 0.0)
-                                        ApiLog.add("Quality test: ${m.name} doesn't see images: \"${task.title}\" isn't asked, and it has no grade for it", "Test")
-                                    }
-                                    continue
-                                }
                                 asked += task.id
                                 show("${m.name} (${i + 1} of ${models.size}), task ${tasks.indexOf(task) + 1} of ${tasks.size}: ${task.title}")
                                 val got = try {
